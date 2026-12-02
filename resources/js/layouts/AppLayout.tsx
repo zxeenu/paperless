@@ -1,0 +1,109 @@
+import {
+  AppShell,
+  Burger,
+  Group,
+  NavLink,
+  ScrollArea,
+  Text,
+  Title,
+} from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
+import {
+  IconFiles,
+  IconFolder,
+  IconHome,
+  IconSettings,
+  IconSignature,
+  IconGalaxy,
+} from "@tabler/icons-react";
+import { Link, usePage } from "@inertiajs/react";
+
+interface AppLayoutProps {
+  children: React.ReactNode;
+  title?: string;
+}
+
+const navigation = [
+  { label: "Overview", icon: IconHome, href: "/dashboard" },
+  { label: "Documents", icon: IconFiles, href: "/documents" },
+  { label: "Workflows", icon: IconGalaxy, href: "/workflows" },
+  { label: "Signatures", icon: IconSignature, href: "/signatures" },
+  { label: "Folders", icon: IconFolder, href: "/folders" },
+];
+
+export default function AppLayout({
+  children,
+  title = "",
+}: AppLayoutProps) {
+  const [opened, { toggle }] = useDisclosure();
+  const { url } = usePage();
+
+  return (
+    <AppShell
+      header={{ height: 64 }}
+      navbar={{
+        width: 260,
+        breakpoint: "sm",
+        collapsed: { mobile: !opened },
+      }}
+      padding="lg"
+    >
+      <AppShell.Header>
+        <Group h="100%" px="md" justify="space-between">
+          <Group>
+            <Burger
+              opened={opened}
+              onClick={toggle}
+              hiddenFrom="sm"
+              size="sm"
+            />
+            <Title order={3}>Paperless</Title>
+          </Group>
+
+          <Group>
+            <Text size="sm" c="dimmed">
+              v0.0.1
+            </Text>
+          </Group>
+        </Group>
+      </AppShell.Header>
+
+      <AppShell.Navbar p="md">
+        <AppShell.Section grow component={ScrollArea}>
+          <Text size="xs" fw={700} c="dimmed" mb="sm" tt="uppercase">
+            Workspace
+          </Text>
+
+          {navigation.map((item) => (
+            <NavLink
+              key={item.href}
+              component={Link}
+              href={item.href}
+              label={item.label}
+              leftSection={<item.icon size={18} stroke={1.5} />}
+              active={url.startsWith(item.href)}
+              onClick={() => opened && toggle()}
+            />
+          ))}
+        </AppShell.Section>
+
+        <AppShell.Section>
+          <NavLink
+            component={Link}
+            href="/settings"
+            label="Settings"
+            leftSection={<IconSettings size={18} stroke={1.5} />}
+            active={url.startsWith("/settings")}
+          />
+        </AppShell.Section>
+      </AppShell.Navbar>
+
+      <AppShell.Main>
+        <Title order={2} mb="lg">
+          {title}
+        </Title>
+        {children}
+      </AppShell.Main>
+    </AppShell>
+  );
+}
