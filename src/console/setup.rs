@@ -1,12 +1,18 @@
 use std::env;
 
 use aws_config::{BehaviorVersion, Region};
-use aws_sdk_s3::{Client, config::Builder};
+use aws_sdk_s3::{
+    Client,
+    config::Builder,
+    types::{Event, NotificationConfiguration, QueueConfiguration},
+};
 use laravel::console::{Console, command};
 
 /// Provision the application infrastructure.
 #[command("setup")]
 pub async fn setup(console: &mut Console) -> laravel::Result<()> {
+    const NOTIFICATION_ID: &str = "paperless-document-uploads";
+
     let bucket = env::var("AWS_BUCKET")?;
     let region = env::var("AWS_DEFAULT_REGION").unwrap_or_else(|_| "us-east-1".to_string());
     let endpoint = env::var("AWS_ENDPOINT_URL_S3")?;
@@ -16,7 +22,7 @@ pub async fn setup(console: &mut Console) -> laravel::Result<()> {
         .parse::<bool>()?;
 
     let config = aws_config::defaults(BehaviorVersion::latest())
-        .region(Region::new(region))
+        .region(Region::new(region.clone()))
         .endpoint_url(endpoint)
         .load()
         .await;
@@ -25,6 +31,7 @@ pub async fn setup(console: &mut Console) -> laravel::Result<()> {
 
     let s3 = Client::from_conf(s3_config);
 
+    // Ensure bucket exists.
     console.line(format!("Checking storage bucket '{bucket}'..."));
 
     match s3.head_bucket().bucket(&bucket).send().await {
@@ -46,6 +53,39 @@ pub async fn setup(console: &mut Console) -> laravel::Result<()> {
         }
     }
 
+    // Configure upload notifications.
+    console.line("Configuring document upload notifications...");
+
+    let existing = s3
+        .get_bucket_notification_configuration()
+        .bucket(&bucket)
+        .send()
+        .await?;
+
+    let mut queues = existing.queue_configurations().to_vec();
+
+    // Replace our own configuration without disturbing other subscriptions.
+    queues.retain(|configuration| configuration.id() != Some(NOTIFICATION_ID));
+
+    queues.push(
+        QueueConfiguration::builder()
+            .id(NOTIFICATION_ID)
+            .queue_arn(format!("arn:rustfs:sqs:{region}:primary:webhook"))
+            .events(Event::S3ObjectCreatedPut)
+            .build()?,
+    );
+
+    let notification = NotificationConfiguration::builder()
+        .set_queue_configurations(Some(queues))
+        .build();
+
+    s3.put_bucket_notification_configuration()
+        .bucket(&bucket)
+        .notification_configuration(notification)
+        .send()
+        .await?;
+
+    console.line("Document upload notifications configured.");
     console.line("Paperless setup complete!");
 
     Ok(())

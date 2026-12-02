@@ -2501,6 +2501,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "720eb3a3e71c72853c23465cfdd6f479f707efaa06df2cc2b9d43393e6111bca"
 dependencies = [
  "anyhow",
+ "aws-sdk-s3",
  "aws-sdk-sqs",
  "aws-smithy-http-client",
  "axum",
@@ -2790,6 +2791,9 @@ checksum = "de0c246f3c796f2d88f9f130ea547ec42e8e181579fea258d0804970c1cddb16"
 dependencies = [
  "anyhow",
  "async-stream",
+ "aws-config",
+ "aws-sdk-s3",
+ "aws-smithy-http-client",
  "axum",
  "backtrace",
  "base64 0.23.1",
@@ -3447,6 +3451,8 @@ dependencies = [
  "tokio",
  "tracing",
  "ts-rs",
+ "urlencoding",
+ "uuid",
 ]
 
 [[package]]
@@ -5057,6 +5063,7 @@ version = "1.29.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
 dependencies = [
+ "getrandom 0.4.3",
  "js-sys",
  "serde_core",
  "wasm-bindgen",

@@ -17,5 +17,5 @@ pub async fn handler() -> Page {
         title: "Documents".to_string(),
     };
 
-    inertia::render("Welcome", props)
+    inertia::render("Documents", props)
 }
