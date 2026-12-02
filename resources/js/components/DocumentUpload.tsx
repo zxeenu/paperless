@@ -11,12 +11,8 @@ import {
   Text,
 } from "@mantine/core";
 
-import {
-  IconCheck,
-  IconCloudUpload,
-  IconFile,
-} from "@tabler/icons-react";
 import { UploadLinkResponse } from "@/types/bindings/UploadLinkResponse";
+import { IconCheck, IconCloudUpload, IconFile } from "@tabler/icons-react";
 
 interface DocumentUploadProps {
   onUploaded?: (key: string) => void;
@@ -74,9 +70,7 @@ function uploadFile({
   });
 }
 
-export default function DocumentUpload({
-  onUploaded,
-}: DocumentUploadProps) {
+export default function DocumentUpload({ onUploaded }: DocumentUploadProps) {
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -102,6 +96,7 @@ export default function DocumentUpload({
           "X-Requested-With": "XMLHttpRequest",
         },
         body: JSON.stringify({
+          original_filename: file.name,
           content_type: file.type || "application/octet-stream",
         }),
       });
@@ -126,9 +121,7 @@ export default function DocumentUpload({
 
       onUploaded?.(upload.key);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Something went wrong.",
-      );
+      setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
       setUploading(false);
     }

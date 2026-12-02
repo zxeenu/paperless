@@ -1,7 +1,9 @@
 use std::env;
 
-use laravel::{http::Request, validation::Validate};
+use laravel::{http::Request, model::update, validation::Validate};
 use serde::Deserialize;
+
+use crate::models::Document;
 
 #[derive(Deserialize, Validate)]
 pub struct UploadEndRequest {
@@ -40,6 +42,7 @@ pub async fn handler(request: Request) -> laravel::Result<()> {
         laravel::abort!(401);
     }
 
+    let bucket = env::var("AWS_BUCKET")?;
     let input = request.parse::<UploadEndRequest>()?;
 
     for record in input.records {
@@ -47,7 +50,7 @@ pub async fn handler(request: Request) -> laravel::Result<()> {
             continue;
         }
 
-        if record.s3.bucket.name != env::var("AWS_BUCKET")? {
+        if record.s3.bucket.name != bucket {
             continue;
         }
 
@@ -59,9 +62,23 @@ pub async fn handler(request: Request) -> laravel::Result<()> {
             continue;
         }
 
-        tracing::info!("Document uploaded: {key}");
+        let updated = update!(
+            Document::query()
+                .filter(
+                    Document::storage_key.eq(&key)
+                        & Document::upload_ended.is_null()
+                )
+            {
+                upload_ended: laravel::now(),
+            }
+        )
+        .await?;
 
-        // TODO: Verify object and create database record.
+        if updated > 0 {
+            tracing::info!("Document upload completed: {key}");
+        } else {
+            tracing::info!("Document not found or already completed: {key}");
+        }
     }
 
     Ok(())
