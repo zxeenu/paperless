@@ -24,12 +24,18 @@ interface AppLayoutProps {
 }
 
 const navigation = [
-  { label: "Overview", icon: IconHome, href: "/dashboard" },
+  { label: "Overview", icon: IconHome, href: "/" },
   { label: "Documents", icon: IconFiles, href: "/documents" },
   { label: "Workflows", icon: IconGalaxy, href: "/workflows" },
   { label: "Signatures", icon: IconSignature, href: "/signatures" },
   { label: "Folders", icon: IconFolder, href: "/folders" },
 ];
+
+function isActive(url: string, href: string) {
+  return href === "/"
+    ? url === "/"
+    : url === href || url.startsWith(`${href}/`);
+}
 
 export default function AppLayout({
   children,
@@ -81,7 +87,7 @@ export default function AppLayout({
               href={item.href}
               label={item.label}
               leftSection={<item.icon size={18} stroke={1.5} />}
-              active={url.startsWith(item.href)}
+              active={isActive(url, item.href)}
               onClick={() => opened && toggle()}
             />
           ))}
@@ -93,7 +99,8 @@ export default function AppLayout({
             href="/settings"
             label="Settings"
             leftSection={<IconSettings size={18} stroke={1.5} />}
-            active={url.startsWith("/settings")}
+            active={isActive(url, "/settings")}
+            onClick={() => opened && toggle()}
           />
         </AppShell.Section>
       </AppShell.Navbar>

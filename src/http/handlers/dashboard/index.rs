@@ -3,18 +3,18 @@ use serde::Serialize;
 use ts_rs::TS;
 
 #[derive(Serialize, TS)]
-#[ts(export)]
-pub struct WelcomeProps {
+#[ts(export, rename = "DashboardProps")]
+pub struct ListProps {
     pub laravel_version: String,
     pub welcome_text: String,
     pub title: String,
 }
 
-pub async fn show() -> Page {
-    let props = WelcomeProps {
+pub async fn handler() -> Page {
+    let props = ListProps {
         laravel_version: laravel::VERSION.to_string(),
         welcome_text: "Hello World I am finally here!".to_string(),
-        title: "Overview".to_string(),
+        title: "Dashboard".to_string(),
     };
 
     inertia::render("Welcome", props)
