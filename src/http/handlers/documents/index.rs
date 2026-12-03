@@ -1,8 +1,8 @@
+use crate::models::Document;
 use laravel::inertia::{self, Page};
+use route_macros::get;
 use serde::Serialize;
 use ts_rs::TS;
-
-use crate::models::Document;
 
 #[derive(Serialize, TS)]
 #[ts(export, rename = "DocumentListItem")]
@@ -28,6 +28,7 @@ pub struct ListProps {
     pub total: u64,
 }
 
+#[get(path = "/documents", group = Web)]
 pub async fn handler() -> laravel::Result<Page> {
     let paginator = Document::query()
         .order_by(Document::upload_started.desc())

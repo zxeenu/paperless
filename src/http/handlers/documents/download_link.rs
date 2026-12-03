@@ -1,4 +1,5 @@
 use laravel::{http::Json, storage, time::ToSpan};
+use route_macros::get;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -10,6 +11,7 @@ pub struct DownloadLinkResponse {
     pub url: String,
 }
 
+#[get(path = "/documents/{document}/download-link", group = Web)]
 pub async fn handler(document: Document) -> laravel::Result<Json<DownloadLinkResponse>> {
     // Only allow downloads after the upload has completed.
     if document.upload_ended.is_none() {

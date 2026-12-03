@@ -1,5 +1,4 @@
-use std::collections::BTreeMap;
-
+use crate::models::Document;
 use laravel::{
     http::Json,
     model::create,
@@ -7,11 +6,11 @@ use laravel::{
     time::{Timestamp, ToSpan},
     validation::Validate,
 };
+use route_macros::get;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use ts_rs::TS;
 use uuid::Uuid;
-
-use crate::models::Document;
 
 #[derive(Deserialize, Validate, TS)]
 #[ts(export, rename = "UploadLinkRequest")]
@@ -30,6 +29,7 @@ pub struct UploadResponse {
     pub expires_in: u64,
 }
 
+#[get(path = "/documents/upload/start", group = Web)]
 pub async fn handler(request: laravel::http::Request) -> laravel::Result<Json<UploadResponse>> {
     let input = request.parse::<UploadRequest>()?;
 

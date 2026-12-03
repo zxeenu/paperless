@@ -3476,8 +3476,10 @@ version = "0.1.0"
 dependencies = [
  "aws-config",
  "aws-sdk-s3",
+ "inventory",
  "laravel-rust",
  "mimalloc",
+ "route-macros",
  "serde",
  "serde_json",
  "thiserror",
@@ -3858,6 +3860,15 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "route-macros"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
