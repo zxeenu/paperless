@@ -1,5 +1,9 @@
-import { useState } from "react";
-
+import DocumentUpload from "@/components/DocumentUpload";
+import type { DocumentListItem } from "@/types/bindings/DocumentListItem";
+import type { DocumentListProps } from "@/types/bindings/DocumentListProps";
+import { DownloadLinkResponse } from "@/types/bindings/DownloadLinkResponse";
+import { router } from "@inertiajs/react";
+import { useEcho } from "@laravel/echo-react";
 import {
   Badge,
   Button,
@@ -13,13 +17,8 @@ import {
   Text,
   Title,
 } from "@mantine/core";
-
-import { router } from "@inertiajs/react";
-
-import { IconPlus, IconUpload } from "@tabler/icons-react";
-
-import type { DocumentListProps } from "@/types/bindings/DocumentListProps";
-import DocumentUpload from "@/components/DocumentUpload";
+import { IconPlus, IconUpload, IconDownload  } from "@tabler/icons-react";
+import { useState } from "react";
 
 function formatDate(value: string | null): string {
   if (!value) return "—";
@@ -28,6 +27,65 @@ function formatDate(value: string | null): string {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(value));
+}
+
+function DocumentRow({ document }: { document: DocumentListItem }) {
+  useEcho<{ document_id: number }>(
+    `documents.${document.id}`,
+    ".DocumentUploaded",
+    (event) => {
+      console.log("Document uploaded:", event.document_id);
+      router.reload();
+    },
+  );
+
+  async function download() {
+    const response = await fetch(`/documents/${document.id}/download-link`);
+
+    if (!response.ok) {
+      throw new Error("Failed to generate download URL");
+    }
+
+    const data: DownloadLinkResponse = await response.json();
+    window.open(data.url, "_blank", "noopener,noreferrer");
+  }
+
+  return (
+    <Table.Tr>
+      <Table.Td>
+        <Text fw={500}>{document.original_filename}</Text>
+      </Table.Td>
+
+      <Table.Td>
+        <Text size="sm" c="dimmed">{document.content_type}</Text>
+      </Table.Td>
+
+      <Table.Td>
+        <Text size="sm">{formatDate(document.upload_started)}</Text>
+      </Table.Td>
+
+      <Table.Td>
+        <Badge
+          color={document.upload_ended ? "green" : "yellow"}
+          variant="light"
+        >
+          {document.upload_ended ? "Uploaded" : "Uploading"}
+        </Badge>
+      </Table.Td>
+
+      <Table.Td>
+        <Button
+          size="xs"
+          variant="light"
+          leftSection={<IconDownload size={14} />}
+          disabled={!document.upload_ended}
+          onClick={download}
+        >
+          Download
+        </Button>
+      </Table.Td>
+    </Table.Tr>
+  );
 }
 
 export default function Documents(props: DocumentListProps) {
@@ -96,34 +154,7 @@ export default function Documents(props: DocumentListProps) {
                   </Table.Tr>
                 ) : (
                   props.documents.map((document) => (
-                    <Table.Tr key={document.id}>
-                      <Table.Td>
-                        <Text fw={500}>
-                          {document.original_filename}
-                        </Text>
-                      </Table.Td>
-
-                      <Table.Td>
-                        <Text size="sm" c="dimmed">
-                          {document.content_type}
-                        </Text>
-                      </Table.Td>
-
-                      <Table.Td>
-                        <Text size="sm">
-                          {formatDate(document.upload_started)}
-                        </Text>
-                      </Table.Td>
-
-                      <Table.Td>
-                        <Badge
-                          color={document.upload_ended ? "green" : "yellow"}
-                          variant="light"
-                        >
-                          {document.upload_ended ? "Uploaded" : "Uploading"}
-                        </Badge>
-                      </Table.Td>
-                    </Table.Tr>
+                    <DocumentRow key={document.id} document={document} />
                   ))
                 )}
               </Table.Tbody>

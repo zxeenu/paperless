@@ -1,6 +1,7 @@
 import "../css/app.css";
 
 import { createInertiaApp, router } from "@inertiajs/react";
+import { configureEcho } from "@laravel/echo-react";
 import { MantineProvider } from "@mantine/core";
 import { ModalsProvider } from "@mantine/modals";
 import { Notifications } from "@mantine/notifications";
@@ -11,7 +12,18 @@ import "@mantine/core/styles.css";
 import "@mantine/dates/styles.css";
 import "@mantine/notifications/styles.css";
 import "@mantine/nprogress/styles.css";
+
 import AppLayout from "./layouts/AppLayout";
+
+configureEcho({
+  broadcaster: "reverb",
+  key: import.meta.env.VITE_REVERB_APP_KEY,
+  wsHost: import.meta.env.VITE_REVERB_HOST,
+  wsPort: Number(import.meta.env.VITE_REVERB_PORT),
+  wssPort: Number(import.meta.env.VITE_REVERB_PORT),
+  forceTLS: import.meta.env.VITE_REVERB_SCHEME === "https",
+  enabledTransports: ["ws", "wss"],
+});
 
 void createInertiaApp({
   serverHead: true,

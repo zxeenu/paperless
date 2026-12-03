@@ -1,5 +1,4 @@
-import { useState } from "react";
-
+import { UploadLinkResponse } from "@/types/bindings/UploadLinkResponse";
 import {
   Alert,
   Button,
@@ -10,9 +9,8 @@ import {
   Stack,
   Text,
 } from "@mantine/core";
-
-import { UploadLinkResponse } from "@/types/bindings/UploadLinkResponse";
 import { IconCheck, IconCloudUpload, IconFile } from "@tabler/icons-react";
+import { useState } from "react";
 
 interface DocumentUploadProps {
   onUploaded?: (key: string) => void;

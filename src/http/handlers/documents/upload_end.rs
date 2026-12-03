@@ -3,7 +3,7 @@ use std::env;
 use laravel::{http::Request, model::update, validation::Validate};
 use serde::Deserialize;
 
-use crate::models::Document;
+use crate::{events::document_uploaded::DocumentUploaded, models::Document};
 
 #[derive(Deserialize, Validate)]
 pub struct UploadEndRequest {
@@ -62,10 +62,15 @@ pub async fn handler(request: Request) -> laravel::Result<()> {
             continue;
         }
 
+        let Some(document) = Document::query().filter(Document::storage_key.eq(&key)).first().await? else {
+            tracing::info!("Document not found: {key}");
+            continue;
+        };
+
         let updated = update!(
             Document::query()
                 .filter(
-                    Document::storage_key.eq(&key)
+                    Document::id.eq(document.id)
                         & Document::upload_ended.is_null()
                 )
             {
@@ -75,9 +80,15 @@ pub async fn handler(request: Request) -> laravel::Result<()> {
         .await?;
 
         if updated > 0 {
+            DocumentUploaded {
+                document_id: document.id,
+            }
+            .dispatch()
+            .await?;
+
             tracing::info!("Document upload completed: {key}");
         } else {
-            tracing::info!("Document not found or already completed: {key}");
+            tracing::info!("Document already completed: {key}");
         }
     }
 

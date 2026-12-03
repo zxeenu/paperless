@@ -7,6 +7,7 @@ pub fn routes(route: &mut Router) {
 
     route.get("/documents", documents::index::handler);
     route.post("/documents/upload/start", documents::upload_start::handler);
+    route.get("/documents/{document}/download-link", documents::download_link::handler);
 
     route.fallback(async || laravel::abort(404));
 }

@@ -16,7 +16,7 @@ import {
   IconSignature,
   IconGalaxy,
 } from "@tabler/icons-react";
-import { Link, usePage } from "@inertiajs/react";
+import { Head, Link, usePage } from "@inertiajs/react";
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -39,78 +39,77 @@ function isActive(url: string, href: string) {
 
 export default function AppLayout({
   children,
-  title = "",
+  title = "Paperless",
 }: AppLayoutProps) {
   const [opened, { toggle }] = useDisclosure();
   const { url } = usePage();
 
   return (
-    <AppShell
-      header={{ height: 64 }}
-      navbar={{
-        width: 260,
-        breakpoint: "sm",
-        collapsed: { mobile: !opened },
-      }}
-      padding="lg"
-    >
-      <AppShell.Header>
-        <Group h="100%" px="md" justify="space-between">
-          <Group>
-            <Burger
-              opened={opened}
-              onClick={toggle}
-              hiddenFrom="sm"
-              size="sm"
-            />
-            <Title order={3}>Paperless</Title>
-          </Group>
+    <>
+      <Head title={title} />
 
-          <Group>
-            <Text size="sm" c="dimmed">
-              v0.0.1
+      <AppShell
+        header={{ height: 64 }}
+        navbar={{
+          width: 260,
+          breakpoint: "sm",
+          collapsed: { mobile: !opened },
+        }}
+        padding="lg"
+      >
+        <AppShell.Header>
+          <Group h="100%" px="md" justify="space-between">
+            <Group>
+              <Burger
+                opened={opened}
+                onClick={toggle}
+                hiddenFrom="sm"
+                size="sm"
+              />
+              <Title order={3}>Paperless</Title>
+            </Group>
+
+            <Group>
+              <Text size="sm" c="dimmed">
+                v0.0.1
+              </Text>
+            </Group>
+          </Group>
+        </AppShell.Header>
+
+        <AppShell.Navbar p="md">
+          <AppShell.Section grow component={ScrollArea}>
+            <Text size="xs" fw={700} c="dimmed" mb="sm" tt="uppercase">
+              Workspace
             </Text>
-          </Group>
-        </Group>
-      </AppShell.Header>
 
-      <AppShell.Navbar p="md">
-        <AppShell.Section grow component={ScrollArea}>
-          <Text size="xs" fw={700} c="dimmed" mb="sm" tt="uppercase">
-            Workspace
-          </Text>
+            {navigation.map((item) => (
+              <NavLink
+                key={item.href}
+                component={Link}
+                href={item.href}
+                label={item.label}
+                leftSection={<item.icon size={18} stroke={1.5} />}
+                active={isActive(url, item.href)}
+                onClick={() => opened && toggle()}
+              />
+            ))}
+          </AppShell.Section>
 
-          {navigation.map((item) => (
+          <AppShell.Section>
             <NavLink
-              key={item.href}
               component={Link}
-              href={item.href}
-              label={item.label}
-              leftSection={<item.icon size={18} stroke={1.5} />}
-              active={isActive(url, item.href)}
+              href="/settings"
+              label="Settings"
+              leftSection={<IconSettings size={18} stroke={1.5} />}
+              active={isActive(url, "/settings")}
               onClick={() => opened && toggle()}
             />
-          ))}
-        </AppShell.Section>
+          </AppShell.Section>
+        </AppShell.Navbar>
 
-        <AppShell.Section>
-          <NavLink
-            component={Link}
-            href="/settings"
-            label="Settings"
-            leftSection={<IconSettings size={18} stroke={1.5} />}
-            active={isActive(url, "/settings")}
-            onClick={() => opened && toggle()}
-          />
-        </AppShell.Section>
-      </AppShell.Navbar>
-
-      <AppShell.Main>
-        <Title order={2} mb="lg">
-          {title}
-        </Title>
-        {children}
-      </AppShell.Main>
-    </AppShell>
+        <AppShell.Main>{children}</AppShell.Main>
+      </AppShell>
+    </>
   );
 }
