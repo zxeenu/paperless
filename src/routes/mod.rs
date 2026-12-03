@@ -1,5 +1,6 @@
 pub mod api;
 pub mod channels;
+pub mod contracts;
 pub mod web;
 
 use laravel::routing::Router;
@@ -24,3 +25,12 @@ pub fn register_tagged_routes(router: &mut Router, group: RouteGroup) {
         }
     }
 }
+
+pub struct RouteContract {
+    pub method: &'static str,
+    pub url: &'static str,
+    pub validation: &'static str,
+    pub response: fn() -> String,
+}
+
+crate::inventory::collect!(RouteContract);

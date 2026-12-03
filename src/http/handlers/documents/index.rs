@@ -28,7 +28,11 @@ pub struct ListProps {
     pub total: u64,
 }
 
-#[get(path = "/documents", group = Web)]
+#[get(
+    path = "/documents",
+    group = Web,
+    response = ListProps,
+)]
 pub async fn handler() -> laravel::Result<Page> {
     let paginator = Document::query()
         .order_by(Document::upload_started.desc())

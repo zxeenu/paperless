@@ -33,7 +33,11 @@ pub struct S3Object {
     pub key: String,
 }
 
-#[post(path = "/webhooks/rustfs", group = Api)]
+#[post(
+    path = "/webhooks/rustfs",
+    group = Api,
+    response = (),
+)]
 pub async fn handler(request: Request) -> laravel::Result<()> {
     let token = env::var("RUSTFS_WEBHOOK_TOKEN")?;
     let authorization = request.header("authorization").unwrap_or_default();

@@ -1,15 +1,13 @@
 use laravel::abort;
-use laravel::http::{Next, Request, Response};
-use laravel::{
-    http::middleware::Throttle,
-    inertia::{self, Page},
-};
+use laravel::http::{Next, Request, Response, middleware::Throttle};
+use laravel::inertia;
+use laravel::inertia::Page;
 use route_macros::get;
 use serde::Serialize;
 use ts_rs::TS;
 
 #[derive(Serialize, TS)]
-#[ts(export, rename = "DashboardProps")]
+#[ts(export, rename = "DashboardPageProps")]
 pub struct ListProps {
     pub laravel_version: String,
     pub welcome_text: String,
@@ -24,23 +22,25 @@ async fn ensure_api_key(request: Request, next: Next) -> laravel::Result<Respons
         abort!(599)
     }
 
-    // Pass the request to the next middleware/handler
+    // Pass the request to the next middleware/handler.
     let response = next.run(request).await;
 
     Ok(response)
 }
 
-#[get(path = "/",
-      group = Web,
-      middleware(Throttle::per_minute(60)),
-      middleware(ensure_api_key)
+#[get(
+    path = "/",
+    group = Web,
+    response = ListProps,
+    middleware(Throttle::per_minute(60)),
+    middleware(ensure_api_key)
 )]
-pub async fn handler() -> Page {
+pub async fn handler() -> laravel::Result<Page> {
     let props = ListProps {
         laravel_version: laravel::VERSION.to_string(),
         welcome_text: "Hello World I am finally here!!!!!!".to_string(),
         title: "Dashboard".to_string(),
     };
 
-    inertia::render("Welcome", props)
+    Ok(inertia::render("Welcome", props))
 }
