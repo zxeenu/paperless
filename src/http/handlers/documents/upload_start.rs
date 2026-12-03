@@ -1,4 +1,5 @@
 use crate::models::Document;
+use laravel::str;
 use laravel::{
     http::Json,
     model::create,
@@ -6,11 +7,10 @@ use laravel::{
     time::{Timestamp, ToSpan},
     validation::Validate,
 };
-use route_macros::get;
+use route_macros::post;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use ts_rs::TS;
-use uuid::Uuid;
 
 #[derive(Deserialize, Validate, TS)]
 #[ts(export, rename = "UploadLinkRequest")]
@@ -29,11 +29,13 @@ pub struct UploadResponse {
     pub expires_in: u64,
 }
 
-#[get(path = "/documents/upload/start", group = Web)]
+#[post(path = "/documents/upload/start", group = Web)]
 pub async fn handler(request: laravel::http::Request) -> laravel::Result<Json<UploadResponse>> {
     let input = request.parse::<UploadRequest>()?;
 
-    let key = format!("documents/{}", Uuid::new_v4());
+    let id = str::uuid();
+    let key = format!("documents/{id}");
+    tracing::debug!(key);
     let expires_in = 300;
 
     let disk = storage::disk("s3")?;

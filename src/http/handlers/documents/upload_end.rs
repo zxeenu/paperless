@@ -1,6 +1,6 @@
 use crate::{events::document_uploaded::DocumentUploaded, models::Document};
 use laravel::{http::Request, model::update, validation::Validate};
-use route_macros::get;
+use route_macros::post;
 use serde::Deserialize;
 use std::env;
 
@@ -33,7 +33,7 @@ pub struct S3Object {
     pub key: String,
 }
 
-#[get(path = "/webhooks/rustfs", group = Api)]
+#[post(path = "/webhooks/rustfs", group = Api)]
 pub async fn handler(request: Request) -> laravel::Result<()> {
     let token = env::var("RUSTFS_WEBHOOK_TOKEN")?;
     let authorization = request.header("authorization").unwrap_or_default();

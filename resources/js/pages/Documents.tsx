@@ -29,9 +29,9 @@ function formatDate(value: string | null): string {
   }).format(new Date(value));
 }
 
-function DocumentRow({ document }: { document: DocumentListItem }) {
+function DocumentUploadListener({ documentId }: { documentId: number }) {
   useEcho<{ document_id: number }>(
-    `documents.${document.id}`,
+    `documents.${documentId}`,
     ".DocumentUploaded",
     (event) => {
       console.log("Document uploaded:", event.document_id);
@@ -39,6 +39,10 @@ function DocumentRow({ document }: { document: DocumentListItem }) {
     },
   );
 
+  return null;
+}
+
+function DocumentRow({ document }: { document: DocumentListItem }) {
   async function download() {
     const response = await fetch(`/documents/${document.id}/download-link`);
 
@@ -71,6 +75,9 @@ function DocumentRow({ document }: { document: DocumentListItem }) {
         >
           {document.upload_ended ? "Uploaded" : "Uploading"}
         </Badge>
+        {!document.upload_ended && (
+          <DocumentUploadListener documentId={document.id} />
+        )}
       </Table.Td>
 
       <Table.Td>
