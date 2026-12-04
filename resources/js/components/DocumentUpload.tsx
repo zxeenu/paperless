@@ -1,7 +1,7 @@
-import { api } from '@/lib/api';
-import { Alert, Button, FileInput, Group, Paper, Progress, Stack, Text } from '@mantine/core';
-import { IconCheck, IconCloudUpload, IconFile } from '@tabler/icons-react';
-import { useState } from 'react';
+import { api } from "@/lib/api";
+import { Alert, Button, FileInput, Group, Paper, Progress, Stack, Text } from "@mantine/core";
+import { IconCheck, IconCloudUpload, IconFile } from "@tabler/icons-react";
+import { useState } from "react";
 
 interface DocumentUploadProps {
     onUploaded?: (key: string) => void;
@@ -46,8 +46,8 @@ function uploadFile({ url, method, headers, file, onProgress }: UploadFileOption
             }
         };
 
-        xhr.onerror = () => reject(new Error('Network error during upload.'));
-        xhr.onabort = () => reject(new Error('Upload was cancelled.'));
+        xhr.onerror = () => reject(new Error("Network error during upload."));
+        xhr.onabort = () => reject(new Error("Upload was cancelled."));
 
         xhr.send(file);
     });
@@ -69,14 +69,14 @@ export default function DocumentUpload({ onUploaded }: DocumentUploadProps) {
         setUploaded(false);
 
         try {
-            const { data: upload, error } = await api.POST('/documents/upload/start', {
+            const { data: upload, error } = await api.POST("/documents/upload/start", {
                 headers: {
-                    Accept: 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
+                    Accept: "application/json",
+                    "X-Requested-With": "XMLHttpRequest",
                 },
                 body: {
                     original_filename: file.name,
-                    content_type: file.type || 'application/octet-stream',
+                    content_type: file.type || "application/octet-stream",
                 },
             });
 
@@ -85,7 +85,7 @@ export default function DocumentUpload({ onUploaded }: DocumentUploadProps) {
             }
 
             if (!upload) {
-                throw new Error('Could not generate an upload link.');
+                throw new Error("Could not generate an upload link.");
             }
 
             await uploadFile({
@@ -101,7 +101,7 @@ export default function DocumentUpload({ onUploaded }: DocumentUploadProps) {
 
             onUploaded?.(upload.key);
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Something went wrong.');
+            setError(err instanceof Error ? err.message : "Something went wrong.");
         } finally {
             setUploading(false);
         }

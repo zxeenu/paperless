@@ -1,20 +1,30 @@
-import { components } from '@/types/api';
-import { useForm } from '@inertiajs/react';
-import { Button, Checkbox, Container, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
-import { IconLock, IconMail } from '@tabler/icons-react';
+import { components } from "@/types/api";
+import { useForm } from "@inertiajs/react";
+import {
+    Button,
+    Checkbox,
+    Container,
+    Paper,
+    PasswordInput,
+    Stack,
+    Text,
+    TextInput,
+    Title,
+} from "@mantine/core";
+import { IconLock, IconMail } from "@tabler/icons-react";
 
-type LoginForm = components['schemas']['Login'];
+type LoginForm = components["schemas"]["Login"];
 
 export default function Login() {
     const { data, setData, post, processing, errors } = useForm<LoginForm>({
-        email: '',
-        password: '',
+        email: "",
+        password: "",
         remember: false,
     });
 
     function submit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        post('/login');
+        post("/login");
     }
 
     return (
@@ -38,7 +48,7 @@ export default function Login() {
                                 autoComplete="email"
                                 required
                                 value={data.email}
-                                onChange={(event) => setData('email', event.currentTarget.value)}
+                                onChange={(event) => setData("email", event.currentTarget.value)}
                                 error={errors.email}
                             />
 
@@ -49,14 +59,16 @@ export default function Login() {
                                 autoComplete="current-password"
                                 required
                                 value={data.password}
-                                onChange={(event) => setData('password', event.currentTarget.value)}
+                                onChange={(event) => setData("password", event.currentTarget.value)}
                                 error={errors.password}
                             />
 
                             <Checkbox
                                 label="Remember me"
                                 checked={data.remember}
-                                onChange={(event) => setData('remember', event.currentTarget.checked)}
+                                onChange={(event) =>
+                                    setData("remember", event.currentTarget.checked)
+                                }
                             />
 
                             <Button type="submit" fullWidth loading={processing}>

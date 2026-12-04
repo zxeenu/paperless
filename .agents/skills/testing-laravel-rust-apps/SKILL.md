@@ -1,4 +1,5 @@
 ---
+
 name: testing-laravel-rust-apps
 description: Writes straightforward, high-signal tests for Laravel for Rust applications using HTTP feature tests, subsystem fakes, and direct tests for jobs, listeners, and scheduled logic. Use when adding or updating tests under tests/.
 ---
@@ -84,17 +85,17 @@ async fn users_can_create_a_post(app: Application) -> laravel::Result<()> {
 
 Always bind the fake handle to a named variable—never `let _ = mail::fake();`, which drops the guard immediately and disables the fake.
 
-| Subsystem | Fake |
-| --- | --- |
-| Queues | `let queue = queue::fake();` |
-| Mail | `let mail = mail::fake();` |
+| Subsystem     | Fake                                        |
+| ------------- | ------------------------------------------- |
+| Queues        | `let queue = queue::fake();`                |
+| Mail          | `let mail = mail::fake();`                  |
 | Notifications | `let notifications = notification::fake();` |
-| Events | `let events = event::fake();` |
-| HTTP client | `let http = client::fake();` |
-| File storage | `let disk = storage::fake("public");` |
-| Broadcasting | `let broadcast = broadcast::fake();` |
-| Feature flags | `let features = feature::fake();` |
-| Processes | `let process = process::fake();` |
+| Events        | `let events = event::fake();`               |
+| HTTP client   | `let http = client::fake();`                |
+| File storage  | `let disk = storage::fake("public");`       |
+| Broadcasting  | `let broadcast = broadcast::fake();`        |
+| Feature flags | `let features = feature::fake();`           |
+| Processes     | `let process = process::fake();`            |
 
 Prefer faking notifications as a whole (`notification::fake()`) rather than faking individual delivery channels like SMS or Slack separately. For custom application services bound in the container, use `app.swap(MyService::fake())` or `app.swap_as(...)` before sending requests.
 

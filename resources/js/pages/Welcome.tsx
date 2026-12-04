@@ -1,9 +1,9 @@
-import laravel from '../../images/laravel.svg';
-import type { components } from '@/types/api';
+import laravel from "../../images/laravel.svg";
+import type { components } from "@/types/api";
 
-const docs = 'https://laravel.com/rust/docs';
+const docs = "https://laravel.com/rust/docs";
 
-type PageProps = components['schemas']['DashboardPageProps'];
+type PageProps = components["schemas"]["DashboardPageProps"];
 
 export default function Welcome(props: PageProps) {
     return (

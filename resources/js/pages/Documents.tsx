@@ -1,35 +1,47 @@
-import DocumentUpload from '@/components/DocumentUpload';
-import { api } from '@/lib/api';
-import type { components } from '@/types/api';
-import { router } from '@inertiajs/react';
-import { useEcho } from '@laravel/echo-react';
-import { Badge, Button, Drawer, Group, Pagination, Paper, ScrollArea, Stack, Table, Text, Title } from '@mantine/core';
-import { IconPlus, IconUpload, IconDownload } from '@tabler/icons-react';
-import { useState } from 'react';
+import DocumentUpload from "@/components/DocumentUpload";
+import { api } from "@/lib/api";
+import type { components } from "@/types/api";
+import { router } from "@inertiajs/react";
+import { useEcho } from "@laravel/echo-react";
+import {
+    Badge,
+    Button,
+    Drawer,
+    Group,
+    Pagination,
+    Paper,
+    ScrollArea,
+    Stack,
+    Table,
+    Text,
+    Title,
+} from "@mantine/core";
+import { IconPlus, IconUpload, IconDownload } from "@tabler/icons-react";
+import { useState } from "react";
 
-type PageProps = components['schemas']['DocumentsPageProps'];
+type PageProps = components["schemas"]["DocumentsPageProps"];
 
 function formatDate(value: string | null): string {
-    if (!value) return '—';
+    if (!value) return "—";
 
     return new Intl.DateTimeFormat(undefined, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
+        dateStyle: "medium",
+        timeStyle: "short",
     }).format(new Date(value));
 }
 
 function DocumentUploadListener({ documentId }: { documentId: number }) {
-    useEcho<{ document_id: number }>(`documents.${documentId}`, '.DocumentUploaded', (event) => {
-        console.log('Document uploaded:', event.document_id);
+    useEcho<{ document_id: number }>(`documents.${documentId}`, ".DocumentUploaded", (event) => {
+        console.log("Document uploaded:", event.document_id);
         router.reload();
     });
 
     return null;
 }
 
-function DocumentRow({ document }: { document: PageProps['documents'][number] }) {
+function DocumentRow({ document }: { document: PageProps["documents"][number] }) {
     async function download() {
-        const { data, error } = await api.GET('/documents/{document}/download-link', {
+        const { data, error } = await api.GET("/documents/{document}/download-link", {
             params: {
                 path: {
                     document: document.id.toString(),
@@ -38,10 +50,10 @@ function DocumentRow({ document }: { document: PageProps['documents'][number] })
         });
 
         if (error) {
-            throw new Error('Failed to generate download URL');
+            throw new Error("Failed to generate download URL");
         }
 
-        window.open(data.url, '_blank', 'noopener,noreferrer');
+        window.open(data.url, "_blank", "noopener,noreferrer");
     }
 
     return (
@@ -61,8 +73,8 @@ function DocumentRow({ document }: { document: PageProps['documents'][number] })
             </Table.Td>
 
             <Table.Td>
-                <Badge color={document.upload_ended ? 'green' : 'yellow'} variant="light">
-                    {document.upload_ended ? 'Uploaded' : 'Uploading'}
+                <Badge color={document.upload_ended ? "green" : "yellow"} variant="light">
+                    {document.upload_ended ? "Uploaded" : "Uploading"}
                 </Badge>
 
                 {!document.upload_ended && <DocumentUploadListener documentId={document.id} />}
@@ -114,7 +126,10 @@ export default function Documents(props: PageProps) {
                         </Text>
                     </div>
 
-                    <Button leftSection={<IconPlus size={16} />} onClick={() => setUploadOpened(true)}>
+                    <Button
+                        leftSection={<IconPlus size={16} />}
+                        onClick={() => setUploadOpened(true)}
+                    >
                         Upload document
                     </Button>
                 </Group>
@@ -155,7 +170,7 @@ export default function Documents(props: PageProps) {
 
                     <Group justify="space-between" p="md">
                         <Text size="sm" c="dimmed">
-                            {props.total} document{props.total === 1 ? '' : 's'}
+                            {props.total} document{props.total === 1 ? "" : "s"}
                         </Text>
 
                         <Pagination
