@@ -1,4 +1,3 @@
-import { components } from "@/types/api";
 import { useForm } from "@inertiajs/react";
 import {
     Button,
@@ -12,6 +11,7 @@ import {
     Title,
 } from "@mantine/core";
 import { IconLock, IconMail } from "@tabler/icons-react";
+import type { components } from "@/types/api";
 
 type LoginForm = components["schemas"]["Login"];
 

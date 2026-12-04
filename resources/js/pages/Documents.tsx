@@ -1,6 +1,3 @@
-import DocumentUpload from "@/components/DocumentUpload";
-import { api } from "@/lib/api";
-import type { components } from "@/types/api";
 import { router } from "@inertiajs/react";
 import { useEcho } from "@laravel/echo-react";
 import {
@@ -16,8 +13,11 @@ import {
     Text,
     Title,
 } from "@mantine/core";
-import { IconPlus, IconUpload, IconDownload } from "@tabler/icons-react";
+import { IconDownload, IconPlus, IconUpload } from "@tabler/icons-react";
 import { useState } from "react";
+import DocumentUpload from "@/components/DocumentUpload";
+import { api } from "@/lib/api";
+import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["DocumentsPageProps"];
 

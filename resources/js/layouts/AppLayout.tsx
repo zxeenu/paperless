@@ -1,14 +1,14 @@
+import { Head, Link, usePage } from "@inertiajs/react";
 import { AppShell, Burger, Group, NavLink, ScrollArea, Text, Title } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import {
     IconFiles,
     IconFolder,
+    IconGalaxy,
     IconHome,
     IconSettings,
     IconSignature,
-    IconGalaxy,
 } from "@tabler/icons-react";
-import { Head, Link, usePage } from "@inertiajs/react";
 
 interface AppLayoutProps {
     children: React.ReactNode;

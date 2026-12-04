@@ -1,7 +1,7 @@
-import { api } from "@/lib/api";
 import { Alert, Button, FileInput, Group, Paper, Progress, Stack, Text } from "@mantine/core";
 import { IconCheck, IconCloudUpload, IconFile } from "@tabler/icons-react";
 import { useState } from "react";
+import { api } from "@/lib/api";
 
 interface DocumentUploadProps {
     onUploaded?: (key: string) => void;
