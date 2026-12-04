@@ -157,3 +157,32 @@ async fn documents_page_only_displays_documents_owned_by_current_tenant(app: App
 
     Ok(())
 }
+
+#[laravel::test]
+async fn tenant_members_can_download_completed_documents(app: Application) -> laravel::Result<()> {
+    let _disk = laravel::storage::fake("s3").unwrap();
+
+    let user = User::factory().create().await?;
+    let tenant = Tenant::factory().create().await?;
+
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+
+    let expected_prefix = format!("http://{}/s3/{}?expires=", tenant.domain, document.storage_key);
+
+    app.get(format!("/documents/{}/download-link", document.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_json_path_where("url", |url: String| {
+            url.starts_with(&expected_prefix) && url.ends_with("&operation=download")
+        });
+
+    Ok(())
+}
