@@ -1,4 +1,4 @@
-import { UploadLinkResponse } from "@/types/bindings/UploadLinkResponse";
+import { components } from "@/types/api";
 import {
   Alert,
   Button,
@@ -15,6 +15,8 @@ import { useState } from "react";
 interface DocumentUploadProps {
   onUploaded?: (key: string) => void;
 }
+
+type UploadLinkResponse = components["schemas"]["UploadResponse"]
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
