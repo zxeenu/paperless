@@ -289,6 +289,7 @@ export interface components {
             /** @default false */
             remember: boolean;
         };
+        LoginPageProps: Record<string, never>;
         DownloadLinkResponse: {
             url: string;
         };
@@ -315,7 +316,6 @@ export interface components {
             upload_started: string;
             upload_ended?: string | null;
         };
-        LoginPageProps: Record<string, never>;
         UploadEventRecord: {
             eventName: string;
             s3: components["schemas"]["S3Event"];

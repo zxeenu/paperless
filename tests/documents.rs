@@ -1,4 +1,4 @@
-use app::models::{User, tenant::Tenant, tenant_user::TenantUser};
+use app::models::{User, document::Document, tenant::Tenant, tenant_user::TenantUser};
 use laravel::str;
 use laravel::testing::prelude::*;
 
@@ -21,6 +21,20 @@ async fn authenticated_users_without_tenant_context_cannot_download_documents(ap
         .acting_as(&user)
         .await
         .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn authenticated_non_members_cannot_access_a_tenant(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let tenant = Tenant::factory().create().await?;
+
+    app.get("/documents")
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_forbidden();
 
     Ok(())
 }
@@ -63,6 +77,84 @@ async fn invalid_document_ids_return_not_found(app: Application) -> laravel::Res
         .acting_as(&user)
         .await
         .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn tenant_members_cannot_download_documents_owned_by_another_tenant(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    let tenant_a = Tenant::factory().create().await?;
+    let tenant_b = Tenant::factory().create().await?;
+
+    TenantUser::factory()
+        .for_tenant(tenant_b.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    let document = Document::factory().for_tenant(tenant_a.id).create().await?;
+
+    app.get(&format!("/documents/{}/download-link", document.id))
+        .header("Host", &tenant_b.domain)
+        .acting_as(&user)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn incomplete_documents_cannot_be_downloaded(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let tenant = Tenant::factory().create().await?;
+
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    let document = Document::factory().for_tenant(tenant.id).incomplete().create().await?;
+
+    app.get(&format!("/documents/{}/download-link", document.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_status(409);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn documents_page_only_displays_documents_owned_by_current_tenant(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    let tenant_a = Tenant::factory().create().await?;
+    let tenant_b = Tenant::factory().create().await?;
+
+    TenantUser::factory()
+        .for_tenant(tenant_b.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    let document_a = Document::factory().for_tenant(tenant_a.id).create().await?;
+
+    let document_b = Document::factory().for_tenant(tenant_b.id).create().await?;
+
+    assert_ne!(document_a.id, document_b.id);
+
+    app.get("/documents")
+        .header("Host", &tenant_b.domain)
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Documents")
+        .equals("documents.0.id", document_b.id.to_string())
+        .equals("total", 1_u64);
 
     Ok(())
 }

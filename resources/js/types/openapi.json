@@ -1369,6 +1369,9 @@
                 },
                 "required": ["email", "password"]
             },
+            "LoginPageProps": {
+                "type": "object"
+            },
             "DownloadLinkResponse": {
                 "type": "object",
                 "properties": {
@@ -1458,9 +1461,6 @@
                     "content_type",
                     "upload_started"
                 ]
-            },
-            "LoginPageProps": {
-                "type": "object"
             },
             "UploadEventRecord": {
                 "type": "object",

@@ -1,5 +1,5 @@
 use laravel::db::sqlx::types::uuid;
-use laravel::model::{Draft, Hooks, model};
+use laravel::model::{Draft, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
 use crate::tenancy::current_tenant_id;
@@ -24,5 +24,29 @@ impl Hooks for Document {
         }
 
         Ok(())
+    }
+}
+
+#[factory(Document)]
+pub struct DocumentFactory;
+
+impl DocumentFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Document> {
+        create!(Document {
+            tenant_id: fake.uuid(),
+            storage_key: format!("documents/{}", fake.uuid()),
+            original_filename: "document.pdf",
+            content_type: "application/pdf",
+            upload_started: laravel::now(),
+            upload_ended: Some(laravel::now()),
+        })
+    }
+
+    pub fn for_tenant(self, tenant_id: uuid::Uuid) -> Self {
+        self.state(move |document, _| document.tenant_id(tenant_id))
+    }
+
+    pub fn incomplete(self) -> Self {
+        self.state(|document, _| document.upload_ended(None::<Timestamp>))
     }
 }
