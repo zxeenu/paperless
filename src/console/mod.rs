@@ -1,5 +1,6 @@
 mod bootstrap_dev;
 mod inspire;
+mod make_model;
 mod setup;
 use laravel::schedule::{self, Schedule};
 

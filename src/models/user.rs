@@ -1,4 +1,5 @@
 use laravel::auth::{Authenticatable, RememberToken};
+use laravel::db::sqlx::types::uuid;
 use laravel::hash::PasswordHash;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
@@ -6,7 +7,7 @@ use laravel::time::Timestamp;
 #[model]
 #[derive(Authenticatable)]
 pub struct User {
-    pub id: i64,
+    pub id: uuid::Uuid,
     pub name: String,
     pub email: String,
     pub email_verified_at: Option<Timestamp>,

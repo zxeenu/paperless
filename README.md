@@ -5,7 +5,19 @@
 ```bash
 laravel migrate
 laravel setup # needed to setup buckets. Only needs to be invoked once. envs should be set.
+laravel bootstrap_dev
 laravel dev
+```
+
+## Quick Commands
+
+```bash
+
+laravel make:migration create_tenants_table
+laravel make:migration create_tenant_user_table
+
+laravel make:model Tenant
+laravel make:model TenantUser
 ```
 
 ## About Laravel

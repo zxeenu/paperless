@@ -293,6 +293,9 @@ export interface components {
             /** @default false */
             remember: boolean;
         };
+        DownloadLinkResponse: {
+            url: string;
+        };
         UploadRequest: {
             original_filename: string;
             content_type: string;
@@ -307,15 +310,12 @@ export interface components {
             /** Format: uint64 */
             expires_in: number;
         };
+        LoginPageProps: Record<string, never>;
         DashboardPageProps: {
             laravel_version: string;
             welcome_text: string;
             title: string;
         };
-        DownloadLinkResponse: {
-            url: string;
-        };
-        LoginPageProps: Record<string, never>;
         UploadEventRecord: {
             eventName: string;
             s3: components["schemas"]["S3Event"];

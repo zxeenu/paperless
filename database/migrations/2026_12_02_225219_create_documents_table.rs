@@ -3,7 +3,7 @@ use laravel::db::AnyTransaction;
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("documents", |table| {
-            table.id();
+            table.uuid("id").primary();
 
             table.string("storage_key").unique();
             table.string("original_filename");
