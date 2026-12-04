@@ -1,0 +1,88 @@
+import { components } from "@/types/api";
+import { useForm } from "@inertiajs/react";
+import {
+  Anchor,
+  Button,
+  Checkbox,
+  Container,
+  Paper,
+  PasswordInput,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+} from "@mantine/core";
+import { IconLock, IconMail } from "@tabler/icons-react";
+
+type LoginForm = components["schemas"]["Login"];
+
+export default function Login() {
+  const { data, setData, post, processing, errors } = useForm<LoginForm>({
+    email: "",
+    password: "",
+    remember: false,
+  });
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    post("/login");
+  }
+
+  return (
+    <Container size={420} my="xl">
+      <Stack gap="lg">
+        <Stack align="center" gap="xs">
+          <Title order={2}>Welcome back</Title>
+          <Text c="dimmed" size="sm">
+            Sign in to manage your documents.
+          </Text>
+        </Stack>
+
+        <Paper withBorder shadow="sm" radius="md" p="xl">
+          <form onSubmit={submit}>
+            <Stack gap="md">
+              <TextInput
+                label="Email address"
+                placeholder="you@example.com"
+                leftSection={<IconMail size={16} />}
+                type="email"
+                autoComplete="email"
+                required
+                value={data.email}
+                onChange={(event) =>
+                  setData("email", event.currentTarget.value)
+                }
+                error={errors.email}
+              />
+
+              <PasswordInput
+                label="Password"
+                placeholder="Your password"
+                leftSection={<IconLock size={16} />}
+                autoComplete="current-password"
+                required
+                value={data.password}
+                onChange={(event) =>
+                  setData("password", event.currentTarget.value)
+                }
+                error={errors.password}
+              />
+
+              <Checkbox
+                label="Remember me"
+                checked={data.remember}
+                onChange={(event) =>
+                  setData("remember", event.currentTarget.checked)
+                }
+              />
+
+              <Button type="submit" fullWidth loading={processing}>
+                Sign in
+              </Button>
+            </Stack>
+          </form>
+        </Paper>
+      </Stack>
+    </Container>
+  );
+}

@@ -27,7 +27,7 @@ configureEcho({
 
 void createInertiaApp({
   serverHead: true,
-  layout: () => AppLayout,
+  layout: (page) => (page === "Login" ? undefined : AppLayout),
   progress: {
     color: "#F53003",
   },

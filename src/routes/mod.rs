@@ -2,7 +2,7 @@ pub mod api;
 pub mod channels;
 pub mod web;
 
-use laravel::routing::Router;
+use laravel::{http::IntoMiddleware, routing::Router};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum RouteGroup {
@@ -19,11 +19,21 @@ pub struct RouteRegistration {
 
 inventory::collect!(RouteRegistration);
 
-pub fn register_tagged_routes(router: &mut Router, group: RouteGroup) {
-    for registration in inventory::iter::<RouteRegistration> {
-        if registration.group == group {
-            (registration.register)(router);
+pub fn register_tagged_routes<M>(router: &mut Router, group: RouteGroup, middleware: Option<M>)
+where
+    M: IntoMiddleware,
+{
+    let register = |router: &mut Router| {
+        for registration in inventory::iter::<RouteRegistration> {
+            if registration.group == group {
+                (registration.register)(router);
+            }
         }
+    };
+
+    match middleware {
+        Some(middleware) => router.middleware(middleware).group(register),
+        None => router.group(register),
     }
 }
 

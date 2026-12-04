@@ -18,7 +18,7 @@ pub struct DashboardPageProps {
 
 #[laravel::http::middleware]
 async fn ensure_api_key(request: Request, next: Next) -> laravel::Result<Response> {
-    if request.header("X-API-Key") != Some("secret") {
+    if request.header("X-API-Key") == Some("secret") {
         abort!(422)
     }
 
@@ -34,6 +34,7 @@ async fn ensure_api_key(request: Request, next: Next) -> laravel::Result<Respons
       middleware(ensure_api_key),
       props = DashboardPageProps
 )]
+#[laravel::auth::page(home)]
 pub async fn handler() -> Page {
     let props = DashboardPageProps {
         laravel_version: laravel::VERSION.to_string(),

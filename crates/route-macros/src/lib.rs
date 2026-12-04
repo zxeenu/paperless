@@ -1,7 +1,7 @@
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};
 use syn::{
-    Expr, GenericArgument, Ident, ItemFn, LitInt, LitStr, PathArguments, Token, Type,
+    Expr, Ident, ItemFn, LitInt, LitStr, Token, Type,
     parse::{Parse, ParseStream},
     parse_macro_input,
     punctuated::Punctuated,
@@ -11,6 +11,7 @@ enum RouteOption {
     Middleware(Expr),
     WithoutMiddleware(Type),
     Props(Type),
+    Body(Type),
 }
 
 struct RouteArgs {
@@ -25,6 +26,7 @@ impl Parse for RouteArgs {
         let mut path = None;
         let mut group = None;
         let mut props = false;
+        let mut body = false;
         let mut responses = None;
         let mut options = Vec::new();
 
@@ -60,6 +62,18 @@ impl Parse for RouteArgs {
 
                     options.push(RouteOption::Props(ty));
                     props = true;
+                }
+
+                "body" => {
+                    if body {
+                        return Err(syn::Error::new(name.span(), "`body` can only be specified once"));
+                    }
+
+                    input.parse::<Token![=]>()?;
+                    let ty: Type = input.parse()?;
+
+                    options.push(RouteOption::Body(ty));
+                    body = true;
                 }
 
                 "responses" => {
@@ -122,7 +136,7 @@ impl Parse for RouteArgs {
                 _ => {
                     return Err(syn::Error::new(
                         name.span(),
-                        "Expected `path`, `group`, `props`, `responses`, `middleware`, or `without_middleware`",
+                        "Expected `path`, `group`, `body`, `props`, `responses`, `middleware`, or `without_middleware`",
                     ));
                 }
             }
@@ -141,40 +155,54 @@ impl Parse for RouteArgs {
     }
 }
 
-/// Returns the first type argument of a generic type with the given name.
-fn first_type_argument<'a>(ty: &'a Type, name: &str) -> Option<&'a Type> {
-    let Type::Path(ty) = ty else {
-        return None;
-    };
-
-    let segment = ty.path.segments.last()?;
-
-    if segment.ident != name {
-        return None;
-    }
-
-    let PathArguments::AngleBracketed(arguments) = &segment.arguments else {
-        return None;
-    };
-
-    arguments.args.iter().find_map(|argument| {
-        if let GenericArgument::Type(ty) = argument {
-            Some(ty)
-        } else {
-            None
-        }
-    })
-}
-
-/// Extracts the JSON response type from a handler's return type.
 fn json_response_type(output: &syn::ReturnType) -> Option<&Type> {
     let syn::ReturnType::Type(_, ty) = output else {
         return None;
     };
 
-    let ty = first_type_argument(ty, "Result").unwrap_or(ty);
+    let Type::Path(ty) = ty.as_ref() else {
+        return None;
+    };
 
-    first_type_argument(ty, "Json")
+    let segment = ty.path.segments.last()?;
+
+    if segment.ident != "Result" {
+        return None;
+    }
+
+    let syn::PathArguments::AngleBracketed(arguments) = &segment.arguments else {
+        return None;
+    };
+
+    let result_type = arguments.args.iter().find_map(|argument| {
+        if let syn::GenericArgument::Type(ty) = argument {
+            Some(ty)
+        } else {
+            None
+        }
+    })?;
+
+    let Type::Path(response) = result_type else {
+        return None;
+    };
+
+    let segment = response.path.segments.last()?;
+
+    if segment.ident != "Json" {
+        return None;
+    }
+
+    let syn::PathArguments::AngleBracketed(arguments) = &segment.arguments else {
+        return None;
+    };
+
+    arguments.args.iter().find_map(|argument| {
+        if let syn::GenericArgument::Type(ty) = argument {
+            Some(ty)
+        } else {
+            None
+        }
+    })
 }
 
 fn route(method: &str, args: TokenStream, input: TokenStream) -> TokenStream {
@@ -209,41 +237,46 @@ fn route(method: &str, args: TokenStream, input: TokenStream) -> TokenStream {
             route.without_middleware::<#middleware>();
         }),
 
-        RouteOption::Props(_) => None,
+        RouteOption::Props(_) | RouteOption::Body(_) => None,
     });
 
+    // Register the explicitly declared request body schema.
+    let body_registration = args.options.iter().find_map(|option| match option {
+        RouteOption::Body(body) => Some(quote! {
+            let operation = operation.body::<#body>();
+        }),
+
+        _ => None,
+    });
+
+    // Register typed JSON response schemas.
     let response_registration = match json_response_type(&handler.sig.output) {
         Some(response_type) => {
-            let statuses = &args.responses;
+            let registrations = args.responses.iter().map(|status| {
+                quote! {
+                    let operation = operation.response::<#response_type>(#status);
+                }
+            });
 
             quote! {
-                provider.operation(#handler_name, |operation| {
-                    let operation = operation;
-                    #(
-                        let operation = operation.response::<#response_type>(#statuses);
-                    )*
-                    operation
-                })
+                #(#registrations)*
             }
         }
 
-        None => quote! {
-            provider
-        },
+        None => quote! {},
     };
 
+    // Register explicitly declared page props response schemas.
     let props_registration = args.options.iter().filter_map(|option| match option {
         RouteOption::Props(props) => {
-            let statuses = &args.responses;
+            let registrations = args.responses.iter().map(|status| {
+                quote! {
+                    let operation = operation.response::<#props>(#status);
+                }
+            });
 
             Some(quote! {
-                provider = provider.operation(#handler_name, |operation| {
-                    let operation = operation;
-                    #(
-                        let operation = operation.response::<#props>(#statuses);
-                    )*
-                    operation
-                });
+                #(#registrations)*
             })
         }
 
@@ -264,9 +297,17 @@ fn route(method: &str, args: TokenStream, input: TokenStream) -> TokenStream {
         fn #openapi_register_name(
             mut provider: ::laravel_openapi::OpenApiServiceProvider,
         ) -> ::laravel_openapi::OpenApiServiceProvider {
-            provider = #response_registration;
+            provider = provider.operation(#handler_name, |operation| {
+                let operation = operation;
 
-            #(#props_registration)*
+                #body_registration
+
+                #response_registration
+
+                #(#props_registration)*
+
+                operation
+            });
 
             provider
         }
