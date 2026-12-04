@@ -1,17 +1,18 @@
 use laravel::{http::Json, storage, time::ToSpan};
+use laravel_openapi::schemars;
 use route_macros::get;
 use serde::Serialize;
 use ts_rs::TS;
 
 use crate::models::Document;
 
-#[derive(Serialize, TS)]
+#[derive(Serialize, laravel_openapi::schemars::JsonSchema, TS)]
 #[ts(export, rename = "DownloadLinkResponse")]
 pub struct DownloadLinkResponse {
     pub url: String,
 }
 
-#[get(path = "/documents/{document}/download-link", group = Web)]
+#[get(path = "/documents/{document}/download-link", group = Web, responses(200))]
 pub async fn handler(document: Document) -> laravel::Result<Json<DownloadLinkResponse>> {
     // Only allow downloads after the upload has completed.
     if document.upload_ended.is_none() {

@@ -1,7 +1,7 @@
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};
 use syn::{
-    Expr, Ident, ItemFn, LitStr, Token, Type,
+    Expr, GenericArgument, Ident, ItemFn, LitInt, LitStr, PathArguments, Token, Type,
     parse::{Parse, ParseStream},
     parse_macro_input,
     punctuated::Punctuated,
@@ -10,11 +10,13 @@ use syn::{
 enum RouteOption {
     Middleware(Expr),
     WithoutMiddleware(Type),
+    Props(Type),
 }
 
 struct RouteArgs {
     path: LitStr,
     group: Ident,
+    responses: Vec<u16>,
     options: Vec<RouteOption>,
 }
 
@@ -22,6 +24,8 @@ impl Parse for RouteArgs {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let mut path = None;
         let mut group = None;
+        let mut props = false;
+        let mut responses = None;
         let mut options = Vec::new();
 
         while !input.is_empty() {
@@ -46,6 +50,57 @@ impl Parse for RouteArgs {
                     group = Some(input.parse()?);
                 }
 
+                "props" => {
+                    if props {
+                        return Err(syn::Error::new(name.span(), "`props` can only be specified once"));
+                    }
+
+                    input.parse::<Token![=]>()?;
+                    let ty: Type = input.parse()?;
+
+                    options.push(RouteOption::Props(ty));
+                    props = true;
+                }
+
+                "responses" => {
+                    if responses.is_some() {
+                        return Err(syn::Error::new(name.span(), "`responses` can only be specified once"));
+                    }
+
+                    let content;
+                    syn::parenthesized!(content in input);
+
+                    let statuses = Punctuated::<LitInt, Token![,]>::parse_terminated(&content)?;
+
+                    let mut parsed = Vec::new();
+
+                    for status in statuses {
+                        let code = status.base10_parse::<u16>()?;
+
+                        if !(100..=599).contains(&code) {
+                            return Err(syn::Error::new(
+                                status.span(),
+                                "HTTP status codes must be between 100 and 599",
+                            ));
+                        }
+
+                        if parsed.contains(&code) {
+                            return Err(syn::Error::new(status.span(), "Duplicate HTTP status code"));
+                        }
+
+                        parsed.push(code);
+                    }
+
+                    if parsed.is_empty() {
+                        return Err(syn::Error::new(
+                            name.span(),
+                            "`responses` must contain at least one status code",
+                        ));
+                    }
+
+                    responses = Some(parsed);
+                }
+
                 "middleware" => {
                     let content;
                     syn::parenthesized!(content in input);
@@ -67,7 +122,7 @@ impl Parse for RouteArgs {
                 _ => {
                     return Err(syn::Error::new(
                         name.span(),
-                        "Expected `path`, `group`, `middleware`, or `without_middleware`",
+                        "Expected `path`, `group`, `props`, `responses`, `middleware`, or `without_middleware`",
                     ));
                 }
             }
@@ -80,9 +135,46 @@ impl Parse for RouteArgs {
         Ok(Self {
             path: path.ok_or_else(|| input.error("Missing required argument `path`"))?,
             group: group.ok_or_else(|| input.error("Missing required argument `group`"))?,
+            responses: responses.unwrap_or_else(|| vec![200]),
             options,
         })
     }
+}
+
+/// Returns the first type argument of a generic type with the given name.
+fn first_type_argument<'a>(ty: &'a Type, name: &str) -> Option<&'a Type> {
+    let Type::Path(ty) = ty else {
+        return None;
+    };
+
+    let segment = ty.path.segments.last()?;
+
+    if segment.ident != name {
+        return None;
+    }
+
+    let PathArguments::AngleBracketed(arguments) = &segment.arguments else {
+        return None;
+    };
+
+    arguments.args.iter().find_map(|argument| {
+        if let GenericArgument::Type(ty) = argument {
+            Some(ty)
+        } else {
+            None
+        }
+    })
+}
+
+/// Extracts the JSON response type from a handler's return type.
+fn json_response_type(output: &syn::ReturnType) -> Option<&Type> {
+    let syn::ReturnType::Type(_, ty) = output else {
+        return None;
+    };
+
+    let ty = first_type_argument(ty, "Result").unwrap_or(ty);
+
+    first_type_argument(ty, "Json")
 }
 
 fn route(method: &str, args: TokenStream, input: TokenStream) -> TokenStream {
@@ -90,7 +182,9 @@ fn route(method: &str, args: TokenStream, input: TokenStream) -> TokenStream {
     let handler = parse_macro_input!(input as ItemFn);
 
     let handler_name = &handler.sig.ident;
+
     let register_name = format_ident!("__paperless_register_{}", handler_name);
+    let openapi_register_name = format_ident!("__paperless_openapi_{}", handler_name);
 
     let path = args.path;
 
@@ -106,18 +200,54 @@ fn route(method: &str, args: TokenStream, input: TokenStream) -> TokenStream {
 
     let method = Ident::new(method, proc_macro2::Span::call_site());
 
-    let options = args.options.iter().map(|option| match option {
-        RouteOption::Middleware(middleware) => {
+    let options = args.options.iter().filter_map(|option| match option {
+        RouteOption::Middleware(middleware) => Some(quote! {
+            route.middleware(#middleware);
+        }),
+
+        RouteOption::WithoutMiddleware(middleware) => Some(quote! {
+            route.without_middleware::<#middleware>();
+        }),
+
+        RouteOption::Props(_) => None,
+    });
+
+    let response_registration = match json_response_type(&handler.sig.output) {
+        Some(response_type) => {
+            let statuses = &args.responses;
+
             quote! {
-                route.middleware(#middleware);
+                provider.operation(#handler_name, |operation| {
+                    let operation = operation;
+                    #(
+                        let operation = operation.response::<#response_type>(#statuses);
+                    )*
+                    operation
+                })
             }
         }
 
-        RouteOption::WithoutMiddleware(middleware) => {
-            quote! {
-                route.without_middleware::<#middleware>();
-            }
+        None => quote! {
+            provider
+        },
+    };
+
+    let props_registration = args.options.iter().filter_map(|option| match option {
+        RouteOption::Props(props) => {
+            let statuses = &args.responses;
+
+            Some(quote! {
+                provider = provider.operation(#handler_name, |operation| {
+                    let operation = operation;
+                    #(
+                        let operation = operation.response::<#props>(#statuses);
+                    )*
+                    operation
+                });
+            })
         }
+
+        _ => None,
     });
 
     quote! {
@@ -131,10 +261,22 @@ fn route(method: &str, args: TokenStream, input: TokenStream) -> TokenStream {
             #(#options)*
         }
 
+        fn #openapi_register_name(
+            mut provider: ::laravel_openapi::OpenApiServiceProvider,
+        ) -> ::laravel_openapi::OpenApiServiceProvider {
+            provider = #response_registration;
+
+            #(#props_registration)*
+
+            provider
+        }
+
         crate::inventory::submit! {
             crate::routes::RouteRegistration {
                 group: #group,
+                path: #path,
                 register: #register_name,
+                openapi: #openapi_register_name,
             }
         }
     }

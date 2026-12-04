@@ -4,7 +4,7 @@ use route_macros::get;
 use serde::Serialize;
 use ts_rs::TS;
 
-#[derive(Serialize, TS)]
+#[derive(Serialize, TS, schemars::JsonSchema)]
 #[ts(export, rename = "DocumentListItem")]
 pub struct DocumentListItem {
     pub id: i64,
@@ -15,7 +15,7 @@ pub struct DocumentListItem {
     pub upload_ended: Option<String>,
 }
 
-#[derive(Serialize, TS)]
+#[derive(Serialize, TS, schemars::JsonSchema)]
 #[ts(export, rename = "DocumentListProps")]
 pub struct ListProps {
     pub laravel_version: String,
@@ -28,7 +28,7 @@ pub struct ListProps {
     pub total: u64,
 }
 
-#[get(path = "/documents", group = Web)]
+#[get(path = "/documents", group = Web, props = ListProps)]
 pub async fn handler() -> laravel::Result<Page> {
     let paginator = Document::query()
         .order_by(Document::upload_started.desc())

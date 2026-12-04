@@ -8,7 +8,7 @@ use route_macros::get;
 use serde::Serialize;
 use ts_rs::TS;
 
-#[derive(Serialize, TS)]
+#[derive(Serialize, TS, schemars::JsonSchema)]
 #[ts(export, rename = "DashboardProps")]
 pub struct ListProps {
     pub laravel_version: String,
@@ -33,7 +33,8 @@ async fn ensure_api_key(request: Request, next: Next) -> laravel::Result<Respons
 #[get(path = "/",
       group = Web,
       middleware(Throttle::per_minute(60)),
-      middleware(ensure_api_key)
+      middleware(ensure_api_key),
+      props = ListProps
 )]
 pub async fn handler() -> Page {
     let props = ListProps {

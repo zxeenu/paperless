@@ -12,14 +12,14 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use ts_rs::TS;
 
-#[derive(Deserialize, Validate, TS)]
+#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema, TS)]
 #[ts(export, rename = "UploadLinkRequest")]
 pub struct UploadRequest {
     pub original_filename: String,
     pub content_type: String,
 }
 
-#[derive(Serialize, TS)]
+#[derive(Serialize, laravel_openapi::schemars::JsonSchema, TS)]
 #[ts(export, rename = "UploadLinkResponse")]
 pub struct UploadResponse {
     pub key: String,

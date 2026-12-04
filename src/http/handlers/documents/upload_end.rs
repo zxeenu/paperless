@@ -1,8 +1,9 @@
 use crate::{events::document_uploaded::DocumentUploaded, models::Document};
-use laravel::{http::Request, model::update, validation::Validate};
+use laravel::{http::Json, http::Request, model::update, validation::Validate};
 use route_macros::post;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::env;
+use ts_rs::TS;
 
 #[derive(Deserialize, Validate)]
 pub struct UploadEndRequest {
@@ -33,8 +34,14 @@ pub struct S3Object {
     pub key: String,
 }
 
+#[derive(Serialize, laravel_openapi::schemars::JsonSchema, TS)]
+#[ts(export, rename = "RustFsWebhookResponse")]
+pub struct RustFsWebhookResponse {
+    pub status: String,
+}
+
 #[post(path = "/webhooks/rustfs", group = Api)]
-pub async fn handler(request: Request) -> laravel::Result<()> {
+pub async fn handler(request: Request) -> laravel::Result<Json<RustFsWebhookResponse>> {
     let token = env::var("RUSTFS_WEBHOOK_TOKEN")?;
     let authorization = request.header("authorization").unwrap_or_default();
 
@@ -92,5 +99,7 @@ pub async fn handler(request: Request) -> laravel::Result<()> {
         }
     }
 
-    Ok(())
+    Ok(Json(RustFsWebhookResponse {
+        status: "Success".to_string(),
+    }))
 }
