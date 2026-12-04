@@ -3,7 +3,6 @@ use laravel::{http::Json, http::Request, model::update, validation::Validate};
 use route_macros::post;
 use serde::{Deserialize, Serialize};
 use std::env;
-use ts_rs::TS;
 
 #[derive(Deserialize, Validate)]
 pub struct UploadEndRequest {
@@ -34,8 +33,7 @@ pub struct S3Object {
     pub key: String,
 }
 
-#[derive(Serialize, laravel_openapi::schemars::JsonSchema, TS)]
-#[ts(export, rename = "RustFsWebhookResponse")]
+#[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
 pub struct RustFsWebhookResponse {
     pub status: String,
 }

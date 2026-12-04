@@ -1,7 +1,9 @@
-import { WelcomeProps } from "@/types/bindings/WelcomeProps";
 import laravel from "../../images/laravel.svg";
+import type { components } from "@/types/api";
 
 const docs = "https://laravel.com/rust/docs";
+
+type WelcomeProps = components["schemas"]["ListProps2"]
 
 export default function Welcome(props: WelcomeProps) {
   return (

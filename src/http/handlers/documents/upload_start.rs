@@ -10,17 +10,14 @@ use laravel::{
 use route_macros::post;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use ts_rs::TS;
 
-#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema, TS)]
-#[ts(export, rename = "UploadLinkRequest")]
+#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
 pub struct UploadRequest {
     pub original_filename: String,
     pub content_type: String,
 }
 
-#[derive(Serialize, laravel_openapi::schemars::JsonSchema, TS)]
-#[ts(export, rename = "UploadLinkResponse")]
+#[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
 pub struct UploadResponse {
     pub key: String,
     pub url: String,

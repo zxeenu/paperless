@@ -1,7 +1,6 @@
 import DocumentUpload from "@/components/DocumentUpload";
-import type { DocumentListItem } from "@/types/bindings/DocumentListItem";
-import type { DocumentListProps } from "@/types/bindings/DocumentListProps";
-import { DownloadLinkResponse } from "@/types/bindings/DownloadLinkResponse";
+import { api } from "@/lib/api";
+import type { components } from "@/types/api";
 import { router } from "@inertiajs/react";
 import { useEcho } from "@laravel/echo-react";
 import {
@@ -17,8 +16,11 @@ import {
   Text,
   Title,
 } from "@mantine/core";
-import { IconPlus, IconUpload, IconDownload  } from "@tabler/icons-react";
+import { IconPlus, IconUpload, IconDownload } from "@tabler/icons-react";
 import { useState } from "react";
+
+type DocumentListItem = components["schemas"]["DocumentListItem"];
+type DocumentListProps = components["schemas"]["ListProps"];
 
 function formatDate(value: string | null): string {
   if (!value) return "—";
@@ -44,13 +46,21 @@ function DocumentUploadListener({ documentId }: { documentId: number }) {
 
 function DocumentRow({ document }: { document: DocumentListItem }) {
   async function download() {
-    const response = await fetch(`/documents/${document.id}/download-link`);
+    const { data, error } = await api.GET(
+      "/documents/{document}/download-link",
+      {
+        params: {
+          path: {
+            document: document.id.toString(),
+          },
+        },
+      },
+    );
 
-    if (!response.ok) {
+    if (error) {
       throw new Error("Failed to generate download URL");
     }
 
-    const data: DownloadLinkResponse = await response.json();
     window.open(data.url, "_blank", "noopener,noreferrer");
   }
 
@@ -61,7 +71,9 @@ function DocumentRow({ document }: { document: DocumentListItem }) {
       </Table.Td>
 
       <Table.Td>
-        <Text size="sm" c="dimmed">{document.content_type}</Text>
+        <Text size="sm" c="dimmed">
+          {document.content_type}
+        </Text>
       </Table.Td>
 
       <Table.Td>
@@ -75,6 +87,7 @@ function DocumentRow({ document }: { document: DocumentListItem }) {
         >
           {document.upload_ended ? "Uploaded" : "Uploading"}
         </Badge>
+
         {!document.upload_ended && (
           <DocumentUploadListener documentId={document.id} />
         )}

@@ -6,10 +6,8 @@ use laravel::{
 };
 use route_macros::get;
 use serde::Serialize;
-use ts_rs::TS;
 
-#[derive(Serialize, TS, schemars::JsonSchema)]
-#[ts(export, rename = "DashboardProps")]
+#[derive(Serialize, schemars::JsonSchema)]
 pub struct ListProps {
     pub laravel_version: String,
     pub welcome_text: String,

@@ -2,10 +2,8 @@ use crate::models::Document;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
-use ts_rs::TS;
 
-#[derive(Serialize, TS, schemars::JsonSchema)]
-#[ts(export, rename = "DocumentListItem")]
+#[derive(Serialize, schemars::JsonSchema)]
 pub struct DocumentListItem {
     pub id: i64,
     pub storage_key: String,
@@ -15,8 +13,7 @@ pub struct DocumentListItem {
     pub upload_ended: Option<String>,
 }
 
-#[derive(Serialize, TS, schemars::JsonSchema)]
-#[ts(export, rename = "DocumentListProps")]
+#[derive(Serialize, schemars::JsonSchema)]
 pub struct ListProps {
     pub laravel_version: String,
     pub welcome_text: String,

@@ -2,12 +2,10 @@ use laravel::{http::Json, storage, time::ToSpan};
 use laravel_openapi::schemars;
 use route_macros::get;
 use serde::Serialize;
-use ts_rs::TS;
 
 use crate::models::Document;
 
-#[derive(Serialize, laravel_openapi::schemars::JsonSchema, TS)]
-#[ts(export, rename = "DownloadLinkResponse")]
+#[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
 pub struct DownloadLinkResponse {
     pub url: String,
 }
