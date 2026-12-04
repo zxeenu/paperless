@@ -186,7 +186,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["downloadLink.handler"];
+        get: operations["downloadLinkQuery.handler"];
         put?: never;
         post?: never;
         delete?: never;
@@ -204,7 +204,7 @@ export interface paths {
         };
         get: operations["loginPage.handler"];
         put?: never;
-        post: operations["login.handler"];
+        post: operations["loginAction.handler"];
         delete?: never;
         options?: never;
         head?: never;
@@ -220,7 +220,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["uploadStart.handler"];
+        post: operations["uploadStartAction.handler"];
         delete?: never;
         options?: never;
         head?: never;
@@ -252,7 +252,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["uploadEnd.handler"];
+        post: operations["uploadEndAction.handler"];
         delete?: never;
         options?: never;
         head?: never;
@@ -293,9 +293,6 @@ export interface components {
             /** @default false */
             remember: boolean;
         };
-        DownloadLinkResponse: {
-            url: string;
-        };
         UploadResponse: {
             key: string;
             url: string;
@@ -305,6 +302,9 @@ export interface components {
             };
             /** Format: uint64 */
             expires_in: number;
+        };
+        DownloadLinkResponse: {
+            url: string;
         };
         DashboardPageProps: {
             laravel_version: string;
@@ -679,7 +679,7 @@ export interface operations {
             };
         };
     };
-    "downloadLink.handler": {
+    "downloadLinkQuery.handler": {
         parameters: {
             query?: never;
             header?: never;
@@ -917,7 +917,7 @@ export interface operations {
             };
         };
     };
-    "login.handler": {
+    "loginAction.handler": {
         parameters: {
             query?: never;
             header?: never;
@@ -1031,7 +1031,7 @@ export interface operations {
             };
         };
     };
-    "uploadStart.handler": {
+    "uploadStartAction.handler": {
         parameters: {
             query?: never;
             header?: never;
@@ -1259,7 +1259,7 @@ export interface operations {
             };
         };
     };
-    "uploadEnd.handler": {
+    "uploadEndAction.handler": {
         parameters: {
             query?: never;
             header?: never;
