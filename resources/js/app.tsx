@@ -25,9 +25,11 @@ configureEcho({
     enabledTransports: ["ws", "wss"],
 });
 
+const PagesForNoLayout = ["Login", "Error"];
+
 void createInertiaApp({
     serverHead: true,
-    layout: (page) => (page === "Login" ? undefined : AppLayout),
+    layout: (page) => (PagesForNoLayout.includes(page) ? undefined : AppLayout),
     progress: {
         color: "#F53003",
     },

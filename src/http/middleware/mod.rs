@@ -1,3 +1,4 @@
+pub mod ensure_tenant_membership;
 mod handle_inertia_requests;
 pub mod identify_tenant;
 

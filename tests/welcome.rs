@@ -1,6 +1,32 @@
+use app::models::{User, tenant::Tenant, tenant_user::TenantUser};
 use laravel::testing::prelude::*;
 
 #[laravel::test]
 async fn the_welcome_page_redirects_guests_to_login(app: Application) {
     app.get("/").await.assert_redirect();
+}
+
+#[laravel::test]
+async fn the_login_page_is_accessible_to_guests(app: Application) {
+    app.get("/login").await.assert_ok();
+}
+
+#[laravel::test]
+async fn authenticated_tenant_members_can_access_the_documents_page(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let tenant = Tenant::factory().create().await?;
+
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    app.get("/documents")
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_ok();
+
+    Ok(())
 }

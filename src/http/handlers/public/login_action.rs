@@ -1,4 +1,5 @@
 use crate::http::handlers::dashboard;
+use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::models::User;
 use laravel::auth::Auth;
 use laravel::hash::Password;
@@ -26,7 +27,7 @@ pub struct Login {
 #[post(
     path = "/login",
     group = Web,
-    without_middleware(laravel::auth::Authenticate),
+    without_middleware(laravel::auth::Authenticate, ensure_tenant_membership),
     responses(302, 422, 429),
     body = Login,
 )]

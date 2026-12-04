@@ -6,14 +6,35 @@ use laravel::http::{Next, Request, Response, middleware};
 pub async fn identify_tenant(request: Request, next: Next) -> Response {
     let domain = request.host().to_lowercase();
 
-    let tenant = Tenant::query()
-        .filter(Tenant::domain.eq(&domain))
-        .first()
-        .await
-        .expect("Failed to resolve tenant from request domain")
-        .expect("No tenant found for request domain");
+    tracing::info!(domain = %domain, "Resolving tenant");
 
-    context::add_hidden("tenant_id", tenant.id);
+    match Tenant::query().filter(Tenant::domain.eq(&domain)).first().await {
+        Ok(Some(tenant)) => {
+            tracing::info!(
+                tenant_id = %tenant.id,
+                tenant_name = %tenant.name,
+                domain = %domain,
+                "Tenant resolved"
+            );
+
+            context::add_hidden("tenant_id", tenant.id);
+
+            tracing::debug!(
+                tenant_id = %tenant.id,
+                "Tenant context established"
+            );
+        }
+        Ok(None) => {
+            tracing::debug!(domain = %domain, "No tenant found; continuing without tenant context");
+        }
+        Err(error) => {
+            tracing::error!(
+                domain = %domain,
+                error = %error,
+                "Failed to resolve tenant"
+            );
+        }
+    }
 
     next.run(request).await
 }
