@@ -247,7 +247,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        ListProps: {
+        DocumentsPageProps: {
             laravel_version: string;
             welcome_text: string;
             title: string;
@@ -280,7 +280,7 @@ export interface components {
             /** Format: uint64 */
             expires_in: number;
         };
-        ListProps2: {
+        DashboardPageProps: {
             laravel_version: string;
             welcome_text: string;
             title: string;
@@ -553,7 +553,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListProps"];
+                    "application/json": components["schemas"]["DocumentsPageProps"];
                 };
             };
             /** @description The request failed. */
@@ -671,7 +671,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListProps2"];
+                    "application/json": components["schemas"]["DashboardPageProps"];
                 };
             };
             /** @description The request failed. */

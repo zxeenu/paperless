@@ -3,9 +3,9 @@ import type { components } from "@/types/api";
 
 const docs = "https://laravel.com/rust/docs";
 
-type WelcomeProps = components["schemas"]["ListProps2"]
+type PageProps = components["schemas"]["DashboardPageProps"]
 
-export default function Welcome(props: WelcomeProps) {
+export default function Welcome(props: PageProps) {
   return (
     <>
       <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-white text-[#706f6c]">

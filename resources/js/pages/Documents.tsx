@@ -19,8 +19,7 @@ import {
 import { IconPlus, IconUpload, IconDownload } from "@tabler/icons-react";
 import { useState } from "react";
 
-type DocumentListItem = components["schemas"]["DocumentListItem"];
-type DocumentListProps = components["schemas"]["ListProps"];
+type PageProps = components["schemas"]["DocumentsPageProps"];
 
 function formatDate(value: string | null): string {
   if (!value) return "—";
@@ -44,7 +43,7 @@ function DocumentUploadListener({ documentId }: { documentId: number }) {
   return null;
 }
 
-function DocumentRow({ document }: { document: DocumentListItem }) {
+function DocumentRow({ document }: { document: PageProps["documents"][number] }) {
   async function download() {
     const { data, error } = await api.GET(
       "/documents/{document}/download-link",
@@ -108,7 +107,7 @@ function DocumentRow({ document }: { document: DocumentListItem }) {
   );
 }
 
-export default function Documents(props: DocumentListProps) {
+export default function Documents(props: PageProps) {
   const [uploadOpened, setUploadOpened] = useState(false);
 
   function handleUploaded() {

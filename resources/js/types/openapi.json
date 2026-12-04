@@ -408,7 +408,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListProps"
+                  "$ref": "#/components/schemas/DocumentsPageProps"
                 }
               }
             }
@@ -538,7 +538,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListProps2"
+                  "$ref": "#/components/schemas/DashboardPageProps"
                 }
               }
             }
@@ -1039,7 +1039,7 @@
   },
   "components": {
     "schemas": {
-      "ListProps": {
+      "DocumentsPageProps": {
         "type": "object",
         "properties": {
           "laravel_version": {
@@ -1155,7 +1155,7 @@
           "expires_in"
         ]
       },
-      "ListProps2": {
+      "DashboardPageProps": {
         "type": "object",
         "properties": {
           "laravel_version": {

@@ -14,7 +14,7 @@ pub struct DocumentListItem {
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
-pub struct ListProps {
+pub struct DocumentsPageProps {
     pub laravel_version: String,
     pub welcome_text: String,
     pub title: String,
@@ -25,7 +25,7 @@ pub struct ListProps {
     pub total: u64,
 }
 
-#[get(path = "/documents", group = Web, props = ListProps)]
+#[get(path = "/documents", group = Web, props = DocumentsPageProps)]
 pub async fn handler() -> laravel::Result<Page> {
     let paginator = Document::query()
         .order_by(Document::upload_started.desc())
@@ -51,7 +51,7 @@ pub async fn handler() -> laravel::Result<Page> {
         })
         .collect();
 
-    let props = ListProps {
+    let props = DocumentsPageProps {
         laravel_version: laravel::VERSION.to_string(),
         welcome_text: "Hello World I am finally here!".to_string(),
         title: "Documents".to_string(),
