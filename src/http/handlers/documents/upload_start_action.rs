@@ -5,13 +5,14 @@ use laravel::{
     model::create,
     storage,
     time::{Timestamp, ToSpan},
-    validation::Validate,
+    validation::{ValidRequest, Validate},
 };
 use route_macros::post;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 #[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
+#[validate(authenticated)]
 pub struct UploadRequest {
     pub original_filename: String,
     pub content_type: String,
@@ -26,10 +27,12 @@ pub struct UploadResponse {
     pub expires_in: u64,
 }
 
-#[post(path = "/documents/upload/start", group = Web)]
-pub async fn handler(request: laravel::http::Request) -> laravel::Result<Json<UploadResponse>> {
-    let input = request.parse::<UploadRequest>()?;
-
+#[post(
+    path = "/documents/upload/start",
+    group = Web,
+    body = UploadRequest,
+)]
+pub async fn handler(request: ValidRequest<UploadRequest>) -> laravel::Result<Json<UploadResponse>> {
     let id = str::uuid();
     let key = format!("documents/{id}");
     tracing::debug!(key);
@@ -39,8 +42,8 @@ pub async fn handler(request: laravel::http::Request) -> laravel::Result<Json<Up
 
     let document = create!(Document {
         storage_key: key.clone(),
-        original_filename: input.original_filename,
-        content_type: input.content_type.clone(),
+        original_filename: request.original_filename.clone(),
+        content_type: request.content_type.clone(),
         upload_started: Timestamp::now(),
         upload_ended: None,
     })
@@ -52,7 +55,7 @@ pub async fn handler(request: laravel::http::Request) -> laravel::Result<Json<Up
         .map(|(name, value)| (name.to_string(), value.to_str().unwrap_or_default().to_string()))
         .collect();
 
-    headers.insert("content-type".to_string(), input.content_type);
+    headers.insert("content-type".to_string(), request.content_type.clone());
 
     Ok(Json(UploadResponse {
         key: document.storage_key,

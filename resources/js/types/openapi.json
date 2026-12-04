@@ -920,6 +920,16 @@
         "tags": [
           "UploadStartAction"
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -1170,6 +1180,16 @@
         "tags": [
           "UploadEndAction"
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadEndRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -1401,6 +1421,21 @@
           "password"
         ]
       },
+      "UploadRequest": {
+        "type": "object",
+        "properties": {
+          "original_filename": {
+            "type": "string"
+          },
+          "content_type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "original_filename",
+          "content_type"
+        ]
+      },
       "UploadResponse": {
         "type": "object",
         "properties": {
@@ -1433,17 +1468,6 @@
           "expires_in"
         ]
       },
-      "DownloadLinkResponse": {
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "url"
-        ]
-      },
       "DashboardPageProps": {
         "type": "object",
         "properties": {
@@ -1463,8 +1487,85 @@
           "title"
         ]
       },
+      "DownloadLinkResponse": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
       "LoginPageProps": {
         "type": "object"
+      },
+      "UploadEventRecord": {
+        "type": "object",
+        "properties": {
+          "eventName": {
+            "type": "string"
+          },
+          "s3": {
+            "$ref": "#/components/schemas/S3Event"
+          }
+        },
+        "required": [
+          "eventName",
+          "s3"
+        ]
+      },
+      "S3Event": {
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "$ref": "#/components/schemas/S3Bucket"
+          },
+          "object": {
+            "$ref": "#/components/schemas/S3Object"
+          }
+        },
+        "required": [
+          "bucket",
+          "object"
+        ]
+      },
+      "S3Bucket": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "S3Object": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ]
+      },
+      "UploadEndRequest": {
+        "type": "object",
+        "properties": {
+          "Records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UploadEventRecord"
+            }
+          }
+        },
+        "required": [
+          "Records"
+        ]
       },
       "RustFsWebhookResponse": {
         "type": "object",

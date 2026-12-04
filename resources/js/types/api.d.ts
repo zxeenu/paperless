@@ -293,6 +293,10 @@ export interface components {
             /** @default false */
             remember: boolean;
         };
+        UploadRequest: {
+            original_filename: string;
+            content_type: string;
+        };
         UploadResponse: {
             key: string;
             url: string;
@@ -303,15 +307,32 @@ export interface components {
             /** Format: uint64 */
             expires_in: number;
         };
-        DownloadLinkResponse: {
-            url: string;
-        };
         DashboardPageProps: {
             laravel_version: string;
             welcome_text: string;
             title: string;
         };
+        DownloadLinkResponse: {
+            url: string;
+        };
         LoginPageProps: Record<string, never>;
+        UploadEventRecord: {
+            eventName: string;
+            s3: components["schemas"]["S3Event"];
+        };
+        S3Event: {
+            bucket: components["schemas"]["S3Bucket"];
+            object: components["schemas"]["S3Object"];
+        };
+        S3Bucket: {
+            name: string;
+        };
+        S3Object: {
+            key: string;
+        };
+        UploadEndRequest: {
+            Records: components["schemas"]["UploadEventRecord"][];
+        };
         RustFsWebhookResponse: {
             status: string;
         };
@@ -1038,7 +1059,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -1266,7 +1291,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadEndRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {

@@ -1,34 +1,39 @@
 use crate::{events::document_uploaded::DocumentUploaded, models::Document};
-use laravel::{http::Json, http::Request, model::update, validation::Validate};
+use laravel::{
+    http::Json,
+    model::update,
+    validation::{ValidRequest, Validate},
+};
 use route_macros::post;
 use serde::{Deserialize, Serialize};
 use std::env;
 
-#[derive(Deserialize, Validate)]
+#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
+#[validate(anyone)]
 pub struct UploadEndRequest {
     #[serde(rename = "Records")]
     pub records: Vec<UploadEventRecord>,
 }
 
-#[derive(Deserialize, Validate)]
+#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct UploadEventRecord {
     pub event_name: String,
     pub s3: S3Event,
 }
 
-#[derive(Deserialize, Validate)]
+#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
 pub struct S3Event {
     pub bucket: S3Bucket,
     pub object: S3Object,
 }
 
-#[derive(Deserialize, Validate)]
+#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
 pub struct S3Bucket {
     pub name: String,
 }
 
-#[derive(Deserialize, Validate)]
+#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
 pub struct S3Object {
     pub key: String,
 }
@@ -41,19 +46,22 @@ pub struct RustFsWebhookResponse {
 /**
  * RustFs S3 specific implementation
  */
-#[post(path = "/webhooks/rustfs", group = Api)]
-pub async fn handler(request: Request) -> laravel::Result<Json<RustFsWebhookResponse>> {
+#[post(
+    path = "/webhooks/rustfs",
+    group = Api,
+    body = UploadEndRequest,
+)]
+pub async fn handler(request: ValidRequest<UploadEndRequest>) -> laravel::Result<Json<RustFsWebhookResponse>> {
     let token = env::var("RUSTFS_WEBHOOK_TOKEN")?;
-    let authorization = request.header("authorization").unwrap_or_default();
+    let authorization = request.request().header("authorization").unwrap_or_default();
 
     if authorization != format!("Bearer {token}") {
         laravel::abort!(401);
     }
 
     let bucket = env::var("AWS_BUCKET")?;
-    let input = request.parse::<UploadEndRequest>()?;
 
-    for record in input.records {
+    for record in &request.records {
         if !record.event_name.starts_with("s3:ObjectCreated:") {
             continue;
         }
