@@ -35,8 +35,7 @@ pub async fn handler(request: laravel::http::Request) -> laravel::Result<Json<Up
     tracing::debug!(key);
     let expires_in = 300;
 
-    let disk = storage::disk("s3")?;
-    let upload = disk.temporary_upload_url(&key, 5.minutes()).await?;
+    let upload = storage::temporary_upload_url(&key, 5.minutes()).await?;
 
     let document = create!(Document {
         storage_key: key.clone(),

@@ -38,6 +38,9 @@ pub struct RustFsWebhookResponse {
     pub status: String,
 }
 
+/**
+ * RustFs S3 specific implementation
+ */
 #[post(path = "/webhooks/rustfs", group = Api)]
 pub async fn handler(request: Request) -> laravel::Result<Json<RustFsWebhookResponse>> {
     let token = env::var("RUSTFS_WEBHOOK_TOKEN")?;

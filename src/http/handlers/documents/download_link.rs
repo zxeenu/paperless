@@ -17,9 +17,6 @@ pub async fn handler(document: Document) -> laravel::Result<Json<DownloadLinkRes
         laravel::abort!(409);
     }
 
-    let disk = storage::disk("s3")?;
-
-    let url = disk.temporary_url(&document.storage_key, 5.minutes()).await?;
-
+    let url = storage::temporary_url(&document.storage_key, 5.minutes()).await?;
     Ok(Json(DownloadLinkResponse { url }))
 }
