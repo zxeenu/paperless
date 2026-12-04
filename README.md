@@ -43,21 +43,21 @@ The architecture prioritises strong typing, explicit data ownership, and clear b
 
 ### Technology Stack
 
-| Component | Technology |
-|---|---|
-| Backend | Rust |
-| Application Framework | Laravel for Rust |
-| Frontend | React |
-| Language | TypeScript |
-| UI Components | Mantine |
-| Application Bridge | Inertia.js |
-| Database | PostgreSQL |
-| Cache / Queue | Redis |
-| Object Storage | S3-compatible storage |
-| Local Object Storage | RustFS |
-| Real-time Communication | Laravel Reverb |
-| API Documentation | OpenAPI |
-| Frontend API Types | openapi-typescript |
+| Component               | Technology            |
+| ----------------------- | --------------------- |
+| Backend                 | Rust                  |
+| Application Framework   | Laravel for Rust      |
+| Frontend                | React                 |
+| Language                | TypeScript            |
+| UI Components           | Mantine               |
+| Application Bridge      | Inertia.js            |
+| Database                | PostgreSQL            |
+| Cache / Queue           | Redis                 |
+| Object Storage          | S3-compatible storage |
+| Local Object Storage    | RustFS                |
+| Real-time Communication | Laravel Reverb        |
+| API Documentation       | OpenAPI               |
+| Frontend API Types      | openapi-typescript    |
 
 ### Routing and Vertical Slice Architecture
 

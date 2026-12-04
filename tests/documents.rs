@@ -6,7 +6,7 @@ use laravel::testing::prelude::*;
 async fn guests_cannot_download_documents(app: Application) {
     let document_id = str::uuid();
 
-    app.get(&format!("/documents/{document_id}/download-link"))
+    app.get(format!("/documents/{document_id}/download-link"))
         .await
         .assert_redirect();
 }
@@ -16,7 +16,7 @@ async fn authenticated_users_without_tenant_context_cannot_download_documents(ap
     let user = User::factory().create().await?;
     let document_id = str::uuid();
 
-    app.get(&format!("/documents/{document_id}/download-link"))
+    app.get(format!("/documents/{document_id}/download-link"))
         .header("Host", "unknown-tenant.test")
         .acting_as(&user)
         .await
@@ -52,7 +52,7 @@ async fn tenant_members_cannot_download_nonexistent_documents(app: Application) 
 
     let document_id = str::uuid();
 
-    app.get(&format!("/documents/{document_id}/download-link"))
+    app.get(format!("/documents/{document_id}/download-link"))
         .header("Host", &tenant.domain)
         .acting_as(&user)
         .await
@@ -96,7 +96,7 @@ async fn tenant_members_cannot_download_documents_owned_by_another_tenant(app: A
 
     let document = Document::factory().for_tenant(tenant_a.id).create().await?;
 
-    app.get(&format!("/documents/{}/download-link", document.id))
+    app.get(format!("/documents/{}/download-link", document.id))
         .header("Host", &tenant_b.domain)
         .acting_as(&user)
         .await
@@ -118,7 +118,7 @@ async fn incomplete_documents_cannot_be_downloaded(app: Application) -> laravel:
 
     let document = Document::factory().for_tenant(tenant.id).incomplete().create().await?;
 
-    app.get(&format!("/documents/{}/download-link", document.id))
+    app.get(format!("/documents/{}/download-link", document.id))
         .header("Host", &tenant.domain)
         .acting_as(&user)
         .await
@@ -141,7 +141,6 @@ async fn documents_page_only_displays_documents_owned_by_current_tenant(app: App
         .await?;
 
     let document_a = Document::factory().for_tenant(tenant_a.id).create().await?;
-
     let document_b = Document::factory().for_tenant(tenant_b.id).create().await?;
 
     assert_ne!(document_a.id, document_b.id);
