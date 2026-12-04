@@ -263,6 +263,36 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        DashboardPageProps: {
+            laravel_version: string;
+            welcome_text: string;
+            title: string;
+        };
+        LoginPageProps: Record<string, never>;
+        UploadRequest: {
+            original_filename: string;
+            content_type: string;
+        };
+        UploadResponse: {
+            key: string;
+            url: string;
+            method: string;
+            headers: {
+                [key: string]: string;
+            };
+            /** Format: uint64 */
+            expires_in: number;
+        };
+        Login: {
+            /** Format: email */
+            email: string;
+            password: string;
+            /** @default false */
+            remember: boolean;
+        };
+        DownloadLinkResponse: {
+            url: string;
+        };
         DocumentsPageProps: {
             laravel_version: string;
             welcome_text: string;
@@ -278,43 +308,13 @@ export interface components {
             total: number;
         };
         DocumentListItem: {
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             storage_key: string;
             original_filename: string;
             content_type: string;
             upload_started: string;
             upload_ended?: string | null;
-        };
-        Login: {
-            /** Format: email */
-            email: string;
-            password: string;
-            /** @default false */
-            remember: boolean;
-        };
-        DownloadLinkResponse: {
-            url: string;
-        };
-        UploadRequest: {
-            original_filename: string;
-            content_type: string;
-        };
-        UploadResponse: {
-            key: string;
-            url: string;
-            method: string;
-            headers: {
-                [key: string]: string;
-            };
-            /** Format: uint64 */
-            expires_in: number;
-        };
-        LoginPageProps: Record<string, never>;
-        DashboardPageProps: {
-            laravel_version: string;
-            welcome_text: string;
-            title: string;
         };
         UploadEventRecord: {
             eventName: string;

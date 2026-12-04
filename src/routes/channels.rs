@@ -7,7 +7,7 @@ pub fn routes(channels: &mut Channels) {
     channels.private("documents.{document}", |document: Document| async move {
         if document.upload_ended.is_some() {
             tracing::info!(
-                document_id = document.id,
+                document_id = %document.id,
                 storage_key = %document.storage_key,
                 "No need to authorize connection. Already activated"
             );
@@ -16,7 +16,7 @@ pub fn routes(channels: &mut Channels) {
         }
 
         tracing::info!(
-            document_id = document.id,
+            document_id = %document.id,
             storage_key = %document.storage_key,
             "Authorizing private document channel subscription"
         );

@@ -30,7 +30,7 @@ function formatDate(value: string | null): string {
     }).format(new Date(value));
 }
 
-function DocumentUploadListener({ documentId }: { documentId: number }) {
+function DocumentUploadListener({ documentId }: { documentId: string }) {
     useEcho<{ document_id: number }>(`documents.${documentId}`, ".DocumentUploaded", (event) => {
         console.log("Document uploaded:", event.document_id);
         router.reload();

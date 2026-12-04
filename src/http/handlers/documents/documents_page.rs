@@ -1,11 +1,13 @@
 use crate::models::Document;
+use laravel::db::sqlx::types::uuid;
 use laravel::inertia::{self, Page};
+
 use route_macros::get;
 use serde::Serialize;
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct DocumentListItem {
-    pub id: i64,
+    pub id: uuid::Uuid,
     pub storage_key: String,
     pub original_filename: String,
     pub content_type: String,

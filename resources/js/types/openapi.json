@@ -1299,6 +1299,88 @@
     },
     "components": {
         "schemas": {
+            "DashboardPageProps": {
+                "type": "object",
+                "properties": {
+                    "laravel_version": {
+                        "type": "string"
+                    },
+                    "welcome_text": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    }
+                },
+                "required": ["laravel_version", "welcome_text", "title"]
+            },
+            "LoginPageProps": {
+                "type": "object"
+            },
+            "UploadRequest": {
+                "type": "object",
+                "properties": {
+                    "original_filename": {
+                        "type": "string"
+                    },
+                    "content_type": {
+                        "type": "string"
+                    }
+                },
+                "required": ["original_filename", "content_type"]
+            },
+            "UploadResponse": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "url": {
+                        "type": "string"
+                    },
+                    "method": {
+                        "type": "string"
+                    },
+                    "headers": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
+                    "expires_in": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    }
+                },
+                "required": ["key", "url", "method", "headers", "expires_in"]
+            },
+            "Login": {
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    },
+                    "password": {
+                        "type": "string"
+                    },
+                    "remember": {
+                        "type": "boolean",
+                        "default": false
+                    }
+                },
+                "required": ["email", "password"]
+            },
+            "DownloadLinkResponse": {
+                "type": "object",
+                "properties": {
+                    "url": {
+                        "type": "string"
+                    }
+                },
+                "required": ["url"]
+            },
             "DocumentsPageProps": {
                 "type": "object",
                 "properties": {
@@ -1353,8 +1435,8 @@
                 "type": "object",
                 "properties": {
                     "id": {
-                        "type": "integer",
-                        "format": "int64"
+                        "type": "string",
+                        "format": "uuid"
                     },
                     "storage_key": {
                         "type": "string"
@@ -1379,88 +1461,6 @@
                     "content_type",
                     "upload_started"
                 ]
-            },
-            "Login": {
-                "type": "object",
-                "properties": {
-                    "email": {
-                        "type": "string",
-                        "format": "email"
-                    },
-                    "password": {
-                        "type": "string"
-                    },
-                    "remember": {
-                        "type": "boolean",
-                        "default": false
-                    }
-                },
-                "required": ["email", "password"]
-            },
-            "DownloadLinkResponse": {
-                "type": "object",
-                "properties": {
-                    "url": {
-                        "type": "string"
-                    }
-                },
-                "required": ["url"]
-            },
-            "UploadRequest": {
-                "type": "object",
-                "properties": {
-                    "original_filename": {
-                        "type": "string"
-                    },
-                    "content_type": {
-                        "type": "string"
-                    }
-                },
-                "required": ["original_filename", "content_type"]
-            },
-            "UploadResponse": {
-                "type": "object",
-                "properties": {
-                    "key": {
-                        "type": "string"
-                    },
-                    "url": {
-                        "type": "string"
-                    },
-                    "method": {
-                        "type": "string"
-                    },
-                    "headers": {
-                        "type": "object",
-                        "additionalProperties": {
-                            "type": "string"
-                        }
-                    },
-                    "expires_in": {
-                        "type": "integer",
-                        "format": "uint64",
-                        "minimum": 0
-                    }
-                },
-                "required": ["key", "url", "method", "headers", "expires_in"]
-            },
-            "LoginPageProps": {
-                "type": "object"
-            },
-            "DashboardPageProps": {
-                "type": "object",
-                "properties": {
-                    "laravel_version": {
-                        "type": "string"
-                    },
-                    "welcome_text": {
-                        "type": "string"
-                    },
-                    "title": {
-                        "type": "string"
-                    }
-                },
-                "required": ["laravel_version", "welcome_text", "title"]
             },
             "UploadEventRecord": {
                 "type": "object",

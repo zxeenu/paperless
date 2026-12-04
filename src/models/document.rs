@@ -1,9 +1,10 @@
+use laravel::db::sqlx::types::uuid;
 use laravel::model::model;
 use laravel::time::Timestamp;
 
 #[model]
 pub struct Document {
-    pub id: i64,
+    pub id: uuid::Uuid,
     pub storage_key: String,
     pub original_filename: String,
     pub content_type: String,
