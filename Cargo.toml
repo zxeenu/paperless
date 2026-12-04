@@ -33,7 +33,5 @@ debug = "line-tables-only"
 debug = false
 
 [workspace]
-members = [
-    "crates/route-macros",
-]
+members = ["crates/route-macros"]
 resolver = "3"

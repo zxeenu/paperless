@@ -1,61 +1,61 @@
 {
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "dev": "concurrently --kill-others --names server,queue,reverb,vite,api-types --prefix-colors blue,green,cyan,magenta,yellow \"npm run dev:server\" \"npm run dev:queue\" \"npm run dev:reverb\" \"npm run dev:vite\" \"npm run dev:api-types\"",
-    "dev:server": "nodemon --watch src --watch Cargo.toml --watch Cargo.lock --watch .env --ext rs,toml,lock,env --delay 300ms --signal SIGTERM --exec \"cargo run\"",
-    "dev:api-types": "nodemon --watch src --watch Cargo.toml --watch Cargo.lock --ext rs,toml,lock --delay 500ms --exec \"npm run types:api\"",
-    "dev:queue": "nodemon --watch src --watch Cargo.toml --watch Cargo.lock --watch .env --ext rs,toml,lock,env --delay 300ms --signal SIGTERM --exec \"cargo run --quiet -- queue:work\"",
-    "dev:reverb": "nodemon --watch src --watch Cargo.toml --watch Cargo.lock --watch .env --ext rs,toml,lock,env --delay 300ms --signal SIGTERM --exec \"cargo run -- reverb:start --debug\"",
-    "dev:vite": "vp dev",
-    "build": "vp build",
-    "build:ssr": "vp build && vp build --ssr",
-    "ssr": "node bootstrap/ssr/app.js",
-    "types:check": "tsc --noEmit",
-    "types:api": "laravel openapi:export --path=resources/js/types/openapi.json && openapi-typescript resources/js/types/openapi.json -o resources/js/types/api.d.ts",
-    "check": "vp check",
-    "check:fix": "vp check --fix"
-  },
-  "dependencies": {
-    "@inertiajs/react": "^3.8.0",
-    "@inertiajs/vite": "^3.8.0",
-    "@laravel/echo-react": "^2.6.3",
-    "@mantine/core": "^9.8.3",
-    "@mantine/dates": "^9.8.3",
-    "@mantine/hooks": "^9.8.3",
-    "@mantine/modals": "^9.8.3",
-    "@mantine/notifications": "^9.8.3",
-    "@mantine/nprogress": "^9.8.3",
-    "@tabler/icons-react": "^3.55.0",
-    "@tailwindcss/vite": "^4.3.3",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.1",
-    "dayjs": "^1.11.23",
-    "laravel-echo": "^2.6.3",
-    "openapi-fetch": "^0.17.0",
-    "pusher-js": "^8.6.0",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0",
-    "tailwindcss": "^4.3.3",
-    "typescript": "^5.9.3",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
-  },
-  "devDependencies": {
-    "@types/node": "^22.13.5",
-    "concurrently": "^10.0.6",
-    "laravel-vite-plugin": "^3.2.0",
-    "nodemon": "3.1.11",
-    "openapi-typescript": "^7.13.0",
-    "postcss": "^8.5.34",
-    "postcss-preset-mantine": "^1.18.0",
-    "postcss-simple-vars": "^7.0.1",
-    "vite-plus": "1.8.0"
-  },
-  "overrides": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
-  },
-  "engines": {
-    "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
-  }
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "concurrently --kill-others --names server,queue,reverb,vite,api-types --prefix-colors blue,green,cyan,magenta,yellow \"npm run dev:server\" \"npm run dev:queue\" \"npm run dev:reverb\" \"npm run dev:vite\" \"npm run dev:api-types\"",
+        "dev:server": "nodemon --watch src --watch Cargo.toml --watch Cargo.lock --watch .env --ext rs,toml,lock,env --delay 300ms --signal SIGTERM --exec \"cargo run\"",
+        "dev:api-types": "nodemon --watch src --watch Cargo.toml --watch Cargo.lock --ext rs,toml,lock --delay 500ms --exec \"npm run types:api\"",
+        "dev:queue": "nodemon --watch src --watch Cargo.toml --watch Cargo.lock --watch .env --ext rs,toml,lock,env --delay 300ms --signal SIGTERM --exec \"cargo run --quiet -- queue:work\"",
+        "dev:reverb": "nodemon --watch src --watch Cargo.toml --watch Cargo.lock --watch .env --ext rs,toml,lock,env --delay 300ms --signal SIGTERM --exec \"cargo run -- reverb:start --debug\"",
+        "dev:vite": "vp dev",
+        "build": "vp build",
+        "build:ssr": "vp build && vp build --ssr",
+        "ssr": "node bootstrap/ssr/app.js",
+        "types:check": "tsc --noEmit",
+        "types:api": "laravel openapi:export --path=resources/js/types/openapi.json && openapi-typescript resources/js/types/openapi.json -o resources/js/types/api.d.ts",
+        "check": "vp check",
+        "check:fix": "vp check --fix"
+    },
+    "dependencies": {
+        "@inertiajs/react": "^3.8.0",
+        "@inertiajs/vite": "^3.8.0",
+        "@laravel/echo-react": "^2.6.3",
+        "@mantine/core": "^9.8.3",
+        "@mantine/dates": "^9.8.3",
+        "@mantine/hooks": "^9.8.3",
+        "@mantine/modals": "^9.8.3",
+        "@mantine/notifications": "^9.8.3",
+        "@mantine/nprogress": "^9.8.3",
+        "@tabler/icons-react": "^3.55.0",
+        "@tailwindcss/vite": "^4.3.3",
+        "@types/react": "^19.3.0",
+        "@types/react-dom": "^19.3.0",
+        "@vitejs/plugin-react": "^6.1.1",
+        "dayjs": "^1.11.23",
+        "laravel-echo": "^2.6.3",
+        "openapi-fetch": "^0.17.0",
+        "pusher-js": "^8.6.0",
+        "react": "^19.3.0",
+        "react-dom": "^19.3.0",
+        "tailwindcss": "^4.3.3",
+        "typescript": "^5.9.3",
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+    },
+    "devDependencies": {
+        "@types/node": "^22.13.5",
+        "concurrently": "^10.0.6",
+        "laravel-vite-plugin": "^3.2.0",
+        "nodemon": "3.1.11",
+        "openapi-typescript": "^7.13.0",
+        "postcss": "^8.5.34",
+        "postcss-preset-mantine": "^1.18.0",
+        "postcss-simple-vars": "^7.0.1",
+        "vite-plus": "1.8.0"
+    },
+    "overrides": {
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+    },
+    "engines": {
+        "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
+    }
 }

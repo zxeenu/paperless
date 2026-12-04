@@ -1,58 +1,58 @@
-import "../css/app.css";
+import '../css/app.css';
 
-import { createInertiaApp, router } from "@inertiajs/react";
-import { configureEcho } from "@laravel/echo-react";
-import { MantineProvider } from "@mantine/core";
-import { ModalsProvider } from "@mantine/modals";
-import { Notifications } from "@mantine/notifications";
-import { NavigationProgress } from "@mantine/nprogress";
-import { createRoot } from "react-dom/client";
+import { createInertiaApp, router } from '@inertiajs/react';
+import { configureEcho } from '@laravel/echo-react';
+import { MantineProvider } from '@mantine/core';
+import { ModalsProvider } from '@mantine/modals';
+import { Notifications } from '@mantine/notifications';
+import { NavigationProgress } from '@mantine/nprogress';
+import { createRoot } from 'react-dom/client';
 
-import "@mantine/core/styles.css";
-import "@mantine/dates/styles.css";
-import "@mantine/notifications/styles.css";
-import "@mantine/nprogress/styles.css";
+import '@mantine/core/styles.css';
+import '@mantine/dates/styles.css';
+import '@mantine/notifications/styles.css';
+import '@mantine/nprogress/styles.css';
 
-import AppLayout from "./layouts/AppLayout";
+import AppLayout from './layouts/AppLayout';
 
 configureEcho({
-  broadcaster: "reverb",
-  key: import.meta.env.VITE_REVERB_APP_KEY,
-  wsHost: import.meta.env.VITE_REVERB_HOST,
-  wsPort: Number(import.meta.env.VITE_REVERB_PORT),
-  wssPort: Number(import.meta.env.VITE_REVERB_PORT),
-  forceTLS: import.meta.env.VITE_REVERB_SCHEME === "https",
-  enabledTransports: ["ws", "wss"],
+    broadcaster: 'reverb',
+    key: import.meta.env.VITE_REVERB_APP_KEY,
+    wsHost: import.meta.env.VITE_REVERB_HOST,
+    wsPort: Number(import.meta.env.VITE_REVERB_PORT),
+    wssPort: Number(import.meta.env.VITE_REVERB_PORT),
+    forceTLS: import.meta.env.VITE_REVERB_SCHEME === 'https',
+    enabledTransports: ['ws', 'wss'],
 });
 
 void createInertiaApp({
-  serverHead: true,
-  layout: (page) => (page === "Login" ? undefined : AppLayout),
-  progress: {
-    color: "#F53003",
-  },
-  setup({ el, App, props }) {
-    if (!el) {
-      throw new Error("Element for React SPA mount could not be found!");
-    }
+    serverHead: true,
+    layout: (page) => (page === 'Login' ? undefined : AppLayout),
+    progress: {
+        color: '#F53003',
+    },
+    setup({ el, App, props }) {
+        if (!el) {
+            throw new Error('Element for React SPA mount could not be found!');
+        }
 
-    const root = createRoot(el);
+        const root = createRoot(el);
 
-    root.render(
-      <MantineProvider>
-        <ModalsProvider>
-          <Notifications />
-          <NavigationProgress />
-          <App {...props} />
-        </ModalsProvider>
-      </MantineProvider>,
-    );
-  },
+        root.render(
+            <MantineProvider>
+                <ModalsProvider>
+                    <Notifications />
+                    <NavigationProgress />
+                    <App {...props} />
+                </ModalsProvider>
+            </MantineProvider>,
+        );
+    },
 });
 
-if (import.meta.env.DEV && typeof document !== "undefined") {
-  document.addEventListener("laravel:restarted", (event) => {
-    event.preventDefault();
-    router.reload();
-  });
+if (import.meta.env.DEV && typeof document !== 'undefined') {
+    document.addEventListener('laravel:restarted', (event) => {
+        event.preventDefault();
+        router.reload();
+    });
 }

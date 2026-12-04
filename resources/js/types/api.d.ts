@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/{fallback}": {
+    '/{fallback}': {
         parameters: {
             query?: never;
             header?: never;
@@ -28,7 +28,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
+                        'application/json': components['schemas']['ErrorResponse'];
                     };
                 };
                 /** @description The request failed. */
@@ -37,7 +37,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
+                        'application/json': components['schemas']['ErrorResponse'];
                     };
                 };
                 /** @description The request failed. */
@@ -46,7 +46,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
+                        'application/json': components['schemas']['ErrorResponse'];
                     };
                 };
                 /** @description The request failed. */
@@ -55,7 +55,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
+                        'application/json': components['schemas']['ErrorResponse'];
                     };
                 };
                 /** @description The request failed. */
@@ -64,7 +64,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
+                        'application/json': components['schemas']['ErrorResponse'];
                     };
                 };
                 /** @description The request failed. */
@@ -73,7 +73,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
+                        'application/json': components['schemas']['ErrorResponse'];
                     };
                 };
                 /** @description The request failed. */
@@ -82,7 +82,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
+                        'application/json': components['schemas']['ErrorResponse'];
                     };
                 };
                 /** @description The request failed validation. */
@@ -91,7 +91,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ValidationErrorResponse"];
+                        'application/json': components['schemas']['ValidationErrorResponse'];
                     };
                 };
                 /** @description The request failed. */
@@ -100,7 +100,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
+                        'application/json': components['schemas']['ErrorResponse'];
                     };
                 };
                 /** @description The request failed. */
@@ -109,7 +109,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
+                        'application/json': components['schemas']['ErrorResponse'];
                     };
                 };
                 /** @description The request failed. */
@@ -118,7 +118,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
+                        'application/json': components['schemas']['ErrorResponse'];
                     };
                 };
             };
@@ -131,7 +131,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/broadcasting/auth": {
+    '/broadcasting/auth': {
         parameters: {
             query?: never;
             header?: never;
@@ -140,21 +140,21 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["channels.channels"];
+        post: operations['channels.channels'];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/": {
+    '/': {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["dashboardPage.handler"];
+        get: operations['dashboardPage.handler'];
         put?: never;
         post?: never;
         delete?: never;
@@ -163,14 +163,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/documents": {
+    '/documents': {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["documentsPage.handler"];
+        get: operations['documentsPage.handler'];
         put?: never;
         post?: never;
         delete?: never;
@@ -179,14 +179,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/documents/{document}/download-link": {
+    '/documents/{document}/download-link': {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["downloadLinkQuery.handler"];
+        get: operations['downloadLinkQuery.handler'];
         put?: never;
         post?: never;
         delete?: never;
@@ -195,23 +195,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/login": {
+    '/login': {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["loginPage.handler"];
+        get: operations['loginPage.handler'];
         put?: never;
-        post: operations["loginAction.handler"];
+        post: operations['loginAction.handler'];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/documents/upload/start": {
+    '/documents/upload/start': {
         parameters: {
             query?: never;
             header?: never;
@@ -220,21 +220,21 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["uploadStartAction.handler"];
+        post: operations['uploadStartAction.handler'];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/_workflow/resume": {
+    '/_workflow/resume': {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["url.accept"];
+        get: operations['url.accept'];
         put?: never;
         post?: never;
         delete?: never;
@@ -243,7 +243,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/webhooks/rustfs": {
+    '/api/webhooks/rustfs': {
         parameters: {
             query?: never;
             header?: never;
@@ -252,7 +252,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["uploadEndAction.handler"];
+        post: operations['uploadEndAction.handler'];
         delete?: never;
         options?: never;
         head?: never;
@@ -267,7 +267,7 @@ export interface components {
             laravel_version: string;
             welcome_text: string;
             title: string;
-            documents: components["schemas"]["DocumentListItem"][];
+            documents: components['schemas']['DocumentListItem'][];
             /** Format: uint64 */
             current_page: number;
             /** Format: uint64 */
@@ -318,11 +318,11 @@ export interface components {
         LoginPageProps: Record<string, never>;
         UploadEventRecord: {
             eventName: string;
-            s3: components["schemas"]["S3Event"];
+            s3: components['schemas']['S3Event'];
         };
         S3Event: {
-            bucket: components["schemas"]["S3Bucket"];
-            object: components["schemas"]["S3Object"];
+            bucket: components['schemas']['S3Bucket'];
+            object: components['schemas']['S3Object'];
         };
         S3Bucket: {
             name: string;
@@ -331,7 +331,7 @@ export interface components {
             key: string;
         };
         UploadEndRequest: {
-            Records: components["schemas"]["UploadEventRecord"][];
+            Records: components['schemas']['UploadEventRecord'][];
         };
         RustFsWebhookResponse: {
             status: string;
@@ -354,7 +354,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    "channels.channels": {
+    'channels.channels': {
         parameters: {
             query?: never;
             header?: never;
@@ -369,7 +369,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -378,7 +378,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -387,7 +387,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -396,7 +396,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -405,7 +405,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -414,7 +414,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -423,7 +423,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed validation. */
@@ -432,7 +432,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                    'application/json': components['schemas']['ValidationErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -441,7 +441,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -450,7 +450,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -459,130 +459,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
         };
     };
-    "dashboardPage.handler": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DashboardPageProps"];
-                };
-            };
-            /** @description The request failed. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The request failed. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The request failed. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The request failed. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The request failed. */
-            405: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The request failed. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The request failed. */
-            419: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The request failed validation. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ValidationErrorResponse"];
-                };
-            };
-            /** @description The request failed. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The request failed. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The request failed. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    "documentsPage.handler": {
+    'dashboardPage.handler': {
         parameters: {
             query?: never;
             header?: never;
@@ -596,7 +478,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DocumentsPageProps"];
+                    'application/json': components['schemas']['DashboardPageProps'];
                 };
             };
             /** @description The request failed. */
@@ -605,7 +487,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -614,7 +496,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -623,7 +505,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -632,7 +514,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -641,7 +523,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -650,7 +532,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -659,7 +541,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed validation. */
@@ -668,7 +550,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                    'application/json': components['schemas']['ValidationErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -677,7 +559,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -686,7 +568,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -695,12 +577,130 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
         };
     };
-    "downloadLinkQuery.handler": {
+    'documentsPage.handler': {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['DocumentsPageProps'];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['ErrorResponse'];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['ErrorResponse'];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['ErrorResponse'];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['ErrorResponse'];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['ErrorResponse'];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['ErrorResponse'];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['ErrorResponse'];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['ValidationErrorResponse'];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['ErrorResponse'];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['ErrorResponse'];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['ErrorResponse'];
+                };
+            };
+        };
+    };
+    'downloadLinkQuery.handler': {
         parameters: {
             query?: never;
             header?: never;
@@ -716,7 +716,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DownloadLinkResponse"];
+                    'application/json': components['schemas']['DownloadLinkResponse'];
                 };
             };
             /** @description The request failed. */
@@ -725,7 +725,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -734,7 +734,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -743,7 +743,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -752,7 +752,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -761,7 +761,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -770,7 +770,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -779,7 +779,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed validation. */
@@ -788,7 +788,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                    'application/json': components['schemas']['ValidationErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -797,7 +797,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -806,7 +806,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -815,12 +815,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
         };
     };
-    "loginPage.handler": {
+    'loginPage.handler': {
         parameters: {
             query?: never;
             header?: never;
@@ -834,7 +834,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LoginPageProps"];
+                    'application/json': components['schemas']['LoginPageProps'];
                 };
             };
             /** @description The request failed. */
@@ -843,7 +843,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -852,7 +852,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -861,7 +861,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -870,7 +870,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -879,7 +879,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -888,7 +888,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -897,7 +897,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed validation. */
@@ -906,7 +906,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                    'application/json': components['schemas']['ValidationErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -915,7 +915,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -924,7 +924,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -933,12 +933,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
         };
     };
-    "loginAction.handler": {
+    'loginAction.handler': {
         parameters: {
             query?: never;
             header?: never;
@@ -947,7 +947,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Login"];
+                'application/json': components['schemas']['Login'];
             };
         };
         responses: {
@@ -957,7 +957,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -966,7 +966,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -975,7 +975,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -984,7 +984,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -993,7 +993,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1002,7 +1002,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1011,7 +1011,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed validation. */
@@ -1020,7 +1020,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                    'application/json': components['schemas']['ValidationErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1029,7 +1029,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1038,7 +1038,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1047,12 +1047,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
         };
     };
-    "uploadStartAction.handler": {
+    'uploadStartAction.handler': {
         parameters: {
             query?: never;
             header?: never;
@@ -1061,7 +1061,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UploadRequest"];
+                'application/json': components['schemas']['UploadRequest'];
             };
         };
         responses: {
@@ -1070,7 +1070,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UploadResponse"];
+                    'application/json': components['schemas']['UploadResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1079,7 +1079,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1088,7 +1088,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1097,7 +1097,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1106,7 +1106,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1115,7 +1115,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1124,7 +1124,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1133,7 +1133,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed validation. */
@@ -1142,7 +1142,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                    'application/json': components['schemas']['ValidationErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1151,7 +1151,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1160,7 +1160,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1169,12 +1169,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
         };
     };
-    "url.accept": {
+    'url.accept': {
         parameters: {
             query?: never;
             header?: never;
@@ -1189,7 +1189,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1198,7 +1198,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1207,7 +1207,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1216,7 +1216,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1225,7 +1225,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1234,7 +1234,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1243,7 +1243,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed validation. */
@@ -1252,7 +1252,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                    'application/json': components['schemas']['ValidationErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1261,7 +1261,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1270,7 +1270,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1279,12 +1279,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
         };
     };
-    "uploadEndAction.handler": {
+    'uploadEndAction.handler': {
         parameters: {
             query?: never;
             header?: never;
@@ -1293,7 +1293,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UploadEndRequest"];
+                'application/json': components['schemas']['UploadEndRequest'];
             };
         };
         responses: {
@@ -1302,7 +1302,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RustFsWebhookResponse"];
+                    'application/json': components['schemas']['RustFsWebhookResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1311,7 +1311,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1320,7 +1320,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1329,7 +1329,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1338,7 +1338,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1347,7 +1347,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1356,7 +1356,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1365,7 +1365,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed validation. */
@@ -1374,7 +1374,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                    'application/json': components['schemas']['ValidationErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1383,7 +1383,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1392,7 +1392,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
             /** @description The request failed. */
@@ -1401,7 +1401,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    'application/json': components['schemas']['ErrorResponse'];
                 };
             };
         };
