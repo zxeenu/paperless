@@ -9,6 +9,7 @@ use laravel::str;
 async fn bootstrap_dev(console: &mut Console) -> Result<()> {
     const ADMIN_EMAIL: &str = "admin@paperless.org";
     const TENANT_SLUG: &str = "paperless";
+    const TENANT_DOMAIN: &str = "localhost";
 
     // Find or create the development admin.
     let admin = match User::query().filter(User::email.eq(ADMIN_EMAIL)).first().await? {
@@ -37,6 +38,7 @@ async fn bootstrap_dev(console: &mut Console) -> Result<()> {
                 id: str::uuid(),
                 name: "PAPERLESS".to_string(),
                 slug: TENANT_SLUG.to_string(),
+                domain: TENANT_DOMAIN.to_string(),
             })
             .await?;
 

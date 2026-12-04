@@ -1,4 +1,5 @@
 use crate::models::Document;
+use crate::tenancy::current_tenant_id;
 use laravel::db::sqlx::types::uuid;
 use laravel::inertia::{self, Page};
 
@@ -29,7 +30,10 @@ pub struct DocumentsPageProps {
 
 #[get(path = "/documents", group = Web, props = DocumentsPageProps)]
 pub async fn handler() -> laravel::Result<Page> {
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
+
     let paginator = Document::query()
+        .filter(Document::tenant_id.eq(tenant_id))
         .order_by(Document::upload_started.desc())
         .order_by(Document::id.desc())
         .paginate(25)

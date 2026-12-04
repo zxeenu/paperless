@@ -8,6 +8,7 @@ pub struct Tenant {
 
     pub name: String,
     pub slug: String,
+    pub domain: String,
 
     pub created_at: Timestamp,
     pub updated_at: Timestamp,

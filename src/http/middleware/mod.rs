@@ -1,4 +1,5 @@
 mod handle_inertia_requests;
+pub mod identify_tenant;
 
 use laravel::http::{Next, middleware};
 use laravel::prelude::*;

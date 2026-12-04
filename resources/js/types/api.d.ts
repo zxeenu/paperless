@@ -290,9 +290,6 @@ export interface components {
             /** @default false */
             remember: boolean;
         };
-        DownloadLinkResponse: {
-            url: string;
-        };
         DocumentsPageProps: {
             laravel_version: string;
             welcome_text: string;
@@ -315,6 +312,9 @@ export interface components {
             content_type: string;
             upload_started: string;
             upload_ended?: string | null;
+        };
+        DownloadLinkResponse: {
+            url: string;
         };
         UploadEventRecord: {
             eventName: string;

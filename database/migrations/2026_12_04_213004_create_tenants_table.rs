@@ -6,6 +6,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.uuid("id").primary();
             table.string("name");
             table.string("slug").unique();
+            table.string("domain").unique();
             table.timestamps();
         })
         .await
