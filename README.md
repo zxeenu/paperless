@@ -193,7 +193,9 @@ Paperless includes automated checks for both the backend and frontend.
 Run the Rust test suite:
 
 ```bash
-cargo test
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo test --all-targets
 ```
 
 Run a specific integration test:
@@ -206,6 +208,7 @@ Run frontend checks:
 
 ```bash
 npm run check
+npm run format:check
 npm run build
 ```
 

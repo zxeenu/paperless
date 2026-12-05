@@ -108,7 +108,6 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
 
     let completed_at = completed_document
         .upload_ended
-        .clone()
         .expect("Webhook should mark the document as complete");
 
     // Replay the same webhook.
