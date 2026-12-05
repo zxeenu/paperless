@@ -263,9 +263,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        DownloadLinkResponse: {
-            url: string;
-        };
         DashboardPageProps: {
             laravel_version: string;
             welcome_text: string;
@@ -285,12 +282,16 @@ export interface components {
             /** Format: uint64 */
             expires_in: number;
         };
+        LoginPageProps: Record<string, never>;
         Login: {
             /** Format: email */
             email: string;
             password: string;
             /** @default false */
             remember: boolean;
+        };
+        DownloadLinkResponse: {
+            url: string;
         };
         DocumentsPageProps: {
             laravel_version: string;
@@ -315,7 +316,6 @@ export interface components {
             upload_started: string;
             upload_ended?: string | null;
         };
-        LoginPageProps: Record<string, never>;
         UploadEventRecord: {
             eventName: string;
             s3: components["schemas"]["S3Event"];

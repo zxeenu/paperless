@@ -8,7 +8,7 @@ use laravel::testing::prelude::*;
 async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Application) -> laravel::Result<()> {
     let _disk = laravel::storage::fake("s3").unwrap();
 
-    let config = laravel::config();
+    let config = app.config();
     let domains = config.section::<Domains>();
     let rustfs = config.section::<RustFs>();
 
@@ -53,6 +53,7 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
     // Verify the document was created as incomplete and belongs to tenant A.
     let document = Document::query()
         .filter(Document::original_filename.eq(ORIGINAL_FILENAME))
+        .filter(Document::tenant_id.eq(tenant_a.id))
         .first()
         .await?
         .expect("Upload should create a document");
