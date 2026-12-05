@@ -24,6 +24,8 @@ pub fn configure() -> ApplicationBuilder {
             ("SESSION_DRIVER", "memory"),
             ("SMS_SENDER", "log"),
             ("WORKFLOW_STORE", "memory"),
+            ("RUSTFS_WEBHOOK_TOKEN", "paperless-test-webhook-token"),
+            ("AWS_BUCKET", "paperless-test"),
         ])
         .refresh_database()
 }

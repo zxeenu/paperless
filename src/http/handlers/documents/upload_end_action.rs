@@ -1,16 +1,16 @@
 use crate::{
-    events::document_uploaded::DocumentUploaded,
+    config::rustfs::RustFs, events::document_uploaded::DocumentUploaded,
     http::middleware::ensure_either_trusted_external_domain_or_platform_domain::ensure_either_trusted_external_domain_or_platform_domain,
     models::Document,
 };
 use laravel::{
+    config::Section,
     http::Json,
     model::update,
     validation::{ValidRequest, Validate},
 };
 use route_macros::post;
 use serde::{Deserialize, Serialize};
-use std::env;
 
 #[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
 #[validate(anyone)]
@@ -47,31 +47,29 @@ pub struct RustFsWebhookResponse {
     pub status: String,
 }
 
-/**
- * RustFs S3 specific implementation
- */
+/// RustFS S3 webhook implementation.
 #[post(
     path = "/webhooks/rustfs",
     group = Api,
     body = UploadEndRequest,
     middleware(ensure_either_trusted_external_domain_or_platform_domain)
 )]
-pub async fn handler(request: ValidRequest<UploadEndRequest>) -> laravel::Result<Json<RustFsWebhookResponse>> {
-    let token = env::var("RUSTFS_WEBHOOK_TOKEN")?;
+pub async fn handler(
+    config: Section<RustFs>,
+    request: ValidRequest<UploadEndRequest>,
+) -> laravel::Result<Json<RustFsWebhookResponse>> {
     let authorization = request.request().header("authorization").unwrap_or_default();
 
-    if authorization != format!("Bearer {token}") {
+    if authorization != format!("Bearer {}", config.webhook_token) {
         laravel::abort!(401);
     }
-
-    let bucket = env::var("AWS_BUCKET")?;
 
     for record in &request.records {
         if !record.event_name.starts_with("s3:ObjectCreated:") {
             continue;
         }
 
-        if record.s3.bucket.name != bucket {
+        if record.s3.bucket.name != config.bucket {
             continue;
         }
 
