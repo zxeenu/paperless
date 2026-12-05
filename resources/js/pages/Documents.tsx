@@ -18,7 +18,9 @@ import {
 import { IconDownload, IconEdit, IconFileText, IconPlus, IconUpload } from "@tabler/icons-react";
 import { useState } from "react";
 import DocumentUpload from "@/components/DocumentUpload";
-import ElectronicSignatureWorkflowBuilder from "@/components/ElectronicSignatureWorkflowBuilder";
+import ElectronicSignatureWorkflowBuilder, {
+    type SignatureWorkflowDraft,
+} from "@/components/ElectronicSignatureWorkflowBuilder";
 import { api } from "@/lib/api";
 import type { components } from "@/types/api";
 
@@ -203,6 +205,23 @@ export default function Documents(props: PageProps) {
         router.reload();
     }
 
+    function continueToPlacement(draft: SignatureWorkflowDraft) {
+        const key = `paperless:signature-workflow-draft:${draft.document.id}`;
+        window.sessionStorage.setItem(
+            key,
+            JSON.stringify({
+                workflowName: draft.workflowName,
+                levels: draft.levels,
+                signatories: draft.signatories,
+                fields: [],
+                selectedSignatory: draft.signatories[0]?.id ?? null,
+            }),
+        );
+
+        setWorkflowDocument(null);
+        router.visit(`/documents/${draft.document.id}/signature-placement`);
+    }
+
     function changePage(page: number) {
         router.get(
             window.location.pathname,
@@ -346,6 +365,7 @@ export default function Documents(props: PageProps) {
                     <ElectronicSignatureWorkflowBuilder
                         key={workflowDocument.id}
                         document={workflowDocument}
+                        onContinue={continueToPlacement}
                     />
                 )}
             </Drawer>
