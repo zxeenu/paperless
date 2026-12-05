@@ -133,7 +133,7 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
     assert_eq!(replayed_document.upload_ended, Some(completed_at));
 
     // Tenant A can obtain a download URL.
-    let expected_prefix = format!("http://{}/s3/{}?expires=", tenant_a.domain, document.storage_key);
+    let expected_prefix = format!("http://{}/s3/{}?expires=", tenant_a.domain, document.storage_key,);
 
     let download_response = app
         .get(format!("/documents/{}/download-link", document.id))
