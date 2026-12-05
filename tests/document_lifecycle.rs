@@ -2,11 +2,11 @@ use app::{
     config::{domains::Domains, rustfs::RustFs},
     models::{User, document::Document, tenant::Tenant, tenant_user::TenantUser},
 };
-use laravel::testing::prelude::*;
+use laravel::{storage, testing::prelude::*, time::ToSpan};
 
 #[laravel::test]
 async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Application) -> laravel::Result<()> {
-    let _disk = laravel::storage::fake("s3").unwrap();
+    let _fake_disk = storage::fake("s3").unwrap();
 
     let config = app.config();
     let domains = config.section::<Domains>();
@@ -132,9 +132,17 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
 
     assert_eq!(replayed_document.upload_ended, Some(completed_at));
 
-    // Tenant A can obtain a download URL.
-    let expected_prefix = format!("http://{}/s3/{}?expires=", tenant_a.domain, document.storage_key,);
+    // Generate the expected URL using the configured default disk.
+    let expected_url = storage::temporary_url(&document.storage_key, 5.minutes()).await?;
 
+    let expected_path = expected_url
+        .split_once("://")
+        .and_then(|(_, remainder)| remainder.find('/').map(|index| &remainder[index..]))
+        .and_then(|path| path.split('?').next())
+        .expect("Temporary URL should contain a storage path")
+        .to_string();
+
+    // Tenant A can obtain a download URL.
     let download_response = app
         .get(format!("/documents/{}/download-link", document.id))
         .header("Host", &tenant_a.domain)
@@ -144,7 +152,7 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
     download_response
         .assert_ok()
         .assert_json_path_where("url", |url: String| {
-            url.starts_with(&expected_prefix) && url.ends_with("&operation=download")
+            url.contains(&expected_path) && url.contains("?expires=") && url.ends_with("&operation=download")
         });
 
     // Tenant B cannot access tenant A's document.

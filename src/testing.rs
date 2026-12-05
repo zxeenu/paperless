@@ -26,6 +26,7 @@ pub fn configure() -> ApplicationBuilder {
             ("WORKFLOW_STORE", "memory"),
             ("RUSTFS_WEBHOOK_TOKEN", "paperless-test-webhook-token"),
             ("AWS_BUCKET", "paperless-test"),
+            ("FILESYSTEM_DISK", "s3"),
             ("PLATFORM_DOMAIN", "platform.paperless.test"),
             ("TRUSTED_EXTERNAL_DOMAINS", "paperless.test"),
         ])
