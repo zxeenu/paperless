@@ -1,9 +1,10 @@
-use crate::http::middleware::{HandleInertiaRequests, example_middleware};
+use crate::http::middleware::{HandleInertiaRequests, SharedPageProps, example_middleware};
 use crate::models::User;
 use crate::routes;
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 use laravel_openapi::OpenApiServiceProvider;
+use laravel_openapi::schemars::JsonSchema;
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
@@ -14,6 +15,13 @@ pub fn configure() -> ApplicationBuilder {
                 OpenApiServiceProvider::new()
                     .routes(|_| true)
                     .with_document_transformers(|document| {
+                        let schema =
+                            SharedPageProps::json_schema(&mut laravel_openapi::schemars::SchemaGenerator::default());
+
+                        document
+                            .schemas
+                            .insert("SharedPageProps".to_string(), serde_json::to_value(schema).unwrap());
+
                         document.servers.clear();
                         document.add_server("/", "");
                     }),

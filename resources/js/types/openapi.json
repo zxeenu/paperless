@@ -1299,21 +1299,6 @@
     },
     "components": {
         "schemas": {
-            "DashboardPageProps": {
-                "type": "object",
-                "properties": {
-                    "laravel_version": {
-                        "type": "string"
-                    },
-                    "welcome_text": {
-                        "type": "string"
-                    },
-                    "title": {
-                        "type": "string"
-                    }
-                },
-                "required": ["laravel_version", "welcome_text", "title"]
-            },
             "DownloadLinkResponse": {
                 "type": "object",
                 "properties": {
@@ -1322,9 +1307,6 @@
                     }
                 },
                 "required": ["url"]
-            },
-            "LoginPageProps": {
-                "type": "object"
             },
             "UploadRequest": {
                 "type": "object",
@@ -1462,6 +1444,24 @@
                     "upload_started"
                 ]
             },
+            "LoginPageProps": {
+                "type": "object"
+            },
+            "DashboardPageProps": {
+                "type": "object",
+                "properties": {
+                    "laravel_version": {
+                        "type": "string"
+                    },
+                    "welcome_text": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    }
+                },
+                "required": ["laravel_version", "welcome_text", "title"]
+            },
             "UploadEventRecord": {
                 "type": "object",
                 "properties": {
@@ -1524,6 +1524,18 @@
                     }
                 },
                 "required": ["status"]
+            },
+            "SharedPageProps": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": ["string", "null"]
+                    }
+                },
+                "required": ["name"]
             },
             "ErrorResponse": {
                 "type": "object",

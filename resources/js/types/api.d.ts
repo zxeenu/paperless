@@ -263,15 +263,9 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        DashboardPageProps: {
-            laravel_version: string;
-            welcome_text: string;
-            title: string;
-        };
         DownloadLinkResponse: {
             url: string;
         };
-        LoginPageProps: Record<string, never>;
         UploadRequest: {
             original_filename: string;
             content_type: string;
@@ -316,6 +310,12 @@ export interface components {
             upload_started: string;
             upload_ended?: string | null;
         };
+        LoginPageProps: Record<string, never>;
+        DashboardPageProps: {
+            laravel_version: string;
+            welcome_text: string;
+            title: string;
+        };
         UploadEventRecord: {
             eventName: string;
             s3: components["schemas"]["S3Event"];
@@ -335,6 +335,10 @@ export interface components {
         };
         RustFsWebhookResponse: {
             status: string;
+        };
+        SharedPageProps: {
+            name: string;
+            status?: string | null;
         };
         ErrorResponse: {
             message: string;
