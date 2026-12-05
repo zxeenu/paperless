@@ -1308,6 +1308,21 @@
                 },
                 "required": ["url"]
             },
+            "DashboardPageProps": {
+                "type": "object",
+                "properties": {
+                    "laravel_version": {
+                        "type": "string"
+                    },
+                    "welcome_text": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    }
+                },
+                "required": ["laravel_version", "welcome_text", "title"]
+            },
             "UploadRequest": {
                 "type": "object",
                 "properties": {
@@ -1446,21 +1461,6 @@
             },
             "LoginPageProps": {
                 "type": "object"
-            },
-            "DashboardPageProps": {
-                "type": "object",
-                "properties": {
-                    "laravel_version": {
-                        "type": "string"
-                    },
-                    "welcome_text": {
-                        "type": "string"
-                    },
-                    "title": {
-                        "type": "string"
-                    }
-                },
-                "required": ["laravel_version", "welcome_text", "title"]
             },
             "UploadEventRecord": {
                 "type": "object",

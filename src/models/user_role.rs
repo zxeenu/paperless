@@ -1,3 +1,5 @@
+use std::str::FromStr;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UserRole {
     Customer,
@@ -11,12 +13,16 @@ impl UserRole {
             Self::PlatformAdmin => "platform_admin",
         }
     }
+}
 
-    pub fn from_str(value: &str) -> Option<Self> {
+impl FromStr for UserRole {
+    type Err = ();
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
-            "customer" => Some(Self::Customer),
-            "platform_admin" => Some(Self::PlatformAdmin),
-            _ => None,
+            "customer" => Ok(Self::Customer),
+            "platform_admin" => Ok(Self::PlatformAdmin),
+            _ => Err(()),
         }
     }
 }

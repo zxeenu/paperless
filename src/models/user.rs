@@ -3,6 +3,7 @@ use laravel::db::sqlx::types::uuid;
 use laravel::hash::PasswordHash;
 use laravel::model::{Changes, Draft, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
+use std::str::FromStr;
 
 use crate::models::user_role::UserRole;
 
@@ -24,11 +25,15 @@ pub struct User {
 
 impl User {
     pub fn is_platform_admin(&self) -> bool {
-        self.role == UserRole::PlatformAdmin.as_str()
+        self.parsed_role() == Some(UserRole::PlatformAdmin)
     }
 
     pub fn is_customer(&self) -> bool {
-        self.role == UserRole::Customer.as_str()
+        self.parsed_role() == Some(UserRole::Customer)
+    }
+
+    pub fn parsed_role(&self) -> Option<UserRole> {
+        UserRole::from_str(&self.role).ok()
     }
 }
 
@@ -36,7 +41,7 @@ impl Hooks for User {
     async fn creating(user: &mut Draft<Self>) -> laravel::Result<()> {
         let valid_role = user
             .get(User::role)
-            .is_some_and(|role| UserRole::from_str(role).is_some());
+            .is_some_and(|role| UserRole::from_str(role).is_ok());
 
         laravel::abort_if(!valid_role, 422)?;
 
@@ -45,7 +50,7 @@ impl Hooks for User {
 
     async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
         if changes.has(User::role) {
-            let valid_role = UserRole::from_str(&self.role).is_some();
+            let valid_role = UserRole::from_str(&self.role).is_ok();
 
             laravel::abort_if(!valid_role, 422)?;
         }
