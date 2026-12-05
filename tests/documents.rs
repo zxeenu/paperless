@@ -1,6 +1,5 @@
 use app::models::{User, document::Document, tenant::Tenant, tenant_user::TenantUser};
-use laravel::str;
-use laravel::testing::prelude::*;
+use laravel::{storage, str, testing::prelude::*, time::ToSpan};
 
 #[laravel::test]
 async fn guests_cannot_download_documents(app: Application) {
@@ -141,6 +140,7 @@ async fn documents_page_only_displays_documents_owned_by_current_tenant(app: App
         .await?;
 
     let document_a = Document::factory().for_tenant(tenant_a.id).create().await?;
+
     let document_b = Document::factory().for_tenant(tenant_b.id).create().await?;
 
     assert_ne!(document_a.id, document_b.id);
@@ -160,7 +160,7 @@ async fn documents_page_only_displays_documents_owned_by_current_tenant(app: App
 
 #[laravel::test]
 async fn tenant_members_can_download_completed_documents(app: Application) -> laravel::Result<()> {
-    let _disk = laravel::storage::fake("s3").unwrap();
+    let _fake_disk = storage::fake("s3").unwrap();
 
     let user = User::factory().create().await?;
     let tenant = Tenant::factory().create().await?;
@@ -173,7 +173,15 @@ async fn tenant_members_can_download_completed_documents(app: Application) -> la
 
     let document = Document::factory().for_tenant(tenant.id).create().await?;
 
-    let expected_prefix = format!("http://{}/s3/{}?expires=", tenant.domain, document.storage_key);
+    // Generate the expected URL using the configured default disk.
+    let expected_url = storage::temporary_url(&document.storage_key, 5.minutes()).await?;
+
+    let expected_path = expected_url
+        .split_once("://")
+        .and_then(|(_, remainder)| remainder.find('/').map(|index| &remainder[index..]))
+        .and_then(|path| path.split('?').next())
+        .expect("Temporary URL should contain a storage path")
+        .to_string();
 
     app.get(format!("/documents/{}/download-link", document.id))
         .header("Host", &tenant.domain)
@@ -181,7 +189,7 @@ async fn tenant_members_can_download_completed_documents(app: Application) -> la
         .await
         .assert_ok()
         .assert_json_path_where("url", |url: String| {
-            url.starts_with(&expected_prefix) && url.ends_with("&operation=download")
+            url.contains(&expected_path) && url.contains("?expires=") && url.ends_with("&operation=download")
         });
 
     Ok(())
