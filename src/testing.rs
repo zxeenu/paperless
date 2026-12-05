@@ -22,6 +22,8 @@ pub fn configure() -> ApplicationBuilder {
             ("QUEUE_CONNECTION", "sync"),
             ("SEARCH_ENGINE", "database"),
             ("SESSION_DRIVER", "memory"),
+            ("DB_CONNECTION", "sqlite"),
+            ("DATABASE_URL", "sqlite://storage/app/database.sqlite?mode=rwc"),
             ("SMS_SENDER", "log"),
             ("WORKFLOW_STORE", "memory"),
             ("RUSTFS_WEBHOOK_TOKEN", "paperless-test-webhook-token"),

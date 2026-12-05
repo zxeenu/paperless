@@ -3,9 +3,11 @@ use app::{
     models::{User, document::Document, tenant::Tenant, tenant_user::TenantUser},
 };
 use laravel::testing::prelude::*;
-use laravel::{Application, str};
+use laravel::{Application, storage, str};
 
 async fn create_incomplete_document(app: &Application) -> laravel::Result<Document> {
+    let _disk = storage::fake("s3").unwrap();
+
     let user = User::factory().create().await?;
     let tenant = Tenant::factory().create().await?;
 
@@ -31,6 +33,7 @@ async fn create_incomplete_document(app: &Application) -> laravel::Result<Docume
 
     let document = Document::query()
         .filter(Document::original_filename.eq(&filename))
+        .filter(Document::tenant_id.eq(tenant.id))
         .first()
         .await?
         .expect("Upload should create a document");
