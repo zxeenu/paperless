@@ -1299,20 +1299,8 @@
     },
     "components": {
         "schemas": {
-            "DashboardPageProps": {
-                "type": "object",
-                "properties": {
-                    "laravel_version": {
-                        "type": "string"
-                    },
-                    "welcome_text": {
-                        "type": "string"
-                    },
-                    "title": {
-                        "type": "string"
-                    }
-                },
-                "required": ["laravel_version", "welcome_text", "title"]
+            "LoginPageProps": {
+                "type": "object"
             },
             "UploadRequest": {
                 "type": "object",
@@ -1352,9 +1340,6 @@
                 },
                 "required": ["key", "url", "method", "headers", "expires_in"]
             },
-            "LoginPageProps": {
-                "type": "object"
-            },
             "Login": {
                 "type": "object",
                 "properties": {
@@ -1380,6 +1365,21 @@
                     }
                 },
                 "required": ["url"]
+            },
+            "DashboardPageProps": {
+                "type": "object",
+                "properties": {
+                    "laravel_version": {
+                        "type": "string"
+                    },
+                    "welcome_text": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    }
+                },
+                "required": ["laravel_version", "welcome_text", "title"]
             },
             "DocumentsPageProps": {
                 "type": "object",
@@ -1533,9 +1533,12 @@
                     },
                     "status": {
                         "type": ["string", "null"]
+                    },
+                    "environment": {
+                        "type": "string"
                     }
                 },
-                "required": ["name"]
+                "required": ["name", "environment"]
             },
             "ErrorResponse": {
                 "type": "object",

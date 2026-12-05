@@ -11,16 +11,27 @@ import {
     Title,
 } from "@mantine/core";
 import { IconLock, IconMail } from "@tabler/icons-react";
+import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import type { components } from "@/types/api";
 
 type LoginForm = components["schemas"]["Login"];
 
 export default function Login() {
-    const { data, setData, post, processing, errors } = useForm<LoginForm>({
-        email: "",
-        password: "",
-        remember: false,
-    });
+    const sharedData = useSharedPageProps();
+    const defaultData =
+        sharedData.environment === "local"
+            ? {
+                  email: "admin@paperless.org",
+                  password: "password",
+                  remember: true,
+              }
+            : {
+                  email: "",
+                  password: "",
+                  remember: false,
+              };
+
+    const { data, setData, post, processing, errors } = useForm<LoginForm>(defaultData);
 
     function submit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();

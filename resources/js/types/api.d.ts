@@ -263,11 +263,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        DashboardPageProps: {
-            laravel_version: string;
-            welcome_text: string;
-            title: string;
-        };
+        LoginPageProps: Record<string, never>;
         UploadRequest: {
             original_filename: string;
             content_type: string;
@@ -282,7 +278,6 @@ export interface components {
             /** Format: uint64 */
             expires_in: number;
         };
-        LoginPageProps: Record<string, never>;
         Login: {
             /** Format: email */
             email: string;
@@ -292,6 +287,11 @@ export interface components {
         };
         DownloadLinkResponse: {
             url: string;
+        };
+        DashboardPageProps: {
+            laravel_version: string;
+            welcome_text: string;
+            title: string;
         };
         DocumentsPageProps: {
             laravel_version: string;
@@ -339,6 +339,7 @@ export interface components {
         SharedPageProps: {
             name: string;
             status?: string | null;
+            environment: string;
         };
         ErrorResponse: {
             message: string;
