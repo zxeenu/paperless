@@ -1,22 +1,57 @@
 use laravel::auth::{Authenticatable, RememberToken};
 use laravel::db::sqlx::types::uuid;
 use laravel::hash::PasswordHash;
-use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::model::{Changes, Draft, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-#[model]
+use crate::models::user_role::UserRole;
+
+#[model(hooks)]
 #[derive(Authenticatable)]
 pub struct User {
     pub id: uuid::Uuid,
     pub name: String,
     pub email: String,
     pub email_verified_at: Option<Timestamp>,
+    pub role: String,
     #[serde(skip)]
     pub password: PasswordHash,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+impl User {
+    pub fn is_platform_admin(&self) -> bool {
+        self.role == UserRole::PlatformAdmin.as_str()
+    }
+
+    pub fn is_customer(&self) -> bool {
+        self.role == UserRole::Customer.as_str()
+    }
+}
+
+impl Hooks for User {
+    async fn creating(user: &mut Draft<Self>) -> laravel::Result<()> {
+        let valid_role = user
+            .get(User::role)
+            .is_some_and(|role| UserRole::from_str(role).is_some());
+
+        laravel::abort_if(!valid_role, 422)?;
+
+        Ok(())
+    }
+
+    async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
+        if changes.has(User::role) {
+            let valid_role = UserRole::from_str(&self.role).is_some();
+
+            laravel::abort_if(!valid_role, 422)?;
+        }
+
+        Ok(())
+    }
 }
 
 #[factory(User)]
@@ -26,6 +61,7 @@ impl UserFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<User> {
         create!(User {
             name: fake.name(),
+            role: UserRole::Customer.as_str().to_string(),
             email: fake.unique().email(),
             email_verified_at: laravel::now(),
             password: "password",
@@ -34,5 +70,9 @@ impl UserFactory {
 
     pub fn unverified(self) -> Self {
         self.state(|user, _| user.email_verified_at(None::<Timestamp>))
+    }
+
+    pub fn admin(self) -> Self {
+        self.state(|user, _| user.role(UserRole::PlatformAdmin.as_str().to_string()))
     }
 }

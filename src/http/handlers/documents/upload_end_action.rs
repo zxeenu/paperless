@@ -1,4 +1,8 @@
-use crate::{events::document_uploaded::DocumentUploaded, models::Document};
+use crate::{
+    events::document_uploaded::DocumentUploaded,
+    http::middleware::ensure_either_trusted_external_domain_or_platform_domain::ensure_either_trusted_external_domain_or_platform_domain,
+    models::Document,
+};
 use laravel::{
     http::Json,
     model::update,
@@ -50,6 +54,7 @@ pub struct RustFsWebhookResponse {
     path = "/webhooks/rustfs",
     group = Api,
     body = UploadEndRequest,
+    middleware(ensure_either_trusted_external_domain_or_platform_domain)
 )]
 pub async fn handler(request: ValidRequest<UploadEndRequest>) -> laravel::Result<Json<RustFsWebhookResponse>> {
     let token = env::var("RUSTFS_WEBHOOK_TOKEN")?;

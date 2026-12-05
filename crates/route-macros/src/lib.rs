@@ -218,9 +218,10 @@ fn route(method: &str, args: TokenStream, input: TokenStream) -> TokenStream {
 
     let group = match args.group.to_string().as_str() {
         "Web" => quote!(crate::routes::RouteGroup::Web),
+        "Platform" => quote!(crate::routes::RouteGroup::Platform),
         "Api" => quote!(crate::routes::RouteGroup::Api),
         _ => {
-            return syn::Error::new(args.group.span(), "Route group must be `Web` or `Api`")
+            return syn::Error::new(args.group.span(), "Route group must be `Web`, `Platform`, or `Api`")
                 .to_compile_error()
                 .into();
         }

@@ -6,6 +6,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.uuid("id").primary();
             table.string("name");
             table.string("email").unique();
+            table.string("role").default("customer");
             table.timestamp("email_verified_at").nullable();
             table.string("password");
             table.remember_token();

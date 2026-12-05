@@ -7,6 +7,7 @@ use laravel::{http::IntoMiddleware, routing::Router};
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum RouteGroup {
     Web,
+    Platform,
     Api,
 }
 

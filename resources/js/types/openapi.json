@@ -1352,6 +1352,15 @@
                 },
                 "required": ["key", "url", "method", "headers", "expires_in"]
             },
+            "DownloadLinkResponse": {
+                "type": "object",
+                "properties": {
+                    "url": {
+                        "type": "string"
+                    }
+                },
+                "required": ["url"]
+            },
             "Login": {
                 "type": "object",
                 "properties": {
@@ -1368,18 +1377,6 @@
                     }
                 },
                 "required": ["email", "password"]
-            },
-            "LoginPageProps": {
-                "type": "object"
-            },
-            "DownloadLinkResponse": {
-                "type": "object",
-                "properties": {
-                    "url": {
-                        "type": "string"
-                    }
-                },
-                "required": ["url"]
             },
             "DocumentsPageProps": {
                 "type": "object",
@@ -1461,6 +1458,9 @@
                     "content_type",
                     "upload_started"
                 ]
+            },
+            "LoginPageProps": {
+                "type": "object"
             },
             "UploadEventRecord": {
                 "type": "object",
