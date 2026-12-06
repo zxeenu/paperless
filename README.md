@@ -179,7 +179,14 @@ impl Hooks for Document {
 }
 ```
 
-On the struct, the macro checks that there is a `version: i64` field and implements the `Versioned` trait. On the `Hooks` implementation, it generates an `updating()` hook that increments the version, and refuses to compile if you write `updating()` yourself, so the bump can't be silently lost. Compare-and-swap writes such as `Document::rename(id, expected_version, ...)` filter on the expected version and report whether the update won, which turns a lost update into a detectable conflict.
+On the struct, the macro checks that there is a `version: i64` field and a primary key, implements the `Versioned` trait, and generates `versioned_update()`. It's a compare-and-swap update: the `UPDATE` only matches the row while its stored version still equals the model's version, and it increments the version in the same statement. That makes it atomic, with no gap between checking and writing:
+
+```rust
+let changed = document.versioned_update().original_filename(name).await?;
+laravel::abort_if(changed == 0, 409)?; // someone else changed it first
+```
+
+On the `Hooks` implementation, the macro generates an `updating()` hook that increments the version on a plain `update!`, and refuses to compile if you write `updating()` yourself, so the increment can't be lost. A plain `update!` does not check the stored version, so use `versioned_update()` for writes that must not overwrite a concurrent change.
 
 `EnsureVersion::<T>` brings the same check to the route, using the route binding the same way `LockModel` and `EnsureTenantOwnership` do. The binding supplies the record's current version. The request body supplies the version the client was editing, as a `version` field. Inertia pages already receive `version` in their props and send it back with the form:
 

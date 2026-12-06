@@ -16,7 +16,7 @@ async fn document_updates_increment_the_version(_app: Application) -> laravel::R
     let tenant = Tenant::factory().create().await?;
     let document = Document::factory().for_tenant(tenant.id).create().await?;
 
-    let updated = Document::rename(document.id, document.version, "renamed.pdf".to_string()).await?;
+    let updated = document.rename("renamed.pdf".to_string()).await?;
 
     assert!(updated);
 
@@ -38,10 +38,10 @@ async fn stale_document_updates_are_rejected(_app: Application) -> laravel::Resu
     let document = Document::factory().for_tenant(tenant.id).create().await?;
 
     // First update succeeds.
-    assert!(Document::rename(document.id, document.version, "first-update.pdf".to_string()).await?);
+    assert!(document.rename("first-update.pdf".to_string()).await?);
 
     // Second update uses the now-stale version.
-    assert!(!Document::rename(document.id, document.version, "stale-update.pdf".to_string()).await?);
+    assert!(!document.rename("stale-update.pdf".to_string()).await?);
 
     let reloaded = Document::query()
         .filter(Document::id.eq(document.id))
@@ -51,6 +51,48 @@ async fn stale_document_updates_are_rejected(_app: Application) -> laravel::Resu
 
     assert_eq!(reloaded.original_filename, "first-update.pdf");
     assert_eq!(reloaded.version, 2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn concurrent_versioned_updates_from_the_same_version_have_one_winner(_app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+
+    // Two requests that both loaded the document at version 1.
+    let first = Document::find(document.id).await?.expect("Document should exist");
+    let second = Document::find(document.id).await?.expect("Document should exist");
+
+    let (first_changed, second_changed) = tokio::join!(
+        first.versioned_update().original_filename("first.pdf"),
+        second.versioned_update().original_filename("second.pdf"),
+    );
+
+    assert_eq!(first_changed? + second_changed?, 1);
+
+    let reloaded = Document::find(document.id).await?.expect("Document should exist");
+
+    assert_eq!(reloaded.version, 2);
+    assert!(["first.pdf", "second.pdf"].contains(&reloaded.original_filename.as_str()));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn versioned_updates_refresh_updated_at(_app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+
+    let stale: laravel::time::Timestamp = (laravel::now() - laravel::time::ToSpan::days(1)).into();
+    let mut document = document;
+    laravel::model::update!(document { updated_at: stale }).await?;
+
+    assert_eq!(document.versioned_update().original_filename("renamed.pdf").await?, 1);
+
+    let reloaded = Document::find(document.id).await?.expect("Document should exist");
+
+    assert!(reloaded.updated_at > stale);
 
     Ok(())
 }

@@ -6,7 +6,6 @@ use crate::{
 use laravel::{
     config::Section,
     http::Json,
-    model::update,
     storage,
     stream::StreamExt,
     validation::{ValidRequest, Validate},
@@ -113,27 +112,10 @@ pub async fn handler(
 
         tracing::debug!(key, size_bytes, sha256, "Document integrity calculated");
 
-        // Only complete an upload once.
-        let updated = update!(
-            Document::query()
-                .filter(
-                    Document::id.eq(document.id)
-                        & Document::upload_ended.is_null()
-                )
-            {
-                size_bytes: size_bytes,
-                sha256: sha256,
-                upload_ended: laravel::now(),
-            }
-        )
-        .await?;
+        let document_id = document.id;
 
-        if updated > 0 {
-            DocumentUploaded {
-                document_id: document.id,
-            }
-            .dispatch()
-            .await?;
+        if complete_upload(document, size_bytes, sha256).await? {
+            DocumentUploaded { document_id }.dispatch().await?;
 
             tracing::info!("Document upload completed: {key}");
         } else {
@@ -144,4 +126,42 @@ pub async fn handler(
     Ok(Json(RustFsWebhookResponse {
         status: "Success".to_string(),
     }))
+}
+
+/// How many times to retry completing an upload when the document keeps changing underneath us.
+const COMPLETE_UPLOAD_ATTEMPTS: usize = 3;
+
+/// Records the upload's size and hash, and marks it complete. Returns `false` if another
+/// delivery of the webhook already completed it, or the document no longer exists.
+///
+/// The write is a compare-and-swap on the document's version, so a duplicate webhook can't
+/// complete the upload twice. If something else changed the document between loading it and
+/// writing (a rename, say), the write misses. Reload and try again, unless the fresh copy shows
+/// the upload already completed.
+pub async fn complete_upload(mut document: Document, size_bytes: i64, sha256: String) -> laravel::Result<bool> {
+    for _ in 0..COMPLETE_UPLOAD_ATTEMPTS {
+        let changed = document
+            .versioned_update()
+            .size_bytes(Some(size_bytes))
+            .sha256(Some(sha256.clone()))
+            .upload_ended(Some(laravel::now()))
+            .await?;
+
+        if changed > 0 {
+            return Ok(true);
+        }
+
+        let Some(fresh) = Document::find(document.id).await? else {
+            return Ok(false);
+        };
+
+        if fresh.upload_ended.is_some() {
+            return Ok(false);
+        }
+
+        document = fresh;
+    }
+
+    tracing::warn!(document_id = %document.id, "Gave up completing upload after repeated version conflicts");
+    laravel::abort!(409);
 }

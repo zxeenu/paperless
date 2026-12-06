@@ -39,7 +39,7 @@ pub async fn handler(
 ) -> laravel::Result<Json<RenameDocumentResponse>> {
     let original_filename = request.original_filename.clone();
 
-    if !Document::rename(document.id, document.version, original_filename.clone()).await? {
+    if !document.rename(original_filename.clone()).await? {
         laravel::abort!(409);
     }
 

@@ -48,7 +48,7 @@ async fn stale_versions_are_rejected(app: Application) -> laravel::Result<()> {
     let user = member_of(&tenant).await?;
     let document = Document::factory().for_tenant(tenant.id).create().await?;
 
-    Document::rename(document.id, document.version, "someone-else.pdf".to_string()).await?;
+    document.rename("someone-else.pdf".to_string()).await?;
 
     app.patch(format!("/documents/{}", document.id))
         .header("Host", &tenant.domain)

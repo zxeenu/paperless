@@ -59,20 +59,11 @@ impl Hooks for Document {
 }
 
 impl Document {
-    /// Renames a document if its version matches the expected version.
+    /// Renames the document unless someone else changed it since it was loaded.
     ///
-    /// Returns `true` when the update succeeds, or `false` when the
-    /// document has been modified since it was loaded.
-    pub async fn rename(id: uuid::Uuid, expected_version: i64, original_filename: String) -> laravel::Result<bool> {
-        let updated = Self::query()
-            .filter(Self::id.eq(id))
-            .filter(Self::version.eq(expected_version))
-            .update()
-            .original_filename(original_filename)
-            .version(expected_version + 1)
-            .await?;
-
-        Ok(updated > 0)
+    /// Returns `false` when the stored version no longer matches.
+    pub async fn rename(&self, original_filename: String) -> laravel::Result<bool> {
+        Ok(self.versioned_update().original_filename(original_filename).await? > 0)
     }
 }
 

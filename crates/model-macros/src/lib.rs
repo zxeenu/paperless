@@ -5,11 +5,17 @@ use syn::{Fields, ImplItemFn, ItemImpl, ItemStruct, Type, parse_quote};
 /// Adds optimistic concurrency support to a model.
 ///
 /// Applied to a struct, this:
-/// - Validates that the struct has a `version: i64` field.
+/// - Validates that the struct has a `version: i64` field and a primary key (`#[key]` or `id`).
 /// - Generates its `Versioned` implementation.
+/// - Generates `versioned_update()`, a compare-and-swap update. It only changes the row if its
+///   stored version still matches this model's version, and it increments the version in the
+///   same statement. Await it to get the number of rows changed: `0` means someone else changed
+///   the row first.
 ///
 /// Applied to a `Hooks` implementation, this:
-/// - Injects an `updating()` hook that increments the version.
+/// - Injects an `updating()` hook that increments the version on `update!`. A plain `update!`
+///   does not check the stored version. Use `versioned_update()` for writes that must not
+///   overwrite a concurrent change.
 #[proc_macro_attribute]
 pub fn versioned(args: TokenStream, input: TokenStream) -> TokenStream {
     if !args.is_empty() {
@@ -57,6 +63,11 @@ fn versioned_struct(item: ItemStruct) -> TokenStream {
         return error.to_compile_error().into();
     }
 
+    let key = match key_field(&item) {
+        Ok(key) => key,
+        Err(error) => return error.to_compile_error().into(),
+    };
+
     let (impl_generics, ty_generics, where_clause) = item.generics.split_for_impl();
 
     quote! {
@@ -73,8 +84,49 @@ fn versioned_struct(item: ItemStruct) -> TokenStream {
                 self.version = version;
             }
         }
+
+        impl #impl_generics #name #ty_generics #where_clause {
+            /// Starts an update that only applies if the row is still at this model's version.
+            ///
+            /// Chain column setters, then await it for the number of rows changed. `0` means the
+            /// row was changed by someone else since this model was loaded (or no longer exists).
+            /// The version is incremented in the same statement. Hooks do not run.
+            #[allow(clippy::clone_on_copy)]
+            pub fn versioned_update(&self) -> <Self as ::laravel::model::Model>::MassUpdate {
+                Self::query()
+                    .filter(Self::#key.eq(self.#key.clone()) & Self::version.eq(self.version))
+                    .update()
+                    .version(self.version + 1)
+            }
+        }
     }
     .into()
+}
+
+/// The model's primary key field: the one marked `#[key]`, otherwise `id`.
+fn key_field(item: &ItemStruct) -> syn::Result<syn::Ident> {
+    let Fields::Named(fields) = &item.fields else {
+        return Err(syn::Error::new_spanned(
+            item,
+            "`#[versioned]` requires a struct with named fields",
+        ));
+    };
+
+    let marked = fields
+        .named
+        .iter()
+        .find(|field| field.attrs.iter().any(|attr| attr.path().is_ident("key")));
+
+    let id = || {
+        fields
+            .named
+            .iter()
+            .find(|field| field.ident.as_ref().is_some_and(|ident| ident == "id"))
+    };
+
+    marked.or_else(id).and_then(|field| field.ident.clone()).ok_or_else(|| {
+        syn::Error::new_spanned(item, "`#[versioned]` requires an `id` field or a field marked `#[key]`")
+    })
 }
 
 fn tenant_owned_struct(item: ItemStruct) -> TokenStream {
