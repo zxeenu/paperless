@@ -32,6 +32,7 @@ Built with a multi-tenant architecture, Paperless is designed to support multipl
 - **Audit Trail** — Track document activity and approval decisions.
 - **Document Integrity** — Use cryptographic hashes to verify document integrity.
 - **Real-time Updates** — Receive notifications when document operations and workflows progress.
+- **Light and Dark Themes** — Follows the operating system's preference, with a manual toggle.
 
 These are the intended product capabilities; implementation is ongoing.
 
@@ -63,26 +64,7 @@ The architecture prioritises strong typing, explicit data ownership, and clear b
 
 Paperless uses a route-centric, vertical-slice architecture to organise application functionality.
 
-Rather than separating the application into broad technical layers such as controllers, services, and repositories, functionality is organised around individual features. Each route acts as an entry point into a focused application slice, keeping request handling, validation, business logic, and response construction close together.
-
-The backend uses custom Rust procedural macros to declare and register routes. These macros provide a declarative interface for defining route paths, middleware, request and response metadata, and OpenAPI documentation.
-
-For example:
-
-```rust
-#[get(
-    path = "/documents/{document}/download-link",
-    group = Web,
-    responses(200)
-)]
-pub async fn handler(
-    Params(document_id): Params<uuid::Uuid>,
-) -> laravel::Result<Json<DownloadLinkResponse>> {
-    // ...
-}
-```
-
-Routes are registered automatically through compile-time registration, reducing manual routing configuration and keeping route definitions close to their implementations.
+Rather than separating the application into broad technical layers such as controllers, services, and repositories, functionality is organised around individual features. Each route acts as an entry point into a focused application slice, keeping request handling, validation, business logic, and response construction close together. Handlers live in `src/http/handlers/<feature>/`, one file per route.
 
 This approach provides several benefits:
 
@@ -106,7 +88,7 @@ The application separates three primary concepts:
 
 A user can belong to multiple organisations, with access determined by their membership.
 
-Tenant identification is based on the incoming request's domain. Tenant context is then used to scope document queries and enforce ownership boundaries.
+Tenant identification is based on the incoming request's domain. The `identify_tenant` middleware stores the tenant in the request context (read with `tenancy::current_tenant_id()`), and `ensure_tenant_membership` rejects users who are not members of it. Tenant context is then used to scope document queries, stamp `tenant_id` on new records through model `creating` hooks, and enforce ownership boundaries through [`#[tenant_owned]`](#tenant_owned--ensuretenantownership).
 
 ### Document Storage
 
@@ -121,6 +103,83 @@ The upload lifecycle is designed around presigned URLs:
 5. The application updates the document's upload status and broadcasts an event.
 
 This keeps large file transfers outside the application server's request-handling path.
+
+## Custom Macros
+
+Paperless extends Laravel for Rust with two small procedural macro crates in `crates/`. They turn cross-cutting concerns (routing, OpenAPI, tenancy, locking, and concurrency control) into declarations that sit next to the code they protect, and the compiler rejects most misuse with a clear error.
+
+### Route decorators (`crates/route-macros`)
+
+Handlers are declared with `#[get]`, `#[post]`, `#[put]`, `#[patch]`, `#[delete]`, `#[head]`, or `#[options]`:
+
+```rust
+#[get(
+    path = "/documents/{document}/download-link",
+    group = Web,
+    responses(200),
+    middleware(EnsureTenantOwnership::<Document>::new()),
+    middleware(LockModel::<Document>::new().ttl(Duration::from_secs(600)))
+)]
+pub async fn handler(Bound(document): Bound<Document>) -> laravel::Result<Json<DownloadLinkResponse>> {
+    // ...
+}
+```
+
+Each decorator:
+
+- **Registers the route at compile time** through [`inventory`](https://crates.io/crates/inventory). There is no central route file to keep in sync: `src/routes/web.rs` simply mounts every route in a group behind that group's middleware stack.
+- **Assigns a route group**: `Web` (tenant users: identify tenant → authenticate → require membership), `Platform` (platform administrators), or `Api`.
+- **Attaches per-route middleware** with `middleware(...)`, or removes inherited middleware with `without_middleware(Type)`.
+- **Documents the route in OpenAPI**. `Json<T>` responses are detected from the handler's return type. Request bodies, query strings, and Inertia page props are declared with `body = T`, `query = T`, and `props = T`. `responses(...)` lists the success status codes.
+
+The OpenAPI document then feeds `openapi-typescript`, so the React pages are type-checked against the same structs the handlers return.
+
+Arguments are validated at compile time. For example, a missing `path`, an unknown group, a duplicate or out-of-range status code, or an unknown option are all build errors.
+
+### `#[tenant_owned]` + `EnsureTenantOwnership`
+
+Marks a model as belonging to a tenant:
+
+```rust
+#[tenant_owned]
+#[model(hooks)]
+pub struct Document {
+    pub id: Uuid,
+    pub tenant_id: Uuid,
+    // ...
+}
+```
+
+The macro checks at compile time that the struct has a `tenant_id: Uuid` field, then implements the `TenantOwned` trait. Any `TenantOwned` route model can be guarded with `EnsureTenantOwnership::<T>`. It resolves the bound model and responds with `404 Not Found` when it belongs to a different tenant than the one identified from the request's domain. A `404` rather than a `403` avoids revealing that the resource exists.
+
+Tenant isolation is declared once on the route instead of being repeated as an `if` in every handler.
+
+### `Lockable` + `LockModel`
+
+Every model is `Lockable`. `model.lock(ttl)` returns a distributed cache lock keyed by the model and its primary key (`models:<model>:<id>`).
+
+`LockModel::<T>` applies that lock as route middleware. It acquires the lock before the handler runs and releases it afterwards. While the lock is held, concurrent requests for the same record get `409 Conflict`. The TTL defaults to five minutes and can be changed with `.ttl(...)`.
+
+### `#[versioned]`
+
+Optimistic concurrency control for models with a `version` column:
+
+```rust
+#[versioned]
+#[model(hooks)]
+pub struct Document {
+    #[default]
+    pub version: i64,
+    // ...
+}
+
+#[versioned]
+impl Hooks for Document {
+    // `updating()` is generated: every model update increments `version`.
+}
+```
+
+On the struct, the macro checks that there is a `version: i64` field and implements the `Versioned` trait. On the `Hooks` implementation, it generates an `updating()` hook that increments the version, and refuses to compile if you write `updating()` yourself, so the bump can't be silently lost. Compare-and-swap writes such as `Document::rename(id, expected_version, ...)` filter on the expected version and report whether the update won, which turns a lost update into a detectable conflict.
 
 ## Development
 
@@ -163,11 +222,22 @@ laravel make:migration create_tenants_table
 laravel make:migration create_tenant_user_table
 ```
 
-Generate models:
+Generate models (a project command that scaffolds `src/models/<name>.rs`):
 
 ```bash
 laravel make:model Tenant
 laravel make:model TenantUser
+```
+
+Models keep their factory in the same file. Every model has a factory that creates its own parent records. Pass `.recycle(&tenant)` to build a consistent tree within one tenant:
+
+```rust
+let workflow = DocumentWorkflow::factory()
+    .has(DocumentWorkflow::levels, DocumentWorkflowLevel::factory()
+        .has(DocumentWorkflowLevel::participants, DocumentWorkflowParticipant::factory().count(2)))
+    .recycle(&tenant)
+    .create()
+    .await?;
 ```
 
 ### API Types
@@ -216,19 +286,28 @@ The CI pipeline also runs formatting, linting, type checking, and automated test
 
 ## Project Status
 
-Paperless is under active development.
+Paperless is under active development. See [`todo.md`](todo.md) for the workflow design and the detailed roadmap.
 
-The current focus is on establishing a reliable application foundation, including:
+**In place**
 
-- Application and API infrastructure.
-- UUID-based identifiers.
-- Multi-tenant organisation architecture.
-- Tenant identification and membership enforcement.
-- Tenant-scoped document access.
-- Document upload and storage lifecycle.
-- Automated testing and continuous integration.
+- Application, routing, and OpenAPI infrastructure, with generated TypeScript types.
+- UUID identifiers throughout.
+- Multi-tenant organisations: domain-based tenant identification, membership enforcement, and tenant ownership checks.
+- Platform administrator route group.
+- Document upload through presigned URLs, storage webhooks, and real-time upload events.
+- Tenant-scoped document listing with workflow status counts.
+- Distributed model locking and optimistic concurrency control.
+- Database schema, models, relationships, and factories for document workflows: levels, participants, fields, comments, recalls, audit logs, and user signature documents.
+- Signature placement UI (PDF rendering with Konva), with the workflow builder kept in the browser for now.
+- Light and dark themes.
+- Automated tests and continuous integration.
 
-The next stages will build on these foundations to deliver document previews, approval workflows, signature placement, version history, and audit capabilities.
+**Next**
+
+- Persist workflows from the builder and start them.
+- Approve, reject, and recall flows, with notifications and audit logging.
+- Signing, signed-document generation, and integrity hashes.
+- Document versioning, deactivation, and platform deletion.
 
 ## Contributing
 

@@ -1,4 +1,46 @@
-# Paperless — Document Workflow Database Design
+# Paperless — Roadmap and Document Workflow Design
+
+## 0. Progress
+
+### Foundation
+
+- [x] Route decorators with compile-time registration and OpenAPI generation (`crates/route-macros`).
+- [x] Generated TypeScript API types (`npm run types:api`).
+- [x] Domain-based tenant identification, membership enforcement, platform admin route group.
+- [x] `#[tenant_owned]` + `EnsureTenantOwnership` route middleware.
+- [x] `Lockable` + `LockModel` route middleware (distributed locks, `409` on contention).
+- [x] `#[versioned]` optimistic concurrency (generated `updating()` hook, compare-and-swap writes).
+- [x] Document upload via presigned URLs, RustFS webhook, `DocumentUploaded` broadcast.
+- [x] Tenant-scoped document list with per-status workflow counts.
+- [x] Light/dark theme.
+- [ ] Apply `#[tenant_owned]` / `#[versioned]` to `DocumentWorkflow` (it has `tenant_id` and is edited concurrently).
+- [ ] Route-level tenant scoping for workflow children, which have no `tenant_id` of their own (check through the parent workflow).
+- [ ] Settings, Workflows, Signatures, and Folders pages (linked in the sidebar, not implemented).
+
+### Workflow schema and models
+
+- [x] Migrations for all workflow tables (sections 3–8), plus `user_signature_documents` and `document_workflow_audit_logs`.
+- [x] Models, relationships, and factories for every workflow table.
+- [ ] Partial unique index: one ongoing workflow per document (section 3).
+- [ ] `CHECK` constraints: `max_level > 0`, `current_level` range, `level > 0`, `page > 0`, coordinate ranges (sections 3, 4, 6).
+- [ ] Unique `(document_workflow_id, level)`. The migration creates a plain index.
+- [ ] Unique `(document_workflow_level_id, user_id)` on participants. Not created yet.
+- [ ] Typed enums for workflow, level, participant, recall, and field statuses/types (currently `String`).
+
+### Workflow features
+
+- [x] Signature placement UI (PDF rendering, field placement, signatory picker).
+- [ ] Persist the workflow builder (currently kept in `sessionStorage`) as a `draft` workflow with levels, participants, and fields.
+- [ ] `signature_placement_page` loads the real workflow and document (currently returns placeholder data).
+- [ ] Start a workflow: `draft` → `pending`, activate level 1, notify participants.
+- [ ] Approve / reject decisions, level progression, skipping later levels on rejection (sections 4, 5).
+- [ ] Recall flows for each recall policy, including `recall_pending` and restoring the previous state (section 8).
+- [ ] Workflow comments.
+- [ ] Audit log entries for every workflow action.
+- [ ] Email and in-app notifications (section 12).
+- [ ] Workflow eligibility rules, including no new workflow after `approved` (section 10).
+- [ ] Signing: completed field values, signature artifacts, signed document output with SHA-256 (sections 6, 13).
+- [ ] Document deactivation (tenant) and deletion (platform), including handling of ongoing workflows (section 2).
 
 ## 1. Overview
 
@@ -11,29 +53,46 @@ Workflow history must be preserved. Rejected, recalled, and cancelled workflows 
 ### Database structure
 
 ```text
-documents
-  |
-  ├── document_workflows
-  │     |
-  │     ├── document_workflow_levels
-  │     │     |
-  │     │     └── document_workflow_participants
-  │     │            |
-  │     │            └── document_workflow_fields
-  │     |
-  │     ├── document_workflow_comments
-  │     |
-  │     └── document_workflow_recalls
-  |
-  ├── deactivated_at
-  └── deleted_at
+tenants
+  └── documents
+        |
+        ├── document_workflows                (original_document_id, signed_document_id)
+        │     |
+        │     ├── document_workflow_levels
+        │     │     |
+        │     │     └── document_workflow_participants
+        │     │            |
+        │     │            └── document_workflow_fields
+        │     |
+        │     ├── document_workflow_comments
+        │     ├── document_workflow_recalls
+        │     └── document_workflow_audit_logs
+        |
+        ├── deactivated_at
+        └── deleted_at
 
 users
-  ├── document_workflows.created_by
-  ├── document_workflow_participants.user_id
+  ├── user_signature_documents               (user_id, document_id)
+  ├── document_workflows.created_by_user_id
+  ├── document_workflow_participants.user_id / user_signature_document_id
   ├── document_workflow_comments.user_id
-  └── document_workflow_recalls.requested_by / reviewed_by
+  ├── document_workflow_recalls.requested_by_user_id / reviewed_by_user_id
+  └── document_workflow_audit_logs.user_id
 ```
+
+### Schema as built
+
+The migrations follow this design with a few deliberate differences. The tables in the sections below describe intent. Treat the migrations in `database/migrations/` as the source of truth.
+
+- **Column naming:** user foreign keys end in `_user_id` (`created_by_user_id`, `requested_by_user_id`, `reviewed_by_user_id`). `document_workflows.document_id` is `original_document_id`.
+- **Tenant ownership:** `document_workflows` carries its own `tenant_id`.
+- **Signed output:** `document_workflows` has `signed_document_id` / `signed_document_sha256`, plus `original_document_sha256`.
+- **Recall restoration:** `previous_workflow_status` / `previous_current_level` record the state to restore when a recall is rejected (consideration 7).
+- **Recall tracking:** `recalled_at` / `recalled_by_user_id` record who recalled the workflow and when.
+- **Soft deletion:** `deleted_at` / `deleted_by_user_id` exist on workflows, levels, participants, fields, and comments. `deactivated_at` / `deactivated_by_user_id` exist on workflows.
+- **Field scale:** `document_workflow_fields` has `scale DECIMAL(5,2)`, default `1.00`.
+- **Signatures:** `user_signature_documents` stores a user's reusable signature images (section 14). Participants reference the one they signed with, along with its hash.
+- **Audit log:** `document_workflow_audit_logs` is an append-only log (`created_at` only) with `actor_type`, `action`, an optional polymorphic subject, and JSON `metadata`.
 
 Use UUIDs for primary and foreign keys, following the project's existing conventions. Use timezone-aware timestamps (`TIMESTAMPTZ`) if consistent with the rest of the database.
 
@@ -477,12 +536,12 @@ These are not required for the initial implementation, but the schema leaves roo
 
 - Additional workflow types beyond electronic signatures.
 - Additional interactive PDF field types.
-- Signature and initials images stored in user profiles.
+- ~~Signature and initials images stored in user profiles.~~ Schema added as `user_signature_documents`.
 - Completed signature field values and uploaded artifacts.
 - Document versioning and supersession.
 - More advanced recall authorization rules.
 - Workflow templates and reusable approval configurations.
-- More detailed audit events for every workflow action.
+- ~~More detailed audit events for every workflow action.~~ Schema added as `document_workflow_audit_logs`; writing events is still to do.
 - Configurable notification preferences.
 
 ## 15. Notes
