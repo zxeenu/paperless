@@ -158,7 +158,7 @@ Tenant isolation is declared once on the route instead of being repeated as an `
 
 Every model is `Lockable`. `model.lock(ttl)` returns a distributed cache lock keyed by the model and its primary key (`models:<model>:<id>`).
 
-`LockModel::<T>` applies that lock as route middleware. It acquires the lock before the handler runs and releases it afterwards. While the lock is held, concurrent requests for the same record get `409 Conflict`. The TTL defaults to five minutes and can be changed with `.ttl(...)`.
+`LockModel::<T>` applies that lock as route middleware. It acquires the lock before the handler runs and releases it afterwards, even if the handler fails or the client disconnects mid-request. While the lock is held, concurrent requests for the same record get `409 Conflict`. The TTL defaults to five minutes and can be changed with `.ttl(...)`.
 
 ### `#[versioned]`
 
@@ -180,6 +180,35 @@ impl Hooks for Document {
 ```
 
 On the struct, the macro checks that there is a `version: i64` field and implements the `Versioned` trait. On the `Hooks` implementation, it generates an `updating()` hook that increments the version, and refuses to compile if you write `updating()` yourself, so the bump can't be silently lost. Compare-and-swap writes such as `Document::rename(id, expected_version, ...)` filter on the expected version and report whether the update won, which turns a lost update into a detectable conflict.
+
+`EnsureVersion::<T>` brings the same check to the route, using the route binding the same way `LockModel` and `EnsureTenantOwnership` do. The binding supplies the record's current version. The request body supplies the version the client was editing, as a `version` field. Inertia pages already receive `version` in their props and send it back with the form:
+
+```ts
+const form = useForm({ original_filename: document.original_filename, version: document.version });
+form.patch(`/documents/${document.id}`);
+```
+
+- A missing or invalid `version` fails validation: `422`, or a redirect back with `errors.version` for Inertia forms.
+- A stale version gets `409 Conflict`, before the handler runs.
+
+```rust
+#[patch(
+    path = "/documents/{document}",
+    group = Web,
+    body = RenameDocumentRequest,
+    middleware(EnsureTenantOwnership::<Document>::new()),
+    middleware(LockModel::<Document>::new()),
+    middleware(EnsureVersion::<Document>::new())
+)]
+```
+
+Route middleware runs in the order listed, and that order matters here:
+
+1. **Tenant ownership** is checked first, so another tenant's document is a `404` and its version is never revealed.
+2. **The lock** comes next, so no other request can change the record between the version check and the handler's write.
+3. **The version check** runs last.
+
+The handler still writes with a compare-and-swap, which also protects writes made outside this route.
 
 ## Development
 

@@ -1,0 +1,51 @@
+use laravel::db::sqlx::types::uuid;
+use laravel::http::Json;
+use laravel::routing::Bound;
+use laravel::validation::{ValidRequest, Validate};
+use route_macros::patch;
+use serde::{Deserialize, Serialize};
+
+use crate::http::middleware::{EnsureTenantOwnership, EnsureVersion, LockModel};
+use crate::models::Document;
+
+#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
+#[validate(authenticated)]
+pub struct RenameDocumentRequest {
+    #[validate(required, max_length(255))]
+    pub original_filename: String,
+    /// The version the client was editing. Checked by `EnsureVersion`.
+    pub version: i64,
+}
+
+#[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
+pub struct RenameDocumentResponse {
+    pub id: uuid::Uuid,
+    pub original_filename: String,
+    pub version: i64,
+}
+
+#[patch(
+    path = "/documents/{document}",
+    group = Web,
+    body = RenameDocumentRequest,
+    responses(200),
+    middleware(EnsureTenantOwnership::<Document>::new()),
+    middleware(LockModel::<Document>::new()),
+    middleware(EnsureVersion::<Document>::new())
+)]
+pub async fn handler(
+    Bound(document): Bound<Document>,
+    request: ValidRequest<RenameDocumentRequest>,
+) -> laravel::Result<Json<RenameDocumentResponse>> {
+    let original_filename = request.original_filename.clone();
+
+    if !Document::rename(document.id, document.version, original_filename.clone()).await? {
+        laravel::abort!(409);
+    }
+
+    Ok(Json(RenameDocumentResponse {
+        id: document.id,
+        original_filename,
+        version: document.version + 1,
+    }))
+}

@@ -3,6 +3,7 @@ pub mod ensure_platform_admin;
 pub mod ensure_tenant_membership;
 pub mod ensure_tenant_ownership;
 pub mod ensure_trusted_external_domain;
+pub mod ensure_version;
 mod handle_inertia_requests;
 pub mod identify_tenant;
 pub mod is_platform_domain;
@@ -12,6 +13,7 @@ use laravel::http::{Next, middleware};
 use laravel::prelude::*;
 
 pub use ensure_tenant_ownership::EnsureTenantOwnership;
+pub use ensure_version::EnsureVersion;
 pub use handle_inertia_requests::HandleInertiaRequests;
 pub use handle_inertia_requests::SharedPageProps;
 pub use lock_model::LockModel;

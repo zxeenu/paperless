@@ -8,8 +8,11 @@
 - [x] Generated TypeScript API types (`npm run types:api`).
 - [x] Domain-based tenant identification, membership enforcement, platform admin route group.
 - [x] `#[tenant_owned]` + `EnsureTenantOwnership` route middleware.
-- [x] `Lockable` + `LockModel` route middleware (distributed locks, `409` on contention).
+- [x] `Lockable` + `LockModel` route middleware (distributed locks, `409` on contention, released even if the request is cancelled).
 - [x] `#[versioned]` optimistic concurrency (generated `updating()` hook, compare-and-swap writes).
+- [x] `EnsureVersion` route middleware: compares the bound model's version with the `version` field in the request body (`422` if missing, `409` if stale). Used by `PATCH /documents/{document}` (rename).
+- [ ] Expose `version` in page props where records are edited (e.g. `DocumentListItem`), so forms can send it back.
+- [ ] Row-level locking (`lock_for_update`) for workflow decisions once approve/reject exists.
 - [x] Document upload via presigned URLs, RustFS webhook, `DocumentUploaded` broadcast.
 - [x] Tenant-scoped document list with per-status workflow counts.
 - [x] Light/dark theme.

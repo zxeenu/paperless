@@ -1051,6 +1051,154 @@
                 }
             }
         },
+        "/documents/{document}": {
+            "patch": {
+                "operationId": "renameAction.handler",
+                "tags": ["RenameAction"],
+                "parameters": [
+                    {
+                        "name": "document",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RenameDocumentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RenameDocumentResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/documents/{workflow_id}/signature-placement": {
             "get": {
                 "operationId": "signaturePlacementPage.handler",
@@ -1586,20 +1734,27 @@
     },
     "components": {
         "schemas": {
-            "DashboardPageProps": {
+            "SignaturePlacementPageProps": {
                 "type": "object",
                 "properties": {
-                    "laravel_version": {
-                        "type": "string"
+                    "document": {
+                        "$ref": "#/components/schemas/SignaturePlacementDocument"
+                    }
+                },
+                "required": ["document"]
+            },
+            "SignaturePlacementDocument": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
                     },
-                    "welcome_text": {
-                        "type": "string"
-                    },
-                    "title": {
+                    "original_filename": {
                         "type": "string"
                     }
                 },
-                "required": ["laravel_version", "welcome_text", "title"]
+                "required": ["id", "original_filename"]
             },
             "DocumentsPageProps": {
                 "type": "object",
@@ -1741,6 +1896,40 @@
                     "cancelled"
                 ]
             },
+            "RenameDocumentRequest": {
+                "type": "object",
+                "properties": {
+                    "original_filename": {
+                        "type": "string"
+                    },
+                    "version": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "The version the client was editing. Checked by `EnsureVersion`."
+                    }
+                },
+                "required": ["original_filename", "version"]
+            },
+            "RenameDocumentResponse": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "original_filename": {
+                        "type": "string"
+                    },
+                    "version": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                },
+                "required": ["id", "original_filename", "version"]
+            },
+            "LoginPageProps": {
+                "type": "object"
+            },
             "EligibleSignatoriesResponse": {
                 "type": "object",
                 "properties": {
@@ -1809,28 +1998,6 @@
                 },
                 "required": ["email", "password"]
             },
-            "SignaturePlacementPageProps": {
-                "type": "object",
-                "properties": {
-                    "document": {
-                        "$ref": "#/components/schemas/SignaturePlacementDocument"
-                    }
-                },
-                "required": ["document"]
-            },
-            "SignaturePlacementDocument": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "original_filename": {
-                        "type": "string"
-                    }
-                },
-                "required": ["id", "original_filename"]
-            },
             "UploadRequest": {
                 "type": "object",
                 "properties": {
@@ -1869,6 +2036,21 @@
                 },
                 "required": ["key", "url", "method", "headers", "expires_in"]
             },
+            "DashboardPageProps": {
+                "type": "object",
+                "properties": {
+                    "laravel_version": {
+                        "type": "string"
+                    },
+                    "welcome_text": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    }
+                },
+                "required": ["laravel_version", "welcome_text", "title"]
+            },
             "DownloadLinkResponse": {
                 "type": "object",
                 "properties": {
@@ -1877,9 +2059,6 @@
                     }
                 },
                 "required": ["url"]
-            },
-            "LoginPageProps": {
-                "type": "object"
             },
             "UploadEventRecord": {
                 "type": "object",
