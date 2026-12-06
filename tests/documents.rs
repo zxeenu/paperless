@@ -1,4 +1,6 @@
-use app::models::{User, document::Document, tenant::Tenant, tenant_user::TenantUser};
+use std::time::Duration;
+
+use app::models::{Lockable, User, document::Document, tenant::Tenant, tenant_user::TenantUser};
 use laravel::{storage, str, testing::prelude::*, time::ToSpan};
 
 #[laravel::test]
@@ -123,6 +125,12 @@ async fn incomplete_documents_cannot_be_downloaded(app: Application) -> laravel:
         .await
         .assert_status(409);
 
+    // The middleware should release the lock even when the handler rejects the request.
+    let lock = document.lock(Duration::from_secs(60))?;
+
+    assert!(lock.acquire().await?);
+    lock.release().await?;
+
     Ok(())
 }
 
@@ -140,6 +148,7 @@ async fn documents_page_only_displays_documents_owned_by_current_tenant(app: App
         .await?;
 
     let document_a = Document::factory().for_tenant(tenant_a.id).create().await?;
+
     let document_b = Document::factory().for_tenant(tenant_b.id).create().await?;
 
     assert_ne!(document_a.id, document_b.id);
@@ -172,7 +181,6 @@ async fn tenant_members_can_download_completed_documents(app: Application) -> la
 
     let document = Document::factory().for_tenant(tenant.id).create().await?;
 
-    // Generate the expected URL using the configured default disk.
     let expected_url = storage::temporary_url(&document.storage_key, 5.minutes()).await?;
 
     let expected_path = expected_url
@@ -190,6 +198,41 @@ async fn tenant_members_can_download_completed_documents(app: Application) -> la
         .assert_json_path_where("url", |url: String| {
             url.contains(&expected_path) && url.contains("?expires=") && url.ends_with("&operation=download")
         });
+
+    // The middleware should release the lock after a successful request too.
+    let lock = document.lock(Duration::from_secs(60))?;
+
+    assert!(lock.acquire().await?);
+    lock.release().await?;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn documents_cannot_be_downloaded_while_locked(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let tenant = Tenant::factory().create().await?;
+
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+
+    // Simulate another request holding the document lock.
+    let lock = document.lock(Duration::from_secs(600))?;
+
+    assert!(lock.acquire().await?);
+
+    app.get(format!("/documents/{}/download-link", document.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_status(409);
+
+    lock.release().await?;
 
     Ok(())
 }

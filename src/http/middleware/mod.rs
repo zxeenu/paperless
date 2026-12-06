@@ -5,12 +5,14 @@ pub mod ensure_trusted_external_domain;
 mod handle_inertia_requests;
 pub mod identify_tenant;
 pub mod is_platform_domain;
+pub mod lock_model;
 
 use laravel::http::{Next, middleware};
 use laravel::prelude::*;
 
 pub use handle_inertia_requests::HandleInertiaRequests;
 pub use handle_inertia_requests::SharedPageProps;
+pub use lock_model::LockModel;
 
 #[middleware]
 pub async fn example_middleware(request: Request, next: Next) -> Response {

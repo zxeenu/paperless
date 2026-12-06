@@ -1,10 +1,18 @@
 //! Distributed locking support for models.
 
-/// A model that supports application-level distributed locking.
+use std::time::Duration;
+
+use laravel::model::Model;
+
+/// Distributed locking support for Laravel models.
 ///
-/// The returned key must uniquely identify the model instance across
-/// tenants, users, and application entry points.
-pub trait Lockable {
-    /// Returns the globally unique lock key for this model instance.
-    fn lock_key(&self) -> String;
+/// Lock keys are generated automatically from the model name and primary key.
+pub trait Lockable: Model {
+    fn lock(&self, ttl: Duration) -> laravel::Result<laravel::cache::Lock> {
+        let name = format!("models:{}:{}", Self::META.name, Self::META.key.get(self),);
+
+        laravel::cache::lock(&name, ttl)
+    }
 }
+
+impl<T: Model> Lockable for T {}

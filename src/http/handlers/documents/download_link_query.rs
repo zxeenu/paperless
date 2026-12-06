@@ -1,8 +1,10 @@
-use laravel::{db::sqlx::types::uuid, http::Json, routing::Params, storage, time::ToSpan};
+use laravel::{http::Json, routing::Bound, storage, time::ToSpan};
 use laravel_openapi::schemars;
 use route_macros::get;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
+use std::time::Duration;
 
+use crate::http::middleware::LockModel;
 use crate::models::Document;
 use crate::tenancy::current_tenant_id;
 
@@ -11,26 +13,25 @@ pub struct DownloadLinkResponse {
     pub url: String,
 }
 
-#[derive(Deserialize)]
-pub struct DownloadLinkParams {
-    pub document: String,
-}
-
-#[get(path = "/documents/{document}/download-link", group = Web, responses(200))]
-pub async fn handler(Params(document_id): Params<uuid::Uuid>) -> laravel::Result<Json<DownloadLinkResponse>> {
+#[get(
+    path = "/documents/{document}/download-link",
+    group = Web,
+    responses(200),
+    middleware(
+        LockModel::<Document>::new()
+            .ttl(Duration::from_secs(600))
+    )
+)]
+pub async fn handler(Bound(document): Bound<Document>) -> laravel::Result<Json<DownloadLinkResponse>> {
     let tenant_id = match current_tenant_id() {
         Some(id) => id,
         None => laravel::abort!(500),
     };
 
-    let document = match Document::query()
-        .filter(Document::id.eq(document_id) & Document::tenant_id.eq(tenant_id))
-        .first()
-        .await?
-    {
-        Some(document) => document,
-        None => laravel::abort!(404),
-    };
+    // Preserve tenant isolation.
+    if document.tenant_id != tenant_id {
+        laravel::abort!(404);
+    }
 
     if document.upload_ended.is_none() {
         laravel::abort!(409);

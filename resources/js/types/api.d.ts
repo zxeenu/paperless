@@ -343,12 +343,23 @@ export interface components {
             /** Format: uint64 */
             cancelled: number;
         };
+        LoginPageProps: Record<string, never>;
+        DownloadLinkResponse: {
+            url: string;
+        };
         DashboardPageProps: {
             laravel_version: string;
             welcome_text: string;
             title: string;
         };
-        LoginPageProps: Record<string, never>;
+        SignaturePlacementPageProps: {
+            document: components["schemas"]["SignaturePlacementDocument"];
+        };
+        SignaturePlacementDocument: {
+            /** Format: uuid */
+            id: string;
+            original_filename: string;
+        };
         UploadRequest: {
             original_filename: string;
             content_type: string;
@@ -362,17 +373,6 @@ export interface components {
             };
             /** Format: uint64 */
             expires_in: number;
-        };
-        SignaturePlacementPageProps: {
-            document: components["schemas"]["SignaturePlacementDocument"];
-        };
-        SignaturePlacementDocument: {
-            /** Format: uuid */
-            id: string;
-            original_filename: string;
-        };
-        DownloadLinkResponse: {
-            url: string;
         };
         EligibleSignatoriesResponse: {
             signatories: components["schemas"]["EligibleSignatory"][];
