@@ -1,0 +1,46 @@
+//! Middleware for enforcing tenant ownership of route-bound models.
+
+use std::marker::PhantomData;
+
+use crate::{models::TenantOwned, tenancy::current_tenant_id};
+
+use laravel::{
+    http::{Middleware, Next, Request, Response},
+    routing::RouteModel,
+};
+
+/// Ensures that a route-bound model belongs to the current tenant.
+pub struct EnsureTenantOwnership<T> {
+    _model: PhantomData<fn() -> T>,
+}
+
+impl<T> EnsureTenantOwnership<T> {
+    pub fn new() -> Self {
+        Self { _model: PhantomData }
+    }
+}
+
+impl<T> Default for EnsureTenantOwnership<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<T> Middleware for EnsureTenantOwnership<T>
+where
+    T: RouteModel + TenantOwned,
+{
+    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+        let model = request.model::<T>(T::PARAMETER).await?;
+
+        let Some(tenant_id) = current_tenant_id() else {
+            laravel::abort!(404);
+        };
+
+        if model.tenant_id() != tenant_id {
+            laravel::abort!(404);
+        }
+
+        Ok(next.run(request).await)
+    }
+}

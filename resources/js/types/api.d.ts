@@ -343,15 +343,6 @@ export interface components {
             /** Format: uint64 */
             cancelled: number;
         };
-        LoginPageProps: Record<string, never>;
-        DownloadLinkResponse: {
-            url: string;
-        };
-        DashboardPageProps: {
-            laravel_version: string;
-            welcome_text: string;
-            title: string;
-        };
         SignaturePlacementPageProps: {
             document: components["schemas"]["SignaturePlacementDocument"];
         };
@@ -359,6 +350,15 @@ export interface components {
             /** Format: uuid */
             id: string;
             original_filename: string;
+        };
+        DownloadLinkResponse: {
+            url: string;
+        };
+        LoginPageProps: Record<string, never>;
+        DashboardPageProps: {
+            laravel_version: string;
+            welcome_text: string;
+            title: string;
         };
         UploadRequest: {
             original_filename: string;

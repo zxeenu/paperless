@@ -3,8 +3,9 @@ use laravel::model::{Draft, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
 use crate::tenancy::current_tenant_id;
-use model_macros::versioned;
+use model_macros::{tenant_owned, versioned};
 
+#[tenant_owned]
 #[versioned]
 #[model(hooks)]
 pub struct Document {

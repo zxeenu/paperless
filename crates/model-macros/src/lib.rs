@@ -29,6 +29,27 @@ pub fn versioned(args: TokenStream, input: TokenStream) -> TokenStream {
     }
 }
 
+/// Adds tenant ownership support to a model.
+///
+/// Applied to a struct, this:
+/// - Validates that the struct has a `tenant_id: Uuid` field.
+/// - Generates its `TenantOwned` implementation.
+#[proc_macro_attribute]
+pub fn tenant_owned(args: TokenStream, input: TokenStream) -> TokenStream {
+    if !args.is_empty() {
+        return syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "`tenant_owned` does not accept arguments",
+        )
+        .to_compile_error()
+        .into();
+    }
+
+    let item = syn::parse_macro_input!(input as ItemStruct);
+
+    tenant_owned_struct(item)
+}
+
 fn versioned_struct(item: ItemStruct) -> TokenStream {
     let name = &item.ident;
 
@@ -56,6 +77,29 @@ fn versioned_struct(item: ItemStruct) -> TokenStream {
     .into()
 }
 
+fn tenant_owned_struct(item: ItemStruct) -> TokenStream {
+    let name = &item.ident;
+
+    if let Err(error) = validate_tenant_id_field(&item) {
+        return error.to_compile_error().into();
+    }
+
+    let (impl_generics, ty_generics, where_clause) = item.generics.split_for_impl();
+
+    quote! {
+        #item
+
+        impl #impl_generics crate::models::TenantOwned
+            for #name #ty_generics #where_clause
+        {
+            fn tenant_id(&self) -> ::laravel::db::sqlx::types::uuid::Uuid {
+                self.tenant_id
+            }
+        }
+    }
+    .into()
+}
+
 fn validate_version_field(item: &ItemStruct) -> syn::Result<()> {
     let Fields::Named(fields) = &item.fields else {
         return Err(syn::Error::new_spanned(
@@ -76,6 +120,37 @@ fn validate_version_field(item: &ItemStruct) -> syn::Result<()> {
 
     if ty.qself.is_some() || ty.path.segments.len() != 1 || ty.path.segments[0].ident != "i64" {
         return Err(syn::Error::new_spanned(&field.ty, "`version` must have type `i64`"));
+    }
+
+    Ok(())
+}
+
+fn validate_tenant_id_field(item: &ItemStruct) -> syn::Result<()> {
+    let Fields::Named(fields) = &item.fields else {
+        return Err(syn::Error::new_spanned(
+            item,
+            "`#[tenant_owned]` requires a struct with named fields",
+        ));
+    };
+
+    let field = fields
+        .named
+        .iter()
+        .find(|field| field.ident.as_ref().is_some_and(|ident| ident == "tenant_id"))
+        .ok_or_else(|| syn::Error::new_spanned(item, "`#[tenant_owned]` requires a field named `tenant_id`"))?;
+
+    let Type::Path(ty) = &field.ty else {
+        return Err(syn::Error::new_spanned(&field.ty, "`tenant_id` must have type `Uuid`"));
+    };
+
+    let is_uuid =
+        ty.qself.is_none()
+            && ty.path.segments.last().is_some_and(|segment| {
+                segment.ident == "Uuid" && matches!(segment.arguments, syn::PathArguments::None)
+            });
+
+    if !is_uuid {
+        return Err(syn::Error::new_spanned(&field.ty, "`tenant_id` must have type `Uuid`"));
     }
 
     Ok(())

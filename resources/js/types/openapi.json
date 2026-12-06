@@ -1726,33 +1726,6 @@
                     "cancelled"
                 ]
             },
-            "LoginPageProps": {
-                "type": "object"
-            },
-            "DownloadLinkResponse": {
-                "type": "object",
-                "properties": {
-                    "url": {
-                        "type": "string"
-                    }
-                },
-                "required": ["url"]
-            },
-            "DashboardPageProps": {
-                "type": "object",
-                "properties": {
-                    "laravel_version": {
-                        "type": "string"
-                    },
-                    "welcome_text": {
-                        "type": "string"
-                    },
-                    "title": {
-                        "type": "string"
-                    }
-                },
-                "required": ["laravel_version", "welcome_text", "title"]
-            },
             "SignaturePlacementPageProps": {
                 "type": "object",
                 "properties": {
@@ -1774,6 +1747,33 @@
                     }
                 },
                 "required": ["id", "original_filename"]
+            },
+            "DownloadLinkResponse": {
+                "type": "object",
+                "properties": {
+                    "url": {
+                        "type": "string"
+                    }
+                },
+                "required": ["url"]
+            },
+            "LoginPageProps": {
+                "type": "object"
+            },
+            "DashboardPageProps": {
+                "type": "object",
+                "properties": {
+                    "laravel_version": {
+                        "type": "string"
+                    },
+                    "welcome_text": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    }
+                },
+                "required": ["laravel_version", "welcome_text", "title"]
             },
             "UploadRequest": {
                 "type": "object",

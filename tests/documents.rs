@@ -236,3 +236,91 @@ async fn documents_cannot_be_downloaded_while_locked(app: Application) -> larave
 
     Ok(())
 }
+
+#[laravel::test]
+async fn users_cannot_access_documents_owned_by_another_active_tenant(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    let tenant_a = Tenant::factory().create().await?;
+    let tenant_b = Tenant::factory().create().await?;
+
+    TenantUser::factory()
+        .for_tenant(tenant_a.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    TenantUser::factory()
+        .for_tenant(tenant_b.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    let document = Document::factory().for_tenant(tenant_a.id).create().await?;
+
+    // The user belongs to both tenants, but is currently accessing tenant B.
+    app.get(format!("/documents/{}/download-link", document.id))
+        .header("Host", &tenant_b.domain)
+        .acting_as(&user)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn tenant_ownership_rejection_releases_the_document_lock(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    let tenant_a = Tenant::factory().create().await?;
+    let tenant_b = Tenant::factory().create().await?;
+
+    TenantUser::factory()
+        .for_tenant(tenant_b.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    let document = Document::factory().for_tenant(tenant_a.id).create().await?;
+
+    app.get(format!("/documents/{}/download-link", document.id))
+        .header("Host", &tenant_b.domain)
+        .acting_as(&user)
+        .await
+        .assert_not_found();
+
+    // The lock middleware must release the lock after the ownership middleware rejects.
+    let lock = document.lock(Duration::from_secs(60))?;
+
+    assert!(lock.acquire().await?);
+    lock.release().await?;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn ownership_is_checked_before_document_completion(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let tenant_a = Tenant::factory().create().await?;
+    let tenant_b = Tenant::factory().create().await?;
+
+    TenantUser::factory()
+        .for_tenant(tenant_b.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    let document = Document::factory()
+        .for_tenant(tenant_a.id)
+        .incomplete()
+        .create()
+        .await?;
+
+    app.get(format!("/documents/{}/download-link", document.id))
+        .header("Host", &tenant_b.domain)
+        .acting_as(&user)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
