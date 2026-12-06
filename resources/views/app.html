@@ -3,6 +3,22 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <script>
+            (() => {
+                let scheme = "auto";
+                try {
+                    scheme = localStorage.getItem("mantine-color-scheme-value") || "auto";
+                } catch {}
+                if (scheme === "auto") {
+                    scheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+                }
+                document.documentElement.setAttribute("data-mantine-color-scheme", scheme);
+            })();
+        </script>
+        <style>
+            html[data-mantine-color-scheme="light"] { color-scheme: light; background-color: #ffffff; }
+            html[data-mantine-color-scheme="dark"] { color-scheme: dark; background-color: #242424; }
+        </style>
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link rel="stylesheet" href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600|instrument-serif:400,400i">
 

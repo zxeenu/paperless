@@ -20,7 +20,8 @@ import {
     IconSettings,
     IconSignature,
 } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 
 interface AppLayoutProps {
     children: React.ReactNode;
@@ -55,13 +56,9 @@ function getInitialSidebarState() {
 
 export default function AppLayout({ children, title = "Paperless" }: AppLayoutProps) {
     const [opened, { toggle, close }] = useDisclosure();
-    const [collapsed, setCollapsed] = useState(false);
+    const [collapsed, setCollapsed] = useState(getInitialSidebarState);
 
     const { url } = usePage();
-
-    useEffect(() => {
-        setCollapsed(getInitialSidebarState());
-    }, []);
 
     function toggleSidebar() {
         setCollapsed((current) => {
@@ -137,9 +134,13 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                             <Title order={3}>Paperless</Title>
                         </Group>
 
-                        <Text size="sm" c="dimmed">
-                            v0.0.1
-                        </Text>
+                        <Group gap="sm">
+                            <Text size="sm" c="dimmed">
+                                v0.0.1
+                            </Text>
+
+                            <ColorSchemeToggle />
+                        </Group>
                     </Group>
                 </AppShell.Header>
 

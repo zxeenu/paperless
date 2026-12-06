@@ -1,0 +1,152 @@
+use app::models::{
+    Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowComment, DocumentWorkflowField,
+    DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowRecall, Tenant, User, UserSignatureDocument,
+};
+use laravel::numeric::Decimal;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn a_workflow_tree_can_be_built_from_factories(_app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+
+    let workflow = DocumentWorkflow::factory()
+        .started()
+        .has(
+            DocumentWorkflow::levels,
+            DocumentWorkflowLevel::factory().has(
+                DocumentWorkflowLevel::participants,
+                DocumentWorkflowParticipant::factory().count(2).has(
+                    DocumentWorkflowParticipant::fields,
+                    DocumentWorkflowField::factory().count(3),
+                ),
+            ),
+        )
+        .has(DocumentWorkflow::comments, DocumentWorkflowComment::factory().count(2))
+        .has(DocumentWorkflow::recalls, DocumentWorkflowRecall::factory())
+        .has(
+            DocumentWorkflow::audit_logs,
+            DocumentWorkflowAuditLog::factory().system(),
+        )
+        .recycle(&tenant)
+        .create()
+        .await?;
+
+    assert_eq!(workflow.status, "pending");
+    assert_eq!(workflow.levels.len(), 1);
+    assert_eq!(workflow.levels[0].status, "pending");
+    assert_eq!(workflow.levels[0].participants.len(), 2);
+    assert_eq!(workflow.levels[0].participants[0].fields.len(), 3);
+    assert_eq!(workflow.comments.len(), 2);
+    assert_eq!(workflow.recalls[0].status, "pending");
+    assert_eq!(workflow.audit_logs[0].actor_type, "system");
+
+    let document = Document::find(workflow.original_document_id)
+        .await?
+        .expect("document should exist");
+    assert_eq!(document.tenant_id, tenant.id);
+    assert_eq!(Tenant::query().count().await?, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn workflow_relationships_eager_load(_app: Application) -> laravel::Result<()> {
+    let level = DocumentWorkflowLevel::factory()
+        .has(
+            DocumentWorkflowLevel::participants,
+            DocumentWorkflowParticipant::factory(),
+        )
+        .create()
+        .await?;
+
+    let workflow = DocumentWorkflow::query()
+        .with((
+            DocumentWorkflow::original_document,
+            DocumentWorkflow::created_by_user,
+            DocumentWorkflow::signed_document,
+            DocumentWorkflow::levels,
+        ))
+        .find_or_fail(level.document_workflow_id)
+        .await?;
+
+    assert_eq!(workflow.original_document.id, workflow.original_document_id);
+    assert_eq!(workflow.created_by_user.id, workflow.created_by_user_id);
+    assert!(workflow.signed_document.is_none());
+    assert_eq!(workflow.levels[0].id, level.id);
+
+    let participant = DocumentWorkflowParticipant::query()
+        .with((
+            DocumentWorkflowParticipant::document_workflow_level,
+            DocumentWorkflowParticipant::user,
+        ))
+        .first()
+        .await?
+        .expect("participant should exist");
+
+    assert_eq!(participant.document_workflow_level.id, level.id);
+    assert_eq!(participant.user.id, participant.user_id);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn field_positions_fit_on_the_page(_app: Application) -> laravel::Result<()> {
+    let one = Decimal::from(1);
+
+    for field in DocumentWorkflowField::factory().count(10).create().await? {
+        let field = DocumentWorkflowField::find(field.id)
+            .await?
+            .expect("field should exist");
+
+        assert!(field.x.clone() + field.width.clone() <= one);
+        assert!(field.y.clone() + field.height.clone() <= one);
+        assert_eq!(field.scale, "1.00".parse::<Decimal>().unwrap());
+        assert!(field.required);
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn audit_log_metadata_round_trips(_app: Application) -> laravel::Result<()> {
+    let log = DocumentWorkflowAuditLog::factory()
+        .state(|log, _| log.metadata(Some(serde_json::json!({ "levels": 1 }))))
+        .create()
+        .await?;
+
+    let log = DocumentWorkflowAuditLog::find(log.id)
+        .await?
+        .expect("audit log should exist");
+
+    assert_eq!(log.actor_type, "user");
+    assert!(log.user_id.is_some());
+    assert_eq!(log.metadata, Some(serde_json::json!({ "levels": 1 })));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_user_signature_document_belongs_to_its_user(_app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    let signature = UserSignatureDocument::factory()
+        .for_(UserSignatureDocument::user, &user)
+        .create()
+        .await?;
+
+    assert_eq!(signature.user_id, user.id);
+    assert_eq!(User::query().count().await?, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn documents_for_a_tenant_do_not_create_another_tenant(_app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+
+    Document::factory().for_tenant(tenant.id).create().await?;
+
+    assert_eq!(Tenant::query().count().await?, 1);
+
+    Ok(())
+}

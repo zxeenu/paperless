@@ -6,7 +6,7 @@ type PageProps = components["schemas"]["DashboardPageProps"];
 
 export default function Welcome(props: PageProps) {
     return (
-        <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-white text-[#706f6c]">
+        <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-white text-[#706f6c] dark:bg-[#0a0a0a] dark:text-[#a1a09a]">
             <footer className="absolute inset-x-0 bottom-6 flex items-center justify-center gap-4">
                 <a
                     href={docs}

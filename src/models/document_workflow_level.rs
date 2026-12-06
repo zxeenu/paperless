@@ -1,0 +1,53 @@
+use laravel::db::sqlx::types::uuid;
+use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::time::Timestamp;
+
+use crate::models::{DocumentWorkflow, DocumentWorkflowParticipant, User};
+
+#[model]
+pub struct DocumentWorkflowLevel {
+    pub id: uuid::Uuid,
+    pub document_workflow_id: uuid::Uuid,
+
+    pub level: i16,
+    pub name: Option<String>,
+    #[default]
+    pub status: String,
+
+    pub activated_at: Option<Timestamp>,
+    pub completed_at: Option<Timestamp>,
+
+    pub deleted_at: Option<Timestamp>,
+    pub deleted_by_user_id: Option<uuid::Uuid>,
+
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub document_workflow: BelongsTo<DocumentWorkflow>,
+    #[belongs_to]
+    pub deleted_by_user: BelongsTo<Option<User>>,
+
+    #[has_many]
+    pub participants: HasMany<DocumentWorkflowParticipant>,
+}
+
+#[factory(DocumentWorkflowLevel)]
+pub struct DocumentWorkflowLevelFactory;
+
+impl DocumentWorkflowLevelFactory {
+    fn definition(_fake: &mut Faker) -> impl IntoCreate<DocumentWorkflowLevel> {
+        create!(DocumentWorkflowLevel {
+            document_workflow: DocumentWorkflow::factory(),
+            level: 1i16,
+        })
+    }
+
+    pub fn level(self, level: i16) -> Self {
+        self.state(move |workflow_level, _| workflow_level.level(level))
+    }
+
+    pub fn active(self) -> Self {
+        self.state(|workflow_level, _| workflow_level.status("active").activated_at(Some(laravel::now())))
+    }
+}

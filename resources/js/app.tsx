@@ -44,7 +44,7 @@ void createInertiaApp({
 
         root.render(
             <QueryClientProvider client={queryClient}>
-                <MantineProvider>
+                <MantineProvider defaultColorScheme="auto">
                     <ModalsProvider>
                         <Notifications />
                         <NavigationProgress />

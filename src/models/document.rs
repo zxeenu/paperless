@@ -1,7 +1,8 @@
 use laravel::db::sqlx::types::uuid;
-use laravel::model::{Draft, Faker, Hooks, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Draft, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
+use crate::models::Tenant;
 use crate::tenancy::current_tenant_id;
 use model_macros::{tenant_owned, versioned};
 
@@ -34,6 +35,9 @@ pub struct Document {
 
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub tenant: BelongsTo<Tenant>,
 }
 
 #[versioned]
@@ -71,7 +75,7 @@ pub struct DocumentFactory;
 impl DocumentFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Document> {
         create!(Document {
-            tenant_id: fake.uuid(),
+            tenant: Tenant::factory(),
             storage_key: format!("documents/{}", fake.uuid()),
             original_filename: "document.pdf",
             content_type: "application/pdf",

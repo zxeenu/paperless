@@ -1,7 +1,11 @@
 use laravel::db::sqlx::types::uuid;
-use laravel::model::{Draft, Hooks, model};
+use laravel::model::{BelongsTo, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
+use crate::models::{
+    Document, DocumentWorkflowAuditLog, DocumentWorkflowComment, DocumentWorkflowLevel, DocumentWorkflowRecall, Tenant,
+    User,
+};
 use crate::tenancy::current_tenant_id;
 
 #[model(hooks)]
@@ -42,6 +46,30 @@ pub struct DocumentWorkflow {
 
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub original_document: BelongsTo<Document>,
+    #[belongs_to]
+    pub signed_document: BelongsTo<Option<Document>>,
+    #[belongs_to]
+    pub created_by_user: BelongsTo<User>,
+    #[belongs_to]
+    pub tenant: BelongsTo<Tenant>,
+    #[belongs_to]
+    pub recalled_by_user: BelongsTo<Option<User>>,
+    #[belongs_to]
+    pub deactivated_by_user: BelongsTo<Option<User>>,
+    #[belongs_to]
+    pub deleted_by_user: BelongsTo<Option<User>>,
+
+    #[has_many]
+    pub levels: HasMany<DocumentWorkflowLevel>,
+    #[has_many]
+    pub comments: HasMany<DocumentWorkflowComment>,
+    #[has_many]
+    pub recalls: HasMany<DocumentWorkflowRecall>,
+    #[has_many]
+    pub audit_logs: HasMany<DocumentWorkflowAuditLog>,
 }
 
 impl Hooks for DocumentWorkflow {
@@ -51,5 +79,31 @@ impl Hooks for DocumentWorkflow {
         }
 
         Ok(())
+    }
+}
+
+#[factory(DocumentWorkflow)]
+pub struct DocumentWorkflowFactory;
+
+impl DocumentWorkflowFactory {
+    fn definition(_fake: &mut Faker) -> impl IntoCreate<DocumentWorkflow> {
+        create!(DocumentWorkflow {
+            original_document: Document::factory(),
+            created_by_user: User::factory(),
+            tenant: Tenant::factory(),
+            r#type: "electronic_signature",
+            status: "draft",
+            max_level: 1i16,
+            recall_policy: "owner",
+        })
+    }
+
+    pub fn started(self) -> Self {
+        self.state(|workflow, _| {
+            workflow
+                .status("pending")
+                .current_level(Some(1i16))
+                .started_at(Some(laravel::now()))
+        })
     }
 }
