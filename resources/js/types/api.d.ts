@@ -295,6 +295,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        DashboardPageProps: {
+            laravel_version: string;
+            welcome_text: string;
+            title: string;
+        };
         DocumentsPageProps: {
             title: string;
             documents: components["schemas"]["DocumentListItem"][];
@@ -343,37 +348,6 @@ export interface components {
             /** Format: uint64 */
             cancelled: number;
         };
-        SignaturePlacementPageProps: {
-            document: components["schemas"]["SignaturePlacementDocument"];
-        };
-        SignaturePlacementDocument: {
-            /** Format: uuid */
-            id: string;
-            original_filename: string;
-        };
-        DownloadLinkResponse: {
-            url: string;
-        };
-        LoginPageProps: Record<string, never>;
-        DashboardPageProps: {
-            laravel_version: string;
-            welcome_text: string;
-            title: string;
-        };
-        UploadRequest: {
-            original_filename: string;
-            content_type: string;
-        };
-        UploadResponse: {
-            key: string;
-            url: string;
-            method: string;
-            headers: {
-                [key: string]: string;
-            };
-            /** Format: uint64 */
-            expires_in: number;
-        };
         EligibleSignatoriesResponse: {
             signatories: components["schemas"]["EligibleSignatory"][];
             search?: string | null;
@@ -399,6 +373,32 @@ export interface components {
             /** @default false */
             remember: boolean;
         };
+        SignaturePlacementPageProps: {
+            document: components["schemas"]["SignaturePlacementDocument"];
+        };
+        SignaturePlacementDocument: {
+            /** Format: uuid */
+            id: string;
+            original_filename: string;
+        };
+        UploadRequest: {
+            original_filename: string;
+            content_type: string;
+        };
+        UploadResponse: {
+            key: string;
+            url: string;
+            method: string;
+            headers: {
+                [key: string]: string;
+            };
+            /** Format: uint64 */
+            expires_in: number;
+        };
+        DownloadLinkResponse: {
+            url: string;
+        };
+        LoginPageProps: Record<string, never>;
         UploadEventRecord: {
             eventName: string;
             s3: components["schemas"]["S3Event"];

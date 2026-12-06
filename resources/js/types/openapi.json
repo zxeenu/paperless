@@ -1,7 +1,7 @@
 {
     "openapi": "3.1.2",
     "info": {
-        "title": "Laravel",
+        "title": "Paperless",
         "version": "0.0.1"
     },
     "servers": [
@@ -1586,6 +1586,21 @@
     },
     "components": {
         "schemas": {
+            "DashboardPageProps": {
+                "type": "object",
+                "properties": {
+                    "laravel_version": {
+                        "type": "string"
+                    },
+                    "welcome_text": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    }
+                },
+                "required": ["laravel_version", "welcome_text", "title"]
+            },
             "DocumentsPageProps": {
                 "type": "object",
                 "properties": {
@@ -1726,93 +1741,6 @@
                     "cancelled"
                 ]
             },
-            "SignaturePlacementPageProps": {
-                "type": "object",
-                "properties": {
-                    "document": {
-                        "$ref": "#/components/schemas/SignaturePlacementDocument"
-                    }
-                },
-                "required": ["document"]
-            },
-            "SignaturePlacementDocument": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "original_filename": {
-                        "type": "string"
-                    }
-                },
-                "required": ["id", "original_filename"]
-            },
-            "DownloadLinkResponse": {
-                "type": "object",
-                "properties": {
-                    "url": {
-                        "type": "string"
-                    }
-                },
-                "required": ["url"]
-            },
-            "LoginPageProps": {
-                "type": "object"
-            },
-            "DashboardPageProps": {
-                "type": "object",
-                "properties": {
-                    "laravel_version": {
-                        "type": "string"
-                    },
-                    "welcome_text": {
-                        "type": "string"
-                    },
-                    "title": {
-                        "type": "string"
-                    }
-                },
-                "required": ["laravel_version", "welcome_text", "title"]
-            },
-            "UploadRequest": {
-                "type": "object",
-                "properties": {
-                    "original_filename": {
-                        "type": "string"
-                    },
-                    "content_type": {
-                        "type": "string"
-                    }
-                },
-                "required": ["original_filename", "content_type"]
-            },
-            "UploadResponse": {
-                "type": "object",
-                "properties": {
-                    "key": {
-                        "type": "string"
-                    },
-                    "url": {
-                        "type": "string"
-                    },
-                    "method": {
-                        "type": "string"
-                    },
-                    "headers": {
-                        "type": "object",
-                        "additionalProperties": {
-                            "type": "string"
-                        }
-                    },
-                    "expires_in": {
-                        "type": "integer",
-                        "format": "uint64",
-                        "minimum": 0
-                    }
-                },
-                "required": ["key", "url", "method", "headers", "expires_in"]
-            },
             "EligibleSignatoriesResponse": {
                 "type": "object",
                 "properties": {
@@ -1880,6 +1808,78 @@
                     }
                 },
                 "required": ["email", "password"]
+            },
+            "SignaturePlacementPageProps": {
+                "type": "object",
+                "properties": {
+                    "document": {
+                        "$ref": "#/components/schemas/SignaturePlacementDocument"
+                    }
+                },
+                "required": ["document"]
+            },
+            "SignaturePlacementDocument": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "original_filename": {
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "original_filename"]
+            },
+            "UploadRequest": {
+                "type": "object",
+                "properties": {
+                    "original_filename": {
+                        "type": "string"
+                    },
+                    "content_type": {
+                        "type": "string"
+                    }
+                },
+                "required": ["original_filename", "content_type"]
+            },
+            "UploadResponse": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "url": {
+                        "type": "string"
+                    },
+                    "method": {
+                        "type": "string"
+                    },
+                    "headers": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
+                    "expires_in": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    }
+                },
+                "required": ["key", "url", "method", "headers", "expires_in"]
+            },
+            "DownloadLinkResponse": {
+                "type": "object",
+                "properties": {
+                    "url": {
+                        "type": "string"
+                    }
+                },
+                "required": ["url"]
+            },
+            "LoginPageProps": {
+                "type": "object"
             },
             "UploadEventRecord": {
                 "type": "object",
