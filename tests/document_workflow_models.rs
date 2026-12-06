@@ -1,6 +1,7 @@
 use app::models::{
     Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowComment, DocumentWorkflowField,
-    DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowRecall, Tenant, User, UserSignatureDocument,
+    DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowRecall, Tenant, TenantUser, User,
+    UserSignatureDocument,
 };
 use laravel::numeric::Decimal;
 use laravel::testing::prelude::*;
@@ -147,6 +148,106 @@ async fn documents_for_a_tenant_do_not_create_another_tenant(_app: Application) 
     Document::factory().for_tenant(tenant.id).create().await?;
 
     assert_eq!(Tenant::query().count().await?, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn tenants_users_and_documents_list_their_related_records(_app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let owner = User::factory().create().await?;
+    let signer = User::factory().create().await?;
+
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(owner.id)
+        .create()
+        .await?;
+    UserSignatureDocument::factory()
+        .for_(UserSignatureDocument::user, &signer)
+        .recycle(&tenant)
+        .create()
+        .await?;
+
+    let mut workflow = DocumentWorkflow::factory()
+        .for_(DocumentWorkflow::created_by_user, &owner)
+        .has(
+            DocumentWorkflow::levels,
+            DocumentWorkflowLevel::factory().has(
+                DocumentWorkflowLevel::participants,
+                DocumentWorkflowParticipant::factory().for_(DocumentWorkflowParticipant::user, &signer),
+            ),
+        )
+        .has(
+            DocumentWorkflow::comments,
+            DocumentWorkflowComment::factory().for_(DocumentWorkflowComment::user, &signer),
+        )
+        .has(
+            DocumentWorkflow::recalls,
+            DocumentWorkflowRecall::factory().for_(DocumentWorkflowRecall::requested_by_user, &owner),
+        )
+        .recycle(&tenant)
+        .create()
+        .await?;
+
+    let signed = Document::factory().for_tenant(tenant.id).create().await?;
+    laravel::model::update!(workflow {
+        signed_document_id: Some(signed.id)
+    })
+    .await?;
+
+    let tenant = Tenant::query()
+        .with((Tenant::memberships, Tenant::documents, Tenant::workflows))
+        .find_or_fail(tenant.id)
+        .await?;
+
+    assert_eq!(tenant.memberships.len(), 1);
+    assert_eq!(tenant.documents.len(), 3);
+    assert_eq!(tenant.workflows[0].id, workflow.id);
+
+    let owner = User::query()
+        .with((User::memberships, User::created_workflows, User::requested_recalls))
+        .find_or_fail(owner.id)
+        .await?;
+
+    assert_eq!(owner.memberships[0].tenant_id, tenant.id);
+    assert_eq!(owner.created_workflows[0].id, workflow.id);
+    assert_eq!(owner.requested_recalls.len(), 1);
+
+    let signer = User::query()
+        .with((
+            User::signature_documents,
+            User::workflow_participations,
+            User::workflow_comments,
+            User::uploaded_documents,
+        ))
+        .find_or_fail(signer.id)
+        .await?;
+
+    assert_eq!(signer.signature_documents.len(), 1);
+    assert_eq!(signer.workflow_participations.len(), 1);
+    assert_eq!(signer.workflow_comments.len(), 1);
+    assert!(signer.uploaded_documents.is_empty());
+
+    let original = Document::query()
+        .with((Document::tenant, Document::workflows, Document::signed_workflow))
+        .find_or_fail(workflow.original_document_id)
+        .await?;
+
+    assert_eq!(original.tenant.id, tenant.id);
+    assert_eq!(original.workflows[0].id, workflow.id);
+    assert!(original.signed_workflow.is_none());
+
+    let signed = Document::query()
+        .with((Document::workflows, Document::signed_workflow))
+        .find_or_fail(signed.id)
+        .await?;
+
+    assert!(signed.workflows.is_empty());
+    assert_eq!(
+        signed.signed_workflow.as_ref().map(|workflow| workflow.id),
+        Some(workflow.id)
+    );
 
     Ok(())
 }

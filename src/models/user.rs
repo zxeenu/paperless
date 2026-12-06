@@ -1,11 +1,15 @@
 use laravel::auth::{Authenticatable, RememberToken};
 use laravel::db::sqlx::types::uuid;
 use laravel::hash::PasswordHash;
-use laravel::model::{Changes, Draft, Faker, Hooks, IntoCreate, create, factory, model};
+use laravel::model::{Changes, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use std::str::FromStr;
 
 use crate::models::user_role::UserRole;
+use crate::models::{
+    Document, DocumentWorkflow, DocumentWorkflowComment, DocumentWorkflowParticipant, DocumentWorkflowRecall,
+    TenantUser, UserSignatureDocument,
+};
 
 #[model(hooks)]
 #[derive(Authenticatable)]
@@ -21,6 +25,21 @@ pub struct User {
     pub remember_token: Option<RememberToken>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+
+    #[has_many]
+    pub memberships: HasMany<TenantUser>,
+    #[has_many(foreign_key = "created_by_user_id")]
+    pub uploaded_documents: HasMany<Document>,
+    #[has_many]
+    pub signature_documents: HasMany<UserSignatureDocument>,
+    #[has_many(foreign_key = "created_by_user_id")]
+    pub created_workflows: HasMany<DocumentWorkflow>,
+    #[has_many]
+    pub workflow_participations: HasMany<DocumentWorkflowParticipant>,
+    #[has_many]
+    pub workflow_comments: HasMany<DocumentWorkflowComment>,
+    #[has_many(foreign_key = "requested_by_user_id")]
+    pub requested_recalls: HasMany<DocumentWorkflowRecall>,
 }
 
 impl User {

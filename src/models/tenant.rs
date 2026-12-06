@@ -1,7 +1,9 @@
 use laravel::db::sqlx::types::uuid;
-use laravel::model::model;
 use laravel::model::{Faker, IntoCreate, create, factory};
+use laravel::model::{HasMany, model};
 use laravel::time::Timestamp;
+
+use crate::models::{Document, DocumentWorkflow, TenantUser};
 
 #[model]
 pub struct Tenant {
@@ -13,6 +15,13 @@ pub struct Tenant {
 
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+
+    #[has_many]
+    pub memberships: HasMany<TenantUser>,
+    #[has_many]
+    pub documents: HasMany<Document>,
+    #[has_many]
+    pub workflows: HasMany<DocumentWorkflow>,
 }
 
 #[factory(Tenant)]

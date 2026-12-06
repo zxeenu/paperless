@@ -1,6 +1,8 @@
 use laravel::db::sqlx::types::uuid;
-use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
+
+use crate::models::{Tenant, User};
 
 #[model]
 pub struct TenantUser {
@@ -11,6 +13,11 @@ pub struct TenantUser {
 
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub tenant: BelongsTo<Tenant>,
+    #[belongs_to]
+    pub user: BelongsTo<User>,
 }
 
 #[factory(TenantUser)]

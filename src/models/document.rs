@@ -1,8 +1,8 @@
 use laravel::db::sqlx::types::uuid;
-use laravel::model::{BelongsTo, Draft, Faker, Hooks, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Draft, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::models::Tenant;
+use crate::models::{DocumentWorkflow, Tenant, User};
 use crate::tenancy::current_tenant_id;
 use model_macros::{tenant_owned, versioned};
 
@@ -38,6 +38,13 @@ pub struct Document {
 
     #[belongs_to]
     pub tenant: BelongsTo<Tenant>,
+    #[belongs_to]
+    pub created_by_user: BelongsTo<Option<User>>,
+
+    #[has_many(foreign_key = "original_document_id")]
+    pub workflows: HasMany<DocumentWorkflow>,
+    #[has_one(foreign_key = "signed_document_id")]
+    pub signed_workflow: HasOne<Option<DocumentWorkflow>>,
 }
 
 #[versioned]
