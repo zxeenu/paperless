@@ -449,3 +449,66 @@ async fn ensure_can_approve(
 ```
 
 Keep guards small and named (`ensure_can_start`, `ensure_can_approve`, `ensure_can_remove_participant`, etc.). Test both allowed and denied transitions, stale/concurrent commands, tenant mismatches, and participant removal/re-addition. Avoid putting async DB callbacks directly in a static transition table until there is a concrete need for that additional Rust complexity.
+
+## 17. Async Actions, Processing State, and Real-time Updates
+
+Workflow actions are job types that can run inline (`dispatch_sync`) or on the queue. The domain function and its transaction remain the authority; jobs, Redis flags, and websocket events are delivery and UI mechanisms only.
+
+### Execution model
+
+- Each action is a job that calls a shared domain function with an `ActionContext` (tenant, actor, `source`: http or queue). HTTP and queue paths never duplicate workflow logic.
+- Sync dispatch: a failed transaction changes nothing (no state change, no audit row), so the user can safely retry the same action.
+- Queued dispatch is used for deferred work: notifications, `GenerateSignedDocument`, event publishing.
+- Retry policy is per job. Domain errors (`NotAnActiveParticipant`, `AlreadyDecided`, stale state) are terminal and never retried. Infrastructure errors (deadlock, connection drop, lock contention) are retried. Notification/PDF jobs retry with backoff.
+- Queued side effects are dispatched after commit. Any deferred work that must eventually happen (e.g. signed PDF after final approval) is also recorded durably in the same transaction (status column or outbox row) so a lost dispatch is visible and re-runnable.
+- `GenerateSignedDocument` is a no-op if the signed output already exists, so a double trigger or retry cannot generate it twice.
+- A commit can succeed while the response is lost. Retrying then hits `AlreadyDecided`; show a clear "already applied" message rather than a generic error. Client-generated action IDs (below) can later make replays return the original result.
+
+### HTTP vs websocket responsibilities
+
+- HTTP carries acceptance and immediate rejection: 422 validation, 409 stale version/contention, authorization failures. Inertia forms depend on this.
+- The websocket carries outcomes of accepted actions and live updates for other viewers.
+- Broadcasts are hints, not the source of truth. A page refresh or reconnect refetch must always rebuild the correct state from the server.
+
+### Processing state (Redis)
+
+- On acceptance, before dispatching the job, set `processing:{tenant_id}:{workflow_id}:{action}` with a TTL slightly longer than the job timeout, then broadcast the pending state.
+- Clear the key when the job finishes, on success and on final failure, ideally in job middleware. The TTL is only the safety net for jobs that die without cleaning up.
+- Page props and list queries read the key, so refreshes and late joiners render the correct pending state without needing the original broadcast.
+- Redis is advisory only. Eligibility is always decided by the database guards, never by the flag.
+- TTL expiry means "unknown", not "failed". A failed job writes an explicit failure marker (short-lived key or status column) so the UI shows "failed, retry" rather than silently resetting.
+
+### Client behaviour
+
+- The invoker enters an optimistic pending entry keyed by workflow and action, with a start time and expiry, stored in `sessionStorage` so it survives refresh.
+- The entry is cleared by whichever comes first: a matching websocket event (success or failure), a refetch showing the state has changed, or expiry.
+- Expiry triggers a refetch and lets the server's answer decide the display; it never silently reverts to idle. If the work is still incomplete, restart the timer or show "taking longer than expected, refresh or retry".
+- Other viewers do not hold local pending entries; they render pending state from page props and broadcast events.
+
+### Events
+
+- Finished and failed events go to the whole workflow channel, not only to the invoker, so every viewer leaves the pending state. The invoker is just another subscriber with a local optimistic entry.
+- Order on completion: clear the Redis key, then broadcast, so a client that refetches on the event cannot read a stale flag.
+- Broadcast outcomes only after the transaction commits; a rolled-back action must never announce anything.
+- Events carry a version or timestamp (reuse the model `version`), and clients ignore a stale event (e.g. a late "pending" after "finished").
+- Events carry a client-generated action ID where one was supplied, to correlate them with the originating request.
+- Channels are private and scoped to tenant (or workflow) membership; keys and channel names are tenant-scoped.
+- A reconnect triggers a refetch of the affected item or list.
+
+### Checklist
+
+- [ ] Shared domain function + `ActionContext` (with `source`) for each workflow action; jobs as thin adapters.
+- [ ] Typed error split: terminal domain errors vs retryable infrastructure errors, read by each job's retry policy.
+- [ ] Durable pending marker for deferred work (`signed_document_status` or outbox row), plus a way to re-run stuck jobs.
+- [ ] Make `GenerateSignedDocument` idempotent (no-op if output exists).
+- [ ] Redis processing key: set at acceptance, cleared in job middleware, TTL as safety net.
+- [ ] Explicit failure marker and "failed, retry" UI state.
+- [ ] Expose processing state in page props and list queries.
+- [ ] Websocket events for pending, finished, and failed, sent to the workflow channel after commit and after clearing Redis.
+- [ ] Event versioning/ordering and client-side stale-event rejection.
+- [ ] Private, tenant-scoped channel authorization.
+- [ ] Client pending-entry store (`sessionStorage`) with expiry-triggers-refetch behaviour.
+- [ ] Refetch on socket reconnect.
+- [ ] Client-generated action ID echoed in events (and optionally used as the idempotency key).
+- [ ] Friendly "already applied" handling for replayed actions.
+- [ ] Tests: sync failure leaves no state or audit row, retry only on transient errors, duplicate dispatch, lost-event recovery by refetch, cross-tenant channel and key isolation.
