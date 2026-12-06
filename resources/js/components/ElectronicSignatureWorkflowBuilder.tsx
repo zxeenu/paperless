@@ -18,6 +18,7 @@ import {
     Title,
     Tooltip,
 } from "@mantine/core";
+import { useDebouncedValue } from "@mantine/hooks";
 import {
     IconArrowRight,
     IconFileText,
@@ -26,6 +27,7 @@ import {
     IconUsers,
     IconX,
 } from "@tabler/icons-react";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 
@@ -79,14 +81,58 @@ export default function ElectronicSignatureWorkflowBuilder({
     const [workflowName, setWorkflowName] = useState(
         `${document.original_filename.replace(/\.pdf$/i, "")} - Approval`,
     );
-    const [levels, setLevels] = useState<WorkflowLevel[]>(initialLevels);
 
-    // Keep every user encountered in search results so selected users
-    // remain available even when subsequent searches return different results.
+    const [levels, setLevels] = useState<WorkflowLevel[]>(initialLevels);
     const [users, setUsers] = useState<WorkflowSignatory[]>([]);
     const [search, setSearch] = useState("");
-    const [loadingUsers, setLoadingUsers] = useState(true);
-    const [usersError, setUsersError] = useState<string | null>(null);
+
+    const [debouncedSearch] = useDebouncedValue(search.trim(), 250);
+
+    const signatoriesQuery = useQuery({
+        queryKey: ["eligible-signatories", debouncedSearch],
+        queryFn: async () => {
+            const { data, error } = await api.GET("/eligible-signatories", {
+                params: {
+                    query: {
+                        search: debouncedSearch || undefined,
+                        page: 1,
+                    },
+                },
+                headers: {
+                    Accept: "application/json",
+                    "X-Requested-With": "XMLHttpRequest",
+                },
+            });
+
+            if (error) {
+                throw new Error(error.message);
+            }
+
+            if (!data) {
+                throw new Error("Could not load eligible signatories.");
+            }
+
+            return data.signatories;
+        },
+        staleTime: 30_000,
+        retry: 1,
+    });
+
+    // Preserve previously fetched users so assigned signatories remain
+    // available even when subsequent searches return different results.
+    useEffect(() => {
+        if (!signatoriesQuery.data) return;
+
+        setUsers((current) => {
+            const merged = new Map(current.map((user) => [user.id, user]));
+
+            for (const user of signatoriesQuery.data) {
+                merged.set(user.id, user);
+            }
+
+            return Array.from(merged.values());
+        });
+    }, [signatoriesQuery.data]);
 
     const assignedSignatories = useMemo(
         () => levels.flatMap((level) => level.signatories),
@@ -95,71 +141,18 @@ export default function ElectronicSignatureWorkflowBuilder({
 
     const assignedUsers = users.filter((user) => assignedSignatories.includes(user.id));
 
+    const availableUsers = (signatoriesQuery.data ?? [])
+        .filter((user) => !assignedSignatories.includes(user.id))
+        .map((user) => ({
+            value: user.id,
+            label: user.name,
+            description: user.email,
+        }));
+
     const canContinue =
         levels.length > 0 &&
         levels.every((level) => level.signatories.length > 0) &&
         Boolean(workflowName.trim());
-
-    useEffect(() => {
-        let cancelled = false;
-
-        const timeout = window.setTimeout(async () => {
-            setLoadingUsers(true);
-            setUsersError(null);
-
-            try {
-                const { data, error } = await api.GET("/eligible-signatories", {
-                    params: {
-                        query: {
-                            search: search.trim() || undefined,
-                            page: 1,
-                        },
-                    },
-                    headers: {
-                        Accept: "application/json",
-                        "X-Requested-With": "XMLHttpRequest",
-                    },
-                });
-
-                if (cancelled) return;
-
-                if (error) {
-                    throw new Error(error.message);
-                }
-
-                if (!data) {
-                    throw new Error("Could not load eligible signatories.");
-                }
-
-                setUsers((current) => {
-                    const merged = new Map(current.map((user) => [user.id, user]));
-
-                    for (const user of data.signatories) {
-                        merged.set(user.id, user);
-                    }
-
-                    return Array.from(merged.values());
-                });
-            } catch (error) {
-                if (cancelled) return;
-
-                setUsersError(
-                    error instanceof Error
-                        ? error.message
-                        : "Something went wrong while loading signatories.",
-                );
-            } finally {
-                if (!cancelled) {
-                    setLoadingUsers(false);
-                }
-            }
-        }, 250);
-
-        return () => {
-            cancelled = true;
-            window.clearTimeout(timeout);
-        };
-    }, [search]);
 
     function addLevel() {
         setLevels((current) => [
@@ -207,16 +200,6 @@ export default function ElectronicSignatureWorkflowBuilder({
         );
     }
 
-    function availableUsers() {
-        return users
-            .filter((user) => !assignedSignatories.includes(user.id))
-            .map((user) => ({
-                value: user.id,
-                label: user.name,
-                description: user.email,
-            }));
-    }
-
     function getUser(userId: string) {
         return users.find((user) => user.id === userId);
     }
@@ -247,15 +230,18 @@ export default function ElectronicSignatureWorkflowBuilder({
                         <Text size="sm" fw={500} mb={6}>
                             Document
                         </Text>
+
                         <Paper withBorder radius="sm" p="sm">
                             <Group gap="sm" wrap="nowrap">
                                 <ThemeIcon variant="light" radius="sm">
                                     <IconFileText size={16} />
                                 </ThemeIcon>
+
                                 <Box style={{ minWidth: 0 }}>
                                     <Text size="sm" fw={500} lineClamp={1}>
                                         {document.original_filename}
                                     </Text>
+
                                     <Text size="xs" c="dimmed">
                                         Selected from your documents
                                     </Text>
@@ -270,11 +256,13 @@ export default function ElectronicSignatureWorkflowBuilder({
                 <Group justify="space-between" align="center">
                     <Stack gap={2}>
                         <Title order={4}>Approval levels</Title>
+
                         <Text size="sm" c="dimmed">
                             Signatories within a level approve in parallel. All must approve before
                             the next level begins.
                         </Text>
                     </Stack>
+
                     <Badge variant="light">{levels.length} levels</Badge>
                 </Group>
 
@@ -286,6 +274,7 @@ export default function ElectronicSignatureWorkflowBuilder({
                                     <ThemeIcon variant="light" size="lg" radius="sm">
                                         {index + 1}
                                     </ThemeIcon>
+
                                     <TextInput
                                         aria-label={`Approval level ${index + 1} name`}
                                         value={level.name}
@@ -312,6 +301,7 @@ export default function ElectronicSignatureWorkflowBuilder({
                                 <Stack gap={0}>
                                     {level.signatories.map((userId) => {
                                         const user = getUser(userId);
+
                                         if (!user) return null;
 
                                         return (
@@ -328,10 +318,12 @@ export default function ElectronicSignatureWorkflowBuilder({
                                                     <Avatar size="sm" radius="xl">
                                                         {getInitials(user.name)}
                                                     </Avatar>
+
                                                     <Box>
                                                         <Text size="sm" fw={500}>
                                                             {user.name}
                                                         </Text>
+
                                                         <Text size="xs" c="dimmed">
                                                             {user.email}
                                                         </Text>
@@ -366,30 +358,36 @@ export default function ElectronicSignatureWorkflowBuilder({
                                 searchValue={search}
                                 onSearchChange={setSearch}
                                 leftSection={
-                                    loadingUsers ? <Loader size={14} /> : <IconUsers size={16} />
+                                    signatoriesQuery.isFetching ? (
+                                        <Loader size={14} />
+                                    ) : (
+                                        <IconUsers size={16} />
+                                    )
                                 }
-                                data={availableUsers()}
+                                data={availableUsers}
                                 value={null}
                                 onChange={(value) => addSignatory(level.id, value)}
                                 nothingFoundMessage={
-                                    loadingUsers
+                                    signatoriesQuery.isFetching
                                         ? "Loading signatories..."
                                         : "No available signatories"
                                 }
-                                disabled={Boolean(usersError)}
+                                disabled={signatoriesQuery.isError}
                             />
                         </Stack>
                     </Paper>
                 ))}
 
-                {usersError && (
+                {signatoriesQuery.isError && (
                     <Alert color="red" title="Unable to load signatories">
                         <Group justify="space-between" align="center">
-                            <Text size="sm">{usersError}</Text>
+                            <Text size="sm">{signatoriesQuery.error.message}</Text>
+
                             <Button
                                 size="xs"
                                 variant="light"
-                                onClick={() => setSearch((current) => `${current} `)}
+                                loading={signatoriesQuery.isFetching}
+                                onClick={() => signatoriesQuery.refetch()}
                             >
                                 Retry
                             </Button>
@@ -413,6 +411,7 @@ export default function ElectronicSignatureWorkflowBuilder({
                     <Text fw={600} size="sm">
                         Workflow summary
                     </Text>
+
                     <Badge variant="light">{assignedSignatories.length} signatories</Badge>
                 </Group>
 
@@ -421,22 +420,27 @@ export default function ElectronicSignatureWorkflowBuilder({
                         <Text size="xs" c="dimmed">
                             Document
                         </Text>
+
                         <Text size="sm" fw={500} lineClamp={1}>
                             {document.original_filename}
                         </Text>
                     </Box>
+
                     <Box>
                         <Text size="xs" c="dimmed">
                             Approval levels
                         </Text>
+
                         <Text size="sm" fw={500}>
                             {levels.length}
                         </Text>
                     </Box>
+
                     <Box>
                         <Text size="xs" c="dimmed">
                             Signatories
                         </Text>
+
                         <Text size="sm" fw={500}>
                             {assignedSignatories.length}
                         </Text>

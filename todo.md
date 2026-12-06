@@ -45,10 +45,10 @@ Use UUIDs for primary and foreign keys, following the project's existing convent
 
 Add the following columns:
 
-| Column | Type | Nullable | Description |
-|---|---|---|---|
-| `deactivated_at` | TIMESTAMPTZ | Yes | When the tenant deactivated the document |
-| `deleted_at` | TIMESTAMPTZ | Yes | When a platform administrator deleted the document |
+| Column           | Type        | Nullable | Description                                        |
+| ---------------- | ----------- | -------- | -------------------------------------------------- |
+| `deactivated_at` | TIMESTAMPTZ | Yes      | When the tenant deactivated the document           |
+| `deleted_at`     | TIMESTAMPTZ | Yes      | When a platform administrator deleted the document |
 
 ### Deactivation
 
@@ -84,40 +84,40 @@ If a document has an ongoing workflow, it must be recalled or cancelled before t
 
 The main workflow execution record. Each row represents one execution of a workflow against a document.
 
-| Column | Type | Nullable | Description |
-|---|---|---|---|
-| `id` | UUID | No | Primary key |
-| `document_id` | UUID | No | FK to `documents.id` |
-| `created_by` | UUID | No | FK to `users.id`; workflow owner/initiator |
-| `type` | VARCHAR | No | Workflow type, e.g. `electronic_signature` |
-| `status` | VARCHAR | No | Workflow status |
-| `max_level` | SMALLINT | No | Total number of configured approval levels |
-| `current_level` | SMALLINT | Yes | Currently active level |
-| `recall_policy` | VARCHAR | No | `owner`, `permission`, or `approval` |
-| `started_at` | TIMESTAMPTZ | Yes | When workflow processing started |
-| `completed_at` | TIMESTAMPTZ | Yes | When workflow reached a terminal state |
-| `created_at` | TIMESTAMPTZ | No | Creation timestamp |
-| `updated_at` | TIMESTAMPTZ | No | Last modification timestamp |
+| Column          | Type        | Nullable | Description                                |
+| --------------- | ----------- | -------- | ------------------------------------------ |
+| `id`            | UUID        | No       | Primary key                                |
+| `document_id`   | UUID        | No       | FK to `documents.id`                       |
+| `created_by`    | UUID        | No       | FK to `users.id`; workflow owner/initiator |
+| `type`          | VARCHAR     | No       | Workflow type, e.g. `electronic_signature` |
+| `status`        | VARCHAR     | No       | Workflow status                            |
+| `max_level`     | SMALLINT    | No       | Total number of configured approval levels |
+| `current_level` | SMALLINT    | Yes      | Currently active level                     |
+| `recall_policy` | VARCHAR     | No       | `owner`, `permission`, or `approval`       |
+| `started_at`    | TIMESTAMPTZ | Yes      | When workflow processing started           |
+| `completed_at`  | TIMESTAMPTZ | Yes      | When workflow reached a terminal state     |
+| `created_at`    | TIMESTAMPTZ | No       | Creation timestamp                         |
+| `updated_at`    | TIMESTAMPTZ | No       | Last modification timestamp                |
 
 ### Workflow statuses
 
-| Status | Description |
-|---|---|
-| `draft` | Workflow is being configured and has not been sent |
-| `pending` | Workflow is active and awaiting participant actions |
-| `recall_pending` | Recall has been requested and requires authorization |
-| `approved` | All required levels have been approved |
-| `rejected` | A participant rejected the workflow |
-| `recalled` | Workflow was successfully withdrawn |
-| `cancelled` | Workflow was cancelled through another permitted operation |
+| Status           | Description                                                |
+| ---------------- | ---------------------------------------------------------- |
+| `draft`          | Workflow is being configured and has not been sent         |
+| `pending`        | Workflow is active and awaiting participant actions        |
+| `recall_pending` | Recall has been requested and requires authorization       |
+| `approved`       | All required levels have been approved                     |
+| `rejected`       | A participant rejected the workflow                        |
+| `recalled`       | Workflow was successfully withdrawn                        |
+| `cancelled`      | Workflow was cancelled through another permitted operation |
 
 ### Recall policies
 
-| Policy | Description |
-|---|---|
-| `owner` | Workflow owner can recall without additional approval |
+| Policy       | Description                                                       |
+| ------------ | ----------------------------------------------------------------- |
+| `owner`      | Workflow owner can recall without additional approval             |
 | `permission` | Owner can recall directly if they possess the required permission |
-| `approval` | Recall requires authorization from an eligible approver |
+| `approval`   | Recall requires authorization from an eligible approver           |
 
 ### Constraints and indexes
 
@@ -146,17 +146,17 @@ The application must also prevent new workflows from being created for documents
 
 Represents the sequential approval stages of a workflow.
 
-| Column | Type | Nullable | Description |
-|---|---|---|---|
-| `id` | UUID | No | Primary key |
-| `document_workflow_id` | UUID | No | FK to `document_workflows.id` |
-| `level` | SMALLINT | No | Sequence number, starting at 1 |
-| `name` | VARCHAR | Yes | Optional display name |
-| `status` | VARCHAR | No | `pending`, `active`, `approved`, `skipped` |
-| `activated_at` | TIMESTAMPTZ | Yes | When this level became active |
-| `completed_at` | TIMESTAMPTZ | Yes | When this level completed |
-| `created_at` | TIMESTAMPTZ | No | Creation timestamp |
-| `updated_at` | TIMESTAMPTZ | No | Last modification timestamp |
+| Column                 | Type        | Nullable | Description                                |
+| ---------------------- | ----------- | -------- | ------------------------------------------ |
+| `id`                   | UUID        | No       | Primary key                                |
+| `document_workflow_id` | UUID        | No       | FK to `document_workflows.id`              |
+| `level`                | SMALLINT    | No       | Sequence number, starting at 1             |
+| `name`                 | VARCHAR     | Yes      | Optional display name                      |
+| `status`               | VARCHAR     | No       | `pending`, `active`, `approved`, `skipped` |
+| `activated_at`         | TIMESTAMPTZ | Yes      | When this level became active              |
+| `completed_at`         | TIMESTAMPTZ | Yes      | When this level completed                  |
+| `created_at`           | TIMESTAMPTZ | No       | Creation timestamp                         |
+| `updated_at`           | TIMESTAMPTZ | No       | Last modification timestamp                |
 
 ### Constraints and indexes
 
@@ -180,16 +180,16 @@ Represents people involved in a workflow and their decisions.
 
 A participant belongs to one workflow level. If the same user participates at multiple levels, they receive a separate participant record for each level.
 
-| Column | Type | Nullable | Description |
-|---|---|---|---|
-| `id` | UUID | No | Primary key |
-| `document_workflow_level_id` | UUID | No | FK to `document_workflow_levels.id` |
-| `user_id` | UUID | No | FK to `users.id` |
-| `status` | VARCHAR | No | `pending`, `approved`, `rejected`, `skipped` |
-| `decision_at` | TIMESTAMPTZ | Yes | When participant approved or rejected |
-| `rejection_reason` | TEXT | Yes | Optional reason for rejection |
-| `created_at` | TIMESTAMPTZ | No | Creation timestamp |
-| `updated_at` | TIMESTAMPTZ | No | Last modification timestamp |
+| Column                       | Type        | Nullable | Description                                  |
+| ---------------------------- | ----------- | -------- | -------------------------------------------- |
+| `id`                         | UUID        | No       | Primary key                                  |
+| `document_workflow_level_id` | UUID        | No       | FK to `document_workflow_levels.id`          |
+| `user_id`                    | UUID        | No       | FK to `users.id`                             |
+| `status`                     | VARCHAR     | No       | `pending`, `approved`, `rejected`, `skipped` |
+| `decision_at`                | TIMESTAMPTZ | Yes      | When participant approved or rejected        |
+| `rejection_reason`           | TEXT        | Yes      | Optional reason for rejection                |
+| `created_at`                 | TIMESTAMPTZ | No       | Creation timestamp                           |
+| `updated_at`                 | TIMESTAMPTZ | No       | Last modification timestamp                  |
 
 ### Constraints and indexes
 
@@ -214,20 +214,20 @@ Fields belong to participants rather than levels because each participant can ha
 
 The table is generic to support signatures, initials, dates, text fields, and other future field types.
 
-| Column | Type | Nullable | Description |
-|---|---|---|---|
-| `id` | UUID | No | Primary key |
-| `document_workflow_participant_id` | UUID | No | FK to `document_workflow_participants.id` |
-| `type` | VARCHAR | No | `signature`, `initials`, `date`, `text`, etc. |
-| `page` | INTEGER | No | PDF page number, starting at 1 |
-| `x` | DECIMAL(8,7) | No | Normalized horizontal position (0–1) |
-| `y` | DECIMAL(8,7) | No | Normalized vertical position (0–1) |
-| `width` | DECIMAL(8,7) | No | Normalized width (0–1) |
-| `height` | DECIMAL(8,7) | No | Normalized height (0–1) |
-| `rotation` | SMALLINT | No | Rotation in degrees; default 0 |
-| `required` | BOOLEAN | No | Whether the field must be completed |
-| `created_at` | TIMESTAMPTZ | No | Creation timestamp |
-| `updated_at` | TIMESTAMPTZ | No | Last modification timestamp |
+| Column                             | Type         | Nullable | Description                                   |
+| ---------------------------------- | ------------ | -------- | --------------------------------------------- |
+| `id`                               | UUID         | No       | Primary key                                   |
+| `document_workflow_participant_id` | UUID         | No       | FK to `document_workflow_participants.id`     |
+| `type`                             | VARCHAR      | No       | `signature`, `initials`, `date`, `text`, etc. |
+| `page`                             | INTEGER      | No       | PDF page number, starting at 1                |
+| `x`                                | DECIMAL(8,7) | No       | Normalized horizontal position (0–1)          |
+| `y`                                | DECIMAL(8,7) | No       | Normalized vertical position (0–1)            |
+| `width`                            | DECIMAL(8,7) | No       | Normalized width (0–1)                        |
+| `height`                           | DECIMAL(8,7) | No       | Normalized height (0–1)                       |
+| `rotation`                         | SMALLINT     | No       | Rotation in degrees; default 0                |
+| `required`                         | BOOLEAN      | No       | Whether the field must be completed           |
+| `created_at`                       | TIMESTAMPTZ  | No       | Creation timestamp                            |
+| `updated_at`                       | TIMESTAMPTZ  | No       | Last modification timestamp                   |
 
 ### Constraints and indexes
 
@@ -259,14 +259,14 @@ Stores discussion associated with a workflow.
 
 Comments belong to the workflow rather than an individual participant.
 
-| Column | Type | Nullable | Description |
-|---|---|---|---|
-| `id` | UUID | No | Primary key |
-| `document_workflow_id` | UUID | No | FK to `document_workflows.id` |
-| `user_id` | UUID | No | FK to `users.id`; comment author |
-| `body` | TEXT | No | Comment content |
-| `created_at` | TIMESTAMPTZ | No | Creation timestamp |
-| `updated_at` | TIMESTAMPTZ | No | Last modification timestamp |
+| Column                 | Type        | Nullable | Description                      |
+| ---------------------- | ----------- | -------- | -------------------------------- |
+| `id`                   | UUID        | No       | Primary key                      |
+| `document_workflow_id` | UUID        | No       | FK to `document_workflows.id`    |
+| `user_id`              | UUID        | No       | FK to `users.id`; comment author |
+| `body`                 | TEXT        | No       | Comment content                  |
+| `created_at`           | TIMESTAMPTZ | No       | Creation timestamp               |
+| `updated_at`           | TIMESTAMPTZ | No       | Last modification timestamp      |
 
 ### Constraints and indexes
 
@@ -288,19 +288,19 @@ Stores recall requests and their authorization lifecycle.
 
 Recalls are separate records so that recall attempts and their outcomes can be preserved in workflow history.
 
-| Column | Type | Nullable | Description |
-|---|---|---|---|
-| `id` | UUID | No | Primary key |
-| `document_workflow_id` | UUID | No | FK to `document_workflows.id` |
-| `requested_by` | UUID | No | FK to `users.id`; requester |
-| `reason` | TEXT | Yes | Reason for recall |
-| `status` | VARCHAR | No | `pending`, `approved`, `rejected`, `cancelled` |
-| `reviewed_by` | UUID | Yes | FK to `users.id`; authorizing reviewer |
-| `reviewed_at` | TIMESTAMPTZ | Yes | When the request was reviewed |
-| `review_comment` | TEXT | Yes | Optional reviewer comment |
-| `completed_at` | TIMESTAMPTZ | Yes | When recall was completed |
-| `created_at` | TIMESTAMPTZ | No | Creation timestamp |
-| `updated_at` | TIMESTAMPTZ | No | Last modification timestamp |
+| Column                 | Type        | Nullable | Description                                    |
+| ---------------------- | ----------- | -------- | ---------------------------------------------- |
+| `id`                   | UUID        | No       | Primary key                                    |
+| `document_workflow_id` | UUID        | No       | FK to `document_workflows.id`                  |
+| `requested_by`         | UUID        | No       | FK to `users.id`; requester                    |
+| `reason`               | TEXT        | Yes      | Reason for recall                              |
+| `status`               | VARCHAR     | No       | `pending`, `approved`, `rejected`, `cancelled` |
+| `reviewed_by`          | UUID        | Yes      | FK to `users.id`; authorizing reviewer         |
+| `reviewed_at`          | TIMESTAMPTZ | Yes      | When the request was reviewed                  |
+| `review_comment`       | TEXT        | Yes      | Optional reviewer comment                      |
+| `completed_at`         | TIMESTAMPTZ | Yes      | When recall was completed                      |
+| `created_at`           | TIMESTAMPTZ | No       | Creation timestamp                             |
+| `updated_at`           | TIMESTAMPTZ | No       | Last modification timestamp                    |
 
 ### Constraints and indexes
 
@@ -355,15 +355,15 @@ Previous participant decisions must remain in the audit history. A recall does n
 A document can have multiple historical workflows, but only one ongoing workflow.
 
 | Existing workflow state | Can start another workflow? |
-|---|---|
-| No previous workflow | Yes |
-| `draft` | No |
-| `pending` | No |
-| `recall_pending` | No |
-| `approved` | No |
-| `rejected` | Yes |
-| `recalled` | Yes |
-| `cancelled` | Yes |
+| ----------------------- | --------------------------- |
+| No previous workflow    | Yes                         |
+| `draft`                 | No                          |
+| `pending`               | No                          |
+| `recall_pending`        | No                          |
+| `approved`              | No                          |
+| `rejected`              | Yes                         |
+| `recalled`              | Yes                         |
+| `cancelled`             | Yes                         |
 
 The database partial unique index enforces the one-ongoing-workflow rule under concurrent requests.
 
@@ -408,16 +408,16 @@ The query can also retrieve the active workflow ID and status so the UI can link
 
 ### Suggested badges
 
-| Workflow state | Suggested indicator |
-|---|---|
-| No workflow | No badge |
-| `draft` | Draft |
-| `pending` | In progress, with workflow/signature icon |
-| `recall_pending` | Recall pending |
-| `approved` | Approved |
-| `rejected` | Rejected |
-| `recalled` | Recalled |
-| `cancelled` | Cancelled |
+| Workflow state   | Suggested indicator                       |
+| ---------------- | ----------------------------------------- |
+| No workflow      | No badge                                  |
+| `draft`          | Draft                                     |
+| `pending`        | In progress, with workflow/signature icon |
+| `recall_pending` | Recall pending                            |
+| `approved`       | Approved                                  |
+| `rejected`       | Rejected                                  |
+| `recalled`       | Recalled                                  |
+| `cancelled`      | Cancelled                                 |
 
 The active workflow badge should link to its details. Historical workflow status can be displayed separately where useful.
 
@@ -427,17 +427,17 @@ The active workflow badge should link to its details. Historical workflow status
 
 Notifications should be sent through both email and in-app notifications.
 
-| Event | Suggested recipients |
-|---|---|
-| Workflow started | Assigned participants |
-| Participant's level becomes active | Participants in that level |
-| Participant approves | Workflow owner |
-| Participant rejects | Workflow owner and relevant participants |
-| Workflow approved | Workflow owner and all participants |
-| Recall requested | Eligible recall approvers |
-| Recall approved/completed | Workflow owner and all participants |
-| Recall rejected | Workflow owner |
-| Workflow cancelled | Workflow owner and all participants |
+| Event                              | Suggested recipients                     |
+| ---------------------------------- | ---------------------------------------- |
+| Workflow started                   | Assigned participants                    |
+| Participant's level becomes active | Participants in that level               |
+| Participant approves               | Workflow owner                           |
+| Participant rejects                | Workflow owner and relevant participants |
+| Workflow approved                  | Workflow owner and all participants      |
+| Recall requested                   | Eligible recall approvers                |
+| Recall approved/completed          | Workflow owner and all participants      |
+| Recall rejected                    | Workflow owner                           |
+| Workflow cancelled                 | Workflow owner and all participants      |
 
 Emails should link back to the workflow in Paperless. Email should not be the only place where a notification or decision is recorded.
 

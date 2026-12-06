@@ -477,9 +477,10 @@ export default function Documents(props: PageProps) {
             <Drawer
                 opened={workflowDocument !== null}
                 onClose={() => setWorkflowDocument(null)}
+                closeOnEscape
                 position="right"
                 size="xl"
-                title="Configure electronic signature workflow"
+                title={<Title order={4}>Configure electronic signature workflow</Title>}
                 closeOnClickOutside={false}
             >
                 {workflowDocument && (
@@ -493,10 +494,11 @@ export default function Documents(props: PageProps) {
 
             <Drawer
                 opened={uploadOpened}
+                closeOnEscape
                 onClose={() => setUploadOpened(false)}
                 position="right"
                 size="lg"
-                title="Upload document"
+                title={<Title order={4}>Upload document</Title>}
             >
                 <Stack gap="lg">
                     <Text size="sm" c="dimmed">

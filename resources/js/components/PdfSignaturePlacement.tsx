@@ -3,11 +3,10 @@ import {
     Alert,
     Badge,
     Box,
-    Center,
     Group,
-    Loader,
     Paper,
     SegmentedControl,
+    Skeleton,
     Stack,
     Text,
     Tooltip,
@@ -24,6 +23,7 @@ import {
     IconSquarePlus,
     IconTrash,
 } from "@tabler/icons-react";
+import { useQuery } from "@tanstack/react-query";
 import type Konva from "konva";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import * as pdfjs from "pdfjs-dist";
@@ -87,21 +87,81 @@ export default function PdfSignaturePlacement({
     const [pageNumber, setPageNumber] = useState(1);
     const [pageDimensions, setPageDimensions] = useState<PageDimensions | null>(null);
     const [pageCanvas, setPageCanvas] = useState<HTMLCanvasElement | null>(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    const [rendering, setRendering] = useState(false);
+    const [renderError, setRenderError] = useState<string | null>(null);
     const [zoom, setZoom] = useState(1);
     const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
     const [cursorMode, setCursorMode] = useState<"select" | "add" | "add-all">("select");
     const [pointerPosition, setPointerPosition] = useState<{ x: number; y: number } | null>(null);
     const [containerWidth, setContainerWidth] = useState(640);
+
     const containerRef = useRef<HTMLDivElement>(null);
     const transformerRef = useRef<Konva.Transformer>(null);
+
+    const downloadLinkQuery = useQuery({
+        queryKey: ["document-download-link", documentId],
+        queryFn: async ({ signal }) => {
+            const { data, error } = await api.GET("/documents/{document}/download-link", {
+                params: {
+                    path: {
+                        document: String(documentId),
+                    },
+                },
+                signal,
+            });
+
+            if (error || typeof data?.url !== "string" || data.url.length === 0) {
+                throw new Error("Unable to retrieve the document download link.");
+            }
+
+            return data.url;
+        },
+        staleTime: 4 * 60 * 1000,
+        retry: 1,
+    });
+
+    const pdfQuery = useQuery({
+        queryKey: ["document-pdf", documentId],
+        queryFn: async ({ signal }) => {
+            const url = downloadLinkQuery.data;
+
+            if (!url) {
+                throw new Error("The document download link is unavailable.");
+            }
+
+            const response = await fetch(url, { signal });
+
+            if (!response.ok) {
+                throw new Error("Unable to download the PDF.");
+            }
+
+            return response.arrayBuffer();
+        },
+        enabled: downloadLinkQuery.isSuccess,
+        staleTime: Infinity,
+        retry: 1,
+    });
+
+    const preparationError = downloadLinkQuery.error ?? pdfQuery.error;
+
+    const error =
+        renderError ??
+        (preparationError instanceof Error
+            ? preparationError.message
+            : preparationError
+              ? "The document could not be prepared."
+              : null);
+
+    const documentReady = pdf !== null;
+    const preparingDocument = !documentReady && !error;
 
     const currentFields = useMemo(
         () => fields.filter((field) => field.page === pageNumber),
         [fields, pageNumber],
     );
+
     const selectedField = fields.find((field) => field.id === selectedFieldId);
+
     const selectedSignatoryDetails = signatories.find(
         (signatory) => signatory.id === selectedSignatory,
     );
@@ -116,73 +176,47 @@ export default function PdfSignaturePlacement({
         });
 
         observer.observe(element);
+
         return () => observer.disconnect();
     }, []);
 
     useEffect(() => {
+        const pdfData = pdfQuery.data;
+
+        setPdf(null);
+        setPageCanvas(null);
+        setPageDimensions(null);
+        setPageNumber(1);
+        setRenderError(null);
+
+        if (!pdfData) return;
+
         let cancelled = false;
-        let loadedPdf: PDFDocumentProxy | null = null;
 
-        async function loadDocument() {
-            setLoading(true);
-            setError(null);
-            setPdf(null);
-            setPageCanvas(null);
-            setPageNumber(1);
-            setPageDimensions(null);
+        const loadingTask = pdfjs.getDocument({
+            data: new Uint8Array(pdfData.slice(0)),
+        });
 
-            try {
-                const { data, error: linkError } = await api.GET(
-                    "/documents/{document}/download-link",
-                    {
-                        params: {
-                            path: {
-                                document: String(documentId),
-                            },
-                        },
-                    },
-                );
-
-                const presignedUrl = data?.url;
-
-                if (linkError || typeof presignedUrl !== "string" || presignedUrl.length === 0) {
-                    throw new Error(
-                        "The download-link endpoint did not return a valid presigned URL.",
-                    );
-                }
-
-                // The download-link endpoint returns a temporary object-storage URL.
-                // Pass it explicitly as PDF.js's URL source.
-                const loadingTask = pdfjs.getDocument({ url: presignedUrl });
-                loadedPdf = await loadingTask.promise;
-
-                if (cancelled) {
-                    await loadedPdf.destroy();
-                    return;
-                }
+        loadingTask.promise
+            .then((loadedPdf) => {
+                if (cancelled) return;
 
                 setPdf(loadedPdf);
-            } catch (loadError) {
-                if (!cancelled) {
-                    setError(
-                        loadError instanceof Error
-                            ? loadError.message
-                            : "The document could not be loaded.",
-                    );
-                    setLoading(false);
-                }
-            }
-        }
+                setRenderError(null);
+            })
+            .catch((loadError: unknown) => {
+                if (cancelled) return;
 
-        void loadDocument();
+                setRenderError(
+                    loadError instanceof Error ? loadError.message : "The PDF could not be opened.",
+                );
+            });
 
         return () => {
             cancelled = true;
-            if (loadedPdf) {
-                void loadedPdf.destroy();
-            }
+            void loadingTask.destroy();
         };
-    }, [documentId]);
+    }, [pdfQuery.data]);
 
     useEffect(() => {
         let cancelled = false;
@@ -191,8 +225,9 @@ export default function PdfSignaturePlacement({
         async function renderPage() {
             if (!pdf) return;
 
-            setLoading(true);
-            setError(null);
+            setRendering(true);
+            setRenderError(null);
+            setPageCanvas(null);
 
             try {
                 const page = await pdf.getPage(pageNumber);
@@ -204,12 +239,15 @@ export default function PdfSignaturePlacement({
                 const displayScale = fitScale * zoom;
                 const outputScale = Math.max(1.5, window.devicePixelRatio || 1);
                 const viewport = page.getViewport({ scale: displayScale * outputScale });
+
                 const canvas = window.document.createElement("canvas");
                 canvas.width = Math.ceil(viewport.width);
                 canvas.height = Math.ceil(viewport.height);
 
                 const context = canvas.getContext("2d");
-                if (!context) throw new Error("Unable to create the PDF preview canvas.");
+                if (!context) {
+                    throw new Error("Unable to create the PDF preview canvas.");
+                }
 
                 renderTask = page.render({
                     canvas,
@@ -225,22 +263,22 @@ export default function PdfSignaturePlacement({
                     height: baseViewport.height,
                 });
                 setPageCanvas(canvas);
-            } catch (renderError) {
+            } catch (pageError) {
                 if (
                     !cancelled &&
                     !(
-                        renderError instanceof Error &&
-                        renderError.name === "RenderingCancelledException"
+                        pageError instanceof Error &&
+                        pageError.name === "RenderingCancelledException"
                     )
                 ) {
-                    setError(
-                        renderError instanceof Error
-                            ? renderError.message
+                    setRenderError(
+                        pageError instanceof Error
+                            ? pageError.message
                             : "Unable to render this PDF page.",
                     );
                 }
             } finally {
-                if (!cancelled) setLoading(false);
+                if (!cancelled) setRendering(false);
             }
         }
 
@@ -255,6 +293,7 @@ export default function PdfSignaturePlacement({
     useEffect(() => {
         const transformer = transformerRef.current;
         const stage = transformer?.getStage();
+
         if (!transformer || !stage) return;
 
         if (!selectedFieldId) {
@@ -265,13 +304,17 @@ export default function PdfSignaturePlacement({
         }
 
         transformer.getLayer()?.batchDraw();
-    }, [selectedFieldId, pageCanvas, currentFields]);
+    }, [selectedFieldId]);
 
     const pageWidth = pageDimensions ? Math.min(containerWidth - 32, 760) * zoom : 0;
+
     const pageHeight =
         pageDimensions && pageWidth
             ? pageWidth * (pageDimensions.height / pageDimensions.width)
             : 0;
+
+    const skeletonPageWidth = Math.min(containerWidth - 32, 760);
+    const skeletonPageHeight = skeletonPageWidth * Math.SQRT2;
 
     const addFieldAt = useCallback(
         (position: { x: number; y: number }) => {
@@ -279,14 +322,17 @@ export default function PdfSignaturePlacement({
 
             const width = 0.28;
             const height = 0.09;
+
             const x = Math.max(
                 0,
                 Math.min(1 - width, (position.x - (width * pageWidth) / 2) / pageWidth),
             );
+
             const y = Math.max(
                 0,
                 Math.min(1 - height, (position.y - (height * pageHeight) / 2) / pageHeight),
             );
+
             const pages =
                 cursorMode === "add-all"
                     ? Array.from({ length: pdf?.numPages ?? 0 }, (_, index) => index + 1)
@@ -304,6 +350,7 @@ export default function PdfSignaturePlacement({
             }));
 
             onFieldsChange([...fields, ...newFields]);
+
             setSelectedFieldId(newFields.find((field) => field.page === pageNumber)?.id ?? null);
         },
         [
@@ -322,8 +369,10 @@ export default function PdfSignaturePlacement({
     const handleStagePointerMove = useCallback(
         (event: Konva.KonvaEventObject<MouseEvent>) => {
             if (cursorMode === "select") return;
+
             const stage = event.target.getStage();
             const position = stage?.getPointerPosition();
+
             setPointerPosition(position ?? null);
         },
         [cursorMode],
@@ -335,6 +384,7 @@ export default function PdfSignaturePlacement({
 
     const deleteSelectedField = useCallback(() => {
         if (!selectedFieldId) return;
+
         onFieldsChange(fields.filter((field) => field.id !== selectedFieldId));
         setSelectedFieldId(null);
     }, [fields, onFieldsChange, selectedFieldId]);
@@ -342,19 +392,25 @@ export default function PdfSignaturePlacement({
     useEffect(() => {
         function handleKeyDown(event: KeyboardEvent) {
             if (cursorMode !== "select" || !selectedFieldId) return;
+
             if (event.key !== "Delete" && event.key !== "Backspace") return;
+
             const target = event.target;
+
             if (
                 target instanceof HTMLElement &&
                 (target.isContentEditable ||
                     ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
-            )
+            ) {
                 return;
+            }
+
             event.preventDefault();
             deleteSelectedField();
         }
 
         window.addEventListener("keydown", handleKeyDown);
+
         return () => window.removeEventListener("keydown", handleKeyDown);
     }, [cursorMode, deleteSelectedField, selectedFieldId]);
 
@@ -382,68 +438,89 @@ export default function PdfSignaturePlacement({
                             {filename}
                         </Text>
                     </Group>
-                    {pdf && (
+
+                    {documentReady ? (
                         <Badge variant="light">
                             {pdf.numPages} {pdf.numPages === 1 ? "page" : "pages"}
                         </Badge>
+                    ) : (
+                        <Skeleton width={64} height={22} radius="xl" visible={preparingDocument} />
                     )}
                 </Group>
             </Paper>
 
             <Paper withBorder radius="sm" p="sm">
-                <Group justify="space-between" align="center">
-                    <Group gap="xs">
-                        <Tooltip label="Zoom out">
-                            <ActionIcon
-                                variant="default"
-                                aria-label="Zoom out"
-                                disabled={zoom <= 0.6}
-                                onClick={() => setZoom((value) => Math.max(0.6, value - 0.1))}
-                            >
-                                <IconMinus size={15} />
-                            </ActionIcon>
-                        </Tooltip>
-                        <Text size="xs" c="dimmed" w={42} ta="center">
-                            {Math.round(zoom * 100)}%
-                        </Text>
-                        <Tooltip label="Zoom in">
-                            <ActionIcon
-                                variant="default"
-                                aria-label="Zoom in"
-                                disabled={zoom >= 1.8}
-                                onClick={() => setZoom((value) => Math.min(1.8, value + 0.1))}
-                            >
-                                <IconPlus size={15} />
-                            </ActionIcon>
-                        </Tooltip>
-                    </Group>
+                {documentReady ? (
+                    <Group justify="space-between" align="center">
+                        <Group gap="xs">
+                            <Tooltip label="Zoom out">
+                                <ActionIcon
+                                    variant="default"
+                                    aria-label="Zoom out"
+                                    disabled={zoom <= 0.6}
+                                    onClick={() => setZoom((value) => Math.max(0.6, value - 0.1))}
+                                >
+                                    <IconMinus size={15} />
+                                </ActionIcon>
+                            </Tooltip>
 
-                    <Group gap={6}>
-                        <ActionIcon
-                            variant="default"
-                            aria-label="Previous page"
-                            disabled={!pdf || pageNumber <= 1}
-                            onClick={() => setPageNumber((value) => Math.max(1, value - 1))}
-                        >
-                            <IconChevronLeft size={16} />
-                        </ActionIcon>
-                        <Text size="xs" c="dimmed">
-                            Page {pdf ? pageNumber : "—"} of {pdf?.numPages ?? "—"}
-                        </Text>
-                        <ActionIcon
-                            variant="default"
-                            aria-label="Next page"
-                            disabled={!pdf || pageNumber >= pdf.numPages}
-                            onClick={() =>
-                                setPageNumber((value) =>
-                                    Math.min(pdf?.numPages ?? value, value + 1),
-                                )
-                            }
-                        >
-                            <IconChevronRight size={16} />
-                        </ActionIcon>
+                            <Text size="xs" c="dimmed" w={42} ta="center">
+                                {Math.round(zoom * 100)}%
+                            </Text>
+
+                            <Tooltip label="Zoom in">
+                                <ActionIcon
+                                    variant="default"
+                                    aria-label="Zoom in"
+                                    disabled={zoom >= 1.8}
+                                    onClick={() => setZoom((value) => Math.min(1.8, value + 0.1))}
+                                >
+                                    <IconPlus size={15} />
+                                </ActionIcon>
+                            </Tooltip>
+                        </Group>
+
+                        <Group gap={6}>
+                            <ActionIcon
+                                variant="default"
+                                aria-label="Previous page"
+                                disabled={pageNumber <= 1}
+                                onClick={() => setPageNumber((value) => Math.max(1, value - 1))}
+                            >
+                                <IconChevronLeft size={16} />
+                            </ActionIcon>
+
+                            <Text size="xs" c="dimmed">
+                                Page {pageNumber} of {pdf.numPages}
+                            </Text>
+
+                            <ActionIcon
+                                variant="default"
+                                aria-label="Next page"
+                                disabled={pageNumber >= pdf.numPages}
+                                onClick={() =>
+                                    setPageNumber((value) => Math.min(pdf.numPages, value + 1))
+                                }
+                            >
+                                <IconChevronRight size={16} />
+                            </ActionIcon>
+                        </Group>
                     </Group>
-                </Group>
+                ) : (
+                    <Group justify="space-between" align="center">
+                        <Group gap="xs">
+                            <Skeleton circle height={30} />
+                            <Skeleton width={42} height={12} />
+                            <Skeleton circle height={30} />
+                        </Group>
+
+                        <Group gap={6}>
+                            <Skeleton circle height={30} />
+                            <Skeleton width={88} height={12} />
+                            <Skeleton circle height={30} />
+                        </Group>
+                    </Group>
+                )}
             </Paper>
 
             {error && (
@@ -468,18 +545,33 @@ export default function PdfSignaturePlacement({
                     padding: 16,
                 }}
             >
-                {loading && (
-                    <Center mih={360}>
-                        <Stack align="center" gap="xs">
-                            <Loader size="sm" />
-                            <Text size="xs" c="dimmed">
-                                Loading PDF page…
-                            </Text>
-                        </Stack>
-                    </Center>
+                {preparingDocument && (
+                    <Box
+                        style={{
+                            width: skeletonPageWidth,
+                            maxWidth: "100%",
+                            height: skeletonPageHeight,
+                            margin: "0 auto",
+                        }}
+                    >
+                        <Skeleton height="100%" radius={2} animate />
+                    </Box>
                 )}
 
-                {!loading && pageCanvas && pageDimensions && (
+                {documentReady && rendering && !error && (
+                    <Box
+                        style={{
+                            width: pageWidth || skeletonPageWidth,
+                            maxWidth: "100%",
+                            height: pageHeight || skeletonPageHeight,
+                            margin: "0 auto",
+                        }}
+                    >
+                        <Skeleton height="100%" radius={2} animate />
+                    </Box>
+                )}
+
+                {!rendering && pageCanvas && pageDimensions && !error && (
                     <Box
                         style={{
                             position: "relative",
@@ -503,18 +595,24 @@ export default function PdfSignaturePlacement({
                                 if (
                                     cursorMode === "select" ||
                                     event.target !== event.target.getStage()
-                                )
+                                ) {
                                     return;
+                                }
+
                                 const position = event.target.getStage()?.getPointerPosition();
+
                                 if (position) addFieldAt(position);
                             }}
                             onTouchStart={(event) => {
                                 if (
                                     cursorMode === "select" ||
                                     event.target !== event.target.getStage()
-                                )
+                                ) {
                                     return;
+                                }
+
                                 const position = event.target.getStage()?.getPointerPosition();
+
                                 if (position) addFieldAt(position);
                             }}
                         >
@@ -531,6 +629,7 @@ export default function PdfSignaturePlacement({
                                     const signatory = signatories.find(
                                         (item) => item.id === field.signatoryId,
                                     );
+
                                     const x = field.x * pageWidth;
                                     const y = field.y * pageHeight;
                                     const width = field.width * pageWidth;
@@ -549,16 +648,19 @@ export default function PdfSignaturePlacement({
                                             draggable={cursorMode === "select"}
                                             onClick={() => {
                                                 if (cursorMode !== "select") return;
+
                                                 setSelectedFieldId(field.id);
                                                 onSelectedSignatoryChange(field.signatoryId);
                                             }}
                                             onTap={() => {
                                                 if (cursorMode !== "select") return;
+
                                                 setSelectedFieldId(field.id);
                                                 onSelectedSignatoryChange(field.signatoryId);
                                             }}
                                             onDragStart={() => {
                                                 if (cursorMode !== "select") return;
+
                                                 setSelectedFieldId(field.id);
                                                 onSelectedSignatoryChange(field.signatoryId);
                                             }}
@@ -582,6 +684,7 @@ export default function PdfSignaturePlacement({
                                                 const node = event.target;
                                                 const scaleX = node.scaleX();
                                                 const scaleY = node.scaleY();
+
                                                 const nextWidth = Math.max(
                                                     0.06,
                                                     Math.min(
@@ -589,6 +692,7 @@ export default function PdfSignaturePlacement({
                                                         (node.width() * scaleX) / pageWidth,
                                                     ),
                                                 );
+
                                                 const nextHeight = Math.max(
                                                     0.04,
                                                     Math.min(
@@ -630,6 +734,7 @@ export default function PdfSignaturePlacement({
                                                 dash={[6, 3]}
                                                 cornerRadius={3}
                                             />
+
                                             <KonvaText
                                                 text={signatory?.name ?? "Signatory"}
                                                 width={width}
@@ -671,6 +776,7 @@ export default function PdfSignaturePlacement({
                                                 dash={[6, 4]}
                                                 cornerRadius={3}
                                             />
+
                                             <KonvaText
                                                 x={Math.max(
                                                     0,
@@ -729,103 +835,140 @@ export default function PdfSignaturePlacement({
                     </Box>
                 )}
 
-                {!loading && !error && !pageCanvas && (
-                    <Center mih={360}>
-                        <Text size="sm" c="dimmed">
+                {!rendering && !error && !pageCanvas && documentReady && (
+                    <Box
+                        style={{
+                            width: skeletonPageWidth,
+                            maxWidth: "100%",
+                            margin: "0 auto",
+                        }}
+                    >
+                        <Text size="sm" c="dimmed" ta="center">
                             No PDF page to display.
                         </Text>
-                    </Center>
+                    </Box>
                 )}
             </Box>
 
             <Paper withBorder radius="sm" p="sm">
-                <Stack gap="sm">
-                    <Group justify="space-between" align="center" wrap="wrap">
-                        <Box>
-                            <Text size="sm" fw={600}>
-                                Cursor mode
-                            </Text>
+                {documentReady ? (
+                    <Stack gap="sm">
+                        <Group justify="space-between" align="center" wrap="wrap">
+                            <Box>
+                                <Text size="sm" fw={600}>
+                                    Cursor mode
+                                </Text>
+
+                                <Text size="xs" c="dimmed">
+                                    {cursorMode === "select"
+                                        ? "Select boxes to move, resize or delete them."
+                                        : selectedSignatoryDetails
+                                          ? cursorMode === "add-all"
+                                              ? `Click once to add the same signature box for ${selectedSignatoryDetails.name} to every page.`
+                                              : `Click the PDF to add a signature box for ${selectedSignatoryDetails.name}.`
+                                          : "Choose a signatory in the sidebar before adding a box."}
+                                </Text>
+                            </Box>
+
+                            <Group gap="xs">
+                                <SegmentedControl
+                                    value={cursorMode}
+                                    onChange={(value) =>
+                                        setCursorMode(value as "select" | "add" | "add-all")
+                                    }
+                                    data={[
+                                        {
+                                            value: "select",
+                                            label: (
+                                                <Group gap={6} wrap="nowrap">
+                                                    <IconPointer size={15} />
+                                                    Select
+                                                </Group>
+                                            ),
+                                        },
+                                        {
+                                            value: "add",
+                                            label: (
+                                                <Group gap={6} wrap="nowrap">
+                                                    <IconSquarePlus size={15} />
+                                                    Add box
+                                                </Group>
+                                            ),
+                                        },
+                                        {
+                                            value: "add-all",
+                                            label: (
+                                                <Group gap={6} wrap="nowrap">
+                                                    <IconLayersOff size={15} />
+                                                    All pages
+                                                </Group>
+                                            ),
+                                        },
+                                    ]}
+                                />
+
+                                <Tooltip label="Delete selected box">
+                                    <ActionIcon
+                                        color="red"
+                                        variant="light"
+                                        size="lg"
+                                        aria-label="Delete selected signature box"
+                                        disabled={cursorMode !== "select" || !selectedField}
+                                        onClick={deleteSelectedField}
+                                    >
+                                        <IconTrash size={17} />
+                                    </ActionIcon>
+                                </Tooltip>
+                            </Group>
+                        </Group>
+
+                        <Group justify="space-between">
                             <Text size="xs" c="dimmed">
                                 {cursorMode === "select"
-                                    ? "Select boxes to move, resize or delete them."
-                                    : selectedSignatoryDetails
-                                      ? cursorMode === "add-all"
-                                          ? `Click once to add the same signature box for ${selectedSignatoryDetails.name} to every page.`
-                                          : `Click the PDF to add a signature box for ${selectedSignatoryDetails.name}.`
-                                      : "Choose a signatory in the sidebar before adding a box."}
+                                    ? "Select mode: click a box, drag to move, use handles to resize, or press Delete."
+                                    : cursorMode === "add-all"
+                                      ? "All pages mode: one click adds a box at the same relative position on every page."
+                                      : "Add box mode: the preview follows your cursor; click an empty area of the PDF to place it."}
                             </Text>
-                        </Box>
-                        <Group gap="xs">
-                            <SegmentedControl
-                                value={cursorMode}
-                                onChange={(value) =>
-                                    setCursorMode(value as "select" | "add" | "add-all")
-                                }
-                                data={[
-                                    {
-                                        value: "select",
-                                        label: (
-                                            <Group gap={6} wrap="nowrap">
-                                                <IconPointer size={15} />
-                                                Select
-                                            </Group>
-                                        ),
-                                    },
-                                    {
-                                        value: "add",
-                                        label: (
-                                            <Group gap={6} wrap="nowrap">
-                                                <IconSquarePlus size={15} />
-                                                Add box
-                                            </Group>
-                                        ),
-                                    },
-                                    {
-                                        value: "add-all",
-                                        label: (
-                                            <Group gap={6} wrap="nowrap">
-                                                <IconLayersOff size={15} />
-                                                All pages
-                                            </Group>
-                                        ),
-                                    },
-                                ]}
-                            />
-                            <Tooltip label="Delete selected box">
-                                <ActionIcon
-                                    color="red"
-                                    variant="light"
-                                    size="lg"
-                                    aria-label="Delete selected signature box"
-                                    disabled={cursorMode !== "select" || !selectedField}
-                                    onClick={deleteSelectedField}
-                                >
-                                    <IconTrash size={17} />
-                                </ActionIcon>
-                            </Tooltip>
+
+                            <Text size="xs" c="dimmed">
+                                {fields.length} field{fields.length === 1 ? "" : "s"} ·{" "}
+                                {currentFields.length} on this page
+                            </Text>
                         </Group>
-                    </Group>
-                    <Group justify="space-between">
-                        <Text size="xs" c="dimmed">
-                            {cursorMode === "select"
-                                ? "Select mode: click a box, drag to move, use handles to resize, or press Delete."
-                                : cursorMode === "add-all"
-                                  ? "All pages mode: one click adds a box at the same relative position on every page."
-                                  : "Add box mode: the preview follows your cursor; click an empty area of the PDF to place it."}
-                        </Text>
-                        <Text size="xs" c="dimmed">
-                            {fields.length} field{fields.length === 1 ? "" : "s"} ·{" "}
-                            {currentFields.length} on this page
-                        </Text>
-                    </Group>
-                    {selectedField && cursorMode === "select" && (
-                        <Text size="xs" c="dimmed">
-                            Selected:{" "}
-                            {signatories.find((item) => item.id === selectedField.signatoryId)
-                                ?.name ?? "Signatory"}
-                        </Text>
-                    )}
-                </Stack>
+
+                        {selectedField && cursorMode === "select" && (
+                            <Text size="xs" c="dimmed">
+                                Selected:{" "}
+                                {signatories.find((item) => item.id === selectedField.signatoryId)
+                                    ?.name ?? "Signatory"}
+                            </Text>
+                        )}
+                    </Stack>
+                ) : preparingDocument ? (
+                    <Stack gap="sm">
+                        <Group justify="space-between" align="center">
+                            <Box style={{ flex: 1 }}>
+                                <Skeleton height={14} width={110} mb={8} />
+                                <Skeleton height={12} width="75%" />
+                            </Box>
+
+                            <Group gap="xs">
+                                <Skeleton height={34} width={220} radius="sm" />
+                                <Skeleton height={34} width={34} radius="sm" />
+                            </Group>
+                        </Group>
+
+                        <Group justify="space-between">
+                            <Skeleton height={12} width="65%" />
+                            <Skeleton height={12} width={90} />
+                        </Group>
+                    </Stack>
+                ) : (
+                    <Text size="xs" c="dimmed">
+                        Placement controls are unavailable because the PDF could not be prepared.
+                    </Text>
+                )}
             </Paper>
         </Stack>
     );

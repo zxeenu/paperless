@@ -6,6 +6,7 @@ import { MantineProvider } from "@mantine/core";
 import { ModalsProvider } from "@mantine/modals";
 import { Notifications } from "@mantine/notifications";
 import { NavigationProgress } from "@mantine/nprogress";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";
 
 import "@mantine/core/styles.css";
@@ -26,6 +27,7 @@ configureEcho({
 });
 
 const PagesForNoLayout = ["Login", "Error"];
+const queryClient = new QueryClient();
 
 void createInertiaApp({
     serverHead: true,
@@ -41,13 +43,15 @@ void createInertiaApp({
         const root = createRoot(el);
 
         root.render(
-            <MantineProvider>
-                <ModalsProvider>
-                    <Notifications />
-                    <NavigationProgress />
-                    <App {...props} />
-                </ModalsProvider>
-            </MantineProvider>,
+            <QueryClientProvider client={queryClient}>
+                <MantineProvider>
+                    <ModalsProvider>
+                        <Notifications />
+                        <NavigationProgress />
+                        <App {...props} />
+                    </ModalsProvider>
+                </MantineProvider>
+            </QueryClientProvider>,
         );
     },
 });

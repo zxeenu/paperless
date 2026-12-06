@@ -6,7 +6,7 @@ use laravel::{storage, testing::prelude::*, time::ToSpan};
 
 #[laravel::test]
 async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Application) -> laravel::Result<()> {
-    let _fake_disk = storage::fake("s3").unwrap();
+    let fake_disk = storage::fake("s3").unwrap();
 
     let config = app.config();
     let domains = config.section::<Domains>();
@@ -18,6 +18,7 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
 
     const ORIGINAL_FILENAME: &str = "lifecycle-test.pdf";
     const CONTENT_TYPE: &str = "application/pdf";
+    const PDF_CONTENT: &[u8] = b"%PDF-1.4\nPaperless lifecycle test\n%%EOF";
 
     // Set up two tenants and a user belonging to both.
     let user = User::factory().create().await?;
@@ -69,6 +70,9 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
         .assert_json_path_where("method", |method: String| method == "PUT")
         .assert_json_path_where("expires_in", |expires_in: u64| expires_in == 300);
 
+    // Simulate the client uploading the PDF to S3.
+    fake_disk.put(&document.storage_key, PDF_CONTENT).await?;
+
     // Construct an S3 event using a URL-encoded object key.
     let encoded_key = urlencoding::encode(&document.storage_key).into_owned();
 
@@ -110,6 +114,9 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
     let completed_at = completed_document
         .upload_ended
         .expect("Webhook should mark the document as complete");
+
+    assert_eq!(completed_document.size_bytes, Some(PDF_CONTENT.len() as i64));
+    assert!(completed_document.sha256.is_some());
 
     // Replay the same webhook.
     let replay_response = app

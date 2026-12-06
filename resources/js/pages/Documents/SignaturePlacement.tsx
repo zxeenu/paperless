@@ -4,7 +4,9 @@ import {
     Badge,
     Box,
     Button,
+    Center,
     Group,
+    Loader,
     Paper,
     Stack,
     Text,
@@ -12,14 +14,16 @@ import {
     Title,
 } from "@mantine/core";
 import { IconArrowLeft, IconCheck, IconFileText, IconUsers } from "@tabler/icons-react";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type {
     WorkflowDocument,
     WorkflowLevel,
     WorkflowSignatory,
 } from "@/components/ElectronicSignatureWorkflowBuilder";
-import PdfSignaturePlacement, { type SignatureField } from "@/components/PdfSignaturePlacement";
+import type { SignatureField } from "@/components/PdfSignaturePlacement";
 import SignatureWorkflowSidebar from "@/components/SignatureWorkflowSidebar";
+
+const PdfSignaturePlacement = lazy(() => import("@/components/PdfSignaturePlacement"));
 
 interface SignaturePlacementPageProps {
     document: WorkflowDocument;
@@ -234,15 +238,23 @@ export default function SignaturePlacementPage({ document }: SignaturePlacementP
                 />
 
                 <Box style={{ flex: "1 1 560px", minWidth: 0 }}>
-                    <PdfSignaturePlacement
-                        documentId={document.id}
-                        filename={document.original_filename}
-                        signatories={signatories.map(({ id, name }) => ({ id, name }))}
-                        fields={fields}
-                        onFieldsChange={setFields}
-                        selectedSignatory={selectedSignatory}
-                        onSelectedSignatoryChange={setSelectedSignatory}
-                    />
+                    <Suspense
+                        fallback={
+                            <Center mih={360}>
+                                <Loader size="sm" />
+                            </Center>
+                        }
+                    >
+                        <PdfSignaturePlacement
+                            documentId={document.id}
+                            filename={document.original_filename}
+                            signatories={signatories.map(({ id, name }) => ({ id, name }))}
+                            fields={fields}
+                            onFieldsChange={setFields}
+                            selectedSignatory={selectedSignatory}
+                            onSelectedSignatoryChange={setSelectedSignatory}
+                        />
+                    </Suspense>
                 </Box>
             </Box>
 

@@ -140,7 +140,6 @@ async fn documents_page_only_displays_documents_owned_by_current_tenant(app: App
         .await?;
 
     let document_a = Document::factory().for_tenant(tenant_a.id).create().await?;
-
     let document_b = Document::factory().for_tenant(tenant_b.id).create().await?;
 
     assert_ne!(document_a.id, document_b.id);
@@ -151,7 +150,7 @@ async fn documents_page_only_displays_documents_owned_by_current_tenant(app: App
         .await
         .assert_ok()
         .assert_inertia()
-        .component("Documents")
+        .component("Documents/Index")
         .equals("documents.0.id", document_b.id.to_string())
         .equals("total", 1_u64);
 
