@@ -28,8 +28,20 @@
 - [ ] Partial unique index: one ongoing workflow per document (section 3).
 - [ ] `CHECK` constraints: `max_level > 0`, `current_level` range, `level > 0`, `page > 0`, coordinate ranges (sections 3, 4, 6).
 - [ ] Unique `(document_workflow_id, level)`. The migration creates a plain index.
-- [ ] Unique `(document_workflow_level_id, user_id)` on participants. Not created yet.
+- [ ] Partial unique `(document_workflow_level_id, user_id)` for active participants: preserve rows and use soft deletion instead of physical deletion.
 - [ ] Typed enums for workflow, level, participant, recall, and field statuses/types (currently `String`).
+- [ ] Model participant removal/addition fields and behavior: preserve decisions and audit history while allowing mid-flow removal and re-addition.
+- [ ] Define and enforce rules for participant removal: at least one active participant must remain, pending decisions may be removed, and completed decisions remain in history.
+
+### Workflow state machine
+
+- [ ] Represent workflow transitions as typed states and actions, with explicit `from -> action -> to` transition definitions.
+- [ ] Separate UI availability from transition eligibility: static transition rules determine valid actions, while database-backed guards determine whether an action is eligible now.
+- [ ] Add named eligibility guards for database-dependent decisions, including permissions, active level, active participant membership, and workflow/document state.
+- [ ] Re-check eligibility inside the write transaction, not only when rendering the UI.
+- [ ] Lock the workflow, active level, and relevant participants inside the same transaction for approve, reject, recall, participant removal, and participant re-addition actions.
+- [ ] Store transition metadata and actor information in the append-only audit log for every workflow action.
+- [ ] Add concurrency tests for simultaneous decisions, duplicate workflow starts, participant removal/re-addition races, recall races, and workflow completion races.
 
 ### Workflow features
 
@@ -38,6 +50,8 @@
 - [ ] `signature_placement_page` loads the real workflow and document (currently returns placeholder data).
 - [ ] Start a workflow: `draft` → `pending`, activate level 1, notify participants.
 - [ ] Approve / reject decisions, level progression, skipping later levels on rejection (sections 4, 5).
+- [ ] Remove participants during an active flow through soft removal, preserving their existing decisions in audit history.
+- [ ] Re-add removed participants with a fresh `pending` status where permitted, rather than rewriting an historical participant decision.
 - [ ] Recall flows for each recall policy, including `recall_pending` and restoring the previous state (section 8).
 - [ ] Workflow comments.
 - [ ] Audit log entries for every workflow action.
@@ -230,10 +244,11 @@ Represents the sequential approval stages of a workflow.
 ### Behaviour
 
 - Levels execute sequentially.
-- All participants in a level must approve before the next level becomes active.
-- If any participant rejects, the workflow is immediately rejected.
+- All active participants in a level must approve before the next level becomes active.
+- If any active participant rejects, the workflow is immediately rejected.
 - Subsequent levels are marked as `skipped`.
 - Previous approvals remain recorded.
+- Participant removal must not cause a level to progress unless every remaining active participant has already approved.
 
 ---
 
@@ -251,21 +266,38 @@ A participant belongs to one workflow level. If the same user participates at mu
 | `status`                     | VARCHAR     | No       | `pending`, `approved`, `rejected`, `skipped` |
 | `decision_at`                | TIMESTAMPTZ | Yes      | When participant approved or rejected        |
 | `rejection_reason`           | TEXT        | Yes      | Optional reason for rejection                |
-| `created_at`                 | TIMESTAMPTZ | No       | Creation timestamp                           |
-| `updated_at`                 | TIMESTAMPTZ | No       | Last modification timestamp                  |
+| `created_at`                 | TIMESTAMPTZ | No       | Creation timestamp                       |
+| `updated_at`                 | TIMESTAMPTZ | No       | Last modification timestamp                 |
 
 ### Constraints and indexes
 
-- Unique `(document_workflow_level_id, user_id)`.
+- Partial unique `(document_workflow_level_id, user_id)` for active rows. Use `deleted_at IS NULL` in PostgreSQL rather than a plain global uniqueness constraint.
 - Index on `(user_id, status)`.
 - Index on `(document_workflow_level_id, status)`.
+- Index on `(document_workflow_level_id, deleted_at)` for active participant queries.
 
 ### Behaviour
 
-- Multiple participants can belong to the same level.
-- All participants at the active level must approve before progression.
-- Any rejection terminates the workflow.
+- Multiple active participants can belong to the same level.
+- All active participants at the active level must approve before progression.
+- Any active participant rejection terminates the workflow.
 - Participants at later levels are skipped if the workflow is rejected.
+- Participants may be soft removed while the workflow is running. Preserve the participant row and its decision history.
+- Re-adding a soft-deleted participant is permitted when workflow rules allow it. Create or reactivate a participant with a fresh `pending` status and audit the action.
+- A level must retain at least one active participant where the workflow is active. Reject the removal or reconfiguration transaction if it would leave the level empty.
+- If a participant has already approved or rejected, removal must not erase or rewrite their historical decision.
+- Removing a participant must not silently advance a level. Progression must be reevaluated from the remaining active participants.
+- Participant fields should follow the participant lifecycle: remove or preserve field placements explicitly, but never overwrite completed field values or signature artifacts.
+
+### Suggested partial unique index
+
+```sql
+CREATE UNIQUE INDEX document_workflow_participants_one_active_user
+ON document_workflow_participants (document_workflow_level_id, user_id)
+WHERE deleted_at IS NULL;
+```
+
+This index permits a participant to be removed and later re-added while preventing duplicate active memberships at the same level.
 
 ---
 
@@ -290,7 +322,7 @@ The table is generic to support signatures, initials, dates, text fields, and ot
 | `rotation`                         | SMALLINT     | No       | Rotation in degrees; default 0                |
 | `required`                         | BOOLEAN      | No       | Whether the field must be completed           |
 | `created_at`                       | TIMESTAMPTZ  | No       | Creation timestamp                            |
-| `updated_at`                       | TIMESTAMPTZ  | No       | Last modification timestamp                   |
+| `updated_at`                       | TIMESTAMPTZ  | No       | Last modification timestamp                  |
 
 ### Constraints and indexes
 
@@ -326,10 +358,10 @@ Comments belong to the workflow rather than an individual participant.
 | ---------------------- | ----------- | -------- | -------------------------------- |
 | `id`                   | UUID        | No       | Primary key                      |
 | `document_workflow_id` | UUID        | No       | FK to `document_workflows.id`    |
-| `user_id`              | UUID        | No       | FK to `users.id`; comment author |
+| `user_id`               | UUID        | No       | FK to `users.id`; comment author |
 | `body`                 | TEXT        | No       | Comment content                  |
 | `created_at`           | TIMESTAMPTZ | No       | Creation timestamp               |
-| `updated_at`           | TIMESTAMPTZ | No       | Last modification timestamp      |
+| `updated_at`           | TIMESTAMPTZ | No       | Last modification timestamp     |
 
 ### Constraints and indexes
 
@@ -393,21 +425,23 @@ draft
   v
 pending
   |
-  ├── All participants in all levels approve ──> approved
+  ├── All active participants in all levels approve ──> approved
   |
-  ├── Any participant rejects ─────────────────> rejected
+  ├── Any active participant rejects ────────────────> rejected
   |
-  ├── Owner recalls directly ───────────────────> recalled
+  ├── Owner recalls directly ───────────────────────> recalled
   |
-  ├── Recall requires approval ────────────────> recall_pending
+  ├── Recall requires approval ─────────────────────> recall_pending
   |                                                |
   |                              ┌─────────────────┴──────────────┐
   |                              v                                v
   |                          recalled                    Previous active state
   |                                                   (if recall rejected)
   |
-  └── Permitted cancellation ───────────────────> cancelled
+  └── Permitted cancellation ───────────────────────> cancelled
 ```
+
+Participant removal and re-addition are configuration operations that must occur through typed, audited transitions. They do not erase previous decisions or move the workflow to a terminal state by themselves.
 
 Previous participant decisions must remain in the audit history. A recall does not erase approvals that occurred before the recall.
 
@@ -501,6 +535,7 @@ Notifications should be sent through both email and in-app notifications.
 | Recall approved/completed          | Workflow owner and all participants      |
 | Recall rejected                    | Workflow owner                           |
 | Workflow cancelled                 | Workflow owner and all participants      |
+| Participant removed/re-added       | Removed or re-added participant, owner   |
 
 Emails should link back to the workflow in Paperless. Email should not be the only place where a notification or decision is recorded.
 
@@ -526,11 +561,19 @@ Emails should link back to the workflow in Paperless. Email should not be the on
 
 9. **Workflow configuration:** Once a workflow starts, its levels, participants, and field placements should be treated as immutable, or changed only through explicitly audited operations.
 
-10. **Deactivation and deletion:** Define what happens to ongoing workflows before a document is deactivated or platform-deleted.
+10. **Participant removal:** Use soft deletion for mid-flow participant removal. Keep historical participant and decision rows intact. Use a partial unique index so only active `(level, user)` combinations are unique. Re-addition should create or reactivate a participant without rewriting previous decisions.
 
-11. **Foreign-key behaviour:** Confirm `ON DELETE` behaviour for all foreign keys. Historical workflow and audit records should not disappear through accidental cascading deletes.
+11. **Participant eligibility:** Removal and re-addition are eligibility-sensitive database operations. Lock the workflow and level, re-check active membership and level status, require at least one active participant, and re-evaluate level progression atomically.
 
-12. **Database constraints:** Validate enum values, coordinate ranges, unique constraints, and tenant ownership. Application-level validation alone is insufficient for concurrency-sensitive rules.
+12. **State machine design:** Use explicit typed states/actions and named database-backed guards. Static transition tables determine which actions exist; guards determine whether they are allowed for the current actor and database state. Re-check guards during every write transaction.
+
+13. **Deactivation and deletion:** Define what happens to ongoing workflows before a document is deactivated or platform-deleted.
+
+14. **Foreign-key behaviour:** Confirm `ON DELETE` behaviour for all foreign keys. Historical workflow and audit records should not disappear through accidental cascading deletes.
+
+15. **Database constraints:** Validate enum values, coordinate ranges, unique constraints, and tenant ownership. Application-level validation alone is insufficient for concurrency-sensitive rules.
+
+16. **Concurrency:** Test simultaneous participant decisions, duplicate workflow starts, participant removal/re-addition races, recall races, and workflow completion races. Row-level locks and database unique constraints should be used together.
 
 ---
 
