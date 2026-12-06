@@ -1586,117 +1586,6 @@
     },
     "components": {
         "schemas": {
-            "EligibleSignatoriesResponse": {
-                "type": "object",
-                "properties": {
-                    "signatories": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/EligibleSignatory"
-                        }
-                    },
-                    "search": {
-                        "type": ["string", "null"]
-                    },
-                    "current_page": {
-                        "type": "integer",
-                        "format": "uint64",
-                        "minimum": 0
-                    },
-                    "last_page": {
-                        "type": "integer",
-                        "format": "uint64",
-                        "minimum": 0
-                    },
-                    "per_page": {
-                        "type": "integer",
-                        "format": "uint64",
-                        "minimum": 0
-                    },
-                    "total": {
-                        "type": "integer",
-                        "format": "uint64",
-                        "minimum": 0
-                    }
-                },
-                "required": ["signatories", "current_page", "last_page", "per_page", "total"]
-            },
-            "EligibleSignatory": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "name": {
-                        "type": "string"
-                    },
-                    "email": {
-                        "type": "string"
-                    }
-                },
-                "required": ["id", "name", "email"]
-            },
-            "UploadRequest": {
-                "type": "object",
-                "properties": {
-                    "original_filename": {
-                        "type": "string"
-                    },
-                    "content_type": {
-                        "type": "string"
-                    }
-                },
-                "required": ["original_filename", "content_type"]
-            },
-            "UploadResponse": {
-                "type": "object",
-                "properties": {
-                    "key": {
-                        "type": "string"
-                    },
-                    "url": {
-                        "type": "string"
-                    },
-                    "method": {
-                        "type": "string"
-                    },
-                    "headers": {
-                        "type": "object",
-                        "additionalProperties": {
-                            "type": "string"
-                        }
-                    },
-                    "expires_in": {
-                        "type": "integer",
-                        "format": "uint64",
-                        "minimum": 0
-                    }
-                },
-                "required": ["key", "url", "method", "headers", "expires_in"]
-            },
-            "SignaturePlacementPageProps": {
-                "type": "object",
-                "properties": {
-                    "document": {
-                        "$ref": "#/components/schemas/SignaturePlacementDocument"
-                    }
-                },
-                "required": ["document"]
-            },
-            "SignaturePlacementDocument": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "original_filename": {
-                        "type": "string"
-                    }
-                },
-                "required": ["id", "original_filename"]
-            },
             "DocumentsPageProps": {
                 "type": "object",
                 "properties": {
@@ -1855,6 +1744,126 @@
             "LoginPageProps": {
                 "type": "object"
             },
+            "UploadRequest": {
+                "type": "object",
+                "properties": {
+                    "original_filename": {
+                        "type": "string"
+                    },
+                    "content_type": {
+                        "type": "string"
+                    }
+                },
+                "required": ["original_filename", "content_type"]
+            },
+            "UploadResponse": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "url": {
+                        "type": "string"
+                    },
+                    "method": {
+                        "type": "string"
+                    },
+                    "headers": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
+                    "expires_in": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    }
+                },
+                "required": ["key", "url", "method", "headers", "expires_in"]
+            },
+            "SignaturePlacementPageProps": {
+                "type": "object",
+                "properties": {
+                    "document": {
+                        "$ref": "#/components/schemas/SignaturePlacementDocument"
+                    }
+                },
+                "required": ["document"]
+            },
+            "SignaturePlacementDocument": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "original_filename": {
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "original_filename"]
+            },
+            "DownloadLinkResponse": {
+                "type": "object",
+                "properties": {
+                    "url": {
+                        "type": "string"
+                    }
+                },
+                "required": ["url"]
+            },
+            "EligibleSignatoriesResponse": {
+                "type": "object",
+                "properties": {
+                    "signatories": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EligibleSignatory"
+                        }
+                    },
+                    "search": {
+                        "type": ["string", "null"]
+                    },
+                    "current_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "last_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "per_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "total": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    }
+                },
+                "required": ["signatories", "current_page", "last_page", "per_page", "total"]
+            },
+            "EligibleSignatory": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "name", "email"]
+            },
             "Login": {
                 "type": "object",
                 "properties": {
@@ -1871,15 +1880,6 @@
                     }
                 },
                 "required": ["email", "password"]
-            },
-            "DownloadLinkResponse": {
-                "type": "object",
-                "properties": {
-                    "url": {
-                        "type": "string"
-                    }
-                },
-                "required": ["url"]
             },
             "UploadEventRecord": {
                 "type": "object",

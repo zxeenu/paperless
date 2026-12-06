@@ -12,7 +12,14 @@ name = "app"
 [dependencies]
 aws-config = "1.13.4"
 aws-sdk-s3 = "1.163.0"
-laravel-rust = { version = "0.1", features = ["database-postgres", "redis", "sqs", "database-sqlite", "s3", "reverb"] }
+laravel-rust = { version = "0.1", features = [
+    "database-postgres",
+    "redis",
+    "sqs",
+    "database-sqlite",
+    "s3",
+    "reverb",
+] }
 mimalloc = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -25,6 +32,7 @@ inventory = "0.3"
 laravel-openapi = "0.1.2"
 schemars = { version = "1.2.3", features = ["uuid1"] }
 sha2 = "0.11.3"
+model-macros = { path = "crates/model-macros" }
 
 # Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
 [profile.dev]
@@ -34,5 +42,5 @@ debug = "line-tables-only"
 debug = false
 
 [workspace]
-members = ["crates/route-macros"]
+members = ["crates/route-macros", "crates/model-macros"]
 resolver = "3"

@@ -4,6 +4,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("documents", |table| {
             table.uuid("id").primary();
+            table.big_integer("version").default(1);
 
             table.string("storage_key").unique();
             table.string("original_filename");

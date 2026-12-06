@@ -13,4 +13,5 @@ pub mod testing;
 
 pub use app::{configure, create};
 pub use inventory;
+pub use model_macros::versioned;
 pub use route_macros::{delete, get, head, options, patch, post, put};

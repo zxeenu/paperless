@@ -3,7 +3,9 @@ use laravel::model::{Draft, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
 use crate::tenancy::current_tenant_id;
+use model_macros::versioned;
 
+#[versioned]
 #[model(hooks)]
 pub struct Document {
     pub id: uuid::Uuid,
@@ -26,10 +28,14 @@ pub struct Document {
     pub deleted_at: Option<Timestamp>,
     pub deleted_by_user_id: Option<uuid::Uuid>,
 
+    #[default]
+    pub version: i64,
+
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
 
+#[versioned]
 impl Hooks for Document {
     async fn creating(document: &mut Draft<Self>) -> laravel::Result<()> {
         if let Some(tenant_id) = current_tenant_id() {
@@ -37,6 +43,24 @@ impl Hooks for Document {
         }
 
         Ok(())
+    }
+}
+
+impl Document {
+    /// Renames a document if its version matches the expected version.
+    ///
+    /// Returns `true` when the update succeeds, or `false` when the
+    /// document has been modified since it was loaded.
+    pub async fn rename(id: uuid::Uuid, expected_version: i64, original_filename: String) -> laravel::Result<bool> {
+        let updated = Self::query()
+            .filter(Self::id.eq(id))
+            .filter(Self::version.eq(expected_version))
+            .update()
+            .original_filename(original_filename)
+            .version(expected_version + 1)
+            .await?;
+
+        Ok(updated > 0)
     }
 }
 

@@ -295,46 +295,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        EligibleSignatoriesResponse: {
-            signatories: components["schemas"]["EligibleSignatory"][];
-            search?: string | null;
-            /** Format: uint64 */
-            current_page: number;
-            /** Format: uint64 */
-            last_page: number;
-            /** Format: uint64 */
-            per_page: number;
-            /** Format: uint64 */
-            total: number;
-        };
-        EligibleSignatory: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            email: string;
-        };
-        UploadRequest: {
-            original_filename: string;
-            content_type: string;
-        };
-        UploadResponse: {
-            key: string;
-            url: string;
-            method: string;
-            headers: {
-                [key: string]: string;
-            };
-            /** Format: uint64 */
-            expires_in: number;
-        };
-        SignaturePlacementPageProps: {
-            document: components["schemas"]["SignaturePlacementDocument"];
-        };
-        SignaturePlacementDocument: {
-            /** Format: uuid */
-            id: string;
-            original_filename: string;
-        };
         DocumentsPageProps: {
             title: string;
             documents: components["schemas"]["DocumentListItem"][];
@@ -389,15 +349,55 @@ export interface components {
             title: string;
         };
         LoginPageProps: Record<string, never>;
+        UploadRequest: {
+            original_filename: string;
+            content_type: string;
+        };
+        UploadResponse: {
+            key: string;
+            url: string;
+            method: string;
+            headers: {
+                [key: string]: string;
+            };
+            /** Format: uint64 */
+            expires_in: number;
+        };
+        SignaturePlacementPageProps: {
+            document: components["schemas"]["SignaturePlacementDocument"];
+        };
+        SignaturePlacementDocument: {
+            /** Format: uuid */
+            id: string;
+            original_filename: string;
+        };
+        DownloadLinkResponse: {
+            url: string;
+        };
+        EligibleSignatoriesResponse: {
+            signatories: components["schemas"]["EligibleSignatory"][];
+            search?: string | null;
+            /** Format: uint64 */
+            current_page: number;
+            /** Format: uint64 */
+            last_page: number;
+            /** Format: uint64 */
+            per_page: number;
+            /** Format: uint64 */
+            total: number;
+        };
+        EligibleSignatory: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+        };
         Login: {
             /** Format: email */
             email: string;
             password: string;
             /** @default false */
             remember: boolean;
-        };
-        DownloadLinkResponse: {
-            url: string;
         };
         UploadEventRecord: {
             eventName: string;
