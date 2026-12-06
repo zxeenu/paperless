@@ -6,10 +6,11 @@ use laravel::console::{Console, command};
 use laravel::model::create;
 use laravel::str;
 
-#[command("bootstrap_dev")]
+#[command("dev_setup")]
 async fn bootstrap_dev(console: &mut Console) -> Result<()> {
     const ADMIN_EMAIL: &str = "admin@paperless.org";
     const TENANT_SLUG: &str = "paperless";
+    const USERS_TO_CREATE: usize = 10;
 
     let platform_domain = laravel::config().section::<Domains>().platform.clone();
 
@@ -105,6 +106,26 @@ async fn bootstrap_dev(console: &mut Console) -> Result<()> {
 
             console.info("Development admin added to PAPERLESS.");
         }
+    }
+
+    // Create ten fresh customer users for PAPERLESS.
+    console.info(format!("Creating {USERS_TO_CREATE} development users..."));
+
+    for index in 1..=USERS_TO_CREATE {
+        let user = User::factory().create().await?;
+
+        create!(TenantUser {
+            id: str::uuid(),
+            tenant_id: tenant.id,
+            user_id: user.id,
+            role: UserRole::Customer.as_str().to_string(),
+        })
+        .await?;
+
+        console.info(format!(
+            "Created development user {index}/{USERS_TO_CREATE}: {}",
+            user.email
+        ));
     }
 
     console.info(format!(

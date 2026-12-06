@@ -1,4 +1,6 @@
 use crate::models::Document;
+use crate::models::User;
+use laravel::auth::Auth;
 use laravel::str;
 use laravel::{
     http::Json,
@@ -32,20 +34,36 @@ pub struct UploadResponse {
     group = Web,
     body = UploadRequest,
 )]
-pub async fn handler(request: ValidRequest<UploadRequest>) -> laravel::Result<Json<UploadResponse>> {
+pub async fn handler(auth: Auth<User>, request: ValidRequest<UploadRequest>) -> laravel::Result<Json<UploadResponse>> {
+    let user = match auth.user().await? {
+        Some(user) => user,
+        None => {
+            tracing::warn!("User should exist for this route!");
+            laravel::abort!(500);
+        }
+    };
+
     let id = str::uuid();
     let key = format!("documents/{id}");
     tracing::debug!(key);
+
     let expires_in = 300;
 
     let upload = storage::temporary_upload_url(&key, 5.minutes()).await?;
 
     let document = create!(Document {
+        created_by_user_id: Some(user.id),
         storage_key: key.clone(),
         original_filename: request.original_filename.clone(),
         content_type: request.content_type.clone(),
+        size_bytes: None::<i64>,
+        sha256: None::<String>,
         upload_started: Timestamp::now(),
         upload_ended: None,
+        deactivated_at: None,
+        deactivated_by_user_id: None,
+        deleted_at: None,
+        deleted_by_user_id: None,
     })
     .await?;
 

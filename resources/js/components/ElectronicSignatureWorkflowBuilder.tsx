@@ -1,11 +1,13 @@
 import {
     ActionIcon,
+    Alert,
     Avatar,
     Badge,
     Box,
     Button,
     Divider,
     Group,
+    Loader,
     Paper,
     Select,
     SimpleGrid,
@@ -24,7 +26,8 @@ import {
     IconUsers,
     IconX,
 } from "@tabler/icons-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { api } from "@/lib/api";
 
 export interface WorkflowDocument {
     id: string | number;
@@ -55,19 +58,10 @@ interface ElectronicSignatureWorkflowBuilderProps {
     onContinue: (draft: SignatureWorkflowDraft) => void;
 }
 
-const users: WorkflowSignatory[] = [
-    { id: "user-1", name: "Alice Johnson", email: "alice@example.com" },
-    { id: "user-2", name: "Bob Williams", email: "bob@example.com" },
-    { id: "user-3", name: "Charlie Brown", email: "charlie@example.com" },
-    { id: "user-4", name: "David Miller", email: "david@example.com" },
-    { id: "user-5", name: "Eve Davis", email: "eve@example.com" },
-    { id: "user-6", name: "Frank Wilson", email: "frank@example.com" },
-];
-
 const initialLevels: WorkflowLevel[] = [
-    { id: "level-1", name: "Initial Review", signatories: ["user-1", "user-2"] },
-    { id: "level-2", name: "Department Approval", signatories: ["user-3", "user-4"] },
-    { id: "level-3", name: "Final Approval", signatories: ["user-5"] },
+    { id: "level-1", name: "Initial Review", signatories: [] },
+    { id: "level-2", name: "Department Approval", signatories: [] },
+    { id: "level-3", name: "Final Approval", signatories: [] },
 ];
 
 function getInitials(name: string) {
@@ -87,12 +81,85 @@ export default function ElectronicSignatureWorkflowBuilder({
     );
     const [levels, setLevels] = useState<WorkflowLevel[]>(initialLevels);
 
+    // Keep every user encountered in search results so selected users
+    // remain available even when subsequent searches return different results.
+    const [users, setUsers] = useState<WorkflowSignatory[]>([]);
+    const [search, setSearch] = useState("");
+    const [loadingUsers, setLoadingUsers] = useState(true);
+    const [usersError, setUsersError] = useState<string | null>(null);
+
     const assignedSignatories = useMemo(
         () => levels.flatMap((level) => level.signatories),
         [levels],
     );
+
     const assignedUsers = users.filter((user) => assignedSignatories.includes(user.id));
-    const canContinue = levels.length > 0 && levels.every((level) => level.signatories.length > 0);
+
+    const canContinue =
+        levels.length > 0 &&
+        levels.every((level) => level.signatories.length > 0) &&
+        Boolean(workflowName.trim());
+
+    useEffect(() => {
+        let cancelled = false;
+
+        const timeout = window.setTimeout(async () => {
+            setLoadingUsers(true);
+            setUsersError(null);
+
+            try {
+                const { data, error } = await api.GET("/eligible-signatories", {
+                    params: {
+                        query: {
+                            search: search.trim() || undefined,
+                            page: 1,
+                        },
+                    },
+                    headers: {
+                        Accept: "application/json",
+                        "X-Requested-With": "XMLHttpRequest",
+                    },
+                });
+
+                if (cancelled) return;
+
+                if (error) {
+                    throw new Error(error.message);
+                }
+
+                if (!data) {
+                    throw new Error("Could not load eligible signatories.");
+                }
+
+                setUsers((current) => {
+                    const merged = new Map(current.map((user) => [user.id, user]));
+
+                    for (const user of data.signatories) {
+                        merged.set(user.id, user);
+                    }
+
+                    return Array.from(merged.values());
+                });
+            } catch (error) {
+                if (cancelled) return;
+
+                setUsersError(
+                    error instanceof Error
+                        ? error.message
+                        : "Something went wrong while loading signatories.",
+                );
+            } finally {
+                if (!cancelled) {
+                    setLoadingUsers(false);
+                }
+            }
+        }, 250);
+
+        return () => {
+            cancelled = true;
+            window.clearTimeout(timeout);
+        };
+    }, [search]);
 
     function addLevel() {
         setLevels((current) => [
@@ -140,14 +207,14 @@ export default function ElectronicSignatureWorkflowBuilder({
         );
     }
 
-    function availableUsers(levelId: string) {
-        const assignedElsewhere = levels
-            .filter((level) => level.id !== levelId)
-            .flatMap((level) => level.signatories);
-
+    function availableUsers() {
         return users
-            .filter((user) => !assignedElsewhere.includes(user.id))
-            .map((user) => ({ value: user.id, label: user.name }));
+            .filter((user) => !assignedSignatories.includes(user.id))
+            .map((user) => ({
+                value: user.id,
+                label: user.name,
+                description: user.email,
+            }));
     }
 
     function getUser(userId: string) {
@@ -270,6 +337,7 @@ export default function ElectronicSignatureWorkflowBuilder({
                                                         </Text>
                                                     </Box>
                                                 </Group>
+
                                                 <ActionIcon
                                                     variant="subtle"
                                                     color="gray"
@@ -295,17 +363,39 @@ export default function ElectronicSignatureWorkflowBuilder({
                                 placeholder="Add a signatory"
                                 size="sm"
                                 searchable
-                                leftSection={<IconUsers size={16} />}
-                                data={availableUsers(level.id).filter(
-                                    (user) => !level.signatories.includes(user.value),
-                                )}
+                                searchValue={search}
+                                onSearchChange={setSearch}
+                                leftSection={
+                                    loadingUsers ? <Loader size={14} /> : <IconUsers size={16} />
+                                }
+                                data={availableUsers()}
                                 value={null}
                                 onChange={(value) => addSignatory(level.id, value)}
-                                nothingFoundMessage="No available signatories"
+                                nothingFoundMessage={
+                                    loadingUsers
+                                        ? "Loading signatories..."
+                                        : "No available signatories"
+                                }
+                                disabled={Boolean(usersError)}
                             />
                         </Stack>
                     </Paper>
                 ))}
+
+                {usersError && (
+                    <Alert color="red" title="Unable to load signatories">
+                        <Group justify="space-between" align="center">
+                            <Text size="sm">{usersError}</Text>
+                            <Button
+                                size="xs"
+                                variant="light"
+                                onClick={() => setSearch((current) => `${current} `)}
+                            >
+                                Retry
+                            </Button>
+                        </Group>
+                    </Alert>
+                )}
 
                 <Button
                     variant="light"
@@ -359,7 +449,7 @@ export default function ElectronicSignatureWorkflowBuilder({
             <Group justify="flex-end">
                 <Button
                     rightSection={<IconArrowRight size={16} />}
-                    disabled={!canContinue || !workflowName.trim()}
+                    disabled={!canContinue}
                     onClick={continueToPlacement}
                 >
                     Continue to signature placement

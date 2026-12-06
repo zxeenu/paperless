@@ -12,6 +12,7 @@ enum RouteOption {
     WithoutMiddleware(Type),
     Props(Type),
     Body(Type),
+    Query(Type),
 }
 
 struct RouteArgs {
@@ -27,6 +28,7 @@ impl Parse for RouteArgs {
         let mut group = None;
         let mut props = false;
         let mut body = false;
+        let mut query = false;
         let mut responses = None;
         let mut options = Vec::new();
 
@@ -74,6 +76,18 @@ impl Parse for RouteArgs {
 
                     options.push(RouteOption::Body(ty));
                     body = true;
+                }
+
+                "query" => {
+                    if query {
+                        return Err(syn::Error::new(name.span(), "`query` can only be specified once"));
+                    }
+
+                    input.parse::<Token![=]>()?;
+                    let ty: Type = input.parse()?;
+
+                    options.push(RouteOption::Query(ty));
+                    query = true;
                 }
 
                 "responses" => {
@@ -136,7 +150,7 @@ impl Parse for RouteArgs {
                 _ => {
                     return Err(syn::Error::new(
                         name.span(),
-                        "Expected `path`, `group`, `body`, `props`, `responses`, `middleware`, or `without_middleware`",
+                        "Expected `path`, `group`, `body`, `query`, `props`, `responses`, `middleware`, or `without_middleware`",
                     ));
                 }
             }
@@ -238,13 +252,22 @@ fn route(method: &str, args: TokenStream, input: TokenStream) -> TokenStream {
             route.without_middleware::<#middleware>();
         }),
 
-        RouteOption::Props(_) | RouteOption::Body(_) => None,
+        RouteOption::Props(_) | RouteOption::Body(_) | RouteOption::Query(_) => None,
     });
 
     // Register the explicitly declared request body schema.
     let body_registration = args.options.iter().find_map(|option| match option {
         RouteOption::Body(body) => Some(quote! {
             let operation = operation.body::<#body>();
+        }),
+
+        _ => None,
+    });
+
+    // Register the explicitly declared query parameter schema.
+    let query_registration = args.options.iter().find_map(|option| match option {
+        RouteOption::Query(query) => Some(quote! {
+            let operation = operation.query::<#query>();
         }),
 
         _ => None,
@@ -302,6 +325,8 @@ fn route(method: &str, args: TokenStream, input: TokenStream) -> TokenStream {
                 let operation = operation;
 
                 #body_registration
+
+                #query_registration
 
                 #response_registration
 

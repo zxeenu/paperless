@@ -8,11 +8,24 @@ use crate::tenancy::current_tenant_id;
 pub struct Document {
     pub id: uuid::Uuid,
     pub tenant_id: uuid::Uuid,
+
+    pub created_by_user_id: Option<uuid::Uuid>,
+
     pub storage_key: String,
     pub original_filename: String,
     pub content_type: String,
+    pub size_bytes: Option<i64>,
+    pub sha256: Option<String>,
+
     pub upload_started: Timestamp,
     pub upload_ended: Option<Timestamp>,
+
+    pub deactivated_at: Option<Timestamp>,
+    pub deactivated_by_user_id: Option<uuid::Uuid>,
+
+    pub deleted_at: Option<Timestamp>,
+    pub deleted_by_user_id: Option<uuid::Uuid>,
+
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -37,6 +50,8 @@ impl DocumentFactory {
             storage_key: format!("documents/{}", fake.uuid()),
             original_filename: "document.pdf",
             content_type: "application/pdf",
+            size_bytes: None::<i64>,
+            sha256: None::<String>,
             upload_started: laravel::now(),
             upload_ended: Some(laravel::now()),
         })

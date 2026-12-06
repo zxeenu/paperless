@@ -195,6 +195,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/eligible-signatories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["eligibleSignatoriesQuery.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/login": {
         parameters: {
             query?: never;
@@ -279,6 +295,24 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        EligibleSignatoriesResponse: {
+            signatories: components["schemas"]["EligibleSignatory"][];
+            search?: string | null;
+            /** Format: uint64 */
+            current_page: number;
+            /** Format: uint64 */
+            last_page: number;
+            /** Format: uint64 */
+            per_page: number;
+            /** Format: uint64 */
+            total: number;
+        };
+        EligibleSignatory: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+        };
         UploadRequest: {
             original_filename: string;
             content_type: string;
@@ -293,19 +327,6 @@ export interface components {
             /** Format: uint64 */
             expires_in: number;
         };
-        Login: {
-            /** Format: email */
-            email: string;
-            password: string;
-            /** @default false */
-            remember: boolean;
-        };
-        LoginPageProps: Record<string, never>;
-        DashboardPageProps: {
-            laravel_version: string;
-            welcome_text: string;
-            title: string;
-        };
         SignaturePlacementPageProps: {
             document: components["schemas"]["SignaturePlacementDocument"];
         };
@@ -315,8 +336,6 @@ export interface components {
             original_filename: string;
         };
         DocumentsPageProps: {
-            laravel_version: string;
-            welcome_text: string;
             title: string;
             documents: components["schemas"]["DocumentListItem"][];
             /** Format: uint64 */
@@ -331,11 +350,51 @@ export interface components {
         DocumentListItem: {
             /** Format: uuid */
             id: string;
-            storage_key: string;
             original_filename: string;
             content_type: string;
+            /** Format: int64 */
+            size_bytes?: number | null;
+            sha256?: string | null;
+            /** Format: uuid */
+            created_by_user_id?: string | null;
             upload_started: string;
             upload_ended?: string | null;
+            deactivated_at?: string | null;
+            /** Format: uuid */
+            deactivated_by_user_id?: string | null;
+            deleted_at?: string | null;
+            /** Format: uuid */
+            deleted_by_user_id?: string | null;
+            workflow_counts: components["schemas"]["DocumentWorkflowCounts"];
+        };
+        DocumentWorkflowCounts: {
+            /** Format: uint64 */
+            draft: number;
+            /** Format: uint64 */
+            pending: number;
+            /** Format: uint64 */
+            recall_pending: number;
+            /** Format: uint64 */
+            recalled: number;
+            /** Format: uint64 */
+            approved: number;
+            /** Format: uint64 */
+            rejected: number;
+            /** Format: uint64 */
+            cancelled: number;
+        };
+        DashboardPageProps: {
+            laravel_version: string;
+            welcome_text: string;
+            title: string;
+        };
+        LoginPageProps: Record<string, never>;
+        Login: {
+            /** Format: email */
+            email: string;
+            password: string;
+            /** @default false */
+            remember: boolean;
         };
         DownloadLinkResponse: {
             url: string;
@@ -613,7 +672,9 @@ export interface operations {
     };
     "documentsPage.handler": {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -746,6 +807,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DownloadLinkResponse"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "eligibleSignatoriesQuery.handler": {
+        parameters: {
+            query?: {
+                search?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EligibleSignatoriesResponse"];
                 };
             };
             /** @description The request failed. */

@@ -386,6 +386,18 @@
             "get": {
                 "operationId": "documentsPage.handler",
                 "tags": ["DocumentsPage"],
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "format": "uint64",
+                            "minimum": 0,
+                            "default": 1
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "",
@@ -531,6 +543,143 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/DownloadLinkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/eligible-signatories": {
+            "get": {
+                "operationId": "eligibleSignatoriesQuery.handler",
+                "tags": ["EligibleSignatoriesQuery"],
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": ["string", "null"]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EligibleSignatoriesResponse"
                                 }
                             }
                         }
@@ -1437,6 +1586,57 @@
     },
     "components": {
         "schemas": {
+            "EligibleSignatoriesResponse": {
+                "type": "object",
+                "properties": {
+                    "signatories": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EligibleSignatory"
+                        }
+                    },
+                    "search": {
+                        "type": ["string", "null"]
+                    },
+                    "current_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "last_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "per_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "total": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    }
+                },
+                "required": ["signatories", "current_page", "last_page", "per_page", "total"]
+            },
+            "EligibleSignatory": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "name", "email"]
+            },
             "UploadRequest": {
                 "type": "object",
                 "properties": {
@@ -1475,41 +1675,6 @@
                 },
                 "required": ["key", "url", "method", "headers", "expires_in"]
             },
-            "Login": {
-                "type": "object",
-                "properties": {
-                    "email": {
-                        "type": "string",
-                        "format": "email"
-                    },
-                    "password": {
-                        "type": "string"
-                    },
-                    "remember": {
-                        "type": "boolean",
-                        "default": false
-                    }
-                },
-                "required": ["email", "password"]
-            },
-            "LoginPageProps": {
-                "type": "object"
-            },
-            "DashboardPageProps": {
-                "type": "object",
-                "properties": {
-                    "laravel_version": {
-                        "type": "string"
-                    },
-                    "welcome_text": {
-                        "type": "string"
-                    },
-                    "title": {
-                        "type": "string"
-                    }
-                },
-                "required": ["laravel_version", "welcome_text", "title"]
-            },
             "SignaturePlacementPageProps": {
                 "type": "object",
                 "properties": {
@@ -1535,12 +1700,6 @@
             "DocumentsPageProps": {
                 "type": "object",
                 "properties": {
-                    "laravel_version": {
-                        "type": "string"
-                    },
-                    "welcome_text": {
-                        "type": "string"
-                    },
                     "title": {
                         "type": "string"
                     },
@@ -1571,16 +1730,7 @@
                         "minimum": 0
                     }
                 },
-                "required": [
-                    "laravel_version",
-                    "welcome_text",
-                    "title",
-                    "documents",
-                    "current_page",
-                    "last_page",
-                    "per_page",
-                    "total"
-                ]
+                "required": ["title", "documents", "current_page", "last_page", "per_page", "total"]
             },
             "DocumentListItem": {
                 "type": "object",
@@ -1589,29 +1739,138 @@
                         "type": "string",
                         "format": "uuid"
                     },
-                    "storage_key": {
-                        "type": "string"
-                    },
                     "original_filename": {
                         "type": "string"
                     },
                     "content_type": {
                         "type": "string"
                     },
+                    "size_bytes": {
+                        "type": ["integer", "null"],
+                        "format": "int64"
+                    },
+                    "sha256": {
+                        "type": ["string", "null"]
+                    },
+                    "created_by_user_id": {
+                        "type": ["string", "null"],
+                        "format": "uuid"
+                    },
                     "upload_started": {
                         "type": "string"
                     },
                     "upload_ended": {
                         "type": ["string", "null"]
+                    },
+                    "deactivated_at": {
+                        "type": ["string", "null"]
+                    },
+                    "deactivated_by_user_id": {
+                        "type": ["string", "null"],
+                        "format": "uuid"
+                    },
+                    "deleted_at": {
+                        "type": ["string", "null"]
+                    },
+                    "deleted_by_user_id": {
+                        "type": ["string", "null"],
+                        "format": "uuid"
+                    },
+                    "workflow_counts": {
+                        "$ref": "#/components/schemas/DocumentWorkflowCounts"
                     }
                 },
                 "required": [
                     "id",
-                    "storage_key",
                     "original_filename",
                     "content_type",
-                    "upload_started"
+                    "upload_started",
+                    "workflow_counts"
                 ]
+            },
+            "DocumentWorkflowCounts": {
+                "type": "object",
+                "properties": {
+                    "draft": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "pending": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "recall_pending": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "recalled": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "approved": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "rejected": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "cancelled": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    }
+                },
+                "required": [
+                    "draft",
+                    "pending",
+                    "recall_pending",
+                    "recalled",
+                    "approved",
+                    "rejected",
+                    "cancelled"
+                ]
+            },
+            "DashboardPageProps": {
+                "type": "object",
+                "properties": {
+                    "laravel_version": {
+                        "type": "string"
+                    },
+                    "welcome_text": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    }
+                },
+                "required": ["laravel_version", "welcome_text", "title"]
+            },
+            "LoginPageProps": {
+                "type": "object"
+            },
+            "Login": {
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    },
+                    "password": {
+                        "type": "string"
+                    },
+                    "remember": {
+                        "type": "boolean",
+                        "default": false
+                    }
+                },
+                "required": ["email", "password"]
             },
             "DownloadLinkResponse": {
                 "type": "object",

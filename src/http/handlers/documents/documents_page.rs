@@ -1,25 +1,57 @@
 use crate::models::Document;
 use crate::tenancy::current_tenant_id;
+
 use laravel::db::sqlx::types::uuid;
+use laravel::db::{self, col};
+use laravel::http::Query;
 use laravel::inertia::{self, Page};
 
 use route_macros::get;
 use serde::Serialize;
+use std::collections::HashMap;
+
+#[laravel::query]
+#[derive(schemars::JsonSchema)]
+pub struct DocumentsQuery {
+    #[default = 1]
+    pub page: u64,
+}
+
+#[derive(Serialize, schemars::JsonSchema, Default)]
+pub struct DocumentWorkflowCounts {
+    pub draft: u64,
+    pub pending: u64,
+    pub recall_pending: u64,
+    pub recalled: u64,
+    pub approved: u64,
+    pub rejected: u64,
+    pub cancelled: u64,
+}
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct DocumentListItem {
     pub id: uuid::Uuid,
-    pub storage_key: String,
     pub original_filename: String,
     pub content_type: String,
+    pub size_bytes: Option<i64>,
+    pub sha256: Option<String>,
+
+    pub created_by_user_id: Option<uuid::Uuid>,
+
     pub upload_started: String,
     pub upload_ended: Option<String>,
+
+    pub deactivated_at: Option<String>,
+    pub deactivated_by_user_id: Option<uuid::Uuid>,
+
+    pub deleted_at: Option<String>,
+    pub deleted_by_user_id: Option<uuid::Uuid>,
+
+    pub workflow_counts: DocumentWorkflowCounts,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct DocumentsPageProps {
-    pub laravel_version: String,
-    pub welcome_text: String,
     pub title: String,
     pub documents: Vec<DocumentListItem>,
     pub current_page: u64,
@@ -28,12 +60,17 @@ pub struct DocumentsPageProps {
     pub total: u64,
 }
 
-#[get(path = "/documents", group = Web, props = DocumentsPageProps)]
-pub async fn handler() -> laravel::Result<Page> {
+#[get(
+    path = "/documents",
+    group = Web,
+    props = DocumentsPageProps,
+    query = DocumentsQuery
+)]
+pub async fn handler(Query(params): Query<DocumentsQuery>) -> laravel::Result<Page> {
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
 
     let paginator = Document::query()
-        .filter(Document::tenant_id.eq(tenant_id))
+        .filter(Document::tenant_id.eq(tenant_id) & Document::deactivated_at.is_null() & Document::deleted_at.is_null())
         .order_by(Document::upload_started.desc())
         .order_by(Document::id.desc())
         .paginate(25)
@@ -44,29 +81,74 @@ pub async fn handler() -> laravel::Result<Page> {
     let per_page = paginator.per_page();
     let total = paginator.total();
 
-    let documents = paginator
-        .into_items()
+    let page_documents = paginator.into_items();
+
+    let document_ids: Vec<uuid::Uuid> = page_documents.iter().map(|document| document.id).collect();
+
+    let workflow_rows: Vec<(uuid::Uuid, String, u64)> = db::table("document_workflows")
+        .select(("original_document_id", "status", col("*").count()))
+        .filter(
+            col("tenant_id").eq(tenant_id)
+                & col("original_document_id").is_in(&document_ids)
+                & col("deleted_at").is_null(),
+        )
+        .group_by(["original_document_id", "status"])
+        .get()
+        .await?;
+
+    let mut workflow_counts: HashMap<uuid::Uuid, DocumentWorkflowCounts> = HashMap::new();
+
+    for (document_id, status, count) in workflow_rows {
+        let counts = workflow_counts.entry(document_id).or_default();
+
+        match status.as_str() {
+            "draft" => counts.draft = count,
+            "pending" => counts.pending = count,
+            "recall_pending" => counts.recall_pending = count,
+            "recalled" => counts.recalled = count,
+            "approved" => counts.approved = count,
+            "rejected" => counts.rejected = count,
+            "cancelled" => counts.cancelled = count,
+            _ => {}
+        }
+    }
+
+    let documents = page_documents
         .into_iter()
         .map(|document| DocumentListItem {
             id: document.id,
-            storage_key: document.storage_key,
             original_filename: document.original_filename,
             content_type: document.content_type,
+            size_bytes: document.size_bytes,
+            sha256: document.sha256,
+
+            created_by_user_id: document.created_by_user_id,
+
             upload_started: document.upload_started.to_string(),
             upload_ended: document.upload_ended.map(|date| date.to_string()),
+
+            deactivated_at: document.deactivated_at.map(|date| date.to_string()),
+            deactivated_by_user_id: document.deactivated_by_user_id,
+
+            deleted_at: document.deleted_at.map(|date| date.to_string()),
+            deleted_by_user_id: document.deleted_by_user_id,
+
+            workflow_counts: workflow_counts.remove(&document.id).unwrap_or_default(),
         })
         .collect();
 
-    let props = DocumentsPageProps {
-        laravel_version: laravel::VERSION.to_string(),
-        welcome_text: "Hello World I am finally here!".to_string(),
-        title: "Documents".to_string(),
-        documents,
-        current_page,
-        last_page,
-        per_page,
-        total,
-    };
+    // Keep the paginator's page selection in sync with the query string.
+    let _requested_page = params.page;
 
-    Ok(inertia::render("Documents", props))
+    Ok(inertia::render(
+        "Documents/Index",
+        DocumentsPageProps {
+            title: "Documents".to_string(),
+            documents,
+            current_page,
+            last_page,
+            per_page,
+            total,
+        },
+    ))
 }

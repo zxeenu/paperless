@@ -7,10 +7,13 @@ use laravel::{
     config::Section,
     http::Json,
     model::update,
+    storage,
+    stream::StreamExt,
     validation::{ValidRequest, Validate},
 };
 use route_macros::post;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 #[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
 #[validate(anyone)]
@@ -86,6 +89,31 @@ pub async fn handler(
             continue;
         };
 
+        if document.upload_ended.is_some() {
+            tracing::info!("Document already completed: {key}");
+            continue;
+        }
+
+        // Open the uploaded object as a stream.
+        let mut file = storage::read_stream(&key).await?;
+
+        // Get the actual stored file size.
+        let size_bytes = i64::try_from(file.metadata.size).map_err(|_| laravel::abort(413))?;
+
+        // Calculate SHA-256 without loading the entire file into memory.
+        let mut hasher = Sha256::new();
+
+        while let Some(chunk) = file.stream.next().await {
+            hasher.update(chunk?);
+        }
+
+        let digest = hasher.finalize();
+
+        let sha256 = digest.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
+
+        tracing::debug!(key, size_bytes, sha256, "Document integrity calculated");
+
+        // Only complete an upload once.
         let updated = update!(
             Document::query()
                 .filter(
@@ -93,6 +121,8 @@ pub async fn handler(
                         & Document::upload_ended.is_null()
                 )
             {
+                size_bytes: size_bytes,
+                sha256: sha256,
                 upload_ended: laravel::now(),
             }
         )
