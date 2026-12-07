@@ -1,13 +1,11 @@
 use laravel::db::sqlx::types::uuid;
 use laravel::inertia::{self, Page};
-use laravel::routing::Params;
+use laravel::routing::Bound;
 use route_macros::get;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
-#[derive(Deserialize)]
-pub struct SignaturePlacementParams {
-    pub workflow_id: uuid::Uuid,
-}
+use crate::http::middleware::EnsureTenantOwnership;
+use crate::models::Document;
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct SignaturePlacementDocument {
@@ -21,15 +19,16 @@ pub struct SignaturePlacementPageProps {
 }
 
 #[get(
-    path = "/documents/{workflow_id}/signature-placement",
+    path = "/documents/{document}/signature-placement",
     group = Web,
-    props = SignaturePlacementPageProps
+    props = SignaturePlacementPageProps,
+    middleware(EnsureTenantOwnership::<Document>::new())
 )]
-pub async fn handler(Params(params): Params<SignaturePlacementParams>) -> laravel::Result<Page> {
+pub async fn handler(Bound(document): Bound<Document>) -> laravel::Result<Page> {
     let props = SignaturePlacementPageProps {
         document: SignaturePlacementDocument {
-            id: params.workflow_id,
-            original_filename: "example.pdf".to_string(),
+            id: document.id,
+            original_filename: document.original_filename,
         },
     };
 

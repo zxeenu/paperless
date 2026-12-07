@@ -1076,13 +1076,13 @@
                 }
             }
         },
-        "/documents/{workflow_id}/signature-placement": {
+        "/documents/{document}/signature-placement": {
             "get": {
                 "operationId": "signaturePlacementPage.handler",
                 "tags": ["SignaturePlacementPage"],
                 "parameters": [
                     {
-                        "name": "workflow_id",
+                        "name": "document",
                         "in": "path",
                         "required": true,
                         "schema": {

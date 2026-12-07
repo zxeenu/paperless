@@ -5,13 +5,10 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .create("document_workflows", |table| {
             table.uuid("id").primary();
 
-            table.foreign_uuid("original_document_id").references("documents");
+            table.uuid("original_document_id");
             table.string("original_document_sha256").nullable();
 
-            table
-                .foreign_uuid("signed_document_id")
-                .nullable()
-                .references("documents");
+            table.uuid("signed_document_id").nullable();
             table.string("signed_document_sha256").nullable();
 
             table
@@ -59,7 +56,15 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
             table.timestamps();
 
+            table
+                .foreign(["original_document_id", "tenant_id"])
+                .references("documents", ["id", "tenant_id"]);
+            table
+                .foreign(["signed_document_id", "tenant_id"])
+                .references("documents", ["id", "tenant_id"]);
+
             table.unique("signed_document_id");
+            table.unique(["id", "tenant_id"]);
 
             table.index(["original_document_id", "status"]);
             table.index(["created_by_user_id", "status"]);

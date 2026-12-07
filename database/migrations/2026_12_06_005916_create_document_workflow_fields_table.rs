@@ -5,10 +5,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .create("document_workflow_fields", |table| {
             table.uuid("id").primary();
 
-            table
-                .foreign_uuid("document_workflow_participant_id")
-                .references("document_workflow_participants")
-                .cascade_on_delete();
+            table.foreign_uuid("tenant_id").references("tenants");
+            table.uuid("document_workflow_participant_id");
 
             table.string("type");
 
@@ -32,6 +30,12 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
                 .restrict_on_delete();
 
             table.timestamps();
+
+            table
+                .foreign(["document_workflow_participant_id", "tenant_id"])
+                .references("document_workflow_participants", ["id", "tenant_id"])
+                .cascade_on_delete()
+                .name("document_workflow_fields_participant_tenant_foreign");
 
             table.index(["document_workflow_participant_id"]);
         })

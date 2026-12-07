@@ -1,12 +1,15 @@
 use laravel::db::sqlx::types::uuid;
-use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Draft, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
+use model_macros::tenant_owned;
 
 use crate::models::{DocumentWorkflow, User};
 
-#[model]
+#[tenant_owned]
+#[model(hooks)]
 pub struct DocumentWorkflowComment {
     pub id: uuid::Uuid,
+    pub tenant_id: uuid::Uuid,
     pub document_workflow_id: uuid::Uuid,
     pub user_id: uuid::Uuid,
 
@@ -24,6 +27,19 @@ pub struct DocumentWorkflowComment {
     pub user: BelongsTo<User>,
     #[belongs_to]
     pub deleted_by_user: BelongsTo<Option<User>>,
+}
+
+impl Hooks for DocumentWorkflowComment {
+    async fn creating(comment: &mut Draft<Self>) -> laravel::Result<()> {
+        if comment.get(DocumentWorkflowComment::tenant_id).is_none()
+            && let Some(&parent_id) = comment.get(DocumentWorkflowComment::document_workflow_id)
+        {
+            let tenant_id = DocumentWorkflow::find_or_fail(parent_id).await?.tenant_id;
+            comment.set(DocumentWorkflowComment::tenant_id, tenant_id);
+        }
+
+        Ok(())
+    }
 }
 
 #[factory(DocumentWorkflowComment)]

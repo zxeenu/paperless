@@ -1,12 +1,15 @@
 use laravel::db::sqlx::types::uuid;
-use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
+use model_macros::tenant_owned;
 
 use crate::models::{DocumentWorkflow, DocumentWorkflowParticipant, User};
 
-#[model]
+#[tenant_owned]
+#[model(hooks)]
 pub struct DocumentWorkflowLevel {
     pub id: uuid::Uuid,
+    pub tenant_id: uuid::Uuid,
     pub document_workflow_id: uuid::Uuid,
 
     pub level: i16,
@@ -30,6 +33,19 @@ pub struct DocumentWorkflowLevel {
 
     #[has_many]
     pub participants: HasMany<DocumentWorkflowParticipant>,
+}
+
+impl Hooks for DocumentWorkflowLevel {
+    async fn creating(level: &mut Draft<Self>) -> laravel::Result<()> {
+        if level.get(DocumentWorkflowLevel::tenant_id).is_none()
+            && let Some(&parent_id) = level.get(DocumentWorkflowLevel::document_workflow_id)
+        {
+            let tenant_id = DocumentWorkflow::find_or_fail(parent_id).await?.tenant_id;
+            level.set(DocumentWorkflowLevel::tenant_id, tenant_id);
+        }
+
+        Ok(())
+    }
 }
 
 #[factory(DocumentWorkflowLevel)]

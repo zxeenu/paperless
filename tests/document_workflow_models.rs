@@ -251,3 +251,82 @@ async fn tenants_users_and_documents_list_their_related_records(_app: Applicatio
 
     Ok(())
 }
+
+#[laravel::test]
+async fn workflow_rows_inherit_the_tenant_of_their_document(_app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+
+    let field = DocumentWorkflowField::factory()
+        .for_(
+            DocumentWorkflowField::document_workflow_participant,
+            DocumentWorkflowParticipant::factory().for_(
+                DocumentWorkflowParticipant::document_workflow_level,
+                DocumentWorkflowLevel::factory().for_(
+                    DocumentWorkflowLevel::document_workflow,
+                    DocumentWorkflow::factory().for_(DocumentWorkflow::original_document, &document),
+                ),
+            ),
+        )
+        .create()
+        .await?;
+
+    assert_eq!(field.tenant_id, tenant.id);
+    assert_eq!(
+        DocumentWorkflowParticipant::find_or_fail(field.document_workflow_participant_id)
+            .await?
+            .tenant_id,
+        tenant.id
+    );
+    assert_eq!(
+        DocumentWorkflow::query()
+            .first()
+            .await?
+            .expect("workflow should exist")
+            .tenant_id,
+        tenant.id
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn workflow_rows_cannot_belong_to_another_tenant_than_their_parent(_app: Application) -> laravel::Result<()> {
+    let other_tenant = Tenant::factory().create().await?;
+    let workflow = DocumentWorkflow::factory().create().await?;
+    let document = Document::factory().create().await?;
+
+    let workflow_for_other_tenant = DocumentWorkflow::factory()
+        .for_(DocumentWorkflow::original_document, &document)
+        .state(move |workflow, _| workflow.tenant_id(other_tenant.id))
+        .create()
+        .await;
+    assert_foreign_key_violation(workflow_for_other_tenant);
+
+    let comment_for_other_tenant = DocumentWorkflowComment::factory()
+        .for_(DocumentWorkflowComment::document_workflow, &workflow)
+        .state(move |comment, _| comment.tenant_id(other_tenant.id))
+        .create()
+        .await;
+    assert_foreign_key_violation(comment_for_other_tenant);
+
+    let signature_for_other_tenant = UserSignatureDocument::factory()
+        .for_(UserSignatureDocument::document, &document)
+        .state(move |signature, _| signature.tenant_id(other_tenant.id))
+        .create()
+        .await;
+    assert_foreign_key_violation(signature_for_other_tenant);
+
+    Ok(())
+}
+
+fn assert_foreign_key_violation<T>(result: laravel::Result<T>) {
+    let Err(error) = result else {
+        panic!("expected the insert to be rejected");
+    };
+
+    assert!(
+        error.to_string().to_lowercase().contains("foreign key"),
+        "expected a foreign key violation, got: {error}"
+    );
+}

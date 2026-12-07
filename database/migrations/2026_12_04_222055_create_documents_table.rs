@@ -42,6 +42,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
             table.timestamps();
 
+            // Lets tenant-owned children reference (id, tenant_id), so their tenant must match.
+            table.unique(["id", "tenant_id"]);
+
             table.index(["created_by_user_id"]);
             table.index(["deactivated_at"]);
             table.index(["deleted_at"]);

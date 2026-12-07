@@ -1,12 +1,15 @@
 use laravel::db::sqlx::types::uuid;
-use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Draft, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
+use model_macros::tenant_owned;
 
 use crate::models::{DocumentWorkflow, User};
 
-#[model]
+#[tenant_owned]
+#[model(hooks)]
 pub struct DocumentWorkflowAuditLog {
     pub id: uuid::Uuid,
+    pub tenant_id: uuid::Uuid,
     pub document_workflow_id: uuid::Uuid,
 
     #[default]
@@ -26,6 +29,19 @@ pub struct DocumentWorkflowAuditLog {
     pub document_workflow: BelongsTo<DocumentWorkflow>,
     #[belongs_to]
     pub user: BelongsTo<Option<User>>,
+}
+
+impl Hooks for DocumentWorkflowAuditLog {
+    async fn creating(log: &mut Draft<Self>) -> laravel::Result<()> {
+        if log.get(DocumentWorkflowAuditLog::tenant_id).is_none()
+            && let Some(&parent_id) = log.get(DocumentWorkflowAuditLog::document_workflow_id)
+        {
+            let tenant_id = DocumentWorkflow::find_or_fail(parent_id).await?.tenant_id;
+            log.set(DocumentWorkflowAuditLog::tenant_id, tenant_id);
+        }
+
+        Ok(())
+    }
 }
 
 #[factory(DocumentWorkflowAuditLog)]

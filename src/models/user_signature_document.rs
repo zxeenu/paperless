@@ -1,12 +1,15 @@
 use laravel::db::sqlx::types::uuid;
-use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Draft, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
+use model_macros::tenant_owned;
 
 use crate::models::{Document, User};
 
-#[model]
+#[tenant_owned]
+#[model(hooks)]
 pub struct UserSignatureDocument {
     pub id: uuid::Uuid,
+    pub tenant_id: uuid::Uuid,
     pub user_id: uuid::Uuid,
     pub document_id: uuid::Uuid,
 
@@ -21,6 +24,19 @@ pub struct UserSignatureDocument {
     pub user: BelongsTo<User>,
     #[belongs_to]
     pub document: BelongsTo<Document>,
+}
+
+impl Hooks for UserSignatureDocument {
+    async fn creating(signature: &mut Draft<Self>) -> laravel::Result<()> {
+        if signature.get(UserSignatureDocument::tenant_id).is_none()
+            && let Some(&document_id) = signature.get(UserSignatureDocument::document_id)
+        {
+            let tenant_id = Document::find_or_fail(document_id).await?.tenant_id;
+            signature.set(UserSignatureDocument::tenant_id, tenant_id);
+        }
+
+        Ok(())
+    }
 }
 
 #[factory(UserSignatureDocument)]

@@ -132,7 +132,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/documents/{workflow_id}/signature-placement": {
+    "/documents/{document}/signature-placement": {
         parameters: {
             query?: never;
             header?: never;
@@ -1429,7 +1429,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                workflow_id: string;
+                document: string;
             };
             cookie?: never;
         };

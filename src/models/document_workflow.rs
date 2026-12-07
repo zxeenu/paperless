@@ -6,8 +6,9 @@ use crate::models::{
     Document, DocumentWorkflowAuditLog, DocumentWorkflowComment, DocumentWorkflowLevel, DocumentWorkflowRecall, Tenant,
     User,
 };
-use crate::tenancy::current_tenant_id;
+use model_macros::tenant_owned;
 
+#[tenant_owned]
 #[model(hooks)]
 pub struct DocumentWorkflow {
     pub id: uuid::Uuid,
@@ -74,7 +75,10 @@ pub struct DocumentWorkflow {
 
 impl Hooks for DocumentWorkflow {
     async fn creating(workflow: &mut Draft<Self>) -> laravel::Result<()> {
-        if let Some(tenant_id) = current_tenant_id() {
+        if workflow.get(DocumentWorkflow::tenant_id).is_none()
+            && let Some(&document_id) = workflow.get(DocumentWorkflow::original_document_id)
+        {
+            let tenant_id = Document::find_or_fail(document_id).await?.tenant_id;
             workflow.set(DocumentWorkflow::tenant_id, tenant_id);
         }
 
@@ -90,7 +94,6 @@ impl DocumentWorkflowFactory {
         create!(DocumentWorkflow {
             original_document: Document::factory(),
             created_by_user: User::factory(),
-            tenant: Tenant::factory(),
             r#type: "electronic_signature",
             status: "draft",
             max_level: 1i16,

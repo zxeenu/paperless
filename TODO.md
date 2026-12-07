@@ -17,7 +17,8 @@
 - [x] Document upload via presigned URLs, RustFS webhook, `DocumentUploaded` broadcast.
 - [x] Tenant-scoped document list with per-status workflow counts.
 - [x] Light/dark theme.
-- [ ] Apply `#[tenant_owned]` / `#[versioned]` to `DocumentWorkflow`.
+- [x] Apply `#[tenant_owned]` to `DocumentWorkflow` and its child models.
+- [ ] Apply `#[versioned]` to `DocumentWorkflow` (needs a `version` column).
 - [ ] Route-level tenant scoping for workflow children through their parent workflow.
 - [ ] Settings, Workflows, Signatures, and Folders pages (linked in the sidebar, not implemented).
 
@@ -46,8 +47,8 @@
 
 ### Tenant isolation and deployment
 
-- [ ] Decide which tenant-owned tables carry `tenant_id` directly and document why. Prefer it on direct tenant-owned roots; for child rows, either scope through the parent or duplicate the ID with consistency enforced by composite foreign keys/constraints.
-- [ ] Add `tenant_id` to selected tenant-owned workflow tables where it improves isolation/querying; exclude platform-specific/global tables. Avoid inconsistent duplicate tenant IDs.
+- [x] Decide which tenant-owned tables carry `tenant_id` directly and document why: every document and workflow table (see "Schema as built"); `users`, `tenant_users`, cache, and job tables stay global.
+- [x] Add `tenant_id` to tenant-owned workflow tables, with composite foreign keys so a child can never disagree with its parent's tenant.
 - [ ] If users may belong to only one tenant, enforce it in the database with a unique constraint on `tenant_users.user_id` and reject cross-tenant membership in application logic. Keep platform-admin identities/roles distinct as appropriate.
 - [ ] Ensure hostname-to-tenant resolution uses configured domains; do not trust arbitrary client-supplied host or forwarded headers.
 - [ ] Configure trusted proxy headers and ensure the origin cannot be reached to bypass proxy/firewall policy.
@@ -102,7 +103,7 @@ users
 Treat migrations in `database/migrations/` as the source of truth. Deliberate differences from this design include:
 
 - User foreign keys end in `_user_id`; `document_workflows.document_id` is `original_document_id`.
-- `document_workflows` carries its own `tenant_id`.
+- Every document and workflow table carries `tenant_id` (`document_workflows`, levels, participants, fields, comments, recalls, audit logs, `user_signature_documents`). Each references its parent by `(parent_id, tenant_id)` → `(id, tenant_id)`, so the database rejects a row whose tenant differs from its parent's. Model `creating` hooks copy `tenant_id` from the parent when it isn't set.
 - Signed output uses `signed_document_id` / `signed_document_sha256` and `original_document_sha256`.
 - Recall restoration uses `previous_workflow_status` / `previous_current_level`; recall tracking uses `recalled_at` / `recalled_by_user_id`.
 - Soft deletion columns exist on workflows, levels, participants, fields, and comments; workflows also have deactivation columns.
