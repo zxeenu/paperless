@@ -16,11 +16,21 @@ import {
     Title,
     Tooltip,
 } from "@mantine/core";
-import { IconDownload, IconEdit, IconFileText, IconPlus, IconUpload } from "@tabler/icons-react";
+import {
+    IconDownload,
+    IconEdit,
+    IconFileText,
+    IconListDetails,
+    IconPencilCheck,
+    IconPlus,
+    IconUpload,
+} from "@tabler/icons-react";
 import { useState } from "react";
+import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import DocumentUpload from "@/components/DocumentUpload";
 import ElectronicSignatureWorkflowBuilder, {
     type SignatureWorkflowDraft,
+    type WorkflowBuilderValues,
 } from "@/components/ElectronicSignatureWorkflowBuilder";
 import { api } from "@/lib/api";
 import type { components } from "@/types/api";
@@ -28,6 +38,11 @@ import type { components } from "@/types/api";
 type PageProps = components["schemas"]["DocumentsPageProps"];
 type Document = PageProps["documents"][number];
 type WorkflowCounts = Document["workflow_counts"];
+
+const jsonHeaders = {
+    Accept: "application/json",
+    "X-Requested-With": "XMLHttpRequest",
+};
 
 function formatDate(value: string | null): string {
     if (!value) return "—";
@@ -114,117 +129,37 @@ function WorkflowSummary({ counts }: { counts: WorkflowCounts }) {
     );
 }
 
-function canConfigureWorkflow(counts: WorkflowCounts): boolean {
-    return (
-        counts.draft === 0 &&
-        counts.pending === 0 &&
-        counts.recall_pending === 0 &&
-        counts.approved === 0
-    );
-}
+/** Why a new workflow can't be configured for the document, if it can't. */
+function workflowBlockedReason(document: Document): string | false {
+    const counts = document.workflow_counts;
 
-function DocumentConfigureButton({
-    document,
-    onConfigure,
-}: {
-    document: Document;
-    onConfigure: (document: Document) => void;
-}) {
-    const canConfigure = canConfigureWorkflow(document.workflow_counts);
-
-    const reason =
-        document.workflow_counts.approved > 0
-            ? "This document has already been approved."
-            : "This document already has an ongoing workflow.";
-
-    return (
-        <Tooltip
-            label={
-                !document.upload_ended
-                    ? "Document is still uploading."
-                    : !canConfigure
-                      ? reason
-                      : "Configure electronic signature workflow"
-            }
-            withArrow
-        >
-            <ActionIcon
-                variant="subtle"
-                color="gray"
-                size="lg"
-                aria-label="Configure electronic signature workflow"
-                disabled={!document.upload_ended || !canConfigure}
-                onClick={() => onConfigure(document)}
-            >
-                <IconEdit size={18} stroke={1.5} />
-            </ActionIcon>
-        </Tooltip>
-    );
-}
-
-function DocumentDownloadButton({ document }: { document: Document }) {
-    const [loading, setLoading] = useState(false);
-
-    async function download() {
-        setLoading(true);
-
-        try {
-            const { data, error } = await api.GET("/documents/{document}/download-link", {
-                params: {
-                    path: {
-                        document: document.id.toString(),
-                    },
-                },
-            });
-
-            if (error) {
-                throw new Error("Failed to generate download URL");
-            }
-
-            window.open(data.url, "_blank", "noopener,noreferrer");
-        } finally {
-            setLoading(false);
-        }
+    if (!document.upload_ended) return "Available once the upload has finished.";
+    if (counts.approved > 0) return "This document has already been approved.";
+    if (counts.pending > 0 || counts.recall_pending > 0) {
+        return "A workflow is already in progress for this document.";
     }
 
-    return (
-        <Tooltip label="Download document" withArrow>
-            <ActionIcon
-                variant="subtle"
-                color="gray"
-                size="lg"
-                aria-label="Download document"
-                disabled={!document.upload_ended}
-                loading={loading}
-                onClick={download}
-            >
-                <IconDownload size={18} stroke={1.5} />
-            </ActionIcon>
-        </Tooltip>
-    );
+    return false;
 }
 
-function DocumentActions({
-    document,
-    onConfigure,
-}: {
-    document: Document;
-    onConfigure: (document: Document) => void;
-}) {
-    return (
-        <Group gap={4} justify="flex-end" wrap="nowrap">
-            <DocumentConfigureButton document={document} onConfigure={onConfigure} />
-            <DocumentDownloadButton document={document} />
-        </Group>
-    );
+async function downloadDocument(document: Document) {
+    const { data, error } = await api.GET("/documents/{document}/download-link", {
+        params: { path: { document: document.id.toString() } },
+    });
+
+    if (error || !data) {
+        throw new Error("The download link could not be generated.");
+    }
+
+    window.open(data.url, "_blank", "noopener,noreferrer");
 }
 
 function DocumentRow({
     document,
-    onConfigure,
+    actions,
 }: {
     document: Document;
-    onConfigure: (document: Document) => void;
+    actions: ActionSection<Document>[];
 }) {
     return (
         <Table.Tr>
@@ -259,7 +194,9 @@ function DocumentRow({
             </Table.Td>
 
             <Table.Td>
-                <DocumentActions document={document} onConfigure={onConfigure} />
+                <Group justify="flex-end">
+                    <ActionMenu item={document} sections={actions} label="Document actions" />
+                </Group>
             </Table.Td>
         </Table.Tr>
     );
@@ -267,10 +204,10 @@ function DocumentRow({
 
 function MobileDocumentRow({
     document,
-    onConfigure,
+    actions,
 }: {
     document: Document;
-    onConfigure: (document: Document) => void;
+    actions: ActionSection<Document>[];
 }) {
     return (
         <Paper withBorder radius="sm" p="sm">
@@ -295,7 +232,9 @@ function MobileDocumentRow({
                         </Box>
                     </Group>
 
-                    <DocumentActions document={document} onConfigure={onConfigure} />
+                    <Group justify="flex-end">
+                        <ActionMenu item={document} sections={actions} label="Document actions" />
+                    </Group>
                 </Group>
 
                 <Group justify="space-between" align="center">
@@ -320,30 +259,124 @@ function MobileDocumentRow({
 
 export default function Documents(props: PageProps) {
     const [uploadOpened, setUploadOpened] = useState(false);
-    const [workflowDocument, setWorkflowDocument] = useState<Document | null>(null);
+    const [builder, setBuilder] = useState<{
+        document: Document;
+        workflowId: string | null;
+        initial?: WorkflowBuilderValues;
+    } | null>(null);
 
     function handleUploaded() {
         setUploadOpened(false);
         router.reload();
     }
 
-    function continueToPlacement(draft: SignatureWorkflowDraft) {
-        const key = `paperless:signature-workflow-draft:${draft.document.id}`;
+    async function openBuilder(document: Document) {
+        const workflowId = document.draft_workflow_id ?? null;
 
-        window.sessionStorage.setItem(
-            key,
-            JSON.stringify({
-                workflowName: draft.workflowName,
-                levels: draft.levels,
-                signatories: draft.signatories,
-                fields: [],
-                selectedSignatory: draft.signatories[0]?.id ?? null,
-            }),
-        );
+        if (!workflowId) {
+            setBuilder({ document, workflowId: null });
+            return;
+        }
 
-        setWorkflowDocument(null);
-        router.visit(`/documents/${draft.document.id}/signature-placement`);
+        const { data, error } = await api.GET("/workflows/{document_workflow}", {
+            params: { path: { document_workflow: workflowId } },
+            headers: jsonHeaders,
+        });
+
+        if (error || !data) {
+            throw new Error(error?.message ?? "Could not load the workflow draft.");
+        }
+
+        setBuilder({
+            document,
+            workflowId,
+            initial: {
+                workflowName: data.name,
+                levels: data.levels.map((level) => ({
+                    id: level.id,
+                    name: level.name,
+                    signatories: level.signatories.map((signatory) => signatory.id),
+                })),
+                signatories: data.levels.flatMap((level) => level.signatories),
+            },
+        });
     }
+
+    async function continueToPlacement(draft: SignatureWorkflowDraft) {
+        const body = {
+            name: draft.workflowName.trim(),
+            levels: draft.levels.map((level) => ({
+                name: level.name.trim(),
+                user_ids: level.signatories,
+            })),
+        };
+
+        const { data, error } = builder?.workflowId
+            ? await api.PUT("/workflows/{document_workflow}", {
+                  params: { path: { document_workflow: builder.workflowId } },
+                  headers: jsonHeaders,
+                  body,
+              })
+            : await api.POST("/documents/{document}/workflows", {
+                  params: { path: { document: draft.document.id.toString() } },
+                  headers: jsonHeaders,
+                  body,
+              });
+
+        if (error || !data) {
+            throw new Error(error?.message ?? "Could not save the workflow.");
+        }
+
+        setBuilder(null);
+        router.visit(`/workflows/${data.id}/signature-placement`);
+    }
+
+    const documentActions: ActionSection<Document>[] = [
+        {
+            label: "Document",
+            actions: [
+                {
+                    key: "download",
+                    label: "Download",
+                    icon: <IconDownload size={16} />,
+                    disabled: (document) =>
+                        !document.upload_ended && "Available once the upload has finished.",
+                    run: downloadDocument,
+                },
+            ],
+        },
+        {
+            label: "Signature workflow",
+            actions: [
+                {
+                    key: "configure-workflow",
+                    label: "Configure signature workflow",
+                    icon: <IconEdit size={16} />,
+                    hidden: (document) => Boolean(document.draft_workflow_id),
+                    disabled: workflowBlockedReason,
+                    run: openBuilder,
+                },
+                {
+                    key: "edit-draft",
+                    label: "Edit levels and signatories",
+                    icon: <IconListDetails size={16} />,
+                    hidden: (document) => !document.draft_workflow_id,
+                    run: openBuilder,
+                },
+                {
+                    key: "continue-placement",
+                    label: "Continue signature placement",
+                    icon: <IconPencilCheck size={16} />,
+                    color: "blue",
+                    hidden: (document) => !document.draft_workflow_id,
+                    run: (document) =>
+                        router.visit(
+                            `/workflows/${document.draft_workflow_id}/signature-placement`,
+                        ),
+                },
+            ],
+        },
+    ];
 
     function changePage(page: number) {
         router.get(
@@ -436,7 +469,7 @@ export default function Documents(props: PageProps) {
                                             <DocumentRow
                                                 key={document.id}
                                                 document={document}
-                                                onConfigure={setWorkflowDocument}
+                                                actions={documentActions}
                                             />
                                         ))}
                                     </Table.Tbody>
@@ -450,7 +483,7 @@ export default function Documents(props: PageProps) {
                                     <MobileDocumentRow
                                         key={document.id}
                                         document={document}
-                                        onConfigure={setWorkflowDocument}
+                                        actions={documentActions}
                                     />
                                 ))}
                             </Stack>
@@ -475,18 +508,25 @@ export default function Documents(props: PageProps) {
             </Stack>
 
             <Drawer
-                opened={workflowDocument !== null}
-                onClose={() => setWorkflowDocument(null)}
+                opened={builder !== null}
+                onClose={() => setBuilder(null)}
                 closeOnEscape
                 position="right"
                 size="xl"
-                title={<Title order={4}>Configure electronic signature workflow</Title>}
+                title={
+                    <Title order={4}>
+                        {builder?.workflowId
+                            ? "Edit electronic signature workflow"
+                            : "Configure electronic signature workflow"}
+                    </Title>
+                }
                 closeOnClickOutside={false}
             >
-                {workflowDocument && (
+                {builder && (
                     <ElectronicSignatureWorkflowBuilder
-                        key={workflowDocument.id}
-                        document={workflowDocument}
+                        key={builder.workflowId ?? builder.document.id}
+                        document={builder.document}
+                        initial={builder.initial}
                         onContinue={continueToPlacement}
                     />
                 )}

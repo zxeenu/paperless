@@ -1,0 +1,156 @@
+use std::collections::{HashMap, HashSet};
+
+use laravel::db::{self, sqlx::types::uuid};
+use laravel::http::Json;
+use laravel::model::create;
+use laravel::routing::Bound;
+use laravel::validation::ValidRequest;
+use route_macros::put;
+use serde::Serialize;
+
+use super::draft::{SaveWorkflowRequest, ensure_signatories_are_members};
+use crate::http::middleware::{EnsureTenantOwnership, LockModel};
+use crate::models::{
+    DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant, WorkflowStatus,
+};
+
+#[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
+pub struct UpdateWorkflowResponse {
+    pub id: uuid::Uuid,
+}
+
+/// Changes the name, levels, and signatories of a workflow that hasn't started.
+///
+/// Signatories who stay in the workflow keep their placed boxes, even when they move to
+/// another level; removed signatories lose theirs.
+#[put(
+    path = "/workflows/{document_workflow}",
+    group = Web,
+    body = SaveWorkflowRequest,
+    responses(200),
+    middleware(EnsureTenantOwnership::<DocumentWorkflow>::new()),
+    middleware(LockModel::<DocumentWorkflow>::new())
+)]
+pub async fn handler(
+    Bound(workflow): Bound<DocumentWorkflow>,
+    request: ValidRequest<SaveWorkflowRequest>,
+) -> laravel::Result<Json<UpdateWorkflowResponse>> {
+    laravel::abort_if(workflow.status != WorkflowStatus::Draft, 409)?;
+
+    ensure_signatories_are_members(workflow.tenant_id, &request.levels).await?;
+
+    update_draft(&workflow, &request).await?;
+
+    Ok(Json(UpdateWorkflowResponse { id: workflow.id }))
+}
+
+async fn update_draft(workflow: &DocumentWorkflow, request: &SaveWorkflowRequest) -> laravel::Result<()> {
+    db::transaction(async |_| {
+        let existing_levels = DocumentWorkflowLevel::query()
+            .filter(
+                DocumentWorkflowLevel::document_workflow_id.eq(workflow.id)
+                    & DocumentWorkflowLevel::deleted_at.is_null(),
+            )
+            .order_by(DocumentWorkflowLevel::level.asc())
+            .get()
+            .await?;
+
+        let existing_level_ids: Vec<uuid::Uuid> = existing_levels.iter().map(|level| level.id).collect();
+
+        let mut participants_by_user: HashMap<uuid::Uuid, DocumentWorkflowParticipant> =
+            DocumentWorkflowParticipant::query()
+                .filter(DocumentWorkflowParticipant::document_workflow_level_id.is_in(&existing_level_ids))
+                .get()
+                .await?
+                .into_iter()
+                .map(|participant| (participant.user_id, participant))
+                .collect();
+
+        // Reuse levels by position, so kept signatories only change level when they moved.
+        for (index, level) in request.levels.iter().enumerate() {
+            let number = index as i16 + 1;
+            let name = Some(level.name.trim().to_string());
+
+            let level_id = match existing_levels.get(index) {
+                Some(existing) => {
+                    DocumentWorkflowLevel::query()
+                        .filter(DocumentWorkflowLevel::id.eq(existing.id))
+                        .update()
+                        .name(name)
+                        .level(number)
+                        .await?;
+
+                    existing.id
+                }
+                None => {
+                    create!(DocumentWorkflowLevel {
+                        document_workflow_id: workflow.id,
+                        tenant_id: workflow.tenant_id,
+                        level: number,
+                        name: name,
+                    })
+                    .await?
+                    .id
+                }
+            };
+
+            for user_id in &level.user_ids {
+                match participants_by_user.remove(user_id) {
+                    Some(participant) if participant.document_workflow_level_id != level_id => {
+                        DocumentWorkflowParticipant::query()
+                            .filter(DocumentWorkflowParticipant::id.eq(participant.id))
+                            .update()
+                            .document_workflow_level_id(level_id)
+                            .await?;
+                    }
+                    Some(_) => {}
+                    None => {
+                        create!(DocumentWorkflowParticipant {
+                            document_workflow_level_id: level_id,
+                            tenant_id: workflow.tenant_id,
+                            user_id: *user_id,
+                        })
+                        .await?;
+                    }
+                }
+            }
+        }
+
+        // Whoever is left wasn't in the request. A draft has no decisions to keep, so their
+        // rows and boxes are removed rather than soft-deleted.
+        let removed: Vec<uuid::Uuid> = participants_by_user
+            .values()
+            .map(|participant| participant.id)
+            .collect();
+
+        DocumentWorkflowField::query()
+            .filter(DocumentWorkflowField::document_workflow_participant_id.is_in(&removed))
+            .delete()
+            .await?;
+        DocumentWorkflowParticipant::query()
+            .filter(DocumentWorkflowParticipant::id.is_in(&removed))
+            .delete()
+            .await?;
+
+        let surplus_levels: HashSet<uuid::Uuid> = existing_levels
+            .iter()
+            .skip(request.levels.len())
+            .map(|level| level.id)
+            .collect();
+
+        DocumentWorkflowLevel::query()
+            .filter(DocumentWorkflowLevel::id.is_in(&surplus_levels))
+            .delete()
+            .await?;
+
+        DocumentWorkflow::query()
+            .filter(DocumentWorkflow::id.eq(workflow.id))
+            .update()
+            .name(request.name.trim().to_string())
+            .max_level(request.levels.len() as i16)
+            .await?;
+
+        Ok(())
+    })
+    .await
+}

@@ -1,0 +1,499 @@
+use app::models::{
+    Document, DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant, Tenant,
+    TenantUser, User, WorkflowStatus,
+};
+use laravel::testing::prelude::*;
+
+async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
+    let user = User::factory().create().await?;
+
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    Ok(user)
+}
+
+async fn draft_workflow(document: &Document, signatories: &[&User]) -> laravel::Result<DocumentWorkflow> {
+    let workflow = DocumentWorkflow::factory()
+        .for_(DocumentWorkflow::original_document, document)
+        .create()
+        .await?;
+
+    let level = DocumentWorkflowLevel::factory()
+        .for_(DocumentWorkflowLevel::document_workflow, &workflow)
+        .create()
+        .await?;
+
+    for signatory in signatories {
+        DocumentWorkflowParticipant::factory()
+            .for_(DocumentWorkflowParticipant::document_workflow_level, &level)
+            .for_(DocumentWorkflowParticipant::user, *signatory)
+            .create()
+            .await?;
+    }
+
+    Ok(workflow)
+}
+
+async fn participant_of(user: &User) -> laravel::Result<DocumentWorkflowParticipant> {
+    Ok(DocumentWorkflowParticipant::query()
+        .filter(DocumentWorkflowParticipant::user_id.eq(user.id))
+        .first()
+        .await?
+        .expect("participant should exist"))
+}
+
+fn field(participant_id: impl ToString, x: f64) -> serde_json::Value {
+    json!({
+        "participant_id": participant_id.to_string(),
+        "page": 1,
+        "x": x,
+        "y": 0.5,
+        "width": 0.25,
+        "height": 0.06,
+        "rotation": 0,
+    })
+}
+
+#[laravel::test]
+async fn guests_cannot_create_workflows(app: Application) -> laravel::Result<()> {
+    let document = Document::factory().create().await?;
+
+    app.post(format!("/documents/{}/workflows", document.id))
+        .json(json!({ "name": "Approval", "levels": [] }))
+        .await
+        .assert_unauthorized();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn members_can_create_a_draft_workflow(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let owner = member_of(&tenant).await?;
+    let reviewer = member_of(&tenant).await?;
+    let approver = member_of(&tenant).await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+
+    app.post(format!("/documents/{}/workflows", document.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&owner)
+        .json(json!({
+            "name": " Contract approval ",
+            "levels": [
+                { "name": "Review", "user_ids": [reviewer.id] },
+                { "name": "Approval", "user_ids": [approver.id, owner.id] },
+            ],
+        }))
+        .await
+        .assert_ok()
+        .assert_json_path_where("id", |id: String| !id.is_empty());
+
+    let workflow = DocumentWorkflow::query()
+        .with(DocumentWorkflow::levels.with(DocumentWorkflowLevel::participants))
+        .first()
+        .await?
+        .expect("workflow should exist");
+
+    assert_eq!(workflow.name, "Contract approval");
+    assert_eq!(workflow.status, WorkflowStatus::Draft);
+    assert_eq!(workflow.original_document_id, document.id);
+    assert_eq!(workflow.created_by_user_id, owner.id);
+    assert_eq!(workflow.max_level, 2);
+
+    let mut levels = workflow.levels;
+    levels.sort_by_key(|level| level.level);
+
+    assert_eq!(levels[0].name.as_deref(), Some("Review"));
+    assert_eq!(levels[0].participants.len(), 1);
+    assert_eq!(levels[0].participants[0].user_id, reviewer.id);
+    assert_eq!(levels[1].participants.len(), 2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn workflows_cannot_be_created_for_another_tenants_document(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let document = Document::factory().create().await?;
+
+    app.post(format!("/documents/{}/workflows", document.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .json(json!({ "name": "Approval", "levels": [{ "name": "Review", "user_ids": [user.id] }] }))
+        .await
+        .assert_not_found();
+
+    assert_eq!(DocumentWorkflow::query().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn workflows_cannot_be_created_while_the_document_is_uploading(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let document = Document::factory().for_tenant(tenant.id).incomplete().create().await?;
+
+    app.post(format!("/documents/{}/workflows", document.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .json(json!({ "name": "Approval", "levels": [{ "name": "Review", "user_ids": [user.id] }] }))
+        .await
+        .assert_status(409);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_document_can_only_have_one_ongoing_workflow(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    draft_workflow(&document, &[&user]).await?;
+
+    app.post(format!("/documents/{}/workflows", document.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .json(json!({ "name": "Approval", "levels": [{ "name": "Review", "user_ids": [user.id] }] }))
+        .await
+        .assert_status(409);
+
+    assert_eq!(DocumentWorkflow::query().count().await?, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn signatories_must_be_members_and_appear_once(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let outsider = User::factory().create().await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+
+    app.post(format!("/documents/{}/workflows", document.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .json(json!({
+            "name": "Approval",
+            "levels": [
+                { "name": "Review", "user_ids": [user.id, outsider.id] },
+                { "name": "Approval", "user_ids": [user.id] },
+            ],
+        }))
+        .await
+        .assert_status(422)
+        .assert_json_path_where("errors", |errors: serde_json::Value| {
+            errors.get("levels.0.user_ids.1").is_some() && errors.get("levels.1.user_ids.0").is_some()
+        });
+
+    app.post(format!("/documents/{}/workflows", document.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .json(json!({ "name": "Approval", "levels": [] }))
+        .await
+        .assert_status(422)
+        .assert_json_path_where("errors.levels", |errors: Vec<String>| !errors.is_empty());
+
+    assert_eq!(DocumentWorkflow::query().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_placement_page_shows_the_saved_draft(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let workflow = draft_workflow(&document, &[&user]).await?;
+    let participant = participant_of(&user).await?;
+
+    DocumentWorkflowField::factory()
+        .for_(DocumentWorkflowField::document_workflow_participant, &participant)
+        .create()
+        .await?;
+
+    app.get(format!("/workflows/{}/signature-placement", workflow.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Workflows/SignaturePlacement")
+        .equals("workflow.name", workflow.name)
+        .equals("document.id", document.id.to_string())
+        .equals("levels.0.participants.0.user_id", user.id.to_string())
+        .equals("levels.0.participants.0.name", user.name)
+        .equals("fields.0.participant_id", participant.id.to_string());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_placement_page_is_scoped_to_the_tenant(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let workflow = DocumentWorkflow::factory().create().await?;
+
+    app.get(format!("/workflows/{}/signature-placement", workflow.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_drafts_can_be_placed(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let workflow = DocumentWorkflow::factory()
+        .started()
+        .for_(DocumentWorkflow::original_document, &document)
+        .create()
+        .await?;
+
+    app.get(format!("/workflows/{}/signature-placement", workflow.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_status(409);
+
+    app.put(format!("/workflows/{}/fields", workflow.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .json(json!({ "fields": [] }))
+        .await
+        .assert_status(409);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn saving_placement_replaces_the_boxes(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let workflow = draft_workflow(&document, &[&user]).await?;
+    let participant = participant_of(&user).await?;
+
+    app.put(format!("/workflows/{}/fields", workflow.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .json(json!({ "fields": [field(participant.id, 0.1), field(participant.id, 0.2)] }))
+        .await
+        .assert_ok()
+        .assert_json_path_where("fields", |fields: Vec<serde_json::Value>| fields.len() == 2);
+
+    app.put(format!("/workflows/{}/fields", workflow.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .json(json!({ "fields": [field(participant.id, 0.4)] }))
+        .await
+        .assert_ok();
+
+    let fields = DocumentWorkflowField::query().get().await?;
+
+    assert_eq!(fields.len(), 1);
+    assert_eq!(fields[0].document_workflow_participant_id, participant.id);
+    assert_eq!(fields[0].tenant_id, tenant.id);
+    assert_eq!(fields[0].x.to_f64(), Some(0.4));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn boxes_must_belong_to_the_workflow_and_fit_on_the_page(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let other = member_of(&tenant).await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let workflow = draft_workflow(&document, &[&user]).await?;
+    let participant = participant_of(&user).await?;
+
+    let other_document = Document::factory().for_tenant(tenant.id).create().await?;
+    draft_workflow(&other_document, &[&other]).await?;
+    let other_participant = participant_of(&other).await?;
+
+    app.put(format!("/workflows/{}/fields", workflow.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .json(json!({ "fields": [field(other_participant.id, 0.1), field(participant.id, 0.9)] }))
+        .await
+        .assert_status(422)
+        .assert_json_path_where("errors", |errors: serde_json::Value| {
+            errors.get("fields.0.participant_id").is_some() && errors.get("fields.1.width").is_some()
+        });
+
+    assert_eq!(DocumentWorkflowField::query().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_draft_can_be_loaded_for_editing(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let workflow = draft_workflow(&document, &[&user]).await?;
+
+    app.get(format!("/workflows/{}", workflow.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_json(json!({
+            "id": workflow.id.to_string(),
+            "name": workflow.name,
+            "status": "draft",
+        }))
+        .assert_json_path_where("levels.0.signatories.0.id", |id: String| id == user.id.to_string());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn editing_a_draft_keeps_the_boxes_of_signatories_who_stay(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let kept = member_of(&tenant).await?;
+    let removed = member_of(&tenant).await?;
+    let added = member_of(&tenant).await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let workflow = draft_workflow(&document, &[&kept, &removed]).await?;
+
+    for user in [&kept, &removed] {
+        DocumentWorkflowField::factory()
+            .for_(
+                DocumentWorkflowField::document_workflow_participant,
+                &participant_of(user).await?,
+            )
+            .create()
+            .await?;
+    }
+
+    app.put(format!("/workflows/{}", workflow.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&kept)
+        .json(json!({
+            "name": "Revised approval",
+            "levels": [
+                { "name": "Initial Approval", "user_ids": [added.id] },
+                { "name": "Final Approval", "user_ids": [kept.id] },
+            ],
+        }))
+        .await
+        .assert_ok();
+
+    let workflow = DocumentWorkflow::query()
+        .with(DocumentWorkflow::levels.with(DocumentWorkflowLevel::participants))
+        .find_or_fail(workflow.id)
+        .await?;
+
+    assert_eq!(workflow.name, "Revised approval");
+    assert_eq!(workflow.max_level, 2);
+
+    let mut levels = workflow.levels;
+    levels.sort_by_key(|level| level.level);
+
+    assert_eq!(levels.len(), 2);
+    assert_eq!(levels[0].name.as_deref(), Some("Initial Approval"));
+    assert_eq!(levels[0].participants[0].user_id, added.id);
+    assert_eq!(levels[1].participants[0].user_id, kept.id);
+
+    let kept_participant = participant_of(&kept).await?;
+    assert_eq!(kept_participant.document_workflow_level_id, levels[1].id);
+
+    let fields = DocumentWorkflowField::query().get().await?;
+    assert_eq!(fields.len(), 1);
+    assert_eq!(fields[0].document_workflow_participant_id, kept_participant.id);
+
+    assert!(
+        DocumentWorkflowParticipant::query()
+            .filter(DocumentWorkflowParticipant::user_id.eq(removed.id))
+            .first()
+            .await?
+            .is_none()
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn removing_levels_from_a_draft_deletes_them(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+
+    let other = member_of(&tenant).await?;
+    let workflow = draft_workflow(&document, &[&user]).await?;
+    DocumentWorkflowLevel::factory()
+        .level(2)
+        .for_(DocumentWorkflowLevel::document_workflow, &workflow)
+        .has(
+            DocumentWorkflowLevel::participants,
+            DocumentWorkflowParticipant::factory().for_(DocumentWorkflowParticipant::user, &other),
+        )
+        .create()
+        .await?;
+
+    app.put(format!("/workflows/{}", workflow.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .json(json!({ "name": "Approval", "levels": [{ "name": "Only", "user_ids": [other.id] }] }))
+        .await
+        .assert_ok();
+
+    let levels = DocumentWorkflowLevel::query()
+        .filter(DocumentWorkflowLevel::document_workflow_id.eq(workflow.id))
+        .get()
+        .await?;
+
+    assert_eq!(levels.len(), 1);
+    assert_eq!(levels[0].name.as_deref(), Some("Only"));
+    assert_eq!(participant_of(&other).await?.document_workflow_level_id, levels[0].id);
+    assert_eq!(DocumentWorkflowParticipant::query().count().await?, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_drafts_of_the_current_tenant_can_be_edited(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let started = DocumentWorkflow::factory()
+        .started()
+        .for_(DocumentWorkflow::original_document, &document)
+        .create()
+        .await?;
+    let foreign = DocumentWorkflow::factory().create().await?;
+    let body = json!({ "name": "Approval", "levels": [{ "name": "Review", "user_ids": [user.id] }] });
+
+    app.put(format!("/workflows/{}", started.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .json(body.clone())
+        .await
+        .assert_status(409);
+
+    app.put(format!("/workflows/{}", foreign.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .json(body)
+        .await
+        .assert_not_found();
+
+    app.get(format!("/workflows/{}", foreign.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}

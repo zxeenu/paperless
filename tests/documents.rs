@@ -234,6 +234,34 @@ async fn documents_page_counts_workflows_by_status(app: Application) -> laravel:
 }
 
 #[laravel::test]
+async fn documents_page_links_to_the_workflow_draft(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let tenant = Tenant::factory().create().await?;
+
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let draft = DocumentWorkflow::factory()
+        .for_(DocumentWorkflow::original_document, &document)
+        .create()
+        .await?;
+
+    app.get("/documents")
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("documents.0.draft_workflow_id", draft.id.to_string());
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn tenant_members_can_download_completed_documents(app: Application) -> laravel::Result<()> {
     let _fake_disk = storage::fake("s3").unwrap();
 

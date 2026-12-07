@@ -1,0 +1,152 @@
+use laravel::db::sqlx::types::uuid;
+use laravel::inertia::{self, Page};
+use laravel::model::Relation as _;
+use laravel::routing::Bound;
+use route_macros::get;
+use serde::Serialize;
+
+use crate::http::middleware::EnsureTenantOwnership;
+use crate::models::{
+    DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant, WorkflowStatus,
+};
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct PlacementWorkflow {
+    pub id: uuid::Uuid,
+    pub name: String,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct PlacementDocument {
+    pub id: uuid::Uuid,
+    pub original_filename: String,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct PlacementLevel {
+    pub id: uuid::Uuid,
+    pub name: String,
+    pub participants: Vec<PlacementParticipant>,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct PlacementParticipant {
+    pub id: uuid::Uuid,
+    pub user_id: uuid::Uuid,
+    pub name: String,
+    pub email: String,
+}
+
+/// A signature box, positioned and sized as fractions (0–1) of its page.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct PlacementField {
+    pub id: uuid::Uuid,
+    pub participant_id: uuid::Uuid,
+    pub page: i32,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    pub rotation: i16,
+}
+
+impl From<&DocumentWorkflowField> for PlacementField {
+    fn from(field: &DocumentWorkflowField) -> Self {
+        Self {
+            id: field.id,
+            participant_id: field.document_workflow_participant_id,
+            page: field.page,
+            x: field.x.to_f64().unwrap_or_default(),
+            y: field.y.to_f64().unwrap_or_default(),
+            width: field.width.to_f64().unwrap_or_default(),
+            height: field.height.to_f64().unwrap_or_default(),
+            rotation: field.rotation,
+        }
+    }
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct SignaturePlacementPageProps {
+    pub workflow: PlacementWorkflow,
+    pub document: PlacementDocument,
+    pub levels: Vec<PlacementLevel>,
+    pub fields: Vec<PlacementField>,
+}
+
+#[get(
+    path = "/workflows/{document_workflow}/signature-placement",
+    group = Web,
+    props = SignaturePlacementPageProps,
+    middleware(EnsureTenantOwnership::<DocumentWorkflow>::new())
+)]
+pub async fn handler(Bound(mut workflow): Bound<DocumentWorkflow>) -> laravel::Result<Page> {
+    laravel::abort_if(workflow.status != WorkflowStatus::Draft, 409)?;
+
+    workflow
+        .load((
+            DocumentWorkflow::original_document,
+            DocumentWorkflow::levels
+                .query(|levels| {
+                    levels
+                        .filter(DocumentWorkflowLevel::deleted_at.is_null())
+                        .order_by(DocumentWorkflowLevel::level.asc())
+                })
+                .with(
+                    DocumentWorkflowLevel::participants
+                        .query(|participants| {
+                            participants
+                                .filter(DocumentWorkflowParticipant::deleted_at.is_null())
+                                .order_by(DocumentWorkflowParticipant::created_at.asc())
+                        })
+                        .with((
+                            DocumentWorkflowParticipant::user,
+                            DocumentWorkflowParticipant::fields
+                                .query(|fields| fields.filter(DocumentWorkflowField::deleted_at.is_null())),
+                        )),
+                ),
+        ))
+        .await?;
+
+    let fields = workflow
+        .levels
+        .iter()
+        .flat_map(|level| &level.participants)
+        .flat_map(|participant| &participant.fields)
+        .map(PlacementField::from)
+        .collect();
+
+    let levels = workflow
+        .levels
+        .iter()
+        .map(|level| PlacementLevel {
+            id: level.id,
+            name: level.name.clone().unwrap_or_else(|| format!("Level {}", level.level)),
+            participants: level
+                .participants
+                .iter()
+                .map(|participant| PlacementParticipant {
+                    id: participant.id,
+                    user_id: participant.user_id,
+                    name: participant.user.name.clone(),
+                    email: participant.user.email.clone(),
+                })
+                .collect(),
+        })
+        .collect();
+
+    Ok(inertia::render(
+        "Workflows/SignaturePlacement",
+        SignaturePlacementPageProps {
+            workflow: PlacementWorkflow {
+                id: workflow.id,
+                name: workflow.name.clone(),
+            },
+            document: PlacementDocument {
+                id: workflow.original_document.id,
+                original_filename: workflow.original_document.original_filename.clone(),
+            },
+            levels,
+            fields,
+        },
+    ))
+}

@@ -1,4 +1,4 @@
-use crate::models::{Document, WorkflowStatus};
+use crate::models::{Document, DocumentWorkflow, WorkflowStatus};
 use crate::tenancy::current_tenant_id;
 
 use laravel::db::sqlx::types::uuid;
@@ -50,6 +50,9 @@ pub struct DocumentListItem {
     /// Send back as `version` when editing the document, so stale edits are rejected.
     pub version: i64,
 
+    /// The workflow being built for this document, if any.
+    pub draft_workflow_id: Option<uuid::Uuid>,
+
     pub workflow_counts: DocumentWorkflowCounts,
 }
 
@@ -99,6 +102,19 @@ pub async fn handler(Query(params): Query<DocumentsQuery>) -> laravel::Result<Pa
         .get()
         .await?;
 
+    let mut draft_workflow_ids: HashMap<uuid::Uuid, uuid::Uuid> = DocumentWorkflow::query()
+        .filter(
+            DocumentWorkflow::tenant_id.eq(tenant_id)
+                & DocumentWorkflow::original_document_id.is_in(&document_ids)
+                & DocumentWorkflow::status.eq(WorkflowStatus::Draft)
+                & DocumentWorkflow::deleted_at.is_null(),
+        )
+        .get()
+        .await?
+        .into_iter()
+        .map(|workflow| (workflow.original_document_id, workflow.id))
+        .collect();
+
     let mut workflow_counts: HashMap<uuid::Uuid, DocumentWorkflowCounts> = HashMap::new();
 
     for (document_id, status, count) in workflow_rows {
@@ -136,6 +152,8 @@ pub async fn handler(Query(params): Query<DocumentsQuery>) -> laravel::Result<Pa
             deleted_by_user_id: document.deleted_by_user_id,
 
             version: document.version,
+
+            draft_workflow_id: draft_workflow_ids.remove(&document.id),
 
             workflow_counts: workflow_counts.remove(&document.id).unwrap_or_default(),
         })

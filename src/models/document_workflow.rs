@@ -28,6 +28,12 @@ pub enum WorkflowStatus {
     Cancelled,
 }
 
+impl WorkflowStatus {
+    /// While a document has a workflow in one of these, it can't start another: an ongoing
+    /// workflow blocks until it finishes, and an approved one blocks for good.
+    pub const BLOCKS_NEW_WORKFLOW: [Self; 4] = [Self::Draft, Self::Pending, Self::RecallPending, Self::Approved];
+}
+
 /// Who may recall a running workflow.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -51,6 +57,7 @@ pub struct DocumentWorkflow {
     pub created_by_user_id: uuid::Uuid,
     pub tenant_id: uuid::Uuid,
 
+    pub name: String,
     pub r#type: WorkflowType,
     pub status: WorkflowStatus,
 
@@ -123,6 +130,7 @@ impl DocumentWorkflowFactory {
         create!(DocumentWorkflow {
             original_document: Document::factory(),
             created_by_user: User::factory(),
+            name: "Approval",
             r#type: WorkflowType::ElectronicSignature,
             status: WorkflowStatus::Draft,
             max_level: 1i16,

@@ -55,15 +55,21 @@ export interface SignatureWorkflowDraft {
     signatories: WorkflowSignatory[];
 }
 
+export interface WorkflowBuilderValues {
+    workflowName: string;
+    levels: WorkflowLevel[];
+    signatories: WorkflowSignatory[];
+}
+
 interface ElectronicSignatureWorkflowBuilderProps {
     document: WorkflowDocument;
-    onContinue: (draft: SignatureWorkflowDraft) => void;
+    /** A saved draft to edit; a new workflow starts from the defaults. */
+    initial?: WorkflowBuilderValues;
+    onContinue: (draft: SignatureWorkflowDraft) => Promise<void>;
 }
 
 const initialLevels: WorkflowLevel[] = [
-    { id: "level-1", name: "Initial Review", signatories: [] },
-    { id: "level-2", name: "Department Approval", signatories: [] },
-    { id: "level-3", name: "Final Approval", signatories: [] },
+    { id: "level-1", name: "Initial Approval", signatories: [] },
 ];
 
 function getInitials(name: string) {
@@ -76,15 +82,18 @@ function getInitials(name: string) {
 
 export default function ElectronicSignatureWorkflowBuilder({
     document,
+    initial,
     onContinue,
 }: ElectronicSignatureWorkflowBuilderProps) {
     const [workflowName, setWorkflowName] = useState(
-        `${document.original_filename.replace(/\.pdf$/i, "")} - Approval`,
+        initial?.workflowName ?? `${document.original_filename.replace(/\.pdf$/i, "")} - Approval`,
     );
 
-    const [levels, setLevels] = useState<WorkflowLevel[]>(initialLevels);
-    const [users, setUsers] = useState<WorkflowSignatory[]>([]);
+    const [levels, setLevels] = useState<WorkflowLevel[]>(initial?.levels ?? initialLevels);
+    const [users, setUsers] = useState<WorkflowSignatory[]>(initial?.signatories ?? []);
     const [search, setSearch] = useState("");
+    const [submitting, setSubmitting] = useState(false);
+    const [submitError, setSubmitError] = useState<string | null>(null);
 
     const [debouncedSearch] = useDebouncedValue(search.trim(), 250);
 
@@ -204,13 +213,24 @@ export default function ElectronicSignatureWorkflowBuilder({
         return users.find((user) => user.id === userId);
     }
 
-    function continueToPlacement() {
-        onContinue({
-            document,
-            workflowName,
-            levels,
-            signatories: assignedUsers,
-        });
+    async function continueToPlacement() {
+        setSubmitting(true);
+        setSubmitError(null);
+
+        try {
+            await onContinue({
+                document,
+                workflowName,
+                levels,
+                signatories: assignedUsers,
+            });
+        } catch (caught) {
+            setSubmitError(
+                caught instanceof Error ? caught.message : "Could not save the workflow.",
+            );
+        } finally {
+            setSubmitting(false);
+        }
     }
 
     return (
@@ -450,13 +470,22 @@ export default function ElectronicSignatureWorkflowBuilder({
 
             <Divider />
 
+            {submitError && (
+                <Alert color="red" title="Workflow not saved">
+                    {submitError}
+                </Alert>
+            )}
+
             <Group justify="flex-end">
                 <Button
                     rightSection={<IconArrowRight size={16} />}
                     disabled={!canContinue}
+                    loading={submitting}
                     onClick={continueToPlacement}
                 >
-                    Continue to signature placement
+                    {initial
+                        ? "Save and continue to signature placement"
+                        : "Continue to signature placement"}
                 </Button>
             </Group>
         </Stack>

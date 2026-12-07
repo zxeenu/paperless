@@ -59,8 +59,10 @@
 ### Workflow features
 
 - [x] Signature placement UI (PDF rendering, field placement, signatory picker).
-- [ ] Persist the workflow builder (currently in `sessionStorage`) as a `draft` workflow with levels, participants, and fields.
-- [ ] `signature_placement_page` loads the real workflow and document (currently placeholder data).
+- [x] Persist the workflow builder as a `draft` workflow with levels, participants, and fields (`POST /documents/{document}/workflows`, `PUT /workflows/{document_workflow}/fields`).
+- [x] Edit a draft's name, levels, and signatories from the documents list (`GET`/`PUT /workflows/{document_workflow}`); signatories who stay keep their placed boxes.
+- [ ] Discard a draft workflow.
+- [x] `signature_placement_page` loads the real workflow and document (`/workflows/{document_workflow}/signature-placement`).
 - [ ] Start a workflow: `draft` → `pending`, activate level 1, notify participants.
 - [ ] Approve/reject decisions, progress levels, skip later levels on rejection (sections 4, 5).
 - [ ] Remove participants during an active flow through soft removal, preserving decisions in audit history.
@@ -140,19 +142,19 @@ Platform screens may explicitly include inactive documents. Ongoing workflows mu
 
 One row represents one execution of a workflow against a document.
 
-| Column | Type | Nullable | Description |
-| --- | --- | --- | --- |
-| `id` | UUID | No | Primary key |
-| `document_id` | UUID | No | FK to `documents.id` (implemented as `original_document_id`) |
-| `created_by` | UUID | No | FK to `users.id`; workflow owner/initiator (implemented as `created_by_user_id`) |
-| `type` | VARCHAR | No | e.g. `electronic_signature` |
-| `status` | VARCHAR | No | Workflow status |
-| `max_level` | SMALLINT | No | Configured approval level count |
-| `current_level` | SMALLINT | Yes | Active level |
-| `recall_policy` | VARCHAR | No | `owner`, `permission`, or `approval` |
-| `started_at` | TIMESTAMPTZ | Yes | Start time |
-| `completed_at` | TIMESTAMPTZ | Yes | Terminal-state time |
-| `created_at`, `updated_at` | TIMESTAMPTZ | No | Timestamps |
+| Column                     | Type        | Nullable | Description                                                                      |
+| -------------------------- | ----------- | -------- | -------------------------------------------------------------------------------- |
+| `id`                       | UUID        | No       | Primary key                                                                      |
+| `document_id`              | UUID        | No       | FK to `documents.id` (implemented as `original_document_id`)                     |
+| `created_by`               | UUID        | No       | FK to `users.id`; workflow owner/initiator (implemented as `created_by_user_id`) |
+| `type`                     | VARCHAR     | No       | e.g. `electronic_signature`                                                      |
+| `status`                   | VARCHAR     | No       | Workflow status                                                                  |
+| `max_level`                | SMALLINT    | No       | Configured approval level count                                                  |
+| `current_level`            | SMALLINT    | Yes      | Active level                                                                     |
+| `recall_policy`            | VARCHAR     | No       | `owner`, `permission`, or `approval`                                             |
+| `started_at`               | TIMESTAMPTZ | Yes      | Start time                                                                       |
+| `completed_at`             | TIMESTAMPTZ | Yes      | Terminal-state time                                                              |
+| `created_at`, `updated_at` | TIMESTAMPTZ | No       | Timestamps                                                                       |
 
 Statuses: `draft`, `pending`, `recall_pending`, `approved`, `rejected`, `recalled`, `cancelled`.
 
@@ -261,12 +263,12 @@ Participant removal/re-addition are typed, audited configuration actions; they d
 
 # 10. Document Workflow Eligibility
 
-| Existing workflow state | Can start another? |
-| --- | --- |
-| No previous workflow | Yes |
-| `draft`, `pending`, `recall_pending` | No |
-| `approved` | No |
-| `rejected`, `recalled`, `cancelled` | Yes |
+| Existing workflow state              | Can start another? |
+| ------------------------------------ | ------------------ |
+| No previous workflow                 | Yes                |
+| `draft`, `pending`, `recall_pending` | No                 |
+| `approved`                           | No                 |
+| `rejected`, `recalled`, `cancelled`  | Yes                |
 
 The partial unique index enforces one ongoing workflow under concurrency; application logic enforces the approved-document restriction. To re-approve, create a new document version or derived document.
 

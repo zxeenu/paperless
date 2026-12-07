@@ -4,6 +4,7 @@ import {
     Badge,
     Box,
     Group,
+    Menu,
     Paper,
     SegmentedControl,
     Skeleton,
@@ -13,6 +14,7 @@ import {
 } from "@mantine/core";
 import {
     IconAlertCircle,
+    IconCheck,
     IconChevronLeft,
     IconChevronRight,
     IconFileText,
@@ -20,6 +22,7 @@ import {
     IconMinus,
     IconPlus,
     IconPointer,
+    IconResize,
     IconSquarePlus,
     IconTrash,
 } from "@tabler/icons-react";
@@ -39,6 +42,7 @@ import {
     Stage,
     Transformer,
 } from "react-konva";
+import { ActionMenuItems, type ActionSection } from "@/components/ActionMenu";
 import { api } from "@/lib/api";
 
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
@@ -74,6 +78,47 @@ type PageDimensions = {
     height: number;
 };
 
+type CursorMode = "select" | "add" | "add-all";
+
+type BoxSize = {
+    width: number;
+    height: number;
+};
+
+// Fractions of the page, like the fields themselves.
+const BOX_SIZES = {
+    small: { width: 0.2, height: 0.065 },
+    medium: { width: 0.28, height: 0.09 },
+    large: { width: 0.36, height: 0.115 },
+} satisfies Record<string, BoxSize>;
+
+type BoxSizeName = keyof typeof BOX_SIZES;
+
+const BOX_SIZE_OPTIONS: { value: BoxSizeName; label: string }[] = [
+    { value: "small", label: "Small" },
+    { value: "medium", label: "Medium" },
+    { value: "large", label: "Large" },
+];
+
+const CURSOR_MODES: { value: CursorMode; label: string; icon: typeof IconPointer }[] = [
+    { value: "select", label: "Select", icon: IconPointer },
+    { value: "add", label: "Place on page", icon: IconSquarePlus },
+    { value: "add-all", label: "Place on all pages", icon: IconLayersOff },
+];
+
+type ContextMenuState = {
+    x: number;
+    y: number;
+    fieldId: string | null;
+};
+
+/** What was right-clicked: a box, or an empty point on the page. */
+type CanvasTarget = {
+    x: number;
+    y: number;
+    field: SignatureField | null;
+};
+
 export default function PdfSignaturePlacement({
     documentId,
     filename,
@@ -91,7 +136,10 @@ export default function PdfSignaturePlacement({
     const [renderError, setRenderError] = useState<string | null>(null);
     const [zoom, setZoom] = useState(1);
     const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
-    const [cursorMode, setCursorMode] = useState<"select" | "add" | "add-all">("select");
+    const [cursorMode, setCursorMode] = useState<CursorMode>("select");
+    const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+    const [newBoxSize, setNewBoxSize] = useState<BoxSizeName>("medium");
+    const newBox = BOX_SIZES[newBoxSize];
     const [pointerPosition, setPointerPosition] = useState<{ x: number; y: number } | null>(null);
     const [containerWidth, setContainerWidth] = useState(640);
 
@@ -317,11 +365,10 @@ export default function PdfSignaturePlacement({
     const skeletonPageHeight = skeletonPageWidth * Math.SQRT2;
 
     const addFieldAt = useCallback(
-        (position: { x: number; y: number }) => {
+        (position: { x: number; y: number }, allPages: boolean) => {
             if (!selectedSignatory || !pageDimensions || !pageWidth || !pageHeight) return;
 
-            const width = 0.28;
-            const height = 0.09;
+            const { width, height } = newBox;
 
             const x = Math.max(
                 0,
@@ -333,10 +380,9 @@ export default function PdfSignaturePlacement({
                 Math.min(1 - height, (position.y - (height * pageHeight) / 2) / pageHeight),
             );
 
-            const pages =
-                cursorMode === "add-all"
-                    ? Array.from({ length: pdf?.numPages ?? 0 }, (_, index) => index + 1)
-                    : [pageNumber];
+            const pages = allPages
+                ? Array.from({ length: pdf?.numPages ?? 0 }, (_, index) => index + 1)
+                : [pageNumber];
 
             const newFields: SignatureField[] = pages.map((page) => ({
                 id: `signature-field-${crypto.randomUUID()}`,
@@ -354,8 +400,8 @@ export default function PdfSignaturePlacement({
             setSelectedFieldId(newFields.find((field) => field.page === pageNumber)?.id ?? null);
         },
         [
-            cursorMode,
             fields,
+            newBox,
             onFieldsChange,
             pageDimensions,
             pageHeight,
@@ -427,6 +473,133 @@ export default function PdfSignaturePlacement({
         },
         [fields, onFieldsChange],
     );
+
+    function resizeField(id: string, size: BoxSize) {
+        const field = fields.find((item) => item.id === id);
+        if (!field) return;
+
+        // Resize around the box's centre so it stays where the user put it.
+        const centerX = field.x + field.width / 2;
+        const centerY = field.y + field.height / 2;
+
+        updateField(id, {
+            width: size.width,
+            height: size.height,
+            x: Math.max(0, Math.min(1 - size.width, centerX - size.width / 2)),
+            y: Math.max(0, Math.min(1 - size.height, centerY - size.height / 2)),
+        });
+    }
+
+    function openContextMenu(event: Konva.KonvaEventObject<PointerEvent>) {
+        event.evt.preventDefault();
+
+        const position = event.target.getStage()?.getPointerPosition();
+        if (!position) return;
+
+        // A box's rectangle and label sit inside its group, which carries the field's id.
+        const fieldId =
+            [event.target.id(), event.target.getParent()?.id()].find(
+                (id) => id && fields.some((field) => field.id === id),
+            ) ?? null;
+
+        if (fieldId) {
+            const field = fields.find((item) => item.id === fieldId);
+
+            setCursorMode("select");
+            setSelectedFieldId(fieldId);
+            if (field) onSelectedSignatoryChange(field.signatoryId);
+        }
+
+        setContextMenu({ x: position.x, y: position.y, fieldId });
+    }
+
+    const contextTarget: CanvasTarget | null = contextMenu && {
+        x: contextMenu.x,
+        y: contextMenu.y,
+        field: fields.find((field) => field.id === contextMenu.fieldId) ?? null,
+    };
+
+    const signatoryName = (id: string) =>
+        signatories.find((signatory) => signatory.id === id)?.name ?? "Signatory";
+
+    const canvasActions: ActionSection<CanvasTarget>[] = [
+        {
+            label: (target) => (target.field ? signatoryName(target.field.signatoryId) : ""),
+            hidden: (target) => target.field === null,
+            actions: [
+                ...BOX_SIZE_OPTIONS.map(({ value, label }) => ({
+                    key: `resize-${value}`,
+                    label: `Resize to ${label.toLowerCase()}`,
+                    icon: <IconResize size={15} />,
+                    checked: (target: CanvasTarget) =>
+                        target.field?.width === BOX_SIZES[value].width &&
+                        target.field?.height === BOX_SIZES[value].height,
+                    run: (target: CanvasTarget) => {
+                        if (target.field) resizeField(target.field.id, BOX_SIZES[value]);
+                    },
+                })),
+                {
+                    key: "delete-box",
+                    label: "Delete box",
+                    icon: <IconTrash size={15} />,
+                    color: "red",
+                    run: (target) => {
+                        const field = target.field;
+                        if (!field) return;
+
+                        onFieldsChange(fields.filter((item) => item.id !== field.id));
+                        setSelectedFieldId(null);
+                    },
+                },
+            ],
+        },
+        {
+            label: () =>
+                selectedSignatoryDetails
+                    ? `Place for ${selectedSignatoryDetails.name}`
+                    : "Place a signature box",
+            hidden: (target) => target.field !== null,
+            actions: [
+                {
+                    key: "add-here",
+                    label: "Add box here",
+                    icon: <IconSquarePlus size={15} />,
+                    disabled: () =>
+                        !selectedSignatoryDetails && "Choose a signatory in the sidebar first.",
+                    run: (target) => addFieldAt(target, false),
+                },
+                {
+                    key: "add-here-every-page",
+                    label: "Add box here on every page",
+                    icon: <IconLayersOff size={15} />,
+                    disabled: () =>
+                        !selectedSignatoryDetails && "Choose a signatory in the sidebar first.",
+                    run: (target) => addFieldAt(target, true),
+                },
+            ],
+        },
+        {
+            label: "New box size",
+            hidden: (target) => target.field !== null,
+            actions: BOX_SIZE_OPTIONS.map(({ value, label }) => ({
+                key: `new-size-${value}`,
+                label,
+                icon: <IconResize size={15} />,
+                checked: () => newBoxSize === value,
+                run: () => setNewBoxSize(value),
+            })),
+        },
+        {
+            label: "Cursor mode",
+            actions: CURSOR_MODES.map(({ value, label, icon: Icon }) => ({
+                key: `mode-${value}`,
+                label,
+                icon: <Icon size={15} />,
+                checked: () => cursorMode === value,
+                run: () => setCursorMode(value),
+            })),
+        },
+    ];
 
     return (
         <Stack gap="sm">
@@ -591,8 +764,10 @@ export default function PdfSignaturePlacement({
                             height={pageHeight}
                             onMouseMove={handleStagePointerMove}
                             onMouseLeave={handleStagePointerLeave}
+                            onContextMenu={openContextMenu}
                             onMouseDown={(event) => {
                                 if (
+                                    event.evt.button !== 0 ||
                                     cursorMode === "select" ||
                                     event.target !== event.target.getStage()
                                 ) {
@@ -601,7 +776,7 @@ export default function PdfSignaturePlacement({
 
                                 const position = event.target.getStage()?.getPointerPosition();
 
-                                if (position) addFieldAt(position);
+                                if (position) addFieldAt(position, cursorMode === "add-all");
                             }}
                             onTouchStart={(event) => {
                                 if (
@@ -613,7 +788,7 @@ export default function PdfSignaturePlacement({
 
                                 const position = event.target.getStage()?.getPointerPosition();
 
-                                if (position) addFieldAt(position);
+                                if (position) addFieldAt(position, cursorMode === "add-all");
                             }}
                         >
                             <Layer listening={false}>
@@ -751,61 +926,58 @@ export default function PdfSignaturePlacement({
 
                                 {cursorMode !== "select" &&
                                     pointerPosition &&
-                                    selectedSignatoryDetails && (
-                                        <KonvaGroup listening={false}>
-                                            <Rect
-                                                x={Math.max(
-                                                    0,
-                                                    Math.min(
-                                                        pageWidth - pageWidth * 0.28,
-                                                        pointerPosition.x - (pageWidth * 0.28) / 2,
-                                                    ),
-                                                )}
-                                                y={Math.max(
-                                                    0,
-                                                    Math.min(
-                                                        pageHeight - pageHeight * 0.09,
-                                                        pointerPosition.y - (pageHeight * 0.09) / 2,
-                                                    ),
-                                                )}
-                                                width={pageWidth * 0.28}
-                                                height={pageHeight * 0.09}
-                                                fill="rgba(64, 192, 87, 0.18)"
-                                                stroke="#2f9e44"
-                                                strokeWidth={2}
-                                                dash={[6, 4]}
-                                                cornerRadius={3}
-                                            />
+                                    selectedSignatoryDetails &&
+                                    (() => {
+                                        const width = pageWidth * newBox.width;
+                                        const height = pageHeight * newBox.height;
+                                        const x = Math.max(
+                                            0,
+                                            Math.min(
+                                                pageWidth - width,
+                                                pointerPosition.x - width / 2,
+                                            ),
+                                        );
+                                        const y = Math.max(
+                                            0,
+                                            Math.min(
+                                                pageHeight - height,
+                                                pointerPosition.y - height / 2,
+                                            ),
+                                        );
+                                        const scope =
+                                            cursorMode === "add-all"
+                                                ? `All ${pdf?.numPages ?? ""} pages`
+                                                : "This page only";
 
-                                            <KonvaText
-                                                x={Math.max(
-                                                    0,
-                                                    Math.min(
-                                                        pageWidth - pageWidth * 0.28,
-                                                        pointerPosition.x - (pageWidth * 0.28) / 2,
-                                                    ),
-                                                )}
-                                                y={Math.max(
-                                                    0,
-                                                    Math.min(
-                                                        pageHeight - pageHeight * 0.09,
-                                                        pointerPosition.y - (pageHeight * 0.09) / 2,
-                                                    ),
-                                                )}
-                                                width={pageWidth * 0.28}
-                                                height={pageHeight * 0.09}
-                                                text={selectedSignatoryDetails.name}
-                                                align="center"
-                                                verticalAlign="middle"
-                                                fontSize={Math.max(
-                                                    10,
-                                                    Math.min(14, pageHeight * 0.09 * 0.28),
-                                                )}
-                                                fill="#2b8a3e"
-                                                ellipsis
-                                            />
-                                        </KonvaGroup>
-                                    )}
+                                        return (
+                                            <KonvaGroup listening={false} x={x} y={y}>
+                                                <Rect
+                                                    width={width}
+                                                    height={height}
+                                                    fill="rgba(64, 192, 87, 0.18)"
+                                                    stroke="#2f9e44"
+                                                    strokeWidth={2}
+                                                    dash={[6, 4]}
+                                                    cornerRadius={3}
+                                                />
+
+                                                <KonvaText
+                                                    width={width}
+                                                    height={height}
+                                                    text={`${selectedSignatoryDetails.name}\n${scope}`}
+                                                    align="center"
+                                                    verticalAlign="middle"
+                                                    lineHeight={1.25}
+                                                    fontSize={Math.max(
+                                                        9,
+                                                        Math.min(13, height * 0.24),
+                                                    )}
+                                                    fill="#2b8a3e"
+                                                    ellipsis
+                                                />
+                                            </KonvaGroup>
+                                        );
+                                    })()}
 
                                 {cursorMode === "select" && (
                                     <Transformer
@@ -832,6 +1004,40 @@ export default function PdfSignaturePlacement({
                                 )}
                             </Layer>
                         </Stage>
+
+                        <Menu
+                            opened={contextMenu !== null}
+                            onChange={(opened) => {
+                                if (!opened) setContextMenu(null);
+                            }}
+                            position="bottom-start"
+                            offset={2}
+                            shadow="md"
+                            width={240}
+                            withinPortal
+                        >
+                            <Menu.Target>
+                                <Box
+                                    style={{
+                                        position: "absolute",
+                                        left: contextMenu?.x ?? 0,
+                                        top: contextMenu?.y ?? 0,
+                                        width: 0,
+                                        height: 0,
+                                        pointerEvents: "none",
+                                    }}
+                                />
+                            </Menu.Target>
+
+                            <Menu.Dropdown>
+                                {contextTarget && (
+                                    <ActionMenuItems
+                                        sections={canvasActions}
+                                        item={contextTarget}
+                                    />
+                                )}
+                            </Menu.Dropdown>
+                        </Menu>
                     </Box>
                 )}
 
@@ -864,8 +1070,8 @@ export default function PdfSignaturePlacement({
                                         ? "Select boxes to move, resize or delete them."
                                         : selectedSignatoryDetails
                                           ? cursorMode === "add-all"
-                                              ? `Click once to add the same signature box for ${selectedSignatoryDetails.name} to every page.`
-                                              : `Click the PDF to add a signature box for ${selectedSignatoryDetails.name}.`
+                                              ? `Click once to place a signature box for ${selectedSignatoryDetails.name} at the same position on every page.`
+                                              : `Click the PDF to place a signature box for ${selectedSignatoryDetails.name} on this page.`
                                           : "Choose a signatory in the sidebar before adding a box."}
                                 </Text>
                             </Box>
@@ -873,38 +1079,16 @@ export default function PdfSignaturePlacement({
                             <Group gap="xs">
                                 <SegmentedControl
                                     value={cursorMode}
-                                    onChange={(value) =>
-                                        setCursorMode(value as "select" | "add" | "add-all")
-                                    }
-                                    data={[
-                                        {
-                                            value: "select",
-                                            label: (
-                                                <Group gap={6} wrap="nowrap">
-                                                    <IconPointer size={15} />
-                                                    Select
-                                                </Group>
-                                            ),
-                                        },
-                                        {
-                                            value: "add",
-                                            label: (
-                                                <Group gap={6} wrap="nowrap">
-                                                    <IconSquarePlus size={15} />
-                                                    Add box
-                                                </Group>
-                                            ),
-                                        },
-                                        {
-                                            value: "add-all",
-                                            label: (
-                                                <Group gap={6} wrap="nowrap">
-                                                    <IconLayersOff size={15} />
-                                                    All pages
-                                                </Group>
-                                            ),
-                                        },
-                                    ]}
+                                    onChange={(value) => setCursorMode(value as CursorMode)}
+                                    data={CURSOR_MODES.map(({ value, label, icon: Icon }) => ({
+                                        value,
+                                        label: (
+                                            <Group gap={6} wrap="nowrap">
+                                                <Icon size={15} />
+                                                {label}
+                                            </Group>
+                                        ),
+                                    }))}
                                 />
 
                                 <Tooltip label="Delete selected box">
@@ -925,10 +1109,10 @@ export default function PdfSignaturePlacement({
                         <Group justify="space-between">
                             <Text size="xs" c="dimmed">
                                 {cursorMode === "select"
-                                    ? "Select mode: click a box, drag to move, use handles to resize, or press Delete."
+                                    ? "Select mode: click a box, drag to move, use handles to resize, or press Delete. Right-click for more."
                                     : cursorMode === "add-all"
-                                      ? "All pages mode: one click adds a box at the same relative position on every page."
-                                      : "Add box mode: the preview follows your cursor; click an empty area of the PDF to place it."}
+                                      ? "Place on all pages: one click places a box at the same position on every page. Right-click to change the box size."
+                                      : "Place on page: the preview follows your cursor; click an empty area of the PDF to place it. Right-click to change the box size."}
                             </Text>
 
                             <Text size="xs" c="dimmed">

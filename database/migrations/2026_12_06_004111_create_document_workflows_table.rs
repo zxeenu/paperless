@@ -18,6 +18,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
             table.foreign_uuid("tenant_id").references("tenants");
 
+            table.string("name");
             table.string("type");
             table.string("status").default("draft");
 

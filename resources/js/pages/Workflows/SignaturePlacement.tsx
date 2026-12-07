@@ -14,70 +14,84 @@ import {
     Title,
 } from "@mantine/core";
 import { IconArrowLeft, IconCheck, IconFileText, IconUsers } from "@tabler/icons-react";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import type {
-    WorkflowDocument,
     WorkflowLevel,
     WorkflowSignatory,
 } from "@/components/ElectronicSignatureWorkflowBuilder";
 import type { SignatureField } from "@/components/PdfSignaturePlacement";
 import SignatureWorkflowSidebar from "@/components/SignatureWorkflowSidebar";
+import { api } from "@/lib/api";
+import type { components } from "@/types/api";
 
 const PdfSignaturePlacement = lazy(() => import("@/components/PdfSignaturePlacement"));
 
-interface SignaturePlacementPageProps {
-    document: WorkflowDocument;
-}
+type PageProps = components["schemas"]["SignaturePlacementPageProps"];
+type PlacementField = components["schemas"]["PlacementField"];
 
-interface StoredPlacementDraft {
-    workflowName: string;
-    levels: WorkflowLevel[];
-    signatories: WorkflowSignatory[];
-    fields: SignatureField[];
-    selectedSignatory: string | null;
-}
-
-function storageKey(documentId: string | number) {
-    return `paperless:signature-workflow-draft:${documentId}`;
-}
-
-function readDraft(documentId: string | number): StoredPlacementDraft | null {
-    if (typeof window === "undefined") return null;
-
-    try {
-        const raw = window.sessionStorage.getItem(storageKey(documentId));
-        if (!raw) return null;
-
-        const parsed = JSON.parse(raw) as StoredPlacementDraft;
-        if (
-            typeof parsed.workflowName !== "string" ||
-            !Array.isArray(parsed.levels) ||
-            !Array.isArray(parsed.signatories)
-        ) {
-            return null;
-        }
-
-        return {
-            workflowName: parsed.workflowName,
-            levels: parsed.levels,
-            signatories: parsed.signatories,
-            fields: Array.isArray(parsed.fields) ? parsed.fields : [],
-            selectedSignatory: parsed.selectedSignatory ?? parsed.signatories[0]?.id ?? null,
-        };
-    } catch {
-        return null;
-    }
-}
-
-export default function SignaturePlacementPage({ document }: SignaturePlacementPageProps) {
-    const [draft] = useState(() => readDraft(document.id));
-    const [fields, setFields] = useState<SignatureField[]>(draft?.fields ?? []);
-    const [selectedSignatory, setSelectedSignatory] = useState<string | null>(
-        draft?.selectedSignatory ?? draft?.signatories[0]?.id ?? null,
+export default function SignaturePlacementPage({
+    workflow,
+    document,
+    levels: placementLevels,
+    fields: savedFields,
+}: PageProps) {
+    // The placement UI identifies people by user; the server stores boxes per participant.
+    // Each user appears in a workflow once, so the two map one to one.
+    const participants = useMemo(
+        () => placementLevels.flatMap((level) => level.participants),
+        [placementLevels],
     );
-    const [saved, setSaved] = useState(false);
 
-    const signatories = useMemo(() => draft?.signatories ?? [], [draft]);
+    const signatories: WorkflowSignatory[] = useMemo(
+        () => participants.map(({ user_id, name, email }) => ({ id: user_id, name, email })),
+        [participants],
+    );
+
+    const levels: WorkflowLevel[] = useMemo(
+        () =>
+            placementLevels.map((level) => ({
+                id: level.id,
+                name: level.name,
+                signatories: level.participants.map((participant) => participant.user_id),
+            })),
+        [placementLevels],
+    );
+
+    function toSignatureFields(placed: PlacementField[]): SignatureField[] {
+        return placed.flatMap((field) => {
+            const participant = participants.find((item) => item.id === field.participant_id);
+
+            if (!participant) return [];
+
+            return [
+                {
+                    id: field.id,
+                    signatoryId: participant.user_id,
+                    page: field.page,
+                    x: field.x,
+                    y: field.y,
+                    width: field.width,
+                    height: field.height,
+                    rotation: field.rotation,
+                },
+            ];
+        });
+    }
+
+    const [fields, setFieldsState] = useState<SignatureField[]>(() =>
+        toSignatureFields(savedFields),
+    );
+    const [selectedSignatory, setSelectedSignatory] = useState<string | null>(
+        signatories[0]?.id ?? null,
+    );
+    const [dirty, setDirty] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState<string | null>(null);
+
+    function setFields(next: SignatureField[] | ((current: SignatureField[]) => SignatureField[])) {
+        setFieldsState(next);
+        setDirty(true);
+    }
 
     const assignedSignatories = useMemo(
         () =>
@@ -87,71 +101,72 @@ export default function SignaturePlacementPage({ document }: SignaturePlacementP
 
     const completedLevels = useMemo(
         () =>
-            (draft?.levels ?? []).filter(
+            levels.filter(
                 (level) =>
                     level.signatories.length > 0 &&
                     level.signatories.every((id) =>
                         fields.some((field) => field.signatoryId === id),
                     ),
             ),
-        [draft, fields],
+        [levels, fields],
     );
 
     const allPlacementComplete =
         signatories.length > 0 && assignedSignatories.length === signatories.length;
 
-    useEffect(() => {
-        if (!draft) return;
+    async function savePlacement() {
+        setSaving(true);
+        setSaveError(null);
 
-        const nextDraft: StoredPlacementDraft = {
-            workflowName: draft.workflowName,
-            levels: draft.levels,
-            signatories: draft.signatories,
-            fields,
-            selectedSignatory,
-        };
+        try {
+            const { data, error } = await api.PUT("/workflows/{document_workflow}/fields", {
+                params: { path: { document_workflow: workflow.id } },
+                headers: {
+                    Accept: "application/json",
+                    "X-Requested-With": "XMLHttpRequest",
+                },
+                body: {
+                    fields: fields.flatMap((field) => {
+                        const participant = participants.find(
+                            (item) => item.user_id === field.signatoryId,
+                        );
 
-        window.sessionStorage.setItem(storageKey(document.id), JSON.stringify(nextDraft));
-        setSaved(false);
-    }, [document.id, draft, fields, selectedSignatory]);
+                        if (!participant) return [];
 
-    function saveDraft() {
-        if (!draft) return;
+                        return [
+                            {
+                                participant_id: participant.id,
+                                page: field.page,
+                                x: field.x,
+                                y: field.y,
+                                width: field.width,
+                                height: field.height,
+                                rotation: Math.round(field.rotation),
+                            },
+                        ];
+                    }),
+                },
+            });
 
-        window.sessionStorage.setItem(
-            storageKey(document.id),
-            JSON.stringify({
-                workflowName: draft.workflowName,
-                levels: draft.levels,
-                signatories: draft.signatories,
-                fields,
-                selectedSignatory,
-            } satisfies StoredPlacementDraft),
-        );
-        setSaved(true);
+            if (error || !data) {
+                throw new Error(error?.message ?? "Could not save the placement.");
+            }
+
+            setFieldsState(toSignatureFields(data.fields));
+            setDirty(false);
+        } catch (caught) {
+            setSaveError(
+                caught instanceof Error ? caught.message : "Could not save the placement.",
+            );
+        } finally {
+            setSaving(false);
+        }
     }
 
     function returnToDocuments() {
-        router.visit("/documents");
-    }
+        if (dirty && !window.confirm("You have unsaved placement changes. Leave anyway?")) return;
 
-    if (!draft) {
-        return (
-            <Stack gap="md">
-                <Alert color="yellow" title="Workflow draft not found">
-                    This placement session has expired or was opened directly. Return to Documents
-                    and configure the workflow again.
-                </Alert>
-                <Button
-                    leftSection={<IconArrowLeft size={16} />}
-                    variant="default"
-                    onClick={returnToDocuments}
-                    w="fit-content"
-                >
-                    Back to documents
-                </Button>
-            </Stack>
-        );
+        router.visit("/documents");
     }
 
     return (
@@ -164,12 +179,12 @@ export default function SignaturePlacementPage({ document }: SignaturePlacementP
                     <Box style={{ minWidth: 0 }}>
                         <Title order={2}>Place signature fields</Title>
                         <Text size="sm" c="dimmed" lineClamp={1}>
-                            {draft.workflowName} · {document.original_filename}
+                            {workflow.name} · {document.original_filename}
                         </Text>
                     </Box>
                 </Group>
-                <Badge color={saved ? "green" : "blue"} variant="light">
-                    {saved ? "Draft saved" : "Changes saved locally"}
+                <Badge color={dirty ? "yellow" : "green"} variant="light">
+                    {dirty ? "Unsaved changes" : "Saved"}
                 </Badge>
             </Group>
 
@@ -184,10 +199,11 @@ export default function SignaturePlacementPage({ document }: SignaturePlacementP
                                 Signature placement
                             </Text>
                             <Text size="xs" c="dimmed">
-                                Choose a person in the sidebar. Use Add box for the current page or
-                                All pages to repeat the same placement across every page. Select
-                                mode lets you move, resize and delete fields. You can remove all
-                                boxes for a person from their sidebar row.
+                                Choose a signatory in the sidebar, then use Place on page for the
+                                current page or Place on all pages to repeat a box on every page.
+                                Select mode lets you move, resize and delete boxes. Right-click the
+                                document for quick actions, or remove all of a signatory's boxes
+                                from their row in the sidebar.
                             </Text>
                         </Box>
                     </Group>
@@ -197,9 +213,9 @@ export default function SignaturePlacementPage({ document }: SignaturePlacementP
                         </Badge>
                         <Badge
                             variant="light"
-                            color={completedLevels.length === draft.levels.length ? "teal" : "gray"}
+                            color={completedLevels.length === levels.length ? "teal" : "gray"}
                         >
-                            {completedLevels.length}/{draft.levels.length} levels
+                            {completedLevels.length}/{levels.length} levels
                         </Badge>
                     </Group>
                 </Group>
@@ -214,7 +230,7 @@ export default function SignaturePlacementPage({ document }: SignaturePlacementP
                 }}
             >
                 <SignatureWorkflowSidebar
-                    levels={draft.levels}
+                    levels={levels}
                     signatories={signatories}
                     fields={fields}
                     selectedSignatory={selectedSignatory}
@@ -260,8 +276,13 @@ export default function SignaturePlacementPage({ document }: SignaturePlacementP
 
             {allPlacementComplete && (
                 <Alert color="teal" title="All signatories have signature boxes">
-                    Every person in the workflow has at least one assigned box. You can save the
-                    placement draft now.
+                    Every person in the workflow has at least one assigned box.
+                </Alert>
+            )}
+
+            {saveError && (
+                <Alert color="red" title="Placement not saved">
+                    {saveError}
                 </Alert>
             )}
 
@@ -277,8 +298,9 @@ export default function SignaturePlacementPage({ document }: SignaturePlacementP
                     <Button
                         color="green"
                         leftSection={<IconCheck size={16} />}
-                        disabled={!allPlacementComplete}
-                        onClick={saveDraft}
+                        disabled={!dirty}
+                        loading={saving}
+                        onClick={savePlacement}
                     >
                         Save placement
                     </Button>
