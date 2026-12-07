@@ -113,9 +113,10 @@ pub async fn handler(
         tracing::debug!(key, size_bytes, sha256, "Document integrity calculated");
 
         let document_id = document.id;
+        let tenant_id = document.tenant_id;
 
         if complete_upload(document, size_bytes, sha256).await? {
-            DocumentUploaded { document_id }.dispatch().await?;
+            DocumentUploaded { document_id, tenant_id }.dispatch().await?;
 
             tracing::info!("Document upload completed: {key}");
         } else {

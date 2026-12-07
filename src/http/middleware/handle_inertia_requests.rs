@@ -3,6 +3,7 @@ use laravel::prelude::*;
 use serde::Serialize;
 
 use crate::models::User;
+use crate::tenancy::current_tenant_id;
 
 pub struct HandleInertiaRequests;
 
@@ -13,6 +14,8 @@ pub struct SharedPageProps {
     pub environment: String,
     /// The signed-in user, whose `users.{id}` channel carries their notifications.
     pub user_id: Option<laravel::db::sqlx::types::uuid::Uuid>,
+    /// The organization being viewed, whose `tenants.{id}.documents` channel carries document changes.
+    pub tenant_id: Option<laravel::db::sqlx::types::uuid::Uuid>,
 }
 
 impl inertia::Middleware for HandleInertiaRequests {
@@ -24,7 +27,8 @@ impl inertia::Middleware for HandleInertiaRequests {
             name => laravel::config().app.name.clone(),
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
             environment => environment,
-            user_id => user.map(|user| user.id)
+            user_id => user.map(|user| user.id),
+            tenant_id => current_tenant_id()
         })
     }
 

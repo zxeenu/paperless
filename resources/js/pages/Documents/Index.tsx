@@ -55,8 +55,9 @@ function formatDate(value: string | null): string {
     }).format(new Date(value));
 }
 
-function DocumentUploadListener({ documentId }: { documentId: string }) {
-    useEcho<{ document_id: string }>(`documents.${documentId}`, ".DocumentUploaded", () => {
+/** Refreshes the list when anyone in the organization finishes an upload. */
+function DocumentUploadListener({ tenantId }: { tenantId: string }) {
+    useEcho<{ document_id: string }>(`tenants.${tenantId}.documents`, ".DocumentUploaded", () => {
         router.reload();
     });
 
@@ -261,7 +262,7 @@ function MobileDocumentRow({
 
 export default function Documents(props: PageProps) {
     const isMobile = useMediaQuery("(max-width: 48em)");
-    const { user_id: userId } = useSharedPageProps();
+    const { tenant_id: tenantId } = useSharedPageProps();
     const [uploadOpened, setUploadOpened] = useState(false);
     const [builder, setBuilder] = useState<{
         document: Document;
@@ -437,12 +438,7 @@ export default function Documents(props: PageProps) {
                     </Button>
                 </Group>
 
-                {/* Only the uploader may listen for an upload finishing. */}
-                {props.documents.map((document) =>
-                    !document.upload_ended && document.created_by_user_id === userId ? (
-                        <DocumentUploadListener key={document.id} documentId={document.id} />
-                    ) : null,
-                )}
+                {tenantId && <DocumentUploadListener key={tenantId} tenantId={tenantId} />}
 
                 {props.documents.length === 0 ? (
                     <Paper withBorder radius="sm">

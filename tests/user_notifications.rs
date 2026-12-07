@@ -1,6 +1,7 @@
+use app::events::document_uploaded::DocumentUploaded;
 use app::events::user_notified::UserNotified;
 use app::messages::Message;
-use app::models::{Document, User};
+use app::models::{Document, Tenant, TenantUser, User};
 use laravel::broadcast;
 use laravel::testing::prelude::*;
 
@@ -70,40 +71,52 @@ async fn messages_are_sent_to_the_users_channel(_app: Application) -> laravel::R
 }
 
 #[laravel::test(app = app_with_reverb)]
-async fn only_the_uploader_can_listen_for_an_upload_finishing(app: Application) -> laravel::Result<()> {
-    let uploader = User::factory().create().await?;
-    let colleague = User::factory().create().await?;
-    let uploading = Document::factory()
-        .uploaded_by(uploader.id)
-        .incomplete()
+async fn only_members_can_listen_for_their_organizations_documents(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let member = User::factory().create().await?;
+    let outsider = User::factory().create().await?;
+
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(member.id)
         .create()
         .await?;
-    let uploaded = Document::factory().uploaded_by(uploader.id).create().await?;
 
-    let channel = |document: &Document| subscribe(format!("private-documents.{}", document.id));
+    let channel = || subscribe(format!("private-tenants.{}.documents", tenant.id));
 
     app.post("/broadcasting/auth")
-        .acting_as(&uploader)
-        .json(channel(&uploading))
+        .acting_as(&member)
+        .json(channel())
         .await
         .assert_ok();
 
     app.post("/broadcasting/auth")
-        .acting_as(&colleague)
-        .json(channel(&uploading))
+        .acting_as(&outsider)
+        .json(channel())
         .await
         .assert_forbidden();
 
-    app.post("/broadcasting/auth")
-        .json(channel(&uploading))
-        .await
-        .assert_forbidden();
+    app.post("/broadcasting/auth").json(channel()).await.assert_forbidden();
 
-    app.post("/broadcasting/auth")
-        .acting_as(&uploader)
-        .json(channel(&uploaded))
-        .await
-        .assert_forbidden();
+    Ok(())
+}
+
+#[laravel::test]
+async fn finished_uploads_are_announced_to_the_organization(_app: Application) -> laravel::Result<()> {
+    let broadcasts = broadcast::fake();
+    let document = Document::factory().incomplete().create().await?;
+
+    DocumentUploaded {
+        document_id: document.id,
+        tenant_id: document.tenant_id,
+    }
+    .dispatch()
+    .await?;
+
+    let channel = format!("private-tenants.{}.documents", document.tenant_id);
+    broadcasts.assert_broadcasted_where::<DocumentUploaded>(|event| {
+        event.channels == [channel.as_str()] && event.payload == json!({ "document_id": document.id.to_string() })
+    });
 
     Ok(())
 }

@@ -3012,6 +3012,11 @@
                         "description": "The signed-in user, whose `users.{id}` channel carries their notifications.",
                         "type": ["string", "null"],
                         "format": "uuid"
+                    },
+                    "tenant_id": {
+                        "description": "The organization being viewed, whose `tenants.{id}.documents` channel carries document changes.",
+                        "type": ["string", "null"],
+                        "format": "uuid"
                     }
                 },
                 "required": ["name", "environment"]

@@ -88,10 +88,6 @@ impl DocumentFactory {
         self.state(move |document, _| document.tenant_id(tenant_id))
     }
 
-    pub fn uploaded_by(self, user_id: uuid::Uuid) -> Self {
-        self.state(move |document, _| document.created_by_user_id(Some(user_id)))
-    }
-
     pub fn incomplete(self) -> Self {
         self.state(|document, _| document.upload_ended(None::<Timestamp>))
     }

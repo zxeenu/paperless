@@ -587,6 +587,11 @@ export interface components {
              * @description The signed-in user, whose `users.{id}` channel carries their notifications.
              */
             user_id?: string | null;
+            /**
+             * Format: uuid
+             * @description The organization being viewed, whose `tenants.{id}.documents` channel carries document changes.
+             */
+            tenant_id?: string | null;
         };
         SignaturePlacementPageProps: {
             workflow: components["schemas"]["PlacementWorkflow"];

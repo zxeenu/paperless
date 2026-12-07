@@ -1,11 +1,11 @@
-use crate::models::{Document, User};
+use crate::models::{TenantUser, User};
 use laravel::broadcast::Channels;
 use laravel::db::sqlx::types::uuid;
 use laravel::prelude::*;
 
 pub fn routes(channels: &mut Channels) {
     channels.private("users.{user}", own_user_channel);
-    channels.private("documents.{document}", own_upload_channel);
+    channels.private("tenants.{tenant}.documents", tenant_documents_channel);
 }
 
 /// Each user's notifications are for them alone.
@@ -13,8 +13,13 @@ async fn own_user_channel(Params(user_id): Params<uuid::Uuid>, user: Authenticat
     user.id == user_id
 }
 
-/// Only the person uploading a document hears when its upload finishes; once it has, there's
-/// nothing left to listen for.
-async fn own_upload_channel(document: Document, user: Authenticated<User>) -> bool {
-    document.upload_ended.is_none() && document.created_by_user_id == Some(user.id)
+/// Changes to an organization's documents are for its members.
+async fn tenant_documents_channel(
+    Params(tenant_id): Params<uuid::Uuid>,
+    user: Authenticated<User>,
+) -> laravel::Result<bool> {
+    TenantUser::query()
+        .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.eq(user.id))
+        .exists()
+        .await
 }
