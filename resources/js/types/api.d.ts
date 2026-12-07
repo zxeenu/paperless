@@ -719,6 +719,38 @@ export interface components {
             name: string;
             signatories: components["schemas"]["WorkflowSignatoryResponse"][];
         };
+        WorkflowListDocument: {
+            /** Format: uuid */
+            id: string;
+            original_filename: string;
+        };
+        WorkflowListItem: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            type: components["schemas"]["WorkflowType"];
+            status: components["schemas"]["WorkflowStatus"];
+            document: components["schemas"]["WorkflowListDocument"];
+            created_by: components["schemas"]["WorkflowListUser"];
+            /** Format: int16 */
+            current_level?: number | null;
+            /** @description The active level's name, while one is active. */
+            current_level_name?: string | null;
+            /** Format: uint64 */
+            level_count: number;
+            /** Format: uint64 */
+            signatory_count: number;
+            /** Format: uint64 */
+            approved_count: number;
+            created_at: string;
+            started_at?: string | null;
+            completed_at?: string | null;
+        };
+        WorkflowListUser: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         WorkflowResponse: {
             /** Format: uuid */
             id: string;
@@ -741,8 +773,51 @@ export interface components {
             | "rejected"
             | "recalled"
             | "cancelled";
+        /** @description How many of the organization's workflows are in each status, ignoring the other filters. */
+        WorkflowStatusCounts: {
+            /** Format: uint64 */
+            draft: number;
+            /** Format: uint64 */
+            pending: number;
+            /** Format: uint64 */
+            recall_pending: number;
+            /** Format: uint64 */
+            approved: number;
+            /** Format: uint64 */
+            rejected: number;
+            /** Format: uint64 */
+            recalled: number;
+            /** Format: uint64 */
+            cancelled: number;
+        };
+        /** @enum {string} */
+        WorkflowType: "electronic_signature";
         WorkflowsPageProps: {
             title: string;
+            workflows: components["schemas"]["WorkflowListItem"][];
+            status_counts: components["schemas"]["WorkflowStatusCounts"];
+            filters: components["schemas"]["WorkflowsQuery"];
+            /** Format: uint64 */
+            current_page: number;
+            /** Format: uint64 */
+            last_page: number;
+            /** Format: uint64 */
+            per_page: number;
+            /** Format: uint64 */
+            total: number;
+        };
+        WorkflowsQuery: {
+            /**
+             * Format: uint64
+             * @default 1
+             */
+            page: number;
+            status?: components["schemas"]["WorkflowStatus"] | null;
+            /**
+             * @description Matches the workflow's name or its document's filename.
+             * @default
+             */
+            search: string;
         };
     };
     responses: never;
@@ -2531,7 +2606,12 @@ export interface operations {
     };
     "workflowsPage.handler": {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                status?: components["schemas"]["WorkflowStatus"] | null;
+                /** @description Matches the workflow's name or its document's filename. */
+                search?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

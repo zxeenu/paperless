@@ -1,5 +1,23 @@
 import { modals } from "@mantine/modals";
 import { api } from "@/lib/api";
+import type { components } from "@/types/api";
+
+export type WorkflowStatus = components["schemas"]["WorkflowStatus"];
+export type WorkflowType = components["schemas"]["WorkflowType"];
+
+export const WORKFLOW_STATUSES: Record<WorkflowStatus, { label: string; color: string }> = {
+    draft: { label: "Draft", color: "gray" },
+    pending: { label: "In progress", color: "blue" },
+    recall_pending: { label: "Recall requested", color: "orange" },
+    approved: { label: "Approved", color: "teal" },
+    rejected: { label: "Rejected", color: "red" },
+    recalled: { label: "Recalled", color: "grape" },
+    cancelled: { label: "Cancelled", color: "dark" },
+};
+
+export const WORKFLOW_TYPES: Record<WorkflowType, { label: string }> = {
+    electronic_signature: { label: "Electronic signature" },
+};
 
 /** "Aisha still needs a signature box", or the same for a few people at once. */
 export function describeMissingBoxes(names: string[]): string {

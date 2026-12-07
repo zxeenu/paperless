@@ -34,6 +34,7 @@ import ElectronicSignatureWorkflowBuilder, {
 } from "@/components/ElectronicSignatureWorkflowBuilder";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { api } from "@/lib/api";
+import { formatDate } from "@/lib/format";
 import { describeMissingBoxes, startWorkflow } from "@/lib/workflows";
 import type { components } from "@/types/api";
 
@@ -45,15 +46,6 @@ const jsonHeaders = {
     Accept: "application/json",
     "X-Requested-With": "XMLHttpRequest",
 };
-
-function formatDate(value: string | null): string {
-    if (!value) return "—";
-
-    return new Intl.DateTimeFormat(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-    }).format(new Date(value));
-}
 
 /** Refreshes the list when anyone in the organization finishes an upload. */
 function DocumentUploadListener({ tenantId }: { tenantId: string }) {

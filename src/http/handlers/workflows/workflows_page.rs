@@ -1,19 +1,208 @@
+use laravel::db::{self, col, sqlx::types::uuid};
+use laravel::http::Query;
 use laravel::inertia::{self, Page};
+use laravel::model::Relation as _;
 use route_macros::get;
 use serde::Serialize;
+
+use crate::models::{
+    Document, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, ParticipantStatus, WorkflowStatus,
+    WorkflowType,
+};
+use crate::tenancy::current_tenant_id;
+
+#[laravel::query]
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct WorkflowsQuery {
+    #[default = 1]
+    #[validate(min_value(1))]
+    pub page: u64,
+    pub status: Option<WorkflowStatus>,
+    /// Matches the workflow's name or its document's filename.
+    #[default]
+    #[validate(max_length(100))]
+    pub search: String,
+}
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct WorkflowsPageProps {
     pub title: String,
+    pub workflows: Vec<WorkflowListItem>,
+    pub status_counts: WorkflowStatusCounts,
+    pub filters: WorkflowsQuery,
+    pub current_page: u64,
+    pub last_page: u64,
+    pub per_page: u64,
+    pub total: u64,
 }
 
-/// Every workflow in the organization. Placeholder: no data yet.
-#[get(path = "/workflows", group = Web, props = WorkflowsPageProps)]
-pub async fn handler() -> Page {
-    inertia::render(
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct WorkflowListItem {
+    pub id: uuid::Uuid,
+    pub name: String,
+    pub r#type: WorkflowType,
+    pub status: WorkflowStatus,
+    pub document: WorkflowListDocument,
+    pub created_by: WorkflowListUser,
+
+    pub current_level: Option<i16>,
+    /// The active level's name, while one is active.
+    pub current_level_name: Option<String>,
+    pub level_count: u64,
+    pub signatory_count: u64,
+    pub approved_count: u64,
+
+    pub created_at: String,
+    pub started_at: Option<String>,
+    pub completed_at: Option<String>,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct WorkflowListDocument {
+    pub id: uuid::Uuid,
+    pub original_filename: String,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct WorkflowListUser {
+    pub id: uuid::Uuid,
+    pub name: String,
+}
+
+/// How many of the organization's workflows are in each status, ignoring the other filters.
+#[derive(Serialize, schemars::JsonSchema, Default)]
+pub struct WorkflowStatusCounts {
+    pub draft: u64,
+    pub pending: u64,
+    pub recall_pending: u64,
+    pub approved: u64,
+    pub rejected: u64,
+    pub recalled: u64,
+    pub cancelled: u64,
+}
+
+/// Every workflow in the organization, newest first.
+#[get(path = "/workflows", group = Web, props = WorkflowsPageProps, query = WorkflowsQuery)]
+pub async fn handler(Query(filters): Query<WorkflowsQuery>) -> laravel::Result<Page> {
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
+    let search = filters.search.trim();
+
+    let matching_documents: Option<Vec<uuid::Uuid>> = if search.is_empty() {
+        None
+    } else {
+        Some(
+            Document::query()
+                .filter(Document::tenant_id.eq(tenant_id) & Document::original_filename.contains(search))
+                .pluck(Document::id)
+                .await?,
+        )
+    };
+
+    let paginator = DocumentWorkflow::query()
+        .filter(DocumentWorkflow::tenant_id.eq(tenant_id) & DocumentWorkflow::deleted_at.is_null())
+        .filter(filters.status.map(|status| DocumentWorkflow::status.eq(status)))
+        .filter(matching_documents.as_ref().map(|document_ids| {
+            DocumentWorkflow::name.contains(search) | DocumentWorkflow::original_document_id.is_in(document_ids)
+        }))
+        .with((
+            DocumentWorkflow::original_document,
+            DocumentWorkflow::created_by_user,
+            DocumentWorkflow::levels
+                .query(|levels| {
+                    levels
+                        .filter(DocumentWorkflowLevel::deleted_at.is_null())
+                        .order_by(DocumentWorkflowLevel::level.asc())
+                })
+                .with(
+                    DocumentWorkflowLevel::participants
+                        .query(|participants| participants.filter(DocumentWorkflowParticipant::deleted_at.is_null())),
+                ),
+        ))
+        .order_by(DocumentWorkflow::created_at.desc())
+        .order_by(DocumentWorkflow::id.desc())
+        .paginate(25)
+        .await?;
+
+    let current_page = paginator.current_page();
+    let last_page = paginator.last_page();
+    let per_page = paginator.per_page();
+    let total = paginator.total();
+
+    let workflows = paginator.into_items().iter().map(list_item).collect();
+
+    Ok(inertia::render(
         "Workflows/Index",
         WorkflowsPageProps {
             title: "Workflows".to_string(),
+            workflows,
+            status_counts: status_counts(tenant_id).await?,
+            filters,
+            current_page,
+            last_page,
+            per_page,
+            total,
         },
-    )
+    ))
+}
+
+fn list_item(workflow: &DocumentWorkflow) -> WorkflowListItem {
+    let participants = workflow.levels.iter().flat_map(|level| level.participants.iter());
+
+    let current_level_name = workflow.current_level.and_then(|current| {
+        workflow
+            .levels
+            .iter()
+            .find(|level| level.level == current)
+            .map(|level| level.name.clone().unwrap_or_else(|| format!("Level {current}")))
+    });
+
+    WorkflowListItem {
+        id: workflow.id,
+        name: workflow.name.clone(),
+        r#type: workflow.r#type,
+        status: workflow.status,
+        document: WorkflowListDocument {
+            id: workflow.original_document.id,
+            original_filename: workflow.original_document.original_filename.clone(),
+        },
+        created_by: WorkflowListUser {
+            id: workflow.created_by_user.id,
+            name: workflow.created_by_user.name.clone(),
+        },
+        current_level: workflow.current_level,
+        current_level_name,
+        level_count: workflow.levels.len() as u64,
+        signatory_count: participants.clone().count() as u64,
+        approved_count: participants
+            .filter(|participant| participant.status == ParticipantStatus::Approved)
+            .count() as u64,
+        created_at: workflow.created_at.to_string(),
+        started_at: workflow.started_at.as_ref().map(ToString::to_string),
+        completed_at: workflow.completed_at.as_ref().map(ToString::to_string),
+    }
+}
+
+async fn status_counts(tenant_id: uuid::Uuid) -> laravel::Result<WorkflowStatusCounts> {
+    let rows: Vec<(WorkflowStatus, u64)> = db::table("document_workflows")
+        .select(("status", col("*").count()))
+        .filter(col("tenant_id").eq(tenant_id) & col("deleted_at").is_null())
+        .group_by(["status"])
+        .get()
+        .await?;
+
+    let mut counts = WorkflowStatusCounts::default();
+
+    for (status, count) in rows {
+        match status {
+            WorkflowStatus::Draft => counts.draft = count,
+            WorkflowStatus::Pending => counts.pending = count,
+            WorkflowStatus::RecallPending => counts.recall_pending = count,
+            WorkflowStatus::Approved => counts.approved = count,
+            WorkflowStatus::Rejected => counts.rejected = count,
+            WorkflowStatus::Recalled => counts.recalled = count,
+            WorkflowStatus::Cancelled => counts.cancelled = count,
+        }
+    }
+
+    Ok(counts)
 }

@@ -20,7 +20,8 @@
 - [x] Apply `#[tenant_owned]` to `DocumentWorkflow` and its child models.
 - [ ] Apply `#[versioned]` to `DocumentWorkflow` (needs a `version` column).
 - [ ] Route-level tenant scoping for workflow children through their parent workflow.
-- [ ] Settings, Workflows, Signatures, and Folders pages (linked in the sidebar, not implemented).
+- [x] Workflows list (`/workflows`): status tabs with counts, search by workflow or document, type, progress, and draft actions.
+- [ ] Settings, Signatures, and Folders pages (placeholder UI only).
 
 ### Workflow schema and models
 
