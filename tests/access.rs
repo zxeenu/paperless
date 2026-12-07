@@ -1,6 +1,8 @@
 use app::models::{
-    Document, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, Tenant, TenantUser, User,
+    Document, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, PermissionName, Tenant, TenantUser,
+    User,
 };
+use app::testing::grant;
 use laravel::storage;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -93,11 +95,17 @@ async fn downloads_are_for_people_involved_with_the_document(app: Application) -
     download(&setup.signatory).await.assert_ok();
     download(&setup.bystander).await.assert_forbidden();
 
+    grant(setup.tenant.id, &setup.bystander, PermissionName::DownloadAnyDocument).await?;
+
+    download(&setup.bystander).await.assert_ok();
+
     Ok(())
 }
 
 #[laravel::test]
-async fn only_the_uploader_renames_or_starts_a_workflow_on_a_document(app: Application) -> laravel::Result<()> {
+async fn only_the_uploader_renames_or_starts_a_workflow_on_a_document_by_default(
+    app: Application,
+) -> laravel::Result<()> {
     let setup = setup().await?;
 
     for user in [&setup.signatory, &setup.bystander] {
@@ -115,6 +123,33 @@ async fn only_the_uploader_renames_or_starts_a_workflow_on_a_document(app: Appli
             .await
             .assert_forbidden();
     }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_start_workflows_permission_allows_a_workflow_on_anyones_document(app: Application) -> laravel::Result<()> {
+    let setup = setup().await?;
+    let document = Document::factory()
+        .for_tenant(setup.tenant.id)
+        .uploaded_by(setup.uploader.id)
+        .create()
+        .await?;
+    grant(setup.tenant.id, &setup.bystander, PermissionName::StartWorkflows).await?;
+
+    app.post(format!("/documents/{}/workflows", document.id))
+        .header("Host", &setup.tenant.domain)
+        .acting_as(&setup.bystander)
+        .json(json!({ "name": "Approval", "levels": [{ "name": "Review", "user_ids": [setup.signatory.id] }] }))
+        .await
+        .assert_ok();
+
+    let workflow = DocumentWorkflow::query()
+        .filter(DocumentWorkflow::original_document_id.eq(document.id))
+        .first()
+        .await?
+        .expect("the workflow was created");
+    assert_eq!(workflow.created_by_user_id, setup.bystander.id);
 
     Ok(())
 }

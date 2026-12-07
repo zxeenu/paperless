@@ -1,4 +1,4 @@
-use laravel::auth::Authenticated;
+use laravel::auth::{Authenticated, Authorizable};
 use laravel::{http::Json, routing::Bound, storage, time::ToSpan};
 use laravel_openapi::schemars;
 use route_macros::get;
@@ -6,7 +6,7 @@ use serde::Serialize;
 use std::time::Duration;
 
 use crate::http::middleware::{EnsureTenantOwnership, LockModel};
-use crate::models::{Document, User};
+use crate::models::{Document, DocumentPolicy, User};
 
 #[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
 pub struct DownloadLinkResponse {
@@ -38,12 +38,7 @@ pub async fn handler(
 
     document.ensure_is_document()?;
 
-    if !document.involves(user.id).await? {
-        laravel::abort!(
-            403,
-            "Only the document's uploader and its workflows' creators and signatories can download it."
-        );
-    }
+    user.authorize(DocumentPolicy::download, &document).await?;
 
     if document.upload_ended.is_none() {
         laravel::abort!(409);

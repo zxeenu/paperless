@@ -39,6 +39,7 @@ pub fn configure() -> ApplicationBuilder {
             ("TRUSTED_EXTERNAL_DOMAINS", "paperless.test"),
         ])
         .refresh_database()
+        .seed_once(crate::seeders::permissions)
 }
 
 fn test_database() -> (&'static str, String) {
@@ -53,4 +54,49 @@ fn test_database() -> (&'static str, String) {
     };
 
     (connection, url)
+}
+
+/// Allows the tenant to use `names`, on top of what it is allowed already.
+pub async fn allow(
+    tenant_id: laravel::db::sqlx::types::uuid::Uuid,
+    names: &[crate::models::PermissionName],
+) -> laravel::Result<()> {
+    use crate::models::TenantPermission;
+
+    let mut allowed = TenantPermission::allowed(tenant_id).await?;
+    allowed.extend(
+        names
+            .iter()
+            .filter(|name| !allowed.contains(name))
+            .copied()
+            .collect::<Vec<_>>(),
+    );
+
+    TenantPermission::sync(tenant_id, &allowed, None).await
+}
+
+/// Grants `user` the permission directly in the tenant, and allows the tenant to use it.
+pub async fn grant(
+    tenant_id: laravel::db::sqlx::types::uuid::Uuid,
+    user: &crate::models::User,
+    name: crate::models::PermissionName,
+) -> laravel::Result<()> {
+    use crate::models::{Permission, PermissionAssignment};
+
+    allow(tenant_id, &[name]).await?;
+
+    let permission = Permission::query()
+        .filter(Permission::name.eq(name))
+        .first()
+        .await?
+        .ok_or_else(|| laravel::abort_with(500, "Permissions are seeded for tests."))?;
+
+    PermissionAssignment::factory()
+        .for_tenant(tenant_id)
+        .for_(PermissionAssignment::user, user)
+        .for_(PermissionAssignment::permission, &permission)
+        .create()
+        .await?;
+
+    Ok(())
 }

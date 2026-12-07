@@ -1,0 +1,456 @@
+use app::models::{PermissionName, Role, Tenant, TenantUser, User};
+use laravel::auth::ResetPasswordEmail;
+use laravel::mail;
+use laravel::testing::prelude::*;
+use serde_json::json;
+
+const PLATFORM: &str = "platform.paperless.test";
+
+async fn member_of(tenant: &Tenant, user: User) -> laravel::Result<User> {
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    Ok(user)
+}
+
+async fn named(name: &'static str) -> laravel::Result<User> {
+    User::factory().state(move |user, _| user.name(name)).create().await
+}
+
+#[laravel::test]
+async fn platform_admins_see_every_user_on_the_platform_domain(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let acme = Tenant::factory()
+        .state(|tenant, _| tenant.name("Acme"))
+        .create()
+        .await?;
+    let globex = Tenant::factory()
+        .state(|tenant, _| tenant.name("Globex"))
+        .create()
+        .await?;
+    let ada = member_of(&acme, named("Ada").await?).await?;
+    member_of(&globex, ada.clone()).await?;
+    member_of(&globex, named("Grace").await?).await?;
+
+    app.get("/platform/users")
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Platform/Users/Index")
+        .equals("total", 3_u64)
+        .equals("users.0.name", "Ada")
+        .equals("users.0.tenants", json!(["Acme", "Globex"]))
+        .equals("on_platform", true);
+
+    // Only platform admins, and only on the platform domain.
+    app.get("/platform/users")
+        .header("Host", PLATFORM)
+        .acting_as(&ada)
+        .await
+        .assert_forbidden();
+    app.get("/platform/users")
+        .header("Host", &acme.domain)
+        .acting_as(&admin)
+        .await
+        .assert_not_found();
+
+    // On a tenant's domain, platform admins get a link to the platform.
+    member_of(&acme, admin.clone()).await?;
+    app.get("/documents")
+        .header("Host", &acme.domain)
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .equals("on_platform", false)
+        .equals("platform_url", format!("http://{PLATFORM}/platform/users"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn platform_admins_edit_and_disable_users(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant, named("Ada").await?).await?;
+    let other = User::factory().create().await?;
+
+    let update = |user: &User, body: serde_json::Value| {
+        app.patch(format!("/platform/users/{}", user.id))
+            .header("Host", PLATFORM)
+            .acting_as(&admin)
+            .json(body)
+    };
+
+    update(
+        &user,
+        json!({ "name": "Ada L.", "email": other.email, "platform_admin": false, "disabled": false }),
+    )
+    .await
+    .assert_unprocessable();
+
+    update(
+        &user,
+        json!({ "name": "Ada L.", "email": "ADA@example.com", "platform_admin": true, "disabled": true }),
+    )
+    .await
+    .assert_redirect();
+
+    let saved = User::find_or_fail(user.id).await?;
+    assert_eq!(saved.name, "Ada L.");
+    assert_eq!(saved.email, "ada@example.com");
+    assert!(saved.is_platform_admin());
+    assert_eq!(saved.disabled_by_user_id, Some(admin.id));
+
+    // A disabled user is signed out of the session they had, and can't sign back in.
+    app.get("/documents")
+        .header("Host", &tenant.domain)
+        .acting_as(&saved)
+        .await
+        .assert_forbidden();
+    app.post("/login")
+        .header("Host", &tenant.domain)
+        .json(json!({ "email": "ada@example.com", "password": "password" }))
+        .await
+        .assert_unprocessable();
+
+    // Admins can't lock themselves out.
+    update(
+        &admin,
+        json!({ "name": admin.name, "email": admin.email, "platform_admin": false, "disabled": true }),
+    )
+    .await
+    .assert_unprocessable();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn platform_admins_manage_memberships_and_access_in_any_organization(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let acme = Tenant::factory().create().await?;
+    app::testing::allow(acme.id, &PermissionName::ALL).await?;
+    let globex = Tenant::factory().create().await?;
+    let user = User::factory().create().await?;
+    let role = Role::factory().for_tenant(acme.id).create().await?;
+    role.sync_permissions(&[PermissionName::StartWorkflows], admin.id)
+        .await?;
+    let foreign_role = Role::factory().for_tenant(globex.id).create().await?;
+
+    let post =
+        |path: String, body: serde_json::Value| app.post(path).header("Host", PLATFORM).acting_as(&admin).json(body);
+
+    // Access needs a membership first.
+    post(
+        format!("/platform/users/{}/role-assignments", user.id),
+        json!({ "tenant_id": acme.id, "role_id": role.id }),
+    )
+    .await
+    .assert_not_found();
+
+    post(
+        format!("/platform/users/{}/memberships", user.id),
+        json!({ "tenant_id": acme.id }),
+    )
+    .await
+    .assert_redirect();
+    post(
+        format!("/platform/users/{}/memberships", user.id),
+        json!({ "tenant_id": acme.id }),
+    )
+    .await
+    .assert_unprocessable();
+
+    post(
+        format!("/platform/users/{}/role-assignments", user.id),
+        json!({ "tenant_id": acme.id, "role_id": foreign_role.id }),
+    )
+    .await
+    .assert_unprocessable();
+    post(
+        format!("/platform/users/{}/role-assignments", user.id),
+        json!({ "tenant_id": acme.id, "role_id": role.id }),
+    )
+    .await
+    .assert_redirect();
+    post(
+        format!("/platform/users/{}/permission-assignments", user.id),
+        json!({ "tenant_id": acme.id, "permission": "users.view" }),
+    )
+    .await
+    .assert_redirect();
+
+    assert_eq!(
+        user.held_permissions(acme.id).await?,
+        [PermissionName::StartWorkflows, PermissionName::ViewUsers]
+    );
+
+    let page = app
+        .get(format!("/platform/users/{}", user.id))
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .await;
+    page.assert_ok()
+        .assert_inertia()
+        .component("Platform/Users/Show")
+        .has_count("memberships", 1)
+        .equals("memberships.0.tenant.id", acme.id.to_string())
+        .has_count("memberships.0.access.roles", 1)
+        .equals("memberships.0.access.held", json!(["workflows.start", "users.view"]))
+        .has_count("tenant_options", 1);
+
+    let membership = TenantUser::query()
+        .filter(TenantUser::user_id.eq(user.id))
+        .first()
+        .await?
+        .expect("the membership exists");
+    app.delete(format!("/platform/memberships/{}", membership.id))
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .await
+        .assert_redirect();
+    assert!(!TenantUser::is_member(acme.id, user.id).await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn platform_admins_impersonate_across_domains_with_a_single_use_link(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant, named("Ada").await?).await?;
+
+    let started = app
+        .post(format!("/platform/users/{}/impersonation", user.id))
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .json(json!({ "tenant_id": tenant.id }))
+        .await;
+    started.assert_redirect();
+
+    let link = started.header("location").expect("a link to the tenant").to_string();
+    let prefix = format!("http://{}/impersonation/handoff/", tenant.domain);
+    assert!(link.starts_with(&prefix), "{link}");
+    let path = link
+        .trim_start_matches(&format!("http://{}", tenant.domain))
+        .to_string();
+
+    let landed = app.get(&path).header("Host", &tenant.domain).await;
+    landed
+        .assert_redirect_to("/")
+        .assert_authenticated_as(&user)
+        .assert_session_has("impersonator_id", admin.id.to_string());
+
+    // The link works once.
+    app.get(&path).header("Host", &tenant.domain).await.assert_not_found();
+
+    // The page shows the impersonation, and stopping returns to the platform, signed out here.
+    let page = app
+        .get("/documents")
+        .header("Host", &tenant.domain)
+        .with_cookies_from(&landed)
+        .await;
+    page.assert_ok()
+        .assert_inertia()
+        .equals("impersonator_name", admin.name.as_str());
+
+    let stopped = app
+        .delete("/impersonation")
+        .header("Host", &tenant.domain)
+        .with_cookies_from(&page)
+        .await;
+    stopped
+        .assert_redirect_to(format!("http://{PLATFORM}/platform/users/{}", user.id))
+        .assert_guest();
+
+    // A link can't be used on another organization's domain.
+    let elsewhere = Tenant::factory().create().await?;
+    let again = app
+        .post(format!("/platform/users/{}/impersonation", user.id))
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .json(json!({ "tenant_id": tenant.id }))
+        .await;
+    let link = again.header("location").expect("a link").to_string();
+    let path = link
+        .trim_start_matches(&format!("http://{}", tenant.domain))
+        .to_string();
+    app.get(&path)
+        .header("Host", &elsewhere.domain)
+        .await
+        .assert_not_found();
+
+    // Only organizations the user belongs to.
+    app.post(format!("/platform/users/{}/impersonation", user.id))
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .json(json!({ "tenant_id": elsewhere.id }))
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn platform_admins_send_password_reset_links_to_the_users_organization(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let admin = User::factory().admin().create().await?;
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant, User::factory().create().await?).await?;
+
+    app.post(format!("/platform/users/{}/password-reset", user.id))
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .await
+        .assert_redirect();
+
+    let emails = mail.queued::<ResetPasswordEmail>();
+    assert_eq!(emails.len(), 1);
+    let reset = emails[0].mailable();
+    assert!(
+        reset
+            .url
+            .starts_with(&format!("http://{}/reset-password/", tenant.domain)),
+        "{}",
+        reset.url
+    );
+
+    app.get(format!("/reset-password/{}?email={}", reset.token, user.email))
+        .header("Host", &tenant.domain)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("ResetPassword");
+
+    app.post("/reset-password")
+        .header("Host", &tenant.domain)
+        .json(json!({
+            "token": reset.token,
+            "email": user.email,
+            "password": "a-new-password",
+            "password_confirmation": "a-new-password",
+        }))
+        .await
+        .assert_redirect_to("/login");
+
+    app.post("/login")
+        .header("Host", &tenant.domain)
+        .json(json!({ "email": user.email, "password": "a-new-password" }))
+        .await
+        .assert_redirect()
+        .assert_authenticated_as(&user);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn signing_in_on_the_platform_domain_opens_the_user_list(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+
+    app.post("/login")
+        .header("Host", PLATFORM)
+        .json(json!({ "email": admin.email, "password": "password" }))
+        .await
+        .assert_redirect_to("/platform/users");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_tenant_on_the_platform_domain_keeps_its_own_pages(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory()
+        .state(|tenant, _| tenant.domain(PLATFORM))
+        .create()
+        .await?;
+    let admin = member_of(&tenant, User::factory().admin().create().await?).await?;
+    let user = member_of(&tenant, named("Ada").await?).await?;
+
+    // Members sign in to their dashboard, and see the organization's pages.
+    app.post("/login")
+        .header("Host", PLATFORM)
+        .json(json!({ "email": user.email, "password": "password" }))
+        .await
+        .assert_redirect_to("/");
+    app.get("/documents")
+        .header("Host", PLATFORM)
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("on_platform", false)
+        .equals("platform_url", serde_json::Value::Null);
+
+    // Platform admins see the organization too, with the platform pages beside it.
+    app.post("/login")
+        .header("Host", PLATFORM)
+        .json(json!({ "email": admin.email, "password": "password" }))
+        .await
+        .assert_redirect_to("/");
+    app.get("/documents")
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .equals("on_platform", false)
+        .equals("platform_url", format!("http://{PLATFORM}/platform/users"));
+
+    // Impersonating here looks like the user's own session, and stopping switches back.
+    let started = app
+        .post(format!("/platform/users/{}/impersonation", user.id))
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .json(json!({ "tenant_id": tenant.id }))
+        .await;
+    let link = started.header("location").expect("a link").to_string();
+    let path = link.trim_start_matches(&format!("http://{PLATFORM}")).to_string();
+    let landed = app.get(&path).header("Host", PLATFORM).await;
+    landed.assert_authenticated_as(&user);
+
+    let page = app
+        .get("/documents")
+        .header("Host", PLATFORM)
+        .with_cookies_from(&landed)
+        .await;
+    page.assert_ok()
+        .assert_inertia()
+        .equals("on_platform", false)
+        .equals("impersonator_name", admin.name.as_str());
+
+    app.delete("/impersonation")
+        .header("Host", PLATFORM)
+        .with_cookies_from(&page)
+        .await
+        .assert_redirect_to(format!("http://{PLATFORM}/platform/users/{}", user.id))
+        .assert_authenticated_as(&admin);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn users_can_be_filtered_by_organization(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let acme = Tenant::factory().create().await?;
+    let member = User::factory().create().await?;
+    User::factory().create().await?;
+    TenantUser::factory()
+        .for_tenant(acme.id)
+        .for_user(member.id)
+        .create()
+        .await?;
+
+    app.get(format!("/platform/users?tenant_id={}", acme.id))
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("users", 1)
+        .equals("users.0.id", member.id.to_string())
+        .equals("filters.tenant_id", acme.id.to_string());
+
+    Ok(())
+}

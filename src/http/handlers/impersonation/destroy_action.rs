@@ -1,27 +1,41 @@
 use laravel::auth::{Auth, Authenticated};
 use laravel::db::sqlx::types::uuid;
+use laravel::inertia::{HttpResponse, Inertia};
 use laravel::prelude::*;
 use route_macros::delete;
 
-use crate::impersonation::IMPERSONATOR_SESSION_KEY;
-use crate::models::User;
+use crate::impersonation::{IMPERSONATOR_SESSION_KEY, RETURN_URL_SESSION_KEY};
+use crate::models::{TenantUser, User};
+use crate::tenancy::current_tenant_id;
 
-/// Switches back to the user who started impersonating.
+/// Switches back to the user who started impersonating. A platform admin who came from the
+/// platform is sent back there, still signed in here only if they belong to this organization.
 #[delete(path = "/impersonation", group = Web, responses(302, 409))]
 pub async fn handler(
     auth: Auth<User>,
+    inertia: Inertia,
     impersonated: Authenticated<User>,
     session: Session,
-) -> laravel::Result<Redirect> {
+) -> laravel::Result<HttpResponse> {
     let Some(impersonator_id) = session.pull::<uuid::Uuid>(IMPERSONATOR_SESSION_KEY) else {
         laravel::abort!(409, "You aren't impersonating anyone.");
     };
 
+    tracing::info!(%impersonator_id, user_id = %impersonated.id, "Impersonation stopped");
+
     let impersonator = User::find_or_fail(impersonator_id).await?;
+    let return_url = session.pull::<String>(RETURN_URL_SESSION_KEY);
 
-    tracing::info!(impersonator_id = %impersonator.id, user_id = %impersonated.id, "Impersonation stopped");
+    let belongs_here = match current_tenant_id() {
+        Some(tenant_id) => TenantUser::is_member(tenant_id, impersonator.id).await?,
+        None => false,
+    };
 
-    auth.login(&impersonator).await?;
+    if return_url.is_none() || belongs_here {
+        auth.login(&impersonator).await?;
+    } else {
+        auth.logout().await?;
+    }
 
-    Ok(Redirect::to("/users"))
+    Ok(inertia.location(return_url.as_deref().unwrap_or("/users")))
 }

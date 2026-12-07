@@ -1,4 +1,5 @@
-use app::models::{Tenant, TenantUser, User};
+use app::models::{PermissionName, Tenant, TenantUser, User};
+use app::testing::grant;
 use laravel::testing::prelude::*;
 
 const PAGES: [(&str, &str, &str); 6] = [
@@ -20,6 +21,7 @@ async fn members_can_open_every_page_in_the_sidebar(app: Application) -> laravel
         .for_user(user.id)
         .create()
         .await?;
+    grant(tenant.id, &user, PermissionName::ViewUsers).await?;
 
     for (path, component, title) in PAGES {
         app.get(path)

@@ -1,0 +1,122 @@
+use laravel::auth::Authenticated;
+use laravel::db::sqlx::types::uuid;
+use laravel::http::Query;
+use laravel::inertia::{self, Page};
+use route_macros::get;
+use serde::Serialize;
+
+use crate::http::handlers::platform::TenantOption;
+use crate::http::handlers::roles::{PermissionOption, all_permission_options};
+use crate::models::{Document, PermissionName, Tenant, TenantPermission, TenantUser, User, UserSignatureDocument};
+
+#[laravel::query]
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct PlatformTenantsQuery {
+    /// Matches the organization's name, slug or domain.
+    #[default]
+    #[validate(max_length(100))]
+    pub search: String,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct PlatformTenantsPageProps {
+    pub title: String,
+    pub tenants: Vec<PlatformTenantListItem>,
+    pub filters: PlatformTenantsQuery,
+    /// Every organization, for copying permissions from one that the search may hide.
+    pub tenant_options: Vec<TenantOption>,
+    /// Every permission, which organizations may be allowed.
+    pub permission_options: Vec<PermissionOption>,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct PlatformTenantListItem {
+    pub id: uuid::Uuid,
+    pub name: String,
+    pub slug: String,
+    pub domain: String,
+    pub member_count: u64,
+    /// Whether it holds documents or signatures, which stop it being deleted.
+    pub has_documents: bool,
+    /// The permissions the organization's roles and grants may use.
+    pub permissions: Vec<PermissionName>,
+}
+
+/// Every organization, alphabetically, with the permissions it is allowed.
+#[get(path = "/platform/tenants", group = Platform, props = PlatformTenantsPageProps, query = PlatformTenantsQuery)]
+pub async fn handler(
+    _admin: Authenticated<User>,
+    Query(filters): Query<PlatformTenantsQuery>,
+) -> laravel::Result<Page> {
+    let search = filters.search.trim();
+
+    let all = Tenant::query().order_by(Tenant::name.asc()).get().await?;
+    let tenant_options = all.iter().map(TenantOption::from).collect();
+
+    let needle = search.to_lowercase();
+    let tenants: Vec<Tenant> = all
+        .into_iter()
+        .filter(|tenant| {
+            needle.is_empty()
+                || [&tenant.name, &tenant.slug, &tenant.domain]
+                    .iter()
+                    .any(|field| field.to_lowercase().contains(&needle))
+        })
+        .collect();
+    let tenant_ids: Vec<uuid::Uuid> = tenants.iter().map(|tenant| tenant.id).collect();
+
+    let members = TenantUser::query()
+        .filter(TenantUser::tenant_id.is_in(&tenant_ids))
+        .pluck(TenantUser::tenant_id)
+        .await?;
+    let allowances = TenantPermission::query()
+        .filter(TenantPermission::tenant_id.is_in(&tenant_ids) & TenantPermission::deleted_at.is_null())
+        .with(TenantPermission::permission)
+        .get()
+        .await?;
+    let mut with_documents = Document::query()
+        .filter(Document::tenant_id.is_in(&tenant_ids))
+        .pluck(Document::tenant_id)
+        .await?;
+    with_documents.extend(
+        UserSignatureDocument::query()
+            .filter(UserSignatureDocument::tenant_id.is_in(&tenant_ids))
+            .pluck(UserSignatureDocument::tenant_id)
+            .await?,
+    );
+
+    let tenants = tenants
+        .into_iter()
+        .map(|tenant| {
+            let allowed: Vec<PermissionName> = allowances
+                .iter()
+                .filter(|allowance| allowance.tenant_id == tenant.id)
+                .map(|allowance| allowance.permission.name)
+                .collect();
+
+            PlatformTenantListItem {
+                id: tenant.id,
+                member_count: members.iter().filter(|tenant_id| **tenant_id == tenant.id).count() as u64,
+                has_documents: with_documents.contains(&tenant.id),
+                permissions: PermissionName::ALL
+                    .into_iter()
+                    .filter(|name| allowed.contains(name))
+                    .collect(),
+                name: tenant.name,
+                slug: tenant.slug,
+                domain: tenant.domain,
+            }
+        })
+        .collect();
+
+    Ok(inertia::render(
+        "Platform/Tenants/Index",
+        PlatformTenantsPageProps {
+            title: "Organizations".to_string(),
+            tenants,
+            filters,
+            tenant_options,
+            permission_options: all_permission_options(),
+        },
+    ))
+}

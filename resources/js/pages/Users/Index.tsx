@@ -1,10 +1,11 @@
-import { router } from "@inertiajs/react";
+import { Link, router, useForm } from "@inertiajs/react";
 import {
     Avatar,
     Badge,
     Box,
     Button,
     Group,
+    Modal,
     Pagination,
     Paper,
     ScrollArea,
@@ -16,8 +17,18 @@ import {
 } from "@mantine/core";
 import { useDebouncedCallback } from "@mantine/hooks";
 import { modals } from "@mantine/modals";
-import { IconSearch, IconUserShare, IconUsers } from "@tabler/icons-react";
-import { useState } from "react";
+import {
+    IconKey,
+    IconPencil,
+    IconSearch,
+    IconShieldLock,
+    IconUserMinus,
+    IconUserPlus,
+    IconUserShare,
+    IconUsers,
+} from "@tabler/icons-react";
+import { type FormEvent, useState } from "react";
+import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import PageHeader from "@/components/PageHeader";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
@@ -70,6 +81,91 @@ function ImpersonateButton({ user }: { user: User }) {
     );
 }
 
+function AccessButton({ user }: { user: User }) {
+    return (
+        <Button
+            component={Link}
+            href={`/users/${user.id}/access`}
+            size="xs"
+            variant="default"
+            leftSection={<IconShieldLock size={14} />}
+        >
+            Access
+        </Button>
+    );
+}
+
+const SHARED_ACCOUNT = "Their account is shared with other organizations; ask a platform admin";
+
+function UserForm({ user, onDone }: { user: User | null; onDone: () => void }) {
+    const form = useForm({ name: user?.name ?? "", email: user?.email ?? "" });
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        const visit = { preserveScroll: true, onSuccess: onDone };
+
+        if (user) form.patch(`/users/${user.id}`, visit);
+        else form.post("/users", visit);
+    }
+
+    return (
+        <form onSubmit={submit}>
+            <Stack gap="md">
+                <TextInput
+                    label="Name"
+                    required
+                    data-autofocus
+                    value={form.data.name}
+                    onChange={(event) => form.setData("name", event.currentTarget.value)}
+                    error={form.errors.name}
+                />
+                <TextInput
+                    label="Email"
+                    type="email"
+                    required
+                    description={
+                        user
+                            ? undefined
+                            : "They'll get an email to choose a password. If they already have an account, they just join this organization."
+                    }
+                    value={form.data.email}
+                    onChange={(event) => form.setData("email", event.currentTarget.value)}
+                    error={form.errors.email}
+                />
+                <Group justify="flex-end">
+                    <Button variant="default" onClick={onDone}>
+                        Cancel
+                    </Button>
+                    <Button type="submit" loading={form.processing}>
+                        {user ? "Save" : "Add user"}
+                    </Button>
+                </Group>
+            </Stack>
+        </form>
+    );
+}
+
+function sendPasswordReset(user: User) {
+    modals.openConfirmModal({
+        title: `Send ${user.name} a password reset link?`,
+        children: `They'll get an email at ${user.email} with a link to choose a new password.`,
+        labels: { confirm: "Send link", cancel: "Cancel" },
+        onConfirm: () =>
+            router.post(`/users/${user.id}/password-reset`, {}, { preserveScroll: true }),
+    });
+}
+
+function removeMember(user: User) {
+    modals.openConfirmModal({
+        title: `Remove ${user.name} from the organization?`,
+        children:
+            "They lose access straight away, and their roles and permissions here are deactivated. Their account and any other organizations they belong to are untouched.",
+        labels: { confirm: "Remove", cancel: "Cancel" },
+        confirmProps: { color: "red" },
+        onConfirm: () => router.delete(`/users/${user.id}/membership`, { preserveScroll: true }),
+    });
+}
+
 function RoleBadges({ user }: { user: User }) {
     return (
         <Group gap={4}>
@@ -112,6 +208,45 @@ function Identity({ user }: { user: User }) {
 export default function UsersIndex(props: PageProps) {
     const { filters } = props;
     const [search, setSearch] = useState(filters.search);
+    const [editing, setEditing] = useState<User | "new" | null>(null);
+
+    const sections: ActionSection<User>[] = [
+        {
+            actions: [
+                {
+                    key: "edit",
+                    label: "Edit details",
+                    icon: <IconPencil size={16} />,
+                    disabled: (user) => (user.managed_here ? false : SHARED_ACCOUNT),
+                    run: (user) => setEditing(user),
+                },
+                {
+                    key: "password-reset",
+                    label: "Send password reset",
+                    icon: <IconKey size={16} />,
+                    disabled: (user) => (user.managed_here ? false : SHARED_ACCOUNT),
+                    run: sendPasswordReset,
+                },
+            ],
+        },
+        {
+            actions: [
+                {
+                    key: "remove",
+                    label: "Remove from organization",
+                    icon: <IconUserMinus size={16} />,
+                    color: "red",
+                    disabled: (user) =>
+                        user.is_you
+                            ? "This is you"
+                            : user.platform_admin
+                              ? "Platform admins are removed on the platform"
+                              : false,
+                    run: removeMember,
+                },
+            ],
+        },
+    ];
 
     function visit(next: { search?: string; page?: number }) {
         const term = (next.search ?? search).trim();
@@ -130,7 +265,21 @@ export default function UsersIndex(props: PageProps) {
 
     return (
         <Stack gap="lg">
-            <PageHeader title={props.title} description="Everyone in your organization." />
+            <PageHeader
+                title={props.title}
+                description="Everyone in your organization."
+                actions={
+                    props.can_manage_users && (
+                        <Button
+                            size="sm"
+                            leftSection={<IconUserPlus size={16} />}
+                            onClick={() => setEditing("new")}
+                        >
+                            Add user
+                        </Button>
+                    )
+                }
+            />
 
             <Group justify="flex-end">
                 <TextInput
@@ -188,8 +337,19 @@ export default function UsersIndex(props: PageProps) {
                                                 </Text>
                                             </Table.Td>
                                             <Table.Td>
-                                                <Group justify="flex-end">
-                                                    <ImpersonateButton user={user} />
+                                                <Group justify="flex-end" gap="xs" wrap="nowrap">
+                                                    {props.can_manage_access && (
+                                                        <AccessButton user={user} />
+                                                    )}
+                                                    {props.can_impersonate && (
+                                                        <ImpersonateButton user={user} />
+                                                    )}
+                                                    {props.can_manage_users && (
+                                                        <ActionMenu
+                                                            item={user}
+                                                            sections={sections}
+                                                        />
+                                                    )}
                                                 </Group>
                                             </Table.Td>
                                         </Table.Tr>
@@ -206,7 +366,17 @@ export default function UsersIndex(props: PageProps) {
                                     <Identity user={user} />
                                     <Group justify="space-between">
                                         <RoleBadges user={user} />
-                                        <ImpersonateButton user={user} />
+                                        <Group gap="xs">
+                                            {props.can_manage_access && (
+                                                <AccessButton user={user} />
+                                            )}
+                                            {props.can_impersonate && (
+                                                <ImpersonateButton user={user} />
+                                            )}
+                                            {props.can_manage_users && (
+                                                <ActionMenu item={user} sections={sections} />
+                                            )}
+                                        </Group>
                                     </Group>
                                     <Text size="xs" c="dimmed">
                                         Joined {formatDate(user.joined_at)}
@@ -230,6 +400,20 @@ export default function UsersIndex(props: PageProps) {
                     disabled={props.last_page <= 1}
                 />
             </Group>
+
+            <Modal
+                opened={editing !== null}
+                onClose={() => setEditing(null)}
+                title={editing === "new" ? "Add user" : `Edit ${editing?.name ?? "user"}`}
+            >
+                {editing !== null && (
+                    <UserForm
+                        key={editing === "new" ? "new" : editing.id}
+                        user={editing === "new" ? null : editing}
+                        onDone={() => setEditing(null)}
+                    />
+                )}
+            </Modal>
         </Stack>
     );
 }

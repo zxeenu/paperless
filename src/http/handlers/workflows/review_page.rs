@@ -8,6 +8,7 @@ use route_macros::get;
 use serde::Serialize;
 
 use super::approval::electronic_signature::{self, ElectronicSignatureReview};
+use super::approvals_page::{ApprovalLevel, approval_levels};
 use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::{
     Document, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, ParticipantStatus, User,
@@ -22,6 +23,8 @@ pub struct WorkflowReviewPageProps {
     pub participation: ReviewParticipation,
     /// Set for electronic-signature workflows.
     pub electronic_signature: Option<ElectronicSignatureReview>,
+    /// Every level, with who has approved and who is still to approve.
+    pub levels: Vec<ApprovalLevel>,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -130,6 +133,7 @@ pub async fn handler(user: Authenticated<User>, Bound(workflow): Bound<DocumentW
                 can_decide,
             },
             electronic_signature,
+            levels: approval_levels(workflow.id).await?,
         },
     ))
 }

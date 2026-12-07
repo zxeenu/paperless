@@ -2,8 +2,11 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 use serde::Serialize;
 
+use crate::config::domains::Domains;
+use crate::http::cross_domain::url_on;
 use crate::impersonation::IMPERSONATOR_SESSION_KEY;
-use crate::models::{Tenant, TenantUser, User};
+use crate::models::{PermissionName, Tenant, TenantUser, User};
+use crate::tenancy::is_platform_only;
 
 pub struct HandleInertiaRequests;
 
@@ -19,6 +22,14 @@ pub struct SharedPageProps {
     pub tenant_id: Option<laravel::db::sqlx::types::uuid::Uuid>,
     /// The real user's name, while they act as `user_id`.
     pub impersonator_name: Option<String>,
+    /// Whether to offer the Users page; mirrors `UserPolicy::view_any`.
+    pub can_view_users: bool,
+    /// Whether to offer the Roles page; mirrors `RolePolicy::manage`.
+    pub can_manage_roles: bool,
+    /// Whether this host serves only the platform admin pages, so the tenant pages are left out.
+    pub on_platform: bool,
+    /// Where platform admins manage every tenant's users; `None` for everyone else.
+    pub platform_url: Option<String>,
 }
 
 impl inertia::Middleware for HandleInertiaRequests {
@@ -33,6 +44,12 @@ impl inertia::Middleware for HandleInertiaRequests {
             None => None,
         };
 
+        // The policy reads the tenant from the request context, which isn't set yet.
+        let held = match (&user, tenant_id) {
+            (Some(user), Some(tenant_id)) => user.held_permissions(tenant_id).await?,
+            _ => Vec::new(),
+        };
+
         let impersonator_id = request
             .session()
             .ok()
@@ -42,6 +59,13 @@ impl inertia::Middleware for HandleInertiaRequests {
             None => None,
         };
 
+        let platform_domain = &laravel::config().section::<Domains>().platform.clone();
+        let on_platform = is_platform_only(&request.host()).await?;
+        let platform_url = user
+            .as_ref()
+            .filter(|user| user.is_platform_admin())
+            .map(|_| url_on(&request.url(), platform_domain, "/platform/users"));
+
         Ok(props! {
             name => laravel::config().app.name.clone(),
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
@@ -49,7 +73,11 @@ impl inertia::Middleware for HandleInertiaRequests {
             user_id => user.as_ref().map(|user| user.id),
             user_name => user.as_ref().map(|user| user.name.clone()),
             tenant_id => tenant_id,
-            impersonator_name => impersonator_name
+            impersonator_name => impersonator_name,
+            can_view_users => held.contains(&PermissionName::ViewUsers),
+            can_manage_roles => held.contains(&PermissionName::ManageRoles),
+            on_platform => on_platform,
+            platform_url => platform_url
         })
     }
 

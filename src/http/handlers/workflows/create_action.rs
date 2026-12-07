@@ -1,4 +1,4 @@
-use laravel::auth::Auth;
+use laravel::auth::{Auth, Authorizable};
 use laravel::db::{self, sqlx::types::uuid};
 use laravel::http::Json;
 use laravel::model::create;
@@ -10,8 +10,8 @@ use serde::Serialize;
 use super::draft::{SaveWorkflowRequest, ensure_signatories_are_members};
 use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::models::{
-    Document, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, RecallPolicy, User, WorkflowStatus,
-    WorkflowType,
+    Document, DocumentPolicy, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, RecallPolicy, User,
+    WorkflowStatus, WorkflowType,
 };
 
 #[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
@@ -39,9 +39,7 @@ pub async fn handler(
 
     document.ensure_is_document()?;
 
-    if !document.is_uploaded_by(user.id) {
-        laravel::abort!(403, "Only the document's uploader can start a workflow on it.");
-    }
+    user.authorize(DocumentPolicy::start_workflow, &document).await?;
     laravel::abort_if(document.upload_ended.is_none(), 409)?;
     laravel::abort_if(has_blocking_workflow(&document).await?, 409)?;
 

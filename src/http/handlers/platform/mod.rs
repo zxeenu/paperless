@@ -1,0 +1,43 @@
+//! Platform admin screens, on the platform domain, across every tenant.
+
+pub mod memberships;
+pub mod permission_assignments;
+pub mod role_assignments;
+pub mod tenant_permission_copies;
+pub mod tenant_permissions;
+pub mod tenants;
+pub mod users;
+
+use laravel::db::sqlx::types::uuid;
+use serde::Serialize;
+
+use crate::models::{Tenant, TenantUser};
+
+/// An organization, as lists and pickers show it.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct TenantOption {
+    pub id: uuid::Uuid,
+    pub name: String,
+    pub domain: String,
+}
+
+impl From<&Tenant> for TenantOption {
+    fn from(tenant: &Tenant) -> Self {
+        TenantOption {
+            id: tenant.id,
+            name: tenant.name.clone(),
+            domain: tenant.domain.clone(),
+        }
+    }
+}
+
+/// The tenant, which the user must belong to.
+async fn membership_tenant(tenant_id: uuid::Uuid, user_id: uuid::Uuid) -> laravel::Result<Tenant> {
+    let tenant = Tenant::find(tenant_id).await?.ok_or_else(|| laravel::abort(404))?;
+
+    if !TenantUser::is_member(tenant.id, user_id).await? {
+        laravel::abort!(404, "They aren't a member of that organization.");
+    }
+
+    Ok(tenant)
+}

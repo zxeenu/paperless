@@ -1,0 +1,476 @@
+import { router, useForm } from "@inertiajs/react";
+import {
+    Badge,
+    Button,
+    Checkbox,
+    Group,
+    Modal,
+    Paper,
+    ScrollArea,
+    Select,
+    Stack,
+    Table,
+    Text,
+    TextInput,
+} from "@mantine/core";
+import { useDebouncedCallback } from "@mantine/hooks";
+import { modals } from "@mantine/modals";
+import {
+    IconBuilding,
+    IconCopy,
+    IconKey,
+    IconPencil,
+    IconPlus,
+    IconSearch,
+    IconTrash,
+} from "@tabler/icons-react";
+import { type FormEvent, useState } from "react";
+import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import PageHeader from "@/components/PageHeader";
+import type { components } from "@/types/api";
+
+type PageProps = components["schemas"]["PlatformTenantsPageProps"];
+type Tenant = PageProps["tenants"][number];
+type PermissionOption = PageProps["permission_options"][number];
+type TenantOption = PageProps["tenant_options"][number];
+
+type Dialog = { kind: "permissions" | "copy" | "details"; tenant: Tenant } | { kind: "new" } | null;
+
+/** Lowercase letters, digits and dashes, as slugs are stored. */
+function slugify(name: string) {
+    return name
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+}
+
+function TenantForm({
+    tenant,
+    options,
+    onDone,
+}: {
+    tenant: Tenant | null;
+    options: PermissionOption[];
+    onDone: () => void;
+}) {
+    const form = useForm({
+        name: tenant?.name ?? "",
+        slug: tenant?.slug ?? "",
+        domain: tenant?.domain ?? "",
+        permissions: options.map((option) => option.name),
+    });
+    const [slugTouched, setSlugTouched] = useState(tenant !== null);
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        const visit = { preserveScroll: true, onSuccess: onDone };
+
+        if (tenant) {
+            form.transform(({ permissions: _, ...details }) => details);
+            form.patch(`/platform/tenants/${tenant.id}`, visit);
+        } else {
+            form.post("/platform/tenants", visit);
+        }
+    }
+
+    return (
+        <form onSubmit={submit}>
+            <Stack gap="md">
+                <TextInput
+                    label="Name"
+                    required
+                    data-autofocus
+                    value={form.data.name}
+                    onChange={(event) => {
+                        const name = event.currentTarget.value;
+                        form.setData((data) => ({
+                            ...data,
+                            name,
+                            slug: slugTouched ? data.slug : slugify(name),
+                        }));
+                    }}
+                    error={form.errors.name}
+                />
+                <TextInput
+                    label="Slug"
+                    description="Letters, numbers and dashes."
+                    required
+                    value={form.data.slug}
+                    onChange={(event) => {
+                        setSlugTouched(true);
+                        form.setData("slug", event.currentTarget.value);
+                    }}
+                    error={form.errors.slug}
+                />
+                <TextInput
+                    label="Domain"
+                    description={
+                        tenant
+                            ? "Members sign in here. Changing it means they'll have to sign in again on the new domain."
+                            : "Members sign in here, such as acme.example.com."
+                    }
+                    required
+                    value={form.data.domain}
+                    onChange={(event) => form.setData("domain", event.currentTarget.value)}
+                    error={form.errors.domain}
+                />
+                {!tenant && (
+                    <Checkbox.Group
+                        label="Allowed permissions"
+                        description="What its roles and grants may use. You can change this later."
+                        value={form.data.permissions}
+                        onChange={(value) =>
+                            form.setData("permissions", value as Tenant["permissions"])
+                        }
+                        error={form.errors.permissions}
+                    >
+                        <Stack gap="xs" mt="xs">
+                            {options.map((permission) => (
+                                <Checkbox
+                                    key={permission.name}
+                                    value={permission.name}
+                                    label={permission.label}
+                                />
+                            ))}
+                        </Stack>
+                    </Checkbox.Group>
+                )}
+                <Group justify="flex-end">
+                    <Button variant="default" onClick={onDone}>
+                        Cancel
+                    </Button>
+                    <Button type="submit" loading={form.processing}>
+                        {tenant ? "Save organization" : "Create organization"}
+                    </Button>
+                </Group>
+            </Stack>
+        </form>
+    );
+}
+
+function deleteTenant(tenant: Tenant) {
+    modals.openConfirmModal({
+        title: `Delete ${tenant.name}?`,
+        children:
+            "Its roles, grants and allowed permissions are deleted too. This can't be undone.",
+        labels: { confirm: "Delete organization", cancel: "Cancel" },
+        confirmProps: { color: "red" },
+        onConfirm: () => router.delete(`/platform/tenants/${tenant.id}`, { preserveScroll: true }),
+    });
+}
+
+function PermissionsForm({
+    tenant,
+    options,
+    onDone,
+}: {
+    tenant: Tenant;
+    options: PermissionOption[];
+    onDone: () => void;
+}) {
+    const form = useForm({ permissions: tenant.permissions });
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.patch(`/platform/tenants/${tenant.id}/permissions`, {
+            preserveScroll: true,
+            onSuccess: onDone,
+        });
+    }
+
+    return (
+        <form onSubmit={submit}>
+            <Stack gap="md">
+                <Checkbox.Group
+                    label="Allowed permissions"
+                    description="The organization's roles and grants can only use these. Taking one away stops it working there, without changing anyone's roles."
+                    value={form.data.permissions}
+                    onChange={(value) =>
+                        form.setData("permissions", value as Tenant["permissions"])
+                    }
+                    error={form.errors.permissions}
+                >
+                    <Stack gap="xs" mt="xs">
+                        {options.map((permission) => (
+                            <Checkbox
+                                key={permission.name}
+                                value={permission.name}
+                                label={permission.label}
+                                description={permission.description}
+                            />
+                        ))}
+                    </Stack>
+                </Checkbox.Group>
+                <Group justify="flex-end">
+                    <Button variant="default" onClick={onDone}>
+                        Cancel
+                    </Button>
+                    <Button type="submit" loading={form.processing}>
+                        Save permissions
+                    </Button>
+                </Group>
+            </Stack>
+        </form>
+    );
+}
+
+function CopyForm({
+    tenant,
+    tenants,
+    onDone,
+}: {
+    tenant: Tenant;
+    tenants: TenantOption[];
+    onDone: () => void;
+}) {
+    const form = useForm({ from_tenant_id: "" });
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.post(`/platform/tenants/${tenant.id}/permission-copies`, {
+            preserveScroll: true,
+            onSuccess: onDone,
+        });
+    }
+
+    return (
+        <form onSubmit={submit}>
+            <Stack gap="md">
+                <Select
+                    label="Copy from"
+                    description={`${tenant.name} will be allowed exactly what this organization is allowed.`}
+                    placeholder="Choose an organization"
+                    required
+                    searchable
+                    data-autofocus
+                    data={tenants
+                        .filter((other) => other.id !== tenant.id)
+                        .map((other) => ({ value: other.id, label: other.name }))}
+                    value={form.data.from_tenant_id || null}
+                    onChange={(value) => form.setData("from_tenant_id", value ?? "")}
+                    error={form.errors.from_tenant_id}
+                />
+                <Group justify="flex-end">
+                    <Button variant="default" onClick={onDone}>
+                        Cancel
+                    </Button>
+                    <Button
+                        type="submit"
+                        loading={form.processing}
+                        disabled={!form.data.from_tenant_id}
+                    >
+                        Copy permissions
+                    </Button>
+                </Group>
+            </Stack>
+        </form>
+    );
+}
+
+export default function PlatformTenantsIndex(props: PageProps) {
+    const [dialog, setDialog] = useState<Dialog>(null);
+    const close = () => setDialog(null);
+    const [search, setSearch] = useState(props.filters.search);
+    const searchLater = useDebouncedCallback((term: string) => {
+        router.get("/platform/tenants", term.trim() ? { search: term.trim() } : {}, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        });
+    }, 300);
+    const labels = new Map(
+        props.permission_options.map((permission) => [permission.name, permission.label]),
+    );
+
+    const sections: ActionSection<Tenant>[] = [
+        {
+            actions: [
+                {
+                    key: "details",
+                    label: "Edit details",
+                    icon: <IconPencil size={16} />,
+                    run: (tenant) => setDialog({ kind: "details", tenant }),
+                },
+                {
+                    key: "permissions",
+                    label: "Edit permissions",
+                    icon: <IconKey size={16} />,
+                    run: (tenant) => setDialog({ kind: "permissions", tenant }),
+                },
+                {
+                    key: "copy",
+                    label: "Copy from another organization",
+                    icon: <IconCopy size={16} />,
+                    hidden: () => props.tenant_options.length < 2,
+                    run: (tenant) => setDialog({ kind: "copy", tenant }),
+                },
+            ],
+        },
+        {
+            actions: [
+                {
+                    key: "delete",
+                    label: "Delete",
+                    icon: <IconTrash size={16} />,
+                    color: "red",
+                    disabled: (tenant) =>
+                        tenant.member_count > 0
+                            ? "Remove its members first"
+                            : tenant.has_documents
+                              ? "It has documents or signatures"
+                              : false,
+                    run: deleteTenant,
+                },
+            ],
+        },
+    ];
+
+    return (
+        <Stack gap="lg">
+            <PageHeader
+                title={props.title}
+                description="Every organization on the platform, and the permissions its admins can build roles from and grant."
+                actions={
+                    <Button
+                        size="sm"
+                        leftSection={<IconPlus size={16} />}
+                        onClick={() => setDialog({ kind: "new" })}
+                    >
+                        New organization
+                    </Button>
+                }
+            />
+
+            <Group justify="flex-end">
+                <TextInput
+                    placeholder="Search by name, slug or domain"
+                    leftSection={<IconSearch size={16} />}
+                    value={search}
+                    onChange={(event) => {
+                        setSearch(event.currentTarget.value);
+                        searchLater(event.currentTarget.value);
+                    }}
+                    w={{ base: "100%", sm: 280 }}
+                    aria-label="Search organizations"
+                />
+            </Group>
+
+            <Paper withBorder radius="sm">
+                <ScrollArea>
+                    <Table verticalSpacing="sm" horizontalSpacing="md" miw={640}>
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th>Organization</Table.Th>
+                                <Table.Th>Allowed permissions</Table.Th>
+                                <Table.Th>Members</Table.Th>
+                                <Table.Th />
+                            </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
+                            {props.tenants.map((tenant) => (
+                                <Table.Tr key={tenant.id}>
+                                    <Table.Td>
+                                        <Text size="sm" fw={500}>
+                                            {tenant.name}
+                                        </Text>
+                                        <Text size="xs" c="dimmed">
+                                            {tenant.domain}
+                                        </Text>
+                                    </Table.Td>
+                                    <Table.Td>
+                                        <Group gap={4}>
+                                            {tenant.permissions.length === 0 ? (
+                                                <Text size="sm" c="dimmed">
+                                                    None
+                                                </Text>
+                                            ) : (
+                                                tenant.permissions.map((name) => (
+                                                    <Badge
+                                                        key={name}
+                                                        variant="light"
+                                                        color="gray"
+                                                        tt="none"
+                                                    >
+                                                        {labels.get(name) ?? name}
+                                                    </Badge>
+                                                ))
+                                            )}
+                                        </Group>
+                                    </Table.Td>
+                                    <Table.Td>
+                                        <Text size="sm">{tenant.member_count}</Text>
+                                    </Table.Td>
+                                    <Table.Td>
+                                        <Group justify="flex-end">
+                                            <ActionMenu item={tenant} sections={sections} />
+                                        </Group>
+                                    </Table.Td>
+                                </Table.Tr>
+                            ))}
+                        </Table.Tbody>
+                    </Table>
+                </ScrollArea>
+                {props.tenants.length === 0 && (
+                    <Stack align="center" py="xl" gap="xs">
+                        <IconBuilding size={32} stroke={1.5} color="gray" />
+                        <Text size="sm" c="dimmed">
+                            {props.filters.search
+                                ? "No organizations match your search."
+                                : "No organizations yet."}
+                        </Text>
+                    </Stack>
+                )}
+            </Paper>
+
+            <Modal
+                opened={dialog?.kind === "permissions"}
+                onClose={close}
+                title={`${dialog?.kind === "permissions" ? dialog.tenant.name : "Organization"} permissions`}
+                size="lg"
+            >
+                {dialog?.kind === "permissions" && (
+                    <PermissionsForm
+                        key={dialog.tenant.id}
+                        tenant={dialog.tenant}
+                        options={props.permission_options}
+                        onDone={close}
+                    />
+                )}
+            </Modal>
+
+            <Modal
+                opened={dialog?.kind === "new" || dialog?.kind === "details"}
+                onClose={close}
+                title={
+                    dialog?.kind === "details" ? `Edit ${dialog.tenant.name}` : "New organization"
+                }
+                size="lg"
+            >
+                {(dialog?.kind === "new" || dialog?.kind === "details") && (
+                    <TenantForm
+                        key={dialog.kind === "details" ? dialog.tenant.id : "new"}
+                        tenant={dialog.kind === "details" ? dialog.tenant : null}
+                        options={props.permission_options}
+                        onDone={close}
+                    />
+                )}
+            </Modal>
+
+            <Modal
+                opened={dialog?.kind === "copy"}
+                onClose={close}
+                title={`Copy permissions to ${dialog?.kind === "copy" ? dialog.tenant.name : "organization"}`}
+            >
+                {dialog?.kind === "copy" && (
+                    <CopyForm
+                        key={dialog.tenant.id}
+                        tenant={dialog.tenant}
+                        tenants={props.tenant_options}
+                        onDone={close}
+                    />
+                )}
+            </Modal>
+        </Stack>
+    );
+}

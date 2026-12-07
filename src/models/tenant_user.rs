@@ -20,6 +20,15 @@ pub struct TenantUser {
     pub user: BelongsTo<User>,
 }
 
+impl TenantUser {
+    pub async fn is_member(tenant_id: uuid::Uuid, user_id: uuid::Uuid) -> laravel::Result<bool> {
+        TenantUser::query()
+            .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.eq(user_id))
+            .exists()
+            .await
+    }
+}
+
 #[factory(TenantUser)]
 pub struct TenantUserFactory;
 

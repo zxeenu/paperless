@@ -1,0 +1,89 @@
+use laravel::auth::{Authenticated, Authorizable, Passwords};
+use laravel::inertia::{HttpResponse, Inertia};
+use laravel::model::create;
+use laravel::validation::{InvalidInput, ValidRequest};
+use route_macros::post;
+
+use crate::http::middleware::forbid_impersonation::forbid_impersonation;
+use crate::http::password_resets::send_reset_link;
+use crate::messages::Message;
+use crate::models::{Tenant, TenantUser, User, UserPolicy, UserRole};
+use crate::tenancy::current_tenant_id;
+
+#[laravel::input]
+#[validate(authenticated)]
+#[derive(schemars::JsonSchema)]
+pub struct StoreUserRequest {
+    #[validate(required, max_length(255))]
+    pub name: String,
+    #[transform(lowercase)]
+    #[validate(required, email, max_length(255))]
+    pub email: String,
+}
+
+/// Adds someone to the organization. A new account gets an email to choose its password; someone
+/// who already has an account, from another organization, just joins this one.
+#[post(
+    path = "/users",
+    group = Web,
+    body = StoreUserRequest,
+    responses(302, 403, 422),
+    middleware(forbid_impersonation)
+)]
+pub async fn handler(
+    viewer: Authenticated<User>,
+    inertia: Inertia,
+    passwords: Passwords<User>,
+    request: ValidRequest<StoreUserRequest>,
+) -> laravel::Result<HttpResponse> {
+    viewer.authorize(UserPolicy::manage, ()).await?;
+
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
+    let tenant = Tenant::find_or_fail(tenant_id).await?;
+    let email = request.email.trim().to_string();
+
+    let existing = User::query().filter(User::email.eq(&email)).first().await?;
+    if let Some(user) = &existing
+        && TenantUser::is_member(tenant_id, user.id).await?
+    {
+        let mut errors = InvalidInput::new();
+        errors.add("email", "They already belong to this organization.");
+        return Err(errors.into());
+    }
+
+    let (user, message) = match existing {
+        Some(user) => {
+            let message = format!(
+                "{} already had an account, and now belongs to {}.",
+                user.name, tenant.name
+            );
+            (user, message)
+        }
+        None => {
+            let user = create!(User {
+                name: request.name.trim().to_string(),
+                email: email,
+                role: UserRole::Customer,
+                // Nobody knows it: they choose their own through the emailed link.
+                password: laravel::str::random(64),
+            })
+            .await?;
+            send_reset_link(&passwords, &user, &request.request().url(), &tenant.domain).await?;
+
+            let message = format!(
+                "{} was added, and a link to choose a password is on its way.",
+                user.name
+            );
+            (user, message)
+        }
+    };
+
+    create!(TenantUser {
+        tenant_id: tenant_id,
+        user_id: user.id,
+        role: "member",
+    })
+    .await?;
+
+    Ok(inertia.flash("message", Message::info(message)).back())
+}

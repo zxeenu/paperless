@@ -1,0 +1,342 @@
+//! A member's roles and direct permissions in one tenant, shared by the tenant's access page and
+//! the platform admin's user page.
+
+use laravel::db::sqlx::types::uuid;
+use laravel::model::create;
+use laravel::time::Timestamp;
+use laravel::validation::InvalidInput;
+use serde::Serialize;
+
+use crate::http::handlers::roles::{PermissionOption, permission_options};
+use crate::models::{
+    GrantStatus, Permission, PermissionAssignment, PermissionName, Role, RoleAssignment, TenantPermission, User,
+};
+
+/// Changes a role assignment or direct grant, as the access screens send it.
+#[laravel::input]
+#[validate(authenticated)]
+#[derive(schemars::JsonSchema)]
+pub struct UpdateGrantRequest {
+    /// When it lapses; `None` keeps it until it is deactivated.
+    #[schemars(with = "Option<String>")]
+    pub expires_at: Option<Timestamp>,
+    pub active: bool,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct TenantAccess {
+    /// Every permission the user holds right now, through roles or directly.
+    pub held: Vec<PermissionName>,
+    pub roles: Vec<RoleAssignmentItem>,
+    pub permissions: Vec<PermissionAssignmentItem>,
+    /// The tenant's roles, which can be assigned.
+    pub role_options: Vec<RoleOption>,
+    /// The permissions the tenant is allowed, which can be granted directly.
+    pub permission_options: Vec<PermissionOption>,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct RoleAssignmentItem {
+    pub id: uuid::Uuid,
+    pub role_id: uuid::Uuid,
+    pub role_name: String,
+    /// A deactivated role grants nothing, even to users who still hold it.
+    pub role_active: bool,
+    pub status: GrantStatus,
+    pub expires_at: Option<String>,
+    pub assigned_at: String,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct PermissionAssignmentItem {
+    pub id: uuid::Uuid,
+    pub permission: PermissionName,
+    pub label: String,
+    pub status: GrantStatus,
+    pub expires_at: Option<String>,
+    pub granted_at: String,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct RoleOption {
+    pub id: uuid::Uuid,
+    pub name: String,
+    pub active: bool,
+}
+
+pub async fn tenant_access(tenant_id: uuid::Uuid, user: &User) -> laravel::Result<TenantAccess> {
+    let roles = RoleAssignment::query()
+        .filter(
+            RoleAssignment::tenant_id.eq(tenant_id)
+                & RoleAssignment::user_id.eq(user.id)
+                & RoleAssignment::deleted_at.is_null(),
+        )
+        .with(RoleAssignment::role)
+        .order_by(RoleAssignment::created_at.asc())
+        .get()
+        .await?
+        .into_iter()
+        .filter(|assignment| assignment.role.deleted_at.is_none())
+        .map(|assignment| RoleAssignmentItem {
+            id: assignment.id,
+            role_id: assignment.role_id,
+            role_name: assignment.role.name.clone(),
+            role_active: assignment.role.deactivated_at.is_none(),
+            status: GrantStatus::of(assignment.deactivated_at.as_ref(), assignment.expires_at.as_ref()),
+            expires_at: assignment.expires_at.as_ref().map(ToString::to_string),
+            assigned_at: assignment.created_at.to_string(),
+        })
+        .collect();
+
+    let allowed = TenantPermission::allowed(tenant_id).await?;
+    let permissions = PermissionAssignment::query()
+        .filter(
+            PermissionAssignment::tenant_id.eq(tenant_id)
+                & PermissionAssignment::user_id.eq(user.id)
+                & PermissionAssignment::deleted_at.is_null(),
+        )
+        .with(PermissionAssignment::permission)
+        .order_by(PermissionAssignment::created_at.asc())
+        .get()
+        .await?
+        .into_iter()
+        .map(|grant| PermissionAssignmentItem {
+            id: grant.id,
+            permission: grant.permission.name,
+            label: grant.permission.name.label().to_string(),
+            status: GrantStatus::of(grant.deactivated_at.as_ref(), grant.expires_at.as_ref())
+                .unless_disallowed(allowed.contains(&grant.permission.name)),
+            expires_at: grant.expires_at.as_ref().map(ToString::to_string),
+            granted_at: grant.created_at.to_string(),
+        })
+        .collect();
+
+    let role_options = Role::query()
+        .filter(Role::tenant_id.eq(tenant_id) & Role::deleted_at.is_null())
+        .order_by(Role::name.asc())
+        .get()
+        .await?
+        .into_iter()
+        .map(|role| RoleOption {
+            id: role.id,
+            active: role.deactivated_at.is_none(),
+            name: role.name,
+        })
+        .collect();
+
+    Ok(TenantAccess {
+        held: user.held_permissions(tenant_id).await?,
+        roles,
+        permissions,
+        role_options,
+        permission_options: permission_options(tenant_id).await?,
+    })
+}
+
+/// Gives the user one of the tenant's roles. Returns the role.
+pub async fn assign_role(
+    tenant_id: uuid::Uuid,
+    user_id: uuid::Uuid,
+    role_id: uuid::Uuid,
+    expires_at: Option<Timestamp>,
+) -> laravel::Result<Role> {
+    ensure_expiry_ahead(expires_at.as_ref(), None)?;
+
+    let role = Role::query()
+        .filter(Role::id.eq(role_id) & Role::tenant_id.eq(tenant_id) & Role::deleted_at.is_null())
+        .first()
+        .await?;
+    let Some(role) = role else {
+        return Err(invalid("role_id", "Choose one of the organization's roles."));
+    };
+
+    let already = RoleAssignment::query()
+        .filter(
+            RoleAssignment::role_id.eq(role.id)
+                & RoleAssignment::user_id.eq(user_id)
+                & RoleAssignment::deleted_at.is_null(),
+        )
+        .exists()
+        .await?;
+    if already {
+        return Err(invalid(
+            "role_id",
+            "They already have this role; change its expiry or reactivate it instead.",
+        ));
+    }
+
+    create!(RoleAssignment {
+        tenant_id: tenant_id,
+        role_id: role.id,
+        user_id: user_id,
+        expires_at: expires_at,
+    })
+    .await?;
+
+    Ok(role)
+}
+
+/// Grants the user a permission in the tenant directly, outside any role.
+pub async fn grant_permission(
+    tenant_id: uuid::Uuid,
+    user_id: uuid::Uuid,
+    name: PermissionName,
+    expires_at: Option<Timestamp>,
+) -> laravel::Result<()> {
+    ensure_expiry_ahead(expires_at.as_ref(), None)?;
+
+    if !TenantPermission::allowed(tenant_id).await?.contains(&name) {
+        return Err(invalid(
+            "permission",
+            "This organization isn't allowed this permission.",
+        ));
+    }
+
+    let permission = Permission::query()
+        .filter(Permission::name.eq(name))
+        .first()
+        .await?
+        .ok_or_else(|| laravel::abort_with(500, "Permissions aren't seeded; run `db:seed permissions`."))?;
+
+    let already = PermissionAssignment::query()
+        .filter(
+            PermissionAssignment::tenant_id.eq(tenant_id)
+                & PermissionAssignment::user_id.eq(user_id)
+                & PermissionAssignment::permission_id.eq(permission.id)
+                & PermissionAssignment::deleted_at.is_null(),
+        )
+        .exists()
+        .await?;
+    if already {
+        return Err(invalid(
+            "permission",
+            "They already have this permission directly; change its expiry or reactivate it instead.",
+        ));
+    }
+
+    create!(PermissionAssignment {
+        tenant_id: tenant_id,
+        user_id: user_id,
+        permission_id: permission.id,
+        expires_at: expires_at,
+    })
+    .await?;
+
+    Ok(())
+}
+
+pub async fn update_role_assignment(
+    assignment: &mut RoleAssignment,
+    request: &UpdateGrantRequest,
+    by_user_id: uuid::Uuid,
+) -> laravel::Result<()> {
+    if assignment.deleted_at.is_some() {
+        laravel::abort!(404);
+    }
+    ensure_expiry_ahead(request.expires_at.as_ref(), assignment.expires_at.as_ref())?;
+
+    let (deactivated_at, deactivated_by_user_id) = deactivation(
+        request.active,
+        assignment.deactivated_at,
+        assignment.deactivated_by_user_id,
+        by_user_id,
+    );
+
+    assignment
+        .update()
+        .expires_at(request.expires_at)
+        .deactivated_at(deactivated_at)
+        .deactivated_by_user_id(deactivated_by_user_id)
+        .await?;
+
+    Ok(())
+}
+
+pub async fn update_permission_assignment(
+    grant: &mut PermissionAssignment,
+    request: &UpdateGrantRequest,
+    by_user_id: uuid::Uuid,
+) -> laravel::Result<()> {
+    if grant.deleted_at.is_some() {
+        laravel::abort!(404);
+    }
+    ensure_expiry_ahead(request.expires_at.as_ref(), grant.expires_at.as_ref())?;
+
+    let (deactivated_at, deactivated_by_user_id) = deactivation(
+        request.active,
+        grant.deactivated_at,
+        grant.deactivated_by_user_id,
+        by_user_id,
+    );
+
+    grant
+        .update()
+        .expires_at(request.expires_at)
+        .deactivated_at(deactivated_at)
+        .deactivated_by_user_id(deactivated_by_user_id)
+        .await?;
+
+    Ok(())
+}
+
+pub async fn delete_role_assignment(assignment: &mut RoleAssignment, by_user_id: uuid::Uuid) -> laravel::Result<()> {
+    if assignment.deleted_at.is_some() {
+        laravel::abort!(404);
+    }
+
+    assignment
+        .update()
+        .deleted_at(Some(laravel::now().timestamp()))
+        .deleted_by_user_id(Some(by_user_id))
+        .await?;
+
+    Ok(())
+}
+
+pub async fn delete_permission_assignment(
+    grant: &mut PermissionAssignment,
+    by_user_id: uuid::Uuid,
+) -> laravel::Result<()> {
+    if grant.deleted_at.is_some() {
+        laravel::abort!(404);
+    }
+
+    grant
+        .update()
+        .deleted_at(Some(laravel::now().timestamp()))
+        .deleted_by_user_id(Some(by_user_id))
+        .await?;
+
+    Ok(())
+}
+
+/// A new expiry must lie ahead; an unchanged one may already have passed.
+fn ensure_expiry_ahead(expires_at: Option<&Timestamp>, current: Option<&Timestamp>) -> laravel::Result<()> {
+    match expires_at {
+        Some(expires_at) if Some(expires_at) != current && *expires_at <= laravel::now().timestamp() => {
+            Err(invalid("expires_at", "The expiry must be in the future."))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// The deactivation columns after setting `active`: keeps an existing deactivation, records a new
+/// one as `by_user_id`'s, and clears it on reactivation.
+fn deactivation(
+    active: bool,
+    deactivated_at: Option<Timestamp>,
+    deactivated_by_user_id: Option<uuid::Uuid>,
+    by_user_id: uuid::Uuid,
+) -> (Option<Timestamp>, Option<uuid::Uuid>) {
+    match (active, deactivated_at) {
+        (true, _) => (None, None),
+        (false, None) => (Some(laravel::now().timestamp()), Some(by_user_id)),
+        (false, Some(deactivated_at)) => (Some(deactivated_at), deactivated_by_user_id),
+    }
+}
+
+fn invalid(field: &str, message: &str) -> laravel::Error {
+    let mut errors = InvalidInput::new();
+    errors.add(field, message);
+    errors.into()
+}

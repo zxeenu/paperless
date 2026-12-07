@@ -364,3 +364,32 @@ async fn signatories_review_the_document_with_their_boxes(app: Application) -> l
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_review_shows_who_has_approved_and_who_approves_next(app: Application) -> laravel::Result<()> {
+    let _disk = laravel::storage::fake("s3").unwrap();
+    let running = running_workflow().await?;
+
+    decide(&app, &running, &running.first, json!({ "decision": "approve" }))
+        .await
+        .assert_ok();
+
+    app.get(format!("/workflows/{}/review", running.workflow.id))
+        .header("Host", &running.tenant.domain)
+        .acting_as(&running.last)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("levels", 2)
+        .equals("levels.0.status", "active")
+        .has_count("levels.0.approvers", 2)
+        .equals("levels.0.approvers.0.user_id", running.first.id.to_string())
+        .equals("levels.0.approvers.0.status", "approved")
+        .equals("levels.0.approvers.1.user_id", running.second.id.to_string())
+        .equals("levels.0.approvers.1.status", "pending")
+        .equals("levels.1.status", "pending")
+        .equals("levels.1.approvers.0.name", running.last.name.clone())
+        .equals("levels.1.approvers.0.status", "pending");
+
+    Ok(())
+}

@@ -1,0 +1,250 @@
+use app::models::{PermissionAssignment, PermissionName, Role, RoleAssignment, Tenant, TenantUser, User};
+use app::testing::grant;
+use laravel::auth::ResetPasswordEmail;
+use laravel::mail;
+use laravel::testing::TestRequest;
+use laravel::testing::prelude::*;
+use serde_json::json;
+
+async fn member_of(tenant: &Tenant, user: User) -> laravel::Result<User> {
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    Ok(user)
+}
+
+async fn user_manager(tenant: &Tenant) -> laravel::Result<User> {
+    let user = member_of(tenant, User::factory().create().await?).await?;
+    grant(tenant.id, &user, PermissionName::ViewUsers).await?;
+    grant(tenant.id, &user, PermissionName::ManageUsers).await?;
+
+    Ok(user)
+}
+
+fn request(app: &Application, method: &str, path: String, tenant: &Tenant, user: &User) -> TestRequest {
+    let request = match method {
+        "POST" => app.post(path),
+        "PATCH" => app.patch(path),
+        "DELETE" => app.delete(path),
+        _ => app.get(path),
+    };
+
+    request.header("Host", &tenant.domain).acting_as(user)
+}
+
+#[laravel::test]
+async fn managers_add_new_people_who_choose_their_own_password(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let tenant = Tenant::factory().create().await?;
+    let manager = user_manager(&tenant).await?;
+
+    request(&app, "POST", "/users".into(), &tenant, &manager)
+        .json(json!({ "name": "Ada Lovelace", "email": "Ada@Example.com" }))
+        .await
+        .assert_redirect();
+
+    let user = User::query()
+        .filter(User::email.eq("ada@example.com"))
+        .first()
+        .await?
+        .expect("the account was created");
+    assert!(!user.is_platform_admin());
+    assert!(TenantUser::is_member(tenant.id, user.id).await?);
+
+    let sent = mail.queued::<ResetPasswordEmail>();
+    assert_eq!(sent.len(), 1);
+    assert!(sent[0].mailable().url.contains(&tenant.domain));
+
+    // Adding them again is refused.
+    request(&app, "POST", "/users".into(), &tenant, &manager)
+        .json(json!({ "name": "Ada", "email": "ada@example.com" }))
+        .await
+        .assert_unprocessable();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn adding_someone_with_an_account_elsewhere_just_adds_them(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let tenant = Tenant::factory().create().await?;
+    let elsewhere = Tenant::factory().create().await?;
+    let manager = user_manager(&tenant).await?;
+    let existing = member_of(&elsewhere, User::factory().create().await?).await?;
+
+    request(&app, "POST", "/users".into(), &tenant, &manager)
+        .json(json!({ "name": "Someone else", "email": existing.email }))
+        .await
+        .assert_redirect();
+
+    assert!(TenantUser::is_member(tenant.id, existing.id).await?);
+    assert_eq!(User::find_or_fail(existing.id).await?.name, existing.name);
+    assert!(mail.queued::<ResetPasswordEmail>().is_empty());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn managers_only_change_accounts_that_belong_to_their_organization_alone(
+    app: Application,
+) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let tenant = Tenant::factory().create().await?;
+    let elsewhere = Tenant::factory().create().await?;
+    let manager = user_manager(&tenant).await?;
+    let local = member_of(&tenant, User::factory().create().await?).await?;
+    let shared = member_of(&tenant, User::factory().create().await?).await?;
+    member_of(&elsewhere, shared.clone()).await?;
+    let outsider = member_of(&elsewhere, User::factory().create().await?).await?;
+
+    request(&app, "PATCH", format!("/users/{}", local.id), &tenant, &manager)
+        .json(json!({ "name": "Renamed", "email": "Renamed@Example.com" }))
+        .await
+        .assert_redirect();
+    let renamed = User::find_or_fail(local.id).await?;
+    assert_eq!(
+        (renamed.name.as_str(), renamed.email.as_str()),
+        ("Renamed", "renamed@example.com")
+    );
+
+    request(&app, "PATCH", format!("/users/{}", local.id), &tenant, &manager)
+        .json(json!({ "name": "Renamed", "email": shared.email }))
+        .await
+        .assert_unprocessable();
+
+    request(&app, "PATCH", format!("/users/{}", shared.id), &tenant, &manager)
+        .json(json!({ "name": "Hijacked", "email": shared.email }))
+        .await
+        .assert_forbidden();
+    request(
+        &app,
+        "POST",
+        format!("/users/{}/password-reset", shared.id),
+        &tenant,
+        &manager,
+    )
+    .await
+    .assert_forbidden();
+    request(&app, "PATCH", format!("/users/{}", outsider.id), &tenant, &manager)
+        .json(json!({ "name": "Hijacked", "email": outsider.email }))
+        .await
+        .assert_not_found();
+
+    request(
+        &app,
+        "POST",
+        format!("/users/{}/password-reset", local.id),
+        &tenant,
+        &manager,
+    )
+    .await
+    .assert_redirect();
+    assert_eq!(mail.queued::<ResetPasswordEmail>().len(), 1);
+
+    request(&app, "GET", "/users".into(), &tenant, &manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("can_manage_users", true);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn removing_someone_deactivates_their_access_here(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let manager = user_manager(&tenant).await?;
+    let member = member_of(&tenant, User::factory().create().await?).await?;
+    let role = Role::factory().for_tenant(tenant.id).create().await?;
+    role.ensure_assigned(member.id).await?;
+    grant(tenant.id, &member, PermissionName::StartWorkflows).await?;
+    let platform_admin = member_of(&tenant, User::factory().admin().create().await?).await?;
+
+    request(
+        &app,
+        "DELETE",
+        format!("/users/{}/membership", manager.id),
+        &tenant,
+        &manager,
+    )
+    .await
+    .assert_status(409);
+    request(
+        &app,
+        "DELETE",
+        format!("/users/{}/membership", platform_admin.id),
+        &tenant,
+        &manager,
+    )
+    .await
+    .assert_status(409);
+
+    request(
+        &app,
+        "DELETE",
+        format!("/users/{}/membership", member.id),
+        &tenant,
+        &manager,
+    )
+    .await
+    .assert_redirect();
+
+    assert!(!TenantUser::is_member(tenant.id, member.id).await?);
+    assert!(User::find(member.id).await?.is_some());
+    let active_roles = RoleAssignment::query()
+        .filter(RoleAssignment::user_id.eq(member.id) & RoleAssignment::deactivated_at.is_null())
+        .count()
+        .await?;
+    let active_grants = PermissionAssignment::query()
+        .filter(PermissionAssignment::user_id.eq(member.id) & PermissionAssignment::deactivated_at.is_null())
+        .count()
+        .await?;
+    assert_eq!((active_roles, active_grants), (0, 0));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn managing_users_needs_the_permission(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let viewer = member_of(&tenant, User::factory().create().await?).await?;
+    grant(tenant.id, &viewer, PermissionName::ViewUsers).await?;
+    let member = member_of(&tenant, User::factory().create().await?).await?;
+
+    request(&app, "GET", "/users".into(), &tenant, &viewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("can_manage_users", false);
+    request(&app, "POST", "/users".into(), &tenant, &viewer)
+        .json(json!({ "name": "Eve", "email": "eve@example.com" }))
+        .await
+        .assert_forbidden();
+    request(&app, "PATCH", format!("/users/{}", member.id), &tenant, &viewer)
+        .json(json!({ "name": "Eve", "email": member.email }))
+        .await
+        .assert_forbidden();
+    request(
+        &app,
+        "POST",
+        format!("/users/{}/password-reset", member.id),
+        &tenant,
+        &viewer,
+    )
+    .await
+    .assert_forbidden();
+    request(
+        &app,
+        "DELETE",
+        format!("/users/{}/membership", member.id),
+        &tenant,
+        &viewer,
+    )
+    .await
+    .assert_forbidden();
+
+    Ok(())
+}

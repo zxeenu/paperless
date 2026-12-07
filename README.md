@@ -234,7 +234,8 @@ Run the following commands:
 ```bash
 laravel migrate
 laravel setup
-laravel bootstrap_dev
+laravel setup_dev
+laravel db:seed permissions
 ```
 
 `laravel setup` initialises the required storage buckets. It only needs to be run once, provided the environment is configured correctly.

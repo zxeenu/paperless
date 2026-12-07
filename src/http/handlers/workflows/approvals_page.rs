@@ -101,25 +101,6 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
         .load((
             DocumentWorkflow::original_document,
             DocumentWorkflow::created_by_user,
-            DocumentWorkflow::levels
-                .query(|levels| {
-                    levels
-                        .filter(DocumentWorkflowLevel::deleted_at.is_null())
-                        .order_by(DocumentWorkflowLevel::level.asc())
-                })
-                .with(
-                    DocumentWorkflowLevel::participants
-                        .query(|participants| {
-                            participants
-                                .filter(DocumentWorkflowParticipant::deleted_at.is_null())
-                                .order_by(DocumentWorkflowParticipant::created_at.asc())
-                        })
-                        .with((
-                            DocumentWorkflowParticipant::user,
-                            DocumentWorkflowParticipant::fields
-                                .query(|fields| fields.filter(DocumentWorkflowField::deleted_at.is_null())),
-                        )),
-                ),
             DocumentWorkflow::audit_logs
                 .query(|logs| {
                     logs.order_by(DocumentWorkflowAuditLog::created_at.desc())
@@ -129,7 +110,7 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
         ))
         .await?;
 
-    let levels = workflow.levels.iter().map(approval_level).collect();
+    let levels = approval_levels(workflow.id).await?;
 
     let history = workflow
         .audit_logs
@@ -172,6 +153,32 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
             history,
         },
     ))
+}
+
+/// The workflow's levels in order, with who approves in each and what they decided.
+pub async fn approval_levels(workflow_id: uuid::Uuid) -> laravel::Result<Vec<ApprovalLevel>> {
+    let levels = DocumentWorkflowLevel::query()
+        .filter(
+            DocumentWorkflowLevel::document_workflow_id.eq(workflow_id) & DocumentWorkflowLevel::deleted_at.is_null(),
+        )
+        .order_by(DocumentWorkflowLevel::level.asc())
+        .with(
+            DocumentWorkflowLevel::participants
+                .query(|participants| {
+                    participants
+                        .filter(DocumentWorkflowParticipant::deleted_at.is_null())
+                        .order_by(DocumentWorkflowParticipant::created_at.asc())
+                })
+                .with((
+                    DocumentWorkflowParticipant::user,
+                    DocumentWorkflowParticipant::fields
+                        .query(|fields| fields.filter(DocumentWorkflowField::deleted_at.is_null())),
+                )),
+        )
+        .get()
+        .await?;
+
+    Ok(levels.iter().map(approval_level).collect())
 }
 
 fn approval_level(level: &DocumentWorkflowLevel) -> ApprovalLevel {

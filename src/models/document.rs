@@ -1,10 +1,11 @@
 use laravel::Enum;
+use laravel::auth::{Access, policy};
 use laravel::db::sqlx::types::uuid;
 use laravel::model::{BelongsTo, Draft, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
 use crate::models::document_workflow::signs_in_any;
-use crate::models::{DocumentWorkflow, Tenant, User};
+use crate::models::{DocumentWorkflow, PermissionName, Tenant, User};
 use crate::tenancy::current_tenant_id;
 use model_macros::{tenant_owned, versioned};
 use serde::{Deserialize, Serialize};
@@ -86,7 +87,6 @@ impl Document {
     }
 
     /// Whether the user uploaded the document, or started or signs in a workflow on it.
-    /// Policies will widen this, such as for department heads.
     pub async fn involves(&self, user_id: uuid::Uuid) -> laravel::Result<bool> {
         if self.is_uploaded_by(user_id) {
             return Ok(true);
@@ -108,6 +108,43 @@ impl Document {
 
     pub async fn rename(&self, original_filename: String) -> laravel::Result<bool> {
         Ok(self.versioned_update().original_filename(original_filename).await? > 0)
+    }
+}
+
+pub struct DocumentPolicy;
+
+#[policy]
+impl DocumentPolicy {
+    /// The uploader and anyone who started or signs in a workflow on the document may download
+    /// it; so may anyone holding `documents.download_any` in the document's tenant.
+    pub async fn download(user: &User, document: &Document) -> laravel::Result<Access> {
+        if document.involves(user.id).await?
+            || user
+                .has_permission(document.tenant_id, PermissionName::DownloadAnyDocument)
+                .await?
+        {
+            return Ok(Access::allow());
+        }
+
+        Ok(Access::deny(
+            "Only people involved with the document, or someone allowed to download any document, can download it.",
+        ))
+    }
+
+    /// The uploader may start a workflow on their own document; anyone holding
+    /// `workflows.start` in the document's tenant may start one on any document there.
+    pub async fn start_workflow(user: &User, document: &Document) -> laravel::Result<Access> {
+        if document.is_uploaded_by(user.id)
+            || user
+                .has_permission(document.tenant_id, PermissionName::StartWorkflows)
+                .await?
+        {
+            return Ok(Access::allow());
+        }
+
+        Ok(Access::deny(
+            "Only the document's uploader, or someone allowed to start workflows, can start a workflow on it.",
+        ))
     }
 }
 

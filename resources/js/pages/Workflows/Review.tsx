@@ -26,6 +26,7 @@ import {
     IconSignature,
 } from "@tabler/icons-react";
 import { useState } from "react";
+import ApprovalTimeline from "@/components/ApprovalTimeline";
 import PageHeader from "@/components/PageHeader";
 import PdfReviewViewer from "@/components/PdfReviewViewer";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
@@ -185,11 +186,24 @@ function RejectModal({
     );
 }
 
+function approverCount(levels: PageProps["levels"]) {
+    return levels.reduce((count, level) => count + level.approvers.length, 0);
+}
+
+function approvedCount(levels: PageProps["levels"]) {
+    return levels.reduce(
+        (count, level) =>
+            count + level.approvers.filter((approver) => approver.status === "approved").length,
+        0,
+    );
+}
+
 export default function WorkflowReview({
     workflow,
     document,
     participation,
     electronic_signature: signing,
+    levels,
 }: PageProps) {
     const [page, setPage] = useState(signing?.fields[0]?.page ?? 1);
     const [rejecting, setRejecting] = useState(false);
@@ -262,55 +276,69 @@ export default function WorkflowReview({
                 </Grid.Col>
 
                 <Grid.Col span={{ base: 12, md: 4 }} order={{ base: 1, md: 2 }}>
-                    <Paper withBorder radius="sm" p="md" pos="sticky" top={80}>
-                        <Stack gap="md">
-                            <Box>
-                                <Title order={4}>Your decision</Title>
-                                <Group gap="xs" mt={4}>
+                    <Stack gap="lg" pos="sticky" top={80}>
+                        <Paper withBorder radius="sm" p="md">
+                            <Stack gap="md">
+                                <Box>
+                                    <Title order={4}>Your decision</Title>
+                                    <Group gap="xs" mt={4}>
+                                        <Text size="xs" c="dimmed">
+                                            {participation.level_name}
+                                        </Text>
+                                        {participation.can_decide && (
+                                            <Badge size="xs" variant="light">
+                                                Waiting for you
+                                            </Badge>
+                                        )}
+                                    </Group>
+                                </Box>
+
+                                {signing && <SignaturePreview review={signing} />}
+
+                                {error && (
+                                    <Alert color="red" variant="light" p="xs">
+                                        <Text size="xs">{error}</Text>
+                                    </Alert>
+                                )}
+
+                                {participation.can_decide ? (
+                                    <Stack gap="xs">
+                                        <Button
+                                            color="teal"
+                                            leftSection={<IconSignature size={16} />}
+                                            disabled={!canApprove}
+                                            loading={approving}
+                                            onClick={approve}
+                                        >
+                                            {signing ? "Approve and sign" : "Approve"}
+                                        </Button>
+                                        <Button
+                                            variant="default"
+                                            color="red"
+                                            leftSection={<IconCircleX size={16} />}
+                                            onClick={() => setRejecting(true)}
+                                        >
+                                            Reject
+                                        </Button>
+                                    </Stack>
+                                ) : (
+                                    <DecisionState participation={participation} />
+                                )}
+                            </Stack>
+                        </Paper>
+
+                        <Paper withBorder radius="sm" p="md">
+                            <Stack gap="md">
+                                <Group justify="space-between">
+                                    <Title order={4}>Approvals</Title>
                                     <Text size="xs" c="dimmed">
-                                        {participation.level_name}
+                                        {approvedCount(levels)} of {approverCount(levels)} approved
                                     </Text>
-                                    {participation.can_decide && (
-                                        <Badge size="xs" variant="light">
-                                            Waiting for you
-                                        </Badge>
-                                    )}
                                 </Group>
-                            </Box>
-
-                            {signing && <SignaturePreview review={signing} />}
-
-                            {error && (
-                                <Alert color="red" variant="light" p="xs">
-                                    <Text size="xs">{error}</Text>
-                                </Alert>
-                            )}
-
-                            {participation.can_decide ? (
-                                <Stack gap="xs">
-                                    <Button
-                                        color="teal"
-                                        leftSection={<IconSignature size={16} />}
-                                        disabled={!canApprove}
-                                        loading={approving}
-                                        onClick={approve}
-                                    >
-                                        {signing ? "Approve and sign" : "Approve"}
-                                    </Button>
-                                    <Button
-                                        variant="default"
-                                        color="red"
-                                        leftSection={<IconCircleX size={16} />}
-                                        onClick={() => setRejecting(true)}
-                                    >
-                                        Reject
-                                    </Button>
-                                </Stack>
-                            ) : (
-                                <DecisionState participation={participation} />
-                            )}
-                        </Stack>
-                    </Paper>
+                                <ApprovalTimeline levels={levels} compact />
+                            </Stack>
+                        </Paper>
+                    </Stack>
                 </Grid.Col>
             </Grid>
 

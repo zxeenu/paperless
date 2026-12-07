@@ -1,0 +1,228 @@
+use laravel::db::sqlx::types::uuid;
+use laravel::model::{BelongsTo, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model};
+use laravel::time::Timestamp;
+use model_macros::tenant_owned;
+
+use crate::models::permission::allow_with;
+use crate::models::{Permission, PermissionName, RoleAssignment, RolePermission, Tenant, User};
+use crate::tenancy::current_tenant_id;
+use laravel::auth::{Access, policy};
+
+/// A named set of permissions within a tenant, assigned to users through [`RoleAssignment`].
+///
+/// Tenant admins deactivate roles; only platform admins delete them.
+#[tenant_owned]
+#[model(hooks)]
+pub struct Role {
+    pub id: uuid::Uuid,
+    pub tenant_id: uuid::Uuid,
+
+    pub name: String,
+    pub description: Option<String>,
+
+    pub deactivated_at: Option<Timestamp>,
+    pub deactivated_by_user_id: Option<uuid::Uuid>,
+
+    pub deleted_at: Option<Timestamp>,
+    pub deleted_by_user_id: Option<uuid::Uuid>,
+
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub tenant: BelongsTo<Tenant>,
+    #[has_many]
+    pub permissions: HasMany<RolePermission>,
+    #[has_many]
+    pub assignments: HasMany<RoleAssignment>,
+}
+
+impl Role {
+    pub const ADMIN: &str = "Admin";
+
+    pub fn is_admin(&self) -> bool {
+        self.name == Role::ADMIN
+    }
+
+    /// The permissions the role grants, counting only grants that are active.
+    pub async fn granted_permissions(&self) -> laravel::Result<Vec<PermissionName>> {
+        let permission_ids = RolePermission::query()
+            .filter(
+                RolePermission::role_id.eq(self.id)
+                    & RolePermission::deactivated_at.is_null()
+                    & RolePermission::deleted_at.is_null(),
+            )
+            .pluck(RolePermission::permission_id)
+            .await?;
+
+        let names = Permission::query()
+            .filter(Permission::id.is_in(&permission_ids))
+            .pluck(Permission::name)
+            .await?;
+
+        Ok(PermissionName::ALL
+            .into_iter()
+            .filter(|name| names.contains(name))
+            .collect())
+    }
+
+    /// Makes the role grant exactly `names`: missing grants are added, deactivated ones that are
+    /// wanted again are reactivated, and unwanted ones are deactivated by `by_user_id`.
+    pub async fn sync_permissions(&self, names: &[PermissionName], by_user_id: uuid::Uuid) -> laravel::Result<()> {
+        let wanted = Permission::query()
+            .filter(Permission::name.is_in(names.iter().copied()))
+            .get()
+            .await?;
+        let grants = RolePermission::query()
+            .filter(RolePermission::role_id.eq(self.id) & RolePermission::deleted_at.is_null())
+            .get()
+            .await?;
+
+        for mut grant in grants.iter().cloned() {
+            let is_wanted = wanted.iter().any(|permission| permission.id == grant.permission_id);
+
+            match (is_wanted, grant.deactivated_at.is_some()) {
+                (true, true) => {
+                    grant
+                        .update()
+                        .deactivated_at(None::<Timestamp>)
+                        .deactivated_by_user_id(None::<uuid::Uuid>)
+                        .await?;
+                }
+                (false, false) => {
+                    grant
+                        .update()
+                        .deactivated_at(Some(laravel::now().timestamp()))
+                        .deactivated_by_user_id(Some(by_user_id))
+                        .await?;
+                }
+                _ => {}
+            }
+        }
+
+        for permission in wanted {
+            if !grants.iter().any(|grant| grant.permission_id == permission.id) {
+                create!(RolePermission {
+                    tenant_id: self.tenant_id,
+                    role_id: self.id,
+                    permission_id: permission.id,
+                })
+                .await?;
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Makes sure the tenant has an Admin role that grants every permission, creating the role
+    /// and any missing grants. Grants that exist but were deactivated stay deactivated.
+    pub async fn ensure_admin(tenant_id: uuid::Uuid) -> laravel::Result<Role> {
+        let existing = Role::query()
+            .filter(Role::tenant_id.eq(tenant_id) & Role::name.eq(Role::ADMIN) & Role::deleted_at.is_null())
+            .first()
+            .await?;
+
+        let role = match existing {
+            Some(role) => role,
+            None => {
+                create!(Role {
+                    tenant_id: tenant_id,
+                    name: Role::ADMIN,
+                    description: Some("Every permission."),
+                })
+                .await?
+            }
+        };
+
+        let granted = RolePermission::query()
+            .filter(RolePermission::role_id.eq(role.id) & RolePermission::deleted_at.is_null())
+            .pluck(RolePermission::permission_id)
+            .await?;
+
+        for permission in Permission::query()
+            .filter(Permission::id.is_not_in(&granted))
+            .get()
+            .await?
+        {
+            create!(RolePermission {
+                tenant_id: tenant_id,
+                role_id: role.id,
+                permission_id: permission.id,
+            })
+            .await?;
+        }
+
+        Ok(role)
+    }
+
+    /// Assigns the role to the user, unless they already hold it. A deactivated or expired
+    /// assignment counts as held, so an admin's decision to revoke it stands.
+    pub async fn ensure_assigned(&self, user_id: uuid::Uuid) -> laravel::Result<()> {
+        let assigned = RoleAssignment::query()
+            .filter(
+                RoleAssignment::role_id.eq(self.id)
+                    & RoleAssignment::user_id.eq(user_id)
+                    & RoleAssignment::deleted_at.is_null(),
+            )
+            .exists()
+            .await?;
+
+        if !assigned {
+            create!(RoleAssignment {
+                tenant_id: self.tenant_id,
+                role_id: self.id,
+                user_id: user_id,
+            })
+            .await?;
+        }
+
+        Ok(())
+    }
+}
+
+impl Hooks for Role {
+    async fn creating(role: &mut Draft<Self>) -> laravel::Result<()> {
+        if role.get(Role::tenant_id).is_none()
+            && let Some(tenant_id) = current_tenant_id()
+        {
+            role.set(Role::tenant_id, tenant_id);
+        }
+
+        Ok(())
+    }
+}
+
+/// Who may manage the tenant's roles. Permission-based, except that only platform admins delete.
+pub struct RolePolicy;
+
+#[policy]
+impl RolePolicy {
+    /// Creating roles, changing them and the permissions they grant, and deactivating them.
+    pub async fn manage(user: &User) -> laravel::Result<Access> {
+        allow_with(user, PermissionName::ManageRoles, "You aren't allowed to manage roles.").await
+    }
+
+    pub fn delete(user: &User) -> Access {
+        if user.is_platform_admin() {
+            Access::allow()
+        } else {
+            Access::deny("Only platform admins can delete roles; deactivate them instead.")
+        }
+    }
+}
+
+#[factory(Role)]
+pub struct RoleFactory;
+
+impl RoleFactory {
+    fn definition(_fake: &mut Faker) -> impl IntoCreate<Role> {
+        create!(Role {
+            tenant: Tenant::factory(),
+            name: "Department head",
+        })
+    }
+
+    pub fn for_tenant(self, tenant_id: uuid::Uuid) -> Self {
+        self.state(move |role, _| role.tenant_id(tenant_id))
+    }
+}

@@ -1,4 +1,5 @@
-use app::models::{ImpersonationLog, Tenant, TenantUser, User};
+use app::models::{ImpersonationLog, PermissionName, Tenant, TenantUser, User};
+use app::testing::grant;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -22,6 +23,7 @@ async fn member_of(tenant: &Tenant, name: &str) -> laravel::Result<User> {
 async fn the_organizations_members_are_listed(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let viewer = member_of(&tenant, "Ada").await?;
+    grant(tenant.id, &viewer, PermissionName::ViewUsers).await?;
     member_of(&tenant, "Grace").await?;
     let elsewhere = Tenant::factory().create().await?;
     member_of(&elsewhere, "Linus").await?;
@@ -33,6 +35,7 @@ async fn the_organizations_members_are_listed(app: Application) -> laravel::Resu
         .assert_ok()
         .assert_inertia()
         .component("Users/Index")
+        .equals("can_impersonate", false)
         .equals("total", 2)
         .equals("users.0.name", "Ada")
         .equals("users.0.is_you", true)
@@ -51,9 +54,61 @@ async fn the_organizations_members_are_listed(app: Application) -> laravel::Resu
 }
 
 #[laravel::test]
+async fn users_and_impersonation_need_their_permissions(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let member = member_of(&tenant, "Ada").await?;
+    let colleague = member_of(&tenant, "Grace").await?;
+
+    app.get("/users")
+        .header("Host", &tenant.domain)
+        .acting_as(&member)
+        .await
+        .assert_forbidden();
+    app.post(format!("/users/{}/impersonation", colleague.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&member)
+        .await
+        .assert_forbidden();
+    app.get("/documents")
+        .header("Host", &tenant.domain)
+        .acting_as(&member)
+        .await
+        .assert_inertia()
+        .equals("can_view_users", false);
+
+    grant(tenant.id, &member, PermissionName::ViewUsers).await?;
+    grant(tenant.id, &member, PermissionName::ImpersonateUsers).await?;
+
+    app.get("/users")
+        .header("Host", &tenant.domain)
+        .acting_as(&member)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("can_view_users", true)
+        .equals("can_impersonate", true);
+
+    // Permissions belong to one organization.
+    let elsewhere = Tenant::factory().create().await?;
+    TenantUser::factory()
+        .for_tenant(elsewhere.id)
+        .for_user(member.id)
+        .create()
+        .await?;
+    app.get("/users")
+        .header("Host", &elsewhere.domain)
+        .acting_as(&member)
+        .await
+        .assert_forbidden();
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_member_can_impersonate_and_switch_back(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let actor = member_of(&tenant, "Ada").await?;
+    grant(tenant.id, &actor, PermissionName::ImpersonateUsers).await?;
     let target = member_of(&tenant, "Grace").await?;
 
     let started = app
@@ -95,6 +150,7 @@ async fn a_member_can_impersonate_and_switch_back(app: Application) -> laravel::
 async fn only_other_members_of_the_organization_can_be_impersonated(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let actor = member_of(&tenant, "Ada").await?;
+    grant(tenant.id, &actor, PermissionName::ImpersonateUsers).await?;
     let elsewhere = Tenant::factory().create().await?;
     let outsider = member_of(&elsewhere, "Linus").await?;
 
@@ -156,6 +212,7 @@ async fn impersonation_logs() -> laravel::Result<Vec<ImpersonationLog>> {
 async fn every_request_made_while_impersonating_is_recorded(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let actor = member_of(&tenant, "Ada").await?;
+    grant(tenant.id, &actor, PermissionName::ImpersonateUsers).await?;
     let target = member_of(&tenant, "Grace").await?;
 
     // Ordinary requests, and starting to impersonate, are the real user acting as themselves.
@@ -172,7 +229,7 @@ async fn every_request_made_while_impersonating_is_recorded(app: Application) ->
     assert!(impersonation_logs().await?.is_empty());
 
     let browsed = app
-        .get("/users?search=gra")
+        .get("/documents?search=gra")
         .header("Host", &tenant.domain)
         .with_cookies_from(&started)
         .await;
@@ -201,7 +258,7 @@ async fn every_request_made_while_impersonating_is_recorded(app: Application) ->
     assert_eq!(
         requests,
         [
-            ("GET", "/users", 200),
+            ("GET", "/documents", 200),
             ("POST", format!("/users/{}/impersonation", actor.id).as_str(), 403),
             ("DELETE", "/impersonation", 302),
         ]

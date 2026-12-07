@@ -13,6 +13,7 @@ import {
 } from "@mantine/core";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import {
+    IconBuilding,
     IconFiles,
     IconFolder,
     IconGalaxy,
@@ -20,10 +21,12 @@ import {
     IconLayoutSidebarLeftCollapse,
     IconLayoutSidebarLeftExpand,
     IconSettings,
+    IconShieldLock,
     IconSignature,
     IconUsers,
+    IconUsersGroup,
 } from "@tabler/icons-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import ImpersonationBanner, {
     IMPERSONATION_BANNER_HEIGHT,
@@ -31,6 +34,8 @@ import ImpersonationBanner, {
 } from "@/components/ImpersonationBanner";
 import UserMenu from "@/components/UserMenu";
 import UserNotifications from "@/components/UserNotifications";
+import { useSharedPageProps } from "@/hooks/use-shared-page-props";
+import { isServerMessage, showServerMessage } from "@/lib/messages";
 
 interface AppLayoutProps {
     children: React.ReactNode;
@@ -39,7 +44,8 @@ interface AppLayoutProps {
 
 const STORAGE_KEY = "paperless.sidebar.collapsed";
 
-type NavigationItem = { label: string; icon: typeof IconHome; href: string };
+/** `external` links leave this domain, such as to the platform domain, so they skip Inertia. */
+type NavigationItem = { label: string; icon: typeof IconHome; href: string; external?: boolean };
 
 const navigation: NavigationItem[] = [
     { label: "Overview", icon: IconHome, href: "/" },
@@ -47,8 +53,21 @@ const navigation: NavigationItem[] = [
     { label: "Workflows", icon: IconGalaxy, href: "/workflows" },
     { label: "Signatures", icon: IconSignature, href: "/signatures" },
     { label: "Folders", icon: IconFolder, href: "/folders" },
-    { label: "Users", icon: IconUsers, href: "/users" },
 ];
+
+const usersNavigation: NavigationItem = { label: "Users", icon: IconUsers, href: "/users" };
+const rolesNavigation: NavigationItem = { label: "Roles", icon: IconShieldLock, href: "/roles" };
+const platformUsersNavigation: NavigationItem = {
+    label: "All users",
+    icon: IconUsersGroup,
+    href: "/platform/users",
+};
+const platformTenantsNavigation: NavigationItem = {
+    label: "Organizations",
+    icon: IconBuilding,
+    href: "/platform/tenants",
+};
+const platformNavigation = [platformUsersNavigation, platformTenantsNavigation];
 
 const preferences: NavigationItem[] = [
     { label: "Settings", icon: IconSettings, href: "/settings" },
@@ -74,7 +93,18 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
     const [opened, { toggle, close }] = useDisclosure();
     const [collapsed, setCollapsed] = useState(getInitialSidebarState);
 
-    const { url } = usePage();
+    const { url, flash } = usePage();
+    const {
+        can_view_users: canViewUsers,
+        can_manage_roles: canManageRoles,
+        on_platform: onPlatform,
+        platform_url: platformUrl,
+    } = useSharedPageProps();
+
+    // Actions that redirect back flash a `message` for the user.
+    useEffect(() => {
+        if (isServerMessage(flash.message)) showServerMessage(flash.message);
+    }, [flash]);
     const impersonating = useImpersonating();
     // The mobile drawer has room for labels, so it always shows them.
     const isMobile = useMediaQuery("(max-width: 48em)", false);
@@ -96,14 +126,18 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
 
     function renderNavLink(item: NavigationItem) {
         const Icon = item.icon;
-        const active = isActive(url, item.href);
+        const active = !item.external && isActive(url, item.href);
+        // Mantine's polymorphic props take one component type, so the plain anchor is cast to it.
+        const linkProps = {
+            component: (item.external ? "a" : Link) as typeof Link,
+            href: item.href,
+        };
 
         if (!compact) {
             return (
                 <NavLink
                     key={item.href}
-                    component={Link}
-                    href={item.href}
+                    {...linkProps}
                     label={item.label}
                     leftSection={<Icon size={20} stroke={1.5} />}
                     active={active}
@@ -116,8 +150,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         return (
             <Tooltip key={item.href} label={item.label} position="right" withArrow>
                 <ActionIcon
-                    component={Link}
-                    href={item.href}
+                    {...linkProps}
                     onClick={close}
                     size={44}
                     radius="md"
@@ -197,14 +230,31 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                         <Stack gap={compact ? 6 : 2} align={compact ? "center" : "stretch"}>
                             {!compact && (
                                 <Text size="xs" fw={700} c="dimmed" tt="uppercase" mb={6}>
-                                    Workspace
+                                    {onPlatform ? "Platform admin" : "Workspace"}
                                 </Text>
                             )}
 
-                            {navigation.map(renderNavLink)}
+                            {onPlatform
+                                ? platformNavigation.map(renderNavLink)
+                                : [
+                                      ...navigation,
+                                      ...(canViewUsers ? [usersNavigation] : []),
+                                      ...(canManageRoles ? [rolesNavigation] : []),
+                                  ].map(renderNavLink)}
                         </Stack>
 
-                        {renderGroup("Preferences", preferences)}
+                        {!onPlatform &&
+                            platformUrl &&
+                            renderGroup(
+                                "Platform admin",
+                                platformNavigation.map((item) => ({
+                                    ...item,
+                                    href: new URL(item.href, platformUrl).toString(),
+                                    external: true,
+                                })),
+                            )}
+
+                        {!onPlatform && renderGroup("Preferences", preferences)}
                     </AppShell.Section>
 
                     <AppShell.Section visibleFrom="sm" pt="sm">

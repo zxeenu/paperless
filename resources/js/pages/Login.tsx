@@ -1,5 +1,6 @@
 import { useForm } from "@inertiajs/react";
 import {
+    Alert,
     Box,
     Button,
     Checkbox,
@@ -54,6 +55,12 @@ export default function Login() {
                             Sign in to manage your documents.
                         </Text>
                     </Stack>
+
+                    {sharedData.status && (
+                        <Alert color="green" variant="light">
+                            {sharedData.status}
+                        </Alert>
+                    )}
 
                     <Paper withBorder shadow="sm" radius="md" p="xl">
                         <form onSubmit={submit}>

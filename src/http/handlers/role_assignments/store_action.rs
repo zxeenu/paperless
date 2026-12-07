@@ -1,0 +1,56 @@
+use laravel::auth::{Authenticated, Authorizable};
+use laravel::db::sqlx::types::uuid;
+use laravel::inertia::{HttpResponse, Inertia};
+use laravel::routing::Bound;
+use laravel::time::Timestamp;
+use laravel::validation::ValidRequest;
+use route_macros::post;
+
+use crate::http::handlers::users::access::assign_role;
+use crate::http::middleware::forbid_impersonation::forbid_impersonation;
+use crate::messages::Message;
+use crate::models::{TenantUser, User, UserPolicy};
+use crate::tenancy::current_tenant_id;
+
+#[laravel::input]
+#[validate(authenticated)]
+#[derive(schemars::JsonSchema)]
+pub struct AssignRoleRequest {
+    #[validate(required)]
+    pub role_id: uuid::Uuid,
+    /// When the assignment lapses; `None` keeps it until it is deactivated.
+    #[schemars(with = "Option<String>")]
+    pub expires_at: Option<Timestamp>,
+}
+
+/// Gives a member a role, until an optional expiry.
+#[post(
+    path = "/users/{user}/role-assignments",
+    group = Web,
+    body = AssignRoleRequest,
+    responses(302, 403, 404),
+    middleware(forbid_impersonation)
+)]
+pub async fn handler(
+    viewer: Authenticated<User>,
+    inertia: Inertia,
+    Bound(user): Bound<User>,
+    request: ValidRequest<AssignRoleRequest>,
+) -> laravel::Result<HttpResponse> {
+    viewer.authorize(UserPolicy::manage_access, ()).await?;
+
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
+
+    if !TenantUser::is_member(tenant_id, user.id).await? {
+        laravel::abort!(404);
+    }
+
+    let role = assign_role(tenant_id, user.id, request.role_id, request.expires_at).await?;
+
+    Ok(inertia
+        .flash(
+            "message",
+            Message::info(format!("{} now has the {} role.", user.name, role.name)),
+        )
+        .back())
+}

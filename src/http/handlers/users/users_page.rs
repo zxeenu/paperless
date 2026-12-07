@@ -1,11 +1,11 @@
-use laravel::auth::Authenticated;
+use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
 use laravel::http::Query;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
 
-use crate::models::{TenantUser, User, UserRole};
+use crate::models::{TenantUser, User, UserPolicy, UserRole};
 use crate::tenancy::current_tenant_id;
 
 #[laravel::query]
@@ -25,6 +25,12 @@ pub struct UsersPageProps {
     pub title: String,
     pub users: Vec<UserListItem>,
     pub filters: UsersQuery,
+    /// Whether the viewer may impersonate the users listed.
+    pub can_impersonate: bool,
+    /// Whether the viewer may open users' access pages.
+    pub can_manage_access: bool,
+    /// Whether the viewer may add, edit and remove members.
+    pub can_manage_users: bool,
     pub current_page: u64,
     pub last_page: u64,
     pub per_page: u64,
@@ -42,11 +48,16 @@ pub struct UserListItem {
     pub joined_at: String,
     /// The signed-in user's own row, who can't impersonate themselves.
     pub is_you: bool,
+    /// Whether the account belongs to this organization alone, so its admins may change its
+    /// details and password. Mirrors `User::is_managed_by`.
+    pub managed_here: bool,
 }
 
 /// The organization's members, alphabetically.
 #[get(path = "/users", group = Web, props = UsersPageProps, query = UsersQuery)]
 pub async fn handler(viewer: Authenticated<User>, Query(filters): Query<UsersQuery>) -> laravel::Result<Page> {
+    viewer.authorize(UserPolicy::view_any, ()).await?;
+
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
     let search = filters.search.trim();
 
@@ -70,19 +81,26 @@ pub async fn handler(viewer: Authenticated<User>, Query(filters): Query<UsersQue
     let users = paginator.into_items();
 
     let user_ids: Vec<uuid::Uuid> = users.iter().map(|user| user.id).collect();
-    let memberships = TenantUser::query()
-        .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.is_in(&user_ids))
+    let all_memberships = TenantUser::query()
+        .filter(TenantUser::user_id.is_in(&user_ids))
         .get()
         .await?;
 
     let users = users
         .into_iter()
         .filter_map(|user| {
-            let membership = memberships.iter().find(|membership| membership.user_id == user.id)?;
+            let memberships: Vec<&TenantUser> = all_memberships
+                .iter()
+                .filter(|membership| membership.user_id == user.id)
+                .collect();
+            let membership = memberships
+                .iter()
+                .find(|membership| membership.tenant_id == tenant_id)?;
 
             Some(UserListItem {
                 id: user.id,
                 is_you: user.id == viewer.id,
+                managed_here: !user.is_platform_admin() && memberships.len() == 1,
                 platform_admin: user.role == UserRole::PlatformAdmin,
                 role: membership.role.clone(),
                 joined_at: membership.created_at.to_string(),
@@ -98,6 +116,9 @@ pub async fn handler(viewer: Authenticated<User>, Query(filters): Query<UsersQue
             title: "Users".to_string(),
             users,
             filters,
+            can_impersonate: viewer.can(UserPolicy::impersonate, ()).await?,
+            can_manage_access: viewer.can(UserPolicy::manage_access, ()).await?,
+            can_manage_users: viewer.can(UserPolicy::manage, ()).await?,
             current_page,
             last_page,
             per_page,

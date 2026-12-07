@@ -1,10 +1,12 @@
-use crate::http::handlers::dashboard;
+use crate::http::handlers::{dashboard, platform};
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::models::User;
+use crate::tenancy::is_platform_only;
 use laravel::auth::Auth;
 use laravel::hash::Password;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
+use laravel::validation::InvalidInput;
 use laravel::validation::ValidRequest;
 use route_macros::post;
 
@@ -47,6 +49,22 @@ pub async fn handler(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::R
     }
 
     rate_limit::clear(&key).await?;
+
+    let Some(user) = auth.user().await? else {
+        laravel::abort!(401);
+    };
+
+    if user.is_disabled() {
+        auth.logout().await?;
+
+        let mut errors = InvalidInput::new();
+        errors.add("email", "This account has been disabled.");
+        return Err(errors.into());
+    }
+
+    if user.is_platform_admin() && is_platform_only(&login.request().host()).await? {
+        return Ok(Redirect::intended(platform::users::index_page::handler, ()));
+    }
 
     Ok(Redirect::intended(dashboard::dashboard_page::handler, ()))
 }
