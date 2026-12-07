@@ -12,7 +12,7 @@
 - [x] `#[versioned]` optimistic concurrency: generated `versioned_update()` (atomic compare-and-swap) and `updating()` hook.
 - [ ] Decide whether a plain `update!` on a versioned model should be rejected, so `versioned_update()` is the only write path.
 - [x] `EnsureVersion` route middleware: compares bound model version with request `version` (`422` if missing, `409` if stale), used by `PATCH /documents/{document}`.
-- [ ] Expose `version` in page props where records are edited (e.g. `DocumentListItem`).
+- [x] Expose `version` in page props where records are edited (`DocumentListItem`).
 - [ ] Row-level locking (`lock_for_update`) for workflow decisions.
 - [x] Document upload via presigned URLs, RustFS webhook, `DocumentUploaded` broadcast.
 - [x] Tenant-scoped document list with per-status workflow counts.

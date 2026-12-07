@@ -132,5 +132,13 @@ pub fn register_openapi_operations(
                     document.paths.insert(format!("/api{path}"), operations);
                 }
             }
+
+            // `inventory` yields routes in link order, which changes between builds, so sort to
+            // keep the exported spec and generated types stable.
+            document.paths.sort_keys();
+            for operations in document.paths.values_mut() {
+                operations.sort_keys();
+            }
+            document.schemas.sort_keys();
         })
 }

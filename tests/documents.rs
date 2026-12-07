@@ -167,6 +167,33 @@ async fn documents_page_only_displays_documents_owned_by_current_tenant(app: App
 }
 
 #[laravel::test]
+async fn documents_page_exposes_each_documents_current_version(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let tenant = Tenant::factory().create().await?;
+
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    document.rename("renamed.pdf".to_string()).await?;
+
+    app.get("/documents")
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Documents/Index")
+        .equals("documents.0.id", document.id.to_string())
+        .equals("documents.0.version", document.version + 1);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn tenant_members_can_download_completed_documents(app: Application) -> laravel::Result<()> {
     let _fake_disk = storage::fake("s3").unwrap();
 

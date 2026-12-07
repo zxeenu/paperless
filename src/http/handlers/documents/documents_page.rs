@@ -47,6 +47,9 @@ pub struct DocumentListItem {
     pub deleted_at: Option<String>,
     pub deleted_by_user_id: Option<uuid::Uuid>,
 
+    /// Send back as `version` when editing the document, so stale edits are rejected.
+    pub version: i64,
+
     pub workflow_counts: DocumentWorkflowCounts,
 }
 
@@ -132,6 +135,8 @@ pub async fn handler(Query(params): Query<DocumentsQuery>) -> laravel::Result<Pa
 
             deleted_at: document.deleted_at.map(|date| date.to_string()),
             deleted_by_user_id: document.deleted_by_user_id,
+
+            version: document.version,
 
             workflow_counts: workflow_counts.remove(&document.id).unwrap_or_default(),
         })
