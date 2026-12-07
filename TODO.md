@@ -21,7 +21,11 @@
 - [ ] Apply `#[versioned]` to `DocumentWorkflow` (needs a `version` column).
 - [ ] Route-level tenant scoping for workflow children through their parent workflow.
 - [x] Workflows list (`/workflows`): status tabs with counts, search by workflow or document, type, progress, and draft actions.
-- [ ] Settings, Signatures, and Folders pages (placeholder UI only).
+- [x] Signatures page (`/signatures`): waiting, upcoming, and completed requests for the signed-in user, with their boxes and levels.
+    - [x] Upload a PNG signature: `POST /signatures/upload/start` hands out a presigned PUT, the RustFS webhook dispatches `SignatureUploaded`, and a queued listener checks it's a PNG of 1 MB or less before linking it in `user_signature_documents` (replacing soft-deletes the previous link). A bad file is deleted and the uploader gets an error notification; `SignatureProcessed` tells the page either way.
+    - [ ] Draw a signature.
+    - [ ] Review-and-sign flow.
+- [ ] Settings and Folders pages (placeholder UI only).
 
 ### Workflow schema and models
 

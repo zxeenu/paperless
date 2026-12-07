@@ -654,7 +654,7 @@
         },
         "/documents/upload/start": {
             "post": {
-                "operationId": "uploadStartAction.handler",
+                "operationId": "documents.uploadStartAction.handler",
                 "tags": ["UploadStartAction"],
                 "requestBody": {
                     "required": true,
@@ -1875,6 +1875,26 @@
             "get": {
                 "operationId": "signaturesPage.handler",
                 "tags": ["SignaturesPage"],
+                "parameters": [
+                    {
+                        "name": "tab",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/SignatureTab",
+                            "default": "waiting"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "format": "uint64",
+                            "minimum": 0,
+                            "default": 1
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "",
@@ -1882,6 +1902,134 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/SignaturesPageProps"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/signatures/upload/start": {
+            "post": {
+                "operationId": "signatures.uploadStartAction.handler",
+                "tags": ["UploadStartAction"],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UploadResponse"
                                 }
                             }
                         }
@@ -3330,6 +3478,10 @@
                 "type": "string",
                 "enum": ["info", "warning", "error"]
             },
+            "ParticipantStatus": {
+                "type": "string",
+                "enum": ["pending", "approved", "rejected"]
+            },
             "PlacementDocument": {
                 "type": "object",
                 "properties": {
@@ -3546,6 +3698,23 @@
                 },
                 "required": ["name", "levels"]
             },
+            "SavedSignature": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "url": {
+                        "type": "string",
+                        "description": "A short-lived link to the PNG, for showing it."
+                    },
+                    "uploaded_at": {
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "url", "uploaded_at"]
+            },
             "SettingsPageProps": {
                 "type": "object",
                 "properties": {
@@ -3604,14 +3773,226 @@
                 },
                 "required": ["workflow", "document", "levels", "fields"]
             },
+            "SignatureRequest": {
+                "type": "object",
+                "properties": {
+                    "participant_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/ParticipantStatus"
+                    },
+                    "decided_at": {
+                        "type": ["string", "null"]
+                    },
+                    "rejection_reason": {
+                        "type": ["string", "null"]
+                    },
+                    "workflow": {
+                        "$ref": "#/components/schemas/SignatureRequestWorkflow"
+                    },
+                    "document": {
+                        "$ref": "#/components/schemas/SignatureRequestDocument"
+                    },
+                    "requested_by": {
+                        "$ref": "#/components/schemas/SignatureRequestUser"
+                    },
+                    "level": {
+                        "type": "integer",
+                        "format": "int16",
+                        "minimum": -32768,
+                        "maximum": 32767,
+                        "description": "The user's level, and when it became active."
+                    },
+                    "level_name": {
+                        "type": "string"
+                    },
+                    "requested_at": {
+                        "type": ["string", "null"]
+                    },
+                    "box_count": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "pages": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                },
+                "required": [
+                    "participant_id",
+                    "status",
+                    "workflow",
+                    "document",
+                    "requested_by",
+                    "level",
+                    "level_name",
+                    "box_count",
+                    "pages"
+                ],
+                "description": "One workflow the user signs in, from their point of view."
+            },
+            "SignatureRequestDocument": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "original_filename": {
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "original_filename"]
+            },
+            "SignatureRequestUser": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "name"]
+            },
+            "SignatureRequestWorkflow": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "$ref": "#/components/schemas/WorkflowType"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/WorkflowStatus"
+                    },
+                    "current_level": {
+                        "type": ["integer", "null"],
+                        "format": "int16",
+                        "minimum": -32768,
+                        "maximum": 32767
+                    },
+                    "level_count": {
+                        "type": "integer",
+                        "format": "int16",
+                        "minimum": -32768,
+                        "maximum": 32767
+                    }
+                },
+                "required": ["id", "name", "type", "status", "level_count"]
+            },
+            "SignatureTab": {
+                "oneOf": [
+                    {
+                        "type": "string",
+                        "const": "waiting",
+                        "description": "The user's level is active and they haven't decided yet."
+                    },
+                    {
+                        "type": "string",
+                        "const": "upcoming",
+                        "description": "The user is in a later level of a running workflow."
+                    },
+                    {
+                        "type": "string",
+                        "const": "completed",
+                        "description": "The user has approved or rejected."
+                    }
+                ]
+            },
+            "SignatureTabCounts": {
+                "type": "object",
+                "properties": {
+                    "waiting": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "upcoming": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "completed": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    }
+                },
+                "required": ["waiting", "upcoming", "completed"]
+            },
             "SignaturesPageProps": {
                 "type": "object",
                 "properties": {
                     "title": {
                         "type": "string"
+                    },
+                    "tab": {
+                        "$ref": "#/components/schemas/SignatureTab"
+                    },
+                    "requests": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SignatureRequest"
+                        }
+                    },
+                    "counts": {
+                        "$ref": "#/components/schemas/SignatureTabCounts"
+                    },
+                    "saved_signature": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/SavedSignature"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "current_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "last_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "per_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "total": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
                     }
                 },
-                "required": ["title"]
+                "required": [
+                    "title",
+                    "tab",
+                    "requests",
+                    "counts",
+                    "current_page",
+                    "last_page",
+                    "per_page",
+                    "total"
+                ]
             },
             "StartWorkflowResponse": {
                 "type": "object",

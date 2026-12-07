@@ -14,7 +14,7 @@ pub mod user;
 pub mod user_signature_document;
 mod versioned;
 
-pub use document::{Document, DocumentFactory};
+pub use document::{Document, DocumentFactory, DocumentKind};
 pub use document_workflow::{DocumentWorkflow, DocumentWorkflowFactory, RecallPolicy, WorkflowStatus, WorkflowType};
 pub use document_workflow_audit_log::{AuditActorType, DocumentWorkflowAuditLog, DocumentWorkflowAuditLogFactory};
 pub use document_workflow_comment::{DocumentWorkflowComment, DocumentWorkflowCommentFactory};

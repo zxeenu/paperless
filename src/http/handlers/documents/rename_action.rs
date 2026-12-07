@@ -37,6 +37,8 @@ pub async fn handler(
     Bound(document): Bound<Document>,
     request: ValidRequest<RenameDocumentRequest>,
 ) -> laravel::Result<Json<RenameDocumentResponse>> {
+    document.ensure_is_document()?;
+
     let original_filename = request.original_filename.clone();
 
     if !document.rename(original_filename.clone()).await? {

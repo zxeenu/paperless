@@ -1,0 +1,220 @@
+use app::config::{domains::Domains, rustfs::RustFs};
+use app::events::signatures::{SignatureProcessed, SignatureUploaded};
+use app::events::user_notified::UserNotified;
+use app::listeners::signatures::link_uploaded_signature;
+use app::models::{Document, DocumentKind, Tenant, TenantUser, User, UserSignatureDocument};
+use laravel::testing::prelude::*;
+use laravel::{broadcast, storage};
+use serde_json::json;
+
+/// The PNG signature and an `IHDR` chunk header: all the listener looks at.
+fn png_bytes() -> Vec<u8> {
+    let mut bytes = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13];
+    bytes.extend_from_slice(b"IHDR");
+    bytes.extend_from_slice(&[0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89]);
+    bytes
+}
+
+async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
+    let user = User::factory().create().await?;
+
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    Ok(user)
+}
+
+async fn start_upload(app: &Application, tenant: &Tenant, user: &User) -> laravel::Result<Document> {
+    let response = app
+        .post("/signatures/upload/start")
+        .header("Host", &tenant.domain)
+        .acting_as(user)
+        .json(json!({}))
+        .await;
+
+    response.assert_ok();
+
+    let key = response.json()["key"].as_str().expect("a storage key").to_string();
+
+    Ok(Document::query()
+        .filter(Document::storage_key.eq(&key))
+        .first()
+        .await?
+        .expect("the upload should create a pending document"))
+}
+
+async fn notify_uploaded(app: &Application, key: &str) {
+    let config = laravel::config();
+    let domains = config.section::<Domains>();
+    let rustfs = config.section::<RustFs>();
+
+    app.post("/api/webhooks/rustfs")
+        .header("Host", &domains.platform)
+        .header("Authorization", format!("Bearer {}", rustfs.webhook_token))
+        .json(json!({
+            "Records": [{
+                "eventName": "s3:ObjectCreated:Put",
+                "s3": {
+                    "bucket": { "name": rustfs.bucket },
+                    "object": { "key": urlencoding::encode(key).into_owned() },
+                },
+            }],
+        }))
+        .await
+        .assert_ok();
+}
+
+async fn linked_signatures(user: &User) -> laravel::Result<Vec<UserSignatureDocument>> {
+    UserSignatureDocument::query()
+        .filter(UserSignatureDocument::user_id.eq(user.id) & UserSignatureDocument::deleted_at.is_null())
+        .get()
+        .await
+}
+
+#[laravel::test]
+async fn starting_an_upload_creates_a_pending_signature(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3").unwrap();
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+
+    let document = start_upload(&app, &tenant, &user).await?;
+
+    assert_eq!(document.kind, DocumentKind::Signature);
+    assert_eq!(document.tenant_id, tenant.id);
+    assert_eq!(document.created_by_user_id, Some(user.id));
+    assert_eq!(document.content_type, "image/png");
+    assert!(document.storage_key.starts_with("documents/signatures/"));
+    assert!(document.upload_ended.is_none());
+    assert!(linked_signatures(&user).await?.is_empty());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_uploaded_png_becomes_the_users_signature(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3").unwrap();
+    let broadcasts = broadcast::fake();
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+
+    let document = start_upload(&app, &tenant, &user).await?;
+    storage::put(&document.storage_key, png_bytes()).await?;
+
+    notify_uploaded(&app, &document.storage_key).await;
+
+    let linked = linked_signatures(&user).await?;
+    assert_eq!(linked.len(), 1);
+    assert_eq!(linked[0].document_id, document.id);
+    assert_eq!(linked[0].tenant_id, tenant.id);
+
+    broadcasts.assert_broadcasted_where::<SignatureProcessed>(|event| event.payload == json!({ "saved": true }));
+    broadcasts.assert_broadcasted_where::<UserNotified>(|event| event.payload["type"] == "info");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_new_signature_replaces_the_old_one(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3").unwrap();
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+
+    for _ in 0..2 {
+        let document = start_upload(&app, &tenant, &user).await?;
+        storage::put(&document.storage_key, png_bytes()).await?;
+        notify_uploaded(&app, &document.storage_key).await;
+    }
+
+    let all = UserSignatureDocument::query()
+        .filter(UserSignatureDocument::user_id.eq(user.id))
+        .get()
+        .await?;
+
+    assert_eq!(all.len(), 2);
+    assert_eq!(linked_signatures(&user).await?.len(), 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_file_that_is_not_a_png_is_thrown_away(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("s3").unwrap();
+    let broadcasts = broadcast::fake();
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+
+    let document = start_upload(&app, &tenant, &user).await?;
+    storage::put(&document.storage_key, "%PDF-1.7 definitely not a picture").await?;
+
+    notify_uploaded(&app, &document.storage_key).await;
+
+    assert!(linked_signatures(&user).await?.is_empty());
+    disk.assert_missing(&document.storage_key).await;
+
+    let discarded = Document::find(document.id).await?.expect("the document row stays");
+    assert!(discarded.deleted_at.is_some());
+
+    broadcasts.assert_broadcasted_where::<SignatureProcessed>(|event| event.payload == json!({ "saved": false }));
+    broadcasts.assert_broadcasted_where::<UserNotified>(|event| event.payload["type"] == "error");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn ordinary_documents_are_not_treated_as_signatures(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3").unwrap();
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    storage::put(&document.storage_key, png_bytes()).await?;
+
+    app.listener(
+        link_uploaded_signature,
+        SignatureUploaded {
+            document_id: document.id,
+        },
+    )
+    .await?;
+
+    assert!(linked_signatures(&user).await?.is_empty());
+    assert!(
+        Document::find(document.id)
+            .await?
+            .expect("still there")
+            .deleted_at
+            .is_none()
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_repeated_delivery_links_the_signature_once(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3").unwrap();
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+
+    let document = start_upload(&app, &tenant, &user).await?;
+    storage::put(&document.storage_key, png_bytes()).await?;
+    notify_uploaded(&app, &document.storage_key).await;
+
+    app.listener(
+        link_uploaded_signature,
+        SignatureUploaded {
+            document_id: document.id,
+        },
+    )
+    .await?;
+
+    let all = UserSignatureDocument::query()
+        .filter(UserSignatureDocument::user_id.eq(user.id))
+        .get()
+        .await?;
+    assert_eq!(all.len(), 1);
+
+    Ok(())
+}

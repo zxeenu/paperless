@@ -1,5 +1,5 @@
 use crate::http::handlers::workflows::readiness::signatories_without_boxes;
-use crate::models::{Document, DocumentWorkflow, WorkflowStatus};
+use crate::models::{Document, DocumentKind, DocumentWorkflow, WorkflowStatus};
 use crate::tenancy::current_tenant_id;
 
 use laravel::db::sqlx::types::uuid;
@@ -80,7 +80,12 @@ pub async fn handler(Query(params): Query<DocumentsQuery>) -> laravel::Result<Pa
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
 
     let paginator = Document::query()
-        .filter(Document::tenant_id.eq(tenant_id) & Document::deactivated_at.is_null() & Document::deleted_at.is_null())
+        .filter(
+            Document::tenant_id.eq(tenant_id)
+                & Document::kind.eq(DocumentKind::Document)
+                & Document::deactivated_at.is_null()
+                & Document::deleted_at.is_null(),
+        )
         .order_by(Document::upload_started.desc())
         .order_by(Document::id.desc())
         .paginate(25)

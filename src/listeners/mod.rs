@@ -1,3 +1,5 @@
+pub mod signatures;
+
 use laravel::event::{Event, listener};
 
 use crate::events::ExampleEvent;

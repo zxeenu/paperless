@@ -93,7 +93,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["uploadStartAction.handler"];
+        post: operations["documents.uploadStartAction.handler"];
         delete?: never;
         options?: never;
         head?: never;
@@ -222,6 +222,22 @@ export interface paths {
         get: operations["signaturesPage.handler"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/signatures/upload/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["signatures.uploadStartAction.handler"];
         delete?: never;
         options?: never;
         head?: never;
@@ -564,6 +580,8 @@ export interface components {
         };
         /** @enum {string} */
         MessageType: "info" | "warning" | "error";
+        /** @enum {string} */
+        ParticipantStatus: "pending" | "approved" | "rejected";
         PlacementDocument: {
             /** Format: uuid */
             id: string;
@@ -643,6 +661,13 @@ export interface components {
             name: string;
             levels: components["schemas"]["SaveWorkflowLevel"][];
         };
+        SavedSignature: {
+            /** Format: uuid */
+            id: string;
+            /** @description A short-lived link to the PNG, for showing it. */
+            url: string;
+            uploaded_at: string;
+        };
         SettingsPageProps: {
             title: string;
         };
@@ -667,8 +692,71 @@ export interface components {
             levels: components["schemas"]["PlacementLevel"][];
             fields: components["schemas"]["PlacementField"][];
         };
+        /** @description One workflow the user signs in, from their point of view. */
+        SignatureRequest: {
+            /** Format: uuid */
+            participant_id: string;
+            status: components["schemas"]["ParticipantStatus"];
+            decided_at?: string | null;
+            rejection_reason?: string | null;
+            workflow: components["schemas"]["SignatureRequestWorkflow"];
+            document: components["schemas"]["SignatureRequestDocument"];
+            requested_by: components["schemas"]["SignatureRequestUser"];
+            /**
+             * Format: int16
+             * @description The user's level, and when it became active.
+             */
+            level: number;
+            level_name: string;
+            requested_at?: string | null;
+            /** Format: uint64 */
+            box_count: number;
+            pages: number[];
+        };
+        SignatureRequestDocument: {
+            /** Format: uuid */
+            id: string;
+            original_filename: string;
+        };
+        SignatureRequestUser: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        SignatureRequestWorkflow: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            type: components["schemas"]["WorkflowType"];
+            status: components["schemas"]["WorkflowStatus"];
+            /** Format: int16 */
+            current_level?: number | null;
+            /** Format: int16 */
+            level_count: number;
+        };
+        SignatureTab: "waiting" | "upcoming" | "completed";
+        SignatureTabCounts: {
+            /** Format: uint64 */
+            waiting: number;
+            /** Format: uint64 */
+            upcoming: number;
+            /** Format: uint64 */
+            completed: number;
+        };
         SignaturesPageProps: {
             title: string;
+            tab: components["schemas"]["SignatureTab"];
+            requests: components["schemas"]["SignatureRequest"][];
+            counts: components["schemas"]["SignatureTabCounts"];
+            saved_signature?: components["schemas"]["SavedSignature"] | null;
+            /** Format: uint64 */
+            current_page: number;
+            /** Format: uint64 */
+            last_page: number;
+            /** Format: uint64 */
+            per_page: number;
+            /** Format: uint64 */
+            total: number;
         };
         StartWorkflowResponse: {
             /** Format: uuid */
@@ -1408,7 +1496,7 @@ export interface operations {
             };
         };
     };
-    "uploadStartAction.handler": {
+    "documents.uploadStartAction.handler": {
         parameters: {
             query?: never;
             header?: never;
@@ -2488,7 +2576,10 @@ export interface operations {
     };
     "signaturesPage.handler": {
         parameters: {
-            query?: never;
+            query?: {
+                tab?: components["schemas"]["SignatureTab"];
+                page?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2501,6 +2592,124 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SignaturesPageProps"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "signatures.uploadStartAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadResponse"];
                 };
             };
             /** @description The request failed. */

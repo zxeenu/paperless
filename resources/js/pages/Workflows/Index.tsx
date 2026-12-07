@@ -1,6 +1,5 @@
 import { router } from "@inertiajs/react";
 import {
-    Badge,
     Box,
     Group,
     Pagination,
@@ -21,28 +20,18 @@ import {
     IconPencilCheck,
     IconPlayerPlay,
     IconSearch,
-    IconSignature,
 } from "@tabler/icons-react";
 import { useState } from "react";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import PageHeader from "@/components/PageHeader";
+import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import {
-    startWorkflow,
-    WORKFLOW_STATUSES,
-    WORKFLOW_TYPES,
-    type WorkflowStatus,
-    type WorkflowType,
-} from "@/lib/workflows";
+import { startWorkflow, WORKFLOW_STATUSES, type WorkflowStatus } from "@/lib/workflows";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["WorkflowsPageProps"];
 type Workflow = PageProps["workflows"][number];
-
-const TYPE_ICONS: Record<WorkflowType, typeof IconSignature> = {
-    electronic_signature: IconSignature,
-};
 
 // The filter tabs, in the order a workflow moves through them.
 const STATUS_FILTERS: WorkflowStatus[] = [
@@ -54,26 +43,6 @@ const STATUS_FILTERS: WorkflowStatus[] = [
     "recalled",
     "cancelled",
 ];
-
-function TypeBadge({ type }: { type: WorkflowType }) {
-    const Icon = TYPE_ICONS[type];
-
-    return (
-        <Badge variant="outline" color="gray" size="sm" leftSection={<Icon size={12} />}>
-            {WORKFLOW_TYPES[type].label}
-        </Badge>
-    );
-}
-
-function StatusBadge({ status }: { status: WorkflowStatus }) {
-    const { label, color } = WORKFLOW_STATUSES[status];
-
-    return (
-        <Badge variant="light" color={color} size="sm">
-            {label}
-        </Badge>
-    );
-}
 
 function WorkflowProgress({ workflow }: { workflow: Workflow }) {
     const { status, signatory_count: signatories, approved_count: approved } = workflow;
@@ -189,10 +158,10 @@ function WorkflowRow({ workflow }: { workflow: Workflow }) {
                 </Stack>
             </Table.Td>
             <Table.Td>
-                <TypeBadge type={workflow.type} />
+                <WorkflowTypeBadge type={workflow.type} />
             </Table.Td>
             <Table.Td>
-                <StatusBadge status={workflow.status} />
+                <WorkflowStatusBadge status={workflow.status} />
             </Table.Td>
             <Table.Td>
                 <WorkflowProgress workflow={workflow} />
@@ -239,8 +208,8 @@ function MobileWorkflowRow({ workflow }: { workflow: Workflow }) {
                 </Group>
 
                 <Group gap="xs">
-                    <StatusBadge status={workflow.status} />
-                    <TypeBadge type={workflow.type} />
+                    <WorkflowStatusBadge status={workflow.status} />
+                    <WorkflowTypeBadge type={workflow.type} />
                 </Group>
 
                 <WorkflowProgress workflow={workflow} />

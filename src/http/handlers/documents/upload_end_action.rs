@@ -1,7 +1,8 @@
 use crate::{
-    config::rustfs::RustFs, events::document_uploaded::DocumentUploaded,
+    config::rustfs::RustFs,
+    events::{document_uploaded::DocumentUploaded, signatures::SignatureUploaded},
     http::middleware::ensure_either_trusted_external_domain_or_platform_domain::ensure_either_trusted_external_domain_or_platform_domain,
-    models::Document,
+    models::{Document, DocumentKind},
 };
 use laravel::{
     config::Section,
@@ -114,9 +115,14 @@ pub async fn handler(
 
         let document_id = document.id;
         let tenant_id = document.tenant_id;
+        let kind = document.kind;
 
         if complete_upload(document, size_bytes, sha256).await? {
-            DocumentUploaded { document_id, tenant_id }.dispatch().await?;
+            match kind {
+                DocumentKind::Document => DocumentUploaded { document_id, tenant_id }.dispatch().await?,
+                // A signature is checked before it's used, and isn't news to the organization.
+                DocumentKind::Signature => SignatureUploaded { document_id }.dispatch().await?,
+            }
 
             tracing::info!("Document upload completed: {key}");
         } else {

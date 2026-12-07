@@ -37,6 +37,7 @@ pub async fn handler(
         laravel::abort!(401);
     };
 
+    document.ensure_is_document()?;
     laravel::abort_if(document.upload_ended.is_none(), 409)?;
     laravel::abort_if(has_blocking_workflow(&document).await?, 409)?;
 

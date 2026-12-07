@@ -32,6 +32,8 @@ pub async fn handler(Bound(document): Bound<Document>) -> laravel::Result<Json<D
     //     laravel::abort!(404);
     // }
 
+    document.ensure_is_document()?;
+
     if document.upload_ended.is_none() {
         laravel::abort!(409);
     }

@@ -1,0 +1,53 @@
+use laravel::auth::Authenticated;
+use laravel::http::Json;
+use laravel::model::create;
+use laravel::storage;
+use laravel::str;
+use laravel::time::{Timestamp, ToSpan};
+use route_macros::post;
+use std::collections::BTreeMap;
+
+use crate::http::handlers::documents::upload_start_action::UploadResponse;
+use crate::models::{Document, DocumentKind, User};
+
+const UPLOAD_EXPIRES_IN_SECONDS: u64 = 300;
+
+/// Starts uploading a signature image straight to storage.
+///
+/// The file is checked once storage reports it uploaded, before it becomes the user's signature.
+#[post(path = "/signatures/upload/start", group = Web, responses(200))]
+pub async fn handler(user: Authenticated<User>) -> laravel::Result<Json<UploadResponse>> {
+    // Under `documents/` like every upload, so storage notifications reach the webhook.
+    let key = format!("documents/signatures/{}.png", str::uuid());
+
+    let upload = storage::temporary_upload_url(&key, 5.minutes()).await?;
+
+    create!(Document {
+        kind: DocumentKind::Signature,
+        created_by_user_id: Some(user.id),
+        storage_key: key.clone(),
+        original_filename: "signature.png",
+        content_type: "image/png",
+        size_bytes: None::<i64>,
+        sha256: None::<String>,
+        upload_started: Timestamp::now(),
+        upload_ended: None,
+    })
+    .await?;
+
+    let mut headers: BTreeMap<String, String> = upload
+        .headers
+        .iter()
+        .map(|(name, value)| (name.to_string(), value.to_str().unwrap_or_default().to_string()))
+        .collect();
+
+    headers.insert("content-type".to_string(), "image/png".to_string());
+
+    Ok(Json(UploadResponse {
+        key,
+        url: upload.url,
+        method: upload.method.to_string(),
+        headers,
+        expires_in: UPLOAD_EXPIRES_IN_SECONDS,
+    }))
+}

@@ -6,8 +6,8 @@ use route_macros::get;
 use serde::Serialize;
 
 use crate::models::{
-    Document, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, ParticipantStatus, WorkflowStatus,
-    WorkflowType,
+    Document, DocumentKind, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, ParticipantStatus,
+    WorkflowStatus, WorkflowType,
 };
 use crate::tenancy::current_tenant_id;
 
@@ -92,7 +92,11 @@ pub async fn handler(Query(filters): Query<WorkflowsQuery>) -> laravel::Result<P
     } else {
         Some(
             Document::query()
-                .filter(Document::tenant_id.eq(tenant_id) & Document::original_filename.contains(search))
+                .filter(
+                    Document::tenant_id.eq(tenant_id)
+                        & Document::kind.eq(DocumentKind::Document)
+                        & Document::original_filename.contains(search),
+                )
                 .pluck(Document::id)
                 .await?,
         )

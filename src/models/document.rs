@@ -1,3 +1,4 @@
+use laravel::Enum;
 use laravel::db::sqlx::types::uuid;
 use laravel::model::{BelongsTo, Draft, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
@@ -5,6 +6,15 @@ use laravel::time::Timestamp;
 use crate::models::{DocumentWorkflow, Tenant, User};
 use crate::tenancy::current_tenant_id;
 use model_macros::{tenant_owned, versioned};
+use serde::{Deserialize, Serialize};
+
+/// What a stored file is for. Signatures live beside documents but never appear among them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DocumentKind {
+    Document,
+    Signature,
+}
 
 #[tenant_owned]
 #[versioned]
@@ -14,6 +24,9 @@ pub struct Document {
     pub tenant_id: uuid::Uuid,
 
     pub created_by_user_id: Option<uuid::Uuid>,
+
+    #[default]
+    pub kind: DocumentKind,
 
     pub storage_key: String,
     pub original_filename: String,
@@ -62,6 +75,11 @@ impl Document {
     /// Renames the document unless someone else changed it since it was loaded.
     ///
     /// Returns `false` when the stored version no longer matches.
+    /// Signatures are personal; routes for documents treat them as if they didn't exist.
+    pub fn ensure_is_document(&self) -> laravel::Result<()> {
+        laravel::abort_if(self.kind != DocumentKind::Document, 404)
+    }
+
     pub async fn rename(&self, original_filename: String) -> laravel::Result<bool> {
         Ok(self.versioned_update().original_filename(original_filename).await? > 0)
     }
