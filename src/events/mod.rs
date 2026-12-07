@@ -1,5 +1,6 @@
 use laravel::event::Event;
 pub mod document_uploaded;
+pub mod user_notified;
 
 #[derive(Event)]
 pub struct ExampleEvent {

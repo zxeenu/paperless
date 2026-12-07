@@ -228,6 +228,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workflows/{document_workflow}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["startAction.handler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/{fallback}": {
         parameters: {
             query?: never;
@@ -396,6 +412,8 @@ export interface components {
              * @description The workflow being built for this document, if any.
              */
             draft_workflow_id?: string | null;
+            /** @description Signatories of the draft who still need a signature box before it can start. */
+            draft_signatories_without_boxes: string[];
             workflow_counts: components["schemas"]["DocumentWorkflowCounts"];
         };
         DocumentWorkflowCounts: {
@@ -474,6 +492,13 @@ export interface components {
             remember: boolean;
         };
         LoginPageProps: Record<string, never>;
+        Message: {
+            type: components["schemas"]["MessageType"];
+            title?: string | null;
+            message: string;
+        };
+        /** @enum {string} */
+        MessageType: "info" | "warning" | "error";
         PlacementDocument: {
             /** Format: uuid */
             id: string;
@@ -557,6 +582,11 @@ export interface components {
             name: string;
             status?: string | null;
             environment: string;
+            /**
+             * Format: uuid
+             * @description The signed-in user, whose `users.{id}` channel carries their notifications.
+             */
+            user_id?: string | null;
         };
         SignaturePlacementPageProps: {
             workflow: components["schemas"]["PlacementWorkflow"];
@@ -564,11 +594,17 @@ export interface components {
             levels: components["schemas"]["PlacementLevel"][];
             fields: components["schemas"]["PlacementField"][];
         };
+        StartWorkflowResponse: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["WorkflowStatus"];
+        };
         UpdateFieldsRequest: {
             fields: components["schemas"]["FieldInput"][];
         };
         UpdateFieldsResponse: {
             fields: components["schemas"]["PlacementField"][];
+            message?: components["schemas"]["Message"] | null;
         };
         UpdateWorkflowResponse: {
             /** Format: uuid */
@@ -2445,6 +2481,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SignaturePlacementPageProps"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "startAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_workflow: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartWorkflowResponse"];
                 };
             };
             /** @description The request failed. */

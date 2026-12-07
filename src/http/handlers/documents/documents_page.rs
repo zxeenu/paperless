@@ -1,3 +1,4 @@
+use crate::http::handlers::workflows::readiness::signatories_without_boxes;
 use crate::models::{Document, DocumentWorkflow, WorkflowStatus};
 use crate::tenancy::current_tenant_id;
 
@@ -52,6 +53,9 @@ pub struct DocumentListItem {
 
     /// The workflow being built for this document, if any.
     pub draft_workflow_id: Option<uuid::Uuid>,
+
+    /// Signatories of the draft who still need a signature box before it can start.
+    pub draft_signatories_without_boxes: Vec<String>,
 
     pub workflow_counts: DocumentWorkflowCounts,
 }
@@ -115,6 +119,9 @@ pub async fn handler(Query(params): Query<DocumentsQuery>) -> laravel::Result<Pa
         .map(|workflow| (workflow.original_document_id, workflow.id))
         .collect();
 
+    let draft_ids: Vec<uuid::Uuid> = draft_workflow_ids.values().copied().collect();
+    let mut missing_boxes = signatories_without_boxes(&draft_ids).await?;
+
     let mut workflow_counts: HashMap<uuid::Uuid, DocumentWorkflowCounts> = HashMap::new();
 
     for (document_id, status, count) in workflow_rows {
@@ -153,6 +160,10 @@ pub async fn handler(Query(params): Query<DocumentsQuery>) -> laravel::Result<Pa
 
             version: document.version,
 
+            draft_signatories_without_boxes: draft_workflow_ids
+                .get(&document.id)
+                .and_then(|draft_id| missing_boxes.remove(draft_id))
+                .unwrap_or_default(),
             draft_workflow_id: draft_workflow_ids.remove(&document.id),
 
             workflow_counts: workflow_counts.remove(&document.id).unwrap_or_default(),

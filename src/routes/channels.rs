@@ -1,26 +1,20 @@
-use crate::models::Document;
+use crate::models::{Document, User};
 use laravel::broadcast::Channels;
+use laravel::db::sqlx::types::uuid;
+use laravel::prelude::*;
 
 pub fn routes(channels: &mut Channels) {
-    // TODO: need to auth check doc access
-    // user: Authenticated<User> pass into the doc check function later
-    channels.private("documents.{document}", |document: Document| async move {
-        if document.upload_ended.is_some() {
-            tracing::info!(
-                document_id = %document.id,
-                storage_key = %document.storage_key,
-                "No need to authorize connection. Already activated"
-            );
+    channels.private("users.{user}", own_user_channel);
+    channels.private("documents.{document}", own_upload_channel);
+}
 
-            return false;
-        }
+/// Each user's notifications are for them alone.
+async fn own_user_channel(Params(user_id): Params<uuid::Uuid>, user: Authenticated<User>) -> bool {
+    user.id == user_id
+}
 
-        tracing::info!(
-            document_id = %document.id,
-            storage_key = %document.storage_key,
-            "Authorizing private document channel subscription"
-        );
-
-        true
-    });
+/// Only the person uploading a document hears when its upload finishes; once it has, there's
+/// nothing left to listen for.
+async fn own_upload_channel(document: Document, user: Authenticated<User>) -> bool {
+    document.upload_ended.is_none() && document.created_by_user_id == Some(user.id)
 }

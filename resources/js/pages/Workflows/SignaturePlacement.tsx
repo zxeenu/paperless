@@ -12,9 +12,16 @@ import {
     Text,
     ThemeIcon,
     Title,
+    Tooltip,
 } from "@mantine/core";
 import { useLocalStorage, useMediaQuery } from "@mantine/hooks";
-import { IconArrowLeft, IconCheck, IconFileText, IconUsers } from "@tabler/icons-react";
+import {
+    IconArrowLeft,
+    IconCheck,
+    IconFileText,
+    IconPlayerPlay,
+    IconUsers,
+} from "@tabler/icons-react";
 import {
     type KeyboardEvent,
     lazy,
@@ -31,6 +38,7 @@ import type {
 import type { SignatureField } from "@/components/PdfSignaturePlacement";
 import SignatureWorkflowSidebar from "@/components/SignatureWorkflowSidebar";
 import { api } from "@/lib/api";
+import { describeMissingBoxes, startWorkflow } from "@/lib/workflows";
 import type { components } from "@/types/api";
 
 const SIDEBAR_WIDTH = { min: 260, default: 300, max: 560 };
@@ -109,6 +117,8 @@ export default function SignaturePlacementPage({
     });
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
+    const [starting, setStarting] = useState(false);
+    const [startError, setStartError] = useState<string | null>(null);
 
     function setFields(next: SignatureField[] | ((current: SignatureField[]) => SignatureField[])) {
         setFieldsState(next);
@@ -182,6 +192,34 @@ export default function SignaturePlacementPage({
             );
         } finally {
             setSaving(false);
+        }
+    }
+
+    // The server checks what's saved, so unsaved boxes have to be saved first.
+    const startBlockedReason = dirty
+        ? "Save your placement before starting."
+        : allPlacementComplete
+          ? null
+          : describeMissingBoxes(
+                signatories
+                    .filter((person) => !assignedSignatories.includes(person))
+                    .map((person) => person.name),
+            );
+
+    async function start() {
+        setStarting(true);
+        setStartError(null);
+
+        try {
+            if (await startWorkflow({ id: workflow.id, subject: `“${workflow.name}”` })) {
+                router.visit("/documents");
+            }
+        } catch (caught) {
+            setStartError(
+                caught instanceof Error ? caught.message : "Could not start the workflow.",
+            );
+        } finally {
+            setStarting(false);
         }
     }
 
@@ -312,6 +350,12 @@ export default function SignaturePlacementPage({
                 </Alert>
             )}
 
+            {startError && (
+                <Alert color="red" title="Workflow not started">
+                    {startError}
+                </Alert>
+            )}
+
             {saveError && (
                 <Alert color="red" title="Placement not saved">
                     {saveError}
@@ -328,6 +372,7 @@ export default function SignaturePlacementPage({
                 </Button>
                 <Group gap="sm">
                     <Button
+                        variant={dirty ? "filled" : "default"}
                         color="green"
                         leftSection={<IconCheck size={16} />}
                         disabled={!dirty}
@@ -336,6 +381,25 @@ export default function SignaturePlacementPage({
                     >
                         Save placement
                     </Button>
+                    <Tooltip
+                        label={startBlockedReason}
+                        disabled={!startBlockedReason}
+                        multiline
+                        maw={260}
+                    >
+                        {/* A disabled button gets no pointer events, so the tooltip needs a wrapper. */}
+                        <span>
+                            <Button
+                                color="teal"
+                                leftSection={<IconPlayerPlay size={16} />}
+                                disabled={Boolean(startBlockedReason)}
+                                loading={starting}
+                                onClick={start}
+                            >
+                                Start workflow
+                            </Button>
+                        </span>
+                    </Tooltip>
                 </Group>
             </Group>
         </Stack>

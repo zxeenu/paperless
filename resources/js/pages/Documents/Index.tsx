@@ -21,6 +21,7 @@ import {
     IconFileText,
     IconListDetails,
     IconPencilCheck,
+    IconPlayerPlay,
     IconPlus,
     IconUpload,
 } from "@tabler/icons-react";
@@ -31,7 +32,9 @@ import ElectronicSignatureWorkflowBuilder, {
     type SignatureWorkflowDraft,
     type WorkflowBuilderValues,
 } from "@/components/ElectronicSignatureWorkflowBuilder";
+import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { api } from "@/lib/api";
+import { describeMissingBoxes, startWorkflow } from "@/lib/workflows";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["DocumentsPageProps"];
@@ -258,6 +261,7 @@ function MobileDocumentRow({
 
 export default function Documents(props: PageProps) {
     const isMobile = useMediaQuery("(max-width: 48em)");
+    const { user_id: userId } = useSharedPageProps();
     const [uploadOpened, setUploadOpened] = useState(false);
     const [builder, setBuilder] = useState<{
         document: Document;
@@ -374,6 +378,26 @@ export default function Documents(props: PageProps) {
                             `/workflows/${document.draft_workflow_id}/signature-placement`,
                         ),
                 },
+                {
+                    key: "start-workflow",
+                    label: "Start workflow",
+                    icon: <IconPlayerPlay size={16} />,
+                    color: "teal",
+                    hidden: (document) => !document.draft_workflow_id,
+                    disabled: (document) =>
+                        document.draft_signatories_without_boxes.length > 0 &&
+                        describeMissingBoxes(document.draft_signatories_without_boxes),
+                    run: async (document) => {
+                        if (!document.draft_workflow_id) return;
+
+                        const started = await startWorkflow({
+                            id: document.draft_workflow_id,
+                            subject: `The workflow for “${document.original_filename}”`,
+                        });
+
+                        if (started) router.reload();
+                    },
+                },
             ],
         },
     ];
@@ -413,8 +437,9 @@ export default function Documents(props: PageProps) {
                     </Button>
                 </Group>
 
+                {/* Only the uploader may listen for an upload finishing. */}
                 {props.documents.map((document) =>
-                    !document.upload_ended ? (
+                    !document.upload_ended && document.created_by_user_id === userId ? (
                         <DocumentUploadListener key={document.id} documentId={document.id} />
                     ) : null,
                 )}

@@ -2185,6 +2185,144 @@
                 }
             }
         },
+        "/workflows/{document_workflow}/start": {
+            "post": {
+                "operationId": "startAction.handler",
+                "tags": ["StartAction"],
+                "parameters": [
+                    {
+                        "name": "document_workflow",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/StartWorkflowResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/{fallback}": {
             "get": {
                 "parameters": [
@@ -2393,6 +2531,13 @@
                         "format": "uuid",
                         "description": "The workflow being built for this document, if any."
                     },
+                    "draft_signatories_without_boxes": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Signatories of the draft who still need a signature box before it can start."
+                    },
                     "workflow_counts": {
                         "$ref": "#/components/schemas/DocumentWorkflowCounts"
                     }
@@ -2403,6 +2548,7 @@
                     "content_type",
                     "upload_started",
                     "version",
+                    "draft_signatories_without_boxes",
                     "workflow_counts"
                 ]
             },
@@ -2614,6 +2760,25 @@
             },
             "LoginPageProps": {
                 "type": "object"
+            },
+            "Message": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "$ref": "#/components/schemas/MessageType"
+                    },
+                    "title": {
+                        "type": ["string", "null"]
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "required": ["type", "message"]
+            },
+            "MessageType": {
+                "type": "string",
+                "enum": ["info", "warning", "error"]
             },
             "PlacementDocument": {
                 "type": "object",
@@ -2842,6 +3007,11 @@
                     },
                     "environment": {
                         "type": "string"
+                    },
+                    "user_id": {
+                        "description": "The signed-in user, whose `users.{id}` channel carries their notifications.",
+                        "type": ["string", "null"],
+                        "format": "uuid"
                     }
                 },
                 "required": ["name", "environment"]
@@ -2870,6 +3040,19 @@
                 },
                 "required": ["workflow", "document", "levels", "fields"]
             },
+            "StartWorkflowResponse": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/WorkflowStatus"
+                    }
+                },
+                "required": ["id", "status"]
+            },
             "UpdateFieldsRequest": {
                 "type": "object",
                 "properties": {
@@ -2890,6 +3073,16 @@
                         "items": {
                             "$ref": "#/components/schemas/PlacementField"
                         }
+                    },
+                    "message": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Message"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": ["fields"]

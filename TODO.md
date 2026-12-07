@@ -64,6 +64,7 @@
 - [ ] Discard a draft workflow.
 - [x] `signature_placement_page` loads the real workflow and document (`/workflows/{document_workflow}/signature-placement`).
 - [ ] Start a workflow: `draft` → `pending`, activate level 1, notify participants.
+    - [x] Placeholder `POST /workflows/{document_workflow}/start` checks the draft is ready (every signatory has a box) and leaves it a draft; Start buttons on the documents list and placement page.
 - [ ] Approve/reject decisions, progress levels, skip later levels on rejection (sections 4, 5).
 - [ ] Remove participants during an active flow through soft removal, preserving decisions in audit history.
 - [ ] Re-add removed participants with a fresh `pending` participation where permitted; do not rewrite historical decisions.

@@ -22,6 +22,7 @@ import {
 } from "@tabler/icons-react";
 import { useState } from "react";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
+import UserNotifications from "@/components/UserNotifications";
 
 interface AppLayoutProps {
     children: React.ReactNode;
@@ -114,6 +115,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
     return (
         <>
             <Head title={title} />
+            <UserNotifications />
 
             <AppShell
                 header={{ height: 64 }}

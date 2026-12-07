@@ -1,0 +1,48 @@
+import { modals } from "@mantine/modals";
+import { api } from "@/lib/api";
+
+/** "Aisha still needs a signature box", or the same for a few people at once. */
+export function describeMissingBoxes(names: string[]): string {
+    const [first, second, ...rest] = names;
+
+    if (!first) return "Every signatory has a signature box.";
+    if (!second) return `${first} still needs a signature box.`;
+    if (rest.length === 0) return `${first} and ${second} still need signature boxes.`;
+
+    return `${first}, ${second} and ${rest.length} ${rest.length === 1 ? "other" : "others"} still need signature boxes.`;
+}
+
+function confirmStart(subject: string) {
+    return new Promise<boolean>((resolve) => {
+        modals.openConfirmModal({
+            title: "Start this workflow?",
+            children: `${subject} will go to its first level of signatories. Levels and signature boxes can't be changed once it has started.`,
+            labels: { confirm: "Start workflow", cancel: "Not yet" },
+            onConfirm: () => resolve(true),
+            onCancel: () => resolve(false),
+            onClose: () => resolve(false),
+        });
+    });
+}
+
+/**
+ * Asks for confirmation, then starts the workflow. `subject` names it in the confirmation,
+ * such as `“Q3 Approval”`. Resolves to whether it started; throws with the server's reason
+ * when it can't.
+ */
+export async function startWorkflow(workflow: { id: string; subject: string }): Promise<boolean> {
+    if (!(await confirmStart(workflow.subject))) return false;
+
+    const { data, error } = await api.POST("/workflows/{document_workflow}/start", {
+        params: { path: { document_workflow: workflow.id } },
+        headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
+    });
+
+    if (error || !data) {
+        throw new Error(error?.message ?? "Could not start the workflow.");
+    }
+
+    // The server tells the user how it went over Reverb. Until it sends workflows out, a
+    // ready workflow stays a draft.
+    return data.status !== "draft";
+}

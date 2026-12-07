@@ -1,7 +1,9 @@
+use app::events::user_notified::UserNotified;
 use app::models::{
     Document, DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant, Tenant,
     TenantUser, User, WorkflowStatus,
 };
+use laravel::broadcast;
 use laravel::testing::prelude::*;
 
 async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
@@ -289,6 +291,9 @@ async fn saving_placement_replaces_the_boxes(app: Application) -> laravel::Resul
         .json(json!({ "fields": [field(participant.id, 0.1), field(participant.id, 0.2)] }))
         .await
         .assert_ok()
+        .assert_json_path_where("message", |message: serde_json::Value| {
+            message == json!({ "type": "info", "message": "Signature placement saved." })
+        })
         .assert_json_path_where("fields", |fields: Vec<serde_json::Value>| fields.len() == 2);
 
     app.put(format!("/workflows/{}/fields", workflow.id))
@@ -494,6 +499,106 @@ async fn only_drafts_of_the_current_tenant_can_be_edited(app: Application) -> la
         .acting_as(&user)
         .await
         .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_draft_cannot_start_until_everyone_has_a_box(app: Application) -> laravel::Result<()> {
+    let broadcasts = broadcast::fake();
+    let tenant = Tenant::factory().create().await?;
+    let placed = member_of(&tenant).await?;
+    let waiting = member_of(&tenant).await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let workflow = draft_workflow(&document, &[&placed, &waiting]).await?;
+
+    DocumentWorkflowField::factory()
+        .for_(
+            DocumentWorkflowField::document_workflow_participant,
+            &participant_of(&placed).await?,
+        )
+        .create()
+        .await?;
+
+    app.post(format!("/workflows/{}/start", workflow.id))
+        .header("Host", &tenant.domain)
+        .header("Accept", "application/json")
+        .acting_as(&placed)
+        .await
+        .assert_status(422)
+        .assert_json_path_where("message", |message: String| {
+            message == format!("{} still needs a signature box.", waiting.name)
+        });
+
+    assert_eq!(
+        DocumentWorkflow::find_or_fail(workflow.id).await?.status,
+        WorkflowStatus::Draft
+    );
+    broadcasts.assert_not_broadcasted::<UserNotified>();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_ready_draft_passes_the_start_checks(app: Application) -> laravel::Result<()> {
+    let broadcasts = broadcast::fake();
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let workflow = draft_workflow(&document, &[&user]).await?;
+
+    DocumentWorkflowField::factory()
+        .for_(
+            DocumentWorkflowField::document_workflow_participant,
+            &participant_of(&user).await?,
+        )
+        .create()
+        .await?;
+
+    // Starting is a placeholder for now: the checks pass but the workflow stays a draft.
+    app.post(format!("/workflows/{}/start", workflow.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_json_path_where("status", |status: String| status == "draft");
+
+    let channel = format!("private-users.{}", user.id);
+    broadcasts.assert_broadcasted_where::<UserNotified>(|event| {
+        event.channels == [channel.as_str()]
+            && event.payload["type"] == "info"
+            && event.payload["title"] == "Ready to start"
+    });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_drafts_of_the_current_tenant_can_start(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let started = DocumentWorkflow::factory()
+        .started()
+        .for_(DocumentWorkflow::original_document, &document)
+        .create()
+        .await?;
+
+    app.post(format!("/workflows/{}/start", started.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_status(409);
+
+    let other_tenant = Tenant::factory().create().await?;
+    let other_document = Document::factory().for_tenant(other_tenant.id).create().await?;
+    let other_draft = draft_workflow(&other_document, &[]).await?;
+
+    app.post(format!("/workflows/{}/start", other_draft.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_status(404);
 
     Ok(())
 }

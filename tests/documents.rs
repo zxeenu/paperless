@@ -1,7 +1,8 @@
 use std::time::Duration;
 
 use app::models::{
-    DocumentWorkflow, Lockable, User, WorkflowStatus, document::Document, tenant::Tenant, tenant_user::TenantUser,
+    DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant, Lockable, User,
+    WorkflowStatus, document::Document, tenant::Tenant, tenant_user::TenantUser,
 };
 use laravel::{storage, str, testing::prelude::*, time::ToSpan};
 
@@ -249,6 +250,24 @@ async fn documents_page_links_to_the_workflow_draft(app: Application) -> laravel
         .for_(DocumentWorkflow::original_document, &document)
         .create()
         .await?;
+    let level = DocumentWorkflowLevel::factory()
+        .for_(DocumentWorkflowLevel::document_workflow, &draft)
+        .create()
+        .await?;
+    let placed = DocumentWorkflowParticipant::factory()
+        .for_(DocumentWorkflowParticipant::document_workflow_level, &level)
+        .create()
+        .await?;
+    DocumentWorkflowField::factory()
+        .for_(DocumentWorkflowField::document_workflow_participant, &placed)
+        .create()
+        .await?;
+    let waiting = User::factory().create().await?;
+    DocumentWorkflowParticipant::factory()
+        .for_(DocumentWorkflowParticipant::document_workflow_level, &level)
+        .for_(DocumentWorkflowParticipant::user, &waiting)
+        .create()
+        .await?;
 
     app.get("/documents")
         .header("Host", &tenant.domain)
@@ -256,7 +275,11 @@ async fn documents_page_links_to_the_workflow_draft(app: Application) -> laravel
         .await
         .assert_ok()
         .assert_inertia()
-        .equals("documents.0.draft_workflow_id", draft.id.to_string());
+        .equals("documents.0.draft_workflow_id", draft.id.to_string())
+        .equals(
+            "documents.0.draft_signatories_without_boxes",
+            vec![waiting.name.clone()],
+        );
 
     Ok(())
 }

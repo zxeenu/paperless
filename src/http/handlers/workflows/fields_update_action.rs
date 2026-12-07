@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use super::signature_placement_page::PlacementField;
 use crate::http::middleware::{EnsureTenantOwnership, LockModel};
+use crate::messages::Message;
 use crate::models::{
     DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant, WorkflowFieldType,
     WorkflowStatus,
@@ -47,6 +48,8 @@ pub struct FieldInput {
 #[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
 pub struct UpdateFieldsResponse {
     pub fields: Vec<PlacementField>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<Message>,
 }
 
 /// Replaces the signature boxes of a draft workflow.
@@ -72,6 +75,7 @@ pub async fn handler(
 
     Ok(Json(UpdateFieldsResponse {
         fields: fields.iter().map(PlacementField::from).collect(),
+        message: Some(Message::info("Signature placement saved.")),
     }))
 }
 
