@@ -1,11 +1,12 @@
 use app::models::{Tenant, TenantUser, User};
 use laravel::testing::prelude::*;
 
-const PAGES: [(&str, &str, &str); 5] = [
+const PAGES: [(&str, &str, &str); 6] = [
     ("/", "Overview", "Overview"),
     ("/workflows", "Workflows/Index", "Workflows"),
     ("/signatures", "Signatures/Index", "Signatures"),
     ("/folders", "Folders/Index", "Folders"),
+    ("/users", "Users/Index", "Users"),
     ("/settings", "Settings/Index", "Settings"),
 ];
 

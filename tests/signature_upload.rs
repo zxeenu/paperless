@@ -218,3 +218,28 @@ async fn a_repeated_delivery_links_the_signature_once(app: Application) -> larav
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_signature_cannot_be_uploaded_while_impersonating(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3").unwrap();
+    let tenant = Tenant::factory().create().await?;
+    let impersonator = member_of(&tenant).await?;
+    let user = member_of(&tenant).await?;
+
+    app.post("/signatures/upload/start")
+        .header("Host", &tenant.domain)
+        .header("Accept", "application/json")
+        .acting_as(&user)
+        .with_session(json!({ "impersonator_id": impersonator.id }))
+        .json(json!({}))
+        .await
+        .assert_forbidden();
+
+    let pending = Document::query()
+        .filter(Document::kind.eq(DocumentKind::Signature))
+        .count()
+        .await?;
+    assert_eq!(pending, 0);
+
+    Ok(())
+}

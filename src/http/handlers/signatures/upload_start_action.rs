@@ -8,6 +8,7 @@ use route_macros::post;
 use std::collections::BTreeMap;
 
 use crate::http::handlers::documents::upload_start_action::UploadResponse;
+use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::models::{Document, DocumentKind, User};
 
 const UPLOAD_EXPIRES_IN_SECONDS: u64 = 300;
@@ -15,7 +16,12 @@ const UPLOAD_EXPIRES_IN_SECONDS: u64 = 300;
 /// Starts uploading a signature image straight to storage.
 ///
 /// The file is checked once storage reports it uploaded, before it becomes the user's signature.
-#[post(path = "/signatures/upload/start", group = Web, responses(200))]
+#[post(
+    path = "/signatures/upload/start",
+    group = Web,
+    responses(200, 403),
+    middleware(forbid_impersonation)
+)]
 pub async fn handler(user: Authenticated<User>) -> laravel::Result<Json<UploadResponse>> {
     // Under `documents/` like every upload, so storage notifications reach the webhook.
     let key = format!("documents/signatures/{}.png", str::uuid());

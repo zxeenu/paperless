@@ -4,10 +4,12 @@ pub mod ensure_tenant_membership;
 pub mod ensure_tenant_ownership;
 pub mod ensure_trusted_external_domain;
 pub mod ensure_version;
+pub mod forbid_impersonation;
 mod handle_inertia_requests;
 pub mod identify_tenant;
 pub mod is_platform_domain;
 pub mod lock_model;
+pub mod log_impersonation;
 
 use laravel::http::{Next, middleware};
 use laravel::prelude::*;

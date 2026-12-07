@@ -1,3 +1,4 @@
+pub mod approvals_page;
 pub mod create_action;
 mod draft;
 pub mod fields_update_action;

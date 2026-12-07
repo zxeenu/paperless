@@ -6,6 +6,7 @@ pub mod document_workflow_field;
 pub mod document_workflow_level;
 pub mod document_workflow_participant;
 pub mod document_workflow_recall;
+pub mod impersonation_log;
 mod lockable;
 pub mod tenant;
 pub mod tenant_owned;
@@ -24,6 +25,7 @@ pub use document_workflow_participant::{
     DocumentWorkflowParticipant, DocumentWorkflowParticipantFactory, ParticipantStatus,
 };
 pub use document_workflow_recall::{DocumentWorkflowRecall, DocumentWorkflowRecallFactory, RecallStatus};
+pub use impersonation_log::ImpersonationLog;
 pub use lockable::Lockable;
 pub use tenant::{Tenant, TenantFactory};
 pub use tenant_owned::TenantOwned;

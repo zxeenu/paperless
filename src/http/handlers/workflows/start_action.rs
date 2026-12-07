@@ -34,8 +34,7 @@ pub async fn handler(
     user: Authenticated<User>,
     Bound(workflow): Bound<DocumentWorkflow>,
 ) -> laravel::Result<Json<StartWorkflowResponse>> {
-    // Boxed: the transaction's state is large enough to overflow a thread's stack when inlined.
-    let workflow = Box::pin(start(workflow.id, &user)).await?;
+    let workflow = start(workflow.id, &user).await?;
 
     Ok(Json(StartWorkflowResponse {
         id: workflow.id,
@@ -44,110 +43,112 @@ pub async fn handler(
 }
 
 async fn start(workflow_id: uuid::Uuid, actor: &User) -> laravel::Result<DocumentWorkflow> {
-    db::transaction(async |_| {
-        // Every check reads what's committed now, under a lock, so two starts can't both pass.
-        let workflow = DocumentWorkflow::query()
-            .filter(DocumentWorkflow::id.eq(workflow_id))
-            .lock_for_update()
-            .first()
-            .await?
-            .ok_or_else(|| laravel::abort(404))?;
+    // Boxed: the body's state is large enough to overflow a thread's stack in debug builds, even
+    // while the future is being built, so it never lives on the stack.
+    db::transaction(async |_| Box::pin(start_in_transaction(workflow_id, actor)).await).await
+}
 
-        if workflow.status != WorkflowStatus::Draft {
-            laravel::abort!(409, "This workflow has already started.");
-        }
+async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel::Result<DocumentWorkflow> {
+    // Every check reads what's committed now, under a lock, so two starts can't both pass.
+    let workflow = DocumentWorkflow::query()
+        .filter(DocumentWorkflow::id.eq(workflow_id))
+        .lock_for_update()
+        .first()
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
 
-        if let Some(names) = signatories_without_boxes(&[workflow.id]).await?.remove(&workflow.id) {
-            laravel::abort!(422, "{}", describe_missing_boxes(&names));
-        }
+    if workflow.status != WorkflowStatus::Draft {
+        laravel::abort!(409, "This workflow has already started.");
+    }
 
-        let document = Document::find_or_fail(workflow.original_document_id).await?;
+    if let Some(names) = signatories_without_boxes(&[workflow.id]).await?.remove(&workflow.id) {
+        laravel::abort!(422, "{}", describe_missing_boxes(&names));
+    }
 
-        if document.upload_ended.is_none() || document.deleted_at.is_some() || document.deactivated_at.is_some() {
-            laravel::abort!(409, "The document is no longer available to sign.");
-        }
+    let document = Document::find_or_fail(workflow.original_document_id).await?;
 
-        let mut first_level = DocumentWorkflowLevel::query()
-            .filter(
-                DocumentWorkflowLevel::document_workflow_id.eq(workflow.id)
-                    & DocumentWorkflowLevel::deleted_at.is_null(),
-            )
-            .order_by(DocumentWorkflowLevel::level.asc())
-            .first()
-            .await?
-            .ok_or_else(|| laravel::abort_with(422, "The workflow needs at least one approval level."))?;
+    if document.upload_ended.is_none() || document.deleted_at.is_some() || document.deactivated_at.is_some() {
+        laravel::abort!(409, "The document is no longer available to sign.");
+    }
 
-        first_level
-            .load(
-                DocumentWorkflowLevel::participants
-                    .query(|participants| participants.filter(DocumentWorkflowParticipant::deleted_at.is_null()))
-                    .with(DocumentWorkflowParticipant::user),
-            )
-            .await?;
+    let mut first_level = DocumentWorkflowLevel::query()
+        .filter(
+            DocumentWorkflowLevel::document_workflow_id.eq(workflow.id) & DocumentWorkflowLevel::deleted_at.is_null(),
+        )
+        .order_by(DocumentWorkflowLevel::level.asc())
+        .first()
+        .await?
+        .ok_or_else(|| laravel::abort_with(422, "The workflow needs at least one approval level."))?;
 
-        if first_level.participants.is_empty() {
-            laravel::abort!(422, "The first approval level needs at least one signatory.");
-        }
-
-        let now = laravel::now();
-
-        // The document's hash is kept so the signed output can be checked against what was sent.
-        DocumentWorkflow::query()
-            .filter(DocumentWorkflow::id.eq(workflow.id))
-            .update()
-            .status(WorkflowStatus::Pending)
-            .current_level(Some(first_level.level))
-            .started_at(Some(now.clone()))
-            .original_document_sha256(document.sha256.clone())
-            .await?;
-
-        DocumentWorkflowLevel::query()
-            .filter(DocumentWorkflowLevel::id.eq(first_level.id))
-            .update()
-            .status(WorkflowLevelStatus::Active)
-            .activated_at(Some(now))
-            .await?;
-
-        create!(DocumentWorkflowAuditLog {
-            document_workflow_id: workflow.id,
-            tenant_id: workflow.tenant_id,
-            actor_type: AuditActorType::User,
-            user_id: Some(actor.id),
-            action: "workflow.started",
-            subject_type: Some("document_workflow_level"),
-            subject_id: Some(first_level.id),
-            metadata: Some(json!({ "level": first_level.level })),
-        })
+    first_level
+        .load(
+            DocumentWorkflowLevel::participants
+                .query(|participants| participants.filter(DocumentWorkflowParticipant::deleted_at.is_null()))
+                .with(DocumentWorkflowParticipant::user),
+        )
         .await?;
 
-        // Broadcasts sent inside the transaction wait for it to commit, so nobody is told about
-        // a start that rolled back.
-        let level_name = first_level
-            .name
-            .clone()
-            .unwrap_or_else(|| format!("Level {}", first_level.level));
+    if first_level.participants.is_empty() {
+        laravel::abort!(422, "The first approval level needs at least one signatory.");
+    }
 
-        for participant in first_level.participants.iter() {
-            Message::info(format!(
-                "{} asked you to sign “{}” ({level_name}).",
-                actor.name, document.original_filename
-            ))
-            .title("Your signature is needed")
-            .send_to(participant.user_id)
-            .await?;
-        }
+    let now = laravel::now();
 
-        let count = first_level.participants.len();
-        Message::info(format!(
-            "“{}” went to {count} {} in {level_name}.",
-            workflow.name,
-            if count == 1 { "signatory" } else { "signatories" },
-        ))
-        .title("Workflow started")
-        .send_to(actor.id)
+    // The document's hash is kept so the signed output can be checked against what was sent.
+    DocumentWorkflow::query()
+        .filter(DocumentWorkflow::id.eq(workflow.id))
+        .update()
+        .status(WorkflowStatus::Pending)
+        .current_level(Some(first_level.level))
+        .started_at(Some(now.clone()))
+        .original_document_sha256(document.sha256.clone())
         .await?;
 
-        DocumentWorkflow::find_or_fail(workflow.id).await
+    DocumentWorkflowLevel::query()
+        .filter(DocumentWorkflowLevel::id.eq(first_level.id))
+        .update()
+        .status(WorkflowLevelStatus::Active)
+        .activated_at(Some(now))
+        .await?;
+
+    create!(DocumentWorkflowAuditLog {
+        document_workflow_id: workflow.id,
+        tenant_id: workflow.tenant_id,
+        actor_type: AuditActorType::User,
+        user_id: Some(actor.id),
+        action: "workflow.started",
+        subject_type: Some("document_workflow_level"),
+        subject_id: Some(first_level.id),
+        metadata: Some(json!({ "level": first_level.level })),
     })
-    .await
+    .await?;
+
+    // Broadcasts sent inside the transaction wait for it to commit, so nobody is told about
+    // a start that rolled back.
+    let level_name = first_level
+        .name
+        .clone()
+        .unwrap_or_else(|| format!("Level {}", first_level.level));
+
+    for participant in first_level.participants.iter() {
+        Message::info(format!(
+            "{} asked you to sign “{}” ({level_name}).",
+            actor.name, document.original_filename
+        ))
+        .title("Your signature is needed")
+        .send_to(participant.user_id)
+        .await?;
+    }
+
+    let count = first_level.participants.len();
+    Message::info(format!(
+        "“{}” went to {count} {} in {level_name}.",
+        workflow.name,
+        if count == 1 { "signatory" } else { "signatories" },
+    ))
+    .title("Workflow started")
+    .send_to(actor.id)
+    .await?;
+
+    DocumentWorkflow::find_or_fail(workflow.id).await
 }

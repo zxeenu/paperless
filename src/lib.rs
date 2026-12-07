@@ -3,6 +3,7 @@ pub mod config;
 mod console;
 pub mod events;
 pub mod http;
+pub mod impersonation;
 pub mod listeners;
 pub mod messages;
 pub mod models;

@@ -5,6 +5,7 @@ use laravel::time::Timestamp;
 use model_macros::tenant_owned;
 use serde::{Deserialize, Serialize};
 
+use crate::impersonation::current_impersonator_id;
 use crate::models::{DocumentWorkflow, User};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
@@ -24,6 +25,8 @@ pub struct DocumentWorkflowAuditLog {
     #[default]
     pub actor_type: AuditActorType,
     pub user_id: Option<uuid::Uuid>,
+    /// The real user, when `user_id` was being impersonated.
+    pub impersonator_id: Option<uuid::Uuid>,
 
     pub action: String,
 
@@ -38,6 +41,8 @@ pub struct DocumentWorkflowAuditLog {
     pub document_workflow: BelongsTo<DocumentWorkflow>,
     #[belongs_to]
     pub user: BelongsTo<Option<User>>,
+    #[belongs_to(foreign_key = "impersonator_id")]
+    pub impersonator: BelongsTo<Option<User>>,
 }
 
 impl Hooks for DocumentWorkflowAuditLog {
@@ -47,6 +52,12 @@ impl Hooks for DocumentWorkflowAuditLog {
         {
             let tenant_id = DocumentWorkflow::find_or_fail(parent_id).await?.tenant_id;
             log.set(DocumentWorkflowAuditLog::tenant_id, tenant_id);
+        }
+
+        if log.get(DocumentWorkflowAuditLog::impersonator_id).is_none()
+            && let Some(impersonator_id) = current_impersonator_id()
+        {
+            log.set(DocumentWorkflowAuditLog::impersonator_id, Some(impersonator_id));
         }
 
         Ok(())

@@ -30,6 +30,7 @@ import {
     IconUpload,
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
+import { useImpersonating } from "@/components/ImpersonationBanner";
 import PageHeader from "@/components/PageHeader";
 import { WorkflowTypeBadge } from "@/components/WorkflowBadges";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
@@ -215,6 +216,7 @@ function SignatureProcessedListener({
 
 function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) {
     const { user_id: userId } = useSharedPageProps();
+    const impersonating = useImpersonating();
     const [state, setState] = useState<UploadState>("idle");
     const [error, setError] = useState<string | null>(null);
 
@@ -321,19 +323,33 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
                             Draw
                         </Button>
                     </Tooltip>
-                    <FileButton onChange={choose} accept="image/png">
-                        {(props) => (
-                            <Button
-                                {...props}
-                                variant={saved ? "default" : "filled"}
-                                size="xs"
-                                leftSection={<IconUpload size={14} />}
-                                loading={state !== "idle"}
+                    <Tooltip
+                        label="Only the user themselves can change their signature"
+                        disabled={!impersonating}
+                    >
+                        {/* A disabled button gets no pointer events, so the tooltip needs a wrapper. */}
+                        <span style={{ display: "flex" }}>
+                            <FileButton
+                                onChange={choose}
+                                accept="image/png"
+                                disabled={impersonating}
                             >
-                                {saved ? "Replace" : "Upload PNG"}
-                            </Button>
-                        )}
-                    </FileButton>
+                                {(props) => (
+                                    <Button
+                                        {...props}
+                                        variant={saved ? "default" : "filled"}
+                                        size="xs"
+                                        fullWidth
+                                        leftSection={<IconUpload size={14} />}
+                                        loading={state !== "idle"}
+                                        disabled={impersonating}
+                                    >
+                                        {saved ? "Replace" : "Upload PNG"}
+                                    </Button>
+                                )}
+                            </FileButton>
+                        </span>
+                    </Tooltip>
                 </Group>
 
                 <Text size="xs" c="dimmed">

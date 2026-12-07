@@ -1,5 +1,6 @@
-import { router } from "@inertiajs/react";
+import { Link, router } from "@inertiajs/react";
 import {
+    Anchor,
     Box,
     Group,
     Pagination,
@@ -17,6 +18,7 @@ import {
     IconDownload,
     IconFileText,
     IconGalaxy,
+    IconListCheck,
     IconPencilCheck,
     IconPlayerPlay,
     IconSearch,
@@ -129,6 +131,17 @@ const workflowActions: ActionSection<Workflow>[] = [
         ],
     },
     {
+        label: "Workflow",
+        actions: [
+            {
+                key: "approvals",
+                label: "View approvals",
+                icon: <IconListCheck size={16} />,
+                run: (workflow) => router.visit(`/workflows/${workflow.id}/approvals`),
+            },
+        ],
+    },
+    {
         label: "Document",
         actions: [
             {
@@ -146,9 +159,16 @@ function WorkflowRow({ workflow }: { workflow: Workflow }) {
         <Table.Tr>
             <Table.Td>
                 <Stack gap={2}>
-                    <Text size="sm" fw={500} lineClamp={1}>
+                    <Anchor
+                        component={Link}
+                        href={`/workflows/${workflow.id}/approvals`}
+                        size="sm"
+                        fw={500}
+                        lineClamp={1}
+                        c="inherit"
+                    >
                         {workflow.name}
-                    </Text>
+                    </Anchor>
                     <Group gap={4} wrap="nowrap">
                         <IconFileText size={14} stroke={1.5} color="gray" />
                         <Text size="xs" c="dimmed" lineClamp={1}>
@@ -193,9 +213,16 @@ function MobileWorkflowRow({ workflow }: { workflow: Workflow }) {
             <Stack gap="sm">
                 <Group justify="space-between" align="flex-start" wrap="nowrap">
                     <Box style={{ minWidth: 0 }}>
-                        <Text size="sm" fw={500} lineClamp={2}>
+                        <Anchor
+                            component={Link}
+                            href={`/workflows/${workflow.id}/approvals`}
+                            size="sm"
+                            fw={500}
+                            lineClamp={2}
+                            c="inherit"
+                        >
                             {workflow.name}
-                        </Text>
+                        </Anchor>
                         <Text size="xs" c="dimmed" lineClamp={1}>
                             {workflow.document.original_filename}
                         </Text>

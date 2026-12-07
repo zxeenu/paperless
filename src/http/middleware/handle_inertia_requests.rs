@@ -2,6 +2,7 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 use serde::Serialize;
 
+use crate::impersonation::IMPERSONATOR_SESSION_KEY;
 use crate::models::{Tenant, TenantUser, User};
 
 pub struct HandleInertiaRequests;
@@ -13,8 +14,11 @@ pub struct SharedPageProps {
     pub environment: String,
     /// The signed-in user, whose `users.{id}` channel carries their notifications.
     pub user_id: Option<laravel::db::sqlx::types::uuid::Uuid>,
+    pub user_name: Option<String>,
     /// The organization being viewed, whose `tenants.{id}.documents` channel carries document changes.
     pub tenant_id: Option<laravel::db::sqlx::types::uuid::Uuid>,
+    /// The real user's name, while they act as `user_id`.
+    pub impersonator_name: Option<String>,
 }
 
 impl inertia::Middleware for HandleInertiaRequests {
@@ -29,12 +33,23 @@ impl inertia::Middleware for HandleInertiaRequests {
             None => None,
         };
 
+        let impersonator_id = request
+            .session()
+            .ok()
+            .and_then(|session| session.get::<laravel::db::sqlx::types::uuid::Uuid>(IMPERSONATOR_SESSION_KEY));
+        let impersonator_name = match impersonator_id {
+            Some(id) => User::find(id).await?.map(|user| user.name),
+            None => None,
+        };
+
         Ok(props! {
             name => laravel::config().app.name.clone(),
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
             environment => environment,
             user_id => user.as_ref().map(|user| user.id),
-            tenant_id => tenant_id
+            user_name => user.as_ref().map(|user| user.name.clone()),
+            tenant_id => tenant_id,
+            impersonator_name => impersonator_name
         })
     }
 

@@ -21,9 +21,14 @@ import {
     IconLayoutSidebarLeftExpand,
     IconSettings,
     IconSignature,
+    IconUsers,
 } from "@tabler/icons-react";
 import { useState } from "react";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
+import ImpersonationBanner, {
+    IMPERSONATION_BANNER_HEIGHT,
+    useImpersonating,
+} from "@/components/ImpersonationBanner";
 import UserNotifications from "@/components/UserNotifications";
 
 interface AppLayoutProps {
@@ -41,6 +46,7 @@ const navigation: NavigationItem[] = [
     { label: "Workflows", icon: IconGalaxy, href: "/workflows" },
     { label: "Signatures", icon: IconSignature, href: "/signatures" },
     { label: "Folders", icon: IconFolder, href: "/folders" },
+    { label: "Users", icon: IconUsers, href: "/users" },
 ];
 
 const preferences: NavigationItem[] = [
@@ -68,6 +74,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
     const [collapsed, setCollapsed] = useState(getInitialSidebarState);
 
     const { url } = usePage();
+    const impersonating = useImpersonating();
     // The mobile drawer has room for labels, so it always shows them.
     const isMobile = useMediaQuery("(max-width: 48em)", false);
     const compact = collapsed && !isMobile;
@@ -146,7 +153,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
             <UserNotifications />
 
             <AppShell
-                header={{ height: 64 }}
+                header={{ height: impersonating ? 64 + IMPERSONATION_BANNER_HEIGHT : 64 }}
                 navbar={{
                     width: collapsed ? 72 : 260,
                     breakpoint: "sm",
@@ -156,8 +163,16 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                 transitionDuration={200}
                 transitionTimingFunction="ease"
             >
-                <AppShell.Header>
-                    <Group h="100%" px="md" justify="space-between">
+                <AppShell.Header
+                    style={
+                        impersonating
+                            ? { borderBottomColor: "var(--mantine-color-orange-6)" }
+                            : undefined
+                    }
+                >
+                    <ImpersonationBanner />
+
+                    <Group h={64} px="md" justify="space-between">
                         <Group>
                             <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
 

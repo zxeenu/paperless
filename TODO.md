@@ -21,11 +21,18 @@
 - [ ] Apply `#[versioned]` to `DocumentWorkflow` (needs a `version` column).
 - [ ] Route-level tenant scoping for workflow children through their parent workflow.
 - [x] Workflows list (`/workflows`): status tabs with counts, search by workflow or document, type, progress, and draft actions.
+- [x] Workflow approvals page (`/workflows/{document_workflow}/approvals`): each level as a timeline with its approvers' decisions, dates and rejection reasons, an overall progress summary, and the audit-log history. Linked from the workflows list.
 - [x] Signatures page (`/signatures`): waiting, upcoming, and completed requests for the signed-in user, with their boxes and levels.
     - [x] Upload a PNG signature: `POST /signatures/upload/start` hands out a presigned PUT, the RustFS webhook dispatches `SignatureUploaded`, and a queued listener checks it's a PNG of 1 MB or less before linking it in `user_signature_documents` (replacing soft-deletes the previous link). A bad file is deleted and the uploader gets an error notification; `SignatureProcessed` tells the page either way.
     - [ ] Draw a signature.
     - [ ] Review-and-sign flow.
 - [ ] Settings and Folders pages (placeholder UI only).
+- [x] Users page (`/users`): the organization's members, searchable, with impersonation (`POST /users/{user}/impersonation`, `DELETE /impersonation`) and a banner to switch back.
+    - [ ] Authorize impersonation: currently any member can impersonate any other member of the same organization.
+    - [x] Record every request made while impersonating in `impersonation_logs` (`log_impersonation` middleware on the Web and Platform groups).
+    - [x] `document_workflow_audit_logs.impersonator_id`, filled from the request context by the model's `creating` hook; shown in the approvals history.
+    - [x] `forbid_impersonation` route middleware: currently on signature upload. Add it to approve, reject and sign routes when they're built.
+    - [ ] A page to review impersonation logs.
 
 ### Workflow schema and models
 

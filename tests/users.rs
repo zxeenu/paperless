@@ -1,0 +1,227 @@
+use app::models::{ImpersonationLog, Tenant, TenantUser, User};
+use laravel::testing::prelude::*;
+use serde_json::json;
+
+async fn member_of(tenant: &Tenant, name: &str) -> laravel::Result<User> {
+    let name = name.to_string();
+    let user = User::factory()
+        .state(move |user, _| user.name(name.clone()))
+        .create()
+        .await?;
+
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    Ok(user)
+}
+
+#[laravel::test]
+async fn the_organizations_members_are_listed(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let viewer = member_of(&tenant, "Ada").await?;
+    member_of(&tenant, "Grace").await?;
+    let elsewhere = Tenant::factory().create().await?;
+    member_of(&elsewhere, "Linus").await?;
+
+    app.get("/users")
+        .header("Host", &tenant.domain)
+        .acting_as(&viewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Users/Index")
+        .equals("total", 2)
+        .equals("users.0.name", "Ada")
+        .equals("users.0.is_you", true)
+        .equals("users.1.name", "Grace")
+        .equals("users.1.is_you", false);
+
+    app.get("/users?search=gra")
+        .header("Host", &tenant.domain)
+        .acting_as(&viewer)
+        .await
+        .assert_inertia()
+        .equals("total", 1)
+        .equals("users.0.name", "Grace");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_member_can_impersonate_and_switch_back(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let actor = member_of(&tenant, "Ada").await?;
+    let target = member_of(&tenant, "Grace").await?;
+
+    let started = app
+        .post(format!("/users/{}/impersonation", target.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&actor)
+        .await;
+
+    started
+        .assert_redirect_to("/")
+        .assert_authenticated_as(&target)
+        .assert_session_has("impersonator_id", actor.id.to_string());
+
+    // Later pages are the impersonated user's, and say who is really behind them.
+    let page = app
+        .get("/documents")
+        .header("Host", &tenant.domain)
+        .with_cookies_from(&started)
+        .await;
+
+    page.assert_ok()
+        .assert_inertia()
+        .equals("user_id", target.id.to_string())
+        .equals("user_name", "Grace")
+        .equals("impersonator_name", "Ada");
+
+    app.delete("/impersonation")
+        .header("Host", &tenant.domain)
+        .with_cookies_from(&page)
+        .await
+        .assert_redirect_to("/users")
+        .assert_authenticated_as(&actor)
+        .assert_session_missing("impersonator_id");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_other_members_of_the_organization_can_be_impersonated(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let actor = member_of(&tenant, "Ada").await?;
+    let elsewhere = Tenant::factory().create().await?;
+    let outsider = member_of(&elsewhere, "Linus").await?;
+
+    app.post(format!("/users/{}/impersonation", outsider.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&actor)
+        .await
+        .assert_not_found();
+
+    app.post(format!("/users/{}/impersonation", actor.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&actor)
+        .await
+        .assert_status(409);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn impersonation_does_not_nest(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let actor = member_of(&tenant, "Ada").await?;
+    let target = member_of(&tenant, "Grace").await?;
+    let third = member_of(&tenant, "Linus").await?;
+
+    app.post(format!("/users/{}/impersonation", third.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&target)
+        .with_session(json!({ "impersonator_id": actor.id }))
+        .await
+        .assert_status(409);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn stopping_without_impersonating_is_refused(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant, "Ada").await?;
+
+    app.delete("/impersonation")
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_status(409);
+
+    Ok(())
+}
+
+async fn impersonation_logs() -> laravel::Result<Vec<ImpersonationLog>> {
+    ImpersonationLog::query()
+        .order_by(ImpersonationLog::created_at.asc())
+        .order_by(ImpersonationLog::id.asc())
+        .get()
+        .await
+}
+
+#[laravel::test]
+async fn every_request_made_while_impersonating_is_recorded(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let actor = member_of(&tenant, "Ada").await?;
+    let target = member_of(&tenant, "Grace").await?;
+
+    // Ordinary requests, and starting to impersonate, are the real user acting as themselves.
+    app.get("/documents")
+        .header("Host", &tenant.domain)
+        .acting_as(&actor)
+        .await
+        .assert_ok();
+    let started = app
+        .post(format!("/users/{}/impersonation", target.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&actor)
+        .await;
+    assert!(impersonation_logs().await?.is_empty());
+
+    let browsed = app
+        .get("/users?search=gra")
+        .header("Host", &tenant.domain)
+        .with_cookies_from(&started)
+        .await;
+    browsed.assert_ok();
+
+    // Refused requests are recorded too.
+    let refused = app
+        .post(format!("/users/{}/impersonation", actor.id))
+        .header("Host", &tenant.domain)
+        .with_cookies_from(&browsed)
+        .await;
+    refused.assert_status(409);
+
+    app.delete("/impersonation")
+        .header("Host", &tenant.domain)
+        .with_cookies_from(&refused)
+        .await
+        .assert_redirect_to("/users");
+
+    let logs = impersonation_logs().await?;
+    let requests: Vec<(&str, &str, i32)> = logs
+        .iter()
+        .map(|log| (log.method.as_str(), log.path.as_str(), log.status))
+        .collect();
+
+    assert_eq!(
+        requests,
+        [
+            ("GET", "/users", 200),
+            ("POST", format!("/users/{}/impersonation", actor.id).as_str(), 409),
+            ("DELETE", "/impersonation", 302),
+        ]
+    );
+
+    for log in &logs {
+        assert_eq!(log.impersonator_id, actor.id);
+        assert_eq!(log.user_id, target.id);
+        assert_eq!(log.tenant_id, Some(tenant.id));
+    }
+    assert_eq!(logs[0].query_string.as_deref(), Some("search=gra"));
+    assert_eq!(logs[1].route.as_deref(), Some("/users/{user}/impersonation"));
+
+    // Back as themselves, nothing more is recorded.
+    app.get("/documents")
+        .header("Host", &tenant.domain)
+        .acting_as(&actor)
+        .await
+        .assert_ok();
+    assert_eq!(impersonation_logs().await?.len(), 3);
+
+    Ok(())
+}

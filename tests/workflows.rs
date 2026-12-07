@@ -678,3 +678,70 @@ async fn only_drafts_of_the_current_tenant_can_start(app: Application) -> larave
 
     Ok(())
 }
+
+#[laravel::test]
+async fn starting_while_impersonating_records_the_real_user(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let impersonator = member_of(&tenant).await?;
+    let user = member_of(&tenant).await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let workflow = draft_workflow(&document, &[&user]).await?;
+
+    DocumentWorkflowField::factory()
+        .for_(
+            DocumentWorkflowField::document_workflow_participant,
+            &participant_of(&user).await?,
+        )
+        .create()
+        .await?;
+
+    app.post(format!("/workflows/{}/start", workflow.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .with_session(serde_json::json!({ "impersonator_id": impersonator.id }))
+        .await
+        .assert_ok();
+
+    let audit = DocumentWorkflowAuditLog::query()
+        .filter(DocumentWorkflowAuditLog::document_workflow_id.eq(workflow.id))
+        .first()
+        .await?
+        .expect("starting records an audit entry");
+
+    assert_eq!(audit.user_id, Some(user.id));
+    assert_eq!(audit.impersonator_id, Some(impersonator.id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn ordinary_audit_entries_have_no_impersonator(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let workflow = draft_workflow(&document, &[&user]).await?;
+
+    DocumentWorkflowField::factory()
+        .for_(
+            DocumentWorkflowField::document_workflow_participant,
+            &participant_of(&user).await?,
+        )
+        .create()
+        .await?;
+
+    app.post(format!("/workflows/{}/start", workflow.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_ok();
+
+    let audit = DocumentWorkflowAuditLog::query()
+        .filter(DocumentWorkflowAuditLog::document_workflow_id.eq(workflow.id))
+        .first()
+        .await?
+        .expect("starting records an audit entry");
+
+    assert_eq!(audit.impersonator_id, None);
+
+    Ok(())
+}
