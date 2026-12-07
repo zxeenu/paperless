@@ -27,16 +27,12 @@ import {
 import PageHeader from "@/components/PageHeader";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
 import { formatDate } from "@/lib/format";
+import { describeActivity } from "@/lib/workflows";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["WorkflowApprovalsPageProps"];
 type Level = PageProps["levels"][number];
 type Approver = Level["approvers"][number];
-
-const HISTORY_LABELS: Record<string, string> = {
-    "workflow.created": "created the workflow",
-    "workflow.started": "started the workflow",
-};
 
 function initials(name: string) {
     return name
@@ -215,7 +211,7 @@ function History({ history }: Pick<PageProps, "history">) {
                                     <Text span fw={500}>
                                         {entry.actor_name ?? "Paperless"}
                                     </Text>{" "}
-                                    {HISTORY_LABELS[entry.action] ?? entry.action}
+                                    {describeActivity(entry.action)}
                                 </Text>
                                 {entry.impersonator_name && (
                                     <Text size="xs" c="orange">

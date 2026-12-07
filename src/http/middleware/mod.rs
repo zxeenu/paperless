@@ -1,5 +1,6 @@
 pub mod ensure_either_trusted_external_domain_or_platform_domain;
 pub mod ensure_platform_admin;
+pub mod ensure_rs_webhook_api_key;
 pub mod ensure_tenant_membership;
 pub mod ensure_tenant_ownership;
 pub mod ensure_trusted_external_domain;

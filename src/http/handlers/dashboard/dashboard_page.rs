@@ -1,5 +1,5 @@
-use laravel::abort;
-use laravel::http::{Next, Request, Response};
+use laravel::auth::Authenticated;
+use laravel::db::sqlx::types::uuid;
 use laravel::{
     http::middleware::Throttle,
     inertia::{self, Page},
@@ -7,37 +7,183 @@ use laravel::{
 use route_macros::get;
 use serde::Serialize;
 
+use crate::http::handlers::signatures::saved::{SavedSignature, saved_signature};
+use crate::http::handlers::signatures::signatures_page::{
+    SignatureRequest, SignatureTab, participations, signature_request, with_request_details,
+};
+use crate::http::handlers::workflows::workflows_page::{
+    WorkflowListItem, list_item, participating_workflow_ids, with_list_details,
+};
+use crate::models::{
+    AuditActorType, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowParticipant,
+    User, WorkflowStatus,
+};
+use crate::tenancy::current_tenant_id;
+
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct DashboardPageProps {
     pub title: String,
+    pub stats: DashboardStats,
+    /// The oldest requests waiting for the user's signature.
+    pub waiting: Vec<SignatureRequest>,
+    /// Workflows the user started that are still running, most recently started first.
+    pub in_progress: Vec<WorkflowListItem>,
+    /// The latest steps in workflows the user started or signs in.
+    pub activity: Vec<ActivityEntry>,
+    pub recent_documents: Vec<RecentDocument>,
+    pub saved_signature: Option<SavedSignature>,
 }
 
-// NOTE: HOW TO USE INLINE MIDDLEWARE
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct DashboardStats {
+    pub waiting_for_you: u64,
+    /// Workflows the user started that are pending or paused for a recall.
+    pub in_progress: u64,
+    pub drafts: u64,
+    /// Workflows the user started that were approved since the start of the month.
+    pub approved_this_month: u64,
+}
 
-#[laravel::http::middleware]
-async fn ensure_api_key(request: Request, next: Next) -> laravel::Result<Response> {
-    if request.header("X-API-Key") == Some("secret") {
-        abort!(422)
-    }
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct ActivityEntry {
+    pub id: uuid::Uuid,
+    /// Such as `participant.approved`.
+    pub action: String,
+    /// Who did it; `None` when the system did.
+    pub actor_name: Option<String>,
+    /// Who really did it, when they were impersonating `actor_name`.
+    pub impersonator_name: Option<String>,
+    pub workflow_id: uuid::Uuid,
+    pub workflow_name: String,
+    pub created_at: String,
+}
 
-    // Pass the request to the next middleware/handler
-    let response = next.run(request).await;
-
-    Ok(response)
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct RecentDocument {
+    pub id: uuid::Uuid,
+    pub original_filename: String,
+    pub uploaded_at: String,
+    /// Whether the file finished uploading.
+    pub uploaded: bool,
 }
 
 #[get(path = "/",
       group = Web,
       middleware(Throttle::per_minute(60)),
-      middleware(ensure_api_key),
       props = DashboardPageProps
 )]
 #[laravel::auth::page(home)]
-pub async fn handler() -> Page {
-    // Placeholder: the overview has no data yet.
-    let props = DashboardPageProps {
-        title: "Overview".to_string(),
+pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
+
+    let waiting = participations(SignatureTab::Waiting, tenant_id, user.id).await?;
+    let waiting_for_you = waiting.clone().count().await?;
+    let waiting = with_request_details(waiting)
+        .order_by(DocumentWorkflowParticipant::updated_at.asc())
+        .limit(5)
+        .get()
+        .await?
+        .iter()
+        .map(signature_request)
+        .collect();
+
+    let started = DocumentWorkflow::query().filter(
+        DocumentWorkflow::tenant_id.eq(tenant_id)
+            & DocumentWorkflow::created_by_user_id.eq(user.id)
+            & DocumentWorkflow::deleted_at.is_null(),
+    );
+    let running = started
+        .clone()
+        .filter(DocumentWorkflow::status.is_in([WorkflowStatus::Pending, WorkflowStatus::RecallPending]));
+
+    let stats = DashboardStats {
+        waiting_for_you,
+        in_progress: running.clone().count().await?,
+        drafts: started
+            .clone()
+            .filter(DocumentWorkflow::status.eq(WorkflowStatus::Draft))
+            .count()
+            .await?,
+        approved_this_month: started
+            .clone()
+            .filter(
+                DocumentWorkflow::status.eq(WorkflowStatus::Approved)
+                    & DocumentWorkflow::completed_at.ge(laravel::now().first_of_month()?.start_of_day()?),
+            )
+            .count()
+            .await?,
     };
 
-    inertia::render("Overview", props)
+    let in_progress = with_list_details(running)
+        .order_by(DocumentWorkflow::started_at.desc())
+        .limit(5)
+        .get()
+        .await?
+        .iter()
+        .map(list_item)
+        .collect();
+
+    let mut involved = started.pluck(DocumentWorkflow::id).await?;
+    involved.extend(participating_workflow_ids(tenant_id, user.id).await?);
+
+    let activity = DocumentWorkflowAuditLog::query()
+        .filter(DocumentWorkflowAuditLog::document_workflow_id.is_in(&involved))
+        .with((
+            DocumentWorkflowAuditLog::user,
+            DocumentWorkflowAuditLog::impersonator,
+            DocumentWorkflowAuditLog::document_workflow,
+        ))
+        .order_by(DocumentWorkflowAuditLog::created_at.desc())
+        .order_by(DocumentWorkflowAuditLog::id.desc())
+        .limit(10)
+        .get()
+        .await?
+        .iter()
+        .map(|entry| ActivityEntry {
+            id: entry.id,
+            action: entry.action.clone(),
+            actor_name: match entry.actor_type {
+                AuditActorType::User => entry.user.as_ref().map(|user| user.name.clone()),
+                AuditActorType::System => None,
+            },
+            impersonator_name: entry.impersonator.as_ref().map(|user| user.name.clone()),
+            workflow_id: entry.document_workflow_id,
+            workflow_name: entry.document_workflow.name.clone(),
+            created_at: entry.created_at.to_string(),
+        })
+        .collect();
+
+    let recent_documents = Document::query()
+        .filter(
+            Document::tenant_id.eq(tenant_id)
+                & Document::created_by_user_id.eq(Some(user.id))
+                & Document::kind.eq(DocumentKind::Document)
+                & Document::deactivated_at.is_null()
+                & Document::deleted_at.is_null(),
+        )
+        .order_by(Document::upload_started.desc())
+        .limit(5)
+        .get()
+        .await?
+        .into_iter()
+        .map(|document| RecentDocument {
+            id: document.id,
+            uploaded_at: document.upload_started.to_string(),
+            uploaded: document.upload_ended.is_some(),
+            original_filename: document.original_filename,
+        })
+        .collect();
+
+    Ok(inertia::render(
+        "Overview",
+        DashboardPageProps {
+            title: "Overview".to_string(),
+            stats,
+            waiting,
+            in_progress,
+            activity,
+            recent_documents,
+            saved_signature: saved_signature(tenant_id, user.id).await?,
+        },
+    ))
 }

@@ -5,8 +5,8 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::models::{
-    Document, DocumentWorkflowAuditLog, DocumentWorkflowComment, DocumentWorkflowLevel, DocumentWorkflowRecall, Tenant,
-    User,
+    Document, DocumentWorkflowAuditLog, DocumentWorkflowComment, DocumentWorkflowLevel, DocumentWorkflowParticipant,
+    DocumentWorkflowRecall, Tenant, User,
 };
 use model_macros::tenant_owned;
 
@@ -107,6 +107,35 @@ pub struct DocumentWorkflow {
     pub recalls: HasMany<DocumentWorkflowRecall>,
     #[has_many]
     pub audit_logs: HasMany<DocumentWorkflowAuditLog>,
+}
+
+// Who may see or act on a workflow. Policies will widen these, such as for department heads.
+impl DocumentWorkflow {
+    pub fn is_started_by(&self, user_id: uuid::Uuid) -> bool {
+        self.created_by_user_id == user_id
+    }
+
+    /// Whether the user started the workflow or signs in it, at any level.
+    pub async fn involves(&self, user_id: uuid::Uuid) -> laravel::Result<bool> {
+        Ok(self.is_started_by(user_id) || signs_in_any(&[self.id], user_id).await?)
+    }
+}
+
+/// Whether the user is a signatory in any of the workflows.
+pub(crate) async fn signs_in_any(workflow_ids: &[uuid::Uuid], user_id: uuid::Uuid) -> laravel::Result<bool> {
+    let level_ids = DocumentWorkflowParticipant::query()
+        .filter(DocumentWorkflowParticipant::user_id.eq(user_id) & DocumentWorkflowParticipant::deleted_at.is_null())
+        .pluck(DocumentWorkflowParticipant::document_workflow_level_id)
+        .await?;
+
+    DocumentWorkflowLevel::query()
+        .filter(
+            DocumentWorkflowLevel::id.is_in(&level_ids)
+                & DocumentWorkflowLevel::document_workflow_id.is_in(workflow_ids)
+                & DocumentWorkflowLevel::deleted_at.is_null(),
+        )
+        .exists()
+        .await
 }
 
 impl Hooks for DocumentWorkflow {

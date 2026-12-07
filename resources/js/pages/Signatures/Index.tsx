@@ -1,7 +1,8 @@
-import { router } from "@inertiajs/react";
+import { Link, router } from "@inertiajs/react";
 import { useEcho } from "@laravel/echo-react";
 import {
     Alert,
+    Anchor,
     Avatar,
     Badge,
     Box,
@@ -24,17 +25,21 @@ import {
     IconCircleCheck,
     IconCircleX,
     IconClockHour4,
+    IconDownload,
+    IconEye,
     IconInbox,
+    IconListCheck,
     IconPencil,
     IconSignature,
     IconUpload,
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
-import { useImpersonating } from "@/components/ImpersonationBanner";
+import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import PageHeader from "@/components/PageHeader";
-import { WorkflowTypeBadge } from "@/components/WorkflowBadges";
+import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { api } from "@/lib/api";
+import { openDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
@@ -80,14 +85,14 @@ function describeBoxes({ box_count: count, pages }: SignatureRequest) {
 function RequestState({ request, tab }: { request: SignatureRequest; tab: Tab }) {
     if (tab === "waiting") {
         return (
-            <Tooltip label="Signing isn't available yet">
-                {/* A disabled button gets no pointer events, so the tooltip needs a wrapper. */}
-                <span>
-                    <Button size="xs" variant="light" disabled>
-                        Review and sign
-                    </Button>
-                </span>
-            </Tooltip>
+            <Button
+                component={Link}
+                href={`/workflows/${request.workflow.id}/review`}
+                size="xs"
+                variant="light"
+            >
+                Review and sign
+            </Button>
         );
     }
 
@@ -112,6 +117,62 @@ function RequestState({ request, tab }: { request: SignatureRequest; tab: Tab })
     );
 }
 
+/** Where the whole workflow stands, not just the user's part in it. */
+function WorkflowState({ workflow }: { workflow: SignatureRequest["workflow"] }) {
+    const level =
+        workflow.current_level !== null && workflow.current_level !== undefined
+            ? `level ${workflow.current_level} of ${workflow.level_count}`
+            : null;
+
+    const detail: Partial<Record<SignatureRequest["workflow"]["status"], string>> = {
+        pending: level ? `At ${level}` : "In progress",
+        recall_pending: "Paused while a recall is reviewed",
+        rejected: level ? `Stopped at ${level}` : "Stopped",
+    };
+
+    return (
+        <Group gap={6} wrap="nowrap">
+            <WorkflowStatusBadge status={workflow.status} />
+            {detail[workflow.status] && (
+                <Text size="xs" c="dimmed" lineClamp={1}>
+                    {detail[workflow.status]}
+                </Text>
+            )}
+        </Group>
+    );
+}
+
+const requestActions: ActionSection<SignatureRequest>[] = [
+    {
+        label: "Document",
+        actions: [
+            {
+                key: "view",
+                label: "View document",
+                icon: <IconEye size={16} />,
+                run: (request) => router.visit(`/workflows/${request.workflow.id}/review`),
+            },
+            {
+                key: "download",
+                label: "Download PDF",
+                icon: <IconDownload size={16} />,
+                run: (request) => openDocument(request.document.id),
+            },
+        ],
+    },
+    {
+        label: "Workflow",
+        actions: [
+            {
+                key: "approvals",
+                label: "View approvals",
+                icon: <IconListCheck size={16} />,
+                run: (request) => router.visit(`/workflows/${request.workflow.id}/approvals`),
+            },
+        ],
+    },
+];
+
 function RequestRow({ request, tab }: { request: SignatureRequest; tab: Tab }) {
     const when =
         tab === "completed"
@@ -132,14 +193,23 @@ function RequestRow({ request, tab }: { request: SignatureRequest; tab: Tab }) {
 
                     <Stack gap={4} style={{ minWidth: 0 }}>
                         <Box>
-                            <Text size="sm" fw={500} lineClamp={1}>
+                            <Anchor
+                                component={Link}
+                                href={`/workflows/${request.workflow.id}/review`}
+                                size="sm"
+                                fw={500}
+                                lineClamp={1}
+                                c="inherit"
+                            >
                                 {request.document.original_filename}
-                            </Text>
+                            </Anchor>
                             <Text size="xs" c="dimmed" lineClamp={1}>
                                 {request.workflow.name} · {request.level_name} · from{" "}
                                 {request.requested_by.name}
                             </Text>
                         </Box>
+
+                        <WorkflowState workflow={request.workflow} />
 
                         <Group gap="xs">
                             <WorkflowTypeBadge type={request.workflow.type} />
@@ -156,9 +226,10 @@ function RequestRow({ request, tab }: { request: SignatureRequest; tab: Tab }) {
                     </Stack>
                 </Group>
 
-                <Box style={{ flexShrink: 0 }}>
+                <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
                     <RequestState request={request} tab={tab} />
-                </Box>
+                    <ActionMenu item={request} sections={requestActions} label="Document actions" />
+                </Group>
             </Group>
         </Paper>
     );
@@ -183,7 +254,10 @@ async function uploadSignature(file: File) {
     });
 
     if (error || !upload) {
-        throw new Error("Your signature couldn't be uploaded.");
+        const message = (error as { message?: unknown } | undefined)?.message;
+        throw new Error(
+            typeof message === "string" ? message : "Your signature couldn't be uploaded.",
+        );
     }
 
     const response = await fetch(upload.url, {
@@ -216,7 +290,6 @@ function SignatureProcessedListener({
 
 function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) {
     const { user_id: userId } = useSharedPageProps();
-    const impersonating = useImpersonating();
     const [state, setState] = useState<UploadState>("idle");
     const [error, setError] = useState<string | null>(null);
 
@@ -323,33 +396,19 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
                             Draw
                         </Button>
                     </Tooltip>
-                    <Tooltip
-                        label="Only the user themselves can change their signature"
-                        disabled={!impersonating}
-                    >
-                        {/* A disabled button gets no pointer events, so the tooltip needs a wrapper. */}
-                        <span style={{ display: "flex" }}>
-                            <FileButton
-                                onChange={choose}
-                                accept="image/png"
-                                disabled={impersonating}
+                    <FileButton onChange={choose} accept="image/png">
+                        {(props) => (
+                            <Button
+                                {...props}
+                                variant={saved ? "default" : "filled"}
+                                size="xs"
+                                leftSection={<IconUpload size={14} />}
+                                loading={state !== "idle"}
                             >
-                                {(props) => (
-                                    <Button
-                                        {...props}
-                                        variant={saved ? "default" : "filled"}
-                                        size="xs"
-                                        fullWidth
-                                        leftSection={<IconUpload size={14} />}
-                                        loading={state !== "idle"}
-                                        disabled={impersonating}
-                                    >
-                                        {saved ? "Replace" : "Upload PNG"}
-                                    </Button>
-                                )}
-                            </FileButton>
-                        </span>
-                    </Tooltip>
+                                {saved ? "Replace" : "Upload PNG"}
+                            </Button>
+                        )}
+                    </FileButton>
                 </Group>
 
                 <Text size="xs" c="dimmed">

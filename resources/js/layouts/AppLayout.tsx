@@ -29,6 +29,7 @@ import ImpersonationBanner, {
     IMPERSONATION_BANNER_HEIGHT,
     useImpersonating,
 } from "@/components/ImpersonationBanner";
+import UserMenu from "@/components/UserMenu";
 import UserNotifications from "@/components/UserNotifications";
 
 interface AppLayoutProps {
@@ -185,6 +186,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                             </Text>
 
                             <ColorSchemeToggle />
+                            <UserMenu />
                         </Group>
                     </Group>
                 </AppShell.Header>

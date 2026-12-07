@@ -1,0 +1,366 @@
+use app::events::user_notified::UserNotified;
+use app::models::{
+    Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
+    DocumentWorkflowParticipant, ParticipantStatus, Tenant, TenantUser, User, UserSignatureDocument,
+    WorkflowLevelStatus, WorkflowStatus,
+};
+use laravel::broadcast;
+use laravel::testing::TestRequest;
+use laravel::testing::prelude::*;
+use serde_json::json;
+
+struct Running {
+    tenant: Tenant,
+    workflow: DocumentWorkflow,
+    /// Both sign in level 1, which is active.
+    first: User,
+    second: User,
+    /// Signs in level 2.
+    last: User,
+}
+
+async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
+    let user = User::factory().create().await?;
+
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    Ok(user)
+}
+
+async fn save_signature(tenant: &Tenant, user: &User) -> laravel::Result<UserSignatureDocument> {
+    let image = Document::factory()
+        .for_tenant(tenant.id)
+        .state(|document, _| {
+            document
+                .kind(DocumentKind::Signature)
+                .sha256(Some("signature-hash".to_string()))
+        })
+        .create()
+        .await?;
+
+    UserSignatureDocument::factory()
+        .for_(UserSignatureDocument::document, &image)
+        .for_(UserSignatureDocument::user, user)
+        .create()
+        .await
+}
+
+async fn signatory(level: &DocumentWorkflowLevel, user: &User) -> laravel::Result<()> {
+    let participant = DocumentWorkflowParticipant::factory()
+        .for_(DocumentWorkflowParticipant::document_workflow_level, level)
+        .for_(DocumentWorkflowParticipant::user, user)
+        .create()
+        .await?;
+
+    DocumentWorkflowField::factory()
+        .for_(DocumentWorkflowField::document_workflow_participant, &participant)
+        .create()
+        .await?;
+
+    Ok(())
+}
+
+async fn running_workflow() -> laravel::Result<Running> {
+    let tenant = Tenant::factory().create().await?;
+    let owner = member_of(&tenant).await?;
+    let (first, second, last) = (
+        member_of(&tenant).await?,
+        member_of(&tenant).await?,
+        member_of(&tenant).await?,
+    );
+
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let workflow = DocumentWorkflow::factory()
+        .started()
+        .for_(DocumentWorkflow::original_document, &document)
+        .for_(DocumentWorkflow::created_by_user, &owner)
+        .state(|workflow, _| workflow.name("Q3 contract").max_level(2i16))
+        .create()
+        .await?;
+
+    let level_one = DocumentWorkflowLevel::factory()
+        .for_(DocumentWorkflowLevel::document_workflow, &workflow)
+        .active()
+        .create()
+        .await?;
+    let level_two = DocumentWorkflowLevel::factory()
+        .for_(DocumentWorkflowLevel::document_workflow, &workflow)
+        .level(2)
+        .create()
+        .await?;
+
+    signatory(&level_one, &first).await?;
+    signatory(&level_one, &second).await?;
+    signatory(&level_two, &last).await?;
+
+    for user in [&first, &second, &last] {
+        save_signature(&tenant, user).await?;
+    }
+
+    Ok(Running {
+        tenant,
+        workflow,
+        first,
+        second,
+        last,
+    })
+}
+
+fn decide(app: &Application, running: &Running, user: &User, body: serde_json::Value) -> TestRequest {
+    app.post(format!("/workflows/{}/decision", running.workflow.id))
+        .header("Host", &running.tenant.domain)
+        .header("Accept", "application/json")
+        .acting_as(user)
+        .json(body)
+}
+
+async fn participant(running: &Running, user: &User) -> laravel::Result<DocumentWorkflowParticipant> {
+    let level_ids = DocumentWorkflowLevel::query()
+        .filter(DocumentWorkflowLevel::document_workflow_id.eq(running.workflow.id))
+        .pluck(DocumentWorkflowLevel::id)
+        .await?;
+
+    Ok(DocumentWorkflowParticipant::query()
+        .filter(
+            DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
+                & DocumentWorkflowParticipant::user_id.eq(user.id),
+        )
+        .first()
+        .await?
+        .expect("a participant"))
+}
+
+async fn levels(running: &Running) -> laravel::Result<Vec<DocumentWorkflowLevel>> {
+    DocumentWorkflowLevel::query()
+        .filter(DocumentWorkflowLevel::document_workflow_id.eq(running.workflow.id))
+        .order_by(DocumentWorkflowLevel::level.asc())
+        .get()
+        .await
+}
+
+#[laravel::test]
+async fn approving_signs_with_the_saved_signature_and_waits_for_the_rest_of_the_level(
+    app: Application,
+) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+
+    decide(&app, &running, &running.first, json!({ "decision": "approve" }))
+        .await
+        .assert_ok()
+        .assert_json_path_where("status", |status: String| status == "pending")
+        .assert_json_path_where("message.message", |message: String| {
+            message == "Your approval is recorded."
+        });
+
+    let approved = participant(&running, &running.first).await?;
+    assert_eq!(approved.status, ParticipantStatus::Approved);
+    assert!(approved.decision_at.is_some());
+    assert!(approved.user_signature_document_id.is_some());
+    assert_eq!(approved.user_signature_sha256.as_deref(), Some("signature-hash"));
+
+    let levels = levels(&running).await?;
+    assert_eq!(levels[0].status, WorkflowLevelStatus::Active);
+    assert_eq!(levels[1].status, WorkflowLevelStatus::Pending);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_last_approval_in_a_level_activates_the_next(app: Application) -> laravel::Result<()> {
+    let broadcasts = broadcast::fake();
+    let running = running_workflow().await?;
+
+    decide(&app, &running, &running.first, json!({ "decision": "approve" }))
+        .await
+        .assert_ok();
+    decide(&app, &running, &running.second, json!({ "decision": "approve" }))
+        .await
+        .assert_ok();
+
+    let workflow = DocumentWorkflow::find_or_fail(running.workflow.id).await?;
+    assert_eq!(workflow.status, WorkflowStatus::Pending);
+    assert_eq!(workflow.current_level, Some(2));
+
+    let levels = levels(&running).await?;
+    assert_eq!(levels[0].status, WorkflowLevelStatus::Approved);
+    assert!(levels[0].completed_at.is_some());
+    assert_eq!(levels[1].status, WorkflowLevelStatus::Active);
+
+    let channel = format!("private-users.{}", running.last.id);
+    broadcasts.assert_broadcasted_where::<UserNotified>(|event| {
+        event.channels == [channel.as_str()] && event.payload["title"] == "Your signature is needed"
+    });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn approving_the_last_level_approves_the_workflow(app: Application) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+
+    for user in [&running.first, &running.second, &running.last] {
+        decide(&app, &running, user, json!({ "decision": "approve" }))
+            .await
+            .assert_ok();
+    }
+
+    let workflow = DocumentWorkflow::find_or_fail(running.workflow.id).await?;
+    assert_eq!(workflow.status, WorkflowStatus::Approved);
+    assert_eq!(workflow.current_level, None);
+    assert!(workflow.completed_at.is_some());
+
+    let actions = DocumentWorkflowAuditLog::query()
+        .filter(DocumentWorkflowAuditLog::document_workflow_id.eq(workflow.id))
+        .pluck(DocumentWorkflowAuditLog::action)
+        .await?;
+    assert_eq!(
+        actions
+            .iter()
+            .filter(|action| *action == "participant.approved")
+            .count(),
+        3
+    );
+    assert!(actions.contains(&"level.activated".to_string()));
+    assert!(actions.contains(&"workflow.approved".to_string()));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn rejecting_needs_a_reason_and_ends_the_workflow(app: Application) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+
+    decide(
+        &app,
+        &running,
+        &running.first,
+        json!({ "decision": "reject", "reason": "  " }),
+    )
+    .await
+    .assert_status(422);
+
+    decide(
+        &app,
+        &running,
+        &running.first,
+        json!({ "decision": "reject", "reason": "Wrong totals on page 2." }),
+    )
+    .await
+    .assert_ok()
+    .assert_json_path_where("status", |status: String| status == "rejected");
+
+    let rejected = participant(&running, &running.first).await?;
+    assert_eq!(rejected.status, ParticipantStatus::Rejected);
+    assert_eq!(rejected.rejection_reason.as_deref(), Some("Wrong totals on page 2."));
+
+    let workflow = DocumentWorkflow::find_or_fail(running.workflow.id).await?;
+    assert_eq!(workflow.status, WorkflowStatus::Rejected);
+    assert_eq!(workflow.current_level, Some(1));
+
+    // Nobody else can decide once it's rejected.
+    decide(&app, &running, &running.second, json!({ "decision": "approve" }))
+        .await
+        .assert_status(409);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn approving_without_a_saved_signature_is_refused(app: Application) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+
+    UserSignatureDocument::query()
+        .filter(UserSignatureDocument::user_id.eq(running.first.id))
+        .update()
+        .deleted_at(Some(laravel::now()))
+        .await?;
+
+    decide(&app, &running, &running.first, json!({ "decision": "approve" }))
+        .await
+        .assert_status(422);
+
+    assert_eq!(
+        participant(&running, &running.first).await?.status,
+        ParticipantStatus::Pending
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_signatories_in_the_active_level_decide_and_only_once(app: Application) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+    let bystander = member_of(&running.tenant).await?;
+
+    decide(&app, &running, &running.last, json!({ "decision": "approve" }))
+        .await
+        .assert_forbidden();
+    decide(&app, &running, &bystander, json!({ "decision": "approve" }))
+        .await
+        .assert_forbidden();
+
+    decide(&app, &running, &running.first, json!({ "decision": "approve" }))
+        .await
+        .assert_ok();
+    decide(&app, &running, &running.first, json!({ "decision": "approve" }))
+        .await
+        .assert_status(409);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn deciding_while_impersonating_is_refused(app: Application) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+    let impersonator = member_of(&running.tenant).await?;
+
+    decide(&app, &running, &running.first, json!({ "decision": "approve" }))
+        .with_session(json!({ "impersonator_id": impersonator.id }))
+        .await
+        .assert_forbidden();
+
+    assert_eq!(
+        participant(&running, &running.first).await?.status,
+        ParticipantStatus::Pending
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn signatories_review_the_document_with_their_boxes(app: Application) -> laravel::Result<()> {
+    let _disk = laravel::storage::fake("s3").unwrap();
+    let running = running_workflow().await?;
+    let bystander = member_of(&running.tenant).await?;
+
+    let review = |user: &User| {
+        app.get(format!("/workflows/{}/review", running.workflow.id))
+            .header("Host", &running.tenant.domain)
+            .acting_as(user)
+    };
+
+    review(&running.first)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Workflows/Review")
+        .equals("workflow.name", "Q3 contract")
+        .equals("participation.level", 1)
+        .equals("participation.can_decide", true)
+        .equals("electronic_signature.fields.0.type", "signature");
+
+    // Later levels can look, but not decide yet.
+    review(&running.last)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("participation.can_decide", false);
+
+    review(&bystander).await.assert_forbidden();
+
+    Ok(())
+}

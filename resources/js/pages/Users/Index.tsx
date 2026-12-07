@@ -19,7 +19,6 @@ import { modals } from "@mantine/modals";
 import { IconSearch, IconUserShare, IconUsers } from "@tabler/icons-react";
 import { useState } from "react";
 import PageHeader from "@/components/PageHeader";
-import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
@@ -46,13 +45,7 @@ function impersonate(user: User) {
 }
 
 function ImpersonateButton({ user }: { user: User }) {
-    const { impersonator_name: impersonator } = useSharedPageProps();
-
-    const reason = user.is_you
-        ? "This is you"
-        : impersonator
-          ? "Switch back before impersonating someone else"
-          : null;
+    const reason = user.is_you ? "This is you" : null;
 
     const button = (
         <Button

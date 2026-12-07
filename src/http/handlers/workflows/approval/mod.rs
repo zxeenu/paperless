@@ -1,0 +1,279 @@
+//! Deciding on a workflow. The steps every workflow type shares live here; what a type needs
+//! from a signatory before they can approve, and what they review, live in that type's module.
+
+pub mod electronic_signature;
+
+use laravel::db::{self, sqlx::types::uuid};
+use laravel::model::{Relation as _, create};
+use serde_json::json;
+
+use crate::messages::Message;
+use crate::models::{
+    AuditActorType, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
+    ParticipantStatus, User, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
+};
+
+#[derive(Clone)]
+pub enum Decision {
+    Approve,
+    Reject { reason: String },
+}
+
+/// Records the actor's decision in the workflow's active level, then moves the workflow on: to the
+/// next level once everyone in this one has approved, to approved after the last level, or to
+/// rejected as soon as anyone rejects.
+pub async fn decide(workflow_id: uuid::Uuid, actor: &User, decision: Decision) -> laravel::Result<DocumentWorkflow> {
+    // Boxed: the body's state is large enough to overflow a thread's stack in debug builds.
+    db::transaction(async |_| Box::pin(decide_in_transaction(workflow_id, actor, decision.clone())).await).await
+}
+
+async fn decide_in_transaction(
+    workflow_id: uuid::Uuid,
+    actor: &User,
+    decision: Decision,
+) -> laravel::Result<DocumentWorkflow> {
+    // Locked, so two signatories finishing a level at once can't both advance it.
+    let workflow = DocumentWorkflow::query()
+        .filter(DocumentWorkflow::id.eq(workflow_id))
+        .lock_for_update()
+        .first()
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
+
+    if workflow.status != WorkflowStatus::Pending {
+        laravel::abort!(409, "This workflow isn't waiting for decisions.");
+    }
+
+    let current_level = workflow
+        .current_level
+        .ok_or_else(|| laravel::abort_with(409, "This workflow isn't waiting for decisions."))?;
+
+    let level = DocumentWorkflowLevel::query()
+        .filter(
+            DocumentWorkflowLevel::document_workflow_id.eq(workflow.id)
+                & DocumentWorkflowLevel::level.eq(current_level)
+                & DocumentWorkflowLevel::deleted_at.is_null(),
+        )
+        .first()
+        .await?
+        .ok_or_else(|| laravel::abort_with(409, "This workflow isn't waiting for decisions."))?;
+
+    let participant = DocumentWorkflowParticipant::query()
+        .filter(
+            DocumentWorkflowParticipant::document_workflow_level_id.eq(level.id)
+                & DocumentWorkflowParticipant::user_id.eq(actor.id)
+                & DocumentWorkflowParticipant::deleted_at.is_null(),
+        )
+        .first()
+        .await?
+        .ok_or_else(|| laravel::abort_with(403, "You aren't a signatory in this workflow's current level."))?;
+
+    if participant.status != ParticipantStatus::Pending {
+        laravel::abort!(409, "You've already decided on this workflow.");
+    }
+
+    // Each step is boxed so no single future grows large enough to overflow the stack.
+    match decision {
+        Decision::Approve => Box::pin(approve(&workflow, &level, &participant, actor)).await?,
+        Decision::Reject { reason } => Box::pin(reject(&workflow, &participant, actor, reason)).await?,
+    }
+
+    DocumentWorkflow::find_or_fail(workflow.id).await
+}
+
+async fn approve(
+    workflow: &DocumentWorkflow,
+    level: &DocumentWorkflowLevel,
+    participant: &DocumentWorkflowParticipant,
+    actor: &User,
+) -> laravel::Result<()> {
+    match workflow.r#type {
+        WorkflowType::ElectronicSignature => electronic_signature::approve(workflow, participant).await?,
+    }
+
+    DocumentWorkflowParticipant::query()
+        .filter(DocumentWorkflowParticipant::id.eq(participant.id))
+        .update()
+        .status(ParticipantStatus::Approved)
+        .decision_at(Some(laravel::now()))
+        .await?;
+
+    audit(
+        workflow,
+        actor,
+        "participant.approved",
+        "document_workflow_participant",
+        participant.id,
+        None,
+    )
+    .await?;
+
+    let still_waiting = DocumentWorkflowParticipant::query()
+        .filter(
+            DocumentWorkflowParticipant::document_workflow_level_id.eq(level.id)
+                & DocumentWorkflowParticipant::status.eq(ParticipantStatus::Pending)
+                & DocumentWorkflowParticipant::deleted_at.is_null(),
+        )
+        .exists()
+        .await?;
+
+    if still_waiting {
+        return Ok(());
+    }
+
+    DocumentWorkflowLevel::query()
+        .filter(DocumentWorkflowLevel::id.eq(level.id))
+        .update()
+        .status(WorkflowLevelStatus::Approved)
+        .completed_at(Some(laravel::now()))
+        .await?;
+
+    let next_level = DocumentWorkflowLevel::query()
+        .filter(
+            DocumentWorkflowLevel::document_workflow_id.eq(workflow.id)
+                & DocumentWorkflowLevel::level.gt(level.level)
+                & DocumentWorkflowLevel::deleted_at.is_null(),
+        )
+        .order_by(DocumentWorkflowLevel::level.asc())
+        .first()
+        .await?;
+
+    match next_level {
+        Some(next_level) => Box::pin(activate(workflow, next_level, actor)).await,
+        None => Box::pin(complete(workflow, actor)).await,
+    }
+}
+
+async fn activate(workflow: &DocumentWorkflow, mut level: DocumentWorkflowLevel, actor: &User) -> laravel::Result<()> {
+    DocumentWorkflowLevel::query()
+        .filter(DocumentWorkflowLevel::id.eq(level.id))
+        .update()
+        .status(WorkflowLevelStatus::Active)
+        .activated_at(Some(laravel::now()))
+        .await?;
+
+    DocumentWorkflow::query()
+        .filter(DocumentWorkflow::id.eq(workflow.id))
+        .update()
+        .current_level(Some(level.level))
+        .await?;
+
+    audit(
+        workflow,
+        actor,
+        "level.activated",
+        "document_workflow_level",
+        level.id,
+        Some(json!({ "level": level.level })),
+    )
+    .await?;
+
+    level
+        .load(
+            DocumentWorkflowLevel::participants
+                .query(|participants| participants.filter(DocumentWorkflowParticipant::deleted_at.is_null())),
+        )
+        .await?;
+
+    let level_name = level.name.clone().unwrap_or_else(|| format!("Level {}", level.level));
+
+    for participant in level.participants.iter() {
+        Message::info(format!(
+            "“{}” is ready for your signature ({level_name}).",
+            workflow.name
+        ))
+        .title("Your signature is needed")
+        .send_to(participant.user_id)
+        .await?;
+    }
+
+    Ok(())
+}
+
+async fn complete(workflow: &DocumentWorkflow, actor: &User) -> laravel::Result<()> {
+    DocumentWorkflow::query()
+        .filter(DocumentWorkflow::id.eq(workflow.id))
+        .update()
+        .status(WorkflowStatus::Approved)
+        .current_level(None::<i16>)
+        .completed_at(Some(laravel::now()))
+        .await?;
+
+    audit(
+        workflow,
+        actor,
+        "workflow.approved",
+        "document_workflow",
+        workflow.id,
+        None,
+    )
+    .await?;
+
+    Message::info(format!("Everyone approved “{}”.", workflow.name))
+        .title("Workflow approved")
+        .send_to(workflow.created_by_user_id)
+        .await
+}
+
+async fn reject(
+    workflow: &DocumentWorkflow,
+    participant: &DocumentWorkflowParticipant,
+    actor: &User,
+    reason: String,
+) -> laravel::Result<()> {
+    let now = laravel::now();
+
+    DocumentWorkflowParticipant::query()
+        .filter(DocumentWorkflowParticipant::id.eq(participant.id))
+        .update()
+        .status(ParticipantStatus::Rejected)
+        .decision_at(Some(now.clone()))
+        .rejection_reason(Some(reason.clone()))
+        .await?;
+
+    // The level where it stopped stays current, so it's clear who rejected it.
+    DocumentWorkflow::query()
+        .filter(DocumentWorkflow::id.eq(workflow.id))
+        .update()
+        .status(WorkflowStatus::Rejected)
+        .completed_at(Some(now))
+        .await?;
+
+    audit(
+        workflow,
+        actor,
+        "participant.rejected",
+        "document_workflow_participant",
+        participant.id,
+        Some(json!({ "reason": reason })),
+    )
+    .await?;
+
+    Message::warning(format!("{} rejected “{}”: {reason}", actor.name, workflow.name))
+        .title("Workflow rejected")
+        .send_to(workflow.created_by_user_id)
+        .await
+}
+
+async fn audit(
+    workflow: &DocumentWorkflow,
+    actor: &User,
+    action: &str,
+    subject_type: &str,
+    subject_id: uuid::Uuid,
+    metadata: Option<serde_json::Value>,
+) -> laravel::Result<()> {
+    create!(DocumentWorkflowAuditLog {
+        document_workflow_id: workflow.id,
+        tenant_id: workflow.tenant_id,
+        actor_type: AuditActorType::User,
+        user_id: Some(actor.id),
+        action: action,
+        subject_type: Some(subject_type),
+        subject_id: Some(subject_id),
+        metadata: metadata,
+    })
+    .await?;
+
+    Ok(())
+}

@@ -27,7 +27,7 @@ import { useState } from "react";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import PageHeader from "@/components/PageHeader";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
-import { api } from "@/lib/api";
+import { openDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import { startWorkflow, WORKFLOW_STATUSES, type WorkflowStatus } from "@/lib/workflows";
 import type { components } from "@/types/api";
@@ -94,18 +94,6 @@ function WorkflowProgress({ workflow }: { workflow: Workflow }) {
     );
 }
 
-async function downloadDocument(workflow: Workflow) {
-    const { data, error } = await api.GET("/documents/{document}/download-link", {
-        params: { path: { document: workflow.document.id } },
-    });
-
-    if (error || !data) {
-        throw new Error("The download link could not be generated.");
-    }
-
-    window.open(data.url, "_blank", "noopener,noreferrer");
-}
-
 const workflowActions: ActionSection<Workflow>[] = [
     {
         label: "Draft",
@@ -148,7 +136,7 @@ const workflowActions: ActionSection<Workflow>[] = [
                 key: "download",
                 label: "Download document",
                 icon: <IconDownload size={16} />,
-                run: downloadDocument,
+                run: (workflow) => openDocument(workflow.document.id),
             },
         ],
     },
@@ -292,7 +280,7 @@ export default function WorkflowsIndex(props: PageProps) {
         <Stack gap="lg">
             <PageHeader
                 title={props.title}
-                description="Track every approval and signature workflow in your organization."
+                description="Workflows you started, and those you sign or approve in."
             />
 
             <Group justify="space-between" gap="sm">

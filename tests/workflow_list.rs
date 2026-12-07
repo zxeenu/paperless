@@ -18,6 +18,7 @@ async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
 
 async fn workflow_named(
     tenant: &Tenant,
+    creator: &User,
     name: &'static str,
     filename: &'static str,
 ) -> laravel::Result<DocumentWorkflow> {
@@ -29,6 +30,7 @@ async fn workflow_named(
 
     DocumentWorkflow::factory()
         .for_(DocumentWorkflow::original_document, &document)
+        .for_(DocumentWorkflow::created_by_user, creator)
         .state(move |workflow, _| workflow.name(name))
         .create()
         .await
@@ -44,6 +46,7 @@ async fn the_list_shows_the_organizations_workflows_with_their_progress(app: App
             DocumentWorkflow::original_document,
             &Document::factory().for_tenant(tenant.id).create().await?,
         )
+        .for_(DocumentWorkflow::created_by_user, &user)
         .state(|workflow, _| workflow.name("Lease approval").max_level(2i16))
         .create()
         .await?;
@@ -97,14 +100,15 @@ async fn the_list_shows_the_organizations_workflows_with_their_progress(app: App
 async fn the_list_can_be_filtered_by_status_and_searched(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
-    workflow_named(&tenant, "Purchase approval", "purchase.pdf").await?;
-    workflow_named(&tenant, "Onboarding", "lease-renewal.pdf").await?;
+    workflow_named(&tenant, &user, "Purchase approval", "purchase.pdf").await?;
+    workflow_named(&tenant, &user, "Onboarding", "lease-renewal.pdf").await?;
     let started = DocumentWorkflow::factory()
         .started()
         .for_(
             DocumentWorkflow::original_document,
             &Document::factory().for_tenant(tenant.id).create().await?,
         )
+        .for_(DocumentWorkflow::created_by_user, &user)
         .create()
         .await?;
 
@@ -137,6 +141,52 @@ async fn the_list_can_be_filtered_by_status_and_searched(app: Application) -> la
 
     // An unknown status is ignored rather than rejected.
     list("?status=bogus").await.assert_inertia().has_count("workflows", 3);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_list_shows_only_workflows_the_user_started_or_takes_part_in(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let colleague = member_of(&tenant).await?;
+
+    workflow_named(&tenant, &user, "Mine", "mine.pdf").await?;
+    workflow_named(&tenant, &colleague, "Not mine", "theirs.pdf").await?;
+
+    // The user signs in a later level of a colleague's workflow.
+    let signing = workflow_named(&tenant, &colleague, "Signing", "signing.pdf").await?;
+    DocumentWorkflowLevel::factory()
+        .for_(DocumentWorkflowLevel::document_workflow, &signing)
+        .create()
+        .await?;
+    let later = DocumentWorkflowLevel::factory()
+        .for_(DocumentWorkflowLevel::document_workflow, &signing)
+        .level(2)
+        .create()
+        .await?;
+    DocumentWorkflowParticipant::factory()
+        .for_(DocumentWorkflowParticipant::document_workflow_level, &later)
+        .for_(DocumentWorkflowParticipant::user, &user)
+        .create()
+        .await?;
+
+    app.get("/workflows")
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("workflows", 2)
+        .equals("total", 2_u64)
+        .equals("status_counts.draft", 2_u64);
+
+    app.get("/workflows?search=theirs")
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .has_count("workflows", 0);
 
     Ok(())
 }

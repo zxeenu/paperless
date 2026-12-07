@@ -38,6 +38,10 @@ pub async fn handler(
     };
 
     document.ensure_is_document()?;
+
+    if !document.is_uploaded_by(user.id) {
+        laravel::abort!(403, "Only the document's uploader can start a workflow on it.");
+    }
     laravel::abort_if(document.upload_ended.is_none(), 409)?;
     laravel::abort_if(has_blocking_workflow(&document).await?, 409)?;
 

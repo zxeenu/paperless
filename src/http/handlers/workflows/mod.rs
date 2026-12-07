@@ -1,8 +1,11 @@
+pub mod approval;
 pub mod approvals_page;
 pub mod create_action;
+pub mod decision_action;
 mod draft;
 pub mod fields_update_action;
 pub(crate) mod readiness;
+pub mod review_page;
 pub mod show_query;
 pub mod signature_placement_page;
 pub mod start_action;

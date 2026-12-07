@@ -1,3 +1,4 @@
+use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
 use laravel::http::Json;
 use laravel::routing::Bound;
@@ -7,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::http::middleware::{EnsureTenantOwnership, EnsureVersion, LockModel};
 use crate::models::Document;
+use crate::models::User;
 
 #[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
 #[validate(authenticated)]
@@ -34,10 +36,15 @@ pub struct RenameDocumentResponse {
     middleware(EnsureVersion::<Document>::new())
 )]
 pub async fn handler(
+    user: Authenticated<User>,
     Bound(document): Bound<Document>,
     request: ValidRequest<RenameDocumentRequest>,
 ) -> laravel::Result<Json<RenameDocumentResponse>> {
     document.ensure_is_document()?;
+
+    if !document.is_uploaded_by(user.id) {
+        laravel::abort!(403, "Only the document's uploader can rename it.");
+    }
 
     let original_filename = request.original_filename.clone();
 

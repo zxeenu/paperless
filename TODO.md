@@ -20,7 +20,11 @@
 - [x] Apply `#[tenant_owned]` to `DocumentWorkflow` and its child models.
 - [ ] Apply `#[versioned]` to `DocumentWorkflow` (needs a `version` column).
 - [ ] Route-level tenant scoping for workflow children through their parent workflow.
-- [x] Workflows list (`/workflows`): status tabs with counts, search by workflow or document, type, progress, and draft actions.
+- [x] Workflows list (`/workflows`): status tabs with counts, search by workflow or document, type, progress, and draft actions. Shows only workflows the user started or is a signatory in; the documents list shows only the user's own uploads.
+    - [x] Direct routes follow the same rules: approvals page for the workflow's creator and signatories; document download for its uploader and its workflows' creators and signatories; renaming and creating a workflow for the uploader; loading, editing, placing and starting a draft for its creator. The checks are `Document::is_uploaded_by` / `involves` and `DocumentWorkflow::is_started_by` / `involves`.
+    - [ ] Replace those checks with `#[policy]` structs, adding department-head and permission-based access.
+    - [ ] Send `can` flags with list items, computed from the same policies (e.g. `update` on a workflow: its creator, or anyone with the right permission), so the UI only shows actions the server will allow and never decides on its own.
+- [x] Log out (`POST /logout`) from the user menu in the header.
 - [x] Workflow approvals page (`/workflows/{document_workflow}/approvals`): each level as a timeline with its approvers' decisions, dates and rejection reasons, an overall progress summary, and the audit-log history. Linked from the workflows list.
 - [x] Signatures page (`/signatures`): waiting, upcoming, and completed requests for the signed-in user, with their boxes and levels.
     - [x] Upload a PNG signature: `POST /signatures/upload/start` hands out a presigned PUT, the RustFS webhook dispatches `SignatureUploaded`, and a queued listener checks it's a PNG of 1 MB or less before linking it in `user_signature_documents` (replacing soft-deletes the previous link). A bad file is deleted and the uploader gets an error notification; `SignatureProcessed` tells the page either way.
@@ -31,7 +35,7 @@
     - [ ] Authorize impersonation: currently any member can impersonate any other member of the same organization.
     - [x] Record every request made while impersonating in `impersonation_logs` (`log_impersonation` middleware on the Web and Platform groups).
     - [x] `document_workflow_audit_logs.impersonator_id`, filled from the request context by the model's `creating` hook; shown in the approvals history.
-    - [x] `forbid_impersonation` route middleware: currently on signature upload. Add it to approve, reject and sign routes when they're built.
+    - [x] `forbid_impersonation` route middleware is the only place impersonation rules are enforced (no client checks): on starting an impersonation, signature upload, and workflow decisions. It allows them when `APP_ENV=local`, so they can be tested by impersonating.
     - [ ] A page to review impersonation logs.
 
 ### Workflow schema and models
@@ -85,7 +89,9 @@
 - [ ] Audit entries for every workflow action.
 - [ ] Email and in-app notifications (section 12).
 - [ ] Workflow eligibility rules, including no new workflow after `approved` (section 10).
-- [ ] Signing: completed field values, signature artifacts, signed output with SHA-256 (sections 6, 13).
+- [x] Review and sign: `GET /workflows/{document_workflow}/review` (the PDF with the signatory's boxes and their saved signature) and `POST /workflows/{document_workflow}/decision` (approve or reject with a reason). The generic flow in `workflows/approval/` records the decision, completes the level once everyone in it approved, activates the next level or approves the workflow, and notifies; each workflow type supplies its own review data and approval step (`approval/electronic_signature.rs` records the saved signature and its hash on the participant).
+- [x] Dashboard (`/`): counts for waiting signatures, the user's workflows in progress, drafts and approvals this month; the oldest waiting requests, the user's running workflows with their progress, recent activity on workflows they started or sign in (with impersonators shown), their recent uploads, and a prompt to save a signature.
+- [ ] Signing output: stamp the signatures into a signed PDF with SHA-256 when the workflow is approved (sections 6, 13).
 - [ ] Document deactivation (tenant) and deletion (platform), including ongoing workflow handling (section 2).
 
 ## 1. Overview

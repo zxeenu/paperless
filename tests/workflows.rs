@@ -18,9 +18,15 @@ async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
     Ok(user)
 }
 
+/// A draft on the document, started by whoever uploaded it.
 async fn draft_workflow(document: &Document, signatories: &[&User]) -> laravel::Result<DocumentWorkflow> {
+    let creator = document.created_by_user_id;
     let workflow = DocumentWorkflow::factory()
         .for_(DocumentWorkflow::original_document, document)
+        .state(move |workflow, _| match creator {
+            Some(creator) => workflow.created_by_user_id(creator),
+            None => workflow,
+        })
         .create()
         .await?;
 
@@ -78,7 +84,11 @@ async fn members_can_create_a_draft_workflow(app: Application) -> laravel::Resul
     let owner = member_of(&tenant).await?;
     let reviewer = member_of(&tenant).await?;
     let approver = member_of(&tenant).await?;
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(owner.id)
+        .create()
+        .await?;
 
     app.post(format!("/documents/{}/workflows", document.id))
         .header("Host", &tenant.domain)
@@ -139,7 +149,12 @@ async fn workflows_cannot_be_created_for_another_tenants_document(app: Applicati
 async fn workflows_cannot_be_created_while_the_document_is_uploading(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
-    let document = Document::factory().for_tenant(tenant.id).incomplete().create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .incomplete()
+        .create()
+        .await?;
 
     app.post(format!("/documents/{}/workflows", document.id))
         .header("Host", &tenant.domain)
@@ -155,7 +170,11 @@ async fn workflows_cannot_be_created_while_the_document_is_uploading(app: Applic
 async fn a_document_can_only_have_one_ongoing_workflow(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
     draft_workflow(&document, &[&user]).await?;
 
     app.post(format!("/documents/{}/workflows", document.id))
@@ -175,7 +194,11 @@ async fn signatories_must_be_members_and_appear_once(app: Application) -> larave
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
     let outsider = User::factory().create().await?;
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
 
     app.post(format!("/documents/{}/workflows", document.id))
         .header("Host", &tenant.domain)
@@ -210,7 +233,11 @@ async fn signatories_must_be_members_and_appear_once(app: Application) -> larave
 async fn the_placement_page_shows_the_saved_draft(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
     let workflow = draft_workflow(&document, &[&user]).await?;
     let participant = participant_of(&user).await?;
 
@@ -254,10 +281,15 @@ async fn the_placement_page_is_scoped_to_the_tenant(app: Application) -> laravel
 async fn only_drafts_can_be_placed(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
     let workflow = DocumentWorkflow::factory()
         .started()
         .for_(DocumentWorkflow::original_document, &document)
+        .for_(DocumentWorkflow::created_by_user, &user)
         .create()
         .await?;
 
@@ -281,7 +313,11 @@ async fn only_drafts_can_be_placed(app: Application) -> laravel::Result<()> {
 async fn saving_placement_replaces_the_boxes(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
     let workflow = draft_workflow(&document, &[&user]).await?;
     let participant = participant_of(&user).await?;
 
@@ -318,11 +354,19 @@ async fn boxes_must_belong_to_the_workflow_and_fit_on_the_page(app: Application)
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
     let other = member_of(&tenant).await?;
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
     let workflow = draft_workflow(&document, &[&user]).await?;
     let participant = participant_of(&user).await?;
 
-    let other_document = Document::factory().for_tenant(tenant.id).create().await?;
+    let other_document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
     draft_workflow(&other_document, &[&other]).await?;
     let other_participant = participant_of(&other).await?;
 
@@ -345,7 +389,11 @@ async fn boxes_must_belong_to_the_workflow_and_fit_on_the_page(app: Application)
 async fn a_draft_can_be_loaded_for_editing(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
     let workflow = draft_workflow(&document, &[&user]).await?;
 
     app.get(format!("/workflows/{}", workflow.id))
@@ -369,7 +417,11 @@ async fn editing_a_draft_keeps_the_boxes_of_signatories_who_stay(app: Applicatio
     let kept = member_of(&tenant).await?;
     let removed = member_of(&tenant).await?;
     let added = member_of(&tenant).await?;
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(kept.id)
+        .create()
+        .await?;
     let workflow = draft_workflow(&document, &[&kept, &removed]).await?;
 
     for user in [&kept, &removed] {
@@ -433,7 +485,11 @@ async fn editing_a_draft_keeps_the_boxes_of_signatories_who_stay(app: Applicatio
 async fn removing_levels_from_a_draft_deletes_them(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
 
     let other = member_of(&tenant).await?;
     let workflow = draft_workflow(&document, &[&user]).await?;
@@ -471,10 +527,15 @@ async fn removing_levels_from_a_draft_deletes_them(app: Application) -> laravel:
 async fn only_drafts_of_the_current_tenant_can_be_edited(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
     let started = DocumentWorkflow::factory()
         .started()
         .for_(DocumentWorkflow::original_document, &document)
+        .for_(DocumentWorkflow::created_by_user, &user)
         .create()
         .await?;
     let foreign = DocumentWorkflow::factory().create().await?;
@@ -509,7 +570,11 @@ async fn a_draft_cannot_start_until_everyone_has_a_box(app: Application) -> lara
     let tenant = Tenant::factory().create().await?;
     let placed = member_of(&tenant).await?;
     let waiting = member_of(&tenant).await?;
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(placed.id)
+        .create()
+        .await?;
     let workflow = draft_workflow(&document, &[&placed, &waiting]).await?;
 
     DocumentWorkflowField::factory()
@@ -546,7 +611,11 @@ async fn starting_a_draft_activates_its_first_level(app: Application) -> laravel
     let owner = member_of(&tenant).await?;
     let first_signer = member_of(&tenant).await?;
     let later_signer = member_of(&tenant).await?;
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(owner.id)
+        .create()
+        .await?;
     let workflow = draft_workflow(&document, &[&first_signer]).await?;
 
     let second_level = DocumentWorkflowLevel::factory()
@@ -618,7 +687,11 @@ async fn starting_a_draft_activates_its_first_level(app: Application) -> laravel
 async fn a_workflow_can_only_start_once(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
     let workflow = draft_workflow(&document, &[&user]).await?;
 
     DocumentWorkflowField::factory()
@@ -653,10 +726,15 @@ async fn a_workflow_can_only_start_once(app: Application) -> laravel::Result<()>
 async fn only_drafts_of_the_current_tenant_can_start(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
     let started = DocumentWorkflow::factory()
         .started()
         .for_(DocumentWorkflow::original_document, &document)
+        .for_(DocumentWorkflow::created_by_user, &user)
         .create()
         .await?;
 
@@ -684,7 +762,11 @@ async fn starting_while_impersonating_records_the_real_user(app: Application) ->
     let tenant = Tenant::factory().create().await?;
     let impersonator = member_of(&tenant).await?;
     let user = member_of(&tenant).await?;
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
     let workflow = draft_workflow(&document, &[&user]).await?;
 
     DocumentWorkflowField::factory()
@@ -718,7 +800,11 @@ async fn starting_while_impersonating_records_the_real_user(app: Application) ->
 async fn ordinary_audit_entries_have_no_impersonator(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
     let workflow = draft_workflow(&document, &[&user]).await?;
 
     DocumentWorkflowField::factory()

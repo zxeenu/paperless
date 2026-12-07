@@ -24,7 +24,11 @@ async fn reload(document: &Document) -> laravel::Result<Document> {
 async fn documents_can_be_renamed_at_their_current_version(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
 
     app.patch(format!("/documents/{}", document.id))
         .header("Host", &tenant.domain)
@@ -46,7 +50,11 @@ async fn documents_can_be_renamed_at_their_current_version(app: Application) -> 
 async fn stale_versions_are_rejected(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
 
     document.rename("someone-else.pdf".to_string()).await?;
 
@@ -71,7 +79,11 @@ async fn stale_versions_are_rejected(app: Application) -> laravel::Result<()> {
 async fn a_version_is_required(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
 
     app.patch(format!("/documents/{}", document.id))
         .header("Host", &tenant.domain)
@@ -116,7 +128,11 @@ async fn documents_of_another_tenant_cannot_be_renamed(app: Application) -> lara
 async fn locked_documents_cannot_be_renamed(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
 
     let lock = document.lock(Duration::from_secs(60))?;
     assert!(lock.acquire().await?);

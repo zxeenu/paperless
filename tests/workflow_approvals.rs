@@ -33,6 +33,7 @@ async fn approvals_show_each_level_and_what_its_approvers_decided(app: Applicati
     let workflow = DocumentWorkflow::factory()
         .started()
         .for_(DocumentWorkflow::original_document, &document)
+        .for_(DocumentWorkflow::created_by_user, &viewer)
         .state(|workflow, _| workflow.name("Q3 contract").max_level(2i16))
         .create()
         .await?;

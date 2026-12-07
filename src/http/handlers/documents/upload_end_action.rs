@@ -1,7 +1,10 @@
 use crate::{
     config::rustfs::RustFs,
     events::{document_uploaded::DocumentUploaded, signatures::SignatureUploaded},
-    http::middleware::ensure_either_trusted_external_domain_or_platform_domain::ensure_either_trusted_external_domain_or_platform_domain,
+    http::middleware::{
+        ensure_either_trusted_external_domain_or_platform_domain::ensure_either_trusted_external_domain_or_platform_domain,
+        ensure_rs_webhook_api_key::ensure_rs_webhook_api_key,
+    },
     models::{Document, DocumentKind},
 };
 use laravel::{
@@ -55,18 +58,13 @@ pub struct RustFsWebhookResponse {
     path = "/webhooks/rustfs",
     group = Api,
     body = UploadEndRequest,
-    middleware(ensure_either_trusted_external_domain_or_platform_domain)
+    middleware(ensure_either_trusted_external_domain_or_platform_domain),
+    middleware(ensure_rs_webhook_api_key)
 )]
 pub async fn handler(
     config: Section<RustFs>,
     request: ValidRequest<UploadEndRequest>,
 ) -> laravel::Result<Json<RustFsWebhookResponse>> {
-    let authorization = request.request().header("authorization").unwrap_or_default();
-
-    if authorization != format!("Bearer {}", config.webhook_token) {
-        laravel::abort!(401);
-    }
-
     for record in &request.records {
         if !record.event_name.starts_with("s3:ObjectCreated:") {
             continue;

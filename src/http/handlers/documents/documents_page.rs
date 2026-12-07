@@ -1,7 +1,8 @@
 use crate::http::handlers::workflows::readiness::signatories_without_boxes;
-use crate::models::{Document, DocumentKind, DocumentWorkflow, WorkflowStatus};
+use crate::models::{Document, DocumentKind, DocumentWorkflow, User, WorkflowStatus};
 use crate::tenancy::current_tenant_id;
 
+use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
 use laravel::db::{self, col};
 use laravel::http::Query;
@@ -76,12 +77,14 @@ pub struct DocumentsPageProps {
     props = DocumentsPageProps,
     query = DocumentsQuery
 )]
-pub async fn handler(Query(params): Query<DocumentsQuery>) -> laravel::Result<Page> {
+pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQuery>) -> laravel::Result<Page> {
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
 
+    // Each member sees only what they uploaded; documents reach others through workflows.
     let paginator = Document::query()
         .filter(
             Document::tenant_id.eq(tenant_id)
+                & Document::created_by_user_id.eq(Some(user.id))
                 & Document::kind.eq(DocumentKind::Document)
                 & Document::deactivated_at.is_null()
                 & Document::deleted_at.is_null(),

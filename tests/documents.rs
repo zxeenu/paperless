@@ -120,7 +120,12 @@ async fn incomplete_documents_cannot_be_downloaded(app: Application) -> laravel:
         .create()
         .await?;
 
-    let document = Document::factory().for_tenant(tenant.id).incomplete().create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .incomplete()
+        .create()
+        .await?;
 
     app.get(format!("/documents/{}/download-link", document.id))
         .header("Host", &tenant.domain)
@@ -152,7 +157,11 @@ async fn documents_page_only_displays_documents_owned_by_current_tenant(app: App
 
     let document_a = Document::factory().for_tenant(tenant_a.id).create().await?;
 
-    let document_b = Document::factory().for_tenant(tenant_b.id).create().await?;
+    let document_b = Document::factory()
+        .for_tenant(tenant_b.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
 
     assert_ne!(document_a.id, document_b.id);
 
@@ -180,7 +189,11 @@ async fn documents_page_exposes_each_documents_current_version(app: Application)
         .create()
         .await?;
 
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
     document.rename("renamed.pdf".to_string()).await?;
 
     app.get("/documents")
@@ -207,7 +220,11 @@ async fn documents_page_counts_workflows_by_status(app: Application) -> laravel:
         .create()
         .await?;
 
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
 
     for status in [
         WorkflowStatus::Rejected,
@@ -245,7 +262,11 @@ async fn documents_page_links_to_the_workflow_draft(app: Application) -> laravel
         .create()
         .await?;
 
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
     let draft = DocumentWorkflow::factory()
         .for_(DocumentWorkflow::original_document, &document)
         .create()
@@ -297,7 +318,11 @@ async fn tenant_members_can_download_completed_documents(app: Application) -> la
         .create()
         .await?;
 
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
 
     let expected_url = storage::temporary_url(&document.storage_key, 5.minutes()).await?;
 
@@ -337,7 +362,11 @@ async fn documents_cannot_be_downloaded_while_locked(app: Application) -> larave
         .create()
         .await?;
 
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
 
     // Simulate another request holding the document lock.
     let lock = document.lock(Duration::from_secs(600))?;
@@ -439,6 +468,43 @@ async fn ownership_is_checked_before_document_completion(app: Application) -> la
         .acting_as(&user)
         .await
         .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn documents_page_only_lists_the_users_own_uploads(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = User::factory().create().await?;
+    let colleague = User::factory().create().await?;
+
+    for member in [&user, &colleague] {
+        TenantUser::factory()
+            .for_tenant(tenant.id)
+            .for_user(member.id)
+            .create()
+            .await?;
+    }
+
+    let mine = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
+    Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(colleague.id)
+        .create()
+        .await?;
+
+    app.get("/documents")
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("total", 1_u64)
+        .equals("documents.0.id", mine.id.to_string());
 
     Ok(())
 }

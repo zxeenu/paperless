@@ -40,6 +40,10 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+# Unoptimized async code in dependencies (sqlx, the framework) uses so much stack per frame that
+# deep requests overflow a 2 MiB thread stack; light optimization shrinks it without slowing
+# rebuilds of the app itself.
+opt-level = 1
 
 [workspace]
 members = ["crates/route-macros", "crates/model-macros"]

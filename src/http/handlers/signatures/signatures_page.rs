@@ -104,16 +104,7 @@ pub struct SignatureRequestUser {
 pub async fn handler(user: Authenticated<User>, Query(query): Query<SignaturesQuery>) -> laravel::Result<Page> {
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
 
-    let paginator = participations(query.tab, tenant_id, user.id)
-        .await?
-        .with((
-            DocumentWorkflowParticipant::document_workflow_level.with(
-                DocumentWorkflowLevel::document_workflow
-                    .with((DocumentWorkflow::original_document, DocumentWorkflow::created_by_user)),
-            ),
-            DocumentWorkflowParticipant::fields
-                .query(|fields| fields.filter(DocumentWorkflowField::deleted_at.is_null())),
-        ))
+    let paginator = with_request_details(participations(query.tab, tenant_id, user.id).await?)
         .order_by(DocumentWorkflowParticipant::updated_at.desc())
         .order_by(DocumentWorkflowParticipant::id.desc())
         .paginate(25)
@@ -159,8 +150,21 @@ pub async fn handler(user: Authenticated<User>, Query(query): Query<SignaturesQu
     ))
 }
 
+/// Loads what [`signature_request`] reads.
+pub(crate) fn with_request_details(
+    participations: db::Builder<DocumentWorkflowParticipant>,
+) -> db::Builder<DocumentWorkflowParticipant> {
+    participations.with((
+        DocumentWorkflowParticipant::document_workflow_level.with(
+            DocumentWorkflowLevel::document_workflow
+                .with((DocumentWorkflow::original_document, DocumentWorkflow::created_by_user)),
+        ),
+        DocumentWorkflowParticipant::fields.query(|fields| fields.filter(DocumentWorkflowField::deleted_at.is_null())),
+    ))
+}
+
 /// The user's participations that belong in the tab.
-async fn participations(
+pub(crate) async fn participations(
     tab: SignatureTab,
     tenant_id: uuid::Uuid,
     user_id: uuid::Uuid,
@@ -209,7 +213,7 @@ async fn participations(
     ))
 }
 
-fn signature_request(participant: &DocumentWorkflowParticipant) -> SignatureRequest {
+pub(crate) fn signature_request(participant: &DocumentWorkflowParticipant) -> SignatureRequest {
     let level = &participant.document_workflow_level;
     let workflow = &level.document_workflow;
 

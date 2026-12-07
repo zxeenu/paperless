@@ -1,3 +1,4 @@
+use laravel::auth::Authenticated;
 use std::collections::{HashMap, HashSet};
 
 use laravel::db::{self, sqlx::types::uuid};
@@ -10,6 +11,7 @@ use serde::Serialize;
 
 use super::draft::{SaveWorkflowRequest, ensure_signatories_are_members};
 use crate::http::middleware::{EnsureTenantOwnership, LockModel};
+use crate::models::User;
 use crate::models::{
     DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant, WorkflowStatus,
 };
@@ -32,9 +34,14 @@ pub struct UpdateWorkflowResponse {
     middleware(LockModel::<DocumentWorkflow>::new())
 )]
 pub async fn handler(
+    user: Authenticated<User>,
     Bound(workflow): Bound<DocumentWorkflow>,
     request: ValidRequest<SaveWorkflowRequest>,
 ) -> laravel::Result<Json<UpdateWorkflowResponse>> {
+    if !workflow.is_started_by(user.id) {
+        laravel::abort!(403, "Only the workflow's creator can change or start it.");
+    }
+
     laravel::abort_if(workflow.status != WorkflowStatus::Draft, 409)?;
 
     ensure_signatories_are_members(workflow.tenant_id, &request.levels).await?;

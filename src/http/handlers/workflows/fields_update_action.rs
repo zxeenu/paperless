@@ -1,3 +1,4 @@
+use laravel::auth::Authenticated;
 use std::collections::HashSet;
 
 use laravel::db::{self, sqlx::types::uuid};
@@ -12,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use super::signature_placement_page::PlacementField;
 use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::messages::Message;
+use crate::models::User;
 use crate::models::{
     DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant, WorkflowFieldType,
     WorkflowStatus,
@@ -62,9 +64,14 @@ pub struct UpdateFieldsResponse {
     middleware(LockModel::<DocumentWorkflow>::new())
 )]
 pub async fn handler(
+    user: Authenticated<User>,
     Bound(workflow): Bound<DocumentWorkflow>,
     request: ValidRequest<UpdateFieldsRequest>,
 ) -> laravel::Result<Json<UpdateFieldsResponse>> {
+    if !workflow.is_started_by(user.id) {
+        laravel::abort!(403, "Only the workflow's creator can change or start it.");
+    }
+
     laravel::abort_if(workflow.status != WorkflowStatus::Draft, 409)?;
 
     let participant_ids = participant_ids(&workflow).await?;

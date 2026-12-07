@@ -63,3 +63,17 @@ export async function startWorkflow(workflow: { id: string; subject: string }): 
     // The server tells the user and the first signatories over Reverb.
     return data.status !== "draft";
 }
+
+const ACTIVITY_LABELS: Record<string, string> = {
+    "workflow.created": "created the workflow",
+    "workflow.started": "started the workflow",
+    "participant.approved": "approved and signed",
+    "participant.rejected": "rejected the document",
+    "level.activated": "completed a level, and the next one started",
+    "workflow.approved": "gave the final approval",
+};
+
+/** What an audit-log action says happened, to follow the actor's name: "Ada started the workflow". */
+export function describeActivity(action: string): string {
+    return ACTIVITY_LABELS[action] ?? action;
+}

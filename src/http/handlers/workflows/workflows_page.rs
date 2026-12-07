@@ -1,3 +1,4 @@
+use laravel::auth::Authenticated;
 use laravel::db::{self, col, sqlx::types::uuid};
 use laravel::http::Query;
 use laravel::inertia::{self, Page};
@@ -7,7 +8,7 @@ use serde::Serialize;
 
 use crate::models::{
     Document, DocumentKind, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, ParticipantStatus,
-    WorkflowStatus, WorkflowType,
+    User, WorkflowStatus, WorkflowType,
 };
 use crate::tenancy::current_tenant_id;
 
@@ -69,7 +70,7 @@ pub struct WorkflowListUser {
     pub name: String,
 }
 
-/// How many of the organization's workflows are in each status, ignoring the other filters.
+/// How many of the user's workflows are in each status, ignoring the other filters.
 #[derive(Serialize, schemars::JsonSchema, Default)]
 pub struct WorkflowStatusCounts {
     pub draft: u64,
@@ -81,10 +82,11 @@ pub struct WorkflowStatusCounts {
     pub cancelled: u64,
 }
 
-/// Every workflow in the organization, newest first.
+/// The workflows the user started or takes part in, newest first.
 #[get(path = "/workflows", group = Web, props = WorkflowsPageProps, query = WorkflowsQuery)]
-pub async fn handler(Query(filters): Query<WorkflowsQuery>) -> laravel::Result<Page> {
+pub async fn handler(user: Authenticated<User>, Query(filters): Query<WorkflowsQuery>) -> laravel::Result<Page> {
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
+    let participating = participating_workflow_ids(tenant_id, user.id).await?;
     let search = filters.search.trim();
 
     let matching_documents: Option<Vec<uuid::Uuid>> = if search.is_empty() {
@@ -102,26 +104,15 @@ pub async fn handler(Query(filters): Query<WorkflowsQuery>) -> laravel::Result<P
         )
     };
 
-    let paginator = DocumentWorkflow::query()
+    let visible = DocumentWorkflow::query()
         .filter(DocumentWorkflow::tenant_id.eq(tenant_id) & DocumentWorkflow::deleted_at.is_null())
+        .filter(DocumentWorkflow::created_by_user_id.eq(user.id) | DocumentWorkflow::id.is_in(&participating))
         .filter(filters.status.map(|status| DocumentWorkflow::status.eq(status)))
         .filter(matching_documents.as_ref().map(|document_ids| {
             DocumentWorkflow::name.contains(search) | DocumentWorkflow::original_document_id.is_in(document_ids)
-        }))
-        .with((
-            DocumentWorkflow::original_document,
-            DocumentWorkflow::created_by_user,
-            DocumentWorkflow::levels
-                .query(|levels| {
-                    levels
-                        .filter(DocumentWorkflowLevel::deleted_at.is_null())
-                        .order_by(DocumentWorkflowLevel::level.asc())
-                })
-                .with(
-                    DocumentWorkflowLevel::participants
-                        .query(|participants| participants.filter(DocumentWorkflowParticipant::deleted_at.is_null())),
-                ),
-        ))
+        }));
+
+    let paginator = with_list_details(visible)
         .order_by(DocumentWorkflow::created_at.desc())
         .order_by(DocumentWorkflow::id.desc())
         .paginate(25)
@@ -139,7 +130,7 @@ pub async fn handler(Query(filters): Query<WorkflowsQuery>) -> laravel::Result<P
         WorkflowsPageProps {
             title: "Workflows".to_string(),
             workflows,
-            status_counts: status_counts(tenant_id).await?,
+            status_counts: status_counts(tenant_id, user.id, &participating).await?,
             filters,
             current_page,
             last_page,
@@ -149,7 +140,25 @@ pub async fn handler(Query(filters): Query<WorkflowsQuery>) -> laravel::Result<P
     ))
 }
 
-fn list_item(workflow: &DocumentWorkflow) -> WorkflowListItem {
+/// Loads what [`list_item`] reads.
+pub(crate) fn with_list_details(workflows: db::Builder<DocumentWorkflow>) -> db::Builder<DocumentWorkflow> {
+    workflows.with((
+        DocumentWorkflow::original_document,
+        DocumentWorkflow::created_by_user,
+        DocumentWorkflow::levels
+            .query(|levels| {
+                levels
+                    .filter(DocumentWorkflowLevel::deleted_at.is_null())
+                    .order_by(DocumentWorkflowLevel::level.asc())
+            })
+            .with(
+                DocumentWorkflowLevel::participants
+                    .query(|participants| participants.filter(DocumentWorkflowParticipant::deleted_at.is_null())),
+            ),
+    ))
+}
+
+pub(crate) fn list_item(workflow: &DocumentWorkflow) -> WorkflowListItem {
     let participants = workflow.levels.iter().flat_map(|level| level.participants.iter());
 
     let current_level_name = workflow.current_level.and_then(|current| {
@@ -186,10 +195,35 @@ fn list_item(workflow: &DocumentWorkflow) -> WorkflowListItem {
     }
 }
 
-async fn status_counts(tenant_id: uuid::Uuid) -> laravel::Result<WorkflowStatusCounts> {
+/// The workflows the user signs or approves in, at any level.
+pub(crate) async fn participating_workflow_ids(
+    tenant_id: uuid::Uuid,
+    user_id: uuid::Uuid,
+) -> laravel::Result<Vec<uuid::Uuid>> {
+    let level_ids = DocumentWorkflowParticipant::query()
+        .filter(
+            DocumentWorkflowParticipant::tenant_id.eq(tenant_id)
+                & DocumentWorkflowParticipant::user_id.eq(user_id)
+                & DocumentWorkflowParticipant::deleted_at.is_null(),
+        )
+        .pluck(DocumentWorkflowParticipant::document_workflow_level_id)
+        .await?;
+
+    DocumentWorkflowLevel::query()
+        .filter(DocumentWorkflowLevel::id.is_in(&level_ids) & DocumentWorkflowLevel::deleted_at.is_null())
+        .pluck(DocumentWorkflowLevel::document_workflow_id)
+        .await
+}
+
+async fn status_counts(
+    tenant_id: uuid::Uuid,
+    user_id: uuid::Uuid,
+    participating: &[uuid::Uuid],
+) -> laravel::Result<WorkflowStatusCounts> {
     let rows: Vec<(WorkflowStatus, u64)> = db::table("document_workflows")
         .select(("status", col("*").count()))
         .filter(col("tenant_id").eq(tenant_id) & col("deleted_at").is_null())
+        .filter(col("created_by_user_id").eq(user_id) | col("id").is_in(participating))
         .group_by(["status"])
         .get()
         .await?;

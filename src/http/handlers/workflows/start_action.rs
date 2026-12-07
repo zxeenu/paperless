@@ -34,6 +34,10 @@ pub async fn handler(
     user: Authenticated<User>,
     Bound(workflow): Bound<DocumentWorkflow>,
 ) -> laravel::Result<Json<StartWorkflowResponse>> {
+    if !workflow.is_started_by(user.id) {
+        laravel::abort!(403, "Only the workflow's creator can change or start it.");
+    }
+
     let workflow = start(workflow.id, &user).await?;
 
     Ok(Json(StartWorkflowResponse {

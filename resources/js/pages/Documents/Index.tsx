@@ -47,7 +47,7 @@ const jsonHeaders = {
     "X-Requested-With": "XMLHttpRequest",
 };
 
-/** Refreshes the list when anyone in the organization finishes an upload. */
+/** Refreshes the list when an upload in the organization finishes, which may be one of the user's own. */
 function DocumentUploadListener({ tenantId }: { tenantId: string }) {
     useEcho<{ document_id: string }>(`tenants.${tenantId}.documents`, ".DocumentUploaded", () => {
         router.reload();

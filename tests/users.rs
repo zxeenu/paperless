@@ -125,7 +125,7 @@ async fn impersonation_does_not_nest(app: Application) -> laravel::Result<()> {
         .acting_as(&target)
         .with_session(json!({ "impersonator_id": actor.id }))
         .await
-        .assert_status(409);
+        .assert_forbidden();
 
     Ok(())
 }
@@ -184,7 +184,7 @@ async fn every_request_made_while_impersonating_is_recorded(app: Application) ->
         .header("Host", &tenant.domain)
         .with_cookies_from(&browsed)
         .await;
-    refused.assert_status(409);
+    refused.assert_forbidden();
 
     app.delete("/impersonation")
         .header("Host", &tenant.domain)
@@ -202,7 +202,7 @@ async fn every_request_made_while_impersonating_is_recorded(app: Application) ->
         requests,
         [
             ("GET", "/users", 200),
-            ("POST", format!("/users/{}/impersonation", actor.id).as_str(), 409),
+            ("POST", format!("/users/{}/impersonation", actor.id).as_str(), 403),
             ("DELETE", "/impersonation", 302),
         ]
     );

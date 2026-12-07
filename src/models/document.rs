@@ -3,6 +3,7 @@ use laravel::db::sqlx::types::uuid;
 use laravel::model::{BelongsTo, Draft, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
+use crate::models::document_workflow::signs_in_any;
 use crate::models::{DocumentWorkflow, Tenant, User};
 use crate::tenancy::current_tenant_id;
 use model_macros::{tenant_owned, versioned};
@@ -80,6 +81,31 @@ impl Document {
         laravel::abort_if(self.kind != DocumentKind::Document, 404)
     }
 
+    pub fn is_uploaded_by(&self, user_id: uuid::Uuid) -> bool {
+        self.created_by_user_id == Some(user_id)
+    }
+
+    /// Whether the user uploaded the document, or started or signs in a workflow on it.
+    /// Policies will widen this, such as for department heads.
+    pub async fn involves(&self, user_id: uuid::Uuid) -> laravel::Result<bool> {
+        if self.is_uploaded_by(user_id) {
+            return Ok(true);
+        }
+
+        let workflows = DocumentWorkflow::query()
+            .filter(DocumentWorkflow::original_document_id.eq(self.id) & DocumentWorkflow::deleted_at.is_null())
+            .get()
+            .await?;
+
+        if workflows.iter().any(|workflow| workflow.is_started_by(user_id)) {
+            return Ok(true);
+        }
+
+        let workflow_ids: Vec<uuid::Uuid> = workflows.iter().map(|workflow| workflow.id).collect();
+
+        signs_in_any(&workflow_ids, user_id).await
+    }
+
     pub async fn rename(&self, original_filename: String) -> laravel::Result<bool> {
         Ok(self.versioned_update().original_filename(original_filename).await? > 0)
     }
@@ -104,6 +130,10 @@ impl DocumentFactory {
 
     pub fn for_tenant(self, tenant_id: uuid::Uuid) -> Self {
         self.state(move |document, _| document.tenant_id(tenant_id))
+    }
+
+    pub fn uploaded_by(self, user_id: uuid::Uuid) -> Self {
+        self.state(move |document, _| document.created_by_user_id(Some(user_id)))
     }
 
     pub fn incomplete(self) -> Self {
