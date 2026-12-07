@@ -13,8 +13,17 @@ import {
     ThemeIcon,
     Title,
 } from "@mantine/core";
+import { useLocalStorage, useMediaQuery } from "@mantine/hooks";
 import { IconArrowLeft, IconCheck, IconFileText, IconUsers } from "@tabler/icons-react";
-import { lazy, Suspense, useMemo, useState } from "react";
+import {
+    type KeyboardEvent,
+    lazy,
+    type PointerEvent,
+    Suspense,
+    useMemo,
+    useRef,
+    useState,
+} from "react";
 import type {
     WorkflowLevel,
     WorkflowSignatory,
@@ -23,6 +32,11 @@ import type { SignatureField } from "@/components/PdfSignaturePlacement";
 import SignatureWorkflowSidebar from "@/components/SignatureWorkflowSidebar";
 import { api } from "@/lib/api";
 import type { components } from "@/types/api";
+
+const SIDEBAR_WIDTH = { min: 260, default: 300, max: 560 };
+
+const clampSidebarWidth = (width: number) =>
+    Math.round(Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.min, width)));
 
 const PdfSignaturePlacement = lazy(() => import("@/components/PdfSignaturePlacement"));
 
@@ -85,6 +99,14 @@ export default function SignaturePlacementPage({
         signatories[0]?.id ?? null,
     );
     const [dirty, setDirty] = useState(false);
+    // Side by side needs room for the sidebar and a readable page; below that they stack.
+    const sideBySide = useMediaQuery("(min-width: 62em)", true);
+    const touch = useMediaQuery("(pointer: coarse)", false);
+    const [sidebarWidth, setSidebarWidth] = useLocalStorage({
+        key: "signature-placement.sidebar-width",
+        defaultValue: SIDEBAR_WIDTH.default,
+        getInitialValueInEffect: false,
+    });
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -171,39 +193,39 @@ export default function SignaturePlacementPage({
 
     return (
         <Stack gap="md">
-            <Group justify="space-between" align="flex-start">
-                <Group gap="sm" align="flex-start" wrap="nowrap">
-                    <ThemeIcon variant="light" size="xl" radius="md">
+            <Group justify="space-between" align="flex-start" wrap="nowrap" gap="sm">
+                <Group gap="sm" align="flex-start" wrap="nowrap" style={{ minWidth: 0 }}>
+                    <ThemeIcon variant="light" size="xl" radius="md" visibleFrom="sm">
                         <IconFileText size={20} />
                     </ThemeIcon>
                     <Box style={{ minWidth: 0 }}>
-                        <Title order={2}>Place signature fields</Title>
+                        <Title order={2} fz={{ base: "h3", sm: "h2" }}>
+                            Place signature fields
+                        </Title>
                         <Text size="sm" c="dimmed" lineClamp={1}>
                             {workflow.name} · {document.original_filename}
                         </Text>
                     </Box>
                 </Group>
-                <Badge color={dirty ? "yellow" : "green"} variant="light">
+                <Badge color={dirty ? "yellow" : "green"} variant="light" style={{ flexShrink: 0 }}>
                     {dirty ? "Unsaved changes" : "Saved"}
                 </Badge>
             </Group>
 
             <Paper withBorder radius="sm" p="sm">
-                <Group justify="space-between" align="center">
-                    <Group gap="xs">
-                        <ThemeIcon variant="light" size="lg">
+                <Group justify="space-between" align="center" gap="xs">
+                    <Group gap="xs" wrap="nowrap" style={{ flex: "1 1 320px", minWidth: 0 }}>
+                        <ThemeIcon variant="light" size="lg" style={{ flexShrink: 0 }}>
                             <IconUsers size={17} />
                         </ThemeIcon>
-                        <Box>
+                        <Box style={{ minWidth: 0 }}>
                             <Text size="sm" fw={600}>
                                 Signature placement
                             </Text>
                             <Text size="xs" c="dimmed">
-                                Choose a signatory in the sidebar, then use Place on page for the
-                                current page or Place on all pages to repeat a box on every page.
-                                Select mode lets you move, resize and delete boxes. Right-click the
-                                document for quick actions, or remove all of a signatory's boxes
-                                from their row in the sidebar.
+                                {touch
+                                    ? "Choose who you're placing for, pick Place on page or Place on all pages, then tap the document. Use Select to move or resize boxes, and long-press for quick actions."
+                                    : "Choose a signatory in the sidebar, then use Place on page for the current page or Place on all pages to repeat a box on every page. Select mode lets you move, resize and delete boxes. Right-click the document for quick actions, or remove all of a signatory's boxes from their row in the sidebar."}
                             </Text>
                         </Box>
                     </Group>
@@ -224,12 +246,14 @@ export default function SignaturePlacementPage({
             <Box
                 style={{
                     display: "flex",
-                    alignItems: "flex-start",
-                    gap: 16,
-                    flexWrap: "wrap",
+                    flexDirection: sideBySide ? "row" : "column",
+                    alignItems: sideBySide ? "flex-start" : "stretch",
+                    gap: sideBySide ? 16 : 12,
                 }}
             >
                 <SignatureWorkflowSidebar
+                    layout={sideBySide ? "side" : "stacked"}
+                    width={sidebarWidth}
                     levels={levels}
                     signatories={signatories}
                     fields={fields}
@@ -253,7 +277,15 @@ export default function SignaturePlacementPage({
                     }}
                 />
 
-                <Box style={{ flex: "1 1 560px", minWidth: 0 }}>
+                {sideBySide && (
+                    <PaneDivider
+                        width={sidebarWidth}
+                        onResize={(width) => setSidebarWidth(clampSidebarWidth(width))}
+                        onReset={() => setSidebarWidth(SIDEBAR_WIDTH.default)}
+                    />
+                )}
+
+                <Box style={{ flex: 1, minWidth: 0 }}>
                     <Suspense
                         fallback={
                             <Center mih={360}>
@@ -286,7 +318,7 @@ export default function SignaturePlacementPage({
                 </Alert>
             )}
 
-            <Group justify="space-between">
+            <Group justify="space-between" gap="sm">
                 <Button
                     variant="default"
                     leftSection={<IconArrowLeft size={16} />}
@@ -307,5 +339,103 @@ export default function SignaturePlacementPage({
                 </Group>
             </Group>
         </Stack>
+    );
+}
+
+/** The draggable line between the sidebar and the document. Double-click restores the default. */
+function PaneDivider({
+    width,
+    onResize,
+    onReset,
+}: {
+    width: number;
+    onResize: (width: number) => void;
+    onReset: () => void;
+}) {
+    const drag = useRef<{ startX: number; startWidth: number } | null>(null);
+    const [active, setActive] = useState(false);
+    const [hovered, setHovered] = useState(false);
+
+    function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
+        if (event.button !== 0) return;
+
+        // Stops the drag from selecting text on the page.
+        event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        drag.current = { startX: event.clientX, startWidth: width };
+        setActive(true);
+    }
+
+    function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
+        if (!drag.current) return;
+
+        onResize(drag.current.startWidth + event.clientX - drag.current.startX);
+    }
+
+    function handlePointerUp(event: PointerEvent<HTMLDivElement>) {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+            event.currentTarget.releasePointerCapture(event.pointerId);
+        }
+        drag.current = null;
+        setActive(false);
+    }
+
+    function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+        const step = event.shiftKey ? 64 : 16;
+
+        if (event.key === "ArrowLeft") onResize(width - step);
+        else if (event.key === "ArrowRight") onResize(width + step);
+        else if (event.key === "Home") onResize(SIDEBAR_WIDTH.min);
+        else if (event.key === "End") onResize(SIDEBAR_WIDTH.max);
+        else return;
+
+        event.preventDefault();
+    }
+
+    const highlighted = active || hovered;
+
+    return (
+        // biome-ignore lint/a11y/useSemanticElements: an <hr> can't take focus or be dragged.
+        <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize sidebar"
+            aria-valuenow={width}
+            aria-valuemin={SIDEBAR_WIDTH.min}
+            aria-valuemax={SIDEBAR_WIDTH.max}
+            tabIndex={0}
+            title="Drag to resize. Double-click to reset."
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            onPointerEnter={() => setHovered(true)}
+            onPointerLeave={() => setHovered(false)}
+            onDoubleClick={onReset}
+            onKeyDown={handleKeyDown}
+            style={{
+                alignSelf: "stretch",
+                flexShrink: 0,
+                width: 12,
+                // Pulls the divider into the gap so it sits midway between the panes.
+                margin: "0 -8px",
+                display: "flex",
+                justifyContent: "center",
+                cursor: "col-resize",
+                touchAction: "none",
+                outlineOffset: -2,
+            }}
+        >
+            <div
+                style={{
+                    width: highlighted ? 3 : 1,
+                    borderRadius: 2,
+                    background: highlighted
+                        ? "var(--mantine-primary-color-filled)"
+                        : "var(--mantine-color-default-border)",
+                    transition: "width 120ms ease, background-color 120ms ease",
+                }}
+            />
+        </div>
     );
 }

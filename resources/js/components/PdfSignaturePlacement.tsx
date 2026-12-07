@@ -12,9 +12,9 @@ import {
     Text,
     Tooltip,
 } from "@mantine/core";
+import { useDebouncedValue, useMediaQuery } from "@mantine/hooks";
 import {
     IconAlertCircle,
-    IconCheck,
     IconChevronLeft,
     IconChevronRight,
     IconFileText,
@@ -112,6 +112,19 @@ type ContextMenuState = {
     fieldId: string | null;
 };
 
+// A touch that travels further than this is a scroll or a drag, not a tap.
+const TAP_SLOP_PX = 10;
+const LONG_PRESS_MS = 500;
+
+type TouchGesture = {
+    clientX: number;
+    clientY: number;
+    position: { x: number; y: number };
+    onEmptyPage: boolean;
+    longPressed: boolean;
+    timer: number;
+};
+
 /** What was right-clicked: a box, or an empty point on the page. */
 type CanvasTarget = {
     x: number;
@@ -142,9 +155,20 @@ export default function PdfSignaturePlacement({
     const newBox = BOX_SIZES[newBoxSize];
     const [pointerPosition, setPointerPosition] = useState<{ x: number; y: number } | null>(null);
     const [containerWidth, setContainerWidth] = useState(640);
+    // While the panes are resized the current bitmap is stretched; the sharp re-render waits
+    // until the width settles.
+    const [renderWidth] = useDebouncedValue(containerWidth, 200);
+    const renderedPage = useRef<{ pdf: PDFDocumentProxy; pageNumber: number } | null>(null);
 
     const containerRef = useRef<HTMLDivElement>(null);
     const transformerRef = useRef<Konva.Transformer>(null);
+    const touchGesture = useRef<TouchGesture | null>(null);
+
+    const touch = useMediaQuery("(pointer: coarse)", false);
+    const narrow = useMediaQuery("(max-width: 48em)", false);
+    // Room left beside the page; wide screens keep space for a scrollbar.
+    const pageGutter = narrow ? 4 : 32;
+    const tapVerb = touch ? "Tap" : "Click";
 
     const downloadLinkQuery = useQuery({
         queryKey: ["document-download-link", documentId],
@@ -273,16 +297,23 @@ export default function PdfSignaturePlacement({
         async function renderPage() {
             if (!pdf) return;
 
-            setRendering(true);
+            // A new page starts from a placeholder; the same page at another size keeps
+            // showing the old image until the new one is ready.
+            const samePage =
+                renderedPage.current?.pdf === pdf && renderedPage.current.pageNumber === pageNumber;
+
+            if (!samePage) {
+                setRendering(true);
+                setPageCanvas(null);
+            }
             setRenderError(null);
-            setPageCanvas(null);
 
             try {
                 const page = await pdf.getPage(pageNumber);
                 if (cancelled) return;
 
                 const baseViewport = page.getViewport({ scale: 1 });
-                const availableWidth = Math.max(260, containerWidth - 32);
+                const availableWidth = Math.max(260, renderWidth - pageGutter);
                 const fitScale = Math.min(availableWidth / baseViewport.width, 1.25);
                 const displayScale = fitScale * zoom;
                 const outputScale = Math.max(1.5, window.devicePixelRatio || 1);
@@ -311,6 +342,7 @@ export default function PdfSignaturePlacement({
                     height: baseViewport.height,
                 });
                 setPageCanvas(canvas);
+                renderedPage.current = { pdf, pageNumber };
             } catch (pageError) {
                 if (
                     !cancelled &&
@@ -336,7 +368,7 @@ export default function PdfSignaturePlacement({
             cancelled = true;
             renderTask?.cancel();
         };
-    }, [pdf, pageNumber, zoom, containerWidth]);
+    }, [pdf, pageNumber, zoom, renderWidth, pageGutter]);
 
     useEffect(() => {
         const transformer = transformerRef.current;
@@ -354,14 +386,14 @@ export default function PdfSignaturePlacement({
         transformer.getLayer()?.batchDraw();
     }, [selectedFieldId]);
 
-    const pageWidth = pageDimensions ? Math.min(containerWidth - 32, 760) * zoom : 0;
+    const pageWidth = pageDimensions ? Math.min(containerWidth - pageGutter, 760) * zoom : 0;
 
     const pageHeight =
         pageDimensions && pageWidth
             ? pageWidth * (pageDimensions.height / pageDimensions.width)
             : 0;
 
-    const skeletonPageWidth = Math.min(containerWidth - 32, 760);
+    const skeletonPageWidth = Math.min(containerWidth - pageGutter, 760);
     const skeletonPageHeight = skeletonPageWidth * Math.SQRT2;
 
     const addFieldAt = useCallback(
@@ -490,18 +522,23 @@ export default function PdfSignaturePlacement({
         });
     }
 
+    // A box's rectangle and label sit inside its group, which carries the field's id.
+    function fieldIdAt(node: Konva.Node) {
+        return (
+            [node.id(), node.getParent()?.id()].find(
+                (id) => id && fields.some((field) => field.id === id),
+            ) ?? null
+        );
+    }
+
     function openContextMenu(event: Konva.KonvaEventObject<PointerEvent>) {
         event.evt.preventDefault();
 
         const position = event.target.getStage()?.getPointerPosition();
-        if (!position) return;
+        if (position) openContextMenuAt(position, fieldIdAt(event.target));
+    }
 
-        // A box's rectangle and label sit inside its group, which carries the field's id.
-        const fieldId =
-            [event.target.id(), event.target.getParent()?.id()].find(
-                (id) => id && fields.some((field) => field.id === id),
-            ) ?? null;
-
+    function openContextMenuAt(position: { x: number; y: number }, fieldId: string | null) {
         if (fieldId) {
             const field = fields.find((item) => item.id === fieldId);
 
@@ -512,6 +549,81 @@ export default function PdfSignaturePlacement({
 
         setContextMenu({ x: position.x, y: position.y, fieldId });
     }
+
+    function cancelTouchGesture() {
+        if (touchGesture.current) window.clearTimeout(touchGesture.current.timer);
+        touchGesture.current = null;
+    }
+
+    // Placing on touchstart would drop a box whenever someone starts scrolling the page, so
+    // a box is placed only once the finger lifts without having moved. Holding still opens
+    // the quick-actions menu, which touch screens can't reach by right-clicking.
+    function handleTouchStart(event: Konva.KonvaEventObject<TouchEvent>) {
+        cancelTouchGesture();
+
+        const stage = event.target.getStage();
+        const position = stage?.getPointerPosition();
+        const finger = event.evt.touches[0];
+
+        if (!stage || !position || !finger || event.evt.touches.length > 1) return;
+
+        const fieldId = fieldIdAt(event.target);
+        const gesture: TouchGesture = {
+            clientX: finger.clientX,
+            clientY: finger.clientY,
+            position,
+            onEmptyPage: event.target === stage,
+            longPressed: false,
+            timer: 0,
+        };
+
+        gesture.timer = window.setTimeout(() => {
+            gesture.longPressed = true;
+            openContextMenuAt(position, fieldId);
+        }, LONG_PRESS_MS);
+
+        touchGesture.current = gesture;
+    }
+
+    function handleTouchMove(event: Konva.KonvaEventObject<TouchEvent>) {
+        const gesture = touchGesture.current;
+        const finger = event.evt.touches[0];
+
+        if (!gesture || !finger) return;
+
+        if (
+            Math.hypot(finger.clientX - gesture.clientX, finger.clientY - gesture.clientY) >
+            TAP_SLOP_PX
+        ) {
+            cancelTouchGesture();
+        }
+    }
+
+    function handleTouchEnd(event: Konva.KonvaEventObject<TouchEvent>) {
+        const gesture = touchGesture.current;
+        cancelTouchGesture();
+
+        if (!gesture) return;
+
+        // Stops the browser's follow-up mouse events, which would place a second box or close
+        // the menu that was just opened.
+        if (event.evt.cancelable) event.evt.preventDefault();
+
+        if (gesture.longPressed || !gesture.onEmptyPage) return;
+
+        if (cursorMode === "select") {
+            setSelectedFieldId(null);
+        } else {
+            addFieldAt(gesture.position, cursorMode === "add-all");
+        }
+    }
+
+    useEffect(
+        () => () => {
+            if (touchGesture.current) window.clearTimeout(touchGesture.current.timer);
+        },
+        [],
+    );
 
     const contextTarget: CanvasTarget | null = contextMenu && {
         x: contextMenu.x,
@@ -564,16 +676,14 @@ export default function PdfSignaturePlacement({
                     key: "add-here",
                     label: "Add box here",
                     icon: <IconSquarePlus size={15} />,
-                    disabled: () =>
-                        !selectedSignatoryDetails && "Choose a signatory in the sidebar first.",
+                    disabled: () => !selectedSignatoryDetails && "Choose a signatory first.",
                     run: (target) => addFieldAt(target, false),
                 },
                 {
                     key: "add-here-every-page",
                     label: "Add box here on every page",
                     icon: <IconLayersOff size={15} />,
-                    disabled: () =>
-                        !selectedSignatoryDetails && "Choose a signatory in the sidebar first.",
+                    disabled: () => !selectedSignatoryDetails && "Choose a signatory first.",
                     run: (target) => addFieldAt(target, true),
                 },
             ],
@@ -624,8 +734,8 @@ export default function PdfSignaturePlacement({
 
             <Paper withBorder radius="sm" p="sm">
                 {documentReady ? (
-                    <Group justify="space-between" align="center">
-                        <Group gap="xs">
+                    <Group justify="space-between" align="center" wrap="nowrap" gap="xs">
+                        <Group gap={narrow ? 4 : "xs"} wrap="nowrap">
                             <Tooltip label="Zoom out">
                                 <ActionIcon
                                     variant="default"
@@ -653,7 +763,7 @@ export default function PdfSignaturePlacement({
                             </Tooltip>
                         </Group>
 
-                        <Group gap={6}>
+                        <Group gap={narrow ? 4 : 6} wrap="nowrap">
                             <ActionIcon
                                 variant="default"
                                 aria-label="Previous page"
@@ -663,8 +773,9 @@ export default function PdfSignaturePlacement({
                                 <IconChevronLeft size={16} />
                             </ActionIcon>
 
-                            <Text size="xs" c="dimmed">
-                                Page {pageNumber} of {pdf.numPages}
+                            <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                                {narrow ? "" : "Page "}
+                                {pageNumber} of {pdf.numPages}
                             </Text>
 
                             <ActionIcon
@@ -715,7 +826,7 @@ export default function PdfSignaturePlacement({
                     background: "var(--mantine-color-gray-light)",
                     border: "1px solid var(--mantine-color-default-border)",
                     borderRadius: "var(--mantine-radius-sm)",
-                    padding: 16,
+                    padding: narrow ? 6 : 16,
                 }}
             >
                 {preparingDocument && (
@@ -753,6 +864,10 @@ export default function PdfSignaturePlacement({
                             margin: "0 auto",
                             background: "white",
                             boxShadow: "0 2px 12px rgba(0,0,0,0.14)",
+                            // Long-press is ours; keep iOS from selecting or offering a callout.
+                            WebkitTouchCallout: "none",
+                            WebkitUserSelect: "none",
+                            userSelect: "none",
                             cursor:
                                 cursorMode !== "select" && selectedSignatory
                                     ? "crosshair"
@@ -778,18 +893,9 @@ export default function PdfSignaturePlacement({
 
                                 if (position) addFieldAt(position, cursorMode === "add-all");
                             }}
-                            onTouchStart={(event) => {
-                                if (
-                                    cursorMode === "select" ||
-                                    event.target !== event.target.getStage()
-                                ) {
-                                    return;
-                                }
-
-                                const position = event.target.getStage()?.getPointerPosition();
-
-                                if (position) addFieldAt(position, cursorMode === "add-all");
-                            }}
+                            onTouchStart={handleTouchStart}
+                            onTouchMove={handleTouchMove}
+                            onTouchEnd={handleTouchEnd}
                         >
                             <Layer listening={false}>
                                 <KonvaImage
@@ -983,6 +1089,7 @@ export default function PdfSignaturePlacement({
                                     <Transformer
                                         ref={transformerRef}
                                         rotateEnabled={false}
+                                        anchorSize={touch ? 18 : 10}
                                         flipEnabled={false}
                                         keepRatio={false}
                                         enabledAnchors={[
@@ -1070,14 +1177,17 @@ export default function PdfSignaturePlacement({
                                         ? "Select boxes to move, resize or delete them."
                                         : selectedSignatoryDetails
                                           ? cursorMode === "add-all"
-                                              ? `Click once to place a signature box for ${selectedSignatoryDetails.name} at the same position on every page.`
-                                              : `Click the PDF to place a signature box for ${selectedSignatoryDetails.name} on this page.`
-                                          : "Choose a signatory in the sidebar before adding a box."}
+                                              ? `${tapVerb} once to place a signature box for ${selectedSignatoryDetails.name} at the same position on every page.`
+                                              : `${tapVerb} the PDF to place a signature box for ${selectedSignatoryDetails.name} on this page.`
+                                          : "Choose a signatory before adding a box."}
                                 </Text>
                             </Box>
 
-                            <Group gap="xs">
+                            <Group gap="xs" wrap="nowrap" w={narrow ? "100%" : undefined}>
                                 <SegmentedControl
+                                    fullWidth={narrow}
+                                    orientation={narrow ? "vertical" : "horizontal"}
+                                    style={narrow ? { flex: 1 } : undefined}
                                     value={cursorMode}
                                     onChange={(value) => setCursorMode(value as CursorMode)}
                                     data={CURSOR_MODES.map(({ value, label, icon: Icon }) => ({
@@ -1106,13 +1216,19 @@ export default function PdfSignaturePlacement({
                             </Group>
                         </Group>
 
-                        <Group justify="space-between">
+                        <Group justify="space-between" gap="xs">
                             <Text size="xs" c="dimmed">
-                                {cursorMode === "select"
-                                    ? "Select mode: click a box, drag to move, use handles to resize, or press Delete. Right-click for more."
-                                    : cursorMode === "add-all"
-                                      ? "Place on all pages: one click places a box at the same position on every page. Right-click to change the box size."
-                                      : "Place on page: the preview follows your cursor; click an empty area of the PDF to place it. Right-click to change the box size."}
+                                {touch
+                                    ? cursorMode === "select"
+                                        ? "Select mode: tap a box, drag to move it, or use the handles to resize. Long-press a box for more."
+                                        : cursorMode === "add-all"
+                                          ? "Place on all pages: one tap places a box at the same position on every page. Long-press to change the box size."
+                                          : "Place on page: tap an empty area of the PDF to place a box. Long-press to change the box size."
+                                    : cursorMode === "select"
+                                      ? "Select mode: click a box, drag to move, use handles to resize, or press Delete. Right-click for more."
+                                      : cursorMode === "add-all"
+                                        ? "Place on all pages: one click places a box at the same position on every page. Right-click to change the box size."
+                                        : "Place on page: the preview follows your cursor; click an empty area of the PDF to place it. Right-click to change the box size."}
                             </Text>
 
                             <Text size="xs" c="dimmed">

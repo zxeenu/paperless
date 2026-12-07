@@ -5,7 +5,6 @@ import {
     Badge,
     Box,
     Button,
-    Divider,
     Group,
     Loader,
     Paper,
@@ -273,8 +272,8 @@ export default function ElectronicSignatureWorkflowBuilder({
             </Paper>
 
             <Stack gap="sm">
-                <Group justify="space-between" align="center">
-                    <Stack gap={2}>
+                <Group justify="space-between" align="flex-start" wrap="nowrap">
+                    <Stack gap={2} style={{ minWidth: 0 }}>
                         <Title order={4}>Approval levels</Title>
 
                         <Text size="sm" c="dimmed">
@@ -283,15 +282,22 @@ export default function ElectronicSignatureWorkflowBuilder({
                         </Text>
                     </Stack>
 
-                    <Badge variant="light">{levels.length} levels</Badge>
+                    <Badge variant="light" style={{ flexShrink: 0 }}>
+                        {levels.length} {levels.length === 1 ? "level" : "levels"}
+                    </Badge>
                 </Group>
 
                 {levels.map((level, index) => (
-                    <Paper key={level.id} withBorder radius="sm" p="md">
+                    <Paper key={level.id} withBorder radius="sm" p={{ base: "sm", sm: "md" }}>
                         <Stack gap="md">
-                            <Group justify="space-between" align="center">
-                                <Group gap="sm" style={{ flex: 1 }}>
-                                    <ThemeIcon variant="light" size="lg" radius="sm">
+                            <Group justify="space-between" align="center" wrap="nowrap" gap="xs">
+                                <Group gap="sm" wrap="nowrap" style={{ flex: 1, minWidth: 0 }}>
+                                    <ThemeIcon
+                                        variant="light"
+                                        size="lg"
+                                        radius="sm"
+                                        style={{ flexShrink: 0 }}
+                                    >
                                         {index + 1}
                                     </ThemeIcon>
 
@@ -301,7 +307,7 @@ export default function ElectronicSignatureWorkflowBuilder({
                                         onChange={(event) =>
                                             updateLevelName(level.id, event.currentTarget.value)
                                         }
-                                        style={{ flex: 1 }}
+                                        style={{ flex: 1, minWidth: 0 }}
                                     />
                                 </Group>
 
@@ -309,6 +315,7 @@ export default function ElectronicSignatureWorkflowBuilder({
                                     <ActionIcon
                                         variant="subtle"
                                         color="red"
+                                        size="lg"
                                         onClick={() => removeLevel(level.id)}
                                         aria-label="Remove approval level"
                                     >
@@ -328,23 +335,29 @@ export default function ElectronicSignatureWorkflowBuilder({
                                             <Group
                                                 key={userId}
                                                 justify="space-between"
+                                                wrap="nowrap"
+                                                gap="xs"
                                                 py="xs"
                                                 style={{
                                                     borderBottom:
                                                         "1px solid var(--mantine-color-default-border)",
                                                 }}
                                             >
-                                                <Group gap="sm">
+                                                <Group
+                                                    gap="sm"
+                                                    wrap="nowrap"
+                                                    style={{ minWidth: 0 }}
+                                                >
                                                     <Avatar size="sm" radius="xl">
                                                         {getInitials(user.name)}
                                                     </Avatar>
 
-                                                    <Box>
-                                                        <Text size="sm" fw={500}>
+                                                    <Box style={{ minWidth: 0 }}>
+                                                        <Text size="sm" fw={500} truncate>
                                                             {user.name}
                                                         </Text>
 
-                                                        <Text size="xs" c="dimmed">
+                                                        <Text size="xs" c="dimmed" truncate>
                                                             {user.email}
                                                         </Text>
                                                     </Box>
@@ -353,7 +366,7 @@ export default function ElectronicSignatureWorkflowBuilder({
                                                 <ActionIcon
                                                     variant="subtle"
                                                     color="gray"
-                                                    size="sm"
+                                                    size="lg"
                                                     onClick={() =>
                                                         removeSignatory(level.id, userId)
                                                     }
@@ -393,6 +406,8 @@ export default function ElectronicSignatureWorkflowBuilder({
                                         : "No available signatories"
                                 }
                                 disabled={signatoriesQuery.isError}
+                                maxDropdownHeight={280}
+                                comboboxProps={{ position: "bottom", middlewares: { flip: true } }}
                             />
                         </Stack>
                     </Paper>
@@ -400,7 +415,7 @@ export default function ElectronicSignatureWorkflowBuilder({
 
                 {signatoriesQuery.isError && (
                     <Alert color="red" title="Unable to load signatories">
-                        <Group justify="space-between" align="center">
+                        <Group justify="space-between" align="center" gap="xs">
                             <Text size="sm">{signatoriesQuery.error.message}</Text>
 
                             <Button
@@ -426,7 +441,7 @@ export default function ElectronicSignatureWorkflowBuilder({
                 </Button>
             </Stack>
 
-            <Paper withBorder radius="sm" p="md">
+            <Paper withBorder radius="sm" p={{ base: "sm", sm: "md" }}>
                 <Group justify="space-between" mb="sm">
                     <Text fw={600} size="sm">
                         Workflow summary
@@ -436,7 +451,17 @@ export default function ElectronicSignatureWorkflowBuilder({
                 </Group>
 
                 <SimpleGrid cols={{ base: 2, sm: 3 }}>
-                    <Box>
+                    <Box style={{ gridColumn: "1 / -1" }} hiddenFrom="sm">
+                        <Text size="xs" c="dimmed">
+                            Document
+                        </Text>
+
+                        <Text size="sm" fw={500} truncate>
+                            {document.original_filename}
+                        </Text>
+                    </Box>
+
+                    <Box visibleFrom="sm" style={{ minWidth: 0 }}>
                         <Text size="xs" c="dimmed">
                             Document
                         </Text>
@@ -468,26 +493,41 @@ export default function ElectronicSignatureWorkflowBuilder({
                 </SimpleGrid>
             </Paper>
 
-            <Divider />
-
             {submitError && (
                 <Alert color="red" title="Workflow not saved">
                     {submitError}
                 </Alert>
             )}
 
-            <Group justify="flex-end">
-                <Button
-                    rightSection={<IconArrowRight size={16} />}
-                    disabled={!canContinue}
-                    loading={submitting}
-                    onClick={continueToPlacement}
-                >
-                    {initial
-                        ? "Save and continue to signature placement"
-                        : "Continue to signature placement"}
-                </Button>
-            </Group>
+            <Box
+                py="sm"
+                style={{
+                    position: "sticky",
+                    bottom: 0,
+                    zIndex: 1,
+                    background: "var(--mantine-color-body)",
+                    borderTop: "1px solid var(--mantine-color-default-border)",
+                }}
+            >
+                <Group justify="flex-end">
+                    <Button
+                        rightSection={<IconArrowRight size={16} />}
+                        disabled={!canContinue}
+                        loading={submitting}
+                        onClick={continueToPlacement}
+                        w={{ base: "100%", sm: "auto" }}
+                    >
+                        <Box component="span" visibleFrom="sm">
+                            {initial
+                                ? "Save and continue to signature placement"
+                                : "Continue to signature placement"}
+                        </Box>
+                        <Box component="span" hiddenFrom="sm">
+                            {initial ? "Save and place signatures" : "Place signatures"}
+                        </Box>
+                    </Button>
+                </Group>
+            </Box>
         </Stack>
     );
 }

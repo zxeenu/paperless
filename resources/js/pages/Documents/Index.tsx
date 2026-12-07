@@ -1,7 +1,6 @@
 import { router } from "@inertiajs/react";
 import { useEcho } from "@laravel/echo-react";
 import {
-    ActionIcon,
     Badge,
     Box,
     Button,
@@ -14,8 +13,8 @@ import {
     Table,
     Text,
     Title,
-    Tooltip,
 } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import {
     IconDownload,
     IconEdit,
@@ -258,6 +257,7 @@ function MobileDocumentRow({
 }
 
 export default function Documents(props: PageProps) {
+    const isMobile = useMediaQuery("(max-width: 48em)");
     const [uploadOpened, setUploadOpened] = useState(false);
     const [builder, setBuilder] = useState<{
         document: Document;
@@ -512,7 +512,7 @@ export default function Documents(props: PageProps) {
                 onClose={() => setBuilder(null)}
                 closeOnEscape
                 position="right"
-                size="xl"
+                size={isMobile ? "100%" : "xl"}
                 title={
                     <Title order={4}>
                         {builder?.workflowId
