@@ -67,7 +67,7 @@ pub struct RecentDocument {
     pub uploaded: bool,
 }
 
-#[get(path = "/",
+#[get(path = "/dashboard",
       group = Web,
       middleware(Throttle::per_minute(60)),
       props = DashboardPageProps

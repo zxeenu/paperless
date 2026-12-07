@@ -48,7 +48,7 @@ const STORAGE_KEY = "paperless.sidebar.collapsed";
 type NavigationItem = { label: string; icon: typeof IconHome; href: string; external?: boolean };
 
 const navigation: NavigationItem[] = [
-    { label: "Overview", icon: IconHome, href: "/" },
+    { label: "Overview", icon: IconHome, href: "/dashboard" },
     { label: "Documents", icon: IconFiles, href: "/documents" },
     { label: "Workflows", icon: IconGalaxy, href: "/workflows" },
     { label: "Signatures", icon: IconSignature, href: "/signatures" },

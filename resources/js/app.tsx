@@ -26,7 +26,7 @@ configureEcho({
     enabledTransports: ["ws", "wss"],
 });
 
-const PagesForNoLayout = ["Login", "ResetPassword", "Error"];
+const PagesForNoLayout = ["Login", "ResetPassword", "Error", "Landing"];
 const queryClient = new QueryClient();
 
 void createInertiaApp({
