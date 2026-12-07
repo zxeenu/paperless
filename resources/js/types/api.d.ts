@@ -311,14 +311,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        SignaturePlacementPageProps: {
-            document: components["schemas"]["SignaturePlacementDocument"];
-        };
-        SignaturePlacementDocument: {
-            /** Format: uuid */
-            id: string;
-            original_filename: string;
-        };
         DocumentsPageProps: {
             title: string;
             documents: components["schemas"]["DocumentListItem"][];
@@ -367,6 +359,11 @@ export interface components {
             /** Format: uint64 */
             cancelled: number;
         };
+        DashboardPageProps: {
+            laravel_version: string;
+            welcome_text: string;
+            title: string;
+        };
         RenameDocumentRequest: {
             original_filename: string;
             /**
@@ -382,7 +379,6 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
-        LoginPageProps: Record<string, never>;
         EligibleSignatoriesResponse: {
             signatories: components["schemas"]["EligibleSignatory"][];
             search?: string | null;
@@ -422,14 +418,18 @@ export interface components {
             /** Format: uint64 */
             expires_in: number;
         };
-        DashboardPageProps: {
-            laravel_version: string;
-            welcome_text: string;
-            title: string;
-        };
         DownloadLinkResponse: {
             url: string;
         };
+        SignaturePlacementPageProps: {
+            document: components["schemas"]["SignaturePlacementDocument"];
+        };
+        SignaturePlacementDocument: {
+            /** Format: uuid */
+            id: string;
+            original_filename: string;
+        };
+        LoginPageProps: Record<string, never>;
         UploadEventRecord: {
             eventName: string;
             s3: components["schemas"]["S3Event"];

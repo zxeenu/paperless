@@ -1734,28 +1734,6 @@
     },
     "components": {
         "schemas": {
-            "SignaturePlacementPageProps": {
-                "type": "object",
-                "properties": {
-                    "document": {
-                        "$ref": "#/components/schemas/SignaturePlacementDocument"
-                    }
-                },
-                "required": ["document"]
-            },
-            "SignaturePlacementDocument": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
-                    "original_filename": {
-                        "type": "string"
-                    }
-                },
-                "required": ["id", "original_filename"]
-            },
             "DocumentsPageProps": {
                 "type": "object",
                 "properties": {
@@ -1896,6 +1874,21 @@
                     "cancelled"
                 ]
             },
+            "DashboardPageProps": {
+                "type": "object",
+                "properties": {
+                    "laravel_version": {
+                        "type": "string"
+                    },
+                    "welcome_text": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    }
+                },
+                "required": ["laravel_version", "welcome_text", "title"]
+            },
             "RenameDocumentRequest": {
                 "type": "object",
                 "properties": {
@@ -1926,9 +1919,6 @@
                     }
                 },
                 "required": ["id", "original_filename", "version"]
-            },
-            "LoginPageProps": {
-                "type": "object"
             },
             "EligibleSignatoriesResponse": {
                 "type": "object",
@@ -2036,21 +2026,6 @@
                 },
                 "required": ["key", "url", "method", "headers", "expires_in"]
             },
-            "DashboardPageProps": {
-                "type": "object",
-                "properties": {
-                    "laravel_version": {
-                        "type": "string"
-                    },
-                    "welcome_text": {
-                        "type": "string"
-                    },
-                    "title": {
-                        "type": "string"
-                    }
-                },
-                "required": ["laravel_version", "welcome_text", "title"]
-            },
             "DownloadLinkResponse": {
                 "type": "object",
                 "properties": {
@@ -2059,6 +2034,31 @@
                     }
                 },
                 "required": ["url"]
+            },
+            "SignaturePlacementPageProps": {
+                "type": "object",
+                "properties": {
+                    "document": {
+                        "$ref": "#/components/schemas/SignaturePlacementDocument"
+                    }
+                },
+                "required": ["document"]
+            },
+            "SignaturePlacementDocument": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "original_filename": {
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "original_filename"]
+            },
+            "LoginPageProps": {
+                "type": "object"
             },
             "UploadEventRecord": {
                 "type": "object",

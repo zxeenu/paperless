@@ -310,6 +310,18 @@ Run a specific integration test:
 cargo test --test documents
 ```
 
+### Test databases
+
+Tests run on SQLite by default. To run them against PostgreSQL instead, set `TEST_DATABASE_URL`. The test runner creates numbered copies of that database (`paperless_test_1`, `paperless_test_2`, …), so the user needs permission to create databases:
+
+```bash
+TEST_DATABASE_URL=postgres://paperless:<password>@127.0.0.1:5433/paperless_test cargo test
+```
+
+To make PostgreSQL your local default, set `TEST_DATABASE_URL` in `.env` (see `.env.example`). A value set in your shell takes precedence, and an empty one keeps SQLite.
+
+CI runs the suite against both SQLite and PostgreSQL.
+
 Run frontend checks:
 
 ```bash
