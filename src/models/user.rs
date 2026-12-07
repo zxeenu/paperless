@@ -1,24 +1,32 @@
+use laravel::Enum;
 use laravel::auth::{Authenticatable, RememberToken};
 use laravel::db::sqlx::types::uuid;
 use laravel::hash::PasswordHash;
-use laravel::model::{Changes, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model};
+use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
-use std::str::FromStr;
+use serde::{Deserialize, Serialize};
 
-use crate::models::user_role::UserRole;
 use crate::models::{
     Document, DocumentWorkflow, DocumentWorkflowComment, DocumentWorkflowParticipant, DocumentWorkflowRecall,
     TenantUser, UserSignatureDocument,
 };
 
-#[model(hooks)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum UserRole {
+    Customer,
+    PlatformAdmin,
+}
+
+#[model]
 #[derive(Authenticatable)]
 pub struct User {
     pub id: uuid::Uuid,
     pub name: String,
     pub email: String,
     pub email_verified_at: Option<Timestamp>,
-    pub role: String,
+    #[default]
+    pub role: UserRole,
     #[serde(skip)]
     pub password: PasswordHash,
     #[serde(skip)]
@@ -44,37 +52,11 @@ pub struct User {
 
 impl User {
     pub fn is_platform_admin(&self) -> bool {
-        self.parsed_role() == Some(UserRole::PlatformAdmin)
+        self.role == UserRole::PlatformAdmin
     }
 
     pub fn is_customer(&self) -> bool {
-        self.parsed_role() == Some(UserRole::Customer)
-    }
-
-    pub fn parsed_role(&self) -> Option<UserRole> {
-        UserRole::from_str(&self.role).ok()
-    }
-}
-
-impl Hooks for User {
-    async fn creating(user: &mut Draft<Self>) -> laravel::Result<()> {
-        let valid_role = user
-            .get(User::role)
-            .is_some_and(|role| UserRole::from_str(role).is_ok());
-
-        laravel::abort_if(!valid_role, 422)?;
-
-        Ok(())
-    }
-
-    async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
-        if changes.has(User::role) {
-            let valid_role = UserRole::from_str(&self.role).is_ok();
-
-            laravel::abort_if(!valid_role, 422)?;
-        }
-
-        Ok(())
+        self.role == UserRole::Customer
     }
 }
 
@@ -85,7 +67,7 @@ impl UserFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<User> {
         create!(User {
             name: fake.name(),
-            role: UserRole::Customer.as_str().to_string(),
+            role: UserRole::Customer,
             email: fake.unique().email(),
             email_verified_at: laravel::now(),
             password: "password",
@@ -97,6 +79,6 @@ impl UserFactory {
     }
 
     pub fn admin(self) -> Self {
-        self.state(|user, _| user.role(UserRole::PlatformAdmin.as_str().to_string()))
+        self.state(|user, _| user.role(UserRole::PlatformAdmin))
     }
 }

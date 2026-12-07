@@ -30,7 +30,7 @@
 - [ ] `CHECK` constraints: `max_level > 0`, `current_level` range, `level > 0`, `page > 0`, coordinate ranges (sections 3, 4, 6).
 - [ ] Unique `(document_workflow_id, level)`; the migration currently creates a plain index.
 - [ ] Partial unique `(document_workflow_level_id, user_id)` for active participants; preserve rows and use soft deletion instead of physical deletion.
-- [ ] Typed enums for workflow, level, participant, recall, and field statuses/types (currently `String`).
+- [x] Typed enums for workflow, level, participant, recall, and field statuses/types (`#[derive(Enum)]`, next to each model).
 - [ ] Model participant removal/addition fields and behavior, preserving decisions and audit history while allowing mid-flow removal and re-addition.
 - [ ] Define and enforce participant removal rules: at least one active participant remains; completed decisions stay in history.
 

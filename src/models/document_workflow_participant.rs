@@ -1,9 +1,19 @@
+use laravel::Enum;
 use laravel::db::sqlx::types::uuid;
 use laravel::model::{BelongsTo, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use model_macros::tenant_owned;
+use serde::{Deserialize, Serialize};
 
 use crate::models::{DocumentWorkflowField, DocumentWorkflowLevel, User, UserSignatureDocument};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ParticipantStatus {
+    Pending,
+    Approved,
+    Rejected,
+}
 
 #[tenant_owned]
 #[model(hooks)]
@@ -17,7 +27,7 @@ pub struct DocumentWorkflowParticipant {
     pub user_signature_sha256: Option<String>,
 
     #[default]
-    pub status: String,
+    pub status: ParticipantStatus,
 
     pub decision_at: Option<Timestamp>,
     pub rejection_reason: Option<String>,
@@ -66,13 +76,17 @@ impl DocumentWorkflowParticipantFactory {
     }
 
     pub fn approved(self) -> Self {
-        self.state(|participant, _| participant.status("approved").decision_at(Some(laravel::now())))
+        self.state(|participant, _| {
+            participant
+                .status(ParticipantStatus::Approved)
+                .decision_at(Some(laravel::now()))
+        })
     }
 
     pub fn rejected(self) -> Self {
         self.state(|participant, fake| {
             participant
-                .status("rejected")
+                .status(ParticipantStatus::Rejected)
                 .decision_at(Some(laravel::now()))
                 .rejection_reason(Some(fake.sentence()))
         })

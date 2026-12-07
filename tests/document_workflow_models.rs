@@ -1,7 +1,7 @@
 use app::models::{
-    Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowComment, DocumentWorkflowField,
-    DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowRecall, Tenant, TenantUser, User,
-    UserSignatureDocument,
+    AuditActorType, Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowComment,
+    DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowRecall, RecallStatus,
+    Tenant, TenantUser, User, UserSignatureDocument, WorkflowLevelStatus, WorkflowStatus,
 };
 use laravel::numeric::Decimal;
 use laravel::testing::prelude::*;
@@ -32,14 +32,14 @@ async fn a_workflow_tree_can_be_built_from_factories(_app: Application) -> larav
         .create()
         .await?;
 
-    assert_eq!(workflow.status, "pending");
+    assert_eq!(workflow.status, WorkflowStatus::Pending);
     assert_eq!(workflow.levels.len(), 1);
-    assert_eq!(workflow.levels[0].status, "pending");
+    assert_eq!(workflow.levels[0].status, WorkflowLevelStatus::Pending);
     assert_eq!(workflow.levels[0].participants.len(), 2);
     assert_eq!(workflow.levels[0].participants[0].fields.len(), 3);
     assert_eq!(workflow.comments.len(), 2);
-    assert_eq!(workflow.recalls[0].status, "pending");
-    assert_eq!(workflow.audit_logs[0].actor_type, "system");
+    assert_eq!(workflow.recalls[0].status, RecallStatus::Pending);
+    assert_eq!(workflow.audit_logs[0].actor_type, AuditActorType::System);
 
     let document = Document::find(workflow.original_document_id)
         .await?
@@ -119,7 +119,7 @@ async fn audit_log_metadata_round_trips(_app: Application) -> laravel::Result<()
         .await?
         .expect("audit log should exist");
 
-    assert_eq!(log.actor_type, "user");
+    assert_eq!(log.actor_type, AuditActorType::User);
     assert!(log.user_id.is_some());
     assert_eq!(log.metadata, Some(serde_json::json!({ "levels": 1 })));
 

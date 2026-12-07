@@ -11,22 +11,23 @@ pub mod tenant;
 pub mod tenant_owned;
 pub mod tenant_user;
 pub mod user;
-pub mod user_role;
 pub mod user_signature_document;
 mod versioned;
 
 pub use document::{Document, DocumentFactory};
-pub use document_workflow::{DocumentWorkflow, DocumentWorkflowFactory};
-pub use document_workflow_audit_log::{DocumentWorkflowAuditLog, DocumentWorkflowAuditLogFactory};
+pub use document_workflow::{DocumentWorkflow, DocumentWorkflowFactory, RecallPolicy, WorkflowStatus, WorkflowType};
+pub use document_workflow_audit_log::{AuditActorType, DocumentWorkflowAuditLog, DocumentWorkflowAuditLogFactory};
 pub use document_workflow_comment::{DocumentWorkflowComment, DocumentWorkflowCommentFactory};
-pub use document_workflow_field::{DocumentWorkflowField, DocumentWorkflowFieldFactory};
-pub use document_workflow_level::{DocumentWorkflowLevel, DocumentWorkflowLevelFactory};
-pub use document_workflow_participant::{DocumentWorkflowParticipant, DocumentWorkflowParticipantFactory};
-pub use document_workflow_recall::{DocumentWorkflowRecall, DocumentWorkflowRecallFactory};
+pub use document_workflow_field::{DocumentWorkflowField, DocumentWorkflowFieldFactory, WorkflowFieldType};
+pub use document_workflow_level::{DocumentWorkflowLevel, DocumentWorkflowLevelFactory, WorkflowLevelStatus};
+pub use document_workflow_participant::{
+    DocumentWorkflowParticipant, DocumentWorkflowParticipantFactory, ParticipantStatus,
+};
+pub use document_workflow_recall::{DocumentWorkflowRecall, DocumentWorkflowRecallFactory, RecallStatus};
 pub use lockable::Lockable;
 pub use tenant::{Tenant, TenantFactory};
 pub use tenant_owned::TenantOwned;
 pub use tenant_user::{TenantUser, TenantUserFactory};
-pub use user::{User, UserFactory};
+pub use user::{User, UserFactory, UserRole};
 pub use user_signature_document::{UserSignatureDocument, UserSignatureDocumentFactory};
 pub use versioned::Versioned;

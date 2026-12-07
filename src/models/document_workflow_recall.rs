@@ -1,9 +1,20 @@
+use laravel::Enum;
 use laravel::db::sqlx::types::uuid;
 use laravel::model::{BelongsTo, Draft, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use model_macros::tenant_owned;
+use serde::{Deserialize, Serialize};
 
 use crate::models::{DocumentWorkflow, User};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RecallStatus {
+    Pending,
+    Approved,
+    Rejected,
+    Cancelled,
+}
 
 #[tenant_owned]
 #[model(hooks)]
@@ -16,7 +27,7 @@ pub struct DocumentWorkflowRecall {
     pub reason: Option<String>,
 
     #[default]
-    pub status: String,
+    pub status: RecallStatus,
 
     pub reviewed_by_user_id: Option<uuid::Uuid>,
     pub reviewed_at: Option<Timestamp>,

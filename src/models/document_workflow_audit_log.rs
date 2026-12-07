@@ -1,9 +1,18 @@
+use laravel::Enum;
 use laravel::db::sqlx::types::uuid;
 use laravel::model::{BelongsTo, Draft, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use model_macros::tenant_owned;
+use serde::{Deserialize, Serialize};
 
 use crate::models::{DocumentWorkflow, User};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AuditActorType {
+    User,
+    System,
+}
 
 #[tenant_owned]
 #[model(hooks)]
@@ -13,7 +22,7 @@ pub struct DocumentWorkflowAuditLog {
     pub document_workflow_id: uuid::Uuid,
 
     #[default]
-    pub actor_type: String,
+    pub actor_type: AuditActorType,
     pub user_id: Option<uuid::Uuid>,
 
     pub action: String,
@@ -57,6 +66,6 @@ impl DocumentWorkflowAuditLogFactory {
     }
 
     pub fn system(self) -> Self {
-        self.state(|log, _| log.actor_type("system").user_id(None::<uuid::Uuid>))
+        self.state(|log, _| log.actor_type(AuditActorType::System).user_id(None::<uuid::Uuid>))
     }
 }

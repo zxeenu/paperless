@@ -1,9 +1,20 @@
+use laravel::Enum;
 use laravel::db::sqlx::types::uuid;
 use laravel::model::{BelongsTo, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use model_macros::tenant_owned;
+use serde::{Deserialize, Serialize};
 
 use crate::models::{DocumentWorkflow, DocumentWorkflowParticipant, User};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkflowLevelStatus {
+    Pending,
+    Active,
+    Approved,
+    Skipped,
+}
 
 #[tenant_owned]
 #[model(hooks)]
@@ -15,7 +26,7 @@ pub struct DocumentWorkflowLevel {
     pub level: i16,
     pub name: Option<String>,
     #[default]
-    pub status: String,
+    pub status: WorkflowLevelStatus,
 
     pub activated_at: Option<Timestamp>,
     pub completed_at: Option<Timestamp>,
@@ -64,6 +75,10 @@ impl DocumentWorkflowLevelFactory {
     }
 
     pub fn active(self) -> Self {
-        self.state(|workflow_level, _| workflow_level.status("active").activated_at(Some(laravel::now())))
+        self.state(|workflow_level, _| {
+            workflow_level
+                .status(WorkflowLevelStatus::Active)
+                .activated_at(Some(laravel::now()))
+        })
     }
 }

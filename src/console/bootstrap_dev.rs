@@ -1,6 +1,5 @@
 use crate::config::domains::Domains;
-use crate::models::user_role::UserRole;
-use crate::models::{tenant::Tenant, tenant_user::TenantUser, user::User};
+use crate::models::{Tenant, TenantUser, User, UserRole};
 use laravel::Result;
 use laravel::console::{Console, command};
 use laravel::model::create;
@@ -22,10 +21,7 @@ async fn bootstrap_dev(console: &mut Console) -> Result<()> {
         }
         None => {
             let user = User::factory()
-                .state(|user, _| {
-                    user.email(ADMIN_EMAIL.to_string())
-                        .role(UserRole::PlatformAdmin.as_str().to_string())
-                })
+                .state(|user, _| user.email(ADMIN_EMAIL.to_string()).role(UserRole::PlatformAdmin))
                 .create()
                 .await?;
 
@@ -39,7 +35,7 @@ async fn bootstrap_dev(console: &mut Console) -> Result<()> {
         User::query()
             .filter(User::id.eq(admin.id))
             .update()
-            .role(UserRole::PlatformAdmin.as_str().to_string())
+            .role(UserRole::PlatformAdmin)
             .await?;
 
         console.info("Development admin promoted to platform admin.");
@@ -83,11 +79,11 @@ async fn bootstrap_dev(console: &mut Console) -> Result<()> {
         .await?
     {
         Some(membership) => {
-            if membership.role != UserRole::PlatformAdmin.as_str() {
+            if membership.role != "platform_admin" {
                 TenantUser::query()
                     .filter(TenantUser::id.eq(membership.id))
                     .update()
-                    .role(UserRole::PlatformAdmin.as_str().to_string())
+                    .role("platform_admin".to_string())
                     .await?;
 
                 console.info("Development admin's tenant role updated.");
@@ -100,7 +96,7 @@ async fn bootstrap_dev(console: &mut Console) -> Result<()> {
                 id: str::uuid(),
                 tenant_id: tenant.id,
                 user_id: admin.id,
-                role: UserRole::PlatformAdmin.as_str().to_string(),
+                role: "platform_admin".to_string(),
             })
             .await?;
 
@@ -118,7 +114,7 @@ async fn bootstrap_dev(console: &mut Console) -> Result<()> {
             id: str::uuid(),
             tenant_id: tenant.id,
             user_id: user.id,
-            role: UserRole::Customer.as_str().to_string(),
+            role: "customer".to_string(),
         })
         .await?;
 

@@ -3,7 +3,7 @@ use laravel::{
     http::{Next, Request, Response, middleware},
 };
 
-use crate::models::{User, user_role::UserRole};
+use crate::models::User;
 
 #[middleware]
 pub async fn ensure_platform_admin(auth: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
@@ -11,7 +11,7 @@ pub async fn ensure_platform_admin(auth: Auth<User>, request: Request, next: Nex
         laravel::abort!(401);
     };
 
-    if user.role != UserRole::PlatformAdmin.as_str() {
+    if !user.is_platform_admin() {
         laravel::abort!(403);
     }
 

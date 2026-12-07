@@ -1,4 +1,4 @@
-use crate::models::Document;
+use crate::models::{Document, WorkflowStatus};
 use crate::tenancy::current_tenant_id;
 
 use laravel::db::sqlx::types::uuid;
@@ -88,7 +88,7 @@ pub async fn handler(Query(params): Query<DocumentsQuery>) -> laravel::Result<Pa
 
     let document_ids: Vec<uuid::Uuid> = page_documents.iter().map(|document| document.id).collect();
 
-    let workflow_rows: Vec<(uuid::Uuid, String, u64)> = db::table("document_workflows")
+    let workflow_rows: Vec<(uuid::Uuid, WorkflowStatus, u64)> = db::table("document_workflows")
         .select(("original_document_id", "status", col("*").count()))
         .filter(
             col("tenant_id").eq(tenant_id)
@@ -104,15 +104,14 @@ pub async fn handler(Query(params): Query<DocumentsQuery>) -> laravel::Result<Pa
     for (document_id, status, count) in workflow_rows {
         let counts = workflow_counts.entry(document_id).or_default();
 
-        match status.as_str() {
-            "draft" => counts.draft = count,
-            "pending" => counts.pending = count,
-            "recall_pending" => counts.recall_pending = count,
-            "recalled" => counts.recalled = count,
-            "approved" => counts.approved = count,
-            "rejected" => counts.rejected = count,
-            "cancelled" => counts.cancelled = count,
-            _ => {}
+        match status {
+            WorkflowStatus::Draft => counts.draft = count,
+            WorkflowStatus::Pending => counts.pending = count,
+            WorkflowStatus::RecallPending => counts.recall_pending = count,
+            WorkflowStatus::Recalled => counts.recalled = count,
+            WorkflowStatus::Approved => counts.approved = count,
+            WorkflowStatus::Rejected => counts.rejected = count,
+            WorkflowStatus::Cancelled => counts.cancelled = count,
         }
     }
 

@@ -1,6 +1,8 @@
 use std::time::Duration;
 
-use app::models::{Lockable, User, document::Document, tenant::Tenant, tenant_user::TenantUser};
+use app::models::{
+    DocumentWorkflow, Lockable, User, WorkflowStatus, document::Document, tenant::Tenant, tenant_user::TenantUser,
+};
 use laravel::{storage, str, testing::prelude::*, time::ToSpan};
 
 #[laravel::test]
@@ -189,6 +191,44 @@ async fn documents_page_exposes_each_documents_current_version(app: Application)
         .component("Documents/Index")
         .equals("documents.0.id", document.id.to_string())
         .equals("documents.0.version", document.version + 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn documents_page_counts_workflows_by_status(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let tenant = Tenant::factory().create().await?;
+
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+
+    for status in [
+        WorkflowStatus::Rejected,
+        WorkflowStatus::Rejected,
+        WorkflowStatus::Pending,
+    ] {
+        DocumentWorkflow::factory()
+            .for_(DocumentWorkflow::original_document, &document)
+            .state(move |workflow, _| workflow.status(status))
+            .create()
+            .await?;
+    }
+
+    app.get("/documents")
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("documents.0.workflow_counts.rejected", 2_u64)
+        .equals("documents.0.workflow_counts.pending", 1_u64)
+        .equals("documents.0.workflow_counts.draft", 0_u64);
 
     Ok(())
 }

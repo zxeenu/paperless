@@ -1,12 +1,41 @@
+use laravel::Enum;
 use laravel::db::sqlx::types::uuid;
 use laravel::model::{BelongsTo, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
+use serde::{Deserialize, Serialize};
 
 use crate::models::{
     Document, DocumentWorkflowAuditLog, DocumentWorkflowComment, DocumentWorkflowLevel, DocumentWorkflowRecall, Tenant,
     User,
 };
 use model_macros::tenant_owned;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkflowType {
+    ElectronicSignature,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkflowStatus {
+    Draft,
+    Pending,
+    RecallPending,
+    Approved,
+    Rejected,
+    Recalled,
+    Cancelled,
+}
+
+/// Who may recall a running workflow.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RecallPolicy {
+    Owner,
+    Permission,
+    Approval,
+}
 
 #[tenant_owned]
 #[model(hooks)]
@@ -22,16 +51,16 @@ pub struct DocumentWorkflow {
     pub created_by_user_id: uuid::Uuid,
     pub tenant_id: uuid::Uuid,
 
-    pub r#type: String,
-    pub status: String,
+    pub r#type: WorkflowType,
+    pub status: WorkflowStatus,
 
     pub max_level: i16,
     pub current_level: Option<i16>,
 
-    pub previous_workflow_status: Option<String>,
+    pub previous_workflow_status: Option<WorkflowStatus>,
     pub previous_current_level: Option<i16>,
 
-    pub recall_policy: String,
+    pub recall_policy: RecallPolicy,
 
     pub recalled_at: Option<Timestamp>,
     pub started_at: Option<Timestamp>,
@@ -94,17 +123,17 @@ impl DocumentWorkflowFactory {
         create!(DocumentWorkflow {
             original_document: Document::factory(),
             created_by_user: User::factory(),
-            r#type: "electronic_signature",
-            status: "draft",
+            r#type: WorkflowType::ElectronicSignature,
+            status: WorkflowStatus::Draft,
             max_level: 1i16,
-            recall_policy: "owner",
+            recall_policy: RecallPolicy::Owner,
         })
     }
 
     pub fn started(self) -> Self {
         self.state(|workflow, _| {
             workflow
-                .status("pending")
+                .status(WorkflowStatus::Pending)
                 .current_level(Some(1i16))
                 .started_at(Some(laravel::now()))
         })

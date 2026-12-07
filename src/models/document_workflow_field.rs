@@ -1,10 +1,21 @@
+use laravel::Enum;
 use laravel::db::sqlx::types::uuid;
 use laravel::model::{BelongsTo, Draft, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::numeric::Decimal;
 use laravel::time::Timestamp;
 use model_macros::tenant_owned;
+use serde::{Deserialize, Serialize};
 
 use crate::models::{DocumentWorkflowParticipant, User};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkflowFieldType {
+    Signature,
+    Initials,
+    Date,
+    Text,
+}
 
 /// Position and size are stored as fractions (0–1) of the page's width and height.
 #[tenant_owned]
@@ -14,7 +25,7 @@ pub struct DocumentWorkflowField {
     pub tenant_id: uuid::Uuid,
     pub document_workflow_participant_id: uuid::Uuid,
 
-    pub r#type: String,
+    pub r#type: WorkflowFieldType,
 
     pub page: i32,
 
@@ -62,7 +73,7 @@ impl DocumentWorkflowFieldFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<DocumentWorkflowField> {
         create!(DocumentWorkflowField {
             document_workflow_participant: DocumentWorkflowParticipant::factory(),
-            r#type: "signature",
+            r#type: WorkflowFieldType::Signature,
             page: 1,
             x: (fake.decimal(0..1, 7) * fraction("0.7")).round(7),
             y: (fake.decimal(0..1, 7) * fraction("0.9")).round(7),
