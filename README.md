@@ -234,7 +234,7 @@ Run the following commands:
 ```bash
 laravel migrate
 laravel setup
-laravel setup_dev
+laravel dev_setup
 laravel db:seed permissions
 ```
 
@@ -361,7 +361,3 @@ Paperless is under active development. See [`todo.md`](todo.md) for the workflow
 ## Contributing
 
 Paperless is currently a personal development project. Contributions, suggestions, and discussions are welcome as the project evolves.
-
-## License
-
-This project is licensed under the MIT License.
