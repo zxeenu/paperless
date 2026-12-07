@@ -63,8 +63,8 @@
 - [x] Edit a draft's name, levels, and signatories from the documents list (`GET`/`PUT /workflows/{document_workflow}`); signatories who stay keep their placed boxes.
 - [ ] Discard a draft workflow.
 - [x] `signature_placement_page` loads the real workflow and document (`/workflows/{document_workflow}/signature-placement`).
-- [ ] Start a workflow: `draft` → `pending`, activate level 1, notify participants.
-    - [x] Placeholder `POST /workflows/{document_workflow}/start` checks the draft is ready (every signatory has a box) and leaves it a draft; Start buttons on the documents list and placement page.
+- [x] Start a workflow (`POST /workflows/{document_workflow}/start`): under a row lock, re-checks the draft is ready, moves it `draft` → `pending`, activates level 1, snapshots `original_document_sha256`, writes a `workflow.started` audit row, and notifies level 1's signatories and the owner over Reverb after commit. Start buttons on the documents list and placement page.
+    - [ ] Email notifications for workflow start (section 9).
 - [ ] Approve/reject decisions, progress levels, skip later levels on rejection (sections 4, 5).
 - [ ] Remove participants during an active flow through soft removal, preserving decisions in audit history.
 - [ ] Re-add removed participants with a fresh `pending` participation where permitted; do not rewrite historical decisions.

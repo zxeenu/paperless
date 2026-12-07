@@ -9,8 +9,6 @@ use serde::Serialize;
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct DashboardPageProps {
-    pub laravel_version: String,
-    pub welcome_text: String,
     pub title: String,
 }
 
@@ -36,11 +34,10 @@ async fn ensure_api_key(request: Request, next: Next) -> laravel::Result<Respons
 )]
 #[laravel::auth::page(home)]
 pub async fn handler() -> Page {
+    // Placeholder: the overview has no data yet.
     let props = DashboardPageProps {
-        laravel_version: laravel::VERSION.to_string(),
-        welcome_text: "Hello World I am finally here!!!!!!".to_string(),
-        title: "Dashboard".to_string(),
+        title: "Overview".to_string(),
     };
 
-    inertia::render("Welcome", props)
+    inertia::render("Overview", props)
 }

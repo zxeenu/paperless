@@ -1,15 +1,17 @@
 import { Head, Link, usePage } from "@inertiajs/react";
 import {
+    ActionIcon,
     AppShell,
     Burger,
+    Divider,
     Group,
     NavLink,
+    Stack,
     Text,
     Title,
     Tooltip,
-    UnstyledButton,
 } from "@mantine/core";
-import { useDisclosure } from "@mantine/hooks";
+import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import {
     IconFiles,
     IconFolder,
@@ -31,12 +33,18 @@ interface AppLayoutProps {
 
 const STORAGE_KEY = "paperless.sidebar.collapsed";
 
-const navigation = [
+type NavigationItem = { label: string; icon: typeof IconHome; href: string };
+
+const navigation: NavigationItem[] = [
     { label: "Overview", icon: IconHome, href: "/" },
     { label: "Documents", icon: IconFiles, href: "/documents" },
     { label: "Workflows", icon: IconGalaxy, href: "/workflows" },
     { label: "Signatures", icon: IconSignature, href: "/signatures" },
     { label: "Folders", icon: IconFolder, href: "/folders" },
+];
+
+const preferences: NavigationItem[] = [
+    { label: "Settings", icon: IconSettings, href: "/settings" },
 ];
 
 function isActive(url: string, href: string) {
@@ -60,6 +68,9 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
     const [collapsed, setCollapsed] = useState(getInitialSidebarState);
 
     const { url } = usePage();
+    // The mobile drawer has room for labels, so it always shows them.
+    const isMobile = useMediaQuery("(max-width: 48em)", false);
+    const compact = collapsed && !isMobile;
 
     function toggleSidebar() {
         setCollapsed((current) => {
@@ -75,40 +86,57 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         });
     }
 
-    function renderNavLink(item: (typeof navigation)[number]) {
+    function renderNavLink(item: NavigationItem) {
         const Icon = item.icon;
+        const active = isActive(url, item.href);
 
-        const link = (
-            <NavLink
-                component={Link}
-                href={item.href}
-                label={collapsed ? undefined : item.label}
-                leftSection={<Icon size={20} stroke={1.5} />}
-                active={isActive(url, item.href)}
-                onClick={close}
-                variant="light"
-                styles={
-                    collapsed
-                        ? {
-                              root: {
-                                  justifyContent: "center",
-                                  paddingInline: 0,
-                              },
-                              section: {
-                                  marginInlineEnd: 0,
-                              },
-                          }
-                        : undefined
-                }
-            />
-        );
+        if (!compact) {
+            return (
+                <NavLink
+                    key={item.href}
+                    component={Link}
+                    href={item.href}
+                    label={item.label}
+                    leftSection={<Icon size={20} stroke={1.5} />}
+                    active={active}
+                    onClick={close}
+                    variant="light"
+                />
+            );
+        }
 
-        return collapsed ? (
+        return (
             <Tooltip key={item.href} label={item.label} position="right" withArrow>
-                {link}
+                <ActionIcon
+                    component={Link}
+                    href={item.href}
+                    onClick={close}
+                    size={44}
+                    radius="md"
+                    variant={active ? "light" : "subtle"}
+                    color={active ? undefined : "gray"}
+                    aria-label={item.label}
+                    aria-current={active ? "page" : undefined}
+                >
+                    <Icon size={20} stroke={1.5} />
+                </ActionIcon>
             </Tooltip>
-        ) : (
-            <div key={item.href}>{link}</div>
+        );
+    }
+
+    function renderGroup(label: string, items: NavigationItem[]) {
+        return (
+            <Stack gap={compact ? 6 : 2} align={compact ? "center" : "stretch"}>
+                {compact ? (
+                    <Divider w={32} my={6} />
+                ) : (
+                    <Text size="xs" fw={700} c="dimmed" tt="uppercase" mt="md" mb={6}>
+                        {label}
+                    </Text>
+                )}
+
+                {items.map(renderNavLink)}
+            </Stack>
         );
     }
 
@@ -146,79 +174,45 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                     </Group>
                 </AppShell.Header>
 
-                <AppShell.Navbar p={collapsed ? "xs" : "md"}>
-                    <AppShell.Section mb="md">
-                        <Group
-                            justify={collapsed ? "center" : "space-between"}
-                            align="center"
-                            wrap="nowrap"
-                        >
-                            {!collapsed && (
-                                <Text size="xs" fw={700} c="dimmed" tt="uppercase">
+                <AppShell.Navbar p={compact ? "sm" : "md"}>
+                    <AppShell.Section grow>
+                        {/* The first group's divider would sit under nothing, so it gets none. */}
+                        <Stack gap={compact ? 6 : 2} align={compact ? "center" : "stretch"}>
+                            {!compact && (
+                                <Text size="xs" fw={700} c="dimmed" tt="uppercase" mb={6}>
                                     Workspace
                                 </Text>
                             )}
 
+                            {navigation.map(renderNavLink)}
+                        </Stack>
+
+                        {renderGroup("Preferences", preferences)}
+                    </AppShell.Section>
+
+                    <AppShell.Section visibleFrom="sm" pt="sm">
+                        <Group justify={compact ? "center" : "flex-end"}>
                             <Tooltip
                                 label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
                                 position="right"
                                 withArrow
                             >
-                                <UnstyledButton
+                                <ActionIcon
                                     onClick={toggleSidebar}
-                                    p="xs"
-                                    style={{ display: "flex" }}
+                                    variant="subtle"
+                                    color="gray"
+                                    size={compact ? 44 : "lg"}
+                                    radius="md"
+                                    aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
                                 >
                                     {collapsed ? (
                                         <IconLayoutSidebarLeftExpand size={20} stroke={1.5} />
                                     ) : (
                                         <IconLayoutSidebarLeftCollapse size={20} stroke={1.5} />
                                     )}
-                                </UnstyledButton>
+                                </ActionIcon>
                             </Tooltip>
                         </Group>
-                    </AppShell.Section>
-
-                    <AppShell.Section>
-                        {navigation.map(renderNavLink)}
-
-                        <div style={{ marginTop: 24 }}>
-                            {!collapsed && (
-                                <Text size="xs" fw={700} c="dimmed" mb="sm" tt="uppercase">
-                                    Preferences
-                                </Text>
-                            )}
-
-                            {collapsed ? (
-                                <Tooltip label="Settings" position="right" withArrow>
-                                    <NavLink
-                                        component={Link}
-                                        href="/settings"
-                                        leftSection={<IconSettings size={20} stroke={1.5} />}
-                                        active={isActive(url, "/settings")}
-                                        onClick={close}
-                                        styles={{
-                                            root: {
-                                                justifyContent: "center",
-                                                paddingInline: 0,
-                                            },
-                                            section: {
-                                                marginInlineEnd: 0,
-                                            },
-                                        }}
-                                    />
-                                </Tooltip>
-                            ) : (
-                                <NavLink
-                                    component={Link}
-                                    href="/settings"
-                                    label="Settings"
-                                    leftSection={<IconSettings size={20} stroke={1.5} />}
-                                    active={isActive(url, "/settings")}
-                                    onClick={close}
-                                />
-                            )}
-                        </div>
                     </AppShell.Section>
                 </AppShell.Navbar>
 

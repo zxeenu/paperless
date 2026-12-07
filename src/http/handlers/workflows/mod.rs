@@ -6,3 +6,4 @@ pub mod show_query;
 pub mod signature_placement_page;
 pub mod start_action;
 pub mod update_action;
+pub mod workflows_page;

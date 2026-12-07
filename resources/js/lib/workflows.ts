@@ -42,7 +42,6 @@ export async function startWorkflow(workflow: { id: string; subject: string }): 
         throw new Error(error?.message ?? "Could not start the workflow.");
     }
 
-    // The server tells the user how it went over Reverb. Until it sends workflows out, a
-    // ready workflow stays a draft.
+    // The server tells the user and the first signatories over Reverb.
     return data.status !== "draft";
 }

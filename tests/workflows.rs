@@ -1,7 +1,7 @@
 use app::events::user_notified::UserNotified;
 use app::models::{
-    Document, DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant, Tenant,
-    TenantUser, User, WorkflowStatus,
+    Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
+    DocumentWorkflowParticipant, Tenant, TenantUser, User, WorkflowLevelStatus, WorkflowStatus,
 };
 use laravel::broadcast;
 use laravel::testing::prelude::*;
@@ -540,8 +540,82 @@ async fn a_draft_cannot_start_until_everyone_has_a_box(app: Application) -> lara
 }
 
 #[laravel::test]
-async fn a_ready_draft_passes_the_start_checks(app: Application) -> laravel::Result<()> {
+async fn starting_a_draft_activates_its_first_level(app: Application) -> laravel::Result<()> {
     let broadcasts = broadcast::fake();
+    let tenant = Tenant::factory().create().await?;
+    let owner = member_of(&tenant).await?;
+    let first_signer = member_of(&tenant).await?;
+    let later_signer = member_of(&tenant).await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let workflow = draft_workflow(&document, &[&first_signer]).await?;
+
+    let second_level = DocumentWorkflowLevel::factory()
+        .for_(DocumentWorkflowLevel::document_workflow, &workflow)
+        .level(2)
+        .create()
+        .await?;
+    DocumentWorkflowParticipant::factory()
+        .for_(DocumentWorkflowParticipant::document_workflow_level, &second_level)
+        .for_(DocumentWorkflowParticipant::user, &later_signer)
+        .create()
+        .await?;
+
+    for signer in [&first_signer, &later_signer] {
+        DocumentWorkflowField::factory()
+            .for_(
+                DocumentWorkflowField::document_workflow_participant,
+                &participant_of(signer).await?,
+            )
+            .create()
+            .await?;
+    }
+
+    app.post(format!("/workflows/{}/start", workflow.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        .assert_json_path_where("status", |status: String| status == "pending");
+
+    let workflow = DocumentWorkflow::find_or_fail(workflow.id).await?;
+    assert_eq!(workflow.status, WorkflowStatus::Pending);
+    assert_eq!(workflow.current_level, Some(1));
+    assert!(workflow.started_at.is_some());
+    assert_eq!(workflow.original_document_sha256, document.sha256);
+
+    let levels = DocumentWorkflowLevel::query()
+        .filter(DocumentWorkflowLevel::document_workflow_id.eq(workflow.id))
+        .order_by(DocumentWorkflowLevel::level.asc())
+        .get()
+        .await?;
+    assert_eq!(levels[0].status, WorkflowLevelStatus::Active);
+    assert!(levels[0].activated_at.is_some());
+    assert_eq!(levels[1].status, WorkflowLevelStatus::Pending);
+
+    let audit = DocumentWorkflowAuditLog::query()
+        .filter(DocumentWorkflowAuditLog::document_workflow_id.eq(workflow.id))
+        .get()
+        .await?;
+    assert_eq!(audit.len(), 1);
+    assert_eq!(audit[0].action, "workflow.started");
+    assert_eq!(audit[0].user_id, Some(owner.id));
+    assert_eq!(audit[0].subject_id, Some(levels[0].id));
+
+    // Only the active level is asked to sign; the owner hears that it went out.
+    let channel_of = |user: &User| format!("private-users.{}", user.id);
+    broadcasts.assert_broadcasted_where::<UserNotified>(|event| {
+        event.channels == [channel_of(&first_signer)] && event.payload["title"] == "Your signature is needed"
+    });
+    broadcasts.assert_broadcasted_where::<UserNotified>(|event| {
+        event.channels == [channel_of(&owner)] && event.payload["title"] == "Workflow started"
+    });
+    broadcasts.assert_broadcasted_times::<UserNotified>(2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_workflow_can_only_start_once(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
     let document = Document::factory().for_tenant(tenant.id).create().await?;
@@ -555,20 +629,22 @@ async fn a_ready_draft_passes_the_start_checks(app: Application) -> laravel::Res
         .create()
         .await?;
 
-    // Starting is a placeholder for now: the checks pass but the workflow stays a draft.
-    app.post(format!("/workflows/{}/start", workflow.id))
-        .header("Host", &tenant.domain)
-        .acting_as(&user)
-        .await
-        .assert_ok()
-        .assert_json_path_where("status", |status: String| status == "draft");
+    let start = || {
+        app.post(format!("/workflows/{}/start", workflow.id))
+            .header("Host", &tenant.domain)
+            .header("Accept", "application/json")
+            .acting_as(&user)
+    };
 
-    let channel = format!("private-users.{}", user.id);
-    broadcasts.assert_broadcasted_where::<UserNotified>(|event| {
-        event.channels == [channel.as_str()]
-            && event.payload["type"] == "info"
-            && event.payload["title"] == "Ready to start"
-    });
+    start().await.assert_ok();
+    start()
+        .await
+        .assert_status(409)
+        .assert_json_path_where("message", |message: String| {
+            message == "This workflow has already started."
+        });
+
+    assert_eq!(DocumentWorkflowAuditLog::query().count().await?, 1);
 
     Ok(())
 }
