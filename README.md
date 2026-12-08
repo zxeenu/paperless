@@ -483,7 +483,7 @@ laravel mail:test you@example.com
 
 ### Before you start
 
-- **A server** with Docker and ports 80 and 443 open. Compiling the Rust release build needs about 4 GB of memory, so add swap on a smaller server, or build elsewhere (below).
+- **A server** with Docker and ports 80 and 443 open. [`infra/production/README.md`](infra/production/README.md) lists every port the server needs, so you can close the rest. Compiling the Rust release build needs about 4 GB of memory, so add swap on a smaller server, or build elsewhere (below).
 - **Cloudflare DNS:** two A records pointing at the server, `DOMAIN` and `*.DOMAIN`, both **DNS only** (grey cloud). Then an API token with _Zone → DNS → Edit_ on that zone, which Traefik uses to prove the domain to Let's Encrypt. Let's Encrypt only issues wildcard certificates that way.
 - **Resend:** a verified sending domain and an API key.
 
@@ -510,18 +510,31 @@ docker compose run --rm app mail:test you@example.com
 git pull && infra/production/deploy.sh
 ```
 
-`deploy.sh` rebuilds the image, runs migrations and the permissions seeder, then restarts every container. Running uploads and in-flight requests get the server's shutdown grace period. The frontend is compiled with `DOMAIN` and `REVERB_APP_KEY` built in, so changing either needs a rebuild, which `deploy.sh` does.
+`deploy.sh` builds the checkout as `paperless:<commit>`, runs migrations and the permissions seeder, then restarts every container and waits for them to become healthy. Only then does it record the tag as `IMAGE_TAG` in `.env`, so later `docker compose` commands use the same image. It keeps the five newest builds. Running uploads and in-flight requests get the server's shutdown grace period. The frontend is compiled with `DOMAIN` and `REVERB_APP_KEY` built in, so changing either needs a rebuild, which `deploy.sh` does.
+
+### Rolling back
+
+```bash
+cd infra/production
+docker image ls paperless                       # the kept builds, newest first
+sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=<tag>/' .env
+docker compose up -d
+```
+
+Migrations only go forward, so an older build runs against the newer schema. That works as long as the newer migrations only added tables and nullable columns. If they changed anything else, restore the backup taken before the deploy (below).
 
 ### Building elsewhere
 
 On a small server, build on your machine and copy the image over instead of running `deploy.sh`'s build:
 
 ```bash
-cd infra/production && docker compose build app     # with the server's .env here
-docker save paperless:latest | ssh server docker load
+cd infra/production                                  # with the server's .env here
+export IMAGE_TAG=$(git rev-parse --short=12 HEAD)
+docker compose build app
+docker save paperless:$IMAGE_TAG | ssh server docker load
 ```
 
-Then run `deploy.sh` on the server with its `docker compose build app` line skipped.
+Then check out the same commit on the server and run `SKIP_BUILD=1 infra/production/deploy.sh`.
 
 ### Other hosts
 
@@ -532,9 +545,38 @@ Then run `deploy.sh` on the server with its `docker compose build app` line skip
 - **Reverb's address is built in.** The frontend is compiled with `VITE_REVERB_HOST`, `VITE_REVERB_PORT`, `VITE_REVERB_SCHEME` and `VITE_REVERB_APP_KEY`. With a managed Reverb, such as Laravel Cloud's, build with its values.
 - **Storage must be RustFS.** Paperless learns that an upload finished from RustFS's webhook, which `setup` configures. RustFS can run anywhere the app can reach it, but S3, Cloudflare R2 or other object storage would need their own upload events wired to the app, and a different `setup`. This is the one part that needs code to change.
 
+### Security notes
+
+- **Traefik never touches the Docker socket.** It reads container labels through `docker-api`, a socket proxy on an internal network that allows only container lists and events. A read-only socket mount would still expose the whole Docker API, which amounts to root on the host.
+- **Storage CORS allows any origin.** RustFS accepts only exact origins or `*`, and organization subdomains are created at runtime, so it has to be `*`. In that mode RustFS never sends credentials. A signed URL is the only thing that grants access, and it expires.
+- **The RustFS console** listens only on the server's loopback: `ssh -L 9001:127.0.0.1:9001 server`, then open `http://localhost:9001`.
+- **Queue and cache run in PostgreSQL.** That's enough for a small deployment. Watch queue delays (`SELECT count(*), min(available_at) FROM jobs`) and database load as usage grows.
+
 ### Backups
 
-Everything worth keeping is in two Docker volumes: `postgres-data` (records, audit trails) and `rustfs-data` (every document, signed copy and signature). Back up both together, for example a nightly `docker compose exec postgres pg_dump -U paperless paperless` plus a copy of the RustFS volume. The RustFS console is only on the server's loopback: `ssh -L 9001:127.0.0.1:9001 server`, then open `http://localhost:9001`.
+Everything worth keeping is in two Docker volumes: `postgres-data` (records, audit trails) and `rustfs-data` (every document, signed copy and signature). Each references the other, so back them up together, with the writers stopped for the minute it takes:
+
+```bash
+cd infra/production && day=$(date +%F)
+docker compose stop app queue rustfs
+docker compose exec -T postgres pg_dump -U paperless -Fc paperless > paperless-$day.dump
+docker run --rm -v paperless-production_rustfs-data:/data:ro -v "$PWD":/backup alpine \
+    tar czf /backup/rustfs-$day.tar.gz -C /data .
+docker compose start rustfs app queue
+```
+
+Copy both files off the server. To restore a pair:
+
+```bash
+docker compose stop app queue reverb rustfs
+docker compose exec -T postgres sh -c 'dropdb -U paperless paperless && createdb -U paperless paperless'
+docker compose exec -T postgres pg_restore -U paperless -d paperless --no-owner < paperless-<day>.dump
+docker run --rm -v paperless-production_rustfs-data:/data -v "$PWD":/backup alpine \
+    sh -c 'find /data -mindepth 1 -delete && tar xzf /backup/rustfs-<day>.tar.gz -C /data'
+docker compose up -d
+```
+
+A backup is only proven once it has been restored. Rehearse a restore on a scratch server before storing documents you can't lose, then check that an old document still opens and downloads.
 
 ## Testing
 

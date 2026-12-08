@@ -19,6 +19,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_providers(|providers| {
             providers.add(crate::routes::register_openapi_operations(
                 OpenApiServiceProvider::new()
+                    .ignore_default_routes()
                     .routes(|_| true)
                     .with_document_transformers(|document| {
                         let schema =

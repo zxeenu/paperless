@@ -3,7 +3,9 @@
 name: paperless-production
 
 x-app: &app
-    image: paperless:latest
+    # deploy.sh tags each build with its commit and records the tag in .env, so an earlier
+    # image stays around to roll back to.
+    image: paperless:${IMAGE_TAG:-latest}
     restart: unless-stopped
     environment:
         APP_NAME: ${APP_NAME:-Paperless}
@@ -119,7 +121,7 @@ services:
         networks: [paperless]
 
     rustfs:
-        image: rustfs/rustfs:latest
+        image: rustfs/rustfs:1.0.7
         restart: unless-stopped
         command: /data
         environment:
@@ -129,7 +131,9 @@ services:
             RUSTFS_CONSOLE_ADDRESS: ":9001"
             RUSTFS_CONSOLE_ENABLE: "true"
             RUSTFS_OBS_LOGGER_LEVEL: info
-            # Browsers upload from the platform and every organization's subdomain.
+            # Browsers upload from the platform and every organization's subdomain. RustFS takes
+            # only exact origins or "*", and organizations are created at runtime, so it must be
+            # "*". That mode never sends credentials; the signed URL alone grants access.
             RUSTFS_CORS_ALLOWED_ORIGINS: "*"
             RUSTFS_NOTIFY_ENABLE: "true"
             RUSTFS_NOTIFY_WEBHOOK_ENABLE_PRIMARY: "on"
@@ -156,6 +160,7 @@ services:
         restart: unless-stopped
         command:
             - --providers.docker=true
+            - --providers.docker.endpoint=tcp://docker-api:2375
             - --providers.docker.exposedbydefault=false
             - --providers.docker.network=paperless-production_paperless
             - --entrypoints.web.address=:80
@@ -175,16 +180,31 @@ services:
             - "80:80"
             - "443:443"
         volumes:
-            - /var/run/docker.sock:/var/run/docker.sock:ro
             - letsencrypt:/letsencrypt
         networks:
+            docker-api:
             paperless:
                 # The app signs and uses storage links on s3.DOMAIN; this keeps those requests
                 # inside the server.
                 aliases:
                     - s3.${DOMAIN}
 
+    # Traefik faces the internet, so it never touches the Docker socket: a read-only mount still
+    # exposes the whole Docker API, which is root on the host. This proxy answers only the read
+    # requests Traefik's routing needs (container lists and events) and refuses every write.
+    docker-api:
+        image: tecnativa/docker-socket-proxy:v0.5.0
+        restart: unless-stopped
+        environment:
+            CONTAINERS: "1"
+            POST: "0"
+        volumes:
+            - /var/run/docker.sock:/var/run/docker.sock:ro
+        networks: [docker-api]
+
 networks:
+    docker-api:
+        internal: true
     paperless:
         ipam:
             config:

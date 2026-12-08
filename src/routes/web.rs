@@ -1,8 +1,8 @@
 use crate::{
     http::middleware::{
-        ensure_platform_admin::ensure_platform_admin, ensure_tenant_membership::ensure_tenant_membership,
-        ensure_user_enabled::ensure_user_enabled, identify_tenant::identify_tenant,
-        is_platform_domain::is_platform_domain, log_impersonation::log_impersonation,
+        ensure_not_production::ensure_not_production, ensure_platform_admin::ensure_platform_admin,
+        ensure_tenant_membership::ensure_tenant_membership, ensure_user_enabled::ensure_user_enabled,
+        identify_tenant::identify_tenant, is_platform_domain::is_platform_domain, log_impersonation::log_impersonation,
     },
     routes::register_tagged_routes,
 };
@@ -34,6 +34,13 @@ pub fn routes(route: &mut Router) {
             ensure_platform_admin,
         )),
     );
+
+    route
+        .get("/docs/api", laravel_openapi::docs_ui)
+        .middleware(ensure_not_production);
+    route
+        .get("/docs/api.json", laravel_openapi::docs_json)
+        .middleware(ensure_not_production);
 
     route.fallback(async || laravel::abort(404));
 }
