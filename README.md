@@ -36,6 +36,12 @@ Built with a multi-tenant architecture, Paperless is designed to support multipl
 
 These are the intended product capabilities; implementation is ongoing.
 
+### Signature type
+
+Paperless currently supports **electronic signature workflows only**. A signature is an image of the signatory's saved signature, stamped into the PDF after they approve, backed by the workflow's audit trail and SHA-256 fingerprints of the original and of each signature used.
+
+These are **not digital signatures**: the signed PDF carries no certificate-based cryptographic signature, so PDF readers won't show it as signed, and nothing in the file itself proves who signed it. Nor are they **advanced or qualified electronic signatures** (as defined, for example, by eIDAS), which require signer identity verification and signing keys under the signer's sole control. Check that a simple electronic signature is enough for the documents you put through Paperless.
+
 ## How Document Approval Works
 
 An electronic signature workflow takes one PDF through one or more **levels** of signatories, in order. Every signatory in a level must approve before the next level is asked; one rejection ends the workflow. The screenshots below follow a two-level services agreement from upload to signed copy.

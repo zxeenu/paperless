@@ -305,6 +305,10 @@ const faqs: { question: string; answer: string }[] = [
         answer: "Each member draws their signature once, or uploads it as a PNG, and it's kept with their account. When they approve, it's placed in the boxes the requester marked. After the final approval, Paperless makes a signed copy with every signature stamped in and an audit trail appended.",
     },
     {
+        question: "Are these digital signatures?",
+        answer: "No. Paperless currently supports electronic signature workflows only: your saved signature is stamped into the PDF, backed by an audit trail and SHA-256 fingerprints. They aren't digital signatures, as the PDF carries no certificate-based signature, and they aren't advanced or qualified electronic signatures, which need verified signer identity and signing keys. Check that a simple electronic signature is enough for your documents.",
+    },
+    {
         question: "How can someone check a signed copy hasn't been altered?",
         answer: "Paperless records the SHA-256 fingerprint of the original when the workflow starts and checks it again before making the signed copy. Both fingerprints are shown with the documents and in the signed copy's audit trail, so anyone can compare a file against them.",
     },
