@@ -1,9 +1,40 @@
-use app::models::{User, tenant::Tenant, tenant_user::TenantUser};
+use app::models::{DynamicPlatformConfig, PlatformConfigKey, User, tenant::Tenant, tenant_user::TenantUser};
 use laravel::testing::prelude::*;
+use serde_json::json;
 
 #[laravel::test]
-async fn guests_see_the_landing_page(app: Application) {
-    app.get("/").await.assert_ok().assert_inertia().component("Landing");
+async fn guests_see_the_landing_page(app: Application) -> laravel::Result<()> {
+    // With nothing chosen, there's no contact email and the demo is this app's sign-in page.
+    let sign_in = format!("{}/login", laravel::config().app.url.trim_end_matches('/'));
+    app.get("/")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Landing")
+        .equals("contact_email", serde_json::Value::Null)
+        .equals("demo_url", sign_in);
+
+    let admin = User::factory().create().await?;
+    DynamicPlatformConfig::set(
+        PlatformConfigKey::ContactEmailAddress,
+        json!("hello@paperless.example"),
+        admin.id,
+    )
+    .await?;
+    DynamicPlatformConfig::set(
+        PlatformConfigKey::DemoUrl,
+        json!("https://demo.paperless.example/login"),
+        admin.id,
+    )
+    .await?;
+
+    app.get("/")
+        .await
+        .assert_inertia()
+        .equals("contact_email", "hello@paperless.example")
+        .equals("demo_url", "https://demo.paperless.example/login");
+
+    Ok(())
 }
 
 #[laravel::test]

@@ -1835,7 +1835,12 @@ export interface components {
              */
             unread: boolean;
         };
-        LandingPageProps: Record<string, never>;
+        LandingPageProps: {
+            /** @description Where to ask about an organisational setup: the platform's `contact_email_address`, if set. */
+            contact_email?: string | null;
+            /** @description Where "Try the demo" leads: the platform's `demo_url`, or this app's sign-in page. */
+            demo_url: string;
+        };
         Login: {
             /** Format: email */
             email: string;

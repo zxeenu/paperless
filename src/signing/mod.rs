@@ -279,6 +279,7 @@ fn describe(action: &str) -> String {
         "participant.rejected" => "rejected the document",
         "level.activated" => "completed a level, and the next one started",
         "workflow.approved" => "gave the final approval",
+        "workflow.signed_document_created" => "made the signed copy",
         other => other,
     }
     .to_string()

@@ -13,6 +13,8 @@ pub enum PlatformConfigKey {
     ContactEmailAddress,
     #[serde(rename = "max_pdf_upload_mb")]
     MaxPdfUploadMb,
+    #[serde(rename = "demo_url")]
+    DemoUrl,
 }
 
 /// The most a platform admin can allow a PDF to be, in MB.
@@ -22,12 +24,14 @@ impl ConfigKeyDefinition for PlatformConfigKey {
     const ALL: &'static [Self] = &[
         PlatformConfigKey::ContactEmailAddress,
         PlatformConfigKey::MaxPdfUploadMb,
+        PlatformConfigKey::DemoUrl,
     ];
 
     fn name(self) -> &'static str {
         match self {
             PlatformConfigKey::ContactEmailAddress => "contact_email_address",
             PlatformConfigKey::MaxPdfUploadMb => "max_pdf_upload_mb",
+            PlatformConfigKey::DemoUrl => "demo_url",
         }
     }
 
@@ -35,6 +39,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
         match self {
             PlatformConfigKey::ContactEmailAddress => "Contact email address",
             PlatformConfigKey::MaxPdfUploadMb => "Largest PDF upload (MB)",
+            PlatformConfigKey::DemoUrl => "Demo link",
         }
     }
 
@@ -46,6 +51,9 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::MaxPdfUploadMb => {
                 "The largest PDF anyone can upload, in megabytes: a whole number from 1 to 1024."
             }
+            PlatformConfigKey::DemoUrl => {
+                "Where the landing page's “Try the demo” buttons lead, such as https://demo.example.com/login. Leave empty for this app's own sign-in page."
+            }
         }
     }
 
@@ -53,6 +61,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
         match self {
             PlatformConfigKey::ContactEmailAddress => ConfigType::String,
             PlatformConfigKey::MaxPdfUploadMb => ConfigType::Number,
+            PlatformConfigKey::DemoUrl => ConfigType::String,
         }
     }
 
@@ -60,6 +69,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
         match self {
             PlatformConfigKey::ContactEmailAddress => json!(""),
             PlatformConfigKey::MaxPdfUploadMb => json!(25),
+            PlatformConfigKey::DemoUrl => json!(""),
         }
     }
 
@@ -75,8 +85,24 @@ impl ConfigKeyDefinition for PlatformConfigKey {
                 Some(1..=MAX_PDF_UPLOAD_MB_CEILING) => Ok(()),
                 _ => Err("Must be a whole number from 1 to 1024."),
             },
+            PlatformConfigKey::DemoUrl => match value.as_str() {
+                Some(url) if !url.is_empty() && !looks_like_web_address(url) => {
+                    Err("Must be a web address starting with https:// or http://.")
+                }
+                _ => Ok(()),
+            },
         }
     }
+}
+
+/// An `http` or `https` address with a host and no spaces: enough to catch typos.
+fn looks_like_web_address(text: &str) -> bool {
+    let rest = text.strip_prefix("https://").or_else(|| text.strip_prefix("http://"));
+
+    rest.is_some_and(|rest| {
+        let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+        !host.is_empty() && !text.chars().any(char::is_whitespace)
+    })
 }
 
 /// One `@` between a local part and a domain with a dot, and no spaces: enough to catch typos.
@@ -135,6 +161,24 @@ impl DynamicPlatformConfig {
             .unwrap_or(25);
 
         Ok(megabytes * 1024 * 1024)
+    }
+
+    /// Where the landing page's demo buttons lead: the platform's choice, or this app's sign-in
+    /// page. Not the bare `APP_URL`, since that's the landing page again for guests.
+    pub async fn demo_url() -> laravel::Result<String> {
+        let chosen = Self::current(PlatformConfigKey::DemoUrl)
+            .await?
+            .as_str()
+            .map(str::trim)
+            .unwrap_or_default()
+            .to_string();
+
+        if chosen.is_empty() {
+            let app_url = laravel::config().app.url.trim_end_matches('/').to_string();
+            return Ok(format!("{app_url}/login"));
+        }
+
+        Ok(chosen)
     }
 
     /// Every key with a stored value, as name and value pairs.
@@ -199,6 +243,19 @@ mod tests {
         assert!(key.check(&json!("help@localhost")).is_err());
         assert!(key.check(&json!("help me@paperless.example")).is_err());
         assert!(key.check(&json!(true)).is_err());
+    }
+
+    #[test]
+    fn the_demo_link_must_be_empty_or_a_web_address() {
+        let key = PlatformConfigKey::DemoUrl;
+
+        assert!(key.check(&json!("")).is_ok());
+        assert!(key.check(&json!("https://demo.paperless.example/login")).is_ok());
+        assert!(key.check(&json!("http://localhost:8000")).is_ok());
+        assert!(key.check(&json!("demo.paperless.example")).is_err());
+        assert!(key.check(&json!("https://")).is_err());
+        assert!(key.check(&json!("https://demo .example")).is_err());
+        assert!(key.check(&json!("javascript:alert(1)")).is_err());
     }
 
     #[test]

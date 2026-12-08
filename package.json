@@ -56,6 +56,7 @@
         "laravel-vite-plugin": "^3.2.0",
         "nodemon": "3.1.11",
         "openapi-typescript": "^7.13.0",
+        "playwright-core": "^1.65.2",
         "postcss": "^8.5.34",
         "postcss-preset-mantine": "^1.18.0",
         "postcss-simple-vars": "^7.0.1",

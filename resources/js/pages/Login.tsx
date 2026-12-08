@@ -1,4 +1,4 @@
-import { useForm } from "@inertiajs/react";
+import { Link, useForm } from "@inertiajs/react";
 import {
     Alert,
     Anchor,
@@ -14,7 +14,7 @@ import {
     TextInput,
     Title,
 } from "@mantine/core";
-import { IconLock, IconMail } from "@tabler/icons-react";
+import { IconArrowLeft, IconLock, IconMail } from "@tabler/icons-react";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import type { components } from "@/types/api";
@@ -51,6 +51,19 @@ export default function Login({
 
     return (
         <>
+            <Box pos="absolute" top="var(--mantine-spacing-md)" left="var(--mantine-spacing-md)">
+                <Button
+                    component={Link}
+                    href="/"
+                    variant="subtle"
+                    color="gray"
+                    size="sm"
+                    leftSection={<IconArrowLeft size={16} />}
+                >
+                    Home
+                </Button>
+            </Box>
+
             <Box pos="absolute" top="var(--mantine-spacing-md)" right="var(--mantine-spacing-md)">
                 <ColorSchemeToggle />
             </Box>

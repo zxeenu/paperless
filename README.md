@@ -36,6 +36,62 @@ Built with a multi-tenant architecture, Paperless is designed to support multipl
 
 These are the intended product capabilities; implementation is ongoing.
 
+## How Document Approval Works
+
+An electronic signature workflow takes one PDF through one or more **levels** of signatories, in order. Every signatory in a level must approve before the next level is asked; one rejection ends the workflow. The screenshots below follow a two-level services agreement from upload to signed copy.
+
+### 1. Upload the document
+
+Anyone in the organization can upload a PDF from **Documents**. The browser sends it straight to storage; once storage reports it arrived, Paperless checks that it really is a PDF that opens without a password, within the platform's size limit, and records its SHA-256. Files that fail are deleted and the uploader is told why.
+
+![The documents list with the uploaded agreement](docs/images/1-documents.png)
+
+### 2. Choose the levels and signatories
+
+From the document's actions, **Configure signature workflow** sets the approval path: named levels (here _Operations_, then _Northwind_), each with one or more members of the organization. The workflow is a draft until it starts, and can be edited freely.
+
+### 3. Place the signature boxes
+
+On **Place signature fields**, choose a signatory and draw their boxes on the page where they sign. Every signatory needs at least one box before the workflow can start.
+
+![Placing a signature box for each signatory](docs/images/2-signature-placement.png)
+
+### 4. Start the workflow
+
+Starting it asks the first level for signatures. The approvals page shows where the workflow is, who has decided, and its history.
+
+![The approvals page while the first level is waiting](docs/images/3-approvals-pending.png)
+
+### 5. Signatories are notified
+
+Each signatory is told when their level is reached: in the app (the bell, with an unread count, updated live over Reverb) and by email. Platform admins choose which notifications are on, and whether organizations may change them; organizations can likewise let their members choose. The requester also hears when the workflow is approved and when the signed copy is ready.
+
+![The requester's notifications after the final approval](docs/images/5-notification.png)
+
+### 6. Review and sign
+
+A signatory signs with the signature they saved under **Signatures** (a PNG, checked before it can be used):
+
+![A saved signature](docs/images/4-saved-signature.png)
+
+On the review page they read the document, see where their signature goes, and **Approve and sign**, or reject it with a reason. When the last signatory of a level approves, the next level is asked.
+
+![Reviewing the agreement before signing](docs/images/6-review.png)
+
+### 7. The signed copy
+
+When the final level approves, Paperless makes the signed copy in the background, and both files can be downloaded from the approvals page with their SHA-256. If making the copy fails, the creator can retry it.
+
+![The approved workflow with its signed copy and original](docs/images/7-approvals-signed.png)
+
+The original is never changed. The signed copy has each signature stamped into its box:
+
+![The signed agreement](docs/images/8-signed-page.png)
+
+and an audit trail appended as the last pages: the workflow, the original's SHA-256, each signatory's decision with the SHA-256 of the signature they used, and every recorded event, in UTC.
+
+![The audit trail appended to the signed copy](docs/images/9-audit-trail.png)
+
 ## Architecture
 
 Paperless is built around a Rust backend and a React frontend, with Laravel for Rust providing the application framework.
@@ -310,6 +366,17 @@ Check frontend types with:
 ```bash
 npm run types:check
 ```
+
+### Screenshots
+
+The images in `docs/images` and `public/images` (used by the landing page) come from running one workflow, from upload to signed copy, against the local app in your installed Chrome:
+
+```bash
+npm run dev                   # in another terminal
+node scripts/screenshots.mjs
+```
+
+It signs in as the development admin and two development users from `laravel dev_setup` (whose password is `password`), so it writes a document, a workflow and two saved signatures to your local database. Set `APP_URL` to run it against another address.
 
 ## Testing
 

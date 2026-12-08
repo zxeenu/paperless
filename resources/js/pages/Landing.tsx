@@ -4,6 +4,7 @@ import {
     Badge,
     Box,
     Button,
+    type ButtonProps,
     Container,
     Grid,
     Group,
@@ -18,23 +19,32 @@ import {
 import {
     IconArrowDownRight,
     IconArrowUpRight,
+    IconBell,
+    IconBuildingSkyscraper,
     IconCheck,
+    IconFileCertificate,
     IconFileText,
+    IconFingerprint,
     IconGitBranch,
     IconHistory,
     IconLock,
+    IconMail,
+    IconShieldCheck,
     IconSignature,
+    IconUserShare,
     IconUsers,
 } from "@tabler/icons-react";
 import type { CSSProperties } from "react";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
+import type { components } from "@/types/api";
+
+type PageProps = components["schemas"]["LandingPageProps"];
 
 const ink = "var(--landing-ink)";
 const muted = "var(--landing-muted)";
 const paper = "var(--landing-paper)";
 const green = "#b9e4a6";
 const fixedInk = "#18231f"; // for surfaces that stay light in both themes
-const contactEmail = "example@example.com";
 
 const solidButton = {
     "--button-bg": "var(--landing-ink)",
@@ -62,7 +72,7 @@ const processSteps: {
     {
         number: "01",
         title: "Upload the document",
-        description: "Bring the source PDF into its workspace.",
+        description: "The PDF is checked and fingerprinted as it arrives.",
         icon: IconFileText,
     },
     {
@@ -74,45 +84,122 @@ const processSteps: {
     {
         number: "03",
         title: "Review and sign",
-        description: "Participants act when the workflow reaches them.",
+        description: "Signatories are notified when the workflow reaches their level.",
         icon: IconSignature,
     },
     {
         number: "04",
-        title: "Keep the record",
-        description: "Follow decisions and activity in one history.",
+        title: "Keep the signed copy",
+        description: "Signatures stamped in, audit trail appended, SHA-256 recorded.",
         icon: IconHistory,
     },
 ];
+
+const tour: { image: string; title: string; description: string }[] = [
+    {
+        image: "/images/2-signature-placement.jpg",
+        title: "Place the signature boxes",
+        description: "Pick each signatory and put their boxes exactly where they sign.",
+    },
+    {
+        image: "/images/6-review.jpg",
+        title: "Review and sign",
+        description: "When their level is reached, each signatory reads the document and signs.",
+    },
+    {
+        image: "/images/7-approvals-signed.jpg",
+        title: "Download the signed copy",
+        description: "Every decision and the history stay with the workflow, beside both files.",
+    },
+];
+
+/** A screenshot in a soft frame, so it reads as a picture of the app rather than the page. */
+function Screenshot({ src, alt }: { src: string; alt: string }) {
+    return (
+        <Box
+            component="img"
+            src={src}
+            alt={alt}
+            loading="lazy"
+            w="100%"
+            display="block"
+            style={{
+                borderRadius: 12,
+                border: "1px solid var(--landing-border)",
+                boxShadow: "0 18px 50px rgba(24, 35, 31, .12)",
+                background: "#fff",
+            }}
+        />
+    );
+}
 
 const features = [
     {
         icon: IconFileText,
         number: "01",
-        title: "Documents, in one place",
+        title: "Documents, checked on arrival",
         description:
-            "Keep PDFs organised and accessible. Upload directly to secure object storage and follow each document through its lifecycle.",
+            "PDFs upload straight to secure storage. Each one is checked to be a real, unlocked PDF within your size limit, and fingerprinted with SHA-256.",
     },
     {
         icon: IconGitBranch,
         number: "02",
         title: "Approvals with a clear path",
         description:
-            "Build sequential review levels, assign participants, and see exactly where a document is waiting.",
+            "Build sequential review levels and assign signatories. Each level opens only when the one before it is complete, so it's always clear who's next.",
     },
     {
-        icon: IconSignature,
+        icon: IconFileCertificate,
         number: "03",
-        title: "Signatures, deliberately placed",
+        title: "A signed copy you can trust",
         description:
-            "Define where signatories should act on a document, with a shared view of the work that needs their attention.",
+            "Once everyone approves, signatures are stamped where they were placed, and an audit trail is added to the end of the PDF. The original stays untouched.",
+    },
+    {
+        icon: IconBell,
+        number: "04",
+        title: "Told when it's your turn",
+        description:
+            "Notifications in the app and by email. Organisations decide which ones are mandatory, and people choose the rest.",
+    },
+];
+
+const trustPoints: { icon: typeof IconFileText; title: string; description: string }[] = [
+    {
+        icon: IconFingerprint,
+        title: "Fingerprinted files",
+        description:
+            "Every document and signature is hashed. If one changes after it was approved, no signed copy is made from it.",
     },
     {
         icon: IconHistory,
-        number: "04",
-        title: "A history you can follow",
+        title: "An audit trail in the PDF",
         description:
-            "Keep approval activity and decisions connected to the workflow, with an audit trail of who did what.",
+            "Who approved, when, and from which account travels with the signed copy itself, not only in the app.",
+    },
+    {
+        icon: IconBuildingSkyscraper,
+        title: "Organisations kept apart",
+        description:
+            "Each organisation has its own domain, members, documents and workflows, isolated from every other.",
+    },
+    {
+        icon: IconShieldCheck,
+        title: "Roles and permissions",
+        description:
+            "Organisations shape their own roles, while the Admin role can never be locked out.",
+    },
+    {
+        icon: IconUserShare,
+        title: "Support you can see",
+        description:
+            "When support acts as a member, every request is logged, and the audit trail says so.",
+    },
+    {
+        icon: IconLock,
+        title: "Nothing changes underneath",
+        description:
+            "Workflows follow strict rules: a running workflow can't be edited, and a finished one can't be reopened.",
     },
 ];
 
@@ -307,6 +394,34 @@ function ProductPreview() {
                             </Text>
                         </Group>
                     </Paper>
+
+                    <Paper
+                        withBorder
+                        radius="md"
+                        p="md"
+                        mt="sm"
+                        bg="var(--landing-card-inner)"
+                        style={{ borderColor: "var(--landing-border)" }}
+                    >
+                        <Group justify="space-between" wrap="nowrap">
+                            <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
+                                <ThemeIcon color="teal" variant="light" radius="md">
+                                    <IconFileCertificate size={17} />
+                                </ThemeIcon>
+                                <Box style={{ minWidth: 0 }}>
+                                    <Text size="sm" fw={600} c={ink} lineClamp={1}>
+                                        Lease renewal-signed.pdf
+                                    </Text>
+                                    <Text size="xs" c={muted} ff="monospace" lineClamp={1}>
+                                        sha256 9f86d081…0f00a08
+                                    </Text>
+                                </Box>
+                            </Group>
+                            <Badge color="teal" variant="light">
+                                Signed
+                            </Badge>
+                        </Group>
+                    </Paper>
                 </Box>
             </Paper>
 
@@ -322,15 +437,15 @@ function ProductPreview() {
                 style={{ border: "1px solid var(--landing-border)" }}
             >
                 <Group gap="xs">
-                    <ThemeIcon color="green" variant="light" radius="xl">
-                        <IconCheck size={15} />
+                    <ThemeIcon color="blue" variant="light" radius="xl">
+                        <IconBell size={15} />
                     </ThemeIcon>
                     <Box>
                         <Text size="xs" fw={700} c={ink}>
-                            Decision recorded
+                            Your signature is needed
                         </Text>
                         <Text size="xs" c={muted}>
-                            Approval history stays connected
+                            Morgan asked you to sign “Supplier agreement.pdf”
                         </Text>
                     </Box>
                 </Group>
@@ -339,7 +454,20 @@ function ProductPreview() {
     );
 }
 
-export default function Landing() {
+/** A link to the demo, which may be on another host, so it's a plain link rather than Inertia's. */
+function DemoButton({
+    href,
+    label = "Try the demo",
+    ...props
+}: { href: string; label?: string } & ButtonProps) {
+    return (
+        <Button component="a" href={href} {...props}>
+            {label}
+        </Button>
+    );
+}
+
+export default function Landing({ contact_email: contactEmail, demo_url: demoUrl }: PageProps) {
     const computedColorScheme = useComputedColorScheme("light", { getInitialValueInEffect: false });
     const isDark = computedColorScheme === "dark";
 
@@ -382,6 +510,12 @@ export default function Landing() {
                             <Anchor href="#how-it-works" c={muted} size="sm" fw={600}>
                                 How it works
                             </Anchor>
+                            <Anchor href="#tour" c={muted} size="sm" fw={600}>
+                                Tour
+                            </Anchor>
+                            <Anchor href="#trust" c={muted} size="sm" fw={600}>
+                                Trust
+                            </Anchor>
                             <Anchor href="#organisations" c={muted} size="sm" fw={600}>
                                 For organisations
                             </Anchor>
@@ -395,17 +529,14 @@ export default function Landing() {
                                 visibleFrom="xs"
                                 style={ghostButton}
                             >
-                                Demo access
+                                Sign in
                             </Button>
-                            <Button
-                                component={Link}
-                                href="/login"
+                            <DemoButton
+                                href={demoUrl}
                                 radius="xl"
                                 style={solidButton}
                                 rightSection={<IconArrowUpRight size={16} />}
-                            >
-                                Try the demo
-                            </Button>
+                            />
                             <ColorSchemeToggle />
                         </Group>
                     </Group>
@@ -462,16 +593,13 @@ export default function Landing() {
                                 accountability part of the process.
                             </Text>
                             <Group mt={32} gap="sm">
-                                <Button
-                                    component={Link}
-                                    href="/login"
+                                <DemoButton
+                                    href={demoUrl}
                                     size="lg"
                                     radius="xl"
                                     style={solidButton}
                                     rightSection={<IconArrowUpRight size={18} />}
-                                >
-                                    Try the demo
-                                </Button>
+                                />
                                 <Button
                                     component="a"
                                     href="#platform"
@@ -489,7 +617,7 @@ export default function Landing() {
                                     <IconLock size={13} />
                                 </ThemeIcon>
                                 <Text size="xs" c={muted}>
-                                    Built around clear ownership and accountable workflows
+                                    Every signed copy carries its own SHA-256 and audit trail
                                 </Text>
                             </Group>
                         </Grid.Col>
@@ -616,17 +744,15 @@ export default function Landing() {
                                     Participants know when it is their turn, and the people
                                     coordinating the process can see what comes next.
                                 </Text>
-                                <Button
-                                    component={Link}
-                                    href="/login"
+                                <DemoButton
+                                    href={demoUrl}
+                                    label="Explore the demo"
                                     mt="xl"
                                     color="lime"
                                     c={fixedInk}
                                     radius="xl"
                                     rightSection={<IconArrowUpRight size={17} />}
-                                >
-                                    Explore the demo
-                                </Button>
+                                />
                             </Grid.Col>
                             <Grid.Col span={{ base: 12, md: 7 }}>
                                 <Stack gap={0}>
@@ -686,6 +812,126 @@ export default function Landing() {
                     </Container>
                 </Box>
 
+                <Container size="xl" pt={{ base: 76, md: 112 }} id="tour">
+                    <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
+                        SEE IT IN ACTION
+                    </Text>
+                    <Title
+                        order={2}
+                        c={ink}
+                        fz="clamp(2.2rem, 4vw, 3.7rem)"
+                        lh={1.08}
+                        mt="md"
+                        maw={720}
+                        style={{ letterSpacing: "-.065em" }}
+                    >
+                        One agreement, start to finish.
+                    </Title>
+
+                    <SimpleGrid cols={{ base: 1, md: 3 }} spacing="xl" mt={50}>
+                        {tour.map(({ image, title, description }, index) => (
+                            <Stack key={title} gap="md">
+                                <Screenshot src={image} alt={title} />
+                                <Group gap="sm" wrap="nowrap" align="flex-start">
+                                    <Text c="#668b5b" fw={700} size="sm">
+                                        {String(index + 1).padStart(2, "0")}
+                                    </Text>
+                                    <Box>
+                                        <Text fw={650} c={ink}>
+                                            {title}
+                                        </Text>
+                                        <Text c={muted} size="sm" lh={1.7} mt={4}>
+                                            {description}
+                                        </Text>
+                                    </Box>
+                                </Group>
+                            </Stack>
+                        ))}
+                    </SimpleGrid>
+
+                    <Grid mt={{ base: 60, md: 90 }} gap="xl" align="center">
+                        <Grid.Col span={{ base: 12, md: 4 }}>
+                            <ThemeIcon size={44} radius="md" variant="light" color="green" mb="md">
+                                <IconFileCertificate size={22} stroke={1.6} />
+                            </ThemeIcon>
+                            <Title order={3} c={ink} style={{ letterSpacing: "-.04em" }}>
+                                The signed copy
+                            </Title>
+                            <Text c={muted} lh={1.7} mt="sm">
+                                Each signature is stamped into its box, and an audit trail is added
+                                at the end: who signed, when, and the SHA-256 of the original and of
+                                every signature. The original is kept unchanged.
+                            </Text>
+                        </Grid.Col>
+                        <Grid.Col span={{ base: 6, md: 4 }}>
+                            <Screenshot
+                                src="/images/8-signed-page.jpg"
+                                alt="A signed page with both signatures stamped in"
+                            />
+                        </Grid.Col>
+                        <Grid.Col span={{ base: 6, md: 4 }}>
+                            <Screenshot
+                                src="/images/9-audit-trail.jpg"
+                                alt="The audit trail page added to the signed copy"
+                            />
+                        </Grid.Col>
+                    </Grid>
+                </Container>
+
+                <Container size="xl" py={{ base: 76, md: 112 }} id="trust">
+                    <Grid mb={50} align="end">
+                        <Grid.Col span={{ base: 12, md: 7 }}>
+                            <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
+                                BUILT FOR TRUST
+                            </Text>
+                            <Title
+                                order={2}
+                                c={ink}
+                                fz="clamp(2.2rem, 4vw, 3.7rem)"
+                                lh={1.08}
+                                mt="md"
+                                style={{ letterSpacing: "-.065em" }}
+                            >
+                                A record that holds up.
+                            </Title>
+                        </Grid.Col>
+                        <Grid.Col span={{ base: 12, md: 5 }}>
+                            <Text c={muted} lh={1.7} maw={430} ml="auto">
+                                Approvals matter when someone asks about them later. Paperless keeps
+                                the answer with the document.
+                            </Text>
+                        </Grid.Col>
+                    </Grid>
+
+                    <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="lg">
+                        {trustPoints.map(({ icon: Icon, title, description }) => (
+                            <Paper
+                                key={title}
+                                p="lg"
+                                radius="lg"
+                                bg="var(--landing-card)"
+                                style={{ border: "1px solid var(--landing-border)" }}
+                            >
+                                <ThemeIcon
+                                    size={40}
+                                    radius="md"
+                                    variant="light"
+                                    color="green"
+                                    mb="md"
+                                >
+                                    <Icon size={20} stroke={1.6} />
+                                </ThemeIcon>
+                                <Text fw={650} c={ink} style={{ letterSpacing: "-.02em" }}>
+                                    {title}
+                                </Text>
+                                <Text c={muted} size="sm" lh={1.7} mt={6}>
+                                    {description}
+                                </Text>
+                            </Paper>
+                        ))}
+                    </SimpleGrid>
+                </Container>
+
                 <Box
                     id="organisations"
                     py={{ base: 76, md: 108 }}
@@ -715,16 +961,27 @@ export default function Landing() {
                                     document processes, and requirements, then discuss the right
                                     setup together.
                                 </Text>
-                                <Text c={ink} fw={650} mt="lg">
-                                    Interested in using Paperless?{" "}
-                                    <Anchor href={`mailto:${contactEmail}`} c="green" fw={700}>
-                                        Contact us
-                                    </Anchor>{" "}
-                                    to discuss an organisational setup.
-                                </Text>
-                                <Text size="sm" c={muted} mt={6}>
-                                    {contactEmail}
-                                </Text>
+                                {contactEmail ? (
+                                    <Group mt="lg" gap="md">
+                                        <Button
+                                            component="a"
+                                            href={`mailto:${contactEmail}`}
+                                            radius="xl"
+                                            style={solidButton}
+                                            leftSection={<IconMail size={17} />}
+                                        >
+                                            Contact us
+                                        </Button>
+                                        <Text size="sm" c={muted}>
+                                            {contactEmail}
+                                        </Text>
+                                    </Group>
+                                ) : (
+                                    <Text c={ink} fw={650} mt="lg">
+                                        Interested in using Paperless? Try the demo, and ask us
+                                        about an organisational setup.
+                                    </Text>
+                                )}
                             </Grid.Col>
                         </Grid>
                     </Container>
@@ -779,23 +1036,26 @@ export default function Landing() {
                                 See what a clearer document process can look like.
                             </Title>
                             <Group mt="xl">
-                                <Button
-                                    component={Link}
-                                    href="/login"
+                                <DemoButton
+                                    href={demoUrl}
                                     size="lg"
                                     radius="xl"
                                     style={onGreenButton}
                                     rightSection={<IconArrowUpRight size={18} />}
-                                >
-                                    Try the demo
-                                </Button>
-                                <Text size="sm" c="rgba(24,35,31,.75)">
-                                    For organisational setup,{" "}
-                                    <Anchor href={`mailto:${contactEmail}`} c={fixedInk} fw={700}>
-                                        contact us
-                                    </Anchor>
-                                    .
-                                </Text>
+                                />
+                                {contactEmail && (
+                                    <Text size="sm" c="rgba(24,35,31,.75)">
+                                        For organisational setup,{" "}
+                                        <Anchor
+                                            href={`mailto:${contactEmail}`}
+                                            c={fixedInk}
+                                            fw={700}
+                                        >
+                                            contact us
+                                        </Anchor>
+                                        .
+                                    </Text>
+                                )}
                             </Group>
                         </Box>
                     </Paper>
@@ -805,9 +1065,11 @@ export default function Landing() {
                     <Container size="xl">
                         <Group justify="space-between" gap="md">
                             <Wordmark />
-                            <Anchor size="xs" href={`mailto:${contactEmail}`} c={muted}>
-                                {contactEmail}
-                            </Anchor>
+                            {contactEmail && (
+                                <Anchor size="xs" href={`mailto:${contactEmail}`} c={muted}>
+                                    {contactEmail}
+                                </Anchor>
+                            )}
                             <Text size="xs" c={muted}>
                                 © {new Date().getFullYear()} Paperless
                             </Text>
