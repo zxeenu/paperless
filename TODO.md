@@ -10,7 +10,7 @@
 - [x] `#[tenant_owned]` + `EnsureTenantOwnership` route middleware.
 - [x] `Lockable` + `LockModel` route middleware (distributed locks, `409` on contention, released even if the request is cancelled).
 - [x] `#[versioned]` optimistic concurrency: generated `versioned_update()` (atomic compare-and-swap) and `updating()` hook.
-- [ ] Decide whether a plain `update!` on a versioned model should be rejected, so `versioned_update()` is the only write path.
+- [x] `versioned_update()` is the only write path for versioned models: the generated `updating()` hook rejects `update!`, and a `BEFORE UPDATE` trigger on `documents` and `document_workflows` rejects any update (bulk or raw SQL) that doesn't increment `version` by one.
 - [x] `EnsureVersion` route middleware: compares bound model version with request `version` (`422` if missing, `409` if stale), used by `PATCH /documents/{document}`.
 - [x] Expose `version` in page props where records are edited (`DocumentListItem`).
 - [ ] Row-level locking (`lock_for_update`) for workflow decisions.
@@ -18,7 +18,7 @@
 - [x] Tenant-scoped document list with per-status workflow counts.
 - [x] Light/dark theme.
 - [x] Apply `#[tenant_owned]` to `DocumentWorkflow` and its child models.
-- [ ] Apply `#[versioned]` to `DocumentWorkflow` (needs a `version` column).
+- [x] Apply `#[versioned]` to `DocumentWorkflow`: every workflow write (edit draft, start, level activation, approve, reject) goes through `versioned_update()`, so each bumps `version`. Editing a draft returns `409` if the workflow changed since it was loaded.
 - [ ] Route-level tenant scoping for workflow children through their parent workflow.
 - [x] Workflows list (`/workflows`): status tabs with counts, search by workflow or document, type, progress, and draft actions. Shows only workflows the user started or is a signatory in; the documents list shows only the user's own uploads.
     - [x] Direct routes follow the same rules: approvals page for the workflow's creator and signatories; document download for its uploader and its workflows' creators and signatories; renaming and creating a workflow for the uploader; loading, editing, placing and starting a draft for its creator. The checks are `Document::is_uploaded_by` / `involves` and `DocumentWorkflow::is_started_by` / `involves`.

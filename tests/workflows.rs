@@ -454,6 +454,7 @@ async fn editing_a_draft_keeps_the_boxes_of_signatories_who_stay(app: Applicatio
 
     assert_eq!(workflow.name, "Revised approval");
     assert_eq!(workflow.max_level, 2);
+    assert_eq!(workflow.version, 2);
 
     let mut levels = workflow.levels;
     levels.sort_by_key(|level| level.level);
@@ -651,6 +652,7 @@ async fn starting_a_draft_activates_its_first_level(app: Application) -> laravel
     assert_eq!(workflow.current_level, Some(1));
     assert!(workflow.started_at.is_some());
     assert_eq!(workflow.original_document_sha256, document.sha256);
+    assert_eq!(workflow.version, 2);
 
     let levels = DocumentWorkflowLevel::query()
         .filter(DocumentWorkflowLevel::document_workflow_id.eq(workflow.id))

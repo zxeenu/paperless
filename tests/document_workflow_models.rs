@@ -169,7 +169,7 @@ async fn tenants_users_and_documents_list_their_related_records(_app: Applicatio
         .create()
         .await?;
 
-    let mut workflow = DocumentWorkflow::factory()
+    let workflow = DocumentWorkflow::factory()
         .for_(DocumentWorkflow::created_by_user, &owner)
         .has(
             DocumentWorkflow::levels,
@@ -191,10 +191,7 @@ async fn tenants_users_and_documents_list_their_related_records(_app: Applicatio
         .await?;
 
     let signed = Document::factory().for_tenant(tenant.id).create().await?;
-    laravel::model::update!(workflow {
-        signed_document_id: Some(signed.id)
-    })
-    .await?;
+    workflow.versioned_update().signed_document_id(Some(signed.id)).await?;
 
     let tenant = Tenant::query()
         .with((Tenant::memberships, Tenant::documents, Tenant::workflows))
@@ -316,6 +313,22 @@ async fn workflow_rows_cannot_belong_to_another_tenant_than_their_parent(_app: A
         .create()
         .await;
     assert_foreign_key_violation(signature_for_other_tenant);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn stale_workflow_updates_are_rejected(_app: Application) -> laravel::Result<()> {
+    let workflow = DocumentWorkflow::factory().create().await?;
+
+    assert_eq!(workflow.version, 1);
+    assert_eq!(workflow.versioned_update().name("First").await?, 1);
+    assert_eq!(workflow.versioned_update().name("Stale").await?, 0);
+
+    let reloaded = DocumentWorkflow::find_or_fail(workflow.id).await?;
+
+    assert_eq!(reloaded.name, "First");
+    assert_eq!(reloaded.version, 2);
 
     Ok(())
 }

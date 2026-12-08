@@ -99,9 +99,8 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
     let now = laravel::now();
 
     // The document's hash is kept so the signed output can be checked against what was sent.
-    DocumentWorkflow::query()
-        .filter(DocumentWorkflow::id.eq(workflow.id))
-        .update()
+    workflow
+        .versioned_update()
         .status(WorkflowStatus::Pending)
         .current_level(Some(first_level.level))
         .started_at(Some(now.clone()))

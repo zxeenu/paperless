@@ -184,6 +184,7 @@ async fn the_last_approval_in_a_level_activates_the_next(app: Application) -> la
     let workflow = DocumentWorkflow::find_or_fail(running.workflow.id).await?;
     assert_eq!(workflow.status, WorkflowStatus::Pending);
     assert_eq!(workflow.current_level, Some(2));
+    assert_eq!(workflow.version, 2);
 
     let levels = levels(&running).await?;
     assert_eq!(levels[0].status, WorkflowLevelStatus::Approved);
@@ -212,6 +213,7 @@ async fn approving_the_last_level_approves_the_workflow(app: Application) -> lar
     assert_eq!(workflow.status, WorkflowStatus::Approved);
     assert_eq!(workflow.current_level, None);
     assert!(workflow.completed_at.is_some());
+    assert_eq!(workflow.version, 3);
 
     let actions = DocumentWorkflowAuditLog::query()
         .filter(DocumentWorkflowAuditLog::document_workflow_id.eq(workflow.id))

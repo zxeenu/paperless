@@ -150,12 +150,13 @@ async fn update_draft(workflow: &DocumentWorkflow, request: &SaveWorkflowRequest
             .delete()
             .await?;
 
-        DocumentWorkflow::query()
-            .filter(DocumentWorkflow::id.eq(workflow.id))
-            .update()
+        let updated = workflow
+            .versioned_update()
             .name(request.name.trim().to_string())
             .max_level(request.levels.len() as i16)
             .await?;
+
+        laravel::abort_if(updated == 0, 409)?;
 
         Ok(())
     })

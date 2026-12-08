@@ -8,7 +8,7 @@ use crate::models::{
     Document, DocumentWorkflowAuditLog, DocumentWorkflowComment, DocumentWorkflowLevel, DocumentWorkflowParticipant,
     DocumentWorkflowRecall, Tenant, User,
 };
-use model_macros::tenant_owned;
+use model_macros::{tenant_owned, versioned};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -44,6 +44,7 @@ pub enum RecallPolicy {
 }
 
 #[tenant_owned]
+#[versioned]
 #[model(hooks)]
 pub struct DocumentWorkflow {
     pub id: uuid::Uuid,
@@ -80,6 +81,9 @@ pub struct DocumentWorkflow {
 
     pub deleted_at: Option<Timestamp>,
     pub deleted_by_user_id: Option<uuid::Uuid>,
+
+    #[default]
+    pub version: i64,
 
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
@@ -138,6 +142,7 @@ pub(crate) async fn signs_in_any(workflow_ids: &[uuid::Uuid], user_id: uuid::Uui
         .await
 }
 
+#[versioned]
 impl Hooks for DocumentWorkflow {
     async fn creating(workflow: &mut Draft<Self>) -> laravel::Result<()> {
         if workflow.get(DocumentWorkflow::tenant_id).is_none()

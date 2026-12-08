@@ -13,9 +13,9 @@ use syn::{Fields, ImplItemFn, ItemImpl, ItemStruct, Type, parse_quote};
 ///   the row first.
 ///
 /// Applied to a `Hooks` implementation, this:
-/// - Injects an `updating()` hook that increments the version on `update!`. A plain `update!`
-///   does not check the stored version. Use `versioned_update()` for writes that must not
-///   overwrite a concurrent change.
+/// - Injects an `updating()` hook that rejects `update!` and `model.update()`, so every write
+///   goes through `versioned_update()`. Bulk query updates skip hooks; the table's
+///   `require_version_increment` trigger rejects those unless they increment `version`.
 #[proc_macro_attribute]
 pub fn versioned(args: TokenStream, input: TokenStream) -> TokenStream {
     if !args.is_empty() {
@@ -78,10 +78,6 @@ fn versioned_struct(item: ItemStruct) -> TokenStream {
         {
             fn version(&self) -> i64 {
                 self.version
-            }
-
-            fn set_version(&mut self, version: i64) {
-                self.version = version;
             }
         }
 
@@ -247,14 +243,18 @@ fn versioned_hooks(mut item: ItemImpl) -> TokenStream {
         .into();
     }
 
+    let model = &item.self_ty;
+    let message = format!(
+        "`{}` is versioned: write it with `versioned_update()`, not `update!`",
+        quote!(#model)
+    );
+
     let updating: ImplItemFn = parse_quote! {
         async fn updating(
             &mut self,
             _changes: &::laravel::model::Changes<Self>,
         ) -> ::laravel::Result<()> {
-            self.version += 1;
-
-            Ok(())
+            Err(::laravel::Error::msg(#message))
         }
     };
 

@@ -36,11 +36,11 @@ pub async fn link_uploaded_signature(event: Event<SignatureUploaded>) -> laravel
     }
 
     if !is_small_png(&document).await? {
-        Document::query()
-            .filter(Document::id.eq(document.id))
-            .update()
-            .deleted_at(Some(laravel::now()))
-            .await?;
+        // Changed since it was loaded: fail, so the retry looks at it again.
+        if document.versioned_update().deleted_at(Some(laravel::now())).await? == 0 {
+            return Err(laravel::Error::msg("The signature changed while it was being checked."));
+        }
+
         storage::delete(&document.storage_key).await?;
 
         Message::error("Signatures must be PNG images of 1 MB or less.")

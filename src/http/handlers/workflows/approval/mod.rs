@@ -152,11 +152,7 @@ async fn activate(workflow: &DocumentWorkflow, mut level: DocumentWorkflowLevel,
         .activated_at(Some(laravel::now()))
         .await?;
 
-    DocumentWorkflow::query()
-        .filter(DocumentWorkflow::id.eq(workflow.id))
-        .update()
-        .current_level(Some(level.level))
-        .await?;
+    workflow.versioned_update().current_level(Some(level.level)).await?;
 
     audit(
         workflow,
@@ -191,9 +187,8 @@ async fn activate(workflow: &DocumentWorkflow, mut level: DocumentWorkflowLevel,
 }
 
 async fn complete(workflow: &DocumentWorkflow, actor: &User) -> laravel::Result<()> {
-    DocumentWorkflow::query()
-        .filter(DocumentWorkflow::id.eq(workflow.id))
-        .update()
+    workflow
+        .versioned_update()
         .status(WorkflowStatus::Approved)
         .current_level(None::<i16>)
         .completed_at(Some(laravel::now()))
@@ -232,9 +227,8 @@ async fn reject(
         .await?;
 
     // The level where it stopped stays current, so it's clear who rejected it.
-    DocumentWorkflow::query()
-        .filter(DocumentWorkflow::id.eq(workflow.id))
-        .update()
+    workflow
+        .versioned_update()
         .status(WorkflowStatus::Rejected)
         .completed_at(Some(now))
         .await?;
