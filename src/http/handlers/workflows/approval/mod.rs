@@ -7,6 +7,7 @@ use laravel::db::{self, sqlx::types::uuid};
 use laravel::model::{Relation as _, create};
 use serde_json::json;
 
+use crate::events::workflows::WorkflowApproved;
 use crate::messages::Message;
 use crate::models::{
     AuditActorType, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
@@ -24,7 +25,22 @@ pub enum Decision {
 /// rejected as soon as anyone rejects.
 pub async fn decide(workflow_id: uuid::Uuid, actor: &User, decision: Decision) -> laravel::Result<DocumentWorkflow> {
     // Boxed: the body's state is large enough to overflow a thread's stack in debug builds.
-    db::transaction(async |_| Box::pin(decide_in_transaction(workflow_id, actor, decision.clone())).await).await
+    let workflow =
+        db::transaction(async |_| Box::pin(decide_in_transaction(workflow_id, actor, decision.clone())).await).await?;
+
+    // After the commit, so the queued listener sees the approval. The approval stands even if
+    // the signed copy can't be made now; `signing::sign` can make it later.
+    if workflow.status == WorkflowStatus::Approved
+        && let Err(error) = (WorkflowApproved {
+            workflow_id: workflow.id,
+        })
+        .dispatch()
+        .await
+    {
+        tracing::error!(%error, workflow_id = %workflow.id, "Failed to make the signed copy");
+    }
+
+    Ok(workflow)
 }
 
 async fn decide_in_transaction(

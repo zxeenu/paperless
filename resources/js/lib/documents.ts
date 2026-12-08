@@ -12,3 +12,17 @@ export async function openDocument(documentId: string) {
 
     window.open(data.url, "_blank", "noopener,noreferrer");
 }
+
+/** Opens an approved workflow's signed copy in a new tab, through a short-lived download link. */
+export async function openSignedDocument(workflowId: string) {
+    const { data, error } = await api.GET(
+        "/workflows/{document_workflow}/signed-document/download-link",
+        { params: { path: { document_workflow: workflowId } } },
+    );
+
+    if (error || !data) {
+        throw new Error("The download link could not be generated.");
+    }
+
+    window.open(data.url, "_blank", "noopener,noreferrer");
+}

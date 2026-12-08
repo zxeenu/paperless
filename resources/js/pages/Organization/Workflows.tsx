@@ -16,6 +16,7 @@ import {
 import { useDebouncedCallback } from "@mantine/hooks";
 import {
     IconDownload,
+    IconFileCertificate,
     IconFileText,
     IconGalaxy,
     IconListCheck,
@@ -23,11 +24,12 @@ import {
 } from "@tabler/icons-react";
 import { useState } from "react";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import DocumentId from "@/components/DocumentId";
 import OwnerCell from "@/components/OwnerCell";
 import PageHeader from "@/components/PageHeader";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
 import WorkflowProgress from "@/components/WorkflowProgress";
-import { openDocument } from "@/lib/documents";
+import { openDocument, openSignedDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import { WORKFLOW_STATUSES, type WorkflowStatus } from "@/lib/workflows";
 import type { components } from "@/types/api";
@@ -64,6 +66,7 @@ function WorkflowName({ workflow }: { workflow: Workflow }) {
                     {workflow.document.original_filename}
                 </Text>
             </Group>
+            <DocumentId id={workflow.document.id} />
         </Stack>
     );
 }
@@ -77,6 +80,19 @@ export default function OrganizationWorkflows(props: PageProps) {
     // Drafts belong to their creator, so this view only looks; actions that change a
     // workflow stay on the creator's own Workflows page.
     const actions: ActionSection<Workflow>[] = [
+        {
+            label: "Signed",
+            hidden: (workflow) => !workflow.signed || !workflow.can.download,
+            actions: [
+                {
+                    key: "download-signed",
+                    label: "Download signed PDF",
+                    icon: <IconFileCertificate size={16} />,
+                    color: "teal",
+                    run: (workflow) => openSignedDocument(workflow.id),
+                },
+            ],
+        },
         {
             actions: [
                 {

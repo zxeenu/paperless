@@ -3,6 +3,8 @@ import {
     Anchor,
     Box,
     Button,
+    Code,
+    Divider,
     Grid,
     Group,
     Paper,
@@ -10,12 +12,24 @@ import {
     Stack,
     Text,
     Title,
+    Tooltip,
 } from "@mantine/core";
-import { IconArrowLeft, IconFileText, IconHistory, IconPencilCheck } from "@tabler/icons-react";
+import {
+    IconArrowLeft,
+    IconDownload,
+    IconFileCertificate,
+    IconFileText,
+    IconHistory,
+    IconPencilCheck,
+    IconRefresh,
+} from "@tabler/icons-react";
+import { type ReactNode, useState } from "react";
 import ApprovalTimeline from "@/components/ApprovalTimeline";
+import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
-import { formatDate } from "@/lib/format";
+import { openDocument, openSignedDocument } from "@/lib/documents";
+import { formatBytes, formatDate } from "@/lib/format";
 import { describeActivity } from "@/lib/workflows";
 import type { components } from "@/types/api";
 
@@ -96,6 +110,140 @@ function History({ history }: Pick<PageProps, "history">) {
     );
 }
 
+function DocumentRow({
+    icon,
+    label,
+    name,
+    id,
+    details,
+    sha256,
+    action,
+}: {
+    icon: ReactNode;
+    label: string;
+    name: string;
+    id?: string;
+    details: string;
+    sha256?: string | null;
+    action?: ReactNode;
+}) {
+    return (
+        <Group justify="space-between" align="flex-start" wrap="nowrap">
+            <Group gap="sm" align="flex-start" wrap="nowrap" style={{ minWidth: 0 }}>
+                {icon}
+                <Stack gap={2} style={{ minWidth: 0 }}>
+                    <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
+                        {label}
+                    </Text>
+                    <Text size="sm" fw={500} lineClamp={1}>
+                        {name}
+                    </Text>
+                    {id && <DocumentId id={id} />}
+                    <Text size="xs" c="dimmed">
+                        {details}
+                    </Text>
+                    {sha256 && (
+                        <Tooltip label="SHA-256" openDelay={300}>
+                            <Code style={{ wordBreak: "break-all" }}>{sha256}</Code>
+                        </Tooltip>
+                    )}
+                </Stack>
+            </Group>
+            {action}
+        </Group>
+    );
+}
+
+function RetrySigningButton({ workflowId }: { workflowId: string }) {
+    const [retrying, setRetrying] = useState(false);
+
+    return (
+        <Button
+            size="xs"
+            variant="light"
+            leftSection={<IconRefresh size={14} />}
+            loading={retrying}
+            onClick={() =>
+                router.post(
+                    `/workflows/${workflowId}/signed-document`,
+                    {},
+                    {
+                        preserveScroll: true,
+                        onStart: () => setRetrying(true),
+                        onFinish: () => setRetrying(false),
+                    },
+                )
+            }
+        >
+            Retry
+        </Button>
+    );
+}
+
+/** Once approved: the original the signatories approved, and the copy with their signatures. */
+function ApprovedDocuments({ workflow }: Pick<PageProps, "workflow">) {
+    if (workflow.status !== "approved") return null;
+
+    const original = workflow.document;
+    const signed = workflow.signed_document;
+
+    return (
+        <Paper withBorder radius="sm" p="md">
+            <Stack gap="md">
+                <DocumentRow
+                    icon={<IconFileCertificate size={28} stroke={1.5} color="teal" />}
+                    label="Signed copy"
+                    name={signed?.original_filename ?? "Being prepared"}
+                    id={signed?.id}
+                    details={
+                        signed
+                            ? `Signatures stamped in, audit trail appended · ${formatBytes(signed.size_bytes)} · ${formatDate(signed.created_at)}`
+                            : "It's usually ready within a minute. If it doesn't appear, retry."
+                    }
+                    sha256={signed?.sha256}
+                    action={
+                        signed
+                            ? workflow.can.download && (
+                                  <Button
+                                      size="xs"
+                                      color="teal"
+                                      leftSection={<IconDownload size={14} />}
+                                      onClick={() => openSignedDocument(workflow.id)}
+                                  >
+                                      Download signed PDF
+                                  </Button>
+                              )
+                            : workflow.can.retry_signing && (
+                                  <RetrySigningButton workflowId={workflow.id} />
+                              )
+                    }
+                />
+                <Divider />
+                <DocumentRow
+                    icon={<IconFileText size={28} stroke={1.5} color="gray" />}
+                    label="Original"
+                    name={original.original_filename}
+                    id={original.id}
+                    details={`As uploaded, unchanged · ${formatBytes(original.size_bytes)} · ${formatDate(original.uploaded_at)}`}
+                    sha256={original.sha256}
+                    action={
+                        workflow.can.download && (
+                            <Button
+                                size="xs"
+                                variant="default"
+                                leftSection={<IconDownload size={14} />}
+                                onClick={() => openDocument(original.id)}
+                            >
+                                Download original
+                            </Button>
+                        )
+                    }
+                />
+            </Stack>
+        </Paper>
+    );
+}
+
 export default function WorkflowApprovals({ workflow, levels, history }: PageProps) {
     return (
         <Stack gap="lg">
@@ -110,7 +258,8 @@ export default function WorkflowApprovals({ workflow, levels, history }: PagePro
                 title={workflow.name}
                 description={`Created by ${workflow.created_by.name} on ${formatDate(workflow.created_at)}`}
                 actions={
-                    workflow.status === "draft" && (
+                    workflow.status === "draft" &&
+                    workflow.can.update && (
                         <Button
                             size="xs"
                             variant="light"
@@ -128,13 +277,19 @@ export default function WorkflowApprovals({ workflow, levels, history }: PagePro
             <Group gap="xs">
                 <WorkflowStatusBadge status={workflow.status} />
                 <WorkflowTypeBadge type={workflow.type} />
-                <Group gap={4} wrap="nowrap">
-                    <IconFileText size={14} stroke={1.5} color="gray" />
-                    <Text size="sm" c="dimmed" lineClamp={1}>
-                        {workflow.document.original_filename}
-                    </Text>
+                <Group gap={4} wrap="nowrap" align="flex-start">
+                    <IconFileText size={14} stroke={1.5} color="gray" style={{ marginTop: 3 }} />
+                    <Box style={{ minWidth: 0 }}>
+                        <Text size="sm" c="dimmed" lineClamp={1}>
+                            {workflow.document.original_filename}
+                        </Text>
+                        {/* Once approved, the documents section below shows it. */}
+                        {workflow.status !== "approved" && <DocumentId id={workflow.document.id} />}
+                    </Box>
                 </Group>
             </Group>
+
+            <ApprovedDocuments workflow={workflow} />
 
             <Grid gap="lg">
                 <Grid.Col span={{ base: 12, md: 8 }}>

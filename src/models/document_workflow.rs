@@ -150,6 +150,22 @@ impl DocumentWorkflowPolicy {
         }
     }
 
+    /// Making the signed copy of an approved workflow when it wasn't made: its creator, or anyone
+    /// holding `electronic_signatures.retry` in its tenant.
+    pub async fn retry_signing(user: &User, workflow: &DocumentWorkflow) -> laravel::Result<Access> {
+        if workflow.is_started_by(user.id)
+            || user
+                .has_permission(workflow.tenant_id, PermissionName::RetrySigning)
+                .await?
+        {
+            return Ok(Access::allow());
+        }
+
+        Ok(Access::deny(
+            "Only the workflow's creator, or someone allowed to retry signed copies, can make it.",
+        ))
+    }
+
     /// The creator and signatories may see a workflow's approvals; so may anyone holding
     /// `workflows.view_any` in its tenant.
     pub async fn view(user: &User, workflow: &DocumentWorkflow) -> laravel::Result<Access> {

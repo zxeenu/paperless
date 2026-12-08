@@ -34,10 +34,12 @@ pub enum PermissionName {
     ViewAnyWorkflow,
     #[serde(rename = "impersonation_logs.view")]
     ViewImpersonationLogs,
+    #[serde(rename = "electronic_signatures.retry")]
+    RetrySigning,
 }
 
 impl PermissionName {
-    pub const ALL: [PermissionName; 11] = [
+    pub const ALL: [PermissionName; 12] = [
         PermissionName::StartWorkflows,
         PermissionName::ViewUsers,
         PermissionName::ManageUsers,
@@ -49,6 +51,7 @@ impl PermissionName {
         PermissionName::ViewAnyDocument,
         PermissionName::ViewAnyWorkflow,
         PermissionName::ViewImpersonationLogs,
+        PermissionName::RetrySigning,
     ];
 
     pub fn label(self) -> &'static str {
@@ -64,6 +67,7 @@ impl PermissionName {
             PermissionName::ViewAnyDocument => "View all documents",
             PermissionName::ViewAnyWorkflow => "View all workflows",
             PermissionName::ViewImpersonationLogs => "View impersonation logs",
+            PermissionName::RetrySigning => "Retry signed copies",
         }
     }
 
@@ -82,6 +86,9 @@ impl PermissionName {
             PermissionName::ViewAnyDocument => "See every document in the organization and who uploaded it.",
             PermissionName::ViewAnyWorkflow => {
                 "See every workflow in the organization, who started it, and its approvals."
+            }
+            PermissionName::RetrySigning => {
+                "Make an approved workflow's signed copy again when it wasn't made, on any workflow."
             }
             PermissionName::ViewImpersonationLogs => {
                 "See every request made in the organization while someone was impersonating a member."

@@ -31,6 +31,7 @@ import {
     useRef,
     useState,
 } from "react";
+import DocumentId from "@/components/DocumentId";
 import type {
     WorkflowLevel,
     WorkflowSignatory,
@@ -243,6 +244,7 @@ export default function SignaturePlacementPage({
                         <Text size="sm" c="dimmed" lineClamp={1}>
                             {workflow.name} · {document.original_filename}
                         </Text>
+                        <DocumentId id={document.id} />
                     </Box>
                 </Group>
                 <Badge color={dirty ? "yellow" : "green"} variant="light" style={{ flexShrink: 0 }}>

@@ -11832,6 +11832,272 @@
                 }
             }
         },
+        "/workflows/{document_workflow}/signed-document": {
+            "post": {
+                "operationId": "signedDocumentStoreAction.handler",
+                "tags": ["SignedDocumentStoreAction"],
+                "parameters": [
+                    {
+                        "name": "document_workflow",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/workflows/{document_workflow}/signed-document/download-link": {
+            "get": {
+                "operationId": "signedDocumentLinkQuery.handler",
+                "tags": ["SignedDocumentLinkQuery"],
+                "parameters": [
+                    {
+                        "name": "document_workflow",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DownloadLinkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DownloadLinkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DownloadLinkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/workflows/{document_workflow}/start": {
             "post": {
                 "operationId": "startAction.handler",
@@ -12282,6 +12548,25 @@
                 },
                 "required": ["id", "level", "name", "status", "approvers"]
             },
+            "ApprovalsAbilities": {
+                "type": "object",
+                "properties": {
+                    "update": {
+                        "type": "boolean",
+                        "description": "`DocumentWorkflowPolicy::update`."
+                    },
+                    "download": {
+                        "type": "boolean",
+                        "description": "Download the document and its signed copy: `DocumentPolicy::download`."
+                    },
+                    "retry_signing": {
+                        "type": "boolean",
+                        "description": "Make the signed copy when it's missing: `DocumentWorkflowPolicy::retry_signing`."
+                    }
+                },
+                "required": ["update", "download", "retry_signing"],
+                "description": "What the viewer may do with the workflow, from the policies its actions are authorized by."
+            },
             "ApprovalsDocument": {
                 "type": "object",
                 "properties": {
@@ -12291,9 +12576,20 @@
                     },
                     "original_filename": {
                         "type": "string"
+                    },
+                    "size_bytes": {
+                        "type": ["integer", "null"],
+                        "format": "int64"
+                    },
+                    "sha256": {
+                        "type": ["string", "null"],
+                        "description": "The SHA-256 recorded when the workflow started, which the signed copy was checked against."
+                    },
+                    "uploaded_at": {
+                        "type": "string"
                     }
                 },
-                "required": ["id", "original_filename"]
+                "required": ["id", "original_filename", "uploaded_at"]
             },
             "ApprovalsUser": {
                 "type": "object",
@@ -12344,9 +12640,32 @@
                     },
                     "completed_at": {
                         "type": ["string", "null"]
+                    },
+                    "signed_document": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/SignedDocument"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "The copy with every signature stamped in, once it's been made after approval."
+                    },
+                    "can": {
+                        "$ref": "#/components/schemas/ApprovalsAbilities"
                     }
                 },
-                "required": ["id", "name", "type", "status", "document", "created_by", "created_at"]
+                "required": [
+                    "id",
+                    "name",
+                    "type",
+                    "status",
+                    "document",
+                    "created_by",
+                    "created_at",
+                    "can"
+                ]
             },
             "Approver": {
                 "type": "object",
@@ -12876,7 +13195,8 @@
                             "organization.manage",
                             "documents.view_any",
                             "workflows.view_any",
-                            "impersonation_logs.view"
+                            "impersonation_logs.view",
+                            "electronic_signatures.retry"
                         ],
                         "description": "Everything a role or a direct grant can allow. The `permissions` table mirrors this list;\nthe `permissions` seeder keeps it in step."
                     },
@@ -13372,6 +13692,10 @@
                     "completed_at": {
                         "type": ["string", "null"]
                     },
+                    "signed": {
+                        "type": "boolean",
+                        "description": "Whether its signed copy, with every signature stamped in, has been made."
+                    },
                     "can": {
                         "$ref": "#/components/schemas/WorkflowAbilities"
                     },
@@ -13391,6 +13715,7 @@
                     "signatory_count",
                     "approved_count",
                     "created_at",
+                    "signed",
                     "can",
                     "owner"
                 ]
@@ -13543,7 +13868,8 @@
                     "organization.manage",
                     "documents.view_any",
                     "workflows.view_any",
-                    "impersonation_logs.view"
+                    "impersonation_logs.view",
+                    "electronic_signatures.retry"
                 ],
                 "description": "Everything a role or a direct grant can allow. The `permissions` table mirrors this list;\nthe `permissions` seeder keeps it in step."
             },
@@ -13715,7 +14041,8 @@
                             "organization.manage",
                             "documents.view_any",
                             "workflows.view_any",
-                            "impersonation_logs.view"
+                            "impersonation_logs.view",
+                            "electronic_signatures.retry"
                         ],
                         "description": "Everything a role or a direct grant can allow. The `permissions` table mirrors this list;\nthe `permissions` seeder keeps it in step."
                     },
@@ -15036,6 +15363,30 @@
                     "total"
                 ]
             },
+            "SignedDocument": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "original_filename": {
+                        "type": "string"
+                    },
+                    "sha256": {
+                        "type": ["string", "null"],
+                        "description": "The SHA-256 of the signed PDF, to check a copy against."
+                    },
+                    "size_bytes": {
+                        "type": ["integer", "null"],
+                        "format": "int64"
+                    },
+                    "created_at": {
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "original_filename", "created_at"]
+            },
             "StartWorkflowResponse": {
                 "type": "object",
                 "properties": {
@@ -15646,6 +15997,10 @@
                     "completed_at": {
                         "type": ["string", "null"]
                     },
+                    "signed": {
+                        "type": "boolean",
+                        "description": "Whether its signed copy, with every signature stamped in, has been made."
+                    },
                     "can": {
                         "$ref": "#/components/schemas/WorkflowAbilities"
                     }
@@ -15661,6 +16016,7 @@
                     "signatory_count",
                     "approved_count",
                     "created_at",
+                    "signed",
                     "can"
                 ]
             },

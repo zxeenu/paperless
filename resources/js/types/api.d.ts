@@ -1092,6 +1092,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workflows/{document_workflow}/signed-document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["signedDocumentStoreAction.handler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflows/{document_workflow}/signed-document/download-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["signedDocumentLinkQuery.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workflows/{document_workflow}/start": {
         parameters: {
             query?: never;
@@ -1308,10 +1340,24 @@ export interface components {
             completed_at?: string | null;
             approvers: components["schemas"]["Approver"][];
         };
+        /** @description What the viewer may do with the workflow, from the policies its actions are authorized by. */
+        ApprovalsAbilities: {
+            /** @description `DocumentWorkflowPolicy::update`. */
+            update: boolean;
+            /** @description Download the document and its signed copy: `DocumentPolicy::download`. */
+            download: boolean;
+            /** @description Make the signed copy when it's missing: `DocumentWorkflowPolicy::retry_signing`. */
+            retry_signing: boolean;
+        };
         ApprovalsDocument: {
             /** Format: uuid */
             id: string;
             original_filename: string;
+            /** Format: int64 */
+            size_bytes?: number | null;
+            /** @description The SHA-256 recorded when the workflow started, which the signed copy was checked against. */
+            sha256?: string | null;
+            uploaded_at: string;
         };
         ApprovalsUser: {
             /** Format: uuid */
@@ -1331,6 +1377,9 @@ export interface components {
             created_at: string;
             started_at?: string | null;
             completed_at?: string | null;
+            /** @description The copy with every signature stamped in, once it's been made after approval. */
+            signed_document?: components["schemas"]["SignedDocument"] | null;
+            can: components["schemas"]["ApprovalsAbilities"];
         };
         Approver: {
             /** Format: uuid */
@@ -1546,7 +1595,8 @@ export interface components {
                 | "organization.manage"
                 | "documents.view_any"
                 | "workflows.view_any"
-                | "impersonation_logs.view";
+                | "impersonation_logs.view"
+                | "electronic_signatures.retry";
             /** @description When the grant lapses; `None` keeps it until it is deactivated. */
             expires_at?: string | null;
         };
@@ -1741,6 +1791,8 @@ export interface components {
             created_at: string;
             started_at?: string | null;
             completed_at?: string | null;
+            /** @description Whether its signed copy, with every signature stamped in, has been made. */
+            signed: boolean;
             can: components["schemas"]["WorkflowAbilities"];
             /** @description Who started it, with their email so admins can reach them. */
             owner: components["schemas"]["Owner"];
@@ -1813,7 +1865,8 @@ export interface components {
             | "organization.manage"
             | "documents.view_any"
             | "workflows.view_any"
-            | "impersonation_logs.view";
+            | "impersonation_logs.view"
+            | "electronic_signatures.retry";
         /** @description A permission as forms offer it. */
         PermissionOption: {
             name: components["schemas"]["PermissionName"];
@@ -1889,7 +1942,8 @@ export interface components {
                 | "organization.manage"
                 | "documents.view_any"
                 | "workflows.view_any"
-                | "impersonation_logs.view";
+                | "impersonation_logs.view"
+                | "electronic_signatures.retry";
             expires_at?: string | null;
         };
         PlatformImpersonationLogItem: {
@@ -2379,6 +2433,16 @@ export interface components {
             /** Format: uint64 */
             total: number;
         };
+        SignedDocument: {
+            /** Format: uuid */
+            id: string;
+            original_filename: string;
+            /** @description The SHA-256 of the signed PDF, to check a copy against. */
+            sha256?: string | null;
+            /** Format: int64 */
+            size_bytes?: number | null;
+            created_at: string;
+        };
         StartWorkflowResponse: {
             /** Format: uuid */
             id: string;
@@ -2606,6 +2670,8 @@ export interface components {
             created_at: string;
             started_at?: string | null;
             completed_at?: string | null;
+            /** @description Whether its signed copy, with every signature stamped in, has been made. */
+            signed: boolean;
             can: components["schemas"]["WorkflowAbilities"];
         };
         WorkflowListUser: {
@@ -12877,6 +12943,236 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "signedDocumentStoreAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_workflow: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "signedDocumentLinkQuery.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_workflow: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadLinkResponse"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadLinkResponse"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadLinkResponse"];
                 };
             };
             /** @description The request failed. */

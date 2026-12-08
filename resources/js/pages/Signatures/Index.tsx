@@ -35,6 +35,7 @@ import {
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
@@ -203,6 +204,7 @@ function RequestRow({ request, tab }: { request: SignatureRequest; tab: Tab }) {
                             >
                                 {request.document.original_filename}
                             </Anchor>
+                            <DocumentId id={request.document.id} />
                             <Text size="xs" c="dimmed" lineClamp={1}>
                                 {request.workflow.name} · {request.level_name} · from{" "}
                                 {request.requested_by.name}

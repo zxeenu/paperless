@@ -1,0 +1,399 @@
+//! The signed copy of an approved workflow's document: the original with every signatory's
+//! recorded signature drawn into their boxes, then audit-trail pages recording how it was approved.
+//! The original is never changed; the copy is its own `signed` document, kept with its SHA-256 on
+//! the workflow.
+
+pub mod audit_trail;
+pub mod stamp;
+
+use laravel::db::{self, sqlx::types::uuid};
+use laravel::model::create;
+use laravel::storage;
+use laravel::str;
+use laravel::time::Timestamp;
+use sha2::{Digest, Sha256};
+
+use crate::models::{
+    AuditActorType, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
+    DocumentWorkflowLevel, DocumentWorkflowParticipant, ParticipantStatus, User, UserSignatureDocument,
+    WorkflowFieldType, WorkflowStatus,
+};
+use audit_trail::{Entry, Section, Trail};
+use stamp::{Stamp, StampContent};
+
+/// Makes the signed copy of an approved workflow's document, once. Anything else is left alone.
+pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<()> {
+    let Some(workflow) = DocumentWorkflow::find(workflow_id).await? else {
+        return Ok(());
+    };
+    if workflow.status != WorkflowStatus::Approved
+        || workflow.signed_document_id.is_some()
+        || workflow.deleted_at.is_some()
+    {
+        return Ok(());
+    }
+
+    let original = Document::find_or_fail(workflow.original_document_id).await?;
+    let pdf = storage::get(&original.storage_key).await?;
+    let expected = workflow.original_document_sha256.as_ref().or(original.sha256.as_ref());
+    if expected.is_some_and(|expected| *expected != sha256(&pdf)) {
+        return Err(laravel::Error::msg(format!(
+            "The document for workflow {} no longer matches the one that was signed.",
+            workflow.id
+        )));
+    }
+
+    let signatures = recorded_signatures(&workflow).await?;
+    let stamps: Vec<Stamp> = signatures
+        .iter()
+        .flat_map(|signed| signed.fields.iter().filter_map(|field| stamp_for(field, signed)))
+        .collect();
+
+    let pdf_error = |error: lopdf::Error| laravel::Error::msg(format!("{error}"));
+    let mut document = lopdf::Document::load_mem(&pdf).map_err(pdf_error)?;
+    if document.is_encrypted() {
+        return Err(laravel::Error::msg("Encrypted PDFs can't be signed."));
+    }
+    let page_count = document.get_pages().len();
+
+    stamp::stamp(&mut document, &stamps)?;
+    audit_trail::append(&mut document, &trail(&workflow, &original, expected, page_count).await?)?;
+
+    let mut signed_pdf = Vec::new();
+    document.save_to(&mut signed_pdf)?;
+    let signed_sha256 = sha256(&signed_pdf);
+    let key = format!("documents/signed/{}.pdf", str::uuid());
+    storage::put(&key, signed_pdf.clone()).await?;
+
+    let stored = db::transaction(async |_| {
+        let workflow = DocumentWorkflow::query()
+            .lock_for_update()
+            .find_or_fail(workflow.id)
+            .await?;
+        // Made meanwhile by another attempt: theirs stands.
+        if workflow.signed_document_id.is_some() {
+            return Ok(false);
+        }
+
+        let signed = create!(Document {
+            tenant_id: workflow.tenant_id,
+            kind: DocumentKind::Signed,
+            created_by_user_id: None::<uuid::Uuid>,
+            storage_key: key.clone(),
+            original_filename: signed_filename(&original.original_filename),
+            content_type: "application/pdf",
+            size_bytes: Some(signed_pdf.len() as i64),
+            sha256: Some(signed_sha256.clone()),
+            upload_started: Timestamp::now(),
+            upload_ended: Some(Timestamp::now()),
+        })
+        .await?;
+
+        workflow
+            .versioned_update()
+            .signed_document_id(Some(signed.id))
+            .signed_document_sha256(Some(signed_sha256.clone()))
+            .await?;
+
+        create!(DocumentWorkflowAuditLog {
+            document_workflow_id: workflow.id,
+            tenant_id: workflow.tenant_id,
+            actor_type: AuditActorType::System,
+            action: "workflow.signed_document_created",
+            subject_type: Some("document"),
+            subject_id: Some(signed.id),
+            metadata: Some(serde_json::json!({ "sha256": signed_sha256 })),
+        })
+        .await?;
+
+        Ok(true)
+    })
+    .await?;
+
+    if !stored {
+        storage::delete(&key).await?;
+    }
+
+    Ok(())
+}
+
+/// Everything that happened on the way to the approval, for the pages after the document.
+async fn trail(
+    workflow: &DocumentWorkflow,
+    original: &Document,
+    original_sha256: Option<&String>,
+    page_count: usize,
+) -> laravel::Result<Trail> {
+    let creator = User::find_or_fail(workflow.created_by_user_id).await?;
+    let when = |timestamp: Option<&Timestamp>| timestamp.map_or_else(|| "—".to_string(), utc);
+
+    let workflow_section = Section {
+        heading: "Workflow".into(),
+        entries: vec![
+            field("Name", &workflow.name),
+            mono("Workflow ID", &workflow.id.to_string()),
+            field("Type", "Electronic signature"),
+            field("Created by", &format!("{} <{}>", creator.name, creator.email)),
+            mono("Created", &utc(&workflow.created_at)),
+            mono("Started", &when(workflow.started_at.as_ref())),
+            mono("Approved", &when(workflow.completed_at.as_ref())),
+        ],
+    };
+
+    let document_section = Section {
+        heading: "Original document".into(),
+        entries: vec![
+            field("File name", &original.original_filename),
+            mono("Document ID", &original.id.to_string()),
+            field("Pages", &format!("{page_count}, followed by this audit trail")),
+            mono("SHA-256", original_sha256.map_or("—", String::as_str)),
+            Entry::Note(
+                "The original is kept unchanged. This signed copy's own SHA-256 is recorded with the \
+                 workflow in Paperless; a file can't contain its own hash."
+                    .into(),
+            ),
+        ],
+    };
+
+    let levels = DocumentWorkflowLevel::query()
+        .filter(
+            DocumentWorkflowLevel::document_workflow_id.eq(workflow.id) & DocumentWorkflowLevel::deleted_at.is_null(),
+        )
+        .order_by(DocumentWorkflowLevel::level.asc())
+        .get()
+        .await?;
+    let mut signatories = Vec::new();
+    for level in &levels {
+        signatories.push(Entry::Subheading(match &level.name {
+            Some(name) => format!("Level {}: {name}", level.level),
+            None => format!("Level {}", level.level),
+        }));
+
+        let participants = DocumentWorkflowParticipant::query()
+            .filter(
+                DocumentWorkflowParticipant::document_workflow_level_id.eq(level.id)
+                    & DocumentWorkflowParticipant::deleted_at.is_null(),
+            )
+            .with(DocumentWorkflowParticipant::user)
+            .get()
+            .await?;
+        for participant in &participants {
+            signatories.push(field(
+                "Signatory",
+                &format!("{} <{}>", participant.user.name, participant.user.email),
+            ));
+            signatories.push(field(
+                "Decision",
+                &format!("{:?} at {}", participant.status, when(participant.decision_at.as_ref())),
+            ));
+            signatories.push(mono(
+                "Signature SHA-256",
+                participant.user_signature_sha256.as_deref().unwrap_or("—"),
+            ));
+        }
+    }
+
+    let logs = DocumentWorkflowAuditLog::query()
+        .filter(DocumentWorkflowAuditLog::document_workflow_id.eq(workflow.id))
+        .with((DocumentWorkflowAuditLog::user, DocumentWorkflowAuditLog::impersonator))
+        .order_by(DocumentWorkflowAuditLog::created_at.asc())
+        .order_by(DocumentWorkflowAuditLog::id.asc())
+        .get()
+        .await?;
+    let events = logs.iter().map(event).collect();
+
+    Ok(Trail {
+        title: "Audit trail".into(),
+        subtitle: format!(
+            "How “{}” was approved: the workflow, the document, who signed it, and every recorded event, \
+             oldest first. Times are UTC.",
+            workflow.name
+        ),
+        sections: vec![
+            workflow_section,
+            document_section,
+            Section {
+                heading: "Signatories".into(),
+                entries: signatories,
+            },
+            Section {
+                heading: "Events".into(),
+                entries: events,
+            },
+        ],
+        footer: format!("Paperless audit trail · workflow {}", workflow.id),
+    })
+}
+
+fn event(log: &DocumentWorkflowAuditLog) -> Entry {
+    let actor = match (log.actor_type, log.user.as_ref()) {
+        (AuditActorType::System, _) | (_, None) => "Paperless".to_string(),
+        (AuditActorType::User, Some(user)) => user.name.clone(),
+    };
+    let mut details = Vec::new();
+    if let Some(user) = log.user.as_ref() {
+        details.push(user.email.clone());
+    }
+    if let Some(impersonator) = log.impersonator.as_ref() {
+        details.push(format!(
+            "Done by {} <{}>, impersonating them",
+            impersonator.name, impersonator.email
+        ));
+    }
+    if let Some(metadata) = &log.metadata {
+        if let Some(level) = metadata.get("level").and_then(serde_json::Value::as_i64) {
+            details.push(format!("Level {level}"));
+        }
+        if let Some(reason) = metadata.get("reason").and_then(serde_json::Value::as_str) {
+            details.push(format!("Reason: {reason}"));
+        }
+    }
+
+    Entry::Event {
+        at: utc(&log.created_at),
+        title: format!("{actor} {}", describe(&log.action)),
+        details,
+    }
+}
+
+/// What an audit-log action says happened, after the actor's name. Mirrors the app's activity
+/// feed (`describeActivity`).
+fn describe(action: &str) -> String {
+    match action {
+        "workflow.created" => "created the workflow",
+        "workflow.started" => "started the workflow",
+        "participant.approved" => "approved and signed",
+        "participant.rejected" => "rejected the document",
+        "level.activated" => "completed a level, and the next one started",
+        "workflow.approved" => "gave the final approval",
+        other => other,
+    }
+    .to_string()
+}
+
+/// `YYYY-MM-DD HH:MM:SS UTC`, to the second.
+fn utc(timestamp: &Timestamp) -> String {
+    let iso = timestamp.to_string();
+    match iso.get(..19) {
+        Some(seconds) => format!("{} UTC", seconds.replace('T', " ")),
+        None => iso,
+    }
+}
+
+fn field(label: &str, value: &str) -> Entry {
+    Entry::Field {
+        label: label.into(),
+        value: value.into(),
+        mono: false,
+    }
+}
+
+fn mono(label: &str, value: &str) -> Entry {
+    Entry::Field {
+        label: label.into(),
+        value: value.into(),
+        mono: true,
+    }
+}
+
+/// What one signatory approved with: the image recorded when they signed, and their boxes.
+struct RecordedSignature {
+    image: Vec<u8>,
+    signed_at: Option<Timestamp>,
+    fields: Vec<DocumentWorkflowField>,
+}
+
+async fn recorded_signatures(workflow: &DocumentWorkflow) -> laravel::Result<Vec<RecordedSignature>> {
+    let level_ids = DocumentWorkflowLevel::query()
+        .filter(
+            DocumentWorkflowLevel::document_workflow_id.eq(workflow.id) & DocumentWorkflowLevel::deleted_at.is_null(),
+        )
+        .pluck(DocumentWorkflowLevel::id)
+        .await?;
+    let participants = DocumentWorkflowParticipant::query()
+        .filter(
+            DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
+                & DocumentWorkflowParticipant::status.eq(ParticipantStatus::Approved)
+                & DocumentWorkflowParticipant::deleted_at.is_null(),
+        )
+        .get()
+        .await?;
+
+    let mut signatures = Vec::new();
+    for participant in participants {
+        let missing = || {
+            laravel::Error::msg(format!(
+                "Signatory {} of workflow {} has no recorded signature.",
+                participant.user_id, workflow.id
+            ))
+        };
+
+        let link = UserSignatureDocument::find(participant.user_signature_document_id.ok_or_else(missing)?)
+            .await?
+            .ok_or_else(missing)?;
+        let document = Document::find_or_fail(link.document_id).await?;
+        let image = storage::get(&document.storage_key).await?.to_vec();
+
+        // The image must be exactly the one recorded when they approved.
+        if participant.user_signature_sha256.as_deref() != Some(sha256(&image).as_str()) {
+            return Err(laravel::Error::msg(format!(
+                "Signatory {}'s signature for workflow {} doesn't match the one they signed with.",
+                participant.user_id, workflow.id
+            )));
+        }
+
+        let fields = DocumentWorkflowField::query()
+            .filter(
+                DocumentWorkflowField::document_workflow_participant_id.eq(participant.id)
+                    & DocumentWorkflowField::deleted_at.is_null(),
+            )
+            .get()
+            .await?;
+
+        signatures.push(RecordedSignature {
+            image,
+            signed_at: participant.decision_at,
+            fields,
+        });
+    }
+
+    Ok(signatures)
+}
+
+/// Signature and initials boxes get the signature image, date boxes the day they signed. Text
+/// boxes have nothing recorded to fill them with yet, so they stay empty.
+fn stamp_for<'a>(field: &DocumentWorkflowField, signed: &'a RecordedSignature) -> Option<Stamp<'a>> {
+    let content = match field.r#type {
+        WorkflowFieldType::Signature | WorkflowFieldType::Initials => StampContent::Image(&signed.image),
+        WorkflowFieldType::Date => StampContent::Text(signed_on(signed.signed_at.as_ref()?)),
+        WorkflowFieldType::Text => return None,
+    };
+
+    Some(Stamp {
+        page: u32::try_from(field.page).ok()?,
+        x: field.x.to_f64()?,
+        y: field.y.to_f64()?,
+        width: field.width.to_f64()?,
+        height: field.height.to_f64()?,
+        rotation: f64::from(field.rotation),
+        content,
+    })
+}
+
+/// The calendar day of `timestamp`, as `YYYY-MM-DD`.
+fn signed_on(timestamp: &Timestamp) -> String {
+    timestamp.to_string().chars().take(10).collect()
+}
+
+fn signed_filename(original: &str) -> String {
+    let stem = original
+        .strip_suffix(".pdf")
+        .or_else(|| original.strip_suffix(".PDF"))
+        .unwrap_or(original);
+
+    format!("{stem}-signed.pdf")
+}
+
+fn sha256(bytes: &[u8]) -> String {
+    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
+}

@@ -28,6 +28,7 @@ import {
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
+import DocumentId from "@/components/DocumentId";
 import { api } from "@/lib/api";
 
 export interface WorkflowDocument {
@@ -260,6 +261,7 @@ export default function ElectronicSignatureWorkflowBuilder({
                                     <Text size="sm" fw={500} lineClamp={1}>
                                         {document.original_filename}
                                     </Text>
+                                    <DocumentId id={String(document.id)} />
 
                                     <Text size="xs" c="dimmed">
                                         Selected from your documents
@@ -459,6 +461,7 @@ export default function ElectronicSignatureWorkflowBuilder({
                         <Text size="sm" fw={500} truncate>
                             {document.original_filename}
                         </Text>
+                        <DocumentId id={String(document.id)} />
                     </Box>
 
                     <Box visibleFrom="sm" style={{ minWidth: 0 }}>
@@ -469,6 +472,7 @@ export default function ElectronicSignatureWorkflowBuilder({
                         <Text size="sm" fw={500} lineClamp={1}>
                             {document.original_filename}
                         </Text>
+                        <DocumentId id={String(document.id)} />
                     </Box>
 
                     <Box>

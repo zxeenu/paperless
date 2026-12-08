@@ -19,6 +19,8 @@ pub enum DocumentKind {
     Signature,
     /// An organization's logo, uploaded through the app and complete as soon as it's created.
     Logo,
+    /// The signed copy of an approved workflow's document, made by the app.
+    Signed,
 }
 
 #[tenant_owned]

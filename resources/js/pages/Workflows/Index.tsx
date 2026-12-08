@@ -15,6 +15,7 @@ import {
 import { useDebouncedCallback } from "@mantine/hooks";
 import {
     IconDownload,
+    IconFileCertificate,
     IconFileText,
     IconGalaxy,
     IconListCheck,
@@ -24,10 +25,11 @@ import {
 } from "@tabler/icons-react";
 import { useState } from "react";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
 import WorkflowProgress from "@/components/WorkflowProgress";
-import { openDocument } from "@/lib/documents";
+import { openDocument, openSignedDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import { startWorkflow, WORKFLOW_STATUSES, type WorkflowStatus } from "@/lib/workflows";
 import type { components } from "@/types/api";
@@ -47,6 +49,19 @@ const STATUS_FILTERS: WorkflowStatus[] = [
 ];
 
 const workflowActions: ActionSection<Workflow>[] = [
+    {
+        label: "Signed",
+        hidden: (workflow) => !workflow.signed || !workflow.can.download,
+        actions: [
+            {
+                key: "download-signed",
+                label: "Download signed PDF",
+                icon: <IconFileCertificate size={16} />,
+                color: "teal",
+                run: (workflow) => openSignedDocument(workflow.id),
+            },
+        ],
+    },
     {
         label: "Draft",
         hidden: (workflow) => workflow.status !== "draft" || !workflow.can.update,
@@ -116,6 +131,7 @@ function WorkflowRow({ workflow }: { workflow: Workflow }) {
                             {workflow.document.original_filename}
                         </Text>
                     </Group>
+                    <DocumentId id={workflow.document.id} />
                 </Stack>
             </Table.Td>
             <Table.Td>
@@ -167,6 +183,7 @@ function MobileWorkflowRow({ workflow }: { workflow: Workflow }) {
                         <Text size="xs" c="dimmed" lineClamp={1}>
                             {workflow.document.original_filename}
                         </Text>
+                        <DocumentId id={workflow.document.id} />
                     </Box>
                     <ActionMenu
                         item={workflow}

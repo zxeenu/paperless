@@ -1,4 +1,5 @@
 pub mod signatures;
+pub mod workflows;
 
 use laravel::event::{Event, listener};
 

@@ -27,6 +27,7 @@ import {
 } from "@tabler/icons-react";
 import { useState } from "react";
 import ApprovalTimeline from "@/components/ApprovalTimeline";
+import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
 import PdfReviewViewer from "@/components/PdfReviewViewer";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
@@ -256,11 +257,14 @@ export default function WorkflowReview({
             <Group gap="xs">
                 <WorkflowStatusBadge status={workflow.status} />
                 <WorkflowTypeBadge type={workflow.type} />
-                <Group gap={4} wrap="nowrap">
-                    <IconFileText size={14} stroke={1.5} color="gray" />
-                    <Text size="sm" c="dimmed" lineClamp={1}>
-                        {document.original_filename}
-                    </Text>
+                <Group gap={4} wrap="nowrap" align="flex-start">
+                    <IconFileText size={14} stroke={1.5} color="gray" style={{ marginTop: 3 }} />
+                    <Box style={{ minWidth: 0 }}>
+                        <Text size="sm" c="dimmed" lineClamp={1}>
+                            {document.original_filename}
+                        </Text>
+                        <DocumentId id={document.id} />
+                    </Box>
                 </Group>
             </Group>
 

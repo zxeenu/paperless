@@ -27,6 +27,7 @@ import {
     IconUpload,
 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
 import { WorkflowStatusBadge } from "@/components/WorkflowBadges";
 import { formatDate } from "@/lib/format";
@@ -127,6 +128,7 @@ function WaitingRow({ request }: { request: SignatureRequest }) {
                 <Text size="sm" fw={500} lineClamp={1}>
                     {request.document.original_filename}
                 </Text>
+                <DocumentId id={request.document.id} />
                 <Text size="xs" c="dimmed" lineClamp={1}>
                     {request.workflow.name} · from {request.requested_by.name} · requested{" "}
                     {formatDate(request.requested_at)}
@@ -169,6 +171,7 @@ function InProgressRow({ workflow }: { workflow: Workflow }) {
                             : ""}
                         {workflow.current_level_name ? ` · ${workflow.current_level_name}` : ""}
                     </Text>
+                    <DocumentId id={workflow.document.id} />
                 </Box>
                 <WorkflowStatusBadge status={workflow.status} />
             </Group>
@@ -350,6 +353,7 @@ export default function Overview(props: PageProps) {
                                                 <Text size="sm" lineClamp={1}>
                                                     {document.original_filename}
                                                 </Text>
+                                                <DocumentId id={document.id} />
                                                 <Text size="xs" c="dimmed">
                                                     {formatDate(document.uploaded_at)}
                                                 </Text>

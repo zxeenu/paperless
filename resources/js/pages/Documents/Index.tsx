@@ -27,6 +27,7 @@ import {
 } from "@tabler/icons-react";
 import { useState } from "react";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import DocumentId from "@/components/DocumentId";
 import DocumentUpload from "@/components/DocumentUpload";
 import ElectronicSignatureWorkflowBuilder, {
     type SignatureWorkflowDraft,
@@ -106,6 +107,7 @@ function DocumentRow({
                         <Text size="sm" fw={500}>
                             {document.original_filename}
                         </Text>
+                        <DocumentId id={document.id} />
 
                         <Text size="xs" c="dimmed">
                             {document.content_type}
@@ -160,6 +162,7 @@ function MobileDocumentRow({
                             <Text size="sm" fw={500} lineClamp={2}>
                                 {document.original_filename}
                             </Text>
+                            <DocumentId id={document.id} />
 
                             <Text size="xs" c="dimmed" lineClamp={1}>
                                 {document.content_type}

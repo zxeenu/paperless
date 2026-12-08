@@ -8,9 +8,9 @@ use serde::Serialize;
 
 use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::{
-    AuditActorType, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, DocumentWorkflowPolicy, ParticipantStatus, User, WorkflowLevelStatus, WorkflowStatus,
-    WorkflowType,
+    AuditActorType, Document, DocumentPolicy, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
+    DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowPolicy, ParticipantStatus, User,
+    WorkflowLevelStatus, WorkflowStatus, WorkflowType,
 };
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -34,12 +34,40 @@ pub struct ApprovalsWorkflow {
     pub created_at: String,
     pub started_at: Option<String>,
     pub completed_at: Option<String>,
+    /// The copy with every signature stamped in, once it's been made after approval.
+    pub signed_document: Option<SignedDocument>,
+    pub can: ApprovalsAbilities,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct SignedDocument {
+    pub id: uuid::Uuid,
+    pub original_filename: String,
+    /// The SHA-256 of the signed PDF, to check a copy against.
+    pub sha256: Option<String>,
+    pub size_bytes: Option<i64>,
+    pub created_at: String,
+}
+
+/// What the viewer may do with the workflow, from the policies its actions are authorized by.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct ApprovalsAbilities {
+    /// `DocumentWorkflowPolicy::update`.
+    pub update: bool,
+    /// Download the document and its signed copy: `DocumentPolicy::download`.
+    pub download: bool,
+    /// Make the signed copy when it's missing: `DocumentWorkflowPolicy::retry_signing`.
+    pub retry_signing: bool,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct ApprovalsDocument {
     pub id: uuid::Uuid,
     pub original_filename: String,
+    pub size_bytes: Option<i64>,
+    /// The SHA-256 recorded when the workflow started, which the signed copy was checked against.
+    pub sha256: Option<String>,
+    pub uploaded_at: String,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -123,6 +151,22 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
         })
         .collect();
 
+    let signed_document = match workflow.signed_document_id {
+        Some(id) => Document::find(id).await?.map(|document| SignedDocument {
+            id: document.id,
+            original_filename: document.original_filename,
+            sha256: document.sha256,
+            size_bytes: document.size_bytes,
+            created_at: document.created_at.to_string(),
+        }),
+        None => None,
+    };
+    let can = ApprovalsAbilities {
+        update: user.can(DocumentWorkflowPolicy::update, &workflow).await?,
+        download: user.can(DocumentPolicy::download, &*workflow.original_document).await?,
+        retry_signing: user.can(DocumentWorkflowPolicy::retry_signing, &workflow).await?,
+    };
+
     Ok(inertia::render(
         "Workflows/Approvals",
         WorkflowApprovalsPageProps {
@@ -136,6 +180,17 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
                 document: ApprovalsDocument {
                     id: workflow.original_document.id,
                     original_filename: workflow.original_document.original_filename.clone(),
+                    size_bytes: workflow.original_document.size_bytes,
+                    sha256: workflow
+                        .original_document_sha256
+                        .clone()
+                        .or_else(|| workflow.original_document.sha256.clone()),
+                    uploaded_at: workflow
+                        .original_document
+                        .upload_ended
+                        .as_ref()
+                        .unwrap_or(&workflow.original_document.upload_started)
+                        .to_string(),
                 },
                 created_by: ApprovalsUser {
                     id: workflow.created_by_user.id,
@@ -144,6 +199,8 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
                 created_at: workflow.created_at.to_string(),
                 started_at: workflow.started_at.as_ref().map(ToString::to_string),
                 completed_at: workflow.completed_at.as_ref().map(ToString::to_string),
+                signed_document,
+                can,
             },
             levels,
             history,

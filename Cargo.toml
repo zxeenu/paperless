@@ -33,6 +33,9 @@ laravel-openapi = "0.1.2"
 schemars = { version = "1.2.3", features = ["uuid1"] }
 sha2 = "0.11.3"
 model-macros = { path = "crates/model-macros" }
+lopdf = "0.48.0"
+png = "0.18.1"
+flate2 = "1.1.11"
 
 # Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
 [profile.dev]

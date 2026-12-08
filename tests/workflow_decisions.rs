@@ -1,10 +1,12 @@
 use app::events::user_notified::UserNotified;
+use app::events::workflows::WorkflowApproved;
 use app::models::{
     Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
     DocumentWorkflowParticipant, ParticipantStatus, Tenant, TenantUser, User, UserSignatureDocument,
     WorkflowLevelStatus, WorkflowStatus,
 };
 use laravel::broadcast;
+use laravel::event;
 use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -201,6 +203,7 @@ async fn the_last_approval_in_a_level_activates_the_next(app: Application) -> la
 
 #[laravel::test]
 async fn approving_the_last_level_approves_the_workflow(app: Application) -> laravel::Result<()> {
+    let events = event::fake().only::<WorkflowApproved>();
     let running = running_workflow().await?;
 
     for user in [&running.first, &running.second, &running.last] {
@@ -228,6 +231,9 @@ async fn approving_the_last_level_approves_the_workflow(app: Application) -> lar
     );
     assert!(actions.contains(&"level.activated".to_string()));
     assert!(actions.contains(&"workflow.approved".to_string()));
+
+    // Its signed copy is made next, off the request.
+    events.assert_dispatched_where::<WorkflowApproved>(|event| event.workflow_id == workflow.id);
 
     Ok(())
 }

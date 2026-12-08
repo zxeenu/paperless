@@ -57,6 +57,9 @@ pub struct WorkflowListItem {
     pub started_at: Option<String>,
     pub completed_at: Option<String>,
 
+    /// Whether its signed copy, with every signature stamped in, has been made.
+    pub signed: bool,
+
     pub can: WorkflowAbilities,
 }
 
@@ -206,6 +209,7 @@ pub(crate) async fn list_item(viewer: &User, workflow: &DocumentWorkflow) -> lar
         created_at: workflow.created_at.to_string(),
         started_at: workflow.started_at.as_ref().map(ToString::to_string),
         completed_at: workflow.completed_at.as_ref().map(ToString::to_string),
+        signed: workflow.signed_document_id.is_some(),
         can: WorkflowAbilities {
             update: viewer.can(DocumentWorkflowPolicy::update, workflow).await?,
             download: viewer

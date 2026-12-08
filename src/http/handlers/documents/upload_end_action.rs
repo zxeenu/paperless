@@ -120,8 +120,9 @@ pub async fn handler(
                 DocumentKind::Document => DocumentUploaded { document_id, tenant_id }.dispatch().await?,
                 // A signature is checked before it's used, and isn't news to the organization.
                 DocumentKind::Signature => SignatureUploaded { document_id }.dispatch().await?,
-                // Logos are complete when they're created, so storage never completes one.
-                DocumentKind::Logo => {}
+                // Logos and signed copies are complete when they're created, so storage never
+                // completes one.
+                DocumentKind::Logo | DocumentKind::Signed => {}
             }
 
             tracing::info!("Document upload completed: {key}");
