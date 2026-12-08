@@ -69,6 +69,8 @@ pub struct WorkflowAbilities {
     /// Change it, place its signature boxes and start it: `DocumentWorkflowPolicy::update`, while
     /// its status allows editing (a draft).
     pub update: bool,
+    /// Discard it: `DocumentWorkflowPolicy::discard`, while its status allows that (a draft).
+    pub discard: bool,
     /// Download its document: `DocumentPolicy::download`.
     pub download: bool,
 }
@@ -214,6 +216,8 @@ pub(crate) async fn list_item(viewer: &User, workflow: &DocumentWorkflow) -> lar
         can: WorkflowAbilities {
             update: workflow.allows(WorkflowAction::Edit)
                 && viewer.can(DocumentWorkflowPolicy::update, workflow).await?,
+            discard: workflow.allows(WorkflowAction::Discard)
+                && viewer.can(DocumentWorkflowPolicy::discard, workflow).await?,
             download: viewer
                 .can(DocumentPolicy::download, &*workflow.original_document)
                 .await?,

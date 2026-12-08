@@ -4,6 +4,8 @@ use app::models::{
     Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
     DocumentWorkflowParticipant, Tenant, TenantUser, User, WorkflowLevelStatus, WorkflowStatus,
 };
+use app::models::PermissionName;
+use app::testing::grant;
 use laravel::broadcast;
 use laravel::testing::prelude::*;
 
@@ -851,6 +853,181 @@ async fn ordinary_audit_entries_have_no_impersonator(app: Application) -> larave
         .expect("starting records an audit entry");
 
     assert_eq!(audit.impersonator_id, None);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_creator_can_discard_a_draft_and_start_over(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
+    let workflow = draft_workflow(&document, &[&user]).await?;
+
+    app.delete(format!("/workflows/{}", workflow.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_redirect();
+
+    let discarded = DocumentWorkflow::find_or_fail(workflow.id).await?;
+    assert!(discarded.deleted_at.is_some());
+    assert_eq!(discarded.deleted_by_user_id, Some(user.id));
+    assert_eq!(
+        DocumentWorkflowAuditLog::query()
+            .filter(DocumentWorkflowAuditLog::action.eq("workflow.discarded"))
+            .count()
+            .await?,
+        1
+    );
+
+    // Gone for every page and action...
+    app.get(format!("/workflows/{}/approvals", workflow.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_not_found();
+    app.post(format!("/workflows/{}/start", workflow.id))
+        .header("Host", &tenant.domain)
+        .header("Accept", "application/json")
+        .acting_as(&user)
+        .await
+        .assert_not_found();
+
+    // ...and the document is free for a new workflow.
+    app.post(format!("/documents/{}/workflows", document.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .json(json!({ "name": "Approval", "levels": [{ "name": "Review", "user_ids": [user.id] }] }))
+        .await
+        .assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_creator_or_a_permission_holder_can_discard_and_only_drafts(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let colleague = member_of(&tenant).await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
+    let draft = draft_workflow(&document, &[&user]).await?;
+    let running = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
+    let started = DocumentWorkflow::factory()
+        .started()
+        .for_(DocumentWorkflow::original_document, &running)
+        .for_(DocumentWorkflow::created_by_user, &user)
+        .create()
+        .await?;
+    let foreign = DocumentWorkflow::factory().create().await?;
+    let discard = |workflow: &DocumentWorkflow, by: &User| {
+        app.delete(format!("/workflows/{}", workflow.id))
+            .header("Host", &tenant.domain)
+            .header("Accept", "application/json")
+            .acting_as(by)
+    };
+
+    discard(&draft, &colleague).await.assert_forbidden();
+    discard(&started, &user)
+        .await
+        .assert_status(409)
+        .assert_json_path_where("message", |message: String| {
+            message == "This workflow is waiting for decisions, so it can't be discarded."
+        });
+    discard(&foreign, &user).await.assert_not_found();
+
+    assert_eq!(
+        DocumentWorkflow::query()
+            .filter(DocumentWorkflow::deleted_at.is_not_null())
+            .count()
+            .await?,
+        0
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_database_allows_one_ongoing_workflow_per_document(_app: Application) -> laravel::Result<()> {
+    let document = Document::factory().create().await?;
+    let second_draft = || {
+        DocumentWorkflow::factory()
+            .for_(DocumentWorkflow::original_document, &document)
+            .create()
+    };
+
+    let first = second_draft().await?;
+    let error = second_draft().await.expect_err("a second ongoing workflow");
+    assert!(laravel::db::is_unique_violation(&error));
+
+    // A discarded draft no longer counts.
+    first.versioned_update().deleted_at(Some(laravel::now())).await?;
+    second_draft().await?;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_database_allows_each_level_number_once(_app: Application) -> laravel::Result<()> {
+    let workflow = DocumentWorkflow::factory().create().await?;
+    let level = |number: i16| {
+        DocumentWorkflowLevel::factory()
+            .for_(DocumentWorkflowLevel::document_workflow, &workflow)
+            .level(number)
+            .create()
+    };
+
+    level(1).await?;
+    let error = level(1).await.expect_err("a duplicate level");
+    assert!(laravel::db::is_unique_violation(&error));
+    level(2).await?;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn anyone_allowed_to_discard_any_draft_can_discard_a_colleagues(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let creator = member_of(&tenant).await?;
+    let admin = member_of(&tenant).await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(creator.id)
+        .create()
+        .await?;
+    let draft = draft_workflow(&document, &[&creator]).await?;
+    grant(tenant.id, &admin, PermissionName::DiscardAnyDraft).await?;
+    grant(tenant.id, &admin, PermissionName::ViewAnyWorkflow).await?;
+
+    // The organization's list offers discarding, but not editing or starting someone else's draft.
+    app.get("/organization/workflows")
+        .header("Host", &tenant.domain)
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .equals("workflows.0.can.discard", true)
+        .equals("workflows.0.can.update", false);
+
+    app.delete(format!("/workflows/{}", draft.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&admin)
+        .await
+        .assert_redirect();
+
+    let discarded = DocumentWorkflow::find_or_fail(draft.id).await?;
+    assert_eq!(discarded.deleted_by_user_id, Some(admin.id));
 
     Ok(())
 }

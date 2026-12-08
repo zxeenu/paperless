@@ -1,3 +1,4 @@
+import { router } from "@inertiajs/react";
 import { modals } from "@mantine/modals";
 import { api } from "@/lib/api";
 import type { components } from "@/types/api";
@@ -64,9 +65,24 @@ export async function startWorkflow(workflow: { id: string; subject: string }): 
     return data.status !== "draft";
 }
 
+/**
+ * Asks for confirmation, then discards the draft. `subject` names it, such as `“Q3 Approval”`.
+ * The server flashes the outcome.
+ */
+export function discardWorkflow(workflow: { id: string; subject: string }) {
+    modals.openConfirmModal({
+        title: "Discard this draft?",
+        children: `${workflow.subject} will be thrown away with its levels and signature boxes. Nobody has been asked to sign it yet, and its document is free for a new workflow.`,
+        labels: { confirm: "Discard draft", cancel: "Keep it" },
+        confirmProps: { color: "red" },
+        onConfirm: () => router.delete(`/workflows/${workflow.id}`, { preserveScroll: true }),
+    });
+}
+
 const ACTIVITY_LABELS: Record<string, string> = {
     "workflow.created": "created the workflow",
     "workflow.started": "started the workflow",
+    "workflow.discarded": "discarded the draft",
     "participant.approved": "approved and signed",
     "participant.rejected": "rejected the document",
     "level.activated": "completed a level, and the next one started",

@@ -22,6 +22,7 @@ import {
     IconPencilCheck,
     IconPlayerPlay,
     IconSearch,
+    IconTrash,
 } from "@tabler/icons-react";
 import { useState } from "react";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
@@ -31,7 +32,12 @@ import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBad
 import WorkflowProgress from "@/components/WorkflowProgress";
 import { openDocument, openSignedDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
-import { startWorkflow, WORKFLOW_STATUSES, type WorkflowStatus } from "@/lib/workflows";
+import {
+    discardWorkflow,
+    startWorkflow,
+    WORKFLOW_STATUSES,
+    type WorkflowStatus,
+} from "@/lib/workflows";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["WorkflowsPageProps"];
@@ -64,12 +70,13 @@ const workflowActions: ActionSection<Workflow>[] = [
     },
     {
         label: "Draft",
-        hidden: (workflow) => !workflow.can.update,
+        hidden: (workflow) => !workflow.can.update && !workflow.can.discard,
         actions: [
             {
                 key: "continue-placement",
                 label: "Continue signature placement",
                 icon: <IconPencilCheck size={16} />,
+                hidden: (workflow) => !workflow.can.update,
                 run: (workflow) => router.visit(`/workflows/${workflow.id}/signature-placement`),
             },
             {
@@ -77,11 +84,21 @@ const workflowActions: ActionSection<Workflow>[] = [
                 label: "Start workflow",
                 icon: <IconPlayerPlay size={16} />,
                 color: "teal",
+                hidden: (workflow) => !workflow.can.update,
                 run: async (workflow) => {
                     if (await startWorkflow({ id: workflow.id, subject: `“${workflow.name}”` })) {
                         router.reload();
                     }
                 },
+            },
+            {
+                key: "discard",
+                label: "Discard draft",
+                icon: <IconTrash size={16} />,
+                color: "red",
+                hidden: (workflow) => !workflow.can.discard,
+                run: (workflow) =>
+                    discardWorkflow({ id: workflow.id, subject: `“${workflow.name}”` }),
             },
         ],
     },

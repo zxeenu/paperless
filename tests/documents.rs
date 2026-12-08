@@ -297,6 +297,8 @@ async fn documents_page_links_to_the_workflow_draft(app: Application) -> laravel
         .assert_ok()
         .assert_inertia()
         .equals("documents.0.draft_workflow_id", draft.id.to_string())
+        // Someone else created the draft, so the uploader can't discard it.
+        .equals("documents.0.can_discard_draft", false)
         .equals(
             "documents.0.draft_signatories_without_boxes",
             vec![waiting.name.clone()],

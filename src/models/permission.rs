@@ -32,6 +32,8 @@ pub enum PermissionName {
     ViewAnyDocument,
     #[serde(rename = "workflows.view_any")]
     ViewAnyWorkflow,
+    #[serde(rename = "workflows.discard_any_draft")]
+    DiscardAnyDraft,
     #[serde(rename = "impersonation_logs.view")]
     ViewImpersonationLogs,
     #[serde(rename = "electronic_signatures.retry")]
@@ -41,7 +43,7 @@ pub enum PermissionName {
 }
 
 impl PermissionName {
-    pub const ALL: [PermissionName; 13] = [
+    pub const ALL: [PermissionName; 14] = [
         PermissionName::StartWorkflows,
         PermissionName::ViewUsers,
         PermissionName::ManageUsers,
@@ -52,6 +54,7 @@ impl PermissionName {
         PermissionName::ManageOrganization,
         PermissionName::ViewAnyDocument,
         PermissionName::ViewAnyWorkflow,
+        PermissionName::DiscardAnyDraft,
         PermissionName::ViewImpersonationLogs,
         PermissionName::RetrySigning,
         PermissionName::ManageNotifications,
@@ -69,6 +72,7 @@ impl PermissionName {
             PermissionName::ManageOrganization => "Manage organization",
             PermissionName::ViewAnyDocument => "View all documents",
             PermissionName::ViewAnyWorkflow => "View all workflows",
+            PermissionName::DiscardAnyDraft => "Discard any draft workflow",
             PermissionName::ViewImpersonationLogs => "View impersonation logs",
             PermissionName::RetrySigning => "Retry signed copies",
             PermissionName::ManageNotifications => "Manage notifications",
@@ -90,6 +94,9 @@ impl PermissionName {
             PermissionName::ViewAnyDocument => "See every document in the organization and who uploaded it.",
             PermissionName::ViewAnyWorkflow => {
                 "See every workflow in the organization, who started it, and its approvals."
+            }
+            PermissionName::DiscardAnyDraft => {
+                "Discard any draft workflow that hasn't been started, not only ones they created."
             }
             PermissionName::RetrySigning => {
                 "Make an approved workflow's signed copy again when it wasn't made, on any workflow."

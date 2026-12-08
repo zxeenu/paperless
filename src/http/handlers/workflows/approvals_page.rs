@@ -121,6 +121,7 @@ pub struct ApprovalHistoryEntry {
     middleware(EnsureTenantOwnership::<DocumentWorkflow>::new())
 )]
 pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<DocumentWorkflow>) -> laravel::Result<Page> {
+    workflow.ensure_exists()?;
     user.authorize(DocumentWorkflowPolicy::view, &workflow).await?;
 
     workflow

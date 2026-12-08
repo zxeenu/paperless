@@ -10,7 +10,8 @@ use laravel::db::{self, col, sqlx::types::uuid};
 use laravel::str;
 
 use crate::http::handlers::workflows::approval::{self, Decision};
-use crate::http::handlers::workflows::start_action;
+use crate::http::handlers::workflows::draft::{SaveWorkflowLevel, SaveWorkflowRequest};
+use crate::http::handlers::workflows::{create_action, destroy_action, start_action};
 use crate::models::{
     Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
     DocumentWorkflowParticipant, ParticipantStatus, Tenant, TenantUser, User, UserSignatureDocument, WorkflowStatus,
@@ -77,14 +78,18 @@ enum Race {
     SameApprovalTwice,
     ApprovalAndRejection,
     TwoStarts,
+    TwoCreates,
+    DiscardAndStart,
 }
 
 impl Race {
-    const ALL: [Race; 4] = [
+    const ALL: [Race; 6] = [
         Race::LastTwoApprovals,
         Race::SameApprovalTwice,
         Race::ApprovalAndRejection,
         Race::TwoStarts,
+        Race::TwoCreates,
+        Race::DiscardAndStart,
     ];
 
     fn name(self) -> &'static str {
@@ -93,6 +98,8 @@ impl Race {
             Race::SameApprovalTwice => "The same approval twice at once",
             Race::ApprovalAndRejection => "An approval and a rejection at once",
             Race::TwoStarts => "Two starts at once",
+            Race::TwoCreates => "Two new workflows for one document at once",
+            Race::DiscardAndStart => "Discarding and starting a draft at once",
         }
     }
 
@@ -103,6 +110,8 @@ impl Race {
             Race::SameApprovalTwice => Box::pin(same_approval_twice(fixture)).await,
             Race::ApprovalAndRejection => Box::pin(approval_and_rejection(fixture)).await,
             Race::TwoStarts => Box::pin(two_starts(fixture)).await,
+            Race::TwoCreates => Box::pin(two_creates(fixture)).await,
+            Race::DiscardAndStart => Box::pin(discard_and_start(fixture)).await,
         }
     }
 }
@@ -192,6 +201,60 @@ async fn two_starts(fixture: &Fixture) -> laravel::Result<Option<String>> {
 
     Ok((succeeded != 1 || started != 1)
         .then(|| format!("{succeeded} of 2 starts succeeded and {started} were recorded; expected 1 and 1")))
+}
+
+async fn two_creates(fixture: &Fixture) -> laravel::Result<Option<String>> {
+    let document = Document::factory()
+        .for_tenant(fixture.tenant_id)
+        .uploaded_by(fixture.owner.id)
+        .create()
+        .await?;
+    let request = || SaveWorkflowRequest {
+        name: "Race".to_string(),
+        levels: vec![SaveWorkflowLevel {
+            name: "Review".to_string(),
+            user_ids: vec![fixture.first.id],
+        }],
+    };
+    let (first, second) = (request(), request());
+
+    let (once, twice) = tokio::join!(
+        create_action::create(&document, &fixture.owner, &first),
+        create_action::create(&document, &fixture.owner, &second),
+    );
+    let succeeded = usize::from(once.is_ok()) + usize::from(twice.is_ok());
+    let created = DocumentWorkflow::query()
+        .filter(DocumentWorkflow::original_document_id.eq(document.id))
+        .get()
+        .await?
+        .len();
+
+    Ok((succeeded != 1 || created != 1).then(|| {
+        format!("{succeeded} of 2 creates succeeded and the document has {created} workflows; expected 1 and 1")
+    }))
+}
+
+async fn discard_and_start(fixture: &Fixture) -> laravel::Result<Option<String>> {
+    let (discarded, started) = tokio::join!(
+        destroy_action::discard(fixture.workflow_id, &fixture.owner),
+        start_action::start(fixture.workflow_id, &fixture.owner),
+    );
+    let workflow = DocumentWorkflow::find_or_fail(fixture.workflow_id).await?;
+    let gone = workflow.deleted_at.is_some();
+    let running = workflow.status == WorkflowStatus::Pending;
+
+    // Exactly one wins, and the workflow shows which: discarded drafts never run.
+    let consistent = discarded.is_ok() != started.is_ok() && gone == discarded.is_ok() && running == started.is_ok();
+
+    Ok((!consistent).then(|| {
+        format!(
+            "discard {} and start {}, leaving a {:?} workflow that is {}discarded",
+            if discarded.is_ok() { "succeeded" } else { "failed" },
+            if started.is_ok() { "succeeded" } else { "failed" },
+            workflow.status,
+            if gone { "" } else { "not " }
+        )
+    }))
 }
 
 /// A draft workflow in its own organization: `first` and `second` sign in level 1, `last` in

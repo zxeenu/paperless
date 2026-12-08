@@ -45,6 +45,7 @@ pub async fn handler(
     user: Authenticated<User>,
     Bound(mut workflow): Bound<DocumentWorkflow>,
 ) -> laravel::Result<Json<WorkflowResponse>> {
+    workflow.ensure_exists()?;
     user.authorize(DocumentWorkflowPolicy::update, &workflow).await?;
 
     workflow

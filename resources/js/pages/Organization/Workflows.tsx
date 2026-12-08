@@ -21,6 +21,7 @@ import {
     IconGalaxy,
     IconListCheck,
     IconSearch,
+    IconTrash,
 } from "@tabler/icons-react";
 import { useState } from "react";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
@@ -31,7 +32,7 @@ import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBad
 import WorkflowProgress from "@/components/WorkflowProgress";
 import { openDocument, openSignedDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
-import { WORKFLOW_STATUSES, type WorkflowStatus } from "@/lib/workflows";
+import { discardWorkflow, WORKFLOW_STATUSES, type WorkflowStatus } from "@/lib/workflows";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["OrganizationWorkflowsPageProps"];
@@ -77,8 +78,8 @@ export default function OrganizationWorkflows(props: PageProps) {
 
     const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
 
-    // Drafts belong to their creator, so this view only looks; actions that change a
-    // workflow stay on the creator's own Workflows page.
+    // Drafts belong to their creator, so editing and starting stay on the creator's own
+    // Workflows page; only discarding is offered here, to anyone allowed to discard any draft.
     const actions: ActionSection<Workflow>[] = [
         {
             label: "Signed",
@@ -107,6 +108,20 @@ export default function OrganizationWorkflows(props: PageProps) {
                     icon: <IconDownload size={16} />,
                     hidden: (workflow) => !workflow.can.download,
                     run: (workflow) => openDocument(workflow.document.id),
+                },
+            ],
+        },
+        {
+            label: "Draft",
+            hidden: (workflow) => !workflow.can.discard,
+            actions: [
+                {
+                    key: "discard",
+                    label: "Discard draft",
+                    icon: <IconTrash size={16} />,
+                    color: "red",
+                    run: (workflow) =>
+                        discardWorkflow({ id: workflow.id, subject: `“${workflow.name}”` }),
                 },
             ],
         },

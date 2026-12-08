@@ -1278,7 +1278,7 @@ export interface paths {
         get: operations["showQuery.handler"];
         put: operations["workflows.updateAction.handler"];
         post?: never;
-        delete?: never;
+        delete: operations["workflows.destroyAction.handler"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1775,6 +1775,8 @@ export interface components {
              * @description The workflow being built for this document, if any.
              */
             draft_workflow_id?: string | null;
+            /** @description Whether the viewer may discard that draft: `DocumentWorkflowPolicy::discard`. */
+            can_discard_draft: boolean;
             /** @description Signatories of the draft who still need a signature box before it can start. */
             draft_signatories_without_boxes: string[];
             workflow_counts: components["schemas"]["DocumentWorkflowCounts"];
@@ -1891,6 +1893,7 @@ export interface components {
                 | "organization.manage"
                 | "documents.view_any"
                 | "workflows.view_any"
+                | "workflows.discard_any_draft"
                 | "impersonation_logs.view"
                 | "electronic_signatures.retry"
                 | "notifications.manage";
@@ -2293,6 +2296,7 @@ export interface components {
             | "organization.manage"
             | "documents.view_any"
             | "workflows.view_any"
+            | "workflows.discard_any_draft"
             | "impersonation_logs.view"
             | "electronic_signatures.retry"
             | "notifications.manage";
@@ -2371,6 +2375,7 @@ export interface components {
                 | "organization.manage"
                 | "documents.view_any"
                 | "workflows.view_any"
+                | "workflows.discard_any_draft"
                 | "impersonation_logs.view"
                 | "electronic_signatures.retry"
                 | "notifications.manage";
@@ -3147,6 +3152,8 @@ export interface components {
              *     its status allows editing (a draft).
              */
             update: boolean;
+            /** @description Discard it: `DocumentWorkflowPolicy::discard`, while its status allows that (a draft). */
+            discard: boolean;
             /** @description Download its document: `DocumentPolicy::download`. */
             download: boolean;
         };
@@ -15638,6 +15645,118 @@ export interface operations {
                     "application/json": components["schemas"]["UpdateWorkflowResponse"];
                 };
             };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "workflows.destroyAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_workflow: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
             /** @description The request failed. */
             400: {
                 headers: {

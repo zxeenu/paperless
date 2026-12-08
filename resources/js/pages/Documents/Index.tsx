@@ -23,6 +23,7 @@ import {
     IconPencilCheck,
     IconPlayerPlay,
     IconPlus,
+    IconTrash,
     IconUpload,
 } from "@tabler/icons-react";
 import { useState } from "react";
@@ -37,7 +38,7 @@ import WorkflowSummary from "@/components/WorkflowSummary";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import { describeMissingBoxes, startWorkflow } from "@/lib/workflows";
+import { describeMissingBoxes, discardWorkflow, startWorkflow } from "@/lib/workflows";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["DocumentsPageProps"];
@@ -336,6 +337,22 @@ export default function Documents(props: PageProps) {
                         });
 
                         if (started) router.reload();
+                    },
+                },
+                {
+                    key: "discard-draft",
+                    label: "Discard draft",
+                    icon: <IconTrash size={16} />,
+                    color: "red",
+                    hidden: (document) =>
+                        !document.draft_workflow_id || !document.can_discard_draft,
+                    run: (document) => {
+                        if (!document.draft_workflow_id) return;
+
+                        discardWorkflow({
+                            id: document.draft_workflow_id,
+                            subject: `The draft workflow for “${document.original_filename}”`,
+                        });
                     },
                 },
             ],

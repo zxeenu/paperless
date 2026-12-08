@@ -14068,6 +14068,132 @@
             }
         },
         "/workflows/{document_workflow}": {
+            "delete": {
+                "operationId": "workflows.destroyAction.handler",
+                "tags": ["DestroyAction"],
+                "parameters": [
+                    {
+                        "name": "document_workflow",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             "get": {
                 "operationId": "showQuery.handler",
                 "tags": ["ShowQuery"],
@@ -16178,6 +16304,10 @@
                         "format": "uuid",
                         "description": "The workflow being built for this document, if any."
                     },
+                    "can_discard_draft": {
+                        "type": "boolean",
+                        "description": "Whether the viewer may discard that draft: `DocumentWorkflowPolicy::discard`."
+                    },
                     "draft_signatories_without_boxes": {
                         "type": "array",
                         "items": {
@@ -16195,6 +16325,7 @@
                     "content_type",
                     "upload_started",
                     "version",
+                    "can_discard_draft",
                     "draft_signatories_without_boxes",
                     "workflow_counts"
                 ]
@@ -16473,6 +16604,7 @@
                             "organization.manage",
                             "documents.view_any",
                             "workflows.view_any",
+                            "workflows.discard_any_draft",
                             "impersonation_logs.view",
                             "electronic_signatures.retry",
                             "notifications.manage"
@@ -17509,6 +17641,7 @@
                     "organization.manage",
                     "documents.view_any",
                     "workflows.view_any",
+                    "workflows.discard_any_draft",
                     "impersonation_logs.view",
                     "electronic_signatures.retry",
                     "notifications.manage"
@@ -17683,6 +17816,7 @@
                             "organization.manage",
                             "documents.view_any",
                             "workflows.view_any",
+                            "workflows.discard_any_draft",
                             "impersonation_logs.view",
                             "electronic_signatures.retry",
                             "notifications.manage"
@@ -19748,12 +19882,16 @@
                         "type": "boolean",
                         "description": "Change it, place its signature boxes and start it: `DocumentWorkflowPolicy::update`, while\nits status allows editing (a draft)."
                     },
+                    "discard": {
+                        "type": "boolean",
+                        "description": "Discard it: `DocumentWorkflowPolicy::discard`, while its status allows that (a draft)."
+                    },
                     "download": {
                         "type": "boolean",
                         "description": "Download its document: `DocumentPolicy::download`."
                     }
                 },
-                "required": ["update", "download"],
+                "required": ["update", "discard", "download"],
                 "description": "What the viewer may do with the workflow, from the policies its actions are authorized by."
             },
             "WorkflowApprovalsPageProps": {

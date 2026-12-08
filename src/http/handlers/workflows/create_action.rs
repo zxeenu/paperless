@@ -41,13 +41,26 @@ pub async fn handler(
 
     user.authorize(DocumentPolicy::start_workflow, &document).await?;
     laravel::abort_if(document.upload_ended.is_none(), 409)?;
-    laravel::abort_if(has_blocking_workflow(&document).await?, 409)?;
-
     ensure_signatories_are_members(document.tenant_id, &request.levels).await?;
 
-    let workflow = create_draft(&document, &user, &request).await?;
+    let workflow = create(&document, &user, &request).await?;
 
     Ok(Json(CreateWorkflowResponse { id: workflow.id }))
+}
+
+pub(crate) async fn create(
+    document: &Document,
+    user: &User,
+    request: &SaveWorkflowRequest,
+) -> laravel::Result<DocumentWorkflow> {
+    laravel::abort_if(has_blocking_workflow(document).await?, 409)?;
+
+    // The request lock already stops two creates for one document; the unique index catches
+    // whatever gets past it.
+    match create_draft(document, user, request).await {
+        Err(error) if db::is_unique_violation(&error) => laravel::abort!(409),
+        result => result,
+    }
 }
 
 async fn has_blocking_workflow(document: &Document) -> laravel::Result<bool> {

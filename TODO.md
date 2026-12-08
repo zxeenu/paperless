@@ -78,9 +78,9 @@
 
 - [x] Migrations for workflow tables (sections 3–8), `user_signature_documents`, and `document_workflow_audit_logs`.
 - [x] Models, relationships, and factories for every workflow table.
-- [ ] Partial unique index: one ongoing workflow per document (section 3).
+- [x] Partial unique index: one ongoing workflow per document (section 3). `document_workflows_one_ongoing_per_document` covers draft, pending, recall-pending and approved workflows that aren't discarded; creating answers `409` if it trips.
 - [ ] `CHECK` constraints: `max_level > 0`, `current_level` range, `level > 0`, `page > 0`, coordinate ranges (sections 3, 4, 6).
-- [ ] Unique `(document_workflow_id, level)`; the migration currently creates a plain index.
+- [x] Unique `(document_workflow_id, level)` among levels that aren't removed (`document_workflow_levels_unique_level`).
 - [ ] Partial unique `(document_workflow_level_id, user_id)` for active participants; preserve rows and use soft deletion instead of physical deletion.
 - [x] Typed enums for workflow, level, participant, recall, and field statuses/types (`#[derive(Enum)]`, next to each model).
 - [ ] Model participant removal/addition fields and behavior, preserving decisions and audit history while allowing mid-flow removal and re-addition.
@@ -94,7 +94,7 @@
 - [x] Re-check eligibility inside the write transaction, not only when rendering UI actions: start and decide check the table on the row they lock.
 - [ ] Lock the workflow, active level, and relevant participants in the same transaction for decisions, recalls, and participant changes. Decisions lock the workflow row, which every writer takes first, so its levels and participants need no locks of their own; recalls and participant changes must do the same when they land.
 - [ ] Write actor and transition metadata to the append-only audit log for every workflow action.
-- [ ] Add concurrency tests for simultaneous decisions, duplicate workflow starts, participant removal/re-addition races, recall races, and completion races. `#[laravel::test]` runs each test in one uncommitted transaction on one connection, so concurrent calls there run one after another and pass with or without locks; so they live in `laravel dev:workflow-races` instead, which commits each call on its own connection against the local database and cleans up after. It covers simultaneous decisions (the last two approvals of a level, the same approval twice, an approval and a rejection) and duplicate starts; removing the row locks makes it fail. Still to add as those features land: participant removal/re-addition, recall, and completion races.
+- [ ] Add concurrency tests for simultaneous decisions, duplicate workflow starts, participant removal/re-addition races, recall races, and completion races. `#[laravel::test]` runs each test in one uncommitted transaction on one connection, so concurrent calls there run one after another and pass with or without locks; so they live in `laravel dev:workflow-races` instead, which commits each call on its own connection against the local database and cleans up after. It covers simultaneous decisions (the last two approvals of a level, the same approval twice, an approval and a rejection) duplicate starts, two new workflows for one document, and discarding a draft while it starts; removing the row locks or the unique index makes it fail. Still to add as those features land: participant removal/re-addition, recall, and completion races.
 - [ ] Adapt the illustrative Rust state-machine sketch in section 16 to actual Laravel for Rust transaction, model-locking, and query APIs; do not copy framework pseudocode blindly.
 
 ### Tenant isolation and deployment
@@ -113,7 +113,7 @@
 - [x] Signature placement UI (PDF rendering, field placement, signatory picker).
 - [x] Persist the workflow builder as a `draft` workflow with levels, participants, and fields (`POST /documents/{document}/workflows`, `PUT /workflows/{document_workflow}/fields`).
 - [x] Edit a draft's name, levels, and signatories from the documents list (`GET`/`PUT /workflows/{document_workflow}`); signatories who stay keep their placed boxes.
-- [ ] Discard a draft workflow.
+- [x] Discard a draft workflow: `DELETE /workflows/{document_workflow}`, for its creator, from the documents and workflows lists. The draft is soft-deleted with a `workflow.discarded` audit entry, its pages answer `404`, and the document is free for a new workflow.
 - [x] `signature_placement_page` loads the real workflow and document (`/workflows/{document_workflow}/signature-placement`).
 - [x] Start a workflow (`POST /workflows/{document_workflow}/start`): under a row lock, re-checks the draft is ready, moves it `draft` → `pending`, activates level 1, snapshots `original_document_sha256`, writes a `workflow.started` audit row, and notifies level 1's signatories and the owner over Reverb after commit. Start buttons on the documents list and placement page.
     - [x] Email notifications for workflow start (section 9): `signature_requested`, through `notify`.

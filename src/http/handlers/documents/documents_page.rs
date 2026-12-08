@@ -1,10 +1,11 @@
 use crate::http::handlers::workflows::readiness::signatories_without_boxes;
 use crate::models::{
-    Document, DocumentKind, DocumentWorkflow, DynamicPlatformConfig, DynamicTenantConfig, User, WorkflowStatus,
+    Document, DocumentKind, DocumentWorkflow, DocumentWorkflowPolicy, DynamicPlatformConfig, DynamicTenantConfig, User,
+    WorkflowStatus,
 };
 use crate::tenancy::current_tenant_id;
 
-use laravel::auth::Authenticated;
+use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
 use laravel::db::{self, col};
 use laravel::http::Query;
@@ -57,6 +58,9 @@ pub struct DocumentListItem {
     /// The workflow being built for this document, if any.
     pub draft_workflow_id: Option<uuid::Uuid>,
 
+    /// Whether the viewer may discard that draft: `DocumentWorkflowPolicy::discard`.
+    pub can_discard_draft: bool,
+
     /// Signatories of the draft who still need a signature box before it can start.
     pub draft_signatories_without_boxes: Vec<String>,
 
@@ -107,7 +111,7 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
 
     let document_ids: Vec<uuid::Uuid> = page_documents.iter().map(|document| document.id).collect();
 
-    let mut draft_workflow_ids: HashMap<uuid::Uuid, uuid::Uuid> = DocumentWorkflow::query()
+    let drafts = DocumentWorkflow::query()
         .filter(
             DocumentWorkflow::tenant_id.eq(tenant_id)
                 & DocumentWorkflow::original_document_id.is_in(&document_ids)
@@ -115,7 +119,17 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
                 & DocumentWorkflow::deleted_at.is_null(),
         )
         .get()
-        .await?
+        .await?;
+
+    let mut discardable = HashMap::new();
+    for draft in &drafts {
+        discardable.insert(
+            draft.original_document_id,
+            user.can(DocumentWorkflowPolicy::discard, draft).await?,
+        );
+    }
+
+    let mut draft_workflow_ids: HashMap<uuid::Uuid, uuid::Uuid> = drafts
         .into_iter()
         .map(|workflow| (workflow.original_document_id, workflow.id))
         .collect();
@@ -151,6 +165,7 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
                 .get(&document.id)
                 .and_then(|draft_id| missing_boxes.remove(draft_id))
                 .unwrap_or_default(),
+            can_discard_draft: discardable.remove(&document.id).unwrap_or_default(),
             draft_workflow_id: draft_workflow_ids.remove(&document.id),
 
             workflow_counts: workflow_counts.remove(&document.id).unwrap_or_default(),

@@ -42,7 +42,7 @@ impl WorkflowStatus {
         use WorkflowAction::*;
 
         match self {
-            Self::Draft => &[Edit, PlaceFields, Start, Cancel],
+            Self::Draft => &[Edit, PlaceFields, Start, Discard],
             Self::Pending => &[Decide, Recall, Cancel],
             Self::RecallPending => &[DecideRecall],
             Self::Approved => &[MakeSignedCopy],
@@ -84,7 +84,10 @@ pub enum WorkflowAction {
     Recall,
     /// Accept or refuse a recall.
     DecideRecall,
+    /// Stop it while it runs.
     Cancel,
+    /// Throw away a draft that was never sent, freeing its document for another workflow.
+    Discard,
     /// Make the signed copy, from the queued listener or the Retry button.
     MakeSignedCopy,
 }
@@ -100,6 +103,7 @@ impl WorkflowAction {
             Self::Recall => "be recalled",
             Self::DecideRecall => "have a recall decided",
             Self::Cancel => "be cancelled",
+            Self::Discard => "be discarded",
             Self::MakeSignedCopy => "get a signed copy",
         }
     }
@@ -193,6 +197,8 @@ impl DocumentWorkflow {
     /// Refuses with `409` when the workflow's status doesn't allow `action`. Check it on a row
     /// locked for the rest of the transaction, so the status can't change before the write.
     pub fn ensure_allows(&self, action: WorkflowAction) -> laravel::Result<()> {
+        self.ensure_exists()?;
+
         if !self.allows(action) {
             laravel::abort!(
                 409,
@@ -200,6 +206,16 @@ impl DocumentWorkflow {
                 self.status.describe(),
                 action.describe()
             );
+        }
+
+        Ok(())
+    }
+
+    /// A discarded draft is soft-deleted, but routes still find it by its ID, so pages and actions
+    /// check here and answer as if it were gone.
+    pub fn ensure_exists(&self) -> laravel::Result<()> {
+        if self.deleted_at.is_some() {
+            laravel::abort!(404, "This workflow was discarded.");
         }
 
         Ok(())
@@ -236,6 +252,22 @@ impl DocumentWorkflowPolicy {
         } else {
             Access::deny("Only the workflow's creator can change or start it.")
         }
+    }
+
+    /// Discarding a draft: its creator, or anyone holding `workflows.discard_any_draft` in its
+    /// tenant.
+    pub async fn discard(user: &User, workflow: &DocumentWorkflow) -> laravel::Result<Access> {
+        if workflow.is_started_by(user.id)
+            || user
+                .has_permission(workflow.tenant_id, PermissionName::DiscardAnyDraft)
+                .await?
+        {
+            return Ok(Access::allow());
+        }
+
+        Ok(Access::deny(
+            "Only the workflow's creator, or someone allowed to discard any draft, can discard it.",
+        ))
     }
 
     /// Making the signed copy of an approved workflow when it wasn't made: its creator, or anyone
@@ -361,10 +393,7 @@ mod tests {
             statuses_allowing(WorkflowAction::DecideRecall),
             [WorkflowStatus::RecallPending]
         );
-        assert_eq!(
-            statuses_allowing(WorkflowAction::Cancel),
-            [WorkflowStatus::Draft, WorkflowStatus::Pending]
-        );
+        assert_eq!(statuses_allowing(WorkflowAction::Cancel), [WorkflowStatus::Pending]);
     }
 
     #[test]

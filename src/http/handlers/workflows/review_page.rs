@@ -65,6 +65,8 @@ pub struct ReviewParticipation {
     middleware(EnsureTenantOwnership::<DocumentWorkflow>::new())
 )]
 pub async fn handler(user: Authenticated<User>, Bound(workflow): Bound<DocumentWorkflow>) -> laravel::Result<Page> {
+    workflow.ensure_exists()?;
+
     let levels = DocumentWorkflowLevel::query()
         .filter(
             DocumentWorkflowLevel::document_workflow_id.eq(workflow.id) & DocumentWorkflowLevel::deleted_at.is_null(),
