@@ -9,8 +9,8 @@ use serde::Serialize;
 use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::{
     AuditActorType, Document, DocumentPolicy, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
-    DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowPolicy, ParticipantStatus, User,
-    WorkflowAction, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
+    DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowPolicy, DocumentWorkflowRecall,
+    ParticipantStatus, RecallStatus, User, WorkflowAction, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
 };
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -36,7 +36,21 @@ pub struct ApprovalsWorkflow {
     pub completed_at: Option<String>,
     /// The copy with every signature stamped in, once it's been made after approval.
     pub signed_document: Option<SignedDocument>,
+    /// The recall request waiting for a decision, or the recall that ended the workflow.
+    pub recall: Option<ApprovalsRecall>,
     pub can: ApprovalsAbilities,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct ApprovalsRecall {
+    pub id: uuid::Uuid,
+    pub status: RecallStatus,
+    pub requested_by: ApprovalsUser,
+    pub reason: Option<String>,
+    pub requested_at: String,
+    /// Who approved it; `None` for a pending request, or a recall that needed no approval.
+    pub reviewed_by: Option<ApprovalsUser>,
+    pub review_comment: Option<String>,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -60,6 +74,13 @@ pub struct ApprovalsAbilities {
     /// Make the signed copy: `DocumentWorkflowPolicy::retry_signing`, while its status allows a
     /// signed copy (approved) and none was made yet.
     pub retry_signing: bool,
+    /// Recall it, or ask to: `DocumentWorkflowPolicy::recall`, while it's running.
+    pub recall: bool,
+    /// Approve or refuse the pending recall request: `DocumentWorkflowPolicy::decide_recall`,
+    /// unless the viewer asked for it.
+    pub decide_recall: bool,
+    /// Withdraw the pending recall request: whoever asked for it.
+    pub withdraw_recall: bool,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -164,7 +185,18 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
         }),
         None => None,
     };
+    let recall = current_recall(&workflow).await?;
+    let pending_request = recall.as_ref().filter(|recall| recall.status == RecallStatus::Pending);
+
     let can = ApprovalsAbilities {
+        recall: workflow.allows(WorkflowAction::Recall) && user.can(DocumentWorkflowPolicy::recall, &workflow).await?,
+        decide_recall: match pending_request {
+            Some(request) => {
+                request.requested_by.id != user.id && user.can(DocumentWorkflowPolicy::decide_recall, &workflow).await?
+            }
+            None => false,
+        },
+        withdraw_recall: pending_request.is_some_and(|request| request.requested_by.id == user.id),
         update: workflow.allows(WorkflowAction::Edit) && user.can(DocumentWorkflowPolicy::update, &workflow).await?,
         download: user.can(DocumentPolicy::download, &*workflow.original_document).await?,
         retry_signing: workflow.allows(WorkflowAction::MakeSignedCopy)
@@ -205,12 +237,52 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
                 started_at: workflow.started_at.as_ref().map(ToString::to_string),
                 completed_at: workflow.completed_at.as_ref().map(ToString::to_string),
                 signed_document,
+                recall,
                 can,
             },
             levels,
             history,
         },
     ))
+}
+
+async fn current_recall(workflow: &DocumentWorkflow) -> laravel::Result<Option<ApprovalsRecall>> {
+    let status = match workflow.status {
+        WorkflowStatus::RecallPending => RecallStatus::Pending,
+        WorkflowStatus::Recalled => RecallStatus::Approved,
+        _ => return Ok(None),
+    };
+
+    let Some(recall) = DocumentWorkflowRecall::query()
+        .filter(
+            DocumentWorkflowRecall::document_workflow_id.eq(workflow.id) & DocumentWorkflowRecall::status.eq(status),
+        )
+        .order_by(DocumentWorkflowRecall::created_at.desc())
+        .with((
+            DocumentWorkflowRecall::requested_by_user,
+            DocumentWorkflowRecall::reviewed_by_user,
+        ))
+        .first()
+        .await?
+    else {
+        return Ok(None);
+    };
+
+    Ok(Some(ApprovalsRecall {
+        id: recall.id,
+        status: recall.status,
+        requested_by: ApprovalsUser {
+            id: recall.requested_by_user.id,
+            name: recall.requested_by_user.name.clone(),
+        },
+        reason: recall.reason.clone(),
+        requested_at: recall.created_at.to_string(),
+        reviewed_by: recall.reviewed_by_user.as_ref().map(|user| ApprovalsUser {
+            id: user.id,
+            name: user.name.clone(),
+        }),
+        review_comment: recall.review_comment.clone(),
+    }))
 }
 
 /// The workflow's levels in order, with who approves in each and what they decided.

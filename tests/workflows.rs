@@ -1,10 +1,10 @@
 use app::events::notifications::InboxNotificationArrived;
 use app::events::user_notified::UserNotified;
+use app::models::PermissionName;
 use app::models::{
     Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
     DocumentWorkflowParticipant, Tenant, TenantUser, User, WorkflowLevelStatus, WorkflowStatus,
 };
-use app::models::PermissionName;
 use app::testing::grant;
 use laravel::broadcast;
 use laravel::testing::prelude::*;

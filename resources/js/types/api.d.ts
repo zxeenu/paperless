@@ -436,6 +436,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organization/recall-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["organizationRecallPolicy.updateAction.handler"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organization/workflows": {
         parameters: {
             query?: never;
@@ -1252,6 +1268,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workflow-recalls/{document_workflow_recall}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["workflowRecalls.updateAction.handler"];
+        post?: never;
+        delete: operations["workflowRecalls.destroyAction.handler"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workflows": {
         parameters: {
             query?: never;
@@ -1326,6 +1358,22 @@ export interface paths {
         get?: never;
         put: operations["fieldsUpdateAction.handler"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflows/{document_workflow}/recalls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["workflowRecalls.storeAction.handler"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1626,6 +1674,15 @@ export interface components {
              *     signed copy (approved) and none was made yet.
              */
             retry_signing: boolean;
+            /** @description Recall it, or ask to: `DocumentWorkflowPolicy::recall`, while it's running. */
+            recall: boolean;
+            /**
+             * @description Approve or refuse the pending recall request: `DocumentWorkflowPolicy::decide_recall`,
+             *     unless the viewer asked for it.
+             */
+            decide_recall: boolean;
+            /** @description Withdraw the pending recall request: whoever asked for it. */
+            withdraw_recall: boolean;
         };
         ApprovalsDocument: {
             /** Format: uuid */
@@ -1636,6 +1693,17 @@ export interface components {
             /** @description The SHA-256 recorded when the workflow started, which the signed copy was checked against. */
             sha256?: string | null;
             uploaded_at: string;
+        };
+        ApprovalsRecall: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["RecallStatus"];
+            requested_by: components["schemas"]["ApprovalsUser"];
+            reason?: string | null;
+            requested_at: string;
+            /** @description Who approved it; `None` for a pending request, or a recall that needed no approval. */
+            reviewed_by?: components["schemas"]["ApprovalsUser"] | null;
+            review_comment?: string | null;
         };
         ApprovalsUser: {
             /** Format: uuid */
@@ -1657,6 +1725,8 @@ export interface components {
             completed_at?: string | null;
             /** @description The copy with every signature stamped in, once it's been made after approval. */
             signed_document?: components["schemas"]["SignedDocument"] | null;
+            /** @description The recall request waiting for a decision, or the recall that ended the workflow. */
+            recall?: components["schemas"]["ApprovalsRecall"] | null;
             can: components["schemas"]["ApprovalsAbilities"];
         };
         Approver: {
@@ -1894,6 +1964,7 @@ export interface components {
                 | "documents.view_any"
                 | "workflows.view_any"
                 | "workflows.discard_any_draft"
+                | "workflows.decide_recalls"
                 | "impersonation_logs.view"
                 | "electronic_signatures.retry"
                 | "notifications.manage";
@@ -2091,7 +2162,10 @@ export interface components {
             | "signature_requested"
             | "workflow_approved"
             | "workflow_rejected"
-            | "signed_copy_ready";
+            | "signed_copy_ready"
+            | "recall_requested"
+            | "recall_decided"
+            | "workflow_recalled";
         OrganizationDetails: {
             name: string;
             slug: string;
@@ -2179,6 +2253,7 @@ export interface components {
             allowed_permissions: components["schemas"]["PermissionOption"][];
             /** @description Every setting the organization may change, with its current value. */
             configs: components["schemas"]["ConfigItem"][];
+            recall_approval: components["schemas"]["RecallApproval"];
         };
         OrganizationStats: {
             /** Format: uint64 */
@@ -2297,6 +2372,7 @@ export interface components {
             | "documents.view_any"
             | "workflows.view_any"
             | "workflows.discard_any_draft"
+            | "workflows.decide_recalls"
             | "impersonation_logs.view"
             | "electronic_signatures.retry"
             | "notifications.manage";
@@ -2376,6 +2452,7 @@ export interface components {
                 | "documents.view_any"
                 | "workflows.view_any"
                 | "workflows.discard_any_draft"
+                | "workflows.decide_recalls"
                 | "impersonation_logs.view"
                 | "electronic_signatures.retry"
                 | "notifications.manage";
@@ -2618,6 +2695,38 @@ export interface components {
             platform_admin: boolean;
             joined_at: string;
         };
+        /** @description Whose recalls need approval, and who could be chosen. */
+        RecallApproval: {
+            scope: components["schemas"]["RecallApprovalScope"];
+            user_ids: string[];
+            members: components["schemas"]["RecallApprovalCandidate"][];
+            /**
+             * Format: uint64
+             * @description How many members may decide recall requests. With approval on and nobody here, recalls
+             *     can't be asked for.
+             */
+            decider_count: number;
+        };
+        RecallApprovalCandidate: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+        };
+        /** @description Whose recalls wait for someone allowed to decide recall requests. */
+        RecallApprovalScope: "everyone" | "off" | "selected";
+        RecallDecisionRequest: {
+            /** @enum {string} */
+            decision: "approve" | "refuse";
+            /** @description Passed on to whoever asked for the recall. */
+            comment?: string | null;
+        };
+        RecallRequest: {
+            /** @description Why the workflow is being taken back. Signatories and whoever decides the request see it. */
+            reason: string;
+        };
+        /** @enum {string} */
+        RecallStatus: "pending" | "approved" | "rejected" | "cancelled";
         RecentDocument: {
             /** Format: uuid */
             id: string;
@@ -3028,6 +3137,15 @@ export interface components {
             platform_admin: boolean;
             /** @description Blocks the user from signing in, and ends their sessions. */
             disabled: boolean;
+        };
+        UpdateRecallPolicyRequest: {
+            /** @description Whose recalls wait for someone allowed to decide recall requests. */
+            scope: "everyone" | "off" | "selected";
+            /**
+             * @description The members whose recalls need approval when `scope` is `selected`. Kept for the other
+             *     scopes, so switching back restores the list.
+             */
+            user_ids: string[];
         };
         UpdateTenantPermissionsRequest: {
             /** @default [] */
@@ -7060,6 +7178,120 @@ export interface operations {
                     "application/json": components["schemas"]["OrganizationNotificationsPageProps"];
                 };
             };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "organizationRecallPolicy.updateAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRecallPolicyRequest"];
+            };
+        };
+        responses: {
             /** @description The request failed. */
             400: {
                 headers: {
@@ -15379,6 +15611,234 @@ export interface operations {
             };
         };
     };
+    "workflowRecalls.updateAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_workflow_recall: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecallDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "workflowRecalls.destroyAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_workflow_recall: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "workflows.workflowsPage.handler": {
         parameters: {
             query?: {
@@ -16122,6 +16582,122 @@ export interface operations {
                     "application/json": components["schemas"]["UpdateFieldsResponse"];
                 };
             };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "workflowRecalls.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_workflow: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecallRequest"];
+            };
+        };
+        responses: {
             /** @description The request failed. */
             400: {
                 headers: {

@@ -1,4 +1,5 @@
 use laravel::auth::{Authenticated, Authorizable};
+use laravel::db::sqlx::types::uuid;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
@@ -6,8 +7,8 @@ use serde::Serialize;
 use crate::http::handlers::roles::{PermissionOption, permission_options};
 use crate::models::dynamic_tenant_config::{ConfigItem, config_items};
 use crate::models::{
-    ConfigKey, Document, DocumentKind, DocumentWorkflow, DynamicTenantConfig, Role, Tenant, TenantPolicy, TenantUser,
-    User, WorkflowStatus,
+    ConfigKey, Document, DocumentKind, DocumentWorkflow, DynamicTenantConfig, PermissionName, RecallApprovalPolicy,
+    RecallApprovalScope, Role, Tenant, TenantPolicy, TenantUser, User, WorkflowStatus,
 };
 use crate::tenancy::current_tenant_id;
 
@@ -20,6 +21,25 @@ pub struct OrganizationPageProps {
     pub allowed_permissions: Vec<PermissionOption>,
     /// Every setting the organization may change, with its current value.
     pub configs: Vec<ConfigItem>,
+    pub recall_approval: RecallApproval,
+}
+
+/// Whose recalls need approval, and who could be chosen.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct RecallApproval {
+    pub scope: RecallApprovalScope,
+    pub user_ids: Vec<uuid::Uuid>,
+    pub members: Vec<RecallApprovalCandidate>,
+    /// How many members may decide recall requests. With approval on and nobody here, recalls
+    /// can't be asked for.
+    pub decider_count: u64,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct RecallApprovalCandidate {
+    pub id: uuid::Uuid,
+    pub name: String,
+    pub email: String,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -104,6 +124,41 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
                     .map(|config| (config.key, config.value))
                     .collect::<Vec<_>>(),
             ),
+            recall_approval: recall_approval(tenant_id).await?,
         },
     ))
+}
+
+async fn recall_approval(tenant_id: uuid::Uuid) -> laravel::Result<RecallApproval> {
+    let (scope, user_ids) = RecallApprovalPolicy::of(tenant_id).await?;
+    let member_ids = TenantUser::query()
+        .filter(TenantUser::tenant_id.eq(tenant_id))
+        .pluck(TenantUser::user_id)
+        .await?;
+    let users = User::query()
+        .filter(User::id.is_in(&member_ids))
+        .order_by(User::name.asc())
+        .get()
+        .await?;
+
+    let mut decider_count = 0;
+    for user in &users {
+        if !user.is_disabled() && user.has_permission(tenant_id, PermissionName::DecideRecalls).await? {
+            decider_count += 1;
+        }
+    }
+
+    Ok(RecallApproval {
+        scope,
+        user_ids,
+        decider_count,
+        members: users
+            .into_iter()
+            .map(|user| RecallApprovalCandidate {
+                id: user.id,
+                name: user.name,
+                email: user.email,
+            })
+            .collect(),
+    })
 }

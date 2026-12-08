@@ -22,14 +22,23 @@ pub enum NotificationType {
     WorkflowRejected,
     /// The signed copy of a workflow the person started is ready to download.
     SignedCopyReady,
+    /// Someone asked to recall a workflow, and the person may decide recall requests.
+    RecallRequested,
+    /// The person's request to recall a workflow was approved or refused.
+    RecallDecided,
+    /// A workflow the person signs in was recalled.
+    WorkflowRecalled,
 }
 
 impl NotificationType {
-    pub const ALL: [NotificationType; 4] = [
+    pub const ALL: [NotificationType; 7] = [
         NotificationType::SignatureRequested,
         NotificationType::WorkflowApproved,
         NotificationType::WorkflowRejected,
         NotificationType::SignedCopyReady,
+        NotificationType::RecallRequested,
+        NotificationType::RecallDecided,
+        NotificationType::WorkflowRecalled,
     ];
 
     pub fn name(self) -> &'static str {
@@ -38,6 +47,9 @@ impl NotificationType {
             NotificationType::WorkflowApproved => "workflow_approved",
             NotificationType::WorkflowRejected => "workflow_rejected",
             NotificationType::SignedCopyReady => "signed_copy_ready",
+            NotificationType::RecallRequested => "recall_requested",
+            NotificationType::RecallDecided => "recall_decided",
+            NotificationType::WorkflowRecalled => "workflow_recalled",
         }
     }
 
@@ -51,6 +63,9 @@ impl NotificationType {
             NotificationType::WorkflowApproved => "Workflow approved",
             NotificationType::WorkflowRejected => "Workflow rejected",
             NotificationType::SignedCopyReady => "Signed copy ready",
+            NotificationType::RecallRequested => "A recall needs a decision",
+            NotificationType::RecallDecided => "Your recall was decided",
+            NotificationType::WorkflowRecalled => "Workflow recalled",
         }
     }
 
@@ -60,6 +75,11 @@ impl NotificationType {
             NotificationType::WorkflowApproved => "Everyone approved a workflow you started.",
             NotificationType::WorkflowRejected => "Someone rejected a workflow you started.",
             NotificationType::SignedCopyReady => "The signed copy of a workflow you started is ready.",
+            NotificationType::RecallRequested => {
+                "Someone asked to recall a workflow, and you may approve or refuse recall requests."
+            }
+            NotificationType::RecallDecided => "Your request to recall a workflow was approved or refused.",
+            NotificationType::WorkflowRecalled => "A workflow you sign in was recalled before it finished.",
         }
     }
 

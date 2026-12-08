@@ -4391,6 +4391,134 @@
                 }
             }
         },
+        "/organization/recall-policy": {
+            "put": {
+                "operationId": "organizationRecallPolicy.updateAction.handler",
+                "tags": ["UpdateAction"],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateRecallPolicyRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/organization/workflows": {
             "get": {
                 "operationId": "organization.workflowsPage.handler",
@@ -13904,6 +14032,270 @@
                 }
             }
         },
+        "/workflow-recalls/{document_workflow_recall}": {
+            "delete": {
+                "operationId": "workflowRecalls.destroyAction.handler",
+                "tags": ["DestroyAction"],
+                "parameters": [
+                    {
+                        "name": "document_workflow_recall",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "operationId": "workflowRecalls.updateAction.handler",
+                "tags": ["UpdateAction"],
+                "parameters": [
+                    {
+                        "name": "document_workflow_recall",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecallDecisionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/workflows": {
             "get": {
                 "operationId": "workflows.workflowsPage.handler",
@@ -14798,6 +15190,144 @@
                             }
                         }
                     },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/workflows/{document_workflow}/recalls": {
+            "post": {
+                "operationId": "workflowRecalls.storeAction.handler",
+                "tags": ["StoreAction"],
+                "parameters": [
+                    {
+                        "name": "document_workflow",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecallRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
                     "400": {
                         "description": "The request failed.",
                         "content": {
@@ -15917,9 +16447,28 @@
                     "retry_signing": {
                         "type": "boolean",
                         "description": "Make the signed copy: `DocumentWorkflowPolicy::retry_signing`, while its status allows a\nsigned copy (approved) and none was made yet."
+                    },
+                    "recall": {
+                        "type": "boolean",
+                        "description": "Recall it, or ask to: `DocumentWorkflowPolicy::recall`, while it's running."
+                    },
+                    "decide_recall": {
+                        "type": "boolean",
+                        "description": "Approve or refuse the pending recall request: `DocumentWorkflowPolicy::decide_recall`,\nunless the viewer asked for it."
+                    },
+                    "withdraw_recall": {
+                        "type": "boolean",
+                        "description": "Withdraw the pending recall request: whoever asked for it."
                     }
                 },
-                "required": ["update", "download", "retry_signing"],
+                "required": [
+                    "update",
+                    "download",
+                    "retry_signing",
+                    "recall",
+                    "decide_recall",
+                    "withdraw_recall"
+                ],
                 "description": "What the viewer may do with the workflow, from the policies its actions are authorized by."
             },
             "ApprovalsDocument": {
@@ -15945,6 +16494,42 @@
                     }
                 },
                 "required": ["id", "original_filename", "uploaded_at"]
+            },
+            "ApprovalsRecall": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/RecallStatus"
+                    },
+                    "requested_by": {
+                        "$ref": "#/components/schemas/ApprovalsUser"
+                    },
+                    "reason": {
+                        "type": ["string", "null"]
+                    },
+                    "requested_at": {
+                        "type": "string"
+                    },
+                    "reviewed_by": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ApprovalsUser"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "Who approved it; `None` for a pending request, or a recall that needed no approval."
+                    },
+                    "review_comment": {
+                        "type": ["string", "null"]
+                    }
+                },
+                "required": ["id", "status", "requested_by", "requested_at"]
             },
             "ApprovalsUser": {
                 "type": "object",
@@ -16006,6 +16591,17 @@
                             }
                         ],
                         "description": "The copy with every signature stamped in, once it's been made after approval."
+                    },
+                    "recall": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ApprovalsRecall"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "The recall request waiting for a decision, or the recall that ended the workflow."
                     },
                     "can": {
                         "$ref": "#/components/schemas/ApprovalsAbilities"
@@ -16605,6 +17201,7 @@
                             "documents.view_any",
                             "workflows.view_any",
                             "workflows.discard_any_draft",
+                            "workflows.decide_recalls",
                             "impersonation_logs.view",
                             "electronic_signatures.retry",
                             "notifications.manage"
@@ -17117,6 +17714,21 @@
                         "type": "string",
                         "const": "signed_copy_ready",
                         "description": "The signed copy of a workflow the person started is ready to download."
+                    },
+                    {
+                        "type": "string",
+                        "const": "recall_requested",
+                        "description": "Someone asked to recall a workflow, and the person may decide recall requests."
+                    },
+                    {
+                        "type": "string",
+                        "const": "recall_decided",
+                        "description": "The person's request to recall a workflow was approved or refused."
+                    },
+                    {
+                        "type": "string",
+                        "const": "workflow_recalled",
+                        "description": "A workflow the person signs in was recalled."
                     }
                 ],
                 "description": "Everything Paperless notifies people about. Platform admins, organizations and members choose\nwhich of these go out, and where."
@@ -17365,9 +17977,19 @@
                             "$ref": "#/components/schemas/ConfigItem"
                         },
                         "description": "Every setting the organization may change, with its current value."
+                    },
+                    "recall_approval": {
+                        "$ref": "#/components/schemas/RecallApproval"
                     }
                 },
-                "required": ["title", "organization", "stats", "allowed_permissions", "configs"]
+                "required": [
+                    "title",
+                    "organization",
+                    "stats",
+                    "allowed_permissions",
+                    "configs",
+                    "recall_approval"
+                ]
             },
             "OrganizationStats": {
                 "type": "object",
@@ -17642,6 +18264,7 @@
                     "documents.view_any",
                     "workflows.view_any",
                     "workflows.discard_any_draft",
+                    "workflows.decide_recalls",
                     "impersonation_logs.view",
                     "electronic_signatures.retry",
                     "notifications.manage"
@@ -17817,6 +18440,7 @@
                             "documents.view_any",
                             "workflows.view_any",
                             "workflows.discard_any_draft",
+                            "workflows.decide_recalls",
                             "impersonation_logs.view",
                             "electronic_signatures.retry",
                             "notifications.manage"
@@ -18470,6 +19094,98 @@
                     }
                 },
                 "required": ["id", "name", "email", "email_verified", "platform_admin", "joined_at"]
+            },
+            "RecallApproval": {
+                "type": "object",
+                "properties": {
+                    "scope": {
+                        "$ref": "#/components/schemas/RecallApprovalScope"
+                    },
+                    "user_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    "members": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecallApprovalCandidate"
+                        }
+                    },
+                    "decider_count": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0,
+                        "description": "How many members may decide recall requests. With approval on and nobody here, recalls\ncan't be asked for."
+                    }
+                },
+                "required": ["scope", "user_ids", "members", "decider_count"],
+                "description": "Whose recalls need approval, and who could be chosen."
+            },
+            "RecallApprovalCandidate": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "name", "email"]
+            },
+            "RecallApprovalScope": {
+                "oneOf": [
+                    {
+                        "type": "string",
+                        "enum": ["everyone"]
+                    },
+                    {
+                        "type": "string",
+                        "const": "off",
+                        "description": "Creators recall their workflows straight away."
+                    },
+                    {
+                        "type": "string",
+                        "const": "selected",
+                        "description": "Only the members listed in [`RecallApprovalMember`]."
+                    }
+                ],
+                "description": "Whose recalls wait for someone allowed to decide recall requests."
+            },
+            "RecallDecisionRequest": {
+                "type": "object",
+                "properties": {
+                    "decision": {
+                        "type": "string",
+                        "enum": ["approve", "refuse"]
+                    },
+                    "comment": {
+                        "type": ["string", "null"],
+                        "description": "Passed on to whoever asked for the recall."
+                    }
+                },
+                "required": ["decision"]
+            },
+            "RecallRequest": {
+                "type": "object",
+                "properties": {
+                    "reason": {
+                        "type": "string",
+                        "description": "Why the workflow is being taken back. Signatories and whoever decides the request see it."
+                    }
+                },
+                "required": ["reason"]
+            },
+            "RecallStatus": {
+                "type": "string",
+                "enum": ["pending", "approved", "rejected", "cancelled"]
             },
             "RecentDocument": {
                 "type": "object",
@@ -19576,6 +20292,39 @@
                     }
                 },
                 "required": ["name", "email", "platform_admin", "disabled"]
+            },
+            "UpdateRecallPolicyRequest": {
+                "type": "object",
+                "properties": {
+                    "scope": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "enum": ["everyone"]
+                            },
+                            {
+                                "type": "string",
+                                "const": "off",
+                                "description": "Creators recall their workflows straight away."
+                            },
+                            {
+                                "type": "string",
+                                "const": "selected",
+                                "description": "Only the members listed in [`RecallApprovalMember`]."
+                            }
+                        ],
+                        "description": "Whose recalls wait for someone allowed to decide recall requests."
+                    },
+                    "user_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "The members whose recalls need approval when `scope` is `selected`. Kept for the other\nscopes, so switching back restores the list."
+                    }
+                },
+                "required": ["scope", "user_ids"]
             },
             "UpdateTenantPermissionsRequest": {
                 "type": "object",

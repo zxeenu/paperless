@@ -1,5 +1,6 @@
 import { Head, Link } from "@inertiajs/react";
 import {
+    Accordion,
     Anchor,
     Badge,
     Box,
@@ -275,6 +276,41 @@ const trustPoints: { icon: typeof IconFileText; title: string; description: stri
         title: "No changes mid-process",
         description:
             "A workflow cannot be edited once it is running, and cannot be reopened once it is finished.",
+    },
+];
+
+const faqs: { question: string; answer: string }[] = [
+    {
+        question: "Can I take a workflow back after sending it?",
+        answer: "Yes. While a workflow is still waiting for signatures, its creator can recall it from the approvals page, giving a reason. Every signatory is told, levels that hadn't started are skipped, and approvals already given stay in the history.",
+    },
+    {
+        question: "Can our organization require approval before a recall?",
+        answer: "Yes. An administrator can require approval for everyone's recalls or only for selected members. A recall then waits, with signing paused, until someone allowed to decide recall requests approves or refuses it. If it's refused, the workflow carries on where it was. The requester can withdraw the request at any time, but can never approve their own.",
+    },
+    {
+        question: "Can we choose which notifications people get?",
+        answer: "Yes, for each kind of notification and for in-app and email separately. Platform defaults apply first. Your organization can switch a notification on or off for its members and decide whether they may change it. Members then choose for themselves wherever they're allowed. Administrators can see every notification that was sent or skipped, and why.",
+    },
+    {
+        question: "What happens when someone rejects a document?",
+        answer: "The workflow stops at that level and later levels are skipped. The person who started it is told who rejected it and why. They can fix the document and start a new workflow on it.",
+    },
+    {
+        question: "Can I fix a mistake before anyone is asked to sign?",
+        answer: "Yes. Until it's started, a workflow is a draft. You can change its name, levels and signatories, move signature boxes, or discard it and start again. Once it's running, it can't be edited, only recalled.",
+    },
+    {
+        question: "How do signatures work?",
+        answer: "Each member draws their signature once, or uploads it as a PNG, and it's kept with their account. When they approve, it's placed in the boxes the requester marked. After the final approval, Paperless makes a signed copy with every signature stamped in and an audit trail appended.",
+    },
+    {
+        question: "How can someone check a signed copy hasn't been altered?",
+        answer: "Paperless records the SHA-256 fingerprint of the original when the workflow starts and checks it again before making the signed copy. Both fingerprints are shown with the documents and in the signed copy's audit trail, so anyone can compare a file against them.",
+    },
+    {
+        question: "Who can see our documents?",
+        answer: "Each organization works on its own address and sees only its own documents. Within an organization, members see what they uploaded and the workflows they're part of. Wider access, such as seeing every workflow, comes from roles and permissions your administrators give.",
     },
 ];
 
@@ -574,6 +610,9 @@ export default function Landing({
                             </Anchor>
                             <Anchor href="#organizations" c={muted} size="sm" fw={600}>
                                 For organizations
+                            </Anchor>
+                            <Anchor href="#faq" c={muted} size="sm" fw={600}>
+                                FAQ
                             </Anchor>
                         </Group>
                         <Group gap="sm">
@@ -1086,6 +1125,56 @@ export default function Landing({
                         </Grid>
                     </Container>
                 </Box>
+
+                <Container size="xl" py={{ base: 76, md: 112 }} id="faq">
+                    <Grid gap={{ base: "xl", md: 60 }}>
+                        <Grid.Col span={{ base: 12, md: 4 }}>
+                            <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
+                                QUESTIONS
+                            </Text>
+                            <Title
+                                order={2}
+                                c={ink}
+                                fz="clamp(2.2rem, 4vw, 3.5rem)"
+                                lh={1.08}
+                                mt="md"
+                                style={{ letterSpacing: "-.065em" }}
+                            >
+                                What you can do with it.
+                            </Title>
+                            <Text c={muted} lh={1.7} mt="md">
+                                The questions organizations ask most before they start.
+                            </Text>
+                        </Grid.Col>
+                        <Grid.Col span={{ base: 12, md: 8 }}>
+                            <Accordion
+                                variant="separated"
+                                radius="lg"
+                                chevronPosition="right"
+                                styles={{
+                                    item: {
+                                        background: "var(--landing-card)",
+                                        border: "1px solid var(--landing-border)",
+                                    },
+                                    control: { color: ink },
+                                    label: { fontWeight: 650, letterSpacing: "-.01em" },
+                                    content: { color: muted, lineHeight: 1.75 },
+                                }}
+                            >
+                                {faqs.map(({ question, answer }) => (
+                                    <Accordion.Item key={question} value={question}>
+                                        <Accordion.Control>{question}</Accordion.Control>
+                                        <Accordion.Panel>
+                                            <Text size="sm" c={muted} lh={1.75}>
+                                                {answer}
+                                            </Text>
+                                        </Accordion.Panel>
+                                    </Accordion.Item>
+                                ))}
+                            </Accordion>
+                        </Grid.Col>
+                    </Grid>
+                </Container>
 
                 <Container size="xl" pb={90}>
                     <Paper

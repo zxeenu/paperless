@@ -28,6 +28,7 @@ import ApprovalTimeline from "@/components/ApprovalTimeline";
 import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
+import { RecallButton, RecallNotice } from "@/components/WorkflowRecall";
 import { openDocument, openSignedDocument } from "@/lib/documents";
 import { formatBytes, formatDate } from "@/lib/format";
 import { describeActivity } from "@/lib/workflows";
@@ -258,18 +259,21 @@ export default function WorkflowApprovals({ workflow, levels, history }: PagePro
                 title={workflow.name}
                 description={`Created by ${workflow.created_by.name} on ${formatDate(workflow.created_at)}`}
                 actions={
-                    workflow.can.update && (
-                        <Button
-                            size="xs"
-                            variant="light"
-                            leftSection={<IconPencilCheck size={14} />}
-                            onClick={() =>
-                                router.visit(`/workflows/${workflow.id}/signature-placement`)
-                            }
-                        >
-                            Continue signature placement
-                        </Button>
-                    )
+                    <Group gap="xs">
+                        {workflow.can.update && (
+                            <Button
+                                size="xs"
+                                variant="light"
+                                leftSection={<IconPencilCheck size={14} />}
+                                onClick={() =>
+                                    router.visit(`/workflows/${workflow.id}/signature-placement`)
+                                }
+                            >
+                                Continue signature placement
+                            </Button>
+                        )}
+                        {workflow.can.recall && <RecallButton workflow={workflow} />}
+                    </Group>
                 }
             />
 
@@ -287,6 +291,8 @@ export default function WorkflowApprovals({ workflow, levels, history }: PagePro
                     </Box>
                 </Group>
             </Group>
+
+            <RecallNotice workflow={workflow} />
 
             <ApprovedDocuments workflow={workflow} />
 

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import ConfigRow from "@/components/ConfigRow";
 import LogoForm from "@/components/LogoForm";
 import PageHeader from "@/components/PageHeader";
+import RecallApprovalForm from "@/components/RecallApprovalForm";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
@@ -64,6 +65,7 @@ export default function OrganizationShow({
     stats,
     allowed_permissions,
     configs,
+    recall_approval,
 }: PageProps) {
     return (
         <Stack gap="lg">
@@ -105,6 +107,13 @@ export default function OrganizationShow({
                         </Stack>
                     ))}
                 </Stack>
+            </Card>
+
+            <Card
+                title="Recalls"
+                description="Whether recalling a running workflow needs approval from someone allowed to decide recall requests."
+            >
+                <RecallApprovalForm policy={recall_approval} />
             </Card>
 
             <Card

@@ -9,6 +9,7 @@ use laravel::console::{Console, command};
 use laravel::db::{self, col, sqlx::types::uuid};
 use laravel::str;
 
+use crate::http::handlers::workflow_recalls;
 use crate::http::handlers::workflows::approval::{self, Decision};
 use crate::http::handlers::workflows::draft::{SaveWorkflowLevel, SaveWorkflowRequest};
 use crate::http::handlers::workflows::{create_action, destroy_action, start_action};
@@ -80,16 +81,20 @@ enum Race {
     TwoStarts,
     TwoCreates,
     DiscardAndStart,
+    RecallAndApproval,
+    TwoRecalls,
 }
 
 impl Race {
-    const ALL: [Race; 6] = [
+    const ALL: [Race; 8] = [
         Race::LastTwoApprovals,
         Race::SameApprovalTwice,
         Race::ApprovalAndRejection,
         Race::TwoStarts,
         Race::TwoCreates,
         Race::DiscardAndStart,
+        Race::RecallAndApproval,
+        Race::TwoRecalls,
     ];
 
     fn name(self) -> &'static str {
@@ -100,6 +105,8 @@ impl Race {
             Race::TwoStarts => "Two starts at once",
             Race::TwoCreates => "Two new workflows for one document at once",
             Race::DiscardAndStart => "Discarding and starting a draft at once",
+            Race::RecallAndApproval => "A recall and an approval at once",
+            Race::TwoRecalls => "Two recalls at once",
         }
     }
 
@@ -112,6 +119,8 @@ impl Race {
             Race::TwoStarts => Box::pin(two_starts(fixture)).await,
             Race::TwoCreates => Box::pin(two_creates(fixture)).await,
             Race::DiscardAndStart => Box::pin(discard_and_start(fixture)).await,
+            Race::RecallAndApproval => Box::pin(recall_and_approval(fixture)).await,
+            Race::TwoRecalls => Box::pin(two_recalls(fixture)).await,
         }
     }
 }
@@ -257,6 +266,53 @@ async fn discard_and_start(fixture: &Fixture) -> laravel::Result<Option<String>>
     }))
 }
 
+async fn recall_and_approval(fixture: &Fixture) -> laravel::Result<Option<String>> {
+    fixture.go_live().await?;
+
+    let (recalled, approved) = tokio::join!(
+        workflow_recalls::request(fixture.workflow_id, &fixture.owner, "Racing.".to_string()),
+        approval::decide(fixture.workflow_id, &fixture.first, Decision::Approve),
+    );
+    if let Err(error) = recalled {
+        return Ok(Some(format!("the recall failed: {error}")));
+    }
+
+    // Whichever came first, the workflow ends recalled in level 1, and the approval stands only
+    // if it got in before the recall.
+    let workflow = DocumentWorkflow::find_or_fail(fixture.workflow_id).await?;
+    let approver = fixture.participant(&fixture.first).await?.status;
+    let expected = if approved.is_ok() {
+        ParticipantStatus::Approved
+    } else {
+        ParticipantStatus::Pending
+    };
+    let consistent =
+        workflow.status == WorkflowStatus::Recalled && workflow.current_level == Some(1) && approver == expected;
+
+    Ok((!consistent).then(|| {
+        format!(
+            "the workflow is {:?} at level {:?}, and the approver is {approver:?} though their call {}",
+            workflow.status,
+            workflow.current_level,
+            if approved.is_ok() { "succeeded" } else { "failed" }
+        )
+    }))
+}
+
+async fn two_recalls(fixture: &Fixture) -> laravel::Result<Option<String>> {
+    fixture.go_live().await?;
+
+    let (once, twice) = tokio::join!(
+        workflow_recalls::request(fixture.workflow_id, &fixture.owner, "Racing.".to_string()),
+        workflow_recalls::request(fixture.workflow_id, &fixture.owner, "Racing.".to_string()),
+    );
+    let succeeded = usize::from(once.is_ok()) + usize::from(twice.is_ok());
+    let recorded = fixture.audit_count("workflow.recalled").await?;
+
+    Ok((succeeded != 1 || recorded != 1)
+        .then(|| format!("{succeeded} of 2 recalls succeeded and {recorded} were recorded; expected 1 and 1")))
+}
+
 /// A draft workflow in its own organization: `first` and `second` sign in level 1, `last` in
 /// level 2, and everyone has a saved signature.
 #[derive(Clone)]
@@ -394,6 +450,7 @@ async fn clean_up(fixtures: &[Fixture]) -> laravel::Result<()> {
 
     for table in [
         "notification_deliveries",
+        "document_workflow_recalls",
         "document_workflow_audit_logs",
         "document_workflows",
         "user_signature_documents",

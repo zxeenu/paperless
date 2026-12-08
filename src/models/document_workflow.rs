@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::models::permission::allow_with;
 use crate::models::{
     Document, DocumentWorkflowAuditLog, DocumentWorkflowComment, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowRecall, PermissionName, Tenant, User,
+    DocumentWorkflowRecall, PermissionName, RecallStatus, Tenant, User,
 };
 use model_macros::{tenant_owned, versioned};
 
@@ -225,6 +225,19 @@ impl DocumentWorkflow {
         self.created_by_user_id == user_id
     }
 
+    /// Whether anyone ever asked for approval to recall it.
+    pub async fn has_recall_requests(&self) -> laravel::Result<bool> {
+        DocumentWorkflowRecall::query()
+            .filter(
+                DocumentWorkflowRecall::document_workflow_id.eq(self.id)
+                    // A direct recall is approved at once, with nobody reviewing it.
+                    & (DocumentWorkflowRecall::status.ne(RecallStatus::Approved)
+                        | DocumentWorkflowRecall::reviewed_by_user_id.is_not_null()),
+            )
+            .exists()
+            .await
+    }
+
     /// Whether the user started the workflow or signs in it, at any level.
     pub async fn involves(&self, user_id: uuid::Uuid) -> laravel::Result<bool> {
         Ok(self.is_started_by(user_id) || signs_in_any(&[self.id], user_id).await?)
@@ -270,6 +283,28 @@ impl DocumentWorkflowPolicy {
         ))
     }
 
+    /// Recalling a running workflow, or asking to: its creator.
+    pub fn recall(user: &User, workflow: &DocumentWorkflow) -> Access {
+        if workflow.is_started_by(user.id) {
+            Access::allow()
+        } else {
+            Access::deny("Only the workflow's creator can recall it.")
+        }
+    }
+
+    /// Approving or refusing a recall request: anyone holding `workflows.decide_recalls` in the
+    /// workflow's tenant.
+    pub async fn decide_recall(user: &User, workflow: &DocumentWorkflow) -> laravel::Result<Access> {
+        if user
+            .has_permission(workflow.tenant_id, PermissionName::DecideRecalls)
+            .await?
+        {
+            return Ok(Access::allow());
+        }
+
+        Ok(Access::deny("You aren't allowed to decide recall requests."))
+    }
+
     /// Making the signed copy of an approved workflow when it wasn't made: its creator, or anyone
     /// holding `electronic_signatures.retry` in its tenant.
     pub async fn retry_signing(user: &User, workflow: &DocumentWorkflow) -> laravel::Result<Access> {
@@ -287,12 +322,17 @@ impl DocumentWorkflowPolicy {
     }
 
     /// The creator and signatories may see a workflow's approvals; so may anyone holding
-    /// `workflows.view_any` in its tenant.
+    /// `workflows.view_any` in its tenant, and anyone who may decide recalls, once someone asked
+    /// to recall it.
     pub async fn view(user: &User, workflow: &DocumentWorkflow) -> laravel::Result<Access> {
         if workflow.involves(user.id).await?
             || user
                 .has_permission(workflow.tenant_id, PermissionName::ViewAnyWorkflow)
                 .await?
+            || (workflow.has_recall_requests().await?
+                && user
+                    .has_permission(workflow.tenant_id, PermissionName::DecideRecalls)
+                    .await?)
         {
             return Ok(Access::allow());
         }

@@ -14,6 +14,7 @@ pub mod notification_delivery;
 pub mod notification_setting;
 pub mod permission;
 pub mod permission_assignment;
+pub mod recall_approval_policy;
 pub mod role;
 pub mod role_assignment;
 pub mod role_permission;
@@ -50,6 +51,7 @@ pub use notification_setting::{
 };
 pub use permission::{GrantStatus, Permission, PermissionFactory, PermissionName};
 pub use permission_assignment::{PermissionAssignment, PermissionAssignmentFactory};
+pub use recall_approval_policy::{RecallApprovalMember, RecallApprovalPolicy, RecallApprovalScope};
 pub use role::{Role, RoleFactory, RolePolicy};
 pub use role_assignment::{RoleAssignment, RoleAssignmentFactory};
 pub use role_permission::{RolePermission, RolePermissionFactory};
