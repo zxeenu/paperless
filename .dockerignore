@@ -1,0 +1,15 @@
+.git
+target
+node_modules
+public/build
+public/hot
+bootstrap/ssr
+storage
+.env
+.env.*
+!.env.example
+infra
+docs
+tests
+*.md
+!resources/**/*.md

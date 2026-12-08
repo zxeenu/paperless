@@ -3,6 +3,7 @@ mod dev_workflow_races;
 mod inspire;
 mod mail_test;
 mod make_model;
+mod platform_admin;
 mod setup;
 mod setup_dev;
 mod setup_fresh;

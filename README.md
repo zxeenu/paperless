@@ -470,6 +470,72 @@ laravel mail:test you@example.com
 
 `mail:test` sends straight away rather than through the queue, so a wrong key or unverified domain fails on the spot. `setup` warns when `APP_ENV=production` still uses the `log` or `mailpit` mailer, since those accept every email and deliver none. Queued emails also need a running queue worker.
 
+## Deploying to a server
+
+`infra/production/` runs Paperless on one Linux server with Docker Compose. Traefik serves HTTPS with a wildcard Let's Encrypt certificate, and the stack includes the app, a queue worker, Reverb, PostgreSQL and RustFS. Email goes through Resend. The `Dockerfile` at the root builds one image whose command picks the role: no command serves the app, `queue:work` works the queue and `reverb:start` runs Reverb.
+
+| Address                | Serves                                       |
+| ---------------------- | -------------------------------------------- |
+| `https://DOMAIN`       | The landing page and platform admin          |
+| `https://<org>.DOMAIN` | Each organization                            |
+| `https://ws.DOMAIN`    | Reverb, for live updates                     |
+| `https://s3.DOMAIN`    | RustFS, for signed upload and download links |
+
+### Before you start
+
+- **A server** with Docker and ports 80 and 443 open. Compiling the Rust release build needs about 4 GB of memory, so add swap on a smaller server, or build elsewhere (below).
+- **Cloudflare DNS:** two A records pointing at the server, `DOMAIN` and `*.DOMAIN`, both **DNS only** (grey cloud). Then an API token with _Zone → DNS → Edit_ on that zone, which Traefik uses to prove the domain to Let's Encrypt. Let's Encrypt only issues wildcard certificates that way.
+- **Resend:** a verified sending domain and an API key.
+
+### First deploy
+
+```bash
+git clone <this repository> paperless && cd paperless/infra/production
+cp .env.example .env                   # fill in every value; secrets: openssl rand -hex 32
+./deploy.sh                            # build, migrate, seed permissions, start
+docker compose logs -f traefik         # wait for the certificate: "Register..." then no ACME errors
+
+docker compose run --rm app setup                              # storage bucket and upload webhook
+docker compose run --rm app settings:defaults
+docker compose run --rm app platform:admin you@example.com --name "Your Name"
+docker compose run --rm app db:seed permissions --force        # gives the new admin the Admin role
+docker compose run --rm app mail:test you@example.com
+```
+
+`platform:admin` prints a random password once. Sign in at `https://DOMAIN/login`, change it through _Forgot password?_ if you like, and create organizations under **Organizations**. Each one lives at `https://<subdomain>.DOMAIN`.
+
+### Updating
+
+```bash
+git pull && infra/production/deploy.sh
+```
+
+`deploy.sh` rebuilds the image, runs migrations and the permissions seeder, then restarts every container. Running uploads and in-flight requests get the server's shutdown grace period. The frontend is compiled with `DOMAIN` and `REVERB_APP_KEY` built in, so changing either needs a rebuild, which `deploy.sh` does.
+
+### Building elsewhere
+
+On a small server, build on your machine and copy the image over instead of running `deploy.sh`'s build:
+
+```bash
+cd infra/production && docker compose build app     # with the server's .env here
+docker save paperless:latest | ssh server docker load
+```
+
+Then run `deploy.sh` on the server with its `docker compose build app` line skipped.
+
+### Other hosts
+
+`infra/production/` is one way to run Paperless, not the only one. The image is an ordinary container configured entirely through environment variables, so it also runs on Fly.io, Railway, Kubernetes, ECS or Laravel Cloud. Give the queue worker and Reverb their own processes with `queue:work` and `reverb:start`, and point health checks at `/up`. Wherever it runs:
+
+- **Wildcard subdomains.** Each organization lives at `<org>.DOMAIN`, so the host must route `*.DOMAIN` to the app and serve a wildcard certificate for it. Traefik and Cloudflare do that here; check that a managed platform can before choosing it.
+- **Trusted hosts.** In production, Paperless answers only `PLATFORM_DOMAIN`, its subdomains and the hosts in `TRUSTED_EXTERNAL_DOMAINS`. List there the name the storage webhook uses to reach the app (`app` in this Compose setup), or leave it empty if the webhook arrives on the public domain.
+- **Reverb's address is built in.** The frontend is compiled with `VITE_REVERB_HOST`, `VITE_REVERB_PORT`, `VITE_REVERB_SCHEME` and `VITE_REVERB_APP_KEY`. With a managed Reverb, such as Laravel Cloud's, build with its values.
+- **Storage must be RustFS.** Paperless learns that an upload finished from RustFS's webhook, which `setup` configures. RustFS can run anywhere the app can reach it, but S3, Cloudflare R2 or other object storage would need their own upload events wired to the app, and a different `setup`. This is the one part that needs code to change.
+
+### Backups
+
+Everything worth keeping is in two Docker volumes: `postgres-data` (records, audit trails) and `rustfs-data` (every document, signed copy and signature). Back up both together, for example a nightly `docker compose exec postgres pg_dump -U paperless paperless` plus a copy of the RustFS volume. The RustFS console is only on the server's loopback: `ssh -L 9001:127.0.0.1:9001 server`, then open `http://localhost:9001`.
+
 ## Testing
 
 Paperless includes automated checks for both the backend and frontend.

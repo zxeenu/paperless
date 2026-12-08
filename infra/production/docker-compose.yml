@@ -1,0 +1,196 @@
+# A production-like Paperless on one server. Every setting comes from .env next to this file;
+# see README "Deploying to a server".
+name: paperless-production
+
+x-app: &app
+    image: paperless:latest
+    restart: unless-stopped
+    environment:
+        APP_NAME: ${APP_NAME:-Paperless}
+        APP_ENV: production
+        APP_DEBUG: "false"
+        APP_KEY: ${APP_KEY:?}
+        APP_URL: https://${DOMAIN}
+        PLATFORM_DOMAIN: ${DOMAIN}
+        LOG_CHANNEL: stderr
+        LOG_LEVEL: ${LOG_LEVEL:-info}
+        SERVER_HOST: 0.0.0.0
+        SERVER_PORT: "8000"
+
+        DB_CONNECTION: postgres
+        DATABASE_URL: postgres://paperless:${POSTGRES_PASSWORD:?}@postgres:5432/paperless
+        SESSION_DRIVER: database
+        SESSION_LIFETIME: "120"
+        CACHE_STORE: database
+        QUEUE_CONNECTION: database
+
+        BROADCAST_CONNECTION: reverb
+        REVERB_APP_ID: paperless
+        REVERB_APP_KEY: ${REVERB_APP_KEY:?}
+        REVERB_APP_SECRET: ${REVERB_APP_SECRET:?}
+        # The app publishes to Reverb inside the network; browsers use wss://ws.DOMAIN.
+        REVERB_HOST: reverb
+        REVERB_PORT: "8080"
+        REVERB_SCHEME: http
+        REVERB_SERVER_HOST: 0.0.0.0
+        REVERB_SERVER_PORT: "8080"
+
+        FILESYSTEM_DISK: s3
+        AWS_ACCESS_KEY_ID: ${RUSTFS_ACCESS_KEY:?}
+        AWS_SECRET_ACCESS_KEY: ${RUSTFS_SECRET_KEY:?}
+        AWS_DEFAULT_REGION: us-east-1
+        AWS_BUCKET: paperless
+        # Signed upload and download links point here, so browsers can reach it. Inside the
+        # network the name resolves to Traefik (see its aliases), not out through the internet.
+        AWS_ENDPOINT_URL_S3: https://s3.${DOMAIN}
+        AWS_USE_PATH_STYLE_ENDPOINT: "true"
+        RUSTFS_WEBHOOK_TOKEN: ${RUSTFS_WEBHOOK_TOKEN:?}
+
+        MAIL_MAILER: resend
+        RESEND_API_KEY: ${RESEND_API_KEY:?}
+        MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:?}
+        MAIL_FROM_NAME: ${APP_NAME:-Paperless}
+
+        # RustFS delivers upload webhooks to http://app:8000.
+        TRUSTED_EXTERNAL_DOMAINS: app
+        TRUSTED_PROXIES: 172.30.0.0/24
+        REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-false}
+        INERTIA_SSR: "false"
+    depends_on:
+        postgres:
+            condition: service_healthy
+    networks: [paperless]
+
+services:
+    app:
+        <<: *app
+        build:
+            context: ../..
+            args:
+                VITE_REVERB_APP_KEY: ${REVERB_APP_KEY}
+                VITE_REVERB_HOST: ws.${DOMAIN}
+                VITE_REVERB_PORT: "443"
+                VITE_REVERB_SCHEME: https
+        healthcheck:
+            test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/up"]
+            interval: 10s
+            timeout: 5s
+            retries: 6
+        labels:
+            traefik.enable: "true"
+            # Everything not claimed by ws. or s3.: the platform and every organization's subdomain.
+            traefik.http.routers.app.rule: HostRegexp(`.+`)
+            traefik.http.routers.app.priority: "1"
+            traefik.http.routers.app.entrypoints: websecure
+            traefik.http.routers.app.tls.certresolver: letsencrypt
+            traefik.http.routers.app.tls.domains[0].main: ${DOMAIN}
+            traefik.http.routers.app.tls.domains[0].sans: "*.${DOMAIN}"
+            traefik.http.services.app.loadbalancer.server.port: "8000"
+
+    queue:
+        <<: *app
+        command: ["queue:work"]
+
+    reverb:
+        <<: *app
+        command: ["reverb:start"]
+        labels:
+            traefik.enable: "true"
+            traefik.http.routers.reverb.rule: Host(`ws.${DOMAIN}`)
+            traefik.http.routers.reverb.priority: "30"
+            traefik.http.routers.reverb.entrypoints: websecure
+            traefik.http.routers.reverb.tls: "true"
+            traefik.http.services.reverb.loadbalancer.server.port: "8080"
+
+    postgres:
+        image: postgres:17-alpine
+        restart: unless-stopped
+        environment:
+            POSTGRES_DB: paperless
+            POSTGRES_USER: paperless
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+        volumes:
+            - postgres-data:/var/lib/postgresql/data
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U paperless -d paperless"]
+            interval: 5s
+            timeout: 5s
+            retries: 10
+        networks: [paperless]
+
+    rustfs:
+        image: rustfs/rustfs:latest
+        restart: unless-stopped
+        command: /data
+        environment:
+            RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?}
+            RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?}
+            RUSTFS_ADDRESS: ":9000"
+            RUSTFS_CONSOLE_ADDRESS: ":9001"
+            RUSTFS_CONSOLE_ENABLE: "true"
+            RUSTFS_OBS_LOGGER_LEVEL: info
+            # Browsers upload from the platform and every organization's subdomain.
+            RUSTFS_CORS_ALLOWED_ORIGINS: "*"
+            RUSTFS_NOTIFY_ENABLE: "true"
+            RUSTFS_NOTIFY_WEBHOOK_ENABLE_PRIMARY: "on"
+            RUSTFS_NOTIFY_WEBHOOK_ENDPOINT_PRIMARY: http://app:8000/api/webhooks/rustfs
+            RUSTFS_NOTIFY_WEBHOOK_AUTH_TOKEN_PRIMARY: ${RUSTFS_WEBHOOK_TOKEN:?}
+            RUSTFS_NOTIFY_WEBHOOK_QUEUE_DIR_PRIMARY: /data/notify-primary
+            RUSTFS_OUTBOUND_ALLOW_ORIGINS: http://app:8000
+        volumes:
+            - rustfs-data:/data
+        # The console, only through an SSH tunnel: ssh -L 9001:127.0.0.1:9001 server
+        ports:
+            - "127.0.0.1:9001:9001"
+        labels:
+            traefik.enable: "true"
+            traefik.http.routers.storage.rule: Host(`s3.${DOMAIN}`)
+            traefik.http.routers.storage.priority: "30"
+            traefik.http.routers.storage.entrypoints: websecure
+            traefik.http.routers.storage.tls: "true"
+            traefik.http.services.storage.loadbalancer.server.port: "9000"
+        networks: [paperless]
+
+    traefik:
+        image: traefik:v3.6
+        restart: unless-stopped
+        command:
+            - --providers.docker=true
+            - --providers.docker.exposedbydefault=false
+            - --providers.docker.network=paperless-production_paperless
+            - --entrypoints.web.address=:80
+            - --entrypoints.web.http.redirections.entrypoint.to=websecure
+            - --entrypoints.web.http.redirections.entrypoint.scheme=https
+            - --entrypoints.websecure.address=:443
+            # Organizations live on subdomains, so one wildcard certificate covers them all.
+            # Let's Encrypt issues wildcards only through DNS, here Cloudflare's API.
+            - --certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:?}
+            - --certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json
+            - --certificatesresolvers.letsencrypt.acme.dnschallenge.provider=cloudflare
+            - --certificatesresolvers.letsencrypt.acme.dnschallenge.resolvers=1.1.1.1:53,1.0.0.1:53
+            - --log.level=INFO
+        environment:
+            CF_DNS_API_TOKEN: ${CLOUDFLARE_DNS_API_TOKEN:?}
+        ports:
+            - "80:80"
+            - "443:443"
+        volumes:
+            - /var/run/docker.sock:/var/run/docker.sock:ro
+            - letsencrypt:/letsencrypt
+        networks:
+            paperless:
+                # The app signs and uses storage links on s3.DOMAIN; this keeps those requests
+                # inside the server.
+                aliases:
+                    - s3.${DOMAIN}
+
+networks:
+    paperless:
+        ipam:
+            config:
+                - subnet: 172.30.0.0/24
+
+volumes:
+    postgres-data:
+    rustfs-data:
+    letsencrypt:

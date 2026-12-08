@@ -1,4 +1,6 @@
+use crate::config::domains::Domains;
 use crate::config::mailpit::Mailpit;
+use crate::config::trusted_external_domains::TrustedExternalDomains;
 use crate::config::trusted_proxies::TrustedProxies;
 use crate::http::middleware::{HandleInertiaRequests, SharedPageProps, example_middleware};
 use crate::models::User;
@@ -67,6 +69,21 @@ pub fn configure() -> ApplicationBuilder {
             {
                 tracing::warn!("TRUSTED_PROXIES is invalid, so no proxies are trusted: {error}");
             }
+
+            // In production the framework answers only APP_URL's host and its subdomains. The
+            // storage webhook arrives on an internal name, such as `app` in Docker, so those
+            // names are trusted too.
+            let platform = config.section::<Domains>().platform.clone();
+            let mut hosts = vec![platform.clone(), format!("*.{platform}")];
+            hosts.extend(
+                config
+                    .section::<TrustedExternalDomains>()
+                    .domains
+                    .split(',')
+                    .map(|domain| domain.trim().to_string())
+                    .filter(|domain| !domain.is_empty()),
+            );
+            middleware.trust_hosts(hosts);
 
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests))
