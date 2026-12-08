@@ -2,6 +2,7 @@ import { Head, Link, usePage } from "@inertiajs/react";
 import {
     Anchor,
     Box,
+    Button,
     Container,
     Group,
     Paper,
@@ -12,7 +13,7 @@ import {
     Title,
     useComputedColorScheme,
 } from "@mantine/core";
-import { IconCheck, IconLock } from "@tabler/icons-react";
+import { IconArrowLeft, IconCheck, IconLock } from "@tabler/icons-react";
 import { type CSSProperties, type ReactNode, useEffect } from "react";
 import { brandPalette, green, ink, muted, paper, Wordmark } from "@/components/Brand";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
@@ -156,21 +157,35 @@ export default function RegistrationLayout({
                     <Group gap="xs">
                         <IconLock size={14} color={green} />
                         <Text size="xs" c="rgba(255,255,255,.55)">
-                            Every signed copy carries its own SHA-256 and audit trail.
+                            Every signed copy includes a full audit trail and the original's
+                            SHA-256.
                         </Text>
                     </Group>
                 </Box>
 
                 <Box style={{ flex: 1, display: "flex", flexDirection: "column" }}>
                     <Group justify="space-between" p="md">
-                        <Box hiddenFrom="md">
-                            <Anchor component={Link} href="/" underline="never">
-                                <Wordmark />
-                            </Anchor>
-                        </Box>
-                        <Box ml="auto">
+                        {/* The email step forwards on once confirmed, so later steps go back to the
+                            account step, which keeps what was typed. */}
+                        <Button
+                            component={Link}
+                            href={step === 0 ? "/" : "/register"}
+                            variant="subtle"
+                            color="gray"
+                            size="sm"
+                            c={ink}
+                            leftSection={<IconArrowLeft size={16} />}
+                        >
+                            {step === 0 ? "Home" : "Back"}
+                        </Button>
+                        <Group gap="sm">
+                            <Box hiddenFrom="md">
+                                <Anchor component={Link} href="/" underline="never">
+                                    <Wordmark />
+                                </Anchor>
+                            </Box>
                             <ColorSchemeToggle />
-                        </Box>
+                        </Group>
                     </Group>
 
                     <Container size={460} w="100%" py={{ base: "xl", md: 64 }} style={{ flex: 1 }}>

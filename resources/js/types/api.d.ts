@@ -1991,6 +1991,8 @@ export interface components {
             contact_email?: string | null;
             /** @description Whether people can sign up here instead. */
             registration_open: boolean;
+            /** @description The landing page on the platform domain, where "Home" leads from any domain. */
+            home_url: string;
         };
         MarkReadRequest: {
             /**

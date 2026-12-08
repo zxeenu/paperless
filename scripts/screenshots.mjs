@@ -3,33 +3,47 @@
 // document, a workflow and two signatures to the local database.
 //
 //   npm run dev                      # in another terminal
-//   node scripts/screenshots.mjs     # APP_URL=https://paperless.localhost by default
+//   node scripts/screenshots.mjs
 //
-// Signers are two development users from `laravel setup_dev`, whose password is "password".
+// The landing page is taken on the platform domain (APP_URL). The workflow runs in an ordinary
+// organization (ORG_URL), so the pages show what its members see, without the platform admin
+// tabs: its admin (ADMIN_EMAIL) uploads and requests, and two of its other members sign. All of
+// them use the password "password".
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 
 const APP_URL = (process.env.APP_URL ?? "https://paperless.localhost").replace(/\/$/, "");
-const ADMIN = { email: process.env.ADMIN_EMAIL ?? "admin@paperless.org", password: "password" };
+const ORG_URL = (process.env.ORG_URL ?? "https://alibase.paperless.localhost").replace(/\/$/, "");
+const ADMIN = { email: process.env.ADMIN_EMAIL ?? "ali@example.com", password: "password" };
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const DOCS = `${ROOT}docs/images`;
 const PUBLIC = `${ROOT}public/images`;
 const VIEWPORT = { width: 1440, height: 900 };
 const FILENAME = `services-agreement-${Date.now().toString(36)}.pdf`;
 
-const browser = await chromium.launch({ channel: "chrome", headless: true });
+// Your installed Chrome, or another Chromium-based browser at CHROME_PATH.
+const browser = await chromium.launch(
+    process.env.CHROME_PATH
+        ? { executablePath: process.env.CHROME_PATH, headless: true }
+        : { channel: "chrome", headless: true },
+);
 
 async function session(user) {
-    const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 2 });
+    // Node, which sends the script's own requests, doesn't trust mkcert's local authority.
+    const context = await browser.newContext({
+        viewport: VIEWPORT,
+        deviceScaleFactor: 2,
+        ignoreHTTPSErrors: true,
+    });
     const page = await context.newPage();
     if (user) await signIn(page, user);
     return page;
 }
 
 async function signIn(page, { email, password }) {
-    await page.goto(`${APP_URL}/login`);
+    await page.goto(`${ORG_URL}/login`);
     await page.locator('input[type="email"], input[name="email"]').first().fill(email);
     await page.locator('input[type="password"]').fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
@@ -57,11 +71,11 @@ async function props(page) {
 }
 
 async function json(page, method, path, data) {
-    const response = await page.request.fetch(`${APP_URL}${path}`, {
+    const response = await page.request.fetch(`${ORG_URL}${path}`, {
         method,
         data,
         // Same-origin requests pass the CSRF check, as they do from the app's own pages.
-        headers: { Accept: "application/json", Origin: APP_URL, "Sec-Fetch-Site": "same-origin" },
+        headers: { Accept: "application/json", Origin: ORG_URL, "Sec-Fetch-Site": "same-origin" },
     });
     if (!response.ok())
         throw new Error(`${method} ${path}: ${response.status()} ${await response.text()}`);
@@ -127,7 +141,7 @@ async function signaturePng(name) {
 }
 
 async function uploadSignature(page, name) {
-    await page.goto(`${APP_URL}/signatures`);
+    await page.goto(`${ORG_URL}/signatures`);
     const chooser = page.waitForEvent("filechooser");
     await page
         .getByRole("button", { name: /upload|replace|choose/i })
@@ -200,7 +214,10 @@ try {
     const guest = await session();
     await guest.goto(APP_URL);
     await shoot(guest, "landing");
-    await guest.goto(`${APP_URL}/login`);
+    await guest.goto(`${ORG_URL}/login`);
+    // Locally the form comes filled in with the development admin, who isn't in this organization.
+    await guest.locator('input[type="email"]').fill("");
+    await guest.locator('input[type="password"]').fill("");
     await shoot(guest, "login");
     await guest.context().close();
 
@@ -208,7 +225,7 @@ try {
     const admin = await session(ADMIN);
     // So the bell shows only this run's notifications.
     await json(admin, "POST", "/notification-reads", {});
-    await admin.goto(`${APP_URL}/documents`);
+    await admin.goto(`${ORG_URL}/documents`);
     const pdf = await samplePdf();
     await admin.getByRole("button", { name: "Upload", exact: true }).click();
     const chooser = admin.waitForEvent("filechooser");
@@ -236,7 +253,7 @@ try {
         ],
     });
 
-    await admin.goto(`${APP_URL}/workflows/${workflowId}/signature-placement`);
+    await admin.goto(`${ORG_URL}/workflows/${workflowId}/signature-placement`);
     const [operations, northwind] = (await props(admin)).levels.map(
         (level) => level.participants[0],
     );
@@ -256,7 +273,7 @@ try {
     await shoot(admin, "2-signature-placement", { landing: true });
 
     await json(admin, "POST", `/workflows/${workflowId}/start`, {});
-    await admin.goto(`${APP_URL}/workflows/${workflowId}/approvals`);
+    await admin.goto(`${ORG_URL}/workflows/${workflowId}/approvals`);
     await shoot(admin, "3-approvals-pending");
 
     const signers = [
@@ -269,7 +286,7 @@ try {
         await uploadSignature(signer, user.name);
         if (index === 0) await shoot(signer, "4-saved-signature");
 
-        await signer.goto(`${APP_URL}/workflows/${workflowId}/review`);
+        await signer.goto(`${ORG_URL}/workflows/${workflowId}/review`);
         if (index === 0) await shoot(signer, "6-review", { landing: true });
         await signer.getByRole("button", { name: "Approve and sign" }).first().click();
         await signer.getByRole("dialog").getByRole("button", { name: "Approve and sign" }).click();
@@ -280,18 +297,18 @@ try {
     console.log("Waiting for the signed copy");
     const { url } = await eventually("the signed copy", async () => {
         const response = await admin.request.get(
-            `${APP_URL}/workflows/${workflowId}/signed-document/download-link`,
+            `${ORG_URL}/workflows/${workflowId}/signed-document/download-link`,
             {
                 headers: { Accept: "application/json" },
             },
         );
         return response.ok() && response.json();
     });
-    await admin.goto(`${APP_URL}/workflows/${workflowId}/approvals`);
+    await admin.goto(`${ORG_URL}/workflows/${workflowId}/approvals`);
     await shoot(admin, "7-approvals-signed", { landing: true });
 
     // The requester hears that it's approved and that the signed copy is ready.
-    await admin.goto(`${APP_URL}/dashboard`);
+    await admin.goto(`${ORG_URL}/dashboard`);
     await admin
         .getByRole("button", { name: /^Notifications/ })
         .first()

@@ -1,6 +1,9 @@
+use crate::config::domains::Domains;
+use crate::http::cross_domain::url_on;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::models::{ConfigKey, DynamicPlatformConfig, DynamicTenantConfig, Tenant};
 use crate::registration::registration_open;
+use laravel::config::Section;
 use laravel::http::Request;
 use laravel::inertia::{self, Page};
 use route_macros::get;
@@ -18,6 +21,8 @@ pub struct LoginPageProps {
     pub contact_email: Option<String>,
     /// Whether people can sign up here instead.
     pub registration_open: bool,
+    /// The landing page on the platform domain, where "Home" leads from any domain.
+    pub home_url: String,
 }
 
 #[get(
@@ -28,7 +33,7 @@ pub struct LoginPageProps {
     props = LoginPageProps
 )]
 #[laravel::auth::page(login)]
-pub async fn handler(request: Request) -> laravel::Result<Page> {
+pub async fn handler(domains: Section<Domains>, request: Request) -> laravel::Result<Page> {
     let tenant = Tenant::for_host(&request.host()).await?;
     let welcome_message = match &tenant {
         Some(tenant) => Some(DynamicTenantConfig::text(tenant.id, ConfigKey::LoginWelcomeMessage).await?)
@@ -44,6 +49,7 @@ pub async fn handler(request: Request) -> laravel::Result<Page> {
             welcome_message,
             contact_email: DynamicPlatformConfig::contact_email().await?,
             registration_open: registration_open(&request.host()),
+            home_url: url_on(&request.url(), &domains.platform, "/"),
         },
     ))
 }

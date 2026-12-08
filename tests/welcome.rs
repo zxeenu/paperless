@@ -78,6 +78,20 @@ async fn the_login_page_is_accessible_to_guests(app: Application) {
 }
 
 #[laravel::test]
+async fn the_login_page_leads_home_to_the_platform_landing_page(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+
+    app.get("/login")
+        .header("Host", &tenant.domain)
+        .await
+        .assert_inertia()
+        .component("Login")
+        .equals("home_url", format!("http://{PLATFORM}/"));
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn authenticated_tenant_members_can_access_the_documents_page(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let tenant = Tenant::factory().create().await?;

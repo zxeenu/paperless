@@ -16500,9 +16500,13 @@
                     "registration_open": {
                         "type": "boolean",
                         "description": "Whether people can sign up here instead."
+                    },
+                    "home_url": {
+                        "type": "string",
+                        "description": "The landing page on the platform domain, where \"Home\" leads from any domain."
                     }
                 },
-                "required": ["registration_open"]
+                "required": ["registration_open", "home_url"]
             },
             "MarkReadRequest": {
                 "type": "object",

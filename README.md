@@ -431,14 +431,14 @@ npm run types:check
 
 ### Screenshots
 
-The images in `docs/images` and `public/images` (used by the landing page) come from running one workflow, from upload to signed copy, against the local app in your installed Chrome:
+The images in `docs/images` and `public/images` (used by the landing page) come from running one workflow, from upload to signed copy, against the local app in your installed Chrome (or set `CHROME_PATH` to another Chromium-based browser, such as `/snap/bin/chromium`):
 
 ```bash
 npm run dev                   # in another terminal
 node scripts/screenshots.mjs
 ```
 
-It signs in as the development admin and two development users from `laravel setup_dev` (whose password is `password`), so it writes a document, a workflow and two saved signatures to your local database. It uses `https://paperless.localhost`; set `APP_URL` to run it against another address.
+It takes the landing page on the platform domain, `https://paperless.localhost` (`APP_URL`), and runs the workflow in the `alibase` organization, `https://alibase.paperless.localhost` (`ORG_URL`), so the screenshots show what an organization's members see rather than the platform admin tabs. It signs in as that organization's admin, `ali@example.com` (`ADMIN_EMAIL`), and two of its other members, all with the password `password`, so it writes a document, a workflow and two saved signatures to your local database.
 
 ## Testing
 

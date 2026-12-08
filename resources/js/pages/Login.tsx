@@ -28,6 +28,7 @@ export default function Login({
     welcome_message,
     contact_email,
     registration_open,
+    home_url: homeUrl,
 }: PageProps) {
     const sharedData = useSharedPageProps();
     const defaultData =
@@ -54,8 +55,8 @@ export default function Login({
         <>
             <Box pos="absolute" top="var(--mantine-spacing-md)" left="var(--mantine-spacing-md)">
                 <Button
-                    component={Link}
-                    href="/"
+                    component="a"
+                    href={homeUrl}
                     variant="subtle"
                     color="gray"
                     size="sm"

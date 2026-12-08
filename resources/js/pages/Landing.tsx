@@ -8,14 +8,17 @@ import {
     Container,
     Grid,
     Group,
+    Modal,
     Paper,
     SimpleGrid,
     Stack,
     Text,
     ThemeIcon,
     Title,
+    UnstyledButton,
     useComputedColorScheme,
 } from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
 import {
     IconArrowDownRight,
     IconArrowRight,
@@ -35,7 +38,8 @@ import {
     IconUserShare,
     IconUsers,
 } from "@tabler/icons-react";
-import type { CSSProperties } from "react";
+import { type CSSProperties, type MouseEvent, useState } from "react";
+import { flushSync } from "react-dom";
 import {
     brandPalette,
     fixedInk,
@@ -73,25 +77,25 @@ const processSteps: {
     {
         number: "01",
         title: "Upload the document",
-        description: "The PDF is checked and fingerprinted as it arrives.",
+        description: "Each PDF is validated and fingerprinted the moment it arrives.",
         icon: IconFileText,
     },
     {
         number: "02",
         title: "Set the approval path",
-        description: "Choose the people and the order of review.",
+        description: "Choose who signs, in which order, and where each signature goes.",
         icon: IconUsers,
     },
     {
         number: "03",
         title: "Review and sign",
-        description: "Signatories are notified when the workflow reaches their level.",
+        description: "Each signatory is notified as soon as it is their turn.",
         icon: IconSignature,
     },
     {
         number: "04",
         title: "Keep the signed copy",
-        description: "Signatures stamped in, audit trail appended, SHA-256 recorded.",
+        description: "Signatures are stamped in and a full audit trail is attached.",
         icon: IconHistory,
     },
 ];
@@ -100,37 +104,107 @@ const tour: { image: string; title: string; description: string }[] = [
     {
         image: "/images/2-signature-placement.jpg",
         title: "Place the signature boxes",
-        description: "Pick each signatory and put their boxes exactly where they sign.",
+        description: "Assign each signatory and mark exactly where they sign on the page.",
     },
     {
         image: "/images/6-review.jpg",
         title: "Review and sign",
-        description: "When their level is reached, each signatory reads the document and signs.",
+        description:
+            "When their turn comes, each signatory reads the document and signs it in one step.",
     },
     {
         image: "/images/7-approvals-signed.jpg",
         title: "Download the signed copy",
-        description: "Every decision and the history stay with the workflow, beside both files.",
+        description:
+            "The signed PDF, the untouched original and the full history stay together with the workflow.",
     },
 ];
 
-/** A screenshot in a soft frame, so it reads as a picture of the app rather than the page. */
+/**
+ * A screenshot in a soft frame, so it reads as a picture of the app rather than the page. Clicking
+ * it opens it full screen, fitted to the window; clicking again shows it at full size to read.
+ */
 function Screenshot({ src, alt }: { src: string; alt: string }) {
+    const [opened, { open, close }] = useDisclosure(false);
+    const [zoomed, setZoomed] = useState(false);
+
+    // Zooms in on the spot that was clicked, rather than the top left corner.
+    const toggleZoom = (event: MouseEvent<HTMLImageElement>) => {
+        if (zoomed) return setZoomed(false);
+
+        const image = event.currentTarget;
+        const bounds = image.getBoundingClientRect();
+        const x = (event.clientX - bounds.left) / bounds.width;
+        const y = (event.clientY - bounds.top) / bounds.height;
+        flushSync(() => setZoomed(true));
+
+        const viewport = image.parentElement;
+        viewport?.scrollTo(
+            x * image.offsetWidth - viewport.clientWidth / 2,
+            y * image.offsetHeight - viewport.clientHeight / 2,
+        );
+    };
+
     return (
-        <Box
-            component="img"
-            src={src}
-            alt={alt}
-            loading="lazy"
-            w="100%"
-            display="block"
-            style={{
-                borderRadius: 12,
-                border: "1px solid var(--landing-border)",
-                boxShadow: "0 18px 50px rgba(24, 35, 31, .12)",
-                background: "#fff",
-            }}
-        />
+        <>
+            <UnstyledButton
+                onClick={open}
+                aria-label={`Enlarge: ${alt}`}
+                display="block"
+                w="100%"
+                style={{ cursor: "zoom-in" }}
+            >
+                <Box
+                    component="img"
+                    src={src}
+                    alt={alt}
+                    loading="lazy"
+                    w="100%"
+                    display="block"
+                    style={{
+                        borderRadius: 12,
+                        border: "1px solid var(--landing-border)",
+                        boxShadow: "0 18px 50px rgba(24, 35, 31, .12)",
+                        background: "#fff",
+                    }}
+                />
+            </UnstyledButton>
+
+            <Modal
+                opened={opened}
+                onClose={close}
+                onExitTransitionEnd={() => setZoomed(false)}
+                title={alt}
+                fullScreen
+                styles={{
+                    body: {
+                        display: "flex",
+                        height: "calc(100dvh - 60px)",
+                        overflow: "auto",
+                        padding: 0,
+                    },
+                }}
+            >
+                <Box
+                    component="img"
+                    src={src}
+                    alt={alt}
+                    onClick={toggleZoom}
+                    m="auto"
+                    display="block"
+                    style={
+                        zoomed
+                            ? { cursor: "zoom-out", maxWidth: "none" }
+                            : {
+                                  cursor: "zoom-in",
+                                  maxWidth: "100%",
+                                  maxHeight: "100%",
+                                  objectFit: "contain",
+                              }
+                    }
+                />
+            </Modal>
+        </>
     );
 }
 
@@ -140,28 +214,28 @@ const features = [
         number: "01",
         title: "Documents, checked on arrival",
         description:
-            "PDFs upload straight to secure storage. Each one is checked to be a real, unlocked PDF within your size limit, and fingerprinted with SHA-256.",
+            "PDFs go straight to secure storage, where each one is checked to be a valid, unlocked file within your size limit and fingerprinted with SHA-256.",
     },
     {
         icon: IconGitBranch,
         number: "02",
         title: "Approvals with a clear path",
         description:
-            "Build sequential review levels and assign signatories. Each level opens only when the one before it is complete, so it's always clear who's next.",
+            "Arrange signatories into sequential levels. Each level opens only when the one before it is complete, so it is always clear who is next.",
     },
     {
         icon: IconFileCertificate,
         number: "03",
         title: "A signed copy you can trust",
         description:
-            "Once everyone approves, signatures are stamped where they were placed, and an audit trail is added to the end of the PDF. The original stays untouched.",
+            "Once everyone has approved, each signature is stamped where it was placed and an audit trail is added to the end of the PDF. The original is never modified.",
     },
     {
         icon: IconBell,
         number: "04",
-        title: "Told when it's your turn",
+        title: "Notified at the right moment",
         description:
-            "Notifications in the app and by email. Organisations decide which ones are mandatory, and people choose the rest.",
+            "In the app and by email. Each organization decides which notifications are required, and members choose the rest.",
     },
 ];
 
@@ -170,37 +244,37 @@ const trustPoints: { icon: typeof IconFileText; title: string; description: stri
         icon: IconFingerprint,
         title: "Fingerprinted files",
         description:
-            "Every document and signature is hashed. If one changes after it was approved, no signed copy is made from it.",
+            "Every document and signature is hashed. If anything changes after approval, no signed copy is produced.",
     },
     {
         icon: IconHistory,
         title: "An audit trail in the PDF",
         description:
-            "Who approved, when, and from which account travels with the signed copy itself, not only in the app.",
+            "Who approved, when, and from which account is part of the signed copy itself, not only a record in the app.",
     },
     {
         icon: IconBuildingSkyscraper,
-        title: "Organisations kept apart",
+        title: "Organizations kept separate",
         description:
-            "Each organisation has its own domain, members, documents and workflows, isolated from every other.",
+            "Each organization has its own address, members, documents and workflows, isolated from every other.",
     },
     {
         icon: IconShieldCheck,
         title: "Roles and permissions",
         description:
-            "Organisations shape their own roles, while the Admin role can never be locked out.",
+            "Each organization defines its own roles and permissions, and its administrators can never be locked out.",
     },
     {
         icon: IconUserShare,
-        title: "Support you can see",
+        title: "Transparent support access",
         description:
-            "When support acts as a member, every request is logged, and the audit trail says so.",
+            "When support acts on a member's behalf, every action is logged and named in the audit trail.",
     },
     {
         icon: IconLock,
-        title: "Nothing changes underneath",
+        title: "No changes mid-process",
         description:
-            "Workflows follow strict rules: a running workflow can't be edited, and a finished one can't be reopened.",
+            "A workflow cannot be edited once it is running, and cannot be reopened once it is finished.",
     },
 ];
 
@@ -464,10 +538,10 @@ export default function Landing({
 
     return (
         <>
-            <Head title="Documents. Workflows. Accountability.">
+            <Head title="Document approvals and electronic signatures">
                 <meta
                     name="description"
-                    content="A modern platform for managing documents and the processes around them."
+                    content="Paperless routes documents through the approvals they need, in order, and produces a signed copy with a complete audit trail."
                 />
             </Head>
 
@@ -498,8 +572,8 @@ export default function Landing({
                             <Anchor href="#trust" c={muted} size="sm" fw={600}>
                                 Trust
                             </Anchor>
-                            <Anchor href="#organisations" c={muted} size="sm" fw={600}>
-                                For organisations
+                            <Anchor href="#organizations" c={muted} size="sm" fw={600}>
+                                For organizations
                             </Anchor>
                         </Group>
                         <Group gap="sm">
@@ -544,7 +618,7 @@ export default function Landing({
                                     <Box w={7} h={7} bg="#78a96a" style={{ borderRadius: 99 }} />
                                 }
                             >
-                                DOCUMENT WORKFLOW, MADE CLEAR
+                                APPROVALS AND E-SIGNATURES
                             </Badge>
                             <Title
                                 order={1}
@@ -579,9 +653,9 @@ export default function Landing({
                                 mt="xl"
                                 maw={470}
                             >
-                                A modern platform for managing documents and the processes around
-                                them. Keep work organised, move workflows forward, and make
-                                accountability part of the process.
+                                Paperless takes each document through the approvals it needs, in the
+                                right order, and delivers a signed copy with a complete audit trail.
+                                Everyone knows whose turn it is, and every decision is on record.
                             </Text>
                             <Group mt={32} gap="sm">
                                 {registrationOpen ? (
@@ -626,8 +700,8 @@ export default function Landing({
                             </Group>
                             {registrationOpen && (
                                 <Text size="sm" c={muted} mt="md">
-                                    Free to try. Your organization gets its own address in under a
-                                    minute.
+                                    Free to try. Your organization gets its own secure address in
+                                    under a minute.
                                 </Text>
                             )}
                             <Group mt={36} gap="xs">
@@ -635,7 +709,8 @@ export default function Landing({
                                     <IconLock size={13} />
                                 </ThemeIcon>
                                 <Text size="xs" c={muted}>
-                                    Every signed copy carries its own SHA-256 and audit trail
+                                    Every signed copy includes a full audit trail and the original's
+                                    SHA-256
                                 </Text>
                             </Group>
                         </Grid.Col>
@@ -660,9 +735,9 @@ export default function Landing({
                                 One connected process
                             </Text>
                             {[
-                                ["01", "Collect"],
-                                ["02", "Review"],
-                                ["03", "Approve"],
+                                ["01", "Upload"],
+                                ["02", "Route"],
+                                ["03", "Sign"],
                                 ["04", "Record"],
                             ].map(([number, label]) => (
                                 <Group key={number} gap="xs">
@@ -693,14 +768,13 @@ export default function Landing({
                                 style={{ letterSpacing: "-.065em" }}
                             >
                                 Less chasing.
-                                <br />
-                                More knowing where things stand.
+                                <br />A clear view of where everything stands.
                             </Title>
                         </Grid.Col>
                         <Grid.Col span={{ base: 12, md: 5 }}>
                             <Text c={muted} lh={1.7} maw={430} ml="auto">
-                                Every document has a place. Every approval has a path. Every
-                                decision has a history you can return to.
+                                Every document has a home, every approval a defined path, and every
+                                decision a record you can return to.
                             </Text>
                         </Grid.Col>
                     </Grid>
@@ -745,7 +819,7 @@ export default function Landing({
                         <Grid my={60} align="center">
                             <Grid.Col span={{ base: 12, md: 5 }}>
                                 <Text size="xs" fw={750} tt="uppercase" lts={1.5} c={green}>
-                                    A BETTER WAY THROUGH
+                                    HOW IT WORKS
                                 </Text>
                                 <Title
                                     order={2}
@@ -755,12 +829,12 @@ export default function Landing({
                                     c="#fff"
                                     style={{ letterSpacing: "-.065em" }}
                                 >
-                                    From first upload to final decision.
+                                    From upload to signed copy.
                                 </Title>
                                 <Text c="rgba(255,255,255,.65)" lh={1.8} mt="lg" maw={430}>
-                                    Move work forward in a sequence everyone can understand.
-                                    Participants know when it is their turn, and the people
-                                    coordinating the process can see what comes next.
+                                    Each workflow moves in a sequence everyone can follow.
+                                    Signatories are told when it is their turn, and whoever started
+                                    the workflow can see exactly where it stands.
                                 </Text>
                                 <DemoButton
                                     href={demoUrl}
@@ -843,10 +917,14 @@ export default function Landing({
                         maw={720}
                         style={{ letterSpacing: "-.065em" }}
                     >
-                        One agreement, start to finish.
+                        One agreement, from start to finish.
                     </Title>
 
-                    <SimpleGrid cols={{ base: 1, md: 3 }} spacing="xl" mt={50}>
+                    <Text c={muted} lh={1.7} mt="md">
+                        Select any screenshot to see it full size.
+                    </Text>
+
+                    <SimpleGrid cols={{ base: 1, md: 3 }} spacing="xl" mt={40}>
                         {tour.map(({ image, title, description }, index) => (
                             <Stack key={title} gap="md">
                                 <Screenshot src={image} alt={title} />
@@ -876,9 +954,10 @@ export default function Landing({
                                 The signed copy
                             </Title>
                             <Text c={muted} lh={1.7} mt="sm">
-                                Each signature is stamped into its box, and an audit trail is added
-                                at the end: who signed, when, and the SHA-256 of the original and of
-                                every signature. The original is kept unchanged.
+                                Each signature is stamped into the box it was assigned, and an audit
+                                trail is added at the end: who signed, when, and the SHA-256 of the
+                                original and of every signature. The original file is never
+                                modified.
                             </Text>
                         </Grid.Col>
                         <Grid.Col span={{ base: 6, md: 4 }}>
@@ -915,8 +994,8 @@ export default function Landing({
                         </Grid.Col>
                         <Grid.Col span={{ base: 12, md: 5 }}>
                             <Text c={muted} lh={1.7} maw={430} ml="auto">
-                                Approvals matter when someone asks about them later. Paperless keeps
-                                the answer with the document.
+                                An approval is only as good as the evidence behind it. Paperless
+                                keeps that evidence with the document.
                             </Text>
                         </Grid.Col>
                     </Grid>
@@ -951,7 +1030,7 @@ export default function Landing({
                 </Container>
 
                 <Box
-                    id="organisations"
+                    id="organizations"
                     py={{ base: 76, md: 108 }}
                     style={{ background: "var(--landing-section)" }}
                 >
@@ -959,7 +1038,7 @@ export default function Landing({
                         <Grid align="center" mx={{ base: "xl", md: 80 }}>
                             <Grid.Col span={{ base: 12, md: 5 }}>
                                 <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
-                                    FOR ORGANISATIONS
+                                    FOR ORGANIZATIONS
                                 </Text>
                                 <Title
                                     order={2}
@@ -969,15 +1048,16 @@ export default function Landing({
                                     mt="md"
                                     style={{ letterSpacing: "-.065em" }}
                                 >
-                                    Not another self-service sign-up.
+                                    {registrationOpen
+                                        ? "Start on your own, or with our help."
+                                        : "Set up around your organization."}
                                 </Title>
                             </Grid.Col>
                             <Grid.Col span={{ base: 12, md: 7 }}>
                                 <Text c={muted} fz={{ base: "md", md: "lg" }} lh={1.8} maw={650}>
-                                    Paperless is designed to be introduced at an organisational
-                                    level. We work with each organisation to understand its people,
-                                    document processes, and requirements, then discuss the right
-                                    setup together.
+                                    {registrationOpen
+                                        ? "Create your organization in a few minutes and invite your team. For a larger rollout, we can help map your people, roles and document processes before you go live."
+                                        : "Paperless is introduced one organization at a time. We work with you to understand your people, roles and document processes, then agree the right setup together."}
                                 </Text>
                                 {contactEmail ? (
                                     <Group mt="lg" gap="md">
@@ -995,10 +1075,12 @@ export default function Landing({
                                         </Text>
                                     </Group>
                                 ) : (
-                                    <Text c={ink} fw={650} mt="lg">
-                                        Interested in using Paperless? Try the demo, and ask us
-                                        about an organisational setup.
-                                    </Text>
+                                    !registrationOpen && (
+                                        <Text c={ink} fw={650} mt="lg">
+                                            Interested in Paperless? Try the demo to see how it
+                                            would work for your team.
+                                        </Text>
+                                    )
                                 )}
                             </Grid.Col>
                         </Grid>
@@ -1051,7 +1133,7 @@ export default function Landing({
                                 maw={650}
                                 style={{ letterSpacing: "-.065em" }}
                             >
-                                See what a clearer document process can look like.
+                                See what a clearer document process looks like.
                             </Title>
                             <Group mt="xl">
                                 {registrationOpen && (
@@ -1072,7 +1154,7 @@ export default function Landing({
                                 />
                                 {contactEmail && (
                                     <Text size="sm" c="rgba(24,35,31,.75)">
-                                        For organisational setup,{" "}
+                                        For help setting up your organization,{" "}
                                         <Anchor
                                             href={`mailto:${contactEmail}`}
                                             c={fixedInk}
