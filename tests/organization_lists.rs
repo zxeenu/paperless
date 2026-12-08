@@ -66,7 +66,64 @@ async fn viewers_see_every_document_with_its_owner(app: Application) -> laravel:
         .equals("documents.0.owner.name", owner.name.clone())
         .equals("documents.0.owner.email", owner.email.clone())
         .equals("documents.0.workflow_counts.draft", 1_u64)
-        .equals("can_download_any", false);
+        .equals("documents.0.can.download", false);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn list_items_say_what_the_viewer_may_do(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let viewer = holding(&tenant, PermissionName::ViewAnyDocument).await?;
+    grant(tenant.id, &viewer, PermissionName::ViewAnyWorkflow).await?;
+    let owner = member_of(&tenant).await?;
+    let theirs = upload(&tenant, &owner, "b-theirs.pdf").await?;
+    workflow_by(&owner, &theirs).await?;
+    let mine = upload(&tenant, &viewer, "a-mine.pdf").await?;
+    let my_workflow = workflow_by(&viewer, &mine).await?;
+
+    // Starting a workflow on their document involves the viewer, so they may download it.
+    let involving = upload(&tenant, &owner, "c-involving.pdf").await?;
+    workflow_by(&viewer, &involving).await?;
+
+    app.get("/organization/documents?search=.pdf")
+        .header("Host", &tenant.domain)
+        .acting_as(&viewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("total", 3_u64);
+
+    for (document, download) in [(&mine, true), (&theirs, false), (&involving, true)] {
+        app.get(format!("/organization/documents?search={}", document.original_filename))
+            .header("Host", &tenant.domain)
+            .acting_as(&viewer)
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .equals("documents.0.id", document.id.to_string())
+            .equals("documents.0.can.download", download);
+    }
+
+    app.get(format!("/organization/workflows?owner={}", owner.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&viewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("total", 1_u64)
+        .equals("workflows.0.can.update", false)
+        .equals("workflows.0.can.download", false);
+
+    app.get(format!("/organization/workflows?search={}", mine.original_filename))
+        .header("Host", &tenant.domain)
+        .acting_as(&viewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("workflows.0.id", my_workflow.id.to_string())
+        .equals("workflows.0.can.update", true)
+        .equals("workflows.0.can.download", true);
 
     Ok(())
 }

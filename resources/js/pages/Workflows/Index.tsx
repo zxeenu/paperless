@@ -49,7 +49,7 @@ const STATUS_FILTERS: WorkflowStatus[] = [
 const workflowActions: ActionSection<Workflow>[] = [
     {
         label: "Draft",
-        hidden: (workflow) => workflow.status !== "draft",
+        hidden: (workflow) => workflow.status !== "draft" || !workflow.can.update,
         actions: [
             {
                 key: "continue-placement",
@@ -88,6 +88,7 @@ const workflowActions: ActionSection<Workflow>[] = [
                 key: "download",
                 label: "Download document",
                 icon: <IconDownload size={16} />,
+                hidden: (workflow) => !workflow.can.download,
                 run: (workflow) => openDocument(workflow.document.id),
             },
         ],

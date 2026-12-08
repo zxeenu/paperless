@@ -215,6 +215,15 @@ async fn platform_admins_manage_memberships_and_access_in_any_organization(app: 
         .assert_redirect();
     assert!(!TenantUser::is_member(acme.id, user.id).await?);
 
+    // Their role and grant were switched off, so adding them back gives them nothing.
+    post(
+        format!("/platform/users/{}/memberships", user.id),
+        json!({ "tenant_id": acme.id }),
+    )
+    .await
+    .assert_redirect();
+    assert!(user.held_permissions(acme.id).await?.is_empty());
+
     Ok(())
 }
 

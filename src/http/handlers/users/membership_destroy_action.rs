@@ -1,12 +1,11 @@
 use laravel::auth::{Authenticated, Authorizable};
-use laravel::db;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
 use route_macros::delete;
 
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
-use crate::models::{PermissionAssignment, Role, RoleAssignment, TenantUser, User, UserPolicy};
+use crate::models::{TenantUser, User, UserPolicy};
 use crate::tenancy::current_tenant_id;
 
 /// Removes someone from the organization. Their roles and direct grants here are deactivated, not
@@ -35,38 +34,7 @@ pub async fn handler(
     if user.is_platform_admin() {
         laravel::abort!(409, "Platform admins can only be removed on the platform.");
     }
-    Role::ensure_not_last_protected_holder(tenant_id, user.id).await?;
-
-    let now = laravel::now().timestamp();
-    db::transaction(async |_| {
-        RoleAssignment::query()
-            .filter(
-                RoleAssignment::tenant_id.eq(tenant_id)
-                    & RoleAssignment::user_id.eq(user.id)
-                    & RoleAssignment::deactivated_at.is_null(),
-            )
-            .update()
-            .deactivated_at(Some(now))
-            .deactivated_by_user_id(Some(viewer.id))
-            .await?;
-        PermissionAssignment::query()
-            .filter(
-                PermissionAssignment::tenant_id.eq(tenant_id)
-                    & PermissionAssignment::user_id.eq(user.id)
-                    & PermissionAssignment::deactivated_at.is_null(),
-            )
-            .update()
-            .deactivated_at(Some(now))
-            .deactivated_by_user_id(Some(viewer.id))
-            .await?;
-        TenantUser::query()
-            .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.eq(user.id))
-            .delete()
-            .await?;
-
-        Ok(())
-    })
-    .await?;
+    TenantUser::remove(tenant_id, user.id, viewer.id).await?;
 
     Ok(inertia
         .flash(

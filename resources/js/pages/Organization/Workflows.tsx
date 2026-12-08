@@ -27,7 +27,6 @@ import OwnerCell from "@/components/OwnerCell";
 import PageHeader from "@/components/PageHeader";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
 import WorkflowProgress from "@/components/WorkflowProgress";
-import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { openDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import { WORKFLOW_STATUSES, type WorkflowStatus } from "@/lib/workflows";
@@ -71,7 +70,6 @@ function WorkflowName({ workflow }: { workflow: Workflow }) {
 
 export default function OrganizationWorkflows(props: PageProps) {
     const { filters, status_counts: counts } = props;
-    const { user_id: userId } = useSharedPageProps();
     const [search, setSearch] = useState(filters.search);
 
     const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
@@ -91,7 +89,7 @@ export default function OrganizationWorkflows(props: PageProps) {
                     key: "download",
                     label: "Download document",
                     icon: <IconDownload size={16} />,
-                    hidden: (workflow) => !props.can_download_any && workflow.owner.id !== userId,
+                    hidden: (workflow) => !workflow.can.download,
                     run: (workflow) => openDocument(workflow.document.id),
                 },
             ],

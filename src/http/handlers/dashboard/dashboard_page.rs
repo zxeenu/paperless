@@ -114,14 +114,15 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
             .await?,
     };
 
-    let in_progress = with_list_details(running)
+    let mut in_progress = Vec::new();
+    for workflow in with_list_details(running)
         .order_by(DocumentWorkflow::started_at.desc())
         .limit(5)
         .get()
         .await?
-        .iter()
-        .map(list_item)
-        .collect();
+    {
+        in_progress.push(list_item(&user, &workflow).await?);
+    }
 
     let mut involved = started.pluck(DocumentWorkflow::id).await?;
     involved.extend(participating_workflow_ids(tenant_id, user.id).await?);

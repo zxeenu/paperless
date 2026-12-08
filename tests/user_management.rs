@@ -150,6 +150,17 @@ async fn managers_only_change_accounts_that_belong_to_their_organization_alone(
         .assert_inertia()
         .equals("can_manage_users", true);
 
+    // Each row says whether the manager may change that account.
+    for (user, can_update) in [(&local, true), (&shared, false)] {
+        let email = User::find_or_fail(user.id).await?.email;
+        request(&app, "GET", format!("/users?search={email}"), &tenant, &manager)
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .equals("users.0.id", user.id.to_string())
+            .equals("users.0.can.update", can_update);
+    }
+
     Ok(())
 }
 

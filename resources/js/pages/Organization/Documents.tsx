@@ -20,7 +20,6 @@ import { useState } from "react";
 import OwnerCell from "@/components/OwnerCell";
 import PageHeader from "@/components/PageHeader";
 import WorkflowSummary from "@/components/WorkflowSummary";
-import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { openDocument } from "@/lib/documents";
 import { formatBytes, formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
@@ -79,12 +78,7 @@ function DocumentName({ document }: { document: Document }) {
 
 export default function OrganizationDocuments(props: PageProps) {
     const { filters } = props;
-    const { user_id: userId } = useSharedPageProps();
     const [search, setSearch] = useState(filters.search);
-
-    // Without `documents.download_any`, people may still download what they uploaded.
-    const canDownload = (document: Document) =>
-        props.can_download_any || document.owner?.id === userId;
 
     function applyFilters(next: { owner?: string | null; search?: string; page?: number }) {
         const owner = next.owner === undefined ? filters.owner : next.owner;
@@ -184,7 +178,7 @@ export default function OrganizationDocuments(props: PageProps) {
                                                 <Group justify="flex-end">
                                                     <DownloadButton
                                                         document={document}
-                                                        allowed={canDownload(document)}
+                                                        allowed={document.can.download}
                                                     />
                                                 </Group>
                                             </Table.Td>
@@ -203,7 +197,7 @@ export default function OrganizationDocuments(props: PageProps) {
                                         <DocumentName document={document} />
                                         <DownloadButton
                                             document={document}
-                                            allowed={canDownload(document)}
+                                            allowed={document.can.download}
                                         />
                                     </Group>
                                     <OwnerCell owner={document.owner} />

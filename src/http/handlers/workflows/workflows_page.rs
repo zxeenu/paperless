@@ -1,4 +1,4 @@
-use laravel::auth::Authenticated;
+use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::{self, col, sqlx::types::uuid};
 use laravel::http::Query;
 use laravel::inertia::{self, Page};
@@ -7,8 +7,8 @@ use route_macros::get;
 use serde::Serialize;
 
 use crate::models::{
-    Document, DocumentKind, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, ParticipantStatus,
-    User, WorkflowStatus, WorkflowType,
+    Document, DocumentKind, DocumentPolicy, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant,
+    DocumentWorkflowPolicy, ParticipantStatus, User, WorkflowStatus, WorkflowType,
 };
 use crate::tenancy::current_tenant_id;
 
@@ -56,6 +56,17 @@ pub struct WorkflowListItem {
     pub created_at: String,
     pub started_at: Option<String>,
     pub completed_at: Option<String>,
+
+    pub can: WorkflowAbilities,
+}
+
+/// What the viewer may do with the workflow, from the policies its actions are authorized by.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct WorkflowAbilities {
+    /// Change it, place its signature boxes and start it: `DocumentWorkflowPolicy::update`.
+    pub update: bool,
+    /// Download its document: `DocumentPolicy::download`.
+    pub download: bool,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -123,7 +134,10 @@ pub async fn handler(user: Authenticated<User>, Query(filters): Query<WorkflowsQ
     let per_page = paginator.per_page();
     let total = paginator.total();
 
-    let workflows = paginator.into_items().iter().map(list_item).collect();
+    let mut workflows = Vec::new();
+    for workflow in paginator.into_items() {
+        workflows.push(list_item(&user, &workflow).await?);
+    }
 
     Ok(inertia::render(
         "Workflows/Index",
@@ -158,7 +172,7 @@ pub(crate) fn with_list_details(workflows: db::Builder<DocumentWorkflow>) -> db:
     ))
 }
 
-pub(crate) fn list_item(workflow: &DocumentWorkflow) -> WorkflowListItem {
+pub(crate) async fn list_item(viewer: &User, workflow: &DocumentWorkflow) -> laravel::Result<WorkflowListItem> {
     let participants = workflow.levels.iter().flat_map(|level| level.participants.iter());
 
     let current_level_name = workflow.current_level.and_then(|current| {
@@ -169,7 +183,7 @@ pub(crate) fn list_item(workflow: &DocumentWorkflow) -> WorkflowListItem {
             .map(|level| level.name.clone().unwrap_or_else(|| format!("Level {current}")))
     });
 
-    WorkflowListItem {
+    Ok(WorkflowListItem {
         id: workflow.id,
         name: workflow.name.clone(),
         r#type: workflow.r#type,
@@ -192,7 +206,13 @@ pub(crate) fn list_item(workflow: &DocumentWorkflow) -> WorkflowListItem {
         created_at: workflow.created_at.to_string(),
         started_at: workflow.started_at.as_ref().map(ToString::to_string),
         completed_at: workflow.completed_at.as_ref().map(ToString::to_string),
-    }
+        can: WorkflowAbilities {
+            update: viewer.can(DocumentWorkflowPolicy::update, workflow).await?,
+            download: viewer
+                .can(DocumentPolicy::download, &*workflow.original_document)
+                .await?,
+        },
+    })
 }
 
 /// The workflows the user signs or approves in, at any level.

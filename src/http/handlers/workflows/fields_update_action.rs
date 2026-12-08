@@ -1,4 +1,4 @@
-use laravel::auth::Authenticated;
+use laravel::auth::{Authenticated, Authorizable};
 use std::collections::HashSet;
 
 use laravel::db::{self, sqlx::types::uuid};
@@ -15,8 +15,8 @@ use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::messages::Message;
 use crate::models::User;
 use crate::models::{
-    DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant, WorkflowFieldType,
-    WorkflowStatus,
+    DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant,
+    DocumentWorkflowPolicy, WorkflowFieldType, WorkflowStatus,
 };
 
 /// Rounding to the 7 decimal places the database stores can push a box past the page edge
@@ -68,9 +68,7 @@ pub async fn handler(
     Bound(workflow): Bound<DocumentWorkflow>,
     request: ValidRequest<UpdateFieldsRequest>,
 ) -> laravel::Result<Json<UpdateFieldsResponse>> {
-    if !workflow.is_started_by(user.id) {
-        laravel::abort!(403, "Only the workflow's creator can change or start it.");
-    }
+    user.authorize(DocumentWorkflowPolicy::update, &workflow).await?;
 
     laravel::abort_if(workflow.status != WorkflowStatus::Draft, 409)?;
 

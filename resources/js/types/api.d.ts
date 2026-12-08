@@ -1640,6 +1640,11 @@ export interface components {
             logo_url?: string | null;
             created_at: string;
         };
+        /** @description What the viewer may do with the document, from the policies its actions are authorized by. */
+        OrganizationDocumentAbilities: {
+            /** @description `DocumentPolicy::download`. */
+            download: boolean;
+        };
         OrganizationDocumentItem: {
             /** Format: uuid */
             id: string;
@@ -1652,14 +1657,13 @@ export interface components {
             /** @description Whether the upload finished. */
             uploaded: boolean;
             workflow_counts: components["schemas"]["DocumentWorkflowCounts"];
+            can: components["schemas"]["OrganizationDocumentAbilities"];
         };
         OrganizationDocumentsPageProps: {
             title: string;
             documents: components["schemas"]["OrganizationDocumentItem"][];
             owners: components["schemas"]["Owner"][];
             filters: components["schemas"]["OrganizationDocumentsQuery"];
-            /** @description Whether every document may be downloaded; otherwise only the viewer's own. */
-            can_download_any: boolean;
             /** Format: uint64 */
             current_page: number;
             /** Format: uint64 */
@@ -1737,6 +1741,7 @@ export interface components {
             created_at: string;
             started_at?: string | null;
             completed_at?: string | null;
+            can: components["schemas"]["WorkflowAbilities"];
             /** @description Who started it, with their email so admins can reach them. */
             owner: components["schemas"]["Owner"];
         };
@@ -1747,8 +1752,6 @@ export interface components {
             status_counts: components["schemas"]["WorkflowStatusCounts"];
             owners: components["schemas"]["Owner"][];
             filters: components["schemas"]["OrganizationWorkflowsQuery"];
-            /** @description Whether every workflow's document may be downloaded. */
-            can_download_any: boolean;
             /** Format: uint64 */
             current_page: number;
             /** Format: uint64 */
@@ -2486,6 +2489,11 @@ export interface components {
             /** Format: uint64 */
             expires_in: number;
         };
+        /** @description What the viewer may do with the member, from the policies its actions are authorized by. */
+        UserAbilities: {
+            /** @description Edit their details and send them a password reset: `UserPolicy::update_member`. */
+            update: boolean;
+        };
         UserAccessPageProps: {
             title: string;
             user: components["schemas"]["AccessUser"];
@@ -2504,11 +2512,7 @@ export interface components {
             joined_at: string;
             /** @description The signed-in user's own row, who can't impersonate themselves. */
             is_you: boolean;
-            /**
-             * @description Whether the account belongs to this organization alone, so its admins may change its
-             *     details and password. Mirrors `User::is_managed_by`.
-             */
-            managed_here: boolean;
+            can: components["schemas"]["UserAbilities"];
             /**
              * @description Why the viewer can't impersonate this user, or `null` when they can. Only filled in when
              *     the viewer may impersonate at all.
@@ -2551,6 +2555,13 @@ export interface components {
             errors: {
                 [key: string]: string[];
             };
+        };
+        /** @description What the viewer may do with the workflow, from the policies its actions are authorized by. */
+        WorkflowAbilities: {
+            /** @description Change it, place its signature boxes and start it: `DocumentWorkflowPolicy::update`. */
+            update: boolean;
+            /** @description Download its document: `DocumentPolicy::download`. */
+            download: boolean;
         };
         WorkflowApprovalsPageProps: {
             title: string;
@@ -2595,6 +2606,7 @@ export interface components {
             created_at: string;
             started_at?: string | null;
             completed_at?: string | null;
+            can: components["schemas"]["WorkflowAbilities"];
         };
         WorkflowListUser: {
             /** Format: uuid */

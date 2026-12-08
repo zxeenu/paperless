@@ -1,4 +1,4 @@
-use laravel::auth::Authenticated;
+use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
 use laravel::http::Json;
 use laravel::model::Relation as _;
@@ -8,7 +8,9 @@ use serde::Serialize;
 
 use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::User;
-use crate::models::{DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, WorkflowStatus};
+use crate::models::{
+    DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowPolicy, WorkflowStatus,
+};
 
 #[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
 pub struct WorkflowResponse {
@@ -43,9 +45,7 @@ pub async fn handler(
     user: Authenticated<User>,
     Bound(mut workflow): Bound<DocumentWorkflow>,
 ) -> laravel::Result<Json<WorkflowResponse>> {
-    if !workflow.is_started_by(user.id) {
-        laravel::abort!(403, "Only the workflow's creator can change or start it.");
-    }
+    user.authorize(DocumentWorkflowPolicy::update, &workflow).await?;
 
     workflow
         .load(

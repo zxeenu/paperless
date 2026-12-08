@@ -9,9 +9,7 @@ use super::{Owner, owner_options};
 use crate::http::handlers::workflows::workflows_page::{
     WorkflowListItem, WorkflowStatusCounts, list_item, status_counts, with_list_details,
 };
-use crate::models::{
-    Document, DocumentKind, DocumentWorkflow, DocumentWorkflowPolicy, PermissionName, User, WorkflowStatus,
-};
+use crate::models::{Document, DocumentKind, DocumentWorkflow, DocumentWorkflowPolicy, User, WorkflowStatus};
 use crate::tenancy::current_tenant_id;
 
 #[laravel::query]
@@ -37,8 +35,6 @@ pub struct OrganizationWorkflowsPageProps {
     pub status_counts: WorkflowStatusCounts,
     pub owners: Vec<Owner>,
     pub filters: OrganizationWorkflowsQuery,
-    /// Whether every workflow's document may be downloaded.
-    pub can_download_any: bool,
     pub current_page: u64,
     pub last_page: u64,
     pub per_page: u64,
@@ -107,14 +103,13 @@ pub async fn handler(
     let per_page = paginator.per_page();
     let total = paginator.total();
 
-    let workflows = paginator
-        .into_items()
-        .iter()
-        .map(|workflow| OrganizationWorkflowItem {
-            workflow: list_item(workflow),
+    let mut workflows = Vec::new();
+    for workflow in paginator.into_items() {
+        workflows.push(OrganizationWorkflowItem {
+            workflow: list_item(&user, &workflow).await?,
             owner: Owner::from(&*workflow.created_by_user),
-        })
-        .collect();
+        });
+    }
 
     Ok(inertia::render(
         "Organization/Workflows",
@@ -124,9 +119,6 @@ pub async fn handler(
             status_counts: status_counts(tenant_id, None).await?,
             owners: owner_options(tenant_id).await?,
             filters,
-            can_download_any: user
-                .has_permission(tenant_id, PermissionName::DownloadAnyDocument)
-                .await?,
             current_page,
             last_page,
             per_page,

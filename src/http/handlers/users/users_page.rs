@@ -37,6 +37,13 @@ pub struct UsersPageProps {
     pub total: u64,
 }
 
+/// What the viewer may do with the member, from the policies its actions are authorized by.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct UserAbilities {
+    /// Edit their details and send them a password reset: `UserPolicy::update_member`.
+    pub update: bool,
+}
+
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct UserListItem {
     pub id: uuid::Uuid,
@@ -48,9 +55,7 @@ pub struct UserListItem {
     pub joined_at: String,
     /// The signed-in user's own row, who can't impersonate themselves.
     pub is_you: bool,
-    /// Whether the account belongs to this organization alone, so its admins may change its
-    /// details and password. Mirrors `User::is_managed_by`.
-    pub managed_here: bool,
+    pub can: UserAbilities,
     /// Why the viewer can't impersonate this user, or `null` when they can. Only filled in when
     /// the viewer may impersonate at all.
     pub impersonation_refusal: Option<String>,
@@ -91,7 +96,11 @@ pub async fn handler(viewer: Authenticated<User>, Query(filters): Query<UsersQue
 
     let can_impersonate = viewer.can(UserPolicy::impersonate, ()).await?;
     let mut refusals = Vec::with_capacity(users.len());
+    let mut abilities = Vec::with_capacity(users.len());
     for user in &users {
+        abilities.push(UserAbilities {
+            update: viewer.can(UserPolicy::update_member, user).await?,
+        });
         refusals.push(if can_impersonate {
             viewer.impersonation_refusal(user, tenant_id).await?.map(str::to_string)
         } else {
@@ -102,7 +111,8 @@ pub async fn handler(viewer: Authenticated<User>, Query(filters): Query<UsersQue
     let users = users
         .into_iter()
         .zip(refusals)
-        .filter_map(|(user, impersonation_refusal)| {
+        .zip(abilities)
+        .filter_map(|((user, impersonation_refusal), can)| {
             let memberships: Vec<&TenantUser> = all_memberships
                 .iter()
                 .filter(|membership| membership.user_id == user.id)
@@ -114,7 +124,7 @@ pub async fn handler(viewer: Authenticated<User>, Query(filters): Query<UsersQue
             Some(UserListItem {
                 id: user.id,
                 is_you: user.id == viewer.id,
-                managed_here: !user.is_platform_admin() && memberships.len() == 1,
+                can,
                 impersonation_refusal,
                 platform_admin: user.role == UserRole::PlatformAdmin,
                 role: membership.role.clone(),

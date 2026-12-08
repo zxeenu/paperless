@@ -1,8 +1,8 @@
-use laravel::db::sqlx::types::uuid;
+use laravel::db::{self, sqlx::types::uuid};
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::models::{Tenant, User};
+use crate::models::{PermissionAssignment, Role, RoleAssignment, Tenant, User};
 
 #[model]
 pub struct TenantUser {
@@ -26,6 +26,44 @@ impl TenantUser {
             .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.eq(user_id))
             .exists()
             .await
+    }
+
+    /// Removes the user from the organization. Their roles and direct grants there are
+    /// deactivated by `by_user_id`, not deleted, so they come back switched off if the user is
+    /// added again. Refused (`409`) when they're the last holder of a protected role.
+    pub async fn remove(tenant_id: uuid::Uuid, user_id: uuid::Uuid, by_user_id: uuid::Uuid) -> laravel::Result<()> {
+        Role::ensure_not_last_protected_holder(tenant_id, user_id).await?;
+
+        let now = laravel::now().timestamp();
+        db::transaction(async |_| {
+            RoleAssignment::query()
+                .filter(
+                    RoleAssignment::tenant_id.eq(tenant_id)
+                        & RoleAssignment::user_id.eq(user_id)
+                        & RoleAssignment::deactivated_at.is_null(),
+                )
+                .update()
+                .deactivated_at(Some(now))
+                .deactivated_by_user_id(Some(by_user_id))
+                .await?;
+            PermissionAssignment::query()
+                .filter(
+                    PermissionAssignment::tenant_id.eq(tenant_id)
+                        & PermissionAssignment::user_id.eq(user_id)
+                        & PermissionAssignment::deactivated_at.is_null(),
+                )
+                .update()
+                .deactivated_at(Some(now))
+                .deactivated_by_user_id(Some(by_user_id))
+                .await?;
+            TenantUser::query()
+                .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.eq(user_id))
+                .delete()
+                .await?;
+
+            Ok(())
+        })
+        .await
     }
 }
 

@@ -28,7 +28,7 @@ pub async fn handler(
     viewer.authorize(UserPolicy::manage, ()).await?;
 
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
-    managed_member(tenant_id, &user).await?;
+    managed_member(&viewer, tenant_id, &user).await?;
     let tenant = Tenant::find_or_fail(tenant_id).await?;
 
     send_reset_link(&passwords, &user, &request.url(), &tenant.domain).await?;

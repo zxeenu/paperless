@@ -13114,6 +13114,17 @@
                 },
                 "required": ["name", "slug", "domain", "created_at"]
             },
+            "OrganizationDocumentAbilities": {
+                "type": "object",
+                "properties": {
+                    "download": {
+                        "type": "boolean",
+                        "description": "`DocumentPolicy::download`."
+                    }
+                },
+                "required": ["download"],
+                "description": "What the viewer may do with the document, from the policies its actions are authorized by."
+            },
             "OrganizationDocumentItem": {
                 "type": "object",
                 "properties": {
@@ -13148,6 +13159,9 @@
                     },
                     "workflow_counts": {
                         "$ref": "#/components/schemas/DocumentWorkflowCounts"
+                    },
+                    "can": {
+                        "$ref": "#/components/schemas/OrganizationDocumentAbilities"
                     }
                 },
                 "required": [
@@ -13155,7 +13169,8 @@
                     "original_filename",
                     "uploaded_at",
                     "uploaded",
-                    "workflow_counts"
+                    "workflow_counts",
+                    "can"
                 ]
             },
             "OrganizationDocumentsPageProps": {
@@ -13178,10 +13193,6 @@
                     },
                     "filters": {
                         "$ref": "#/components/schemas/OrganizationDocumentsQuery"
-                    },
-                    "can_download_any": {
-                        "type": "boolean",
-                        "description": "Whether every document may be downloaded; otherwise only the viewer's own."
                     },
                     "current_page": {
                         "type": "integer",
@@ -13209,7 +13220,6 @@
                     "documents",
                     "owners",
                     "filters",
-                    "can_download_any",
                     "current_page",
                     "last_page",
                     "per_page",
@@ -13362,6 +13372,9 @@
                     "completed_at": {
                         "type": ["string", "null"]
                     },
+                    "can": {
+                        "$ref": "#/components/schemas/WorkflowAbilities"
+                    },
                     "owner": {
                         "$ref": "#/components/schemas/Owner",
                         "description": "Who started it, with their email so admins can reach them."
@@ -13378,6 +13391,7 @@
                     "signatory_count",
                     "approved_count",
                     "created_at",
+                    "can",
                     "owner"
                 ]
             },
@@ -13406,10 +13420,6 @@
                     "filters": {
                         "$ref": "#/components/schemas/OrganizationWorkflowsQuery"
                     },
-                    "can_download_any": {
-                        "type": "boolean",
-                        "description": "Whether every workflow's document may be downloaded."
-                    },
                     "current_page": {
                         "type": "integer",
                         "format": "uint64",
@@ -13437,7 +13447,6 @@
                     "status_counts",
                     "owners",
                     "filters",
-                    "can_download_any",
                     "current_page",
                     "last_page",
                     "per_page",
@@ -15330,6 +15339,17 @@
                 },
                 "required": ["key", "url", "method", "headers", "expires_in"]
             },
+            "UserAbilities": {
+                "type": "object",
+                "properties": {
+                    "update": {
+                        "type": "boolean",
+                        "description": "Edit their details and send them a password reset: `UserPolicy::update_member`."
+                    }
+                },
+                "required": ["update"],
+                "description": "What the viewer may do with the member, from the policies its actions are authorized by."
+            },
             "UserAccessPageProps": {
                 "type": "object",
                 "properties": {
@@ -15376,9 +15396,8 @@
                         "type": "boolean",
                         "description": "The signed-in user's own row, who can't impersonate themselves."
                     },
-                    "managed_here": {
-                        "type": "boolean",
-                        "description": "Whether the account belongs to this organization alone, so its admins may change its\ndetails and password. Mirrors `User::is_managed_by`."
+                    "can": {
+                        "$ref": "#/components/schemas/UserAbilities"
                     },
                     "impersonation_refusal": {
                         "type": ["string", "null"],
@@ -15393,7 +15412,7 @@
                     "platform_admin",
                     "joined_at",
                     "is_you",
-                    "managed_here"
+                    "can"
                 ]
             },
             "UsersPageProps": {
@@ -15490,6 +15509,21 @@
                     }
                 },
                 "required": ["message", "errors"]
+            },
+            "WorkflowAbilities": {
+                "type": "object",
+                "properties": {
+                    "update": {
+                        "type": "boolean",
+                        "description": "Change it, place its signature boxes and start it: `DocumentWorkflowPolicy::update`."
+                    },
+                    "download": {
+                        "type": "boolean",
+                        "description": "Download its document: `DocumentPolicy::download`."
+                    }
+                },
+                "required": ["update", "download"],
+                "description": "What the viewer may do with the workflow, from the policies its actions are authorized by."
             },
             "WorkflowApprovalsPageProps": {
                 "type": "object",
@@ -15611,6 +15645,9 @@
                     },
                     "completed_at": {
                         "type": ["string", "null"]
+                    },
+                    "can": {
+                        "$ref": "#/components/schemas/WorkflowAbilities"
                     }
                 },
                 "required": [
@@ -15623,7 +15660,8 @@
                     "level_count",
                     "signatory_count",
                     "approved_count",
-                    "created_at"
+                    "created_at",
+                    "can"
                 ]
             },
             "WorkflowListUser": {

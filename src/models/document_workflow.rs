@@ -141,6 +141,15 @@ impl DocumentWorkflowPolicy {
         .await
     }
 
+    /// Only the creator may change a workflow, place its signature boxes, or start it.
+    pub fn update(user: &User, workflow: &DocumentWorkflow) -> Access {
+        if workflow.is_started_by(user.id) {
+            Access::allow()
+        } else {
+            Access::deny("Only the workflow's creator can change or start it.")
+        }
+    }
+
     /// The creator and signatories may see a workflow's approvals; so may anyone holding
     /// `workflows.view_any` in its tenant.
     pub async fn view(user: &User, workflow: &DocumentWorkflow) -> laravel::Result<Access> {

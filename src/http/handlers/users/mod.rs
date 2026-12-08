@@ -8,19 +8,15 @@ pub mod users_page;
 
 use laravel::db::sqlx::types::uuid;
 
-use crate::models::{TenantUser, User};
+use laravel::auth::Authorizable;
 
-/// The organization's member, whose account its admins may change.
-async fn managed_member(tenant_id: uuid::Uuid, user: &User) -> laravel::Result<()> {
+use crate::models::{TenantUser, User, UserPolicy};
+
+/// The organization's member, whose account the viewer may change: `UserPolicy::update_member`.
+async fn managed_member(viewer: &User, tenant_id: uuid::Uuid, user: &User) -> laravel::Result<()> {
     if !TenantUser::is_member(tenant_id, user.id).await? {
         laravel::abort!(404);
     }
-    if !user.is_managed_by(tenant_id).await? {
-        laravel::abort!(
-            403,
-            "Their account is shared with other organizations, so only platform admins can change it."
-        );
-    }
 
-    Ok(())
+    viewer.authorize(UserPolicy::update_member, user).await
 }

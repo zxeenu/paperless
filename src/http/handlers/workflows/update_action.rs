@@ -1,4 +1,4 @@
-use laravel::auth::Authenticated;
+use laravel::auth::{Authenticated, Authorizable};
 use std::collections::{HashMap, HashSet};
 
 use laravel::db::{self, sqlx::types::uuid};
@@ -13,7 +13,8 @@ use super::draft::{SaveWorkflowRequest, ensure_signatories_are_members};
 use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::models::User;
 use crate::models::{
-    DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant, WorkflowStatus,
+    DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant,
+    DocumentWorkflowPolicy, WorkflowStatus,
 };
 
 #[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
@@ -38,9 +39,7 @@ pub async fn handler(
     Bound(workflow): Bound<DocumentWorkflow>,
     request: ValidRequest<SaveWorkflowRequest>,
 ) -> laravel::Result<Json<UpdateWorkflowResponse>> {
-    if !workflow.is_started_by(user.id) {
-        laravel::abort!(403, "Only the workflow's creator can change or start it.");
-    }
+    user.authorize(DocumentWorkflowPolicy::update, &workflow).await?;
 
     laravel::abort_if(workflow.status != WorkflowStatus::Draft, 409)?;
 

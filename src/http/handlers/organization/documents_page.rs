@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use super::{Owner, owner_options};
 use crate::http::handlers::documents::documents_page::{DocumentWorkflowCounts, workflow_counts_by_document};
-use crate::models::{Document, DocumentKind, DocumentPolicy, DynamicTenantConfig, PermissionName, User};
+use crate::models::{Document, DocumentKind, DocumentPolicy, DynamicTenantConfig, User};
 use crate::tenancy::current_tenant_id;
 
 #[laravel::query]
@@ -30,8 +30,6 @@ pub struct OrganizationDocumentsPageProps {
     pub documents: Vec<OrganizationDocumentItem>,
     pub owners: Vec<Owner>,
     pub filters: OrganizationDocumentsQuery,
-    /// Whether every document may be downloaded; otherwise only the viewer's own.
-    pub can_download_any: bool,
     pub current_page: u64,
     pub last_page: u64,
     pub per_page: u64,
@@ -49,6 +47,14 @@ pub struct OrganizationDocumentItem {
     /// Whether the upload finished.
     pub uploaded: bool,
     pub workflow_counts: DocumentWorkflowCounts,
+    pub can: OrganizationDocumentAbilities,
+}
+
+/// What the viewer may do with the document, from the policies its actions are authorized by.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct OrganizationDocumentAbilities {
+    /// `DocumentPolicy::download`.
+    pub download: bool,
 }
 
 /// Every document in the organization, newest first, with who uploaded it.
@@ -91,9 +97,9 @@ pub async fn handler(
     let document_ids: Vec<uuid::Uuid> = page_documents.iter().map(|document| document.id).collect();
     let mut workflow_counts = workflow_counts_by_document(tenant_id, &document_ids).await?;
 
-    let documents = page_documents
-        .iter()
-        .map(|document| OrganizationDocumentItem {
+    let mut documents = Vec::new();
+    for document in &page_documents {
+        documents.push(OrganizationDocumentItem {
             id: document.id,
             original_filename: document.original_filename.clone(),
             size_bytes: document.size_bytes,
@@ -105,8 +111,11 @@ pub async fn handler(
                 .to_string(),
             uploaded: document.upload_ended.is_some(),
             workflow_counts: workflow_counts.remove(&document.id).unwrap_or_default(),
-        })
-        .collect();
+            can: OrganizationDocumentAbilities {
+                download: user.can(DocumentPolicy::download, document).await?,
+            },
+        });
+    }
 
     Ok(inertia::render(
         "Organization/Documents",
@@ -115,9 +124,6 @@ pub async fn handler(
             documents,
             owners: owner_options(tenant_id).await?,
             filters,
-            can_download_any: user
-                .has_permission(tenant_id, PermissionName::DownloadAnyDocument)
-                .await?,
             current_page,
             last_page,
             per_page,
