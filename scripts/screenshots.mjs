@@ -3,15 +3,15 @@
 // document, a workflow and two signatures to the local database.
 //
 //   npm run dev                      # in another terminal
-//   node scripts/screenshots.mjs     # APP_URL=http://localhost:8000 by default
+//   node scripts/screenshots.mjs     # APP_URL=https://paperless.localhost by default
 //
-// Signers are two development users from `laravel dev_setup`, whose password is "password".
+// Signers are two development users from `laravel setup_dev`, whose password is "password".
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 
-const APP_URL = (process.env.APP_URL ?? "http://localhost:8000").replace(/\/$/, "");
+const APP_URL = (process.env.APP_URL ?? "https://paperless.localhost").replace(/\/$/, "");
 const ADMIN = { email: process.env.ADMIN_EMAIL ?? "admin@paperless.org", password: "password" };
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const DOCS = `${ROOT}docs/images`;

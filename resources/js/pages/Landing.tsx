@@ -18,6 +18,7 @@ import {
 } from "@mantine/core";
 import {
     IconArrowDownRight,
+    IconArrowRight,
     IconArrowUpRight,
     IconBell,
     IconBuildingSkyscraper,
@@ -35,32 +36,32 @@ import {
     IconUsers,
 } from "@tabler/icons-react";
 import type { CSSProperties } from "react";
+import {
+    brandPalette,
+    fixedInk,
+    ghostButton,
+    green,
+    ink,
+    muted,
+    paper,
+    solidButton,
+    Wordmark,
+} from "@/components/Brand";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["LandingPageProps"];
 
-const ink = "var(--landing-ink)";
-const muted = "var(--landing-muted)";
-const paper = "var(--landing-paper)";
-const green = "#b9e4a6";
-const fixedInk = "#18231f"; // for surfaces that stay light in both themes
-
-const solidButton = {
-    "--button-bg": "var(--landing-ink)",
-    "--button-hover": "var(--landing-ink-hover)",
-    "--button-color": "var(--landing-paper)",
-} as CSSProperties;
-
-const ghostButton = {
-    "--button-color": "var(--landing-ink)",
-    "--button-hover": "var(--landing-soft)",
-} as CSSProperties;
-
 const onGreenButton = {
     "--button-bg": fixedInk,
     "--button-hover": "#000",
     "--button-color": "#fff",
+} as CSSProperties;
+
+const onGreenOutlineButton = {
+    "--button-color": fixedInk,
+    "--button-bd": `1px solid ${fixedInk}`,
+    "--button-hover": "rgba(24, 35, 31, .08)",
 } as CSSProperties;
 
 const processSteps: {
@@ -202,32 +203,6 @@ const trustPoints: { icon: typeof IconFileText; title: string; description: stri
             "Workflows follow strict rules: a running workflow can't be edited, and a finished one can't be reopened.",
     },
 ];
-
-function Wordmark({ light = false }: { light?: boolean }) {
-    return (
-        <Group gap={10} wrap="nowrap">
-            <Box
-                w={34}
-                h={34}
-                style={{
-                    display: "grid",
-                    placeItems: "center",
-                    borderRadius: 10,
-                    background: light ? green : ink,
-                    color: light ? fixedInk : paper,
-                    fontSize: 17,
-                    fontWeight: 800,
-                    letterSpacing: "-0.08em",
-                }}
-            >
-                p.
-            </Box>
-            <Text fw={750} fz={20} c={light ? "#fff" : ink} style={{ letterSpacing: "-0.045em" }}>
-                paperless
-            </Text>
-        </Group>
-    );
-}
 
 function ProductPreview() {
     return (
@@ -467,7 +442,23 @@ function DemoButton({
     );
 }
 
-export default function Landing({ contact_email: contactEmail, demo_url: demoUrl }: PageProps) {
+/** Starts the sign-up, shown only while the platform takes them. */
+function RegisterButton({
+    label = "Create your organization",
+    ...props
+}: { label?: string } & ButtonProps) {
+    return (
+        <Button component={Link} href="/register" {...props}>
+            {label}
+        </Button>
+    );
+}
+
+export default function Landing({
+    contact_email: contactEmail,
+    demo_url: demoUrl,
+    registration_open: registrationOpen,
+}: PageProps) {
     const computedColorScheme = useComputedColorScheme("light", { getInitialValueInEffect: false });
     const isDark = computedColorScheme === "dark";
 
@@ -487,16 +478,7 @@ export default function Landing({ contact_email: contactEmail, demo_url: demoUrl
                         background: paper,
                         color: "var(--landing-ink)",
                         overflow: "hidden",
-                        "--landing-ink": isDark ? "#edf2eb" : "#18231f",
-                        "--landing-ink-hover": isDark ? "#ffffff" : "#2c3a34",
-                        "--landing-muted": isDark ? "#aab5ad" : "#68746e",
-                        "--landing-paper": isDark ? "#151c18" : "#f6f7f2",
-                        "--landing-border": isDark ? "#344139" : "#e5e9e1",
-                        "--landing-soft": isDark ? "#202a23" : "#f0f2eb",
-                        "--landing-section": isDark ? "#1d2721" : "#eef1e9",
-                        "--landing-deep": isDark ? "#0e1411" : "#18231f",
-                        "--landing-card": isDark ? "#1a231e" : "#fbfcf9",
-                        "--landing-card-inner": isDark ? "#222d26" : "#ffffff",
+                        ...brandPalette(isDark),
                     } as CSSProperties
                 }
             >
@@ -531,12 +513,21 @@ export default function Landing({ contact_email: contactEmail, demo_url: demoUrl
                             >
                                 Sign in
                             </Button>
-                            <DemoButton
-                                href={demoUrl}
-                                radius="xl"
-                                style={solidButton}
-                                rightSection={<IconArrowUpRight size={16} />}
-                            />
+                            {registrationOpen ? (
+                                <RegisterButton
+                                    label="Get started"
+                                    radius="xl"
+                                    style={solidButton}
+                                    rightSection={<IconArrowRight size={16} />}
+                                />
+                            ) : (
+                                <DemoButton
+                                    href={demoUrl}
+                                    radius="xl"
+                                    style={solidButton}
+                                    rightSection={<IconArrowUpRight size={16} />}
+                                />
+                            )}
                             <ColorSchemeToggle />
                         </Group>
                     </Group>
@@ -593,25 +584,52 @@ export default function Landing({ contact_email: contactEmail, demo_url: demoUrl
                                 accountability part of the process.
                             </Text>
                             <Group mt={32} gap="sm">
-                                <DemoButton
-                                    href={demoUrl}
-                                    size="lg"
-                                    radius="xl"
-                                    style={solidButton}
-                                    rightSection={<IconArrowUpRight size={18} />}
-                                />
-                                <Button
-                                    component="a"
-                                    href="#platform"
-                                    size="lg"
-                                    radius="xl"
-                                    variant="subtle"
-                                    style={ghostButton}
-                                    rightSection={<IconArrowDownRight size={18} />}
-                                >
-                                    Explore the platform
-                                </Button>
+                                {registrationOpen ? (
+                                    <>
+                                        <RegisterButton
+                                            size="lg"
+                                            radius="xl"
+                                            style={solidButton}
+                                            rightSection={<IconArrowRight size={18} />}
+                                        />
+                                        <DemoButton
+                                            href={demoUrl}
+                                            size="lg"
+                                            radius="xl"
+                                            variant="subtle"
+                                            style={ghostButton}
+                                            rightSection={<IconArrowUpRight size={18} />}
+                                        />
+                                    </>
+                                ) : (
+                                    <>
+                                        <DemoButton
+                                            href={demoUrl}
+                                            size="lg"
+                                            radius="xl"
+                                            style={solidButton}
+                                            rightSection={<IconArrowUpRight size={18} />}
+                                        />
+                                        <Button
+                                            component="a"
+                                            href="#platform"
+                                            size="lg"
+                                            radius="xl"
+                                            variant="subtle"
+                                            style={ghostButton}
+                                            rightSection={<IconArrowDownRight size={18} />}
+                                        >
+                                            Explore the platform
+                                        </Button>
+                                    </>
+                                )}
                             </Group>
+                            {registrationOpen && (
+                                <Text size="sm" c={muted} mt="md">
+                                    Free to try. Your organization gets its own address in under a
+                                    minute.
+                                </Text>
+                            )}
                             <Group mt={36} gap="xs">
                                 <ThemeIcon size={22} radius="xl" color="green" variant="light">
                                     <IconLock size={13} />
@@ -1036,11 +1054,20 @@ export default function Landing({ contact_email: contactEmail, demo_url: demoUrl
                                 See what a clearer document process can look like.
                             </Title>
                             <Group mt="xl">
+                                {registrationOpen && (
+                                    <RegisterButton
+                                        size="lg"
+                                        radius="xl"
+                                        style={onGreenButton}
+                                        rightSection={<IconArrowRight size={18} />}
+                                    />
+                                )}
                                 <DemoButton
                                     href={demoUrl}
                                     size="lg"
                                     radius="xl"
-                                    style={onGreenButton}
+                                    variant={registrationOpen ? "outline" : "filled"}
+                                    style={registrationOpen ? onGreenOutlineButton : onGreenButton}
                                     rightSection={<IconArrowUpRight size={18} />}
                                 />
                                 {contactEmail && (

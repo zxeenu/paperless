@@ -2,9 +2,8 @@ import createClient from "openapi-fetch";
 import type { paths } from "../types/api";
 import { isServerMessage, showServerMessage } from "./messages";
 
-export const api = createClient<paths>({
-    baseUrl: window.location.origin,
-});
+// Relative URLs, so the module also loads where there's no `window`, such as Vite's SSR warm-up.
+export const api = createClient<paths>();
 
 // Any JSON response may carry a `message` for the user. Errors carry a plain string message
 // instead, which callers show in their own way, so only the structured shape is shown here.

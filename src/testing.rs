@@ -18,6 +18,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_envs([
             ("APP_ENV", "testing"),
             ("APP_DEBUG", "true"),
+            ("APP_URL", "http://localhost"),
             ("BCRYPT_ROUNDS", "4"),
             ("BROADCAST_CONNECTION", "discard"),
             ("CACHE_STORE", "memory"),
@@ -37,6 +38,8 @@ pub fn configure() -> ApplicationBuilder {
             ("FILESYSTEM_DISK", "s3"),
             ("PLATFORM_DOMAIN", "platform.paperless.test"),
             ("TRUSTED_EXTERNAL_DOMAINS", "paperless.test"),
+            ("TRUSTED_PROXIES", ""),
+            ("REGISTRATION_ENABLED", "false"),
         ])
         .refresh_database()
         .seed_once(crate::seeders::permissions)

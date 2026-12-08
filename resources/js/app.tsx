@@ -27,11 +27,14 @@ configureEcho({
 });
 
 const PagesForNoLayout = ["Login", "ResetPassword", "Error", "Landing"];
+// Sign-up pages bring their own layout.
+const isWithoutLayout = (page: string) =>
+    PagesForNoLayout.includes(page) || page.startsWith("Registration/");
 const queryClient = new QueryClient();
 
 void createInertiaApp({
     serverHead: true,
-    layout: (page) => (PagesForNoLayout.includes(page) ? undefined : AppLayout),
+    layout: (page) => (isWithoutLayout(page) ? undefined : AppLayout),
     progress: {
         color: "#F53003",
     },

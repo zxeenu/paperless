@@ -1,0 +1,55 @@
+# Routes https://*.PLATFORM_DOMAIN to the app and dev servers running on the host, and to RustFS.
+# The rules match on the first label only, so they work for any PLATFORM_DOMAIN. Because of that,
+# `vite`, `ws` and `s3` can't be tenant subdomains.
+
+tls:
+    stores:
+        default:
+            defaultCertificate:
+                certFile: /etc/traefik/certs/local.pem
+                keyFile: /etc/traefik/certs/local-key.pem
+
+http:
+    routers:
+        vite:
+            rule: HostRegexp(`^vite\.`)
+            entryPoints: [websecure]
+            service: vite
+            priority: 30
+            tls: {}
+        reverb:
+            rule: HostRegexp(`^ws\.`)
+            entryPoints: [websecure]
+            service: reverb
+            priority: 30
+            tls: {}
+        storage:
+            rule: HostRegexp(`^s3\.`)
+            entryPoints: [websecure]
+            service: rustfs
+            priority: 30
+            tls: {}
+        app:
+            rule: HostRegexp(`.+`)
+            entryPoints: [websecure]
+            service: app
+            priority: 1
+            tls: {}
+
+    services:
+        app:
+            loadBalancer:
+                servers:
+                    - url: http://host.docker.internal:8000
+        vite:
+            loadBalancer:
+                servers:
+                    - url: http://host.docker.internal:5173
+        reverb:
+            loadBalancer:
+                servers:
+                    - url: http://host.docker.internal:8080
+        rustfs:
+            loadBalancer:
+                servers:
+                    - url: http://rustfs:9000

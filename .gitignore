@@ -15,3 +15,6 @@
 # Local environment
 .env
 /.cargo/config.local.toml
+
+# Local HTTPS certificates from `laravel dev:certs`
+/infra/certs

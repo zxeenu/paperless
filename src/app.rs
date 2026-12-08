@@ -1,3 +1,4 @@
+use crate::config::trusted_proxies::TrustedProxies;
 use crate::http::middleware::{HandleInertiaRequests, SharedPageProps, example_middleware};
 use crate::models::User;
 use crate::routes;
@@ -37,7 +38,23 @@ pub fn configure() -> ApplicationBuilder {
                 .channels(routes::channels::routes)
                 .health("/up");
         })
-        .with_middleware(|middleware, _| {
+        .with_middleware(|middleware, config| {
+            let proxies: Vec<&str> = config
+                .section::<TrustedProxies>()
+                .proxies
+                .iter()
+                .map(|proxy| proxy.trim())
+                .filter(|proxy| !proxy.is_empty())
+                .collect();
+
+            // Without TRUSTED_PROXIES, keep the framework's default, which trusts every proxy on
+            // Laravel Cloud and none elsewhere.
+            if !proxies.is_empty()
+                && let Err(error) = middleware.try_trust_proxies(proxies)
+            {
+                tracing::warn!("TRUSTED_PROXIES is invalid, so no proxies are trusted: {error}");
+            }
+
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests))
                     .append(example_middleware);

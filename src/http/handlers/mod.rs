@@ -13,6 +13,7 @@ pub mod permission_assignments;
 pub mod platform;
 pub mod profile;
 pub mod public;
+pub mod registration;
 pub mod role_assignments;
 pub mod role_copies;
 pub mod role_protections;

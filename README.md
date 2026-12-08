@@ -144,7 +144,7 @@ The application separates three primary concepts:
 
 A user can belong to multiple organisations, with access determined by their membership.
 
-Tenant identification is based on the incoming request's domain. The `identify_tenant` middleware stores the tenant in the request context (read with `tenancy::current_tenant_id()`), and `ensure_tenant_membership` rejects users who are not members of it. Tenant context is then used to scope document queries, stamp `tenant_id` on new records through model `creating` hooks, and enforce ownership boundaries through [`#[tenant_owned]`](#tenant_owned--ensuretenantownership).
+Tenant identification is based on the incoming request's domain: each tenant has its own host, such as `acme.paperless.localhost` locally (see [Setting Up](#setting-up)). The `identify_tenant` middleware stores the tenant in the request context (read with `tenancy::current_tenant_id()`), and `ensure_tenant_membership` rejects users who are not members of it. Tenant context is then used to scope document queries, stamp `tenant_id` on new records through model `creating` hooks, and enforce ownership boundaries through [`#[tenant_owned]`](#tenant_owned--ensuretenantownership).
 
 ### Document Storage
 
@@ -282,35 +282,97 @@ The handler still writes with a compare-and-swap, which also protects writes mad
 - PostgreSQL
 - Redis
 - Docker and Docker Compose (for local infrastructure)
+- [mkcert](https://github.com/FiloSottile/mkcert#installation), for trusted local HTTPS certificates
 
 ### Setting Up
 
-Run the following commands:
+Locally, Paperless runs over HTTPS behind [Traefik](https://traefik.io/), the same way it runs in production: the platform at `https://paperless.localhost` and each organization on its own subdomain, such as `https://acme.paperless.localhost`. Browsers and most systems resolve every `*.localhost` name to your own machine, so there's nothing to add to `/etc/hosts`.
 
-```bash
-laravel migrate
-laravel setup
-laravel dev_setup
-laravel db:seed permissions
-laravel settings:defaults --tenants
-```
+1. Install mkcert. On Debian or Ubuntu, `libnss3-tools` lets Chrome and Firefox trust its certificates:
 
-`laravel setup` initialises the required storage buckets. It only needs to be run once, provided the environment is configured correctly. Each command is described under [Application commands](#application-commands).
+    ```bash
+    sudo apt install mkcert libnss3-tools   # macOS: brew install mkcert nss
+    ```
 
-### Application commands
+2. Copy the environment files. `PLATFORM_DOMAIN=paperless.localhost` is the base domain for everything below:
+
+    ```bash
+    cp .env.example .env
+    cp infra/.env.example infra/.env
+    ```
+
+3. Create the certificate, before starting Traefik so it picks the certificate up:
+
+    ```bash
+    laravel dev:certs
+    ```
+
+    This trusts mkcert's local certificate authority (it may ask for your sudo password once) and writes a certificate for `paperless.localhost` and `*.paperless.localhost` to `infra/certs/`.
+
+4. Start PostgreSQL, RustFS and Traefik:
+
+    ```bash
+    docker compose -f infra/docker-compose.yml up -d
+    ```
+
+5. Migrate, provision storage, and seed the development data:
+
+    ```bash
+    laravel setup:fresh
+    ```
+
+    This runs `dev:certs` (skipped once the certificate exists), `migrate`, `setup`, `setup_dev`, `db:seed permissions` and `settings:defaults --tenants` in order, and stops at the first failure. Each is described under [Application commands](#application-commands).
+
+6. Start the app with `laravel dev` (see [Running the Application](#running-the-application)) and open `https://paperless.localhost`. Sign in as `admin@paperless.org` with the password `password`.
+
+#### Local URLs
+
+| URL                                  | Serves                                              |
+| ------------------------------------ | --------------------------------------------------- |
+| `https://paperless.localhost`        | The `PAPERLESS` organization and the platform admin |
+| `https://acme.paperless.localhost`   | The `Acme` organization                             |
+| `https://<slug>.paperless.localhost` | Any organization whose domain is set to that host   |
+| `https://vite.paperless.localhost`   | The Vite dev server (scripts and hot reload)        |
+| `wss://ws.paperless.localhost`       | Reverb, for live updates                            |
+| `https://s3.paperless.localhost`     | RustFS, for signed upload and download URLs         |
+
+Traefik (`infra/traefik/dynamic.yml`) forwards the app, Vite and Reverb to the processes `laravel dev` runs on your machine (ports 8000, 5173 and 8080), and `s3.` to the RustFS container. It routes on the first label of the host, so `vite`, `ws` and `s3` can't be organization subdomains. The certificate covers one level of subdomains: `acme.paperless.localhost` works, `a.b.paperless.localhost` doesn't.
+
+The app trusts the `X-Forwarded-*` headers Traefik sends only from the addresses in `TRUSTED_PROXIES`, so it knows requests used HTTPS and builds `https://` links.
+
+#### Troubleshooting
+
+- **Certificate warning:** the certificate was created after Traefik started. Run `docker compose -f infra/docker-compose.yml restart traefik`. If the warning stays, restart the browser so it reloads mkcert's authority.
+- **`502 Bad Gateway`:** Traefik can't reach the app or a dev server. Check that `laravel dev` is running, and that a firewall such as `ufw` allows connections from Docker to ports 8000, 5173 and 8080.
+- **Port 443 is in use**, or rootless Docker can't bind it: free the port. The URLs assume 443.
+- **Uploads or `laravel setup` fail to reach storage:** the app connects to `https://s3.paperless.localhost` itself, so your system resolver, not only the browser, must resolve `*.localhost`. Check with `getent hosts s3.paperless.localhost` (systemd-resolved does this by default).
+
+### Self-service sign-up
+
+With `REGISTRATION_ENABLED=true`, anyone can create an account and an organization from the landing page on the platform domain. It's off by default; turn it on for a demo instance and leave it off where organizations are set up by a platform admin.
+
+1. **Account:** name, email and password. A six-digit code is emailed to the address (locally, with `MAIL_MAILER=log`, it's in the server log).
+2. **Confirm email:** the code expires after 10 minutes, and after 5 wrong tries a new one must be sent.
+3. **Organization:** its name becomes its subdomain: `Northwind Traders` gets `https://northwind-traders.<platform domain>`. The page checks the address as you type. Names with fewer than 3 letters or digits, names already in use, and reserved ones such as `www`, `api`, `vite`, `ws` and `s3` are refused.
+
+Nothing is saved until the last step. Then the account, the organization (with every permission, and the new account holding its Admin role) and the membership are created together, and a single-use link signs the person in on their organization's own subdomain.
+
+When it's off, every `/register` route answers `404`, and the landing and sign-in pages don't offer it. Sign-up never runs on an organization's own domain.
 
 Run any of these with `laravel <command>`, or `cargo run -- <command>` without the `laravel` CLI. `laravel list` shows every command, and `laravel <command> --help` shows a command's options.
 
-| Command                       | What it does                                                                                                                                                                                                                     | When to run it                                                                                                                                                     |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `migrate`                     | Applies the migrations in `database/migrations`.                                                                                                                                                                                 | After pulling changes that add migrations.                                                                                                                         |
-| `setup`                       | Creates the storage bucket named by `AWS_BUCKET` if it's missing, and points its upload notifications at the app's webhook (`/api/webhooks/rustfs`).                                                                             | Once per environment, and again if the bucket or webhook changes.                                                                                                  |
-| `dev_setup`                   | Creates the development platform admin (`admin@paperless.org`), the `PAPERLESS` organization on the platform domain with the admin as a member, and 10 development users. Existing records are reused.                           | Local development only.                                                                                                                                            |
-| `db:seed permissions`         | Adds every permission in `PermissionName` to the `permissions` table, gives every organization a protected Admin role granting what it's allowed, and assigns that role to every platform admin. Existing rows are left alone.   | After adding a permission. A platform admin must then allow new permissions for existing organizations.                                                            |
-| `settings:defaults`           | Stores the built-in defaults as rows: platform notification settings (every notification on every channel: on, and organizations may change it) and platform settings such as `max_pdf_upload_mb`. Fills in only what's missing. | Optional. Everything works without it, because a missing row means the default. Run it to see the defaults stored, or after adding a notification type or setting. |
-| `settings:defaults --tenants` | Also stores each organization's settings, such as `documents.per_page`.                                                                                                                                                          | As above.                                                                                                                                                          |
-| `settings:defaults --force`   | Also puts values that are already stored back to their defaults.                                                                                                                                                                 | To undo admins' choices across the platform.                                                                                                                       |
-| `make:model <Name>`           | Scaffolds `src/models/<name>.rs` with the model and its factory.                                                                                                                                                                 | When adding a model.                                                                                                                                               |
+| Command                       | What it does                                                                                                                                                                                                                                                                                                               | When to run it                                                                                                                                                     |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `migrate`                     | Applies the migrations in `database/migrations`.                                                                                                                                                                                                                                                                           | After pulling changes that add migrations.                                                                                                                         |
+| `setup`                       | Creates the storage bucket named by `AWS_BUCKET` if it's missing, and points its upload notifications at the app's webhook (`/api/webhooks/rustfs`).                                                                                                                                                                       | Once per environment, and again if the bucket or webhook changes.                                                                                                  |
+| `dev:certs`                   | Trusts mkcert's local certificate authority and writes a certificate for `PLATFORM_DOMAIN` and its subdomains to `infra/certs/`, for Traefik. Skips if one exists; `--force` replaces it. Refuses to run outside `APP_ENV=local`.                                                                                          | Once per machine, before starting Traefik, or after changing `PLATFORM_DOMAIN`.                                                                                    |
+| `setup:fresh`                 | Runs `dev:certs`, `migrate`, `setup`, `setup_dev`, `db:seed permissions` and `settings:defaults --tenants` in order, stopping at the first failure.                                                                                                                                                                        | To set up a new local environment.                                                                                                                                 |
+| `setup_dev`                   | Creates the development platform admin (`admin@paperless.org`), the `PAPERLESS` organization on the platform domain and the `Acme` organization on `acme.<platform domain>` with the admin as a member of both, and 10 development users in `PAPERLESS`. Existing records are reused; the 10 users are added on every run. | Local development only.                                                                                                                                            |
+| `db:seed permissions`         | Adds every permission in `PermissionName` to the `permissions` table, gives every organization a protected Admin role granting what it's allowed, and assigns that role to every platform admin. Existing rows are left alone.                                                                                             | After adding a permission. A platform admin must then allow new permissions for existing organizations.                                                            |
+| `settings:defaults`           | Stores the built-in defaults as rows: platform notification settings (every notification on every channel: on, and organizations may change it) and platform settings such as `max_pdf_upload_mb`. Fills in only what's missing.                                                                                           | Optional. Everything works without it, because a missing row means the default. Run it to see the defaults stored, or after adding a notification type or setting. |
+| `settings:defaults --tenants` | Also stores each organization's settings, such as `documents.per_page`.                                                                                                                                                                                                                                                    | As above.                                                                                                                                                          |
+| `settings:defaults --force`   | Also puts values that are already stored back to their defaults.                                                                                                                                                                                                                                                           | To undo admins' choices across the platform.                                                                                                                       |
+| `make:model <Name>`           | Scaffolds `src/models/<name>.rs` with the model and its factory.                                                                                                                                                                                                                                                           | When adding a model.                                                                                                                                               |
 
 `settings:defaults` never writes organization or member notification settings. A row there is that organization's or member's own choice, and would stop later platform changes from reaching them, so those levels keep inheriting until someone chooses.
 
@@ -376,7 +438,7 @@ npm run dev                   # in another terminal
 node scripts/screenshots.mjs
 ```
 
-It signs in as the development admin and two development users from `laravel dev_setup` (whose password is `password`), so it writes a document, a workflow and two saved signatures to your local database. Set `APP_URL` to run it against another address.
+It signs in as the development admin and two development users from `laravel setup_dev` (whose password is `password`), so it writes a document, a workflow and two saved signatures to your local database. It uses `https://paperless.localhost`; set `APP_URL` to run it against another address.
 
 ## Testing
 

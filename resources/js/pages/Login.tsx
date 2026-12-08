@@ -27,6 +27,7 @@ export default function Login({
     logo_url,
     welcome_message,
     contact_email,
+    registration_open,
 }: PageProps) {
     const sharedData = useSharedPageProps();
     const defaultData =
@@ -139,6 +140,15 @@ export default function Login({
                             </Stack>
                         </form>
                     </Paper>
+
+                    {registration_open && (
+                        <Text c="dimmed" size="sm" ta="center">
+                            New here?{" "}
+                            <Anchor component={Link} href="/register" size="sm" fw={600}>
+                                Create your organization
+                            </Anchor>
+                        </Text>
+                    )}
 
                     {contact_email && (
                         <Text c="dimmed" size="xs" ta="center">

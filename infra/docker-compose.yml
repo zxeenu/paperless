@@ -46,6 +46,25 @@ services:
         extra_hosts:
             - "host.docker.internal:host-gateway"
 
+    traefik:
+        image: traefik:v3.6
+        container_name: paperless-traefik
+        restart: unless-stopped
+        command:
+            - --providers.file.filename=/etc/traefik/dynamic.yml
+            - --providers.file.watch=true
+            - --entrypoints.websecure.address=:443
+            - --log.level=INFO
+        ports:
+            - "443:443"
+        volumes:
+            - ./traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
+            - ./certs:/etc/traefik/certs:ro
+        extra_hosts:
+            - "host.docker.internal:host-gateway"
+        depends_on:
+            - rustfs
+
 volumes:
     postgres-data:
     rustfs-data:

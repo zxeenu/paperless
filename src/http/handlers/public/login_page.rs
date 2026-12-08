@@ -1,5 +1,6 @@
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::models::{ConfigKey, DynamicPlatformConfig, DynamicTenantConfig, Tenant};
+use crate::registration::registration_open;
 use laravel::http::Request;
 use laravel::inertia::{self, Page};
 use route_macros::get;
@@ -15,6 +16,8 @@ pub struct LoginPageProps {
     pub welcome_message: Option<String>,
     /// Where to ask for help; the platform's `contact_email_address`.
     pub contact_email: Option<String>,
+    /// Whether people can sign up here instead.
+    pub registration_open: bool,
 }
 
 #[get(
@@ -40,6 +43,7 @@ pub async fn handler(request: Request) -> laravel::Result<Page> {
             logo_url: tenant.as_ref().and_then(Tenant::logo_url),
             welcome_message,
             contact_email: DynamicPlatformConfig::contact_email().await?,
+            registration_open: registration_open(&request.host()),
         },
     ))
 }

@@ -1,3 +1,4 @@
+mod dev_certs;
 mod inspire;
 mod make_model;
 mod setup;

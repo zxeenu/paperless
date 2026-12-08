@@ -8,7 +8,8 @@ use laravel::process::{OutputKind, Process};
 async fn setup_fresh(console: &mut Console) -> laravel::Result<()> {
     let binary = env::current_exe()?.to_string_lossy().into_owned();
 
-    let steps: [&[&str]; 5] = [
+    let steps: [&[&str]; 6] = [
+        &["dev:certs"],
         &["migrate"],
         &["setup"],
         &["setup_dev"],
