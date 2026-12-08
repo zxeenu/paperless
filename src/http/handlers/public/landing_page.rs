@@ -1,8 +1,11 @@
+use super::login_page;
+use crate::config::domains::Domains;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::models::DynamicPlatformConfig;
 use crate::registration::registration_open;
-use laravel::http::Request;
-use laravel::inertia::{self, Page};
+use laravel::config::Section;
+use laravel::inertia;
+use laravel::prelude::*;
 use route_macros::get;
 use serde::Serialize;
 
@@ -16,15 +19,21 @@ pub struct LandingPageProps {
     pub registration_open: bool,
 }
 
-/// The public page guests see first; signed-in people go on to their dashboard.
+/// The public page guests see first on the platform domain; an organization's own domain sends
+/// guests to its sign-in page instead. Signed-in people go on to their dashboard.
 #[get(
     path = "/",
     group = Web,
+    responses(200, 302),
     middleware(laravel::auth::RedirectIfAuthenticated),
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership),
     props = LandingPageProps
 )]
-pub async fn handler(request: Request) -> laravel::Result<Page> {
+pub async fn handler(domains: Section<Domains>, request: Request) -> laravel::Result<Response> {
+    if !request.host().eq_ignore_ascii_case(&domains.platform) {
+        return Ok(redirect!(login_page::handler).into_response());
+    }
+
     Ok(inertia::render(
         "Landing",
         LandingPageProps {
@@ -32,5 +41,6 @@ pub async fn handler(request: Request) -> laravel::Result<Page> {
             demo_url: DynamicPlatformConfig::demo_url().await?,
             registration_open: registration_open(&request.host()),
         },
-    ))
+    )
+    .into_response())
 }

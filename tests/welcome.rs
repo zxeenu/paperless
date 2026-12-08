@@ -2,11 +2,14 @@ use app::models::{DynamicPlatformConfig, PlatformConfigKey, User, tenant::Tenant
 use laravel::testing::prelude::*;
 use serde_json::json;
 
+const PLATFORM: &str = "platform.paperless.test";
+
 #[laravel::test]
 async fn guests_see_the_landing_page(app: Application) -> laravel::Result<()> {
     // With nothing chosen, there's no contact email and the demo is this app's sign-in page.
     let sign_in = format!("{}/login", laravel::config().app.url.trim_end_matches('/'));
     app.get("/")
+        .header("Host", PLATFORM)
         .await
         .assert_ok()
         .assert_inertia()
@@ -29,10 +32,23 @@ async fn guests_see_the_landing_page(app: Application) -> laravel::Result<()> {
     .await?;
 
     app.get("/")
+        .header("Host", PLATFORM)
         .await
         .assert_inertia()
         .equals("contact_email", "hello@paperless.example")
         .equals("demo_url", "https://demo.paperless.example/login");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn organization_domains_send_guests_to_sign_in(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+
+    app.get("/")
+        .header("Host", &tenant.domain)
+        .await
+        .assert_redirect_to("/login");
 
     Ok(())
 }

@@ -1534,19 +1534,22 @@ export interface components {
             sources: components["schemas"]["AbilitySource"][];
         };
         /** @description Where an ability comes from. */
-        AbilitySource: {
-            /** @constant */
-            kind: "platform_admin";
-        } | {
-            /** @constant */
-            kind: "role";
-            name: string;
-            expires_at?: string | null;
-        } | {
-            /** @constant */
-            kind: "direct";
-            expires_at?: string | null;
-        };
+        AbilitySource:
+            | {
+                  /** @constant */
+                  kind: "platform_admin";
+              }
+            | {
+                  /** @constant */
+                  kind: "role";
+                  name: string;
+                  expires_at?: string | null;
+              }
+            | {
+                  /** @constant */
+                  kind: "direct";
+                  expires_at?: string | null;
+              };
         AccessUser: {
             /** Format: uuid */
             id: string;
@@ -1849,7 +1852,20 @@ export interface components {
              *     the `permissions` seeder keeps it in step.
              * @enum {string}
              */
-            permission: "workflows.start" | "users.view" | "users.manage" | "users.impersonate" | "documents.download_any" | "roles.manage" | "users.manage_access" | "organization.manage" | "documents.view_any" | "workflows.view_any" | "impersonation_logs.view" | "electronic_signatures.retry" | "notifications.manage";
+            permission:
+                | "workflows.start"
+                | "users.view"
+                | "users.manage"
+                | "users.impersonate"
+                | "documents.download_any"
+                | "roles.manage"
+                | "users.manage_access"
+                | "organization.manage"
+                | "documents.view_any"
+                | "workflows.view_any"
+                | "impersonation_logs.view"
+                | "electronic_signatures.retry"
+                | "notifications.manage";
             /** @description When the grant lapses; `None` keeps it until it is deactivated. */
             expires_at?: string | null;
         };
@@ -2038,7 +2054,11 @@ export interface components {
          * @description Everything Paperless notifies people about. Platform admins, organizations and members choose
          *     which of these go out, and where.
          */
-        NotificationType: "signature_requested" | "workflow_approved" | "workflow_rejected" | "signed_copy_ready";
+        NotificationType:
+            | "signature_requested"
+            | "workflow_approved"
+            | "workflow_rejected"
+            | "signed_copy_ready";
         OrganizationDetails: {
             name: string;
             slug: string;
@@ -2232,7 +2252,20 @@ export interface components {
          *     the `permissions` seeder keeps it in step.
          * @enum {string}
          */
-        PermissionName: "workflows.start" | "users.view" | "users.manage" | "users.impersonate" | "documents.download_any" | "roles.manage" | "users.manage_access" | "organization.manage" | "documents.view_any" | "workflows.view_any" | "impersonation_logs.view" | "electronic_signatures.retry" | "notifications.manage";
+        PermissionName:
+            | "workflows.start"
+            | "users.view"
+            | "users.manage"
+            | "users.impersonate"
+            | "documents.download_any"
+            | "roles.manage"
+            | "users.manage_access"
+            | "organization.manage"
+            | "documents.view_any"
+            | "workflows.view_any"
+            | "impersonation_logs.view"
+            | "electronic_signatures.retry"
+            | "notifications.manage";
         /** @description A permission as forms offer it. */
         PermissionOption: {
             name: components["schemas"]["PermissionName"];
@@ -2297,7 +2330,20 @@ export interface components {
              *     the `permissions` seeder keeps it in step.
              * @enum {string}
              */
-            permission: "workflows.start" | "users.view" | "users.manage" | "users.impersonate" | "documents.download_any" | "roles.manage" | "users.manage_access" | "organization.manage" | "documents.view_any" | "workflows.view_any" | "impersonation_logs.view" | "electronic_signatures.retry" | "notifications.manage";
+            permission:
+                | "workflows.start"
+                | "users.view"
+                | "users.manage"
+                | "users.impersonate"
+                | "documents.download_any"
+                | "roles.manage"
+                | "users.manage_access"
+                | "organization.manage"
+                | "documents.view_any"
+                | "workflows.view_any"
+                | "impersonation_logs.view"
+                | "electronic_signatures.retry"
+                | "notifications.manage";
             expires_at?: string | null;
         };
         PlatformImpersonationLogItem: {
@@ -3150,7 +3196,14 @@ export interface components {
             email: string;
         };
         /** @enum {string} */
-        WorkflowStatus: "draft" | "pending" | "recall_pending" | "approved" | "rejected" | "recalled" | "cancelled";
+        WorkflowStatus:
+            | "draft"
+            | "pending"
+            | "recall_pending"
+            | "approved"
+            | "rejected"
+            | "recalled"
+            | "cancelled";
         /** @description How many of the user's workflows are in each status, ignoring the other filters. */
         WorkflowStatusCounts: {
             /** Format: uint64 */
@@ -3216,6 +3269,14 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LandingPageProps"];
+                };
+            };
+            302: {
                 headers: {
                     [name: string]: unknown;
                 };
