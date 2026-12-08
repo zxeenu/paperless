@@ -37,6 +37,7 @@ import { useEffect, useState } from "react";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
+import SignaturePad from "@/components/SignaturePad";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { api } from "@/lib/api";
@@ -294,6 +295,7 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
     const { user_id: userId } = useSharedPageProps();
     const [state, setState] = useState<UploadState>("idle");
     const [error, setError] = useState<string | null>(null);
+    const [drawing, setDrawing] = useState(false);
 
     useEffect(() => {
         if (state !== "processing") return;
@@ -387,17 +389,18 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
                     </Alert>
                 )}
 
+                <SignaturePad opened={drawing} onClose={() => setDrawing(false)} onSave={choose} />
+
                 <Group grow>
-                    <Tooltip label="Drawing a signature isn't available yet">
-                        <Button
-                            variant="default"
-                            size="xs"
-                            leftSection={<IconPencil size={14} />}
-                            disabled
-                        >
-                            Draw
-                        </Button>
-                    </Tooltip>
+                    <Button
+                        variant="default"
+                        size="xs"
+                        leftSection={<IconPencil size={14} />}
+                        disabled={state !== "idle"}
+                        onClick={() => setDrawing(true)}
+                    >
+                        Draw
+                    </Button>
                     <FileButton onChange={choose} accept="image/png">
                         {(props) => (
                             <Button
@@ -414,7 +417,8 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
                 </Group>
 
                 <Text size="xs" c="dimmed">
-                    PNG only, up to 1 MB. A transparent background works best.
+                    Draw your signature, or upload a PNG of up to 1 MB. A transparent background
+                    works best.
                 </Text>
             </Stack>
         </Paper>

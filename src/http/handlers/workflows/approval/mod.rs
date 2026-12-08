@@ -22,7 +22,7 @@ pub enum Decision {
 
 /// Records the actor's decision in the workflow's active level, then moves the workflow on: to the
 /// next level once everyone in this one has approved, to approved after the last level, or to
-/// rejected as soon as anyone rejects.
+/// rejected as soon as anyone rejects, which skips the levels after it.
 pub async fn decide(workflow_id: uuid::Uuid, actor: &User, decision: Decision) -> laravel::Result<DocumentWorkflow> {
     // Boxed: the body's state is large enough to overflow a thread's stack in debug builds.
     let workflow =
@@ -250,6 +250,17 @@ async fn reject(
         .status(ParticipantStatus::Rejected)
         .decision_at(Some(now.clone()))
         .rejection_reason(Some(reason.clone()))
+        .await?;
+
+    DocumentWorkflowLevel::query()
+        .filter(
+            DocumentWorkflowLevel::document_workflow_id.eq(workflow.id)
+                & DocumentWorkflowLevel::level.gt(workflow.current_level.unwrap_or_default())
+                & DocumentWorkflowLevel::status.eq(WorkflowLevelStatus::Pending)
+                & DocumentWorkflowLevel::deleted_at.is_null(),
+        )
+        .update()
+        .status(WorkflowLevelStatus::Skipped)
         .await?;
 
     // The level where it stopped stays current, so it's clear who rejected it.

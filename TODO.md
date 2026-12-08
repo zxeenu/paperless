@@ -35,7 +35,7 @@
     - [x] Roles can be duplicated (`POST /roles/{role}/copies`) as "Copy of …", keeping only permissions still allowed.
     - [x] Organizations CRUD on `/platform/tenants`: search by name, slug or domain; create (with its allowed permissions, all ticked by default, and its Admin role); rename or move to another domain; delete only when it has no members, documents or signatures, which also deletes its roles, grants and allowances and detaches its impersonation logs. The All users page filters by organization.
 - [x] Platform admin (`/platform/users`, on `PLATFORM_DOMAIN`, platform admins only): every user across tenants; edit name/email/platform admin; disable sign-in (ends sessions, blocks login); send a password reset link that opens on the user's first organization's domain; add to or remove from organizations; manage roles and direct permissions in each organization; impersonate in any of their organizations through a single-use, one-minute handoff link, and stopping signs the admin out there and returns them to the platform. Platform admins on a tenant domain get a "Platform admin" sidebar link.
-- [ ] Self-service "forgot password" page (only admin-sent reset links exist).
+- [x] Self-service "forgot password" page (`/forgot-password`): sends a link only to someone who may sign in at that domain (a member there, or a platform admin on the platform domain), and the link only works at such a domain. The same answer either way, rate limited per IP. Admins are told why instead of getting a link that wouldn't work (disabled account, or no organization).
 - [x] Organization user management (`users.manage`): add people (new accounts get a set-your-password email; existing accounts just join), edit name/email and send password resets for accounts that belong to this organization alone, and remove members, which deactivates their roles and grants there.
 - [x] Removing someone on the platform (`DELETE /platform/memberships/{id}`) deactivates their roles and grants there, like the organization's Remove does (`TenantUser::remove`).
     - [x] Send `can` flags with list items, computed from the same policies the actions are authorized by: workflows (`update` from `DocumentWorkflowPolicy::update`, `download` from `DocumentPolicy::download`) on the Workflows, organization Workflows and Dashboard lists; documents (`download`) on the organization Documents list; members (`update` from `UserPolicy::update_member`) on the Users page, besides its `impersonation_refusal`. State rules answered with `409` (already started, protected role, removing yourself) stay as facts on the item.
@@ -43,8 +43,8 @@
 - [x] Workflow approvals page (`/workflows/{document_workflow}/approvals`): each level as a timeline with its approvers' decisions, dates and rejection reasons, an overall progress summary, and the audit-log history. Linked from the workflows list.
 - [x] Signatures page (`/signatures`): waiting, upcoming, and completed requests for the signed-in user, with their boxes and levels.
     - [x] Upload a PNG signature: `POST /signatures/upload/start` hands out a presigned PUT, the RustFS webhook dispatches `SignatureUploaded`, and a queued listener checks it's a PNG of 1 MB or less before linking it in `user_signature_documents` (replacing soft-deletes the previous link). A bad file is deleted and the uploader gets an error notification; `SignatureProcessed` tells the page either way.
-    - [ ] Draw a signature.
-    - [ ] Review-and-sign flow.
+    - [x] Draw a signature: the Draw button opens a pad (mouse, finger or pen, with undo and clear). The drawing is cropped, enlarged and saved as a transparent PNG through the same upload and checks as an uploaded one.
+    - [x] Review-and-sign flow: see "Review and sign" under the workflow engine below.
 - [ ] Settings and Folders pages (placeholder UI only).
 - [x] Users page (`/users`): the organization's members, searchable, with impersonation (`POST /users/{user}/impersonation`, `DELETE /impersonation`) and a banner to switch back.
     - [x] Authorize impersonation: besides `users.impersonate`, impersonating must never gain the impersonator anything (`UserPolicy::impersonate_member`, `User::impersonation_refusal`). Only platform admins can impersonate platform admins, and nobody can impersonate someone holding a permission they don't hold. The Users page greys out the Impersonate button with the reason.
@@ -117,7 +117,7 @@
 - [x] `signature_placement_page` loads the real workflow and document (`/workflows/{document_workflow}/signature-placement`).
 - [x] Start a workflow (`POST /workflows/{document_workflow}/start`): under a row lock, re-checks the draft is ready, moves it `draft` → `pending`, activates level 1, snapshots `original_document_sha256`, writes a `workflow.started` audit row, and notifies level 1's signatories and the owner over Reverb after commit. Start buttons on the documents list and placement page.
     - [x] Email notifications for workflow start (section 9): `signature_requested`, through `notify`.
-- [ ] Approve/reject decisions, progress levels, skip later levels on rejection (sections 4, 5).
+- [x] Approve/reject decisions, progress levels, skip later levels on rejection (sections 4, 5): a rejection marks every later level `skipped`, and the level where it stopped stays current.
 - [ ] Remove participants during an active flow through soft removal, preserving decisions in audit history.
 - [ ] Re-add removed participants with a fresh `pending` participation where permitted; do not rewrite historical decisions.
 - [ ] Recall flows for each policy, including `recall_pending` and restoring prior state (section 8).

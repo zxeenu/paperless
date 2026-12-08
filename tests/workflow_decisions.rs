@@ -269,6 +269,20 @@ async fn rejecting_needs_a_reason_and_ends_the_workflow(app: Application) -> lar
     assert_eq!(workflow.status, WorkflowStatus::Rejected);
     assert_eq!(workflow.current_level, Some(1));
 
+    // The level where it stopped stays as it was, and the later ones are never asked.
+    let levels: Vec<(i16, WorkflowLevelStatus)> = DocumentWorkflowLevel::query()
+        .filter(DocumentWorkflowLevel::document_workflow_id.eq(workflow.id))
+        .order_by(DocumentWorkflowLevel::level.asc())
+        .get()
+        .await?
+        .into_iter()
+        .map(|level| (level.level, level.status))
+        .collect();
+    assert_eq!(
+        levels,
+        [(1, WorkflowLevelStatus::Active), (2, WorkflowLevelStatus::Skipped)]
+    );
+
     // Nobody else can decide once it's rejected.
     decide(&app, &running, &running.second, json!({ "decision": "approve" }))
         .await

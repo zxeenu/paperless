@@ -164,7 +164,9 @@ export default function ApprovalTimeline({
     compact?: boolean;
 }) {
     const { user_id: userId } = useSharedPageProps();
-    const reached = levels.filter((level) => level.status !== "pending").length;
+    const reached = levels.filter(
+        (level) => level.status === "approved" || level.status === "active",
+    ).length;
 
     if (levels.length === 0) {
         return (

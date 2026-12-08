@@ -70,7 +70,7 @@ Each signatory is told when their level is reached: in the app (the bell, with a
 
 ### 6. Review and sign
 
-A signatory signs with the signature they saved under **Signatures** (a PNG, checked before it can be used):
+A signatory signs with the signature they saved under **Signatures**, drawn there or uploaded as a PNG, and checked before it can be used:
 
 ![A saved signature](docs/images/4-saved-signature.png)
 
