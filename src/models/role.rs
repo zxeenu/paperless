@@ -4,7 +4,7 @@ use laravel::time::Timestamp;
 use model_macros::tenant_owned;
 
 use crate::models::permission::allow_with;
-use crate::models::{Permission, PermissionName, RoleAssignment, RolePermission, Tenant, User};
+use crate::models::{Permission, PermissionName, RoleAssignment, RolePermission, Tenant, TenantUser, User, UserRole};
 use crate::tenancy::current_tenant_id;
 use laravel::auth::{Access, policy};
 
@@ -19,6 +19,11 @@ pub struct Role {
 
     pub name: String,
     pub description: Option<String>,
+
+    /// Can't be renamed, changed, deactivated or deleted, and always keeps at least one holder
+    /// in the organization, so nobody gets locked out. Each organization's Admin role is.
+    #[default]
+    pub protected: bool,
 
     pub deactivated_at: Option<Timestamp>,
     pub deactivated_by_user_id: Option<uuid::Uuid>,
@@ -40,8 +45,78 @@ pub struct Role {
 impl Role {
     pub const ADMIN: &str = "Admin";
 
-    pub fn is_admin(&self) -> bool {
-        self.name == Role::ADMIN
+    /// Refuses with `409` when the role is protected.
+    pub fn ensure_unprotected(&self) -> laravel::Result<()> {
+        if self.protected {
+            laravel::abort!(
+                409,
+                "The {} role is protected, so it can't be changed or deleted.",
+                self.name
+            );
+        }
+
+        Ok(())
+    }
+
+    /// Refuses with `409` when taking this protected role from `user_id` would leave nobody in
+    /// the organization holding it. Platform admins don't count: they aren't the organization's.
+    pub async fn ensure_held_without(&self, user_id: uuid::Uuid) -> laravel::Result<()> {
+        if !self.protected {
+            return Ok(());
+        }
+
+        let holder_ids = RoleAssignment::query()
+            .filter(
+                RoleAssignment::role_id.eq(self.id)
+                    & RoleAssignment::user_id.ne(user_id)
+                    & RoleAssignment::deactivated_at.is_null()
+                    & RoleAssignment::deleted_at.is_null()
+                    & (RoleAssignment::expires_at.is_null() | RoleAssignment::expires_at.gt(laravel::now())),
+            )
+            .pluck(RoleAssignment::user_id)
+            .await?;
+        let member_ids = TenantUser::query()
+            .filter(TenantUser::tenant_id.eq(self.tenant_id) & TenantUser::user_id.is_in(&holder_ids))
+            .pluck(TenantUser::user_id)
+            .await?;
+        let still_held = User::query()
+            .filter(User::id.is_in(&member_ids) & User::role.ne(UserRole::PlatformAdmin))
+            .exists()
+            .await?;
+
+        if !still_held {
+            laravel::abort!(
+                409,
+                "They're the last person holding the {} role. Give it to someone else first, so the organization isn't locked out.",
+                self.name
+            );
+        }
+
+        Ok(())
+    }
+
+    /// Refuses with `409` when the user is the last holder of any protected role in the tenant,
+    /// such as before they leave the organization.
+    pub async fn ensure_not_last_protected_holder(tenant_id: uuid::Uuid, user_id: uuid::Uuid) -> laravel::Result<()> {
+        let held_role_ids = RoleAssignment::query()
+            .filter(
+                RoleAssignment::tenant_id.eq(tenant_id)
+                    & RoleAssignment::user_id.eq(user_id)
+                    & RoleAssignment::deactivated_at.is_null()
+                    & RoleAssignment::deleted_at.is_null(),
+            )
+            .pluck(RoleAssignment::role_id)
+            .await?;
+
+        for role in Role::query()
+            .filter(Role::id.is_in(&held_role_ids) & Role::protected.eq(true) & Role::deleted_at.is_null())
+            .get()
+            .await?
+        {
+            role.ensure_held_without(user_id).await?;
+        }
+
+        Ok(())
     }
 
     /// The permissions the role grants, counting only grants that are active.
@@ -129,6 +204,7 @@ impl Role {
                     tenant_id: tenant_id,
                     name: Role::ADMIN,
                     description: Some("Every permission."),
+                    protected: true,
                 })
                 .await?
             }

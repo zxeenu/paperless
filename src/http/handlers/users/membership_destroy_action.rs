@@ -6,7 +6,7 @@ use route_macros::delete;
 
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
-use crate::models::{PermissionAssignment, RoleAssignment, TenantUser, User, UserPolicy};
+use crate::models::{PermissionAssignment, Role, RoleAssignment, TenantUser, User, UserPolicy};
 use crate::tenancy::current_tenant_id;
 
 /// Removes someone from the organization. Their roles and direct grants here are deactivated, not
@@ -35,6 +35,7 @@ pub async fn handler(
     if user.is_platform_admin() {
         laravel::abort!(409, "Platform admins can only be removed on the platform.");
     }
+    Role::ensure_not_last_protected_holder(tenant_id, user.id).await?;
 
     let now = laravel::now().timestamp();
     db::transaction(async |_| {

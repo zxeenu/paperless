@@ -30,12 +30,7 @@ pub async fn handler(
     if role.deleted_at.is_some() {
         laravel::abort!(404);
     }
-    if role.is_admin() {
-        laravel::abort!(
-            409,
-            "The Admin role always grants every permission, so it can't be changed."
-        );
-    }
+    role.ensure_unprotected()?;
 
     let name = request.name.trim().to_string();
     ensure_name_is_free(role.tenant_id, &name, Some(role.id)).await?;

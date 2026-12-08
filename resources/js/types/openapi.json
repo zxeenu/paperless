@@ -12663,9 +12663,9 @@
                     "active": {
                         "type": "boolean"
                     },
-                    "is_admin": {
+                    "protected": {
                         "type": "boolean",
-                        "description": "The built-in role that grants every permission the organization is allowed, which can't be\nchanged."
+                        "description": "Can't be changed, deactivated or deleted, such as the Admin role that grants every\npermission the organization is allowed."
                     },
                     "permissions": {
                         "type": "array",
@@ -12680,7 +12680,7 @@
                         "description": "How many users hold the role right now."
                     }
                 },
-                "required": ["id", "name", "active", "is_admin", "permissions", "member_count"]
+                "required": ["id", "name", "active", "protected", "permissions", "member_count"]
             },
             "RoleOption": {
                 "type": "object",
@@ -13197,6 +13197,14 @@
                         },
                         "description": "The permissions it may use from the start.",
                         "default": []
+                    },
+                    "admin_email": {
+                        "type": ["string", "null"],
+                        "description": "The organization's first admin, if known yet. Someone who already has an account just\njoins; a new account also needs `admin_name`.",
+                        "format": "email"
+                    },
+                    "admin_name": {
+                        "type": ["string", "null"]
                     }
                 },
                 "required": ["name", "slug", "domain"]

@@ -26,9 +26,7 @@ pub async fn handler(
     if role.deleted_at.is_some() {
         laravel::abort!(404);
     }
-    if role.is_admin() {
-        laravel::abort!(409, "The Admin role can't be deleted.");
-    }
+    role.ensure_unprotected()?;
 
     role.update()
         .deleted_at(Some(laravel::now().timestamp()))

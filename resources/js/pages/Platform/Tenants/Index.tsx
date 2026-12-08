@@ -3,6 +3,7 @@ import {
     Badge,
     Button,
     Checkbox,
+    Divider,
     Group,
     Image,
     Modal,
@@ -65,6 +66,8 @@ function TenantForm({
         slug: tenant?.slug ?? "",
         domain: tenant?.domain ?? "",
         permissions: options.map((option) => option.name),
+        admin_name: "",
+        admin_email: "",
     });
     const [slugTouched, setSlugTouched] = useState(tenant !== null);
 
@@ -73,9 +76,17 @@ function TenantForm({
         const visit = { preserveScroll: true, onSuccess: onDone };
 
         if (tenant) {
-            form.transform(({ permissions: _, ...details }) => details);
+            form.transform(
+                ({ permissions: _, admin_name: _name, admin_email: _email, ...details }) => details,
+            );
             form.patch(`/platform/tenants/${tenant.id}`, visit);
         } else {
+            // The first admin is optional, so empty fields are left out.
+            form.transform(({ admin_name, admin_email, ...details }) => ({
+                ...details,
+                admin_name: admin_name.trim() || null,
+                admin_email: admin_email.trim() || null,
+            }));
             form.post("/platform/tenants", visit);
         }
     }
@@ -121,6 +132,35 @@ function TenantForm({
                     onChange={(event) => form.setData("domain", event.currentTarget.value)}
                     error={form.errors.domain}
                 />
+                {!tenant && (
+                    <>
+                        <Divider label="First admin (optional)" labelPosition="left" mt="xs" />
+                        <Text size="xs" c="dimmed" mt={-8}>
+                            They get the organization's protected Admin role. A new account gets an
+                            email to choose its password; an existing one just joins. Leave these
+                            empty to add an admin later.
+                        </Text>
+                        <TextInput
+                            label="Name"
+                            description="Needed only for someone without an account."
+                            value={form.data.admin_name}
+                            onChange={(event) =>
+                                form.setData("admin_name", event.currentTarget.value)
+                            }
+                            error={form.errors.admin_name}
+                        />
+                        <TextInput
+                            label="Email"
+                            type="email"
+                            value={form.data.admin_email}
+                            onChange={(event) =>
+                                form.setData("admin_email", event.currentTarget.value)
+                            }
+                            error={form.errors.admin_email}
+                        />
+                        <Divider mt="xs" />
+                    </>
+                )}
                 {!tenant && (
                     <Checkbox.Group
                         label="Allowed permissions"

@@ -1932,10 +1932,10 @@ export interface components {
             description?: string | null;
             active: boolean;
             /**
-             * @description The built-in role that grants every permission the organization is allowed, which can't be
-             *     changed.
+             * @description Can't be changed, deactivated or deleted, such as the Admin role that grants every
+             *     permission the organization is allowed.
              */
-            is_admin: boolean;
+            protected: boolean;
             permissions: components["schemas"]["PermissionName"][];
             /**
              * Format: uint64
@@ -2118,6 +2118,13 @@ export interface components {
              * @default []
              */
             permissions: components["schemas"]["PermissionName"][];
+            /**
+             * Format: email
+             * @description The organization's first admin, if known yet. Someone who already has an account just
+             *     joins; a new account also needs `admin_name`.
+             */
+            admin_email?: string | null;
+            admin_name?: string | null;
         };
         StoreUserRequest: {
             name: string;

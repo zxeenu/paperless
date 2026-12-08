@@ -148,7 +148,7 @@ export default function RolesIndex(props: PageProps) {
                     key: "edit",
                     label: "Edit",
                     icon: <IconPencil size={16} />,
-                    hidden: (role) => role.is_admin,
+                    hidden: (role) => role.protected,
                     run: (role) => setEditing(role),
                 },
                 {
@@ -162,20 +162,20 @@ export default function RolesIndex(props: PageProps) {
                     key: "deactivate",
                     label: "Deactivate",
                     icon: <IconBan size={16} />,
-                    hidden: (role) => role.is_admin || !role.active,
+                    hidden: (role) => role.protected || !role.active,
                     run: (role) => setActive(role, false),
                 },
                 {
                     key: "reactivate",
                     label: "Reactivate",
                     icon: <IconCircleCheck size={16} />,
-                    hidden: (role) => role.is_admin || role.active,
+                    hidden: (role) => role.protected || role.active,
                     run: (role) => setActive(role, true),
                 },
             ],
         },
         {
-            hidden: (role) => !props.can_delete || role.is_admin,
+            hidden: (role) => !props.can_delete || role.protected,
             actions: [
                 {
                     key: "delete",
@@ -224,12 +224,12 @@ export default function RolesIndex(props: PageProps) {
                                             <Text size="sm" fw={500}>
                                                 {role.name}
                                             </Text>
-                                            {role.is_admin && (
-                                                <Tooltip label="Built in: always grants every permission your organization is allowed">
+                                            {role.protected && (
+                                                <Tooltip label="Protected: can't be changed, deactivated or deleted, and always keeps at least one holder">
                                                     <IconLock
                                                         size={14}
                                                         color="gray"
-                                                        aria-label="Built in"
+                                                        aria-label="Protected"
                                                     />
                                                 </Tooltip>
                                             )}

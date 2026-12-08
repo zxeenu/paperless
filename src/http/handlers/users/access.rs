@@ -234,6 +234,10 @@ pub async fn update_role_assignment(
         laravel::abort!(404);
     }
     ensure_expiry_ahead(request.expires_at.as_ref(), assignment.expires_at.as_ref())?;
+    // An expiry on the last holder is a lockout that just hasn't happened yet.
+    if assignment.deactivated_at.is_none() && (!request.active || request.expires_at.is_some()) {
+        ensure_role_still_held(assignment).await?;
+    }
 
     let (deactivated_at, deactivated_by_user_id) = deactivation(
         request.active,
@@ -282,6 +286,9 @@ pub async fn update_permission_assignment(
 pub async fn delete_role_assignment(assignment: &mut RoleAssignment, by_user_id: uuid::Uuid) -> laravel::Result<()> {
     if assignment.deleted_at.is_some() {
         laravel::abort!(404);
+    }
+    if assignment.deactivated_at.is_none() {
+        ensure_role_still_held(assignment).await?;
     }
 
     assignment
@@ -339,4 +346,12 @@ fn invalid(field: &str, message: &str) -> laravel::Error {
     let mut errors = InvalidInput::new();
     errors.add(field, message);
     errors.into()
+}
+
+/// Taking a protected role from its last holder would lock the organization out.
+async fn ensure_role_still_held(assignment: &RoleAssignment) -> laravel::Result<()> {
+    Role::find_or_fail(assignment.role_id)
+        .await?
+        .ensure_held_without(assignment.user_id)
+        .await
 }

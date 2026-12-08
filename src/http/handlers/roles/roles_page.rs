@@ -23,9 +23,9 @@ pub struct RoleListItem {
     pub name: String,
     pub description: Option<String>,
     pub active: bool,
-    /// The built-in role that grants every permission the organization is allowed, which can't be
-    /// changed.
-    pub is_admin: bool,
+    /// Can't be changed, deactivated or deleted, such as the Admin role that grants every
+    /// permission the organization is allowed.
+    pub protected: bool,
     pub permissions: Vec<PermissionName>,
     /// How many users hold the role right now.
     pub member_count: u64,
@@ -80,7 +80,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
             RoleListItem {
                 id: role.id,
                 active: role.deactivated_at.is_none(),
-                is_admin: role.is_admin(),
+                protected: role.protected,
                 permissions: PermissionName::ALL
                     .into_iter()
                     .filter(|name| granted.contains(name) && allowed.contains(name))

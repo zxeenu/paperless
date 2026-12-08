@@ -1,5 +1,7 @@
-use app::models::{Document, PermissionName, Role, Tenant, TenantPermission, TenantUser, User};
+use app::models::{Document, PermissionName, Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User};
 use app::testing::grant;
+use laravel::auth::ResetPasswordEmail;
+use laravel::mail;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -7,8 +9,11 @@ const PLATFORM: &str = "platform.paperless.test";
 
 #[laravel::test]
 async fn platform_admins_create_organizations_ready_to_use(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
     let admin = User::factory().admin().create().await?;
-    let post = |body: serde_json::Value| {
+    let post = |mut body: serde_json::Value| {
+        body["admin_name"] = json!("Ada Lovelace");
+        body["admin_email"] = json!("Ada@Acme.Example.com");
         app.post("/platform/tenants")
             .header("Host", PLATFORM)
             .acting_as(&admin)
@@ -36,9 +41,29 @@ async fn platform_admins_create_organizations_ready_to_use(app: Application) -> 
     );
     let admin_role = Role::query()
         .filter(Role::tenant_id.eq(tenant.id) & Role::name.eq(Role::ADMIN))
-        .exists()
-        .await?;
-    assert!(admin_role);
+        .first()
+        .await?
+        .expect("the Admin role was created");
+    assert!(admin_role.protected);
+
+    // Its first admin has a new account, belongs to it, holds the Admin role, and is emailed a
+    // link to choose a password on the organization's domain.
+    let first_admin = User::query()
+        .filter(User::email.eq("ada@acme.example.com"))
+        .first()
+        .await?
+        .expect("the first admin's account was created");
+    assert!(!first_admin.is_platform_admin());
+    assert!(TenantUser::is_member(tenant.id, first_admin.id).await?);
+    assert!(
+        RoleAssignment::query()
+            .filter(RoleAssignment::role_id.eq(admin_role.id) & RoleAssignment::user_id.eq(first_admin.id))
+            .exists()
+            .await?
+    );
+    let sent = mail.queued::<ResetPasswordEmail>();
+    assert_eq!(sent.len(), 1);
+    assert!(sent[0].mailable().url.contains("acme.example.com"));
 
     // Slugs and domains are unique, and domains are bare hosts.
     post(json!({ "name": "Acme 2", "slug": "acme", "domain": "acme2.example.com" }))
@@ -53,6 +78,82 @@ async fn platform_admins_create_organizations_ready_to_use(app: Application) -> 
     post(json!({ "name": "Acme 2", "slug": "acme 2", "domain": "acme2.example.com" }))
         .await
         .assert_unprocessable();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_first_admin_is_optional_and_may_already_have_an_account(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let admin = User::factory().admin().create().await?;
+    let existing = User::factory().create().await?;
+
+    app.post("/platform/tenants")
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .json(json!({
+            "name": "Globex",
+            "slug": "globex",
+            "domain": "globex.example.com",
+            "admin_name": "Someone else",
+            "admin_email": existing.email.to_uppercase(),
+        }))
+        .await
+        .assert_redirect();
+
+    let tenant = Tenant::query()
+        .filter(Tenant::slug.eq("globex"))
+        .first()
+        .await?
+        .expect("the organization was created");
+    assert!(TenantUser::is_member(tenant.id, existing.id).await?);
+    assert_eq!(User::find_or_fail(existing.id).await?.name, existing.name);
+    assert!(mail.queued::<ResetPasswordEmail>().is_empty());
+
+    // A new account needs a name.
+    app.post("/platform/tenants")
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .json(json!({
+            "name": "Initech",
+            "slug": "initech",
+            "domain": "initech.example.com",
+            "admin_email": "nobody@initech.example.com",
+        }))
+        .await
+        .assert_unprocessable();
+    assert!(
+        Tenant::query()
+            .filter(Tenant::slug.eq("initech"))
+            .first()
+            .await?
+            .is_none()
+    );
+
+    // The first admin is optional: without one, the organization has only its Admin role.
+    app.post("/platform/tenants")
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .json(json!({ "name": "Initech", "slug": "initech", "domain": "initech.example.com" }))
+        .await
+        .assert_redirect();
+    let initech = Tenant::query()
+        .filter(Tenant::slug.eq("initech"))
+        .first()
+        .await?
+        .expect("the organization was created");
+    assert!(
+        !TenantUser::query()
+            .filter(TenantUser::tenant_id.eq(initech.id))
+            .exists()
+            .await?
+    );
+    assert!(
+        Role::query()
+            .filter(Role::tenant_id.eq(initech.id) & Role::protected.eq(true))
+            .exists()
+            .await?
+    );
 
     Ok(())
 }

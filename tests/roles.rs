@@ -72,7 +72,7 @@ async fn managers_create_roles_that_grant_their_permissions(app: Application) ->
         .component("Roles/Index")
         .has_count("roles", 2)
         .equals("roles.0.name", "Admin")
-        .equals("roles.0.is_admin", true)
+        .equals("roles.0.protected", true)
         .equals("roles.1.name", "Department head")
         .equals(
             "roles.1.permissions",

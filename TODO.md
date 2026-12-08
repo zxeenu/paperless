@@ -60,12 +60,13 @@
 - [ ] Folders: a document in a folder can be viewed by everyone with access to that folder. Access is granted to a user, a group of users, or the whole organization. Replaces the placeholder Folders page.
     - [ ] User groups, to grant folder access to.
 - [x] Organization page (`/organization`, `organization.manage`, `TenantPolicy::manage`; in the sidebar for holders): the organization's details, figures (members, documents, workflows in progress and approved, active roles), allowed permissions, and its logo. The logo is uploaded or removed there (`POST`/`DELETE /organization/logo`) or by platform admins from the Organizations page (`/platform/tenants/{tenant}/logo`): an `image` of 1 MB or less, no SVG, stored as a `logo` document linked by `tenants.logo_document_id` (a composite FK, so it must be the organization's own document); a replaced or removed logo's document is soft-deleted. `GET /organization/logo` serves it publicly for the login page and header.
-- [ ] Protected roles: mark roles in each organization that can't be deleted (generalising today's locked Admin role).
+- [x] Protected roles (`roles.protected`; every organization's Admin role, backfilled): can't be renamed, changed, deactivated or deleted (`409`), and always keep a holder: deactivating, deleting or setting an expiry on the last active holder's assignment, or removing that holder from the organization (on the tenant or the platform), is refused. Platform admins don't count as holders. Copies of a protected role are ordinary roles.
+    - [ ] A way for platform admins to protect or unprotect other roles (only the Admin role is protected so far).
 - [x] Login page shows whose application it is: the organization at the hostname, with its name and logo.
 - [ ] Bulk user upload from a CSV.
 - [ ] PDF validation on upload: check the file really is a PDF, and enforce a file size limit.
 - [ ] `tenant_configs`: per-organization limits and plan, such as seats, subscription, and the number of documents that can be uploaded per term.
-- [ ] Creating an organization also creates its first admin user, assigned its Admin role.
+- [x] Creating an organization can also name its first admin (optional): a new account (name needed) is emailed a set-password link on the organization's domain; an existing account just joins. Either way they become a member holding the Admin role.
 - [ ] `dynamic_configs`: arbitrary feature settings, configurable for the platform and for each organization.
 - [ ] `tenant_notification_configs`: organization admins set each notification type to `enabled`, `disabled`, `enabled_but_user_override_allowed` or `disabled_but_user_override_allowed`.
 - [ ] `user_notification_configs`: a user's choice for each notification type whose organization setting allows an override.
