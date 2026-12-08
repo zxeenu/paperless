@@ -53,6 +53,23 @@
     - [x] `forbid_impersonation` route middleware is the only place impersonation rules are enforced (no client checks): on starting an impersonation, signature upload, and workflow decisions. It allows them when `APP_ENV=local`, so they can be tested by impersonating.
     - [ ] A page to review impersonation logs.
 
+### Organization administration
+
+- [ ] Organization documents page: anyone with the right permission sees every document in the organization, not just their own uploads, with its uploader.
+- [ ] Organization workflows page: the same for workflows, across all creators and signatories.
+- [ ] Folders: a document in a folder can be viewed by everyone with access to that folder. Access is granted to a user, a group of users, or the whole organization. Replaces the placeholder Folders page.
+    - [ ] User groups, to grant folder access to.
+- [ ] Organization logo, uploaded by admins or anyone with the right permission; shown in the app.
+- [ ] Protected roles: mark roles in each organization that can't be deleted (generalising today's locked Admin role).
+- [ ] Login page shows whose application it is: resolve the organization from the hostname and show its name (and logo).
+- [ ] Bulk user upload from a CSV.
+- [ ] PDF validation on upload: check the file really is a PDF, and enforce a file size limit.
+- [ ] `tenant_configs`: per-organization limits and plan, such as seats, subscription, and the number of documents that can be uploaded per term.
+- [ ] Creating an organization also creates its first admin user, assigned its Admin role.
+- [ ] `dynamic_configs`: arbitrary feature settings, configurable for the platform and for each organization.
+- [ ] `tenant_notification_configs`: organization admins set each notification type to `enabled`, `disabled`, `enabled_but_user_override_allowed` or `disabled_but_user_override_allowed`.
+- [ ] `user_notification_configs`: a user's choice for each notification type whose organization setting allows an override.
+
 ### Workflow schema and models
 
 - [x] Migrations for workflow tables (sections 3–8), `user_signature_documents`, and `document_workflow_audit_logs`.
@@ -104,7 +121,7 @@
 - [ ] Audit entries for every workflow action.
 - [ ] Email and in-app notifications (section 12).
     - [ ] User notification preferences: each user chooses, per notification type (workflow started, waiting for your signature, level activated, decisions, completion, recalls), whether they get it by email, in-app, both or neither. Settings page tab; sensible defaults for new users.
-    - [ ] Tenant notification settings: organization admins (behind a new permission) set the organization's defaults and can make some notifications mandatory, so users can't switch off e.g. "waiting for your signature". A user's preference applies only where the organization allows a choice. Platform admins can see and change them per organization.
+    - [ ] Tenant notification settings: organization admins (behind a new permission) set the organization's defaults and can make some notifications mandatory, so users can't switch off e.g. "waiting for your signature". A user's preference applies only where the organization allows a choice. Platform admins can see and change them per organization. Stored in `tenant_notification_configs` and `user_notification_configs` (see Organization administration).
 - [ ] Workflow eligibility rules, including no new workflow after `approved` (section 10).
 - [x] Review and sign: `GET /workflows/{document_workflow}/review` (the PDF with the signatory's boxes and their saved signature) and `POST /workflows/{document_workflow}/decision` (approve or reject with a reason). The generic flow in `workflows/approval/` records the decision, completes the level once everyone in it approved, activates the next level or approves the workflow, and notifies; each workflow type supplies its own review data and approval step (`approval/electronic_signature.rs` records the saved signature and its hash on the participant).
 - [x] Dashboard (`/`): counts for waiting signatures, the user's workflows in progress, drafts and approvals this month; the oldest waiting requests, the user's running workflows with their progress, recent activity on workflows they started or sign in (with impersonators shown), their recent uploads, and a prompt to save a signature.
