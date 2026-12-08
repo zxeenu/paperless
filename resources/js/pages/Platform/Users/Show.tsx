@@ -18,6 +18,7 @@ import {
     IconBan,
     IconBuilding,
     IconKey,
+    IconLink,
     IconShieldStar,
     IconUserMinus,
     IconUserShare,
@@ -25,6 +26,7 @@ import {
 import { type FormEvent, useState } from "react";
 import AccessManager from "@/components/AccessManager";
 import PageHeader from "@/components/PageHeader";
+import { createPasswordLink, showPasswordLink } from "@/components/PasswordLink";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
@@ -105,7 +107,11 @@ function sendPasswordReset(user: User) {
         children: `We'll email ${user.email} a link to choose a new password. Their current password keeps working until they do.`,
         labels: { confirm: "Send link", cancel: "Cancel" },
         onConfirm: () =>
-            router.post(`/platform/users/${user.id}/password-reset`, {}, { preserveScroll: true }),
+            router.post(
+                `/platform/users/${user.id}/password-reset`,
+                {},
+                { preserveScroll: true, onSuccess: (page) => showPasswordLink(page.flash, user) },
+            ),
     });
 }
 
@@ -246,14 +252,29 @@ export default function PlatformUserShow(props: PageProps) {
                 title={user.name}
                 description={user.email}
                 actions={
-                    <Button
-                        size="sm"
-                        variant="default"
-                        leftSection={<IconKey size={16} />}
-                        onClick={() => sendPasswordReset(user)}
-                    >
-                        Send password reset
-                    </Button>
+                    <Group gap="xs">
+                        <Button
+                            size="sm"
+                            variant="default"
+                            leftSection={<IconLink size={16} />}
+                            onClick={() =>
+                                createPasswordLink(
+                                    `/platform/users/${user.id}/password-reset-link`,
+                                    user,
+                                )
+                            }
+                        >
+                            Create reset link
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="default"
+                            leftSection={<IconKey size={16} />}
+                            onClick={() => sendPasswordReset(user)}
+                        >
+                            Send password reset
+                        </Button>
+                    </Group>
                 }
             />
 

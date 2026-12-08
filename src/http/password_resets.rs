@@ -4,7 +4,7 @@ use laravel::mail;
 use crate::http::cross_domain::url_on;
 use crate::models::User;
 
-/// The flash key carrying a new account's password link back to the page that created it.
+/// The flash key carrying a password link back to the page that made it.
 pub const PASSWORD_RESET_LINK: &str = "password_reset_link";
 
 /// Emails `user` a link to choose a new password, which opens on `domain`, where they sign in.
@@ -19,11 +19,7 @@ pub async fn send_reset_link(
 
     passwords
         .send_reset_link_with(&user.email, async |recipient, token| {
-            let path = format!(
-                "/reset-password/{token}?email={}",
-                urlencoding::encode(&recipient.email)
-            );
-            let url = url_on(current_url, domain, &path);
+            let url = reset_url(current_url, domain, &recipient.email, &token);
             link = Some(url.clone());
 
             mail::to(&recipient).queue(ResetPasswordEmail { url, token }).await
@@ -31,4 +27,32 @@ pub async fn send_reset_link(
         .await?;
 
     Ok(link)
+}
+
+/// Makes `user` a link to choose a new password without emailing it, for someone to pass on
+/// another way. Like an emailed link, it replaces any earlier one.
+///
+/// `None` when a link was made less than a minute ago: the framework won't replace it so soon.
+pub async fn create_reset_link(
+    passwords: &Passwords<User>,
+    user: &User,
+    current_url: &str,
+    domain: &str,
+) -> laravel::Result<Option<String>> {
+    let mut link = None;
+
+    passwords
+        .send_reset_link_with(&user.email, async |recipient, token| {
+            link = Some(reset_url(current_url, domain, &recipient.email, &token));
+            Ok(())
+        })
+        .await?;
+
+    Ok(link)
+}
+
+fn reset_url(current_url: &str, domain: &str, email: &str, token: &str) -> String {
+    let path = format!("/reset-password/{token}?email={}", urlencoding::encode(email));
+
+    url_on(current_url, domain, &path)
 }

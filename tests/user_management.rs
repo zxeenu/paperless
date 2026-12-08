@@ -145,16 +145,22 @@ async fn managers_only_change_accounts_that_belong_to_their_organization_alone(
         .await
         .assert_not_found();
 
-    request(
+    let reset = request(
         &app,
         "POST",
         format!("/users/{}/password-reset", local.id),
         &tenant,
         &manager,
     )
-    .await
-    .assert_redirect();
-    assert_eq!(mail.queued::<ResetPasswordEmail>().len(), 1);
+    .await;
+    reset.assert_redirect();
+    let sent = mail.queued::<ResetPasswordEmail>();
+    assert_eq!(sent.len(), 1);
+    request(&app, "GET", "/users".into(), &tenant, &manager)
+        .with_cookies_from(&reset)
+        .await
+        .assert_inertia()
+        .flash("password_reset_link", &sent[0].mailable().url);
 
     request(&app, "GET", "/users".into(), &tenant, &manager)
         .await
@@ -268,6 +274,59 @@ async fn managing_users_needs_the_permission(app: Application) -> laravel::Resul
     )
     .await
     .assert_forbidden();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn managers_create_password_links_to_send_themselves(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let tenant = Tenant::factory().create().await?;
+    let manager = user_manager(&tenant).await?;
+    let member = member_of(&tenant, User::factory().create().await?).await?;
+    let path = format!("/users/{}/password-reset-link", member.id);
+
+    let created = request(&app, "POST", path.clone(), &tenant, &manager).await;
+    created.assert_redirect();
+    assert!(mail.queued::<ResetPasswordEmail>().is_empty());
+
+    let page = request(&app, "GET", "/users".into(), &tenant, &manager)
+        .with_cookies_from(&created)
+        .await;
+    let link = page
+        .assert_inertia()
+        .page()
+        .flash
+        .get("password_reset_link")
+        .and_then(|link| link.as_str())
+        .expect("the page gets the link")
+        .to_string();
+
+    // Another within the minute isn't made.
+    let again = request(&app, "POST", path.clone(), &tenant, &manager).await;
+    again.assert_redirect();
+    request(&app, "GET", "/users".into(), &tenant, &manager)
+        .with_cookies_from(&again)
+        .await
+        .assert_inertia()
+        .missing_flash("password_reset_link");
+
+    // It's a working link on the organization's domain.
+    let prefix = format!("http://{}/reset-password/", tenant.domain);
+    let token = link
+        .strip_prefix(&prefix)
+        .and_then(|rest| rest.split('?').next())
+        .unwrap_or_else(|| panic!("a reset link on the organization's domain: {link}"));
+    app.post("/reset-password")
+        .header("Host", &tenant.domain)
+        .json(json!({
+            "token": token,
+            "email": member.email,
+            "password": "a-new-password",
+            "password_confirmation": "a-new-password",
+        }))
+        .await
+        .assert_redirect_to("/login");
 
     Ok(())
 }

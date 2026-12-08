@@ -1,11 +1,9 @@
 import { Link, router, useForm } from "@inertiajs/react";
 import {
-    ActionIcon,
     Avatar,
     Badge,
     Box,
     Button,
-    CopyButton,
     Group,
     Modal,
     Pagination,
@@ -20,9 +18,8 @@ import {
 import { useDebouncedCallback } from "@mantine/hooks";
 import { modals } from "@mantine/modals";
 import {
-    IconCheck,
-    IconCopy,
     IconKey,
+    IconLink,
     IconPencil,
     IconSearch,
     IconShieldLock,
@@ -34,6 +31,7 @@ import {
 import { type FormEvent, useState } from "react";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import PageHeader from "@/components/PageHeader";
+import { createPasswordLink, PasswordLink, showPasswordLink } from "@/components/PasswordLink";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
@@ -101,48 +99,6 @@ function AccessButton({ user }: { user: User }) {
 
 const SHARED_ACCOUNT = "Their account is shared with other organizations; ask a platform admin";
 
-/** Shown after adding someone new: the link from their email, to hand over directly too. */
-function PasswordLink({ name, link, onDone }: { name: string; link: string; onDone: () => void }) {
-    return (
-        <Stack gap="md">
-            <Text size="sm">
-                {name} was added, and a link to choose a password is on its way to them. You can
-                also share it yourself:
-            </Text>
-            <TextInput
-                readOnly
-                value={link}
-                onFocus={(event) => event.currentTarget.select()}
-                aria-label="Password link"
-                styles={{ input: { fontFamily: "var(--mantine-font-family-monospace)" } }}
-                rightSection={
-                    <CopyButton value={link} timeout={2000}>
-                        {({ copied, copy }) => (
-                            <Tooltip label={copied ? "Copied" : "Copy link"} withArrow>
-                                <ActionIcon
-                                    variant="subtle"
-                                    color={copied ? "teal" : "gray"}
-                                    onClick={copy}
-                                    aria-label="Copy link"
-                                >
-                                    {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
-                                </ActionIcon>
-                            </Tooltip>
-                        )}
-                    </CopyButton>
-                }
-            />
-            <Text size="xs" c="dimmed">
-                It works once. Anyone with it can choose this account's password, so send it only to
-                them.
-            </Text>
-            <Group justify="flex-end">
-                <Button onClick={onDone}>Done</Button>
-            </Group>
-        </Stack>
-    );
-}
-
 function UserForm({ user, onDone }: { user: User | null; onDone: () => void }) {
     const form = useForm({ name: user?.name ?? "", email: user?.email ?? "" });
     const [passwordLink, setPasswordLink] = useState<string | null>(null);
@@ -167,7 +123,13 @@ function UserForm({ user, onDone }: { user: User | null; onDone: () => void }) {
     }
 
     if (passwordLink) {
-        return <PasswordLink name={form.data.name.trim()} link={passwordLink} onDone={onDone} />;
+        return (
+            <PasswordLink
+                message={`${form.data.name.trim()} was added, and a link to choose a password is on its way to them. You can also share it yourself:`}
+                link={passwordLink}
+                onDone={onDone}
+            />
+        );
     }
 
     return (
@@ -213,7 +175,11 @@ function sendPasswordReset(user: User) {
         children: `They'll get an email at ${user.email} with a link to choose a new password.`,
         labels: { confirm: "Send link", cancel: "Cancel" },
         onConfirm: () =>
-            router.post(`/users/${user.id}/password-reset`, {}, { preserveScroll: true }),
+            router.post(
+                `/users/${user.id}/password-reset`,
+                {},
+                { preserveScroll: true, onSuccess: (page) => showPasswordLink(page.flash, user) },
+            ),
     });
 }
 
@@ -288,6 +254,14 @@ export default function UsersIndex(props: PageProps) {
                     icon: <IconKey size={16} />,
                     disabled: (user) => (user.can.update ? false : SHARED_ACCOUNT),
                     run: sendPasswordReset,
+                },
+                {
+                    key: "password-reset-link",
+                    label: "Create password reset link",
+                    icon: <IconLink size={16} />,
+                    disabled: (user) => (user.can.update ? false : SHARED_ACCOUNT),
+                    run: (user) =>
+                        createPasswordLink(`/users/${user.id}/password-reset-link`, user),
                 },
             ],
         },

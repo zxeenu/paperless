@@ -311,15 +311,25 @@ async fn platform_admins_send_password_reset_links_to_the_users_organization(app
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant, User::factory().create().await?).await?;
 
-    app.post(format!("/platform/users/{}/password-reset", user.id))
+    let sent = app
+        .post(format!("/platform/users/{}/password-reset", user.id))
         .header("Host", PLATFORM)
         .acting_as(&admin)
-        .await
-        .assert_redirect();
+        .await;
+    sent.assert_redirect();
 
     let emails = mail.queued::<ResetPasswordEmail>();
     assert_eq!(emails.len(), 1);
     let reset = emails[0].mailable();
+
+    // The admin's page gets the same link, to hand over directly.
+    app.get(format!("/platform/users/{}", user.id))
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .with_cookies_from(&sent)
+        .await
+        .assert_inertia()
+        .flash("password_reset_link", &reset.url);
     assert!(
         reset
             .url
@@ -460,6 +470,43 @@ async fn users_can_be_filtered_by_organization(app: Application) -> laravel::Res
         .has_count("users", 1)
         .equals("users.0.id", member.id.to_string())
         .equals("filters.tenant_id", acme.id.to_string());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn platform_admins_create_password_links_without_emailing_them(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let admin = User::factory().admin().create().await?;
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant, User::factory().create().await?).await?;
+
+    let created = app
+        .post(format!("/platform/users/{}/password-reset-link", user.id))
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .await;
+    created.assert_redirect();
+    assert!(mail.queued::<ResetPasswordEmail>().is_empty());
+
+    let page = app
+        .get(format!("/platform/users/{}", user.id))
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .with_cookies_from(&created)
+        .await;
+    let link = page
+        .assert_inertia()
+        .page()
+        .flash
+        .get("password_reset_link")
+        .and_then(|link| link.as_str())
+        .expect("the page gets the link")
+        .to_string();
+    assert!(
+        link.starts_with(&format!("http://{}/reset-password/", tenant.domain)),
+        "{link}"
+    );
 
     Ok(())
 }

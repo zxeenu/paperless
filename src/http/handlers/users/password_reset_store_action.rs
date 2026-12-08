@@ -6,7 +6,7 @@ use route_macros::post;
 
 use super::managed_member;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
-use crate::http::password_resets::send_reset_link;
+use crate::http::password_resets::{PASSWORD_RESET_LINK, send_reset_link};
 use crate::messages::Message;
 use crate::models::{Tenant, User, UserPolicy};
 use crate::tenancy::current_tenant_id;
@@ -31,7 +31,9 @@ pub async fn handler(
     managed_member(&viewer, tenant_id, &user).await?;
     let tenant = Tenant::find_or_fail(tenant_id).await?;
 
-    send_reset_link(&passwords, &user, &request.url(), &tenant.domain).await?;
+    if let Some(link) = send_reset_link(&passwords, &user, &request.url(), &tenant.domain).await? {
+        inertia.flash(PASSWORD_RESET_LINK, link);
+    }
 
     Ok(inertia
         .flash(
