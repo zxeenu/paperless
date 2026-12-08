@@ -104,7 +104,9 @@
 - [ ] If users may belong to only one tenant, enforce it in the database with a unique constraint on `tenant_users.user_id` and reject cross-tenant membership in application logic. Keep platform-admin identities/roles distinct as appropriate.
 - [ ] Ensure hostname-to-tenant resolution uses configured domains; do not trust arbitrary client-supplied host or forwarded headers.
 - [ ] Configure trusted proxy headers and ensure the origin cannot be reached to bypass proxy/firewall policy.
-- [ ] Test cross-tenant access for document/workflow routes, uploads/downloads, storage keys, queues, broadcasts, and webhooks.
+- [x] Test cross-tenant access for document/workflow routes, downloads, recalls, roles, grants, users, lists, notification reads and the documents broadcast channel (`tests/tenant_isolation.rs`).
+- [ ] Test cross-tenant access for storage keys, queued jobs and the upload webhook.
+- [x] Production email: `mail:test` command, `setup` warns about local mailers in production, README covers Resend and SES.
 - [ ] Document shared-service deployment (shared app/database, tenant-specific hostnames and optional IP allowlists) separately from dedicated per-customer instances/databases.
 - [ ] Define backup/restore, migration, retention, support, and security-update policy for hosted and dedicated deployments.
 

@@ -86,6 +86,17 @@ pub async fn setup(console: &mut Console) -> laravel::Result<()> {
         .await?;
 
     console.line("Document upload notifications configured.");
+
+    // Email is the one setup step that fails silently: the local mailers accept everything.
+    let mailer = laravel::config().mail.default.clone();
+    if laravel::config().app.env.is_production() && super::mail_test::LOCAL_MAILERS.contains(&mailer.as_str()) {
+        console.warn(format!(
+            "MAIL_MAILER is `{mailer}`, so no email reaches anyone: not notifications, password resets or registration codes. Set it to `resend` or `ses`, then check with `laravel mail:test you@example.com`."
+        ));
+    } else {
+        console.line(format!("Email goes out through the `{mailer}` mailer."));
+    }
+
     console.line("Paperless setup complete!");
 
     Ok(())

@@ -212,6 +212,8 @@ The macro checks at compile time that the struct has a `tenant_id: Uuid` field, 
 
 Tenant isolation is declared once on the route instead of being repeated as an `if` in every handler.
 
+`tests/tenant_isolation.rs` checks it end to end. An admin with every permission in one organization, who also belongs to a second one and owns that organization's records, tries every route that takes an ID against them on the first organization's domain: each must answer `404` or `403` and change nothing. The same test checks that lists, the inbox, notification reads and the documents broadcast channel stay within the organization. A new route that takes an ID belongs in its list.
+
 ### `Lockable` + `LockModel`
 
 Every model is `Lockable`. `model.lock(ttl)` returns a distributed cache lock keyed by the model and its primary key (`models:<model>:<id>`).
@@ -370,6 +372,7 @@ Run any of these with `laravel <command>`, or `cargo run -- <command>` without t
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `migrate`                     | Applies the migrations in `database/migrations`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | After pulling changes that add migrations.                                                                                                                         |
 | `setup`                       | Creates the storage bucket named by `AWS_BUCKET` if it's missing, and points its upload notifications at the app's webhook (`/api/webhooks/rustfs`).                                                                                                                                                                                                                                                                                                                                                              | Once per environment, and again if the bucket or webhook changes.                                                                                                  |
+| `mail:test <address>`         | Sends a test email through the configured mailer, straight away. Warns when the mailer is `log` or `mailpit`, which deliver to no real inbox.                                                                                                                                                                                                                                                                                                                                                                     | After setting up a mail provider, or when email seems not to arrive.                                                                                               |
 | `dev:certs`                   | Trusts mkcert's local certificate authority and writes a certificate for `PLATFORM_DOMAIN` and its subdomains to `infra/certs/`, for Traefik. Skips if one exists; `--force` replaces it. Refuses to run outside `APP_ENV=local`.                                                                                                                                                                                                                                                                                 | Once per machine, before starting Traefik, or after changing `PLATFORM_DOMAIN`.                                                                                    |
 | `dev:workflow-races`          | Races workflow actions against each other on the real database (the last two approvals of a level, the same approval twice, an approval and a rejection, two starts, two new workflows for one document, discarding a draft while it starts, a recall and an approval, two recalls), each call committing on its own connection, and checks every outcome. Runs each race 20 times (`--rounds` to change), deletes everything it made, and exits `1` if any round failed. Refuses to run outside `APP_ENV=local`. | After changing how workflows start or decide. Automated tests can't catch these races: each runs in one uncommitted transaction.                                   |
 | `setup:fresh`                 | Runs `dev:certs`, `migrate`, `setup`, `setup_dev`, `db:seed permissions` and `settings:defaults --tenants` in order, stopping at the first failure.                                                                                                                                                                                                                                                                                                                                                               | To set up a new local environment.                                                                                                                                 |
@@ -445,6 +448,21 @@ node scripts/screenshots.mjs
 ```
 
 It takes the landing page on the platform domain, `https://paperless.localhost` (`APP_URL`), and runs the workflow in the `alibase` organization, `https://alibase.paperless.localhost` (`ORG_URL`), so the screenshots show what an organization's members see rather than the platform admin tabs. It signs in as that organization's admin, `ali@example.com` (`ADMIN_EMAIL`), and two of its other members, all with the password `password`, so it writes a document, a workflow and two saved signatures to your local database.
+
+## Email in production
+
+Locally, email goes to Mailpit. Production needs a real provider; Laravel for Rust supports two:
+
+- **Resend:** set `MAIL_MAILER=resend` and `RESEND_API_KEY`. No other setup.
+- **Amazon SES:** enable the `ses` feature of `laravel-rust` in `Cargo.toml`, then set `MAIL_MAILER=ses` and the usual `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (or an IAM role).
+
+Either way, set `MAIL_FROM_ADDRESS` to an address on a domain verified with the provider, and `APP_NAME` to the name people should see. Then check it:
+
+```bash
+laravel mail:test you@example.com
+```
+
+`mail:test` sends straight away rather than through the queue, so a wrong key or unverified domain fails on the spot. `setup` warns when `APP_ENV=production` still uses the `log` or `mailpit` mailer, since those accept every email and deliver none. Queued emails also need a running queue worker.
 
 ## Testing
 

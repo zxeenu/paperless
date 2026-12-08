@@ -1,6 +1,7 @@
 mod dev_certs;
 mod dev_workflow_races;
 mod inspire;
+mod mail_test;
 mod make_model;
 mod setup;
 mod setup_dev;
