@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use super::{Owner, owner_options};
 use crate::http::handlers::documents::documents_page::{DocumentWorkflowCounts, workflow_counts_by_document};
-use crate::models::{Document, DocumentKind, DocumentPolicy, PermissionName, User};
+use crate::models::{Document, DocumentKind, DocumentPolicy, DynamicTenantConfig, PermissionName, User};
 use crate::tenancy::current_tenant_id;
 
 #[laravel::query]
@@ -79,7 +79,7 @@ pub async fn handler(
         .with(Document::created_by_user)
         .order_by(Document::upload_started.desc())
         .order_by(Document::id.desc())
-        .paginate(25)
+        .paginate(DynamicTenantConfig::documents_per_page(tenant_id).await?)
         .await?;
 
     let current_page = paginator.current_page();

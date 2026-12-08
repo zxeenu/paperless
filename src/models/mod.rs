@@ -6,6 +6,8 @@ pub mod document_workflow_field;
 pub mod document_workflow_level;
 pub mod document_workflow_participant;
 pub mod document_workflow_recall;
+pub mod dynamic_platform_config;
+pub mod dynamic_tenant_config;
 pub mod impersonation_log;
 mod lockable;
 pub mod permission;
@@ -33,6 +35,8 @@ pub use document_workflow_participant::{
     DocumentWorkflowParticipant, DocumentWorkflowParticipantFactory, ParticipantStatus,
 };
 pub use document_workflow_recall::{DocumentWorkflowRecall, DocumentWorkflowRecallFactory, RecallStatus};
+pub use dynamic_platform_config::{DynamicPlatformConfig, PlatformConfigKey};
+pub use dynamic_tenant_config::{ConfigItem, ConfigKey, ConfigKeyDefinition, ConfigType, DynamicTenantConfig};
 pub use impersonation_log::ImpersonationLog;
 pub use lockable::Lockable;
 pub use permission::{GrantStatus, Permission, PermissionFactory, PermissionName};

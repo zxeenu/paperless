@@ -1,5 +1,6 @@
-import { Badge, Box, Group, Paper, SimpleGrid, Stack, Text, Title } from "@mantine/core";
+import { Badge, Box, Divider, Group, Paper, SimpleGrid, Stack, Text, Title } from "@mantine/core";
 import type { ReactNode } from "react";
+import ConfigRow from "@/components/ConfigRow";
 import LogoForm from "@/components/LogoForm";
 import PageHeader from "@/components/PageHeader";
 import { formatDate } from "@/lib/format";
@@ -62,6 +63,7 @@ export default function OrganizationShow({
     organization,
     stats,
     allowed_permissions,
+    configs,
 }: PageProps) {
     return (
         <Stack gap="lg">
@@ -93,6 +95,17 @@ export default function OrganizationShow({
                     />
                 </Card>
             </SimpleGrid>
+
+            <Card title="Settings" description="Choices that change how the app works here.">
+                <Stack gap="md">
+                    {configs.map((config, index) => (
+                        <Stack key={config.key} gap="md">
+                            {index > 0 && <Divider />}
+                            <ConfigRow config={config} />
+                        </Stack>
+                    ))}
+                </Stack>
+            </Card>
 
             <Card
                 title="Allowed permissions"

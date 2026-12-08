@@ -1,5 +1,5 @@
 use crate::http::handlers::workflows::readiness::signatories_without_boxes;
-use crate::models::{Document, DocumentKind, DocumentWorkflow, User, WorkflowStatus};
+use crate::models::{Document, DocumentKind, DocumentWorkflow, DynamicTenantConfig, User, WorkflowStatus};
 use crate::tenancy::current_tenant_id;
 
 use laravel::auth::Authenticated;
@@ -91,7 +91,7 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
         )
         .order_by(Document::upload_started.desc())
         .order_by(Document::id.desc())
-        .paginate(25)
+        .paginate(DynamicTenantConfig::documents_per_page(tenant_id).await?)
         .await?;
 
     let current_page = paginator.current_page();

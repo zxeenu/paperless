@@ -1,6 +1,7 @@
 import { useForm } from "@inertiajs/react";
 import {
     Alert,
+    Anchor,
     Box,
     Button,
     Checkbox,
@@ -21,7 +22,12 @@ import type { components } from "@/types/api";
 type LoginForm = components["schemas"]["Login"];
 type PageProps = components["schemas"]["LoginPageProps"];
 
-export default function Login({ organization_name, logo_url }: PageProps) {
+export default function Login({
+    organization_name,
+    logo_url,
+    welcome_message,
+    contact_email,
+}: PageProps) {
     const sharedData = useSharedPageProps();
     const defaultData =
         sharedData.environment === "local"
@@ -63,9 +69,10 @@ export default function Login({ organization_name, logo_url }: PageProps) {
                         )}
                         <Title order={2}>Welcome back</Title>
                         <Text c="dimmed" size="sm">
-                            {organization_name
-                                ? `Sign in to ${organization_name}'s documents.`
-                                : "Sign in to manage your documents."}
+                            {welcome_message ??
+                                (organization_name
+                                    ? `Sign in to ${organization_name}'s documents.`
+                                    : "Sign in to manage your documents.")}
                         </Text>
                     </Stack>
 
@@ -119,6 +126,15 @@ export default function Login({ organization_name, logo_url }: PageProps) {
                             </Stack>
                         </form>
                     </Paper>
+
+                    {contact_email && (
+                        <Text c="dimmed" size="xs" ta="center">
+                            Need help? Contact{" "}
+                            <Anchor href={`mailto:${contact_email}`} size="xs">
+                                {contact_email}
+                            </Anchor>
+                        </Text>
+                    )}
                 </Stack>
             </Container>
         </>

@@ -4,8 +4,10 @@ use route_macros::get;
 use serde::Serialize;
 
 use crate::http::handlers::roles::{PermissionOption, permission_options};
+use crate::models::dynamic_tenant_config::{ConfigItem, config_items};
 use crate::models::{
-    Document, DocumentKind, DocumentWorkflow, Role, Tenant, TenantPolicy, TenantUser, User, WorkflowStatus,
+    ConfigKey, Document, DocumentKind, DocumentWorkflow, DynamicTenantConfig, Role, Tenant, TenantPolicy, TenantUser,
+    User, WorkflowStatus,
 };
 use crate::tenancy::current_tenant_id;
 
@@ -16,6 +18,8 @@ pub struct OrganizationPageProps {
     pub stats: OrganizationStats,
     /// The permissions this organization's roles and grants may use, set by platform admins.
     pub allowed_permissions: Vec<PermissionOption>,
+    /// Every setting the organization may change, with its current value.
+    pub configs: Vec<ConfigItem>,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -93,6 +97,13 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
             },
             stats,
             allowed_permissions: permission_options(tenant_id).await?,
+            configs: config_items::<ConfigKey>(
+                &DynamicTenantConfig::stored(tenant_id)
+                    .await?
+                    .into_iter()
+                    .map(|config| (config.key, config.value))
+                    .collect::<Vec<_>>(),
+            ),
         },
     ))
 }

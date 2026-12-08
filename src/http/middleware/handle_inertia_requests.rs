@@ -5,7 +5,7 @@ use serde::Serialize;
 use crate::config::domains::Domains;
 use crate::http::cross_domain::url_on;
 use crate::impersonation::IMPERSONATOR_SESSION_KEY;
-use crate::models::{PermissionName, Tenant, TenantUser, User};
+use crate::models::{ConfigKey, DynamicTenantConfig, PermissionName, Tenant, TenantUser, User};
 use crate::tenancy::is_platform_only;
 
 pub struct HandleInertiaRequests;
@@ -35,6 +35,8 @@ pub struct SharedPageProps {
     pub can_view_all_documents: bool,
     /// Whether to offer the organization's Workflows page; mirrors `DocumentWorkflowPolicy::view_any`.
     pub can_view_all_workflows: bool,
+    /// Whether the sidebar offers the Folders page; the organization's `navigation.show_folders`.
+    pub show_folders: bool,
     /// Whether this host serves only the platform admin pages, so the tenant pages are left out.
     pub on_platform: bool,
     /// Where platform admins manage every tenant's users; `None` for everyone else.
@@ -53,6 +55,10 @@ impl inertia::Middleware for HandleInertiaRequests {
             None => None,
         };
         let tenant_id = tenant.as_ref().map(|tenant| tenant.id);
+        let show_folders = match tenant_id {
+            Some(tenant_id) => DynamicTenantConfig::flag(tenant_id, ConfigKey::ShowFolders).await?,
+            None => true,
+        };
 
         // The policy reads the tenant from the request context, which isn't set yet.
         let held = match (&user, tenant_id) {
@@ -91,6 +97,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             can_manage_organization => held.contains(&PermissionName::ManageOrganization),
             can_view_all_documents => held.contains(&PermissionName::ViewAnyDocument),
             can_view_all_workflows => held.contains(&PermissionName::ViewAnyWorkflow),
+            show_folders => show_folders,
             on_platform => on_platform,
             platform_url => platform_url
         })

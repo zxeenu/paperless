@@ -93,7 +93,16 @@ const platformTenantsNavigation: NavigationItem = {
     icon: IconBuilding,
     href: "/platform/tenants",
 };
-const platformNavigation = [platformUsersNavigation, platformTenantsNavigation];
+const platformSettingsNavigation: NavigationItem = {
+    label: "Platform settings",
+    icon: IconSettings,
+    href: "/platform/settings",
+};
+const platformNavigation = [
+    platformUsersNavigation,
+    platformTenantsNavigation,
+    platformSettingsNavigation,
+];
 
 const preferences: NavigationItem[] = [
     { label: "Settings", icon: IconSettings, href: "/settings" },
@@ -182,6 +191,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         can_manage_organization: canManageOrganization,
         can_view_all_documents: canViewAllDocuments,
         can_view_all_workflows: canViewAllWorkflows,
+        show_folders: showFolders,
         on_platform: onPlatform,
         platform_url: platformUrl,
         organization_name: organizationName,
@@ -337,7 +347,9 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                             {onPlatform
                                 ? platformNavigation.map(renderNavLink)
                                 : [
-                                      ...navigation,
+                                      ...navigation.filter(
+                                          (item) => showFolders || item.href !== "/folders",
+                                      ),
                                       ...(canViewUsers ? [usersNavigation] : []),
                                       ...(canManageRoles ? [rolesNavigation] : []),
                                   ].map(renderNavLink)}

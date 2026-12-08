@@ -67,7 +67,7 @@
 - [ ] PDF validation on upload: check the file really is a PDF, and enforce a file size limit.
 - [ ] `tenant_configs`: per-organization limits and plan, such as seats, subscription, and the number of documents that can be uploaded per term.
 - [x] Creating an organization can also name its first admin (optional): a new account (name needed) is emailed a set-password link on the organization's domain; an existing account just joins. Either way they become a member holding the Admin role.
-- [ ] `dynamic_configs`: arbitrary feature settings, configurable for the platform and for each organization.
+- [x] `dynamic_configs`: arbitrary feature settings, configurable for the platform and for each organization. Keys are declared in code (`ConfigKey`, `PlatformConfigKey`) with a type (text, on/off, number or JSON object) and a default; values are checked against the type when saved. Organizations edit theirs on `/organization` (needs `organization.manage`), platform admins edit the platform's on `/platform/settings`. Stored in `dynamic_tenant_configs` and `dynamic_platform_configs`.
 - [ ] `tenant_notification_configs`: organization admins set each notification type to `enabled`, `disabled`, `enabled_but_user_override_allowed` or `disabled_but_user_override_allowed`.
 - [ ] `user_notification_configs`: a user's choice for each notification type whose organization setting allows an override.
 
