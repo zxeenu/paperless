@@ -20,12 +20,17 @@ pub struct SharedPageProps {
     pub user_name: Option<String>,
     /// The organization being viewed, whose `tenants.{id}.documents` channel carries document changes.
     pub tenant_id: Option<laravel::db::sqlx::types::uuid::Uuid>,
+    /// The organization's name and logo, for the header; set with `tenant_id`.
+    pub organization_name: Option<String>,
+    pub organization_logo_url: Option<String>,
     /// The real user's name, while they act as `user_id`.
     pub impersonator_name: Option<String>,
     /// Whether to offer the Users page; mirrors `UserPolicy::view_any`.
     pub can_view_users: bool,
     /// Whether to offer the Roles page; mirrors `RolePolicy::manage`.
     pub can_manage_roles: bool,
+    /// Whether to offer the Organization page; mirrors `TenantPolicy::manage`.
+    pub can_manage_organization: bool,
     /// Whether this host serves only the platform admin pages, so the tenant pages are left out.
     pub on_platform: bool,
     /// Where platform admins manage every tenant's users; `None` for everyone else.
@@ -39,10 +44,11 @@ impl inertia::Middleware for HandleInertiaRequests {
 
         // Shared props are built before route middleware such as `identify_tenant` runs, so the
         // tenant is looked up from the host here rather than read from the request context.
-        let tenant_id = match &user {
-            Some(user) => member_tenant_id(&request.host().to_lowercase(), user).await?,
+        let tenant = match &user {
+            Some(user) => member_tenant(&request.host(), user).await?,
             None => None,
         };
+        let tenant_id = tenant.as_ref().map(|tenant| tenant.id);
 
         // The policy reads the tenant from the request context, which isn't set yet.
         let held = match (&user, tenant_id) {
@@ -73,9 +79,12 @@ impl inertia::Middleware for HandleInertiaRequests {
             user_id => user.as_ref().map(|user| user.id),
             user_name => user.as_ref().map(|user| user.name.clone()),
             tenant_id => tenant_id,
+            organization_name => tenant.as_ref().map(|tenant| tenant.name.clone()),
+            organization_logo_url => tenant.as_ref().and_then(Tenant::logo_url),
             impersonator_name => impersonator_name,
             can_view_users => held.contains(&PermissionName::ViewUsers),
             can_manage_roles => held.contains(&PermissionName::ManageRoles),
+            can_manage_organization => held.contains(&PermissionName::ManageOrganization),
             on_platform => on_platform,
             platform_url => platform_url
         })
@@ -86,22 +95,16 @@ impl inertia::Middleware for HandleInertiaRequests {
     }
 }
 
-/// The organization at `domain`, but only when the user is one of its members.
-async fn member_tenant_id(domain: &str, user: &User) -> laravel::Result<Option<laravel::db::sqlx::types::uuid::Uuid>> {
-    let Some(tenant_id) = Tenant::query()
-        .filter(Tenant::domain.eq(domain))
-        .pluck(Tenant::id)
-        .await?
-        .into_iter()
-        .next()
-    else {
+/// The organization at `host`, but only when the user is one of its members.
+async fn member_tenant(host: &str, user: &User) -> laravel::Result<Option<Tenant>> {
+    let Some(tenant) = Tenant::for_host(host).await? else {
         return Ok(None);
     };
 
     let member = TenantUser::query()
-        .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.eq(user.id))
+        .filter(TenantUser::tenant_id.eq(tenant.id) & TenantUser::user_id.eq(user.id))
         .exists()
         .await?;
 
-    Ok(member.then_some(tenant_id))
+    Ok(member.then_some(tenant))
 }

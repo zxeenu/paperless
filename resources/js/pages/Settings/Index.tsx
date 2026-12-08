@@ -12,7 +12,7 @@ import {
     TextInput,
     Title,
 } from "@mantine/core";
-import { IconBell, IconBuilding, IconLock, IconUser } from "@tabler/icons-react";
+import { IconBell, IconLock, IconUser } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import PageHeader from "@/components/PageHeader";
 import PlaceholderNotice from "@/components/PlaceholderNotice";
@@ -56,7 +56,7 @@ function Section({
 export default function SettingsIndex({ title }: PageProps) {
     return (
         <Stack gap="lg">
-            <PageHeader title={title} description="Manage your account and organization." />
+            <PageHeader title={title} description="Manage your account." />
 
             <PlaceholderNotice>Settings can't be changed yet.</PlaceholderNotice>
 
@@ -64,9 +64,6 @@ export default function SettingsIndex({ title }: PageProps) {
                 <Tabs.List style={{ overflowX: "auto", flexWrap: "nowrap" }}>
                     <Tabs.Tab value="profile" leftSection={<IconUser size={16} />}>
                         Profile
-                    </Tabs.Tab>
-                    <Tabs.Tab value="organization" leftSection={<IconBuilding size={16} />}>
-                        Organization
                     </Tabs.Tab>
                     <Tabs.Tab value="notifications" leftSection={<IconBell size={16} />}>
                         Notifications
@@ -80,16 +77,6 @@ export default function SettingsIndex({ title }: PageProps) {
                     <Section title="Profile" description="How you appear to signatories.">
                         <TextInput label="Name" placeholder="Your name" disabled />
                         <TextInput label="Email" placeholder="you@example.com" disabled />
-                    </Section>
-                </Tabs.Panel>
-
-                <Tabs.Panel value="organization">
-                    <Section
-                        title="Organization"
-                        description="Details shared by everyone in your organization."
-                    >
-                        <TextInput label="Organization name" disabled />
-                        <TextInput label="Domain" disabled />
                     </Section>
                 </Tabs.Panel>
 

@@ -4,6 +4,7 @@ import {
     Button,
     Checkbox,
     Group,
+    Image,
     Modal,
     Paper,
     ScrollArea,
@@ -20,12 +21,14 @@ import {
     IconCopy,
     IconKey,
     IconPencil,
+    IconPhoto,
     IconPlus,
     IconSearch,
     IconTrash,
 } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import LogoForm from "@/components/LogoForm";
 import PageHeader from "@/components/PageHeader";
 import type { components } from "@/types/api";
 
@@ -34,7 +37,10 @@ type Tenant = PageProps["tenants"][number];
 type PermissionOption = PageProps["permission_options"][number];
 type TenantOption = PageProps["tenant_options"][number];
 
-type Dialog = { kind: "permissions" | "copy" | "details"; tenant: Tenant } | { kind: "new" } | null;
+type Dialog =
+    | { kind: "permissions" | "copy" | "details" | "logo"; tenant: Tenant }
+    | { kind: "new" }
+    | null;
 
 /** Lowercase letters, digits and dashes, as slugs are stored. */
 function slugify(name: string) {
@@ -293,6 +299,12 @@ export default function PlatformTenantsIndex(props: PageProps) {
                     run: (tenant) => setDialog({ kind: "details", tenant }),
                 },
                 {
+                    key: "logo",
+                    label: "Change logo",
+                    icon: <IconPhoto size={16} />,
+                    run: (tenant) => setDialog({ kind: "logo", tenant }),
+                },
+                {
                     key: "permissions",
                     label: "Edit permissions",
                     icon: <IconKey size={16} />,
@@ -371,12 +383,25 @@ export default function PlatformTenantsIndex(props: PageProps) {
                             {props.tenants.map((tenant) => (
                                 <Table.Tr key={tenant.id}>
                                     <Table.Td>
-                                        <Text size="sm" fw={500}>
-                                            {tenant.name}
-                                        </Text>
-                                        <Text size="xs" c="dimmed">
-                                            {tenant.domain}
-                                        </Text>
+                                        <Group gap="sm" wrap="nowrap">
+                                            {tenant.logo_url && (
+                                                <Image
+                                                    src={tenant.logo_url}
+                                                    alt=""
+                                                    h={28}
+                                                    w="auto"
+                                                    fit="contain"
+                                                />
+                                            )}
+                                            <div>
+                                                <Text size="sm" fw={500}>
+                                                    {tenant.name}
+                                                </Text>
+                                                <Text size="xs" c="dimmed">
+                                                    {tenant.domain}
+                                                </Text>
+                                            </div>
+                                        </Group>
                                     </Table.Td>
                                     <Table.Td>
                                         <Group gap={4}>
@@ -452,6 +477,22 @@ export default function PlatformTenantsIndex(props: PageProps) {
                         key={dialog.kind === "details" ? dialog.tenant.id : "new"}
                         tenant={dialog.kind === "details" ? dialog.tenant : null}
                         options={props.permission_options}
+                        onDone={close}
+                    />
+                )}
+            </Modal>
+
+            <Modal
+                opened={dialog?.kind === "logo"}
+                onClose={close}
+                title={`${dialog?.kind === "logo" ? dialog.tenant.name : "Organization"} logo`}
+            >
+                {dialog?.kind === "logo" && (
+                    <LogoForm
+                        key={dialog.tenant.id}
+                        logoUrl={dialog.tenant.logo_url}
+                        action={`/platform/tenants/${dialog.tenant.id}/logo`}
+                        organizationName={dialog.tenant.name}
                         onDone={close}
                     />
                 )}

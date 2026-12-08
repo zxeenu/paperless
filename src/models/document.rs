@@ -16,6 +16,8 @@ use serde::{Deserialize, Serialize};
 pub enum DocumentKind {
     Document,
     Signature,
+    /// An organization's logo, uploaded through the app and complete as soon as it's created.
+    Logo,
 }
 
 #[tenant_owned]

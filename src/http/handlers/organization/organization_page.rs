@@ -1,0 +1,98 @@
+use laravel::auth::{Authenticated, Authorizable};
+use laravel::inertia::{self, Page};
+use route_macros::get;
+use serde::Serialize;
+
+use crate::http::handlers::roles::{PermissionOption, permission_options};
+use crate::models::{
+    Document, DocumentKind, DocumentWorkflow, Role, Tenant, TenantPolicy, TenantUser, User, WorkflowStatus,
+};
+use crate::tenancy::current_tenant_id;
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct OrganizationPageProps {
+    pub title: String,
+    pub organization: OrganizationDetails,
+    pub stats: OrganizationStats,
+    /// The permissions this organization's roles and grants may use, set by platform admins.
+    pub allowed_permissions: Vec<PermissionOption>,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct OrganizationDetails {
+    pub name: String,
+    pub slug: String,
+    pub domain: String,
+    pub logo_url: Option<String>,
+    pub created_at: String,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct OrganizationStats {
+    pub members: u64,
+    /// Documents in use: not deactivated or deleted. Signatures and logos aren't counted.
+    pub documents: u64,
+    /// Workflows still running: started and not yet finished.
+    pub workflows_in_progress: u64,
+    pub workflows_approved: u64,
+    /// Roles that aren't deactivated or deleted.
+    pub active_roles: u64,
+}
+
+/// The current organization's details, logo and figures, for the people who manage it.
+#[get(path = "/organization", group = Web, props = OrganizationPageProps)]
+pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
+    user.authorize(TenantPolicy::manage, ()).await?;
+
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(404))?;
+    let tenant = Tenant::find_or_fail(tenant_id).await?;
+
+    let workflows = || {
+        DocumentWorkflow::query()
+            .filter(DocumentWorkflow::tenant_id.eq(tenant_id) & DocumentWorkflow::deleted_at.is_null())
+    };
+
+    let stats = OrganizationStats {
+        members: TenantUser::query()
+            .filter(TenantUser::tenant_id.eq(tenant_id))
+            .count()
+            .await?,
+        documents: Document::query()
+            .filter(
+                Document::tenant_id.eq(tenant_id)
+                    & Document::kind.eq(DocumentKind::Document)
+                    & Document::deactivated_at.is_null()
+                    & Document::deleted_at.is_null(),
+            )
+            .count()
+            .await?,
+        workflows_in_progress: workflows()
+            .filter(DocumentWorkflow::status.is_in([WorkflowStatus::Pending, WorkflowStatus::RecallPending]))
+            .count()
+            .await?,
+        workflows_approved: workflows()
+            .filter(DocumentWorkflow::status.eq(WorkflowStatus::Approved))
+            .count()
+            .await?,
+        active_roles: Role::query()
+            .filter(Role::tenant_id.eq(tenant_id) & Role::deactivated_at.is_null() & Role::deleted_at.is_null())
+            .count()
+            .await?,
+    };
+
+    Ok(inertia::render(
+        "Organization/Show",
+        OrganizationPageProps {
+            title: "Organization".to_string(),
+            organization: OrganizationDetails {
+                logo_url: tenant.logo_url(),
+                created_at: tenant.created_at.to_string(),
+                name: tenant.name,
+                slug: tenant.slug,
+                domain: tenant.domain,
+            },
+            stats,
+            allowed_permissions: permission_options(tenant_id).await?,
+        },
+    ))
+}

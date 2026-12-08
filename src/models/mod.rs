@@ -38,7 +38,7 @@ pub use permission_assignment::{PermissionAssignment, PermissionAssignmentFactor
 pub use role::{Role, RoleFactory, RolePolicy};
 pub use role_assignment::{RoleAssignment, RoleAssignmentFactory};
 pub use role_permission::{RolePermission, RolePermissionFactory};
-pub use tenant::{Tenant, TenantFactory};
+pub use tenant::{Tenant, TenantFactory, TenantPolicy};
 pub use tenant_owned::TenantOwned;
 pub use tenant_permission::{TenantPermission, TenantPermissionFactory};
 pub use tenant_user::{TenantUser, TenantUserFactory};

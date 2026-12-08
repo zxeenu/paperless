@@ -35,6 +35,8 @@ pub struct PlatformTenantListItem {
     pub name: String,
     pub slug: String,
     pub domain: String,
+    /// Served on the platform domain, since the organization's own `/organization/logo` isn't.
+    pub logo_url: Option<String>,
     pub member_count: u64,
     /// Whether it holds documents or signatures, which stop it being deleted.
     pub has_documents: bool,
@@ -96,6 +98,9 @@ pub async fn handler(
 
             PlatformTenantListItem {
                 id: tenant.id,
+                logo_url: tenant
+                    .logo_document_id
+                    .map(|document_id| format!("/platform/tenants/{}/logo?v={document_id}", tenant.id)),
                 member_count: members.iter().filter(|tenant_id| **tenant_id == tenant.id).count() as u64,
                 has_documents: with_documents.contains(&tenant.id),
                 permissions: PermissionName::ALL

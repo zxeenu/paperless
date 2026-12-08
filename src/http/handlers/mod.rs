@@ -2,6 +2,8 @@ pub mod dashboard;
 pub mod documents;
 pub mod folders;
 pub mod impersonation;
+pub mod organization;
+pub mod organization_logo;
 pub mod permission_assignments;
 pub mod platform;
 pub mod profile;

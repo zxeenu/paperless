@@ -59,9 +59,9 @@
 - [ ] Organization workflows page: the same for workflows, across all creators and signatories.
 - [ ] Folders: a document in a folder can be viewed by everyone with access to that folder. Access is granted to a user, a group of users, or the whole organization. Replaces the placeholder Folders page.
     - [ ] User groups, to grant folder access to.
-- [ ] Organization logo, uploaded by admins or anyone with the right permission; shown in the app.
+- [x] Organization page (`/organization`, `organization.manage`, `TenantPolicy::manage`; in the sidebar for holders): the organization's details, figures (members, documents, workflows in progress and approved, active roles), allowed permissions, and its logo. The logo is uploaded or removed there (`POST`/`DELETE /organization/logo`) or by platform admins from the Organizations page (`/platform/tenants/{tenant}/logo`): an `image` of 1 MB or less, no SVG, stored as a `logo` document linked by `tenants.logo_document_id` (a composite FK, so it must be the organization's own document); a replaced or removed logo's document is soft-deleted. `GET /organization/logo` serves it publicly for the login page and header.
 - [ ] Protected roles: mark roles in each organization that can't be deleted (generalising today's locked Admin role).
-- [ ] Login page shows whose application it is: resolve the organization from the hostname and show its name (and logo).
+- [x] Login page shows whose application it is: the organization at the hostname, with its name and logo.
 - [ ] Bulk user upload from a CSV.
 - [ ] PDF validation on upload: check the file really is a PDF, and enforce a file size limit.
 - [ ] `tenant_configs`: per-organization limits and plan, such as seats, subscription, and the number of documents that can be uploaded per term.

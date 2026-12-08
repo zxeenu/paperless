@@ -1,0 +1,123 @@
+import { Badge, Box, Group, Paper, SimpleGrid, Stack, Text, Title } from "@mantine/core";
+import type { ReactNode } from "react";
+import LogoForm from "@/components/LogoForm";
+import PageHeader from "@/components/PageHeader";
+import { formatDate } from "@/lib/format";
+import type { components } from "@/types/api";
+
+type PageProps = components["schemas"]["OrganizationPageProps"];
+
+function Card({
+    title,
+    description,
+    children,
+}: {
+    title: string;
+    description?: string;
+    children: ReactNode;
+}) {
+    return (
+        <Paper withBorder radius="sm" p="md">
+            <Stack gap="md">
+                <Box>
+                    <Title order={4}>{title}</Title>
+                    {description && (
+                        <Text size="xs" c="dimmed">
+                            {description}
+                        </Text>
+                    )}
+                </Box>
+                {children}
+            </Stack>
+        </Paper>
+    );
+}
+
+function Detail({ label, value }: { label: string; value: ReactNode }) {
+    return (
+        <Box>
+            <Text size="xs" c="dimmed">
+                {label}
+            </Text>
+            <Text size="sm">{value}</Text>
+        </Box>
+    );
+}
+
+function Figure({ label, value }: { label: string; value: number }) {
+    return (
+        <Paper withBorder radius="sm" p="md">
+            <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
+                {label}
+            </Text>
+            <Text size="xl" fw={600}>
+                {value}
+            </Text>
+        </Paper>
+    );
+}
+
+export default function OrganizationShow({
+    title,
+    organization,
+    stats,
+    allowed_permissions,
+}: PageProps) {
+    return (
+        <Stack gap="lg">
+            <PageHeader title={title} description={`How ${organization.name} is set up.`} />
+
+            <SimpleGrid cols={{ base: 2, sm: 3, lg: 5 }}>
+                <Figure label="Members" value={stats.members} />
+                <Figure label="Documents" value={stats.documents} />
+                <Figure label="Workflows in progress" value={stats.workflows_in_progress} />
+                <Figure label="Workflows approved" value={stats.workflows_approved} />
+                <Figure label="Active roles" value={stats.active_roles} />
+            </SimpleGrid>
+
+            <SimpleGrid cols={{ base: 1, md: 2 }}>
+                <Card title="Details" description="Set by platform admins.">
+                    <SimpleGrid cols={2}>
+                        <Detail label="Name" value={organization.name} />
+                        <Detail label="Slug" value={organization.slug} />
+                        <Detail label="Domain" value={organization.domain} />
+                        <Detail label="Created" value={formatDate(organization.created_at)} />
+                    </SimpleGrid>
+                </Card>
+
+                <Card title="Logo" description="Shown in the header and on the sign-in page.">
+                    <LogoForm
+                        logoUrl={organization.logo_url}
+                        action="/organization/logo"
+                        organizationName={organization.name}
+                    />
+                </Card>
+            </SimpleGrid>
+
+            <Card
+                title="Allowed permissions"
+                description="What roles and direct grants here may give. Platform admins choose these."
+            >
+                <Group gap={6}>
+                    {allowed_permissions.length === 0 ? (
+                        <Text size="sm" c="dimmed">
+                            None
+                        </Text>
+                    ) : (
+                        allowed_permissions.map((permission) => (
+                            <Badge
+                                key={permission.name}
+                                variant="light"
+                                color="gray"
+                                tt="none"
+                                title={permission.description}
+                            >
+                                {permission.label}
+                            </Badge>
+                        ))
+                    )}
+                </Group>
+            </Card>
+        </Stack>
+    );
+}

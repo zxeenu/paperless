@@ -3,6 +3,7 @@
 pub mod memberships;
 pub mod permission_assignments;
 pub mod role_assignments;
+pub mod tenant_logos;
 pub mod tenant_permission_copies;
 pub mod tenant_permissions;
 pub mod tenants;

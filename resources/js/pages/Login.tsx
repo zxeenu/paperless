@@ -5,6 +5,7 @@ import {
     Button,
     Checkbox,
     Container,
+    Image,
     Paper,
     PasswordInput,
     Stack,
@@ -18,8 +19,9 @@ import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import type { components } from "@/types/api";
 
 type LoginForm = components["schemas"]["Login"];
+type PageProps = components["schemas"]["LoginPageProps"];
 
-export default function Login() {
+export default function Login({ organization_name, logo_url }: PageProps) {
     const sharedData = useSharedPageProps();
     const defaultData =
         sharedData.environment === "local"
@@ -50,9 +52,20 @@ export default function Login() {
             <Container size={420} my="xl">
                 <Stack gap="lg">
                     <Stack align="center" gap="xs">
+                        {logo_url && (
+                            <Image
+                                src={logo_url}
+                                alt={organization_name ?? "Logo"}
+                                h={64}
+                                w="auto"
+                                fit="contain"
+                            />
+                        )}
                         <Title order={2}>Welcome back</Title>
                         <Text c="dimmed" size="sm">
-                            Sign in to manage your documents.
+                            {organization_name
+                                ? `Sign in to ${organization_name}'s documents.`
+                                : "Sign in to manage your documents."}
                         </Text>
                     </Stack>
 

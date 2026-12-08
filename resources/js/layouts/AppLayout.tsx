@@ -2,14 +2,17 @@ import { Head, Link, usePage } from "@inertiajs/react";
 import {
     ActionIcon,
     AppShell,
+    Avatar,
+    Box,
     Burger,
     Divider,
     Group,
+    Image,
     NavLink,
     Stack,
     Text,
-    Title,
     Tooltip,
+    UnstyledButton,
 } from "@mantine/core";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import {
@@ -57,6 +60,11 @@ const navigation: NavigationItem[] = [
 
 const usersNavigation: NavigationItem = { label: "Users", icon: IconUsers, href: "/users" };
 const rolesNavigation: NavigationItem = { label: "Roles", icon: IconShieldLock, href: "/roles" };
+const organizationNavigation: NavigationItem = {
+    label: "Organization",
+    icon: IconBuilding,
+    href: "/organization",
+};
 const platformUsersNavigation: NavigationItem = {
     label: "All users",
     icon: IconUsersGroup,
@@ -89,6 +97,62 @@ function getInitialSidebarState() {
     }
 }
 
+/** The product, with the organization it's serving underneath. */
+function Brand({ logoUrl, subtitle }: { logoUrl?: string | null; subtitle?: string }) {
+    const mark = logoUrl ? (
+        <Box
+            w={36}
+            h={36}
+            p={4}
+            style={{
+                borderRadius: "var(--mantine-radius-md)",
+                border: "1px solid var(--mantine-color-default-border)",
+                background: "var(--mantine-color-body)",
+                display: "grid",
+                placeItems: "center",
+                flexShrink: 0,
+            }}
+        >
+            <Image src={logoUrl} alt="" h="100%" w="100%" fit="contain" />
+        </Box>
+    ) : (
+        <Avatar
+            name={subtitle ?? "Paperless"}
+            variant="gradient"
+            gradient={{ from: "indigo", to: "cyan", deg: 135 }}
+            radius="md"
+            size={36}
+        />
+    );
+
+    return (
+        <UnstyledButton component={Link} href="/dashboard" aria-label="Paperless home">
+            <Group gap="sm" wrap="nowrap">
+                {mark}
+                <Stack gap={2} style={{ minWidth: 0 }}>
+                    <Text fw={800} size="lg" lh={1} style={{ letterSpacing: "-0.02em" }}>
+                        Paperless
+                    </Text>
+                    {subtitle && (
+                        <Text
+                            size="10px"
+                            fw={600}
+                            c="dimmed"
+                            tt="uppercase"
+                            lh={1.2}
+                            truncate="end"
+                            maw={{ base: 140, sm: 240 }}
+                            style={{ letterSpacing: "0.08em" }}
+                        >
+                            {subtitle}
+                        </Text>
+                    )}
+                </Stack>
+            </Group>
+        </UnstyledButton>
+    );
+}
+
 export default function AppLayout({ children, title = "Paperless" }: AppLayoutProps) {
     const [opened, { toggle, close }] = useDisclosure();
     const [collapsed, setCollapsed] = useState(getInitialSidebarState);
@@ -97,8 +161,11 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
     const {
         can_view_users: canViewUsers,
         can_manage_roles: canManageRoles,
+        can_manage_organization: canManageOrganization,
         on_platform: onPlatform,
         platform_url: platformUrl,
+        organization_name: organizationName,
+        organization_logo_url: organizationLogoUrl,
     } = useSharedPageProps();
 
     // Actions that redirect back flash a `message` for the user.
@@ -210,7 +277,12 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                         <Group>
                             <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
 
-                            <Title order={3}>Paperless</Title>
+                            <Brand
+                                logoUrl={organizationLogoUrl}
+                                subtitle={
+                                    onPlatform ? "Platform admin" : (organizationName ?? undefined)
+                                }
+                            />
                         </Group>
 
                         <Group gap="sm">
@@ -240,6 +312,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                                       ...navigation,
                                       ...(canViewUsers ? [usersNavigation] : []),
                                       ...(canManageRoles ? [rolesNavigation] : []),
+                                      ...(canManageOrganization ? [organizationNavigation] : []),
                                   ].map(renderNavLink)}
                         </Stack>
 
