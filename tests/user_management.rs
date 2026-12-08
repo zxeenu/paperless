@@ -41,10 +41,10 @@ async fn managers_add_new_people_who_choose_their_own_password(app: Application)
     let tenant = Tenant::factory().create().await?;
     let manager = user_manager(&tenant).await?;
 
-    request(&app, "POST", "/users".into(), &tenant, &manager)
+    let added = request(&app, "POST", "/users".into(), &tenant, &manager)
         .json(json!({ "name": "Ada Lovelace", "email": "Ada@Example.com" }))
-        .await
-        .assert_redirect();
+        .await;
+    added.assert_redirect();
 
     let user = User::query()
         .filter(User::email.eq("ada@example.com"))
@@ -57,6 +57,13 @@ async fn managers_add_new_people_who_choose_their_own_password(app: Application)
     let sent = mail.queued::<ResetPasswordEmail>();
     assert_eq!(sent.len(), 1);
     assert!(sent[0].mailable().url.contains(&tenant.domain));
+
+    // The page that added them gets the same link, to hand over directly.
+    request(&app, "GET", "/users".into(), &tenant, &manager)
+        .with_cookies_from(&added)
+        .await
+        .assert_inertia()
+        .flash("password_reset_link", &sent[0].mailable().url);
 
     // Adding them again is refused.
     request(&app, "POST", "/users".into(), &tenant, &manager)
@@ -75,14 +82,19 @@ async fn adding_someone_with_an_account_elsewhere_just_adds_them(app: Applicatio
     let manager = user_manager(&tenant).await?;
     let existing = member_of(&elsewhere, User::factory().create().await?).await?;
 
-    request(&app, "POST", "/users".into(), &tenant, &manager)
+    let added = request(&app, "POST", "/users".into(), &tenant, &manager)
         .json(json!({ "name": "Someone else", "email": existing.email }))
-        .await
-        .assert_redirect();
+        .await;
+    added.assert_redirect();
 
     assert!(TenantUser::is_member(tenant.id, existing.id).await?);
     assert_eq!(User::find_or_fail(existing.id).await?.name, existing.name);
     assert!(mail.queued::<ResetPasswordEmail>().is_empty());
+    request(&app, "GET", "/users".into(), &tenant, &manager)
+        .with_cookies_from(&added)
+        .await
+        .assert_inertia()
+        .missing_flash("password_reset_link");
 
     Ok(())
 }

@@ -1,6 +1,7 @@
+use crate::config::domains::Domains;
 use crate::http::handlers::{dashboard, platform};
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
-use crate::models::User;
+use crate::models::{Tenant, TenantUser, User};
 use crate::tenancy::is_platform_only;
 use laravel::auth::Auth;
 use laravel::hash::Password;
@@ -48,11 +49,22 @@ pub async fn handler(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::R
         return Err(error);
     }
 
-    rate_limit::clear(&key).await?;
-
     let Some(user) = auth.user().await? else {
         laravel::abort!(401);
     };
+
+    // Same answer as a wrong password, so this page doesn't reveal accounts in other
+    // organizations.
+    if !may_sign_in_at(&user, &login.request().host()).await? {
+        auth.logout().await?;
+        rate_limit::hit(&key, limit).await?;
+
+        let mut errors = InvalidInput::new();
+        errors.add("email", "These credentials do not match our records.");
+        return Err(errors.into());
+    }
+
+    rate_limit::clear(&key).await?;
 
     if user.is_disabled() {
         auth.logout().await?;
@@ -67,4 +79,16 @@ pub async fn handler(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::R
     }
 
     Ok(Redirect::intended(dashboard::dashboard_page::handler, ()))
+}
+
+/// Members sign in at their organization's domain, and platform admins at the platform domain.
+async fn may_sign_in_at(user: &User, host: &str) -> laravel::Result<bool> {
+    if user.is_platform_admin() && host.eq_ignore_ascii_case(&laravel::config().section::<Domains>().platform) {
+        return Ok(true);
+    }
+
+    match Tenant::for_host(host).await? {
+        Some(tenant) => TenantUser::is_member(tenant.id, user.id).await,
+        None => Ok(false),
+    }
 }

@@ -5,7 +5,7 @@ use laravel::validation::{InvalidInput, ValidRequest};
 use route_macros::post;
 
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
-use crate::http::password_resets::send_reset_link;
+use crate::http::password_resets::{PASSWORD_RESET_LINK, send_reset_link};
 use crate::messages::Message;
 use crate::models::{Tenant, TenantUser, User, UserPolicy, UserRole};
 use crate::tenancy::current_tenant_id;
@@ -51,6 +51,7 @@ pub async fn handler(
         return Err(errors.into());
     }
 
+    let mut reset_link = None;
     let (user, message) = match existing {
         Some(user) => {
             let message = format!(
@@ -68,7 +69,7 @@ pub async fn handler(
                 password: laravel::str::random(64),
             })
             .await?;
-            send_reset_link(&passwords, &user, &request.request().url(), &tenant.domain).await?;
+            reset_link = send_reset_link(&passwords, &user, &request.request().url(), &tenant.domain).await?;
 
             let message = format!(
                 "{} was added, and a link to choose a password is on its way.",
@@ -84,6 +85,11 @@ pub async fn handler(
         role: "member",
     })
     .await?;
+
+    // The modal shows the link too, for when the email is slow to arrive, or goes to a log locally.
+    if let Some(link) = reset_link {
+        inertia.flash(PASSWORD_RESET_LINK, link);
+    }
 
     Ok(inertia.flash("message", Message::info(message)).back())
 }

@@ -1,9 +1,11 @@
 import { Link, router, useForm } from "@inertiajs/react";
 import {
+    ActionIcon,
     Avatar,
     Badge,
     Box,
     Button,
+    CopyButton,
     Group,
     Modal,
     Pagination,
@@ -18,6 +20,8 @@ import {
 import { useDebouncedCallback } from "@mantine/hooks";
 import { modals } from "@mantine/modals";
 import {
+    IconCheck,
+    IconCopy,
     IconKey,
     IconPencil,
     IconSearch,
@@ -97,15 +101,73 @@ function AccessButton({ user }: { user: User }) {
 
 const SHARED_ACCOUNT = "Their account is shared with other organizations; ask a platform admin";
 
+/** Shown after adding someone new: the link from their email, to hand over directly too. */
+function PasswordLink({ name, link, onDone }: { name: string; link: string; onDone: () => void }) {
+    return (
+        <Stack gap="md">
+            <Text size="sm">
+                {name} was added, and a link to choose a password is on its way to them. You can
+                also share it yourself:
+            </Text>
+            <TextInput
+                readOnly
+                value={link}
+                onFocus={(event) => event.currentTarget.select()}
+                aria-label="Password link"
+                styles={{ input: { fontFamily: "var(--mantine-font-family-monospace)" } }}
+                rightSection={
+                    <CopyButton value={link} timeout={2000}>
+                        {({ copied, copy }) => (
+                            <Tooltip label={copied ? "Copied" : "Copy link"} withArrow>
+                                <ActionIcon
+                                    variant="subtle"
+                                    color={copied ? "teal" : "gray"}
+                                    onClick={copy}
+                                    aria-label="Copy link"
+                                >
+                                    {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
+                                </ActionIcon>
+                            </Tooltip>
+                        )}
+                    </CopyButton>
+                }
+            />
+            <Text size="xs" c="dimmed">
+                It works once. Anyone with it can choose this account's password, so send it only to
+                them.
+            </Text>
+            <Group justify="flex-end">
+                <Button onClick={onDone}>Done</Button>
+            </Group>
+        </Stack>
+    );
+}
+
 function UserForm({ user, onDone }: { user: User | null; onDone: () => void }) {
     const form = useForm({ name: user?.name ?? "", email: user?.email ?? "" });
+    const [passwordLink, setPasswordLink] = useState<string | null>(null);
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        const visit = { preserveScroll: true, onSuccess: onDone };
 
-        if (user) form.patch(`/users/${user.id}`, visit);
-        else form.post("/users", visit);
+        if (user) {
+            form.patch(`/users/${user.id}`, { preserveScroll: true, onSuccess: onDone });
+            return;
+        }
+
+        form.post("/users", {
+            preserveScroll: true,
+            onSuccess: (page) => {
+                // Only a new account gets one; someone who already had an account just joins.
+                const link = page.flash.password_reset_link;
+                if (typeof link === "string") setPasswordLink(link);
+                else onDone();
+            },
+        });
+    }
+
+    if (passwordLink) {
+        return <PasswordLink name={form.data.name.trim()} link={passwordLink} onDone={onDone} />;
     }
 
     return (
