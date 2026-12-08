@@ -56,7 +56,7 @@ function impersonate(user: User) {
 }
 
 function ImpersonateButton({ user }: { user: User }) {
-    const reason = user.is_you ? "This is you" : null;
+    const reason = user.impersonation_refusal;
 
     const button = (
         <Button

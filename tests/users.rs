@@ -147,6 +147,85 @@ async fn a_member_can_impersonate_and_switch_back(app: Application) -> laravel::
 }
 
 #[laravel::test]
+async fn impersonating_never_gains_permissions(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let actor = member_of(&tenant, "Ada").await?;
+    grant(tenant.id, &actor, PermissionName::ImpersonateUsers).await?;
+    grant(tenant.id, &actor, PermissionName::ViewUsers).await?;
+    // Holds nothing Ada doesn't.
+    let peer = member_of(&tenant, "Grace").await?;
+    grant(tenant.id, &peer, PermissionName::ViewUsers).await?;
+    // Holds a permission Ada lacks.
+    let manager = member_of(&tenant, "Linus").await?;
+    grant(tenant.id, &manager, PermissionName::ManageRoles).await?;
+    let platform_admin = User::factory()
+        .admin()
+        .state(|user, _| user.name("Margaret"))
+        .create()
+        .await?;
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(platform_admin.id)
+        .create()
+        .await?;
+    let impersonate = |target: &User| {
+        app.post(format!("/users/{}/impersonation", target.id))
+            .header("Host", &tenant.domain)
+            .acting_as(&actor)
+    };
+
+    impersonate(&manager).await.assert_forbidden();
+    impersonate(&platform_admin).await.assert_forbidden();
+
+    // The Users page says why, row by row: Ada, Grace, Linus, Margaret.
+    app.get("/users")
+        .header("Host", &tenant.domain)
+        .acting_as(&actor)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("users.0.impersonation_refusal", "This is you")
+        .equals("users.1.impersonation_refusal", serde_json::Value::Null)
+        .equals(
+            "users.2.impersonation_refusal",
+            "They hold permissions you don't, so you can't impersonate them.",
+        )
+        .equals(
+            "users.3.impersonation_refusal",
+            "Platform admins can't be impersonated.",
+        );
+
+    impersonate(&peer)
+        .await
+        .assert_redirect_to("/")
+        .assert_authenticated_as(&peer);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn platform_admins_impersonate_anyone_in_the_organization(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let platform_admin = User::factory().admin().create().await?;
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(platform_admin.id)
+        .create()
+        .await?;
+    let manager = member_of(&tenant, "Linus").await?;
+    grant(tenant.id, &manager, PermissionName::ManageRoles).await?;
+
+    app.post(format!("/users/{}/impersonation", manager.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&platform_admin)
+        .await
+        .assert_redirect_to("/")
+        .assert_authenticated_as(&manager);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn only_other_members_of_the_organization_can_be_impersonated(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let actor = member_of(&tenant, "Ada").await?;

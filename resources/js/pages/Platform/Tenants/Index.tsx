@@ -4,6 +4,7 @@ import {
     Button,
     Checkbox,
     Divider,
+    Drawer,
     Group,
     Image,
     Modal,
@@ -11,6 +12,7 @@ import {
     ScrollArea,
     Select,
     Stack,
+    Switch,
     Table,
     Text,
     TextInput,
@@ -25,6 +27,7 @@ import {
     IconPhoto,
     IconPlus,
     IconSearch,
+    IconShieldLock,
     IconTrash,
 } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
@@ -38,8 +41,11 @@ type Tenant = PageProps["tenants"][number];
 type PermissionOption = PageProps["permission_options"][number];
 type TenantOption = PageProps["tenant_options"][number];
 
+type TenantRole = Tenant["roles"][number];
+
 type Dialog =
     | { kind: "permissions" | "copy" | "details" | "logo"; tenant: Tenant }
+    | { kind: "roles"; tenantId: string }
     | { kind: "new" }
     | null;
 
@@ -314,9 +320,100 @@ function CopyForm({
     );
 }
 
+function setProtected(role: TenantRole, protect: boolean) {
+    const path = `/platform/roles/${role.id}/protection`;
+
+    if (protect) {
+        router.post(path, {}, { preserveScroll: true, preserveState: true });
+        return;
+    }
+
+    modals.openConfirmModal({
+        title: `Remove protection from ${role.name}?`,
+        children:
+            "The organization's role managers will be able to change, deactivate or delete it, and nobody will have to keep holding it. If it's their only protected role, they could lock themselves out.",
+        labels: { confirm: "Remove protection", cancel: "Cancel" },
+        confirmProps: { color: "red" },
+        onConfirm: () => router.delete(path, { preserveScroll: true, preserveState: true }),
+    });
+}
+
+/** The organization's roles, each with a switch for its protection. */
+function RolesList({ tenant }: { tenant: Tenant }) {
+    if (tenant.roles.length === 0) {
+        return (
+            <Text size="sm" c="dimmed">
+                {tenant.name} has no roles yet.
+            </Text>
+        );
+    }
+
+    const protectedCount = tenant.roles.filter((role) => role.protected).length;
+
+    return (
+        <Stack gap="md">
+            <Text size="sm" c="dimmed">
+                Protected roles can't be changed, deactivated or deleted by the organization, and
+                someone in it always holds them, so nobody gets locked out.
+            </Text>
+            {protectedCount === 0 && (
+                <Text size="sm" c="orange">
+                    No role is protected, so the organization could lose all of its admins.
+                </Text>
+            )}
+            <Stack gap={0}>
+                {tenant.roles.map((role, index) => (
+                    <Stack key={role.id} gap={0}>
+                        {index > 0 && <Divider my="sm" />}
+                        <Group justify="space-between" wrap="nowrap" align="flex-start">
+                            <Stack gap={2} style={{ minWidth: 0 }}>
+                                <Group gap={6}>
+                                    <Text size="sm" fw={500}>
+                                        {role.name}
+                                    </Text>
+                                    {!role.active && (
+                                        <Badge size="xs" variant="light" color="gray">
+                                            Deactivated
+                                        </Badge>
+                                    )}
+                                </Group>
+                                {role.description && (
+                                    <Text size="xs" c="dimmed" lineClamp={2}>
+                                        {role.description}
+                                    </Text>
+                                )}
+                                <Text size="xs" c="dimmed">
+                                    {role.holder_count === 1
+                                        ? "1 holder"
+                                        : `${role.holder_count} holders`}
+                                </Text>
+                            </Stack>
+                            <Switch
+                                checked={role.protected}
+                                disabled={!role.active && !role.protected}
+                                label="Protected"
+                                labelPosition="left"
+                                onChange={(event) =>
+                                    setProtected(role, event.currentTarget.checked)
+                                }
+                                aria-label={`Protect ${role.name}`}
+                            />
+                        </Group>
+                    </Stack>
+                ))}
+            </Stack>
+        </Stack>
+    );
+}
+
 export default function PlatformTenantsIndex(props: PageProps) {
     const [dialog, setDialog] = useState<Dialog>(null);
     const close = () => setDialog(null);
+    // Looked up on every render so the drawer shows each change once the page reloads.
+    const rolesTenant =
+        dialog?.kind === "roles"
+            ? props.tenants.find((tenant) => tenant.id === dialog.tenantId)
+            : undefined;
     const [search, setSearch] = useState(props.filters.search);
     const searchLater = useDebouncedCallback((term: string) => {
         router.get("/platform/tenants", term.trim() ? { search: term.trim() } : {}, {
@@ -349,6 +446,12 @@ export default function PlatformTenantsIndex(props: PageProps) {
                     label: "Edit permissions",
                     icon: <IconKey size={16} />,
                     run: (tenant) => setDialog({ kind: "permissions", tenant }),
+                },
+                {
+                    key: "roles",
+                    label: "Roles",
+                    icon: <IconShieldLock size={16} />,
+                    run: (tenant) => setDialog({ kind: "roles", tenantId: tenant.id }),
                 },
                 {
                     key: "copy",
@@ -537,6 +640,16 @@ export default function PlatformTenantsIndex(props: PageProps) {
                     />
                 )}
             </Modal>
+
+            <Drawer
+                opened={dialog?.kind === "roles"}
+                onClose={close}
+                position="right"
+                size="md"
+                title={`${rolesTenant?.name ?? "Organization"} roles`}
+            >
+                {rolesTenant && <RolesList tenant={rolesTenant} />}
+            </Drawer>
 
             <Modal
                 opened={dialog?.kind === "copy"}

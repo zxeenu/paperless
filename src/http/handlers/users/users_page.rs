@@ -51,6 +51,9 @@ pub struct UserListItem {
     /// Whether the account belongs to this organization alone, so its admins may change its
     /// details and password. Mirrors `User::is_managed_by`.
     pub managed_here: bool,
+    /// Why the viewer can't impersonate this user, or `null` when they can. Only filled in when
+    /// the viewer may impersonate at all.
+    pub impersonation_refusal: Option<String>,
 }
 
 /// The organization's members, alphabetically.
@@ -86,9 +89,20 @@ pub async fn handler(viewer: Authenticated<User>, Query(filters): Query<UsersQue
         .get()
         .await?;
 
+    let can_impersonate = viewer.can(UserPolicy::impersonate, ()).await?;
+    let mut refusals = Vec::with_capacity(users.len());
+    for user in &users {
+        refusals.push(if can_impersonate {
+            viewer.impersonation_refusal(user, tenant_id).await?.map(str::to_string)
+        } else {
+            None
+        });
+    }
+
     let users = users
         .into_iter()
-        .filter_map(|user| {
+        .zip(refusals)
+        .filter_map(|(user, impersonation_refusal)| {
             let memberships: Vec<&TenantUser> = all_memberships
                 .iter()
                 .filter(|membership| membership.user_id == user.id)
@@ -101,6 +115,7 @@ pub async fn handler(viewer: Authenticated<User>, Query(filters): Query<UsersQue
                 id: user.id,
                 is_you: user.id == viewer.id,
                 managed_here: !user.is_platform_admin() && memberships.len() == 1,
+                impersonation_refusal,
                 platform_admin: user.role == UserRole::PlatformAdmin,
                 role: membership.role.clone(),
                 joined_at: membership.created_at.to_string(),
@@ -116,7 +131,7 @@ pub async fn handler(viewer: Authenticated<User>, Query(filters): Query<UsersQue
             title: "Users".to_string(),
             users,
             filters,
-            can_impersonate: viewer.can(UserPolicy::impersonate, ()).await?,
+            can_impersonate,
             can_manage_access: viewer.can(UserPolicy::manage_access, ()).await?,
             can_manage_users: viewer.can(UserPolicy::manage, ()).await?,
             current_page,

@@ -308,6 +308,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organization/impersonation-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["impersonationLogsPage.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organization/logo": {
         parameters: {
             query?: never;
@@ -372,6 +388,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/platform/impersonation-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["platform.impersonationLogs.indexPage.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/platform/memberships/{tenant_user}": {
         parameters: {
             query?: never;
@@ -418,6 +450,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["platform.roleAssignments.updateAction.handler"];
+        trace?: never;
+    };
+    "/platform/roles/{role}/protection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["platform.roleProtections.storeAction.handler"];
+        delete: operations["platform.roleProtections.destroyAction.handler"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/platform/settings": {
@@ -735,6 +783,22 @@ export interface paths {
         put?: never;
         post: operations["roleCopies.storeAction.handler"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/roles/{role}/protection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["roleProtections.storeAction.handler"];
+        delete: operations["roleProtections.destroyAction.handler"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1481,12 +1545,62 @@ export interface components {
                 | "users.manage_access"
                 | "organization.manage"
                 | "documents.view_any"
-                | "workflows.view_any";
+                | "workflows.view_any"
+                | "impersonation_logs.view";
             /** @description When the grant lapses; `None` keeps it until it is deactivated. */
             expires_at?: string | null;
         };
         /** @description Where a role assignment or direct grant stands, for showing to admins. */
         GrantStatus: ("active" | "expired" | "deactivated") | "not_allowed";
+        ImpersonationLogItem: {
+            /** Format: uuid */
+            id: string;
+            impersonator: components["schemas"]["Owner"];
+            /** @description The person being impersonated. */
+            user: components["schemas"]["Owner"];
+            method: string;
+            path: string;
+            query_string?: string | null;
+            /** @description The matched route's pattern, such as `/workflows/{document_workflow}/start`. */
+            route?: string | null;
+            /** Format: int32 */
+            status: number;
+            ip_address?: string | null;
+            user_agent?: string | null;
+            created_at: string;
+        };
+        ImpersonationLogsPageProps: {
+            title: string;
+            logs: components["schemas"]["ImpersonationLogItem"][];
+            /** @description Everyone who impersonated or was impersonated here, to filter by. */
+            people: components["schemas"]["Owner"][];
+            filters: components["schemas"]["ImpersonationLogsQuery"];
+            /** Format: uint64 */
+            current_page: number;
+            /** Format: uint64 */
+            last_page: number;
+            /** Format: uint64 */
+            per_page: number;
+            /** Format: uint64 */
+            total: number;
+        };
+        ImpersonationLogsQuery: {
+            /**
+             * Format: uint64
+             * @default 1
+             */
+            page: number;
+            /**
+             * @description Matches the request's path.
+             * @default
+             */
+            search: string;
+            /**
+             * Format: uuid
+             * @description Only requests where this person impersonated, or was impersonated.
+             */
+            person?: string | null;
+        };
         LandingPageProps: Record<string, never>;
         Login: {
             /** Format: email */
@@ -1695,7 +1809,8 @@ export interface components {
             | "users.manage_access"
             | "organization.manage"
             | "documents.view_any"
-            | "workflows.view_any";
+            | "workflows.view_any"
+            | "impersonation_logs.view";
         /** @description A permission as forms offer it. */
         PermissionOption: {
             name: components["schemas"]["PermissionName"];
@@ -1770,8 +1885,65 @@ export interface components {
                 | "users.manage_access"
                 | "organization.manage"
                 | "documents.view_any"
-                | "workflows.view_any";
+                | "workflows.view_any"
+                | "impersonation_logs.view";
             expires_at?: string | null;
+        };
+        PlatformImpersonationLogItem: {
+            /** Format: uuid */
+            id: string;
+            impersonator: components["schemas"]["Owner"];
+            /** @description The person being impersonated. */
+            user: components["schemas"]["Owner"];
+            method: string;
+            path: string;
+            query_string?: string | null;
+            /** @description The matched route's pattern, such as `/workflows/{document_workflow}/start`. */
+            route?: string | null;
+            /** Format: int32 */
+            status: number;
+            ip_address?: string | null;
+            user_agent?: string | null;
+            created_at: string;
+            /** @description Where the request was made; `None` on the platform domain. */
+            tenant?: components["schemas"]["TenantOption"] | null;
+        };
+        PlatformImpersonationLogsPageProps: {
+            title: string;
+            logs: components["schemas"]["PlatformImpersonationLogItem"][];
+            people: components["schemas"]["Owner"][];
+            tenant_options: components["schemas"]["TenantOption"][];
+            filters: components["schemas"]["PlatformImpersonationLogsQuery"];
+            /** Format: uint64 */
+            current_page: number;
+            /** Format: uint64 */
+            last_page: number;
+            /** Format: uint64 */
+            per_page: number;
+            /** Format: uint64 */
+            total: number;
+        };
+        PlatformImpersonationLogsQuery: {
+            /**
+             * Format: uint64
+             * @default 1
+             */
+            page: number;
+            /**
+             * @description Matches the request's path.
+             * @default
+             */
+            search: string;
+            /**
+             * Format: uuid
+             * @description Only requests where this person impersonated, or was impersonated.
+             */
+            person?: string | null;
+            /**
+             * Format: uuid
+             * @description Only requests made in this organization.
+             */
+            tenant_id?: string | null;
         };
         PlatformImpersonationRequest: {
             /**
@@ -1806,6 +1978,22 @@ export interface components {
             has_documents: boolean;
             /** @description The permissions the organization's roles and grants may use. */
             permissions: components["schemas"]["PermissionName"][];
+            /** @description The organization's roles, alphabetically, for protecting them. */
+            roles: components["schemas"]["PlatformTenantRole"][];
+        };
+        PlatformTenantRole: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description?: string | null;
+            active: boolean;
+            /** @description The organization can't change, deactivate or delete it, and someone must always hold it. */
+            protected: boolean;
+            /**
+             * Format: uint64
+             * @description How many users hold the role right now.
+             */
+            holder_count: number;
         };
         PlatformTenantsPageProps: {
             title: string;
@@ -2031,6 +2219,11 @@ export interface components {
             permissions: components["schemas"]["PermissionOption"][];
             /** @description Whether the viewer may delete roles, which only platform admins can. */
             can_delete: boolean;
+            /**
+             * @description Whether the viewer may protect roles and lift their protection, which only platform
+             *     admins can.
+             */
+            can_protect: boolean;
         };
         RustFsWebhookResponse: {
             status: string;
@@ -2102,6 +2295,8 @@ export interface components {
             can_view_all_documents: boolean;
             /** @description Whether to offer the organization's Workflows page; mirrors `DocumentWorkflowPolicy::view_any`. */
             can_view_all_workflows: boolean;
+            /** @description Whether to offer the organization's impersonation logs; mirrors `ImpersonationLogPolicy::view_any`. */
+            can_view_impersonation_logs: boolean;
             /** @description Whether the sidebar offers the Folders page; the organization's `navigation.show_folders`. */
             show_folders: boolean;
             /** @description Whether this host serves only the platform admin pages, so the tenant pages are left out. */
@@ -2314,6 +2509,11 @@ export interface components {
              *     details and password. Mirrors `User::is_managed_by`.
              */
             managed_here: boolean;
+            /**
+             * @description Why the viewer can't impersonate this user, or `null` when they can. Only filled in when
+             *     the viewer may impersonate at all.
+             */
+            impersonation_refusal?: string | null;
         };
         UsersPageProps: {
             title: string;
@@ -4948,6 +5148,130 @@ export interface operations {
             };
         };
     };
+    "impersonationLogsPage.handler": {
+        parameters: {
+            query?: {
+                page?: number;
+                /** @description Matches the request's path. */
+                search?: string;
+                /** @description Only requests where this person impersonated, or was impersonated. */
+                person?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpersonationLogsPageProps"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "organizationLogo.showAction.handler": {
         parameters: {
             query?: never;
@@ -5859,6 +6183,132 @@ export interface operations {
             };
         };
     };
+    "platform.impersonationLogs.indexPage.handler": {
+        parameters: {
+            query?: {
+                page?: number;
+                /** @description Matches the request's path. */
+                search?: string;
+                /** @description Only requests where this person impersonated, or was impersonated. */
+                person?: string | null;
+                /** @description Only requests made in this organization. */
+                tenant_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformImpersonationLogsPageProps"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "platform.memberships.destroyAction.handler": {
         parameters: {
             query?: never;
@@ -6325,6 +6775,230 @@ export interface operations {
                 "application/json": components["schemas"]["UpdateGrantRequest"];
             };
         };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.roleProtections.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.roleProtections.destroyAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description The request failed. */
             400: {
@@ -9555,6 +10229,230 @@ export interface operations {
         };
     };
     "roleCopies.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "roleProtections.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "roleProtections.destroyAction.handler": {
         parameters: {
             query?: never;
             header?: never;

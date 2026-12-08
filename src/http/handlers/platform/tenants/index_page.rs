@@ -7,7 +7,9 @@ use serde::Serialize;
 
 use crate::http::handlers::platform::TenantOption;
 use crate::http::handlers::roles::{PermissionOption, all_permission_options};
-use crate::models::{Document, PermissionName, Tenant, TenantPermission, TenantUser, User, UserSignatureDocument};
+use crate::models::{
+    Document, PermissionName, Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User, UserSignatureDocument,
+};
 
 #[laravel::query]
 #[derive(Serialize, schemars::JsonSchema)]
@@ -42,6 +44,20 @@ pub struct PlatformTenantListItem {
     pub has_documents: bool,
     /// The permissions the organization's roles and grants may use.
     pub permissions: Vec<PermissionName>,
+    /// The organization's roles, alphabetically, for protecting them.
+    pub roles: Vec<PlatformTenantRole>,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct PlatformTenantRole {
+    pub id: uuid::Uuid,
+    pub name: String,
+    pub description: Option<String>,
+    pub active: bool,
+    /// The organization can't change, deactivate or delete it, and someone must always hold it.
+    pub protected: bool,
+    /// How many users hold the role right now.
+    pub holder_count: u64,
 }
 
 /// Every organization, alphabetically, with the permissions it is allowed.
@@ -76,6 +92,22 @@ pub async fn handler(
         .with(TenantPermission::permission)
         .get()
         .await?;
+    let roles = Role::query()
+        .filter(Role::tenant_id.is_in(&tenant_ids) & Role::deleted_at.is_null())
+        .order_by(Role::name.asc())
+        .get()
+        .await?;
+    let role_ids: Vec<uuid::Uuid> = roles.iter().map(|role| role.id).collect();
+    let now = laravel::now();
+    let held = RoleAssignment::query()
+        .filter(
+            RoleAssignment::role_id.is_in(&role_ids)
+                & RoleAssignment::deactivated_at.is_null()
+                & RoleAssignment::deleted_at.is_null()
+                & (RoleAssignment::expires_at.is_null() | RoleAssignment::expires_at.gt(now)),
+        )
+        .pluck(RoleAssignment::role_id)
+        .await?;
     let mut with_documents = Document::query()
         .filter(Document::tenant_id.is_in(&tenant_ids))
         .pluck(Document::tenant_id)
@@ -106,6 +138,18 @@ pub async fn handler(
                 permissions: PermissionName::ALL
                     .into_iter()
                     .filter(|name| allowed.contains(name))
+                    .collect(),
+                roles: roles
+                    .iter()
+                    .filter(|role| role.tenant_id == tenant.id)
+                    .map(|role| PlatformTenantRole {
+                        id: role.id,
+                        name: role.name.clone(),
+                        description: role.description.clone(),
+                        active: role.deactivated_at.is_none(),
+                        protected: role.protected,
+                        holder_count: held.iter().filter(|role_id| **role_id == role.id).count() as u64,
+                    })
                     .collect(),
                 name: tenant.name,
                 slug: tenant.slug,

@@ -278,3 +278,52 @@ async fn organization_pages_are_for_platform_admins_only(app: Application) -> la
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_admin_role_follows_the_organizations_permissions(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let tenant = Tenant::factory().create().await?;
+    app::testing::allow(tenant.id, &PermissionName::ALL).await?;
+    let admin_role = Role::ensure_admin(tenant.id).await?;
+    let other_role = Role::factory().for_tenant(tenant.id).create().await?;
+    other_role
+        .sync_permissions(&[PermissionName::StartWorkflows, PermissionName::ViewUsers], admin.id)
+        .await?;
+
+    assert_eq!(admin_role.granted_permissions().await?, PermissionName::ALL.to_vec());
+
+    app.patch(format!("/platform/tenants/{}/permissions", tenant.id))
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .json(json!({ "permissions": ["workflows.start"] }))
+        .await
+        .assert_redirect();
+
+    assert_eq!(
+        admin_role.granted_permissions().await?,
+        vec![PermissionName::StartWorkflows]
+    );
+    // Other roles keep their grants for when the permissions are allowed again.
+    assert_eq!(
+        other_role.granted_permissions().await?,
+        vec![PermissionName::StartWorkflows, PermissionName::ViewUsers]
+    );
+
+    // Allowing more grants them to the Admin role, and so does copying.
+    let source = Tenant::factory().create().await?;
+    app::testing::allow(source.id, &[PermissionName::StartWorkflows, PermissionName::ViewUsers]).await?;
+
+    app.post(format!("/platform/tenants/{}/permission-copies", tenant.id))
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .json(json!({ "from_tenant_id": source.id }))
+        .await
+        .assert_redirect();
+
+    assert_eq!(
+        admin_role.granted_permissions().await?,
+        vec![PermissionName::StartWorkflows, PermissionName::ViewUsers]
+    );
+
+    Ok(())
+}

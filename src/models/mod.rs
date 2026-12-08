@@ -37,7 +37,7 @@ pub use document_workflow_participant::{
 pub use document_workflow_recall::{DocumentWorkflowRecall, DocumentWorkflowRecallFactory, RecallStatus};
 pub use dynamic_platform_config::{DynamicPlatformConfig, PlatformConfigKey};
 pub use dynamic_tenant_config::{ConfigItem, ConfigKey, ConfigKeyDefinition, ConfigType, DynamicTenantConfig};
-pub use impersonation_log::ImpersonationLog;
+pub use impersonation_log::{ImpersonationLog, ImpersonationLogPolicy};
 pub use lockable::Lockable;
 pub use permission::{GrantStatus, Permission, PermissionFactory, PermissionName};
 pub use permission_assignment::{PermissionAssignment, PermissionAssignmentFactory};

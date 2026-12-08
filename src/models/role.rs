@@ -4,7 +4,9 @@ use laravel::time::Timestamp;
 use model_macros::tenant_owned;
 
 use crate::models::permission::allow_with;
-use crate::models::{Permission, PermissionName, RoleAssignment, RolePermission, Tenant, TenantUser, User, UserRole};
+use crate::models::{
+    Permission, PermissionName, RoleAssignment, RolePermission, Tenant, TenantPermission, TenantUser, User, UserRole,
+};
 use crate::tenancy::current_tenant_id;
 use laravel::auth::{Access, policy};
 
@@ -44,6 +46,21 @@ pub struct Role {
 
 impl Role {
     pub const ADMIN: &str = "Admin";
+
+    /// Protects the role, or lifts its protection. Deleted roles are `404`, and deactivated
+    /// ones can't be protected (`409`), since nobody could be kept holding them.
+    pub async fn set_protected(&mut self, protected: bool) -> laravel::Result<()> {
+        if self.deleted_at.is_some() {
+            laravel::abort!(404);
+        }
+        if protected && self.deactivated_at.is_some() {
+            laravel::abort!(409, "The {} role is deactivated; reactivate it first.", self.name);
+        }
+
+        self.update().protected(protected).await?;
+
+        Ok(())
+    }
 
     /// Refuses with `409` when the role is protected.
     pub fn ensure_unprotected(&self) -> laravel::Result<()> {
@@ -143,7 +160,12 @@ impl Role {
 
     /// Makes the role grant exactly `names`: missing grants are added, deactivated ones that are
     /// wanted again are reactivated, and unwanted ones are deactivated by `by_user_id`.
-    pub async fn sync_permissions(&self, names: &[PermissionName], by_user_id: uuid::Uuid) -> laravel::Result<()> {
+    pub async fn sync_permissions(
+        &self,
+        names: &[PermissionName],
+        by_user_id: impl Into<Option<uuid::Uuid>>,
+    ) -> laravel::Result<()> {
+        let by_user_id = by_user_id.into();
         let wanted = Permission::query()
             .filter(Permission::name.is_in(names.iter().copied()))
             .get()
@@ -168,7 +190,7 @@ impl Role {
                     grant
                         .update()
                         .deactivated_at(Some(laravel::now().timestamp()))
-                        .deactivated_by_user_id(Some(by_user_id))
+                        .deactivated_by_user_id(by_user_id)
                         .await?;
                 }
                 _ => {}
@@ -189,44 +211,43 @@ impl Role {
         Ok(())
     }
 
-    /// Makes sure the tenant has an Admin role that grants every permission, creating the role
-    /// and any missing grants. Grants that exist but were deactivated stay deactivated.
-    pub async fn ensure_admin(tenant_id: uuid::Uuid) -> laravel::Result<Role> {
-        let existing = Role::query()
+    /// The tenant's Admin role, if it has one.
+    pub async fn admin(tenant_id: uuid::Uuid) -> laravel::Result<Option<Role>> {
+        Role::query()
             .filter(Role::tenant_id.eq(tenant_id) & Role::name.eq(Role::ADMIN) & Role::deleted_at.is_null())
             .first()
-            .await?;
+            .await
+    }
 
-        let role = match existing {
+    /// Makes the Admin role grant exactly the permissions the organization is allowed. Runs
+    /// whenever those change, so the Admin role always grants everything the organization has.
+    pub async fn sync_admin(tenant_id: uuid::Uuid, by_user_id: Option<uuid::Uuid>) -> laravel::Result<()> {
+        if let Some(admin) = Role::admin(tenant_id).await? {
+            admin
+                .sync_permissions(&TenantPermission::allowed(tenant_id).await?, by_user_id)
+                .await?;
+        }
+
+        Ok(())
+    }
+
+    /// Makes sure the tenant has a protected Admin role, granting exactly the permissions the
+    /// organization is allowed.
+    pub async fn ensure_admin(tenant_id: uuid::Uuid) -> laravel::Result<Role> {
+        let role = match Role::admin(tenant_id).await? {
             Some(role) => role,
             None => {
                 create!(Role {
                     tenant_id: tenant_id,
                     name: Role::ADMIN,
-                    description: Some("Every permission."),
+                    description: Some("Every permission the organization is allowed."),
                     protected: true,
                 })
                 .await?
             }
         };
 
-        let granted = RolePermission::query()
-            .filter(RolePermission::role_id.eq(role.id) & RolePermission::deleted_at.is_null())
-            .pluck(RolePermission::permission_id)
-            .await?;
-
-        for permission in Permission::query()
-            .filter(Permission::id.is_not_in(&granted))
-            .get()
-            .await?
-        {
-            create!(RolePermission {
-                tenant_id: tenant_id,
-                role_id: role.id,
-                permission_id: permission.id,
-            })
-            .await?;
-        }
+        Role::sync_admin(tenant_id, None).await?;
 
         Ok(role)
     }
@@ -283,6 +304,15 @@ impl RolePolicy {
             Access::allow()
         } else {
             Access::deny("Only platform admins can delete roles; deactivate them instead.")
+        }
+    }
+
+    /// Protecting a role from the organization, or lifting its protection.
+    pub fn protect(user: &User) -> Access {
+        if user.is_platform_admin() {
+            Access::allow()
+        } else {
+            Access::deny("Only platform admins can protect roles.")
         }
     }
 }

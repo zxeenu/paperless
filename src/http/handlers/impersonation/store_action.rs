@@ -41,6 +41,7 @@ pub async fn handler(
     if target.is_disabled() {
         laravel::abort!(409, "This user is disabled.");
     }
+    actor.authorize(UserPolicy::impersonate_member, &target).await?;
 
     // Without `forbid_impersonation`, impersonating from within an impersonation keeps the
     // original user, so switching back still returns to them.

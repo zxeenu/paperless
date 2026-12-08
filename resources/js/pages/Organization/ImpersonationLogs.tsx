@@ -1,0 +1,94 @@
+import { router } from "@inertiajs/react";
+import { Group, Pagination, Paper, Select, Stack, Text, TextInput } from "@mantine/core";
+import { useDebouncedCallback } from "@mantine/hooks";
+import { IconSearch, IconUserShare } from "@tabler/icons-react";
+import { useState } from "react";
+import ImpersonationLogTable from "@/components/ImpersonationLogTable";
+import PageHeader from "@/components/PageHeader";
+import type { components } from "@/types/api";
+
+type PageProps = components["schemas"]["ImpersonationLogsPageProps"];
+
+export default function OrganizationImpersonationLogs(props: PageProps) {
+    const { filters } = props;
+    const [search, setSearch] = useState(filters.search);
+
+    function applyFilters(next: { person?: string | null; search?: string; page?: number }) {
+        const person = next.person === undefined ? filters.person : next.person;
+        const term = (next.search ?? search).trim();
+
+        router.get(
+            "/organization/impersonation-logs",
+            {
+                ...(person ? { person } : {}),
+                ...(term ? { search: term } : {}),
+                ...(next.page && next.page > 1 ? { page: next.page } : {}),
+            },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    }
+
+    const searchLater = useDebouncedCallback((term: string) => applyFilters({ search: term }), 300);
+    const filtered = Boolean(filters.person || filters.search);
+
+    return (
+        <Stack gap="lg">
+            <PageHeader
+                title={props.title}
+                description="Every request made in the organization while someone was impersonating a member."
+            />
+
+            <Group justify="flex-end" gap="sm">
+                <Select
+                    placeholder="Everyone"
+                    data={props.people.map((person) => ({ value: person.id, label: person.name }))}
+                    value={filters.person ?? null}
+                    onChange={(person) => applyFilters({ person })}
+                    searchable
+                    clearable
+                    w={{ base: "100%", sm: 220 }}
+                    aria-label="Person"
+                />
+                <TextInput
+                    placeholder="Search by path"
+                    leftSection={<IconSearch size={16} />}
+                    value={search}
+                    onChange={(event) => {
+                        setSearch(event.currentTarget.value);
+                        searchLater(event.currentTarget.value);
+                    }}
+                    w={{ base: "100%", sm: 260 }}
+                    aria-label="Search logs"
+                />
+            </Group>
+
+            {props.logs.length === 0 ? (
+                <Paper withBorder radius="sm">
+                    <Stack align="center" py="xl" px="md" gap="xs">
+                        <IconUserShare size={32} stroke={1.5} color="gray" />
+                        <Text size="sm" fw={500}>
+                            {filtered
+                                ? "No requests match"
+                                : "Nobody has impersonated anyone here yet"}
+                        </Text>
+                    </Stack>
+                </Paper>
+            ) : (
+                <ImpersonationLogTable logs={props.logs} />
+            )}
+
+            {props.last_page > 1 && (
+                <Group justify="space-between">
+                    <Text size="sm" c="dimmed">
+                        {props.total} requests
+                    </Text>
+                    <Pagination
+                        total={props.last_page}
+                        value={props.current_page}
+                        onChange={(page) => applyFilters({ page })}
+                    />
+                </Group>
+            )}
+        </Stack>
+    );
+}

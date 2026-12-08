@@ -21,6 +21,7 @@ import {
     IconCircleCheck,
     IconCopy,
     IconLock,
+    IconLockOpen,
     IconPencil,
     IconPlus,
     IconShieldLock,
@@ -171,6 +172,29 @@ export default function RolesIndex(props: PageProps) {
                     icon: <IconCircleCheck size={16} />,
                     hidden: (role) => role.protected || role.active,
                     run: (role) => setActive(role, true),
+                },
+            ],
+        },
+        {
+            label: "Platform admin",
+            hidden: () => !props.can_protect,
+            actions: [
+                {
+                    key: "protect",
+                    label: "Protect",
+                    icon: <IconLock size={16} />,
+                    hidden: (role) => role.protected,
+                    disabled: (role) => !role.active && "Reactivate it first",
+                    run: (role) =>
+                        router.post(`/roles/${role.id}/protection`, {}, { preserveScroll: true }),
+                },
+                {
+                    key: "unprotect",
+                    label: "Remove protection",
+                    icon: <IconLockOpen size={16} />,
+                    hidden: (role) => !role.protected,
+                    run: (role) =>
+                        router.delete(`/roles/${role.id}/protection`, { preserveScroll: true }),
                 },
             ],
         },

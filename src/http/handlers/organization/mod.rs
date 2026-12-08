@@ -1,4 +1,5 @@
 pub mod documents_page;
+pub mod impersonation_logs_page;
 pub mod organization_page;
 pub mod workflows_page;
 

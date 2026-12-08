@@ -47,11 +47,11 @@
     - [ ] Review-and-sign flow.
 - [ ] Settings and Folders pages (placeholder UI only).
 - [x] Users page (`/users`): the organization's members, searchable, with impersonation (`POST /users/{user}/impersonation`, `DELETE /impersonation`) and a banner to switch back.
-    - [ ] Authorize impersonation: currently any member can impersonate any other member of the same organization.
+    - [x] Authorize impersonation: besides `users.impersonate`, impersonating must never gain the impersonator anything (`UserPolicy::impersonate_member`, `User::impersonation_refusal`). Only platform admins can impersonate platform admins, and nobody can impersonate someone holding a permission they don't hold. The Users page greys out the Impersonate button with the reason.
     - [x] Record every request made while impersonating in `impersonation_logs` (`log_impersonation` middleware on the Web and Platform groups).
     - [x] `document_workflow_audit_logs.impersonator_id`, filled from the request context by the model's `creating` hook; shown in the approvals history.
     - [x] `forbid_impersonation` route middleware is the only place impersonation rules are enforced (no client checks): on starting an impersonation, signature upload, and workflow decisions. It allows them when `APP_ENV=local`, so they can be tested by impersonating.
-    - [ ] A page to review impersonation logs.
+    - [x] Pages to review impersonation logs, filterable by person and path: `/organization/impersonation-logs` for the organization's own (needs `impersonation_logs.view`), and `/platform/impersonation-logs` for platform admins, across every organization and filterable by it.
 
 ### Organization administration
 
@@ -60,7 +60,7 @@
 - [ ] Folders: a document in a folder can be viewed by everyone with access to that folder. Access is granted to a user, a group of users, or the whole organization. Replaces the placeholder Folders page.
     - [ ] User groups, to grant folder access to.
 - [x] Organization page (`/organization`, `organization.manage`, `TenantPolicy::manage`; in the sidebar for holders): the organization's details, figures (members, documents, workflows in progress and approved, active roles), allowed permissions, and its logo. The logo is uploaded or removed there (`POST`/`DELETE /organization/logo`) or by platform admins from the Organizations page (`/platform/tenants/{tenant}/logo`): an `image` of 1 MB or less, no SVG, stored as a `logo` document linked by `tenants.logo_document_id` (a composite FK, so it must be the organization's own document); a replaced or removed logo's document is soft-deleted. `GET /organization/logo` serves it publicly for the login page and header.
-- [x] Protected roles (`roles.protected`; every organization's Admin role, backfilled): can't be renamed, changed, deactivated or deleted (`409`), and always keep a holder: deactivating, deleting or setting an expiry on the last active holder's assignment, or removing that holder from the organization (on the tenant or the platform), is refused. Platform admins don't count as holders. Copies of a protected role are ordinary roles.
+- [x] Protected roles (`roles.protected`; every organization's Admin role, backfilled): can't be renamed, changed, deactivated or deleted (`409`), and always keep a holder: deactivating, deleting or setting an expiry on the last active holder's assignment, or removing that holder from the organization (on the tenant or the platform), is refused. Platform admins don't count as holders. Copies of a protected role are ordinary roles. Platform admins protect any active role, or lift a role's protection, from the organization's Roles page (`POST`/`DELETE /roles/{role}/protection`) or from the Roles drawer on `/platform/tenants` (`POST`/`DELETE /platform/roles/{role}/protection`). The Admin role grants exactly the permissions the organization is allowed, and is re-synced whenever they change (editing, copying, creating the organization, the `permissions` seeder).
     - [ ] A way for platform admins to protect or unprotect other roles (only the Admin role is protected so far).
 - [x] Login page shows whose application it is: the organization at the hostname, with its name and logo.
 - [ ] Bulk user upload from a CSV.

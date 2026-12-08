@@ -3,7 +3,7 @@ use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use model_macros::tenant_owned;
 
-use crate::models::{Permission, PermissionName, Tenant};
+use crate::models::{Permission, PermissionName, Role, Tenant};
 
 /// A permission a platform admin allows an organization to use in its roles and grants.
 #[tenant_owned]
@@ -45,7 +45,7 @@ impl TenantPermission {
     }
 
     /// Makes the organization allowed exactly `names`: missing ones are added, and the rest are
-    /// deleted by `by_user_id`.
+    /// deleted by `by_user_id`. Its Admin role then grants exactly these.
     pub async fn sync(
         tenant_id: uuid::Uuid,
         names: &[PermissionName],
@@ -80,7 +80,7 @@ impl TenantPermission {
             }
         }
 
-        Ok(())
+        Role::sync_admin(tenant_id, by_user_id).await
     }
 }
 

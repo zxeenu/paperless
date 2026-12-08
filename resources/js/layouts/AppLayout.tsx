@@ -26,6 +26,7 @@ import {
     IconSettings,
     IconShieldLock,
     IconSignature,
+    IconUserShare,
     IconUsers,
     IconUsersGroup,
 } from "@tabler/icons-react";
@@ -83,6 +84,16 @@ const organizationWorkflows: NavigationItem = {
     icon: IconGalaxy,
     href: "/organization/workflows",
 };
+const organizationImpersonationLogs: NavigationItem = {
+    label: "Impersonation logs",
+    icon: IconUserShare,
+    href: "/organization/impersonation-logs",
+};
+const platformImpersonationLogsNavigation: NavigationItem = {
+    label: "Impersonation logs",
+    icon: IconUserShare,
+    href: "/platform/impersonation-logs",
+};
 const platformUsersNavigation: NavigationItem = {
     label: "All users",
     icon: IconUsersGroup,
@@ -101,6 +112,7 @@ const platformSettingsNavigation: NavigationItem = {
 const platformNavigation = [
     platformUsersNavigation,
     platformTenantsNavigation,
+    platformImpersonationLogsNavigation,
     platformSettingsNavigation,
 ];
 
@@ -191,6 +203,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         can_manage_organization: canManageOrganization,
         can_view_all_documents: canViewAllDocuments,
         can_view_all_workflows: canViewAllWorkflows,
+        can_view_impersonation_logs: canViewImpersonationLogs,
         show_folders: showFolders,
         on_platform: onPlatform,
         platform_url: platformUrl,
@@ -206,6 +219,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         ...(canManageOrganization ? [organizationOverview] : []),
         ...(canViewAllDocuments ? [organizationDocuments] : []),
         ...(canViewAllWorkflows ? [organizationWorkflows] : []),
+        ...(canViewImpersonationLogs ? [organizationImpersonationLogs] : []),
     ];
 
     const impersonating = useImpersonating();

@@ -35,6 +35,8 @@ pub struct SharedPageProps {
     pub can_view_all_documents: bool,
     /// Whether to offer the organization's Workflows page; mirrors `DocumentWorkflowPolicy::view_any`.
     pub can_view_all_workflows: bool,
+    /// Whether to offer the organization's impersonation logs; mirrors `ImpersonationLogPolicy::view_any`.
+    pub can_view_impersonation_logs: bool,
     /// Whether the sidebar offers the Folders page; the organization's `navigation.show_folders`.
     pub show_folders: bool,
     /// Whether this host serves only the platform admin pages, so the tenant pages are left out.
@@ -97,6 +99,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             can_manage_organization => held.contains(&PermissionName::ManageOrganization),
             can_view_all_documents => held.contains(&PermissionName::ViewAnyDocument),
             can_view_all_workflows => held.contains(&PermissionName::ViewAnyWorkflow),
+            can_view_impersonation_logs => held.contains(&PermissionName::ViewImpersonationLogs),
             show_folders => show_folders,
             on_platform => on_platform,
             platform_url => platform_url

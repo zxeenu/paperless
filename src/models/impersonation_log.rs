@@ -1,8 +1,10 @@
+use laravel::auth::{Access, policy};
 use laravel::db::sqlx::types::uuid;
 use laravel::model::{BelongsTo, model};
 use laravel::time::Timestamp;
 
-use crate::models::User;
+use crate::models::permission::allow_with;
+use crate::models::{PermissionName, User};
 
 /// One request made by `impersonator` while acting as `user`.
 #[model]
@@ -29,4 +31,19 @@ pub struct ImpersonationLog {
     pub impersonator: BelongsTo<User>,
     #[belongs_to]
     pub user: BelongsTo<User>,
+}
+
+pub struct ImpersonationLogPolicy;
+
+#[policy]
+impl ImpersonationLogPolicy {
+    /// Seeing every request made while impersonating in the current tenant.
+    pub async fn view_any(user: &User) -> laravel::Result<Access> {
+        allow_with(
+            user,
+            PermissionName::ViewImpersonationLogs,
+            "You aren't allowed to see the impersonation logs.",
+        )
+        .await
+    }
 }

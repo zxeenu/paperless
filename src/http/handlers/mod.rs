@@ -11,6 +11,7 @@ pub mod profile;
 pub mod public;
 pub mod role_assignments;
 pub mod role_copies;
+pub mod role_protections;
 pub mod roles;
 pub mod settings;
 pub mod signatures;

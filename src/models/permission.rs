@@ -32,10 +32,12 @@ pub enum PermissionName {
     ViewAnyDocument,
     #[serde(rename = "workflows.view_any")]
     ViewAnyWorkflow,
+    #[serde(rename = "impersonation_logs.view")]
+    ViewImpersonationLogs,
 }
 
 impl PermissionName {
-    pub const ALL: [PermissionName; 10] = [
+    pub const ALL: [PermissionName; 11] = [
         PermissionName::StartWorkflows,
         PermissionName::ViewUsers,
         PermissionName::ManageUsers,
@@ -46,6 +48,7 @@ impl PermissionName {
         PermissionName::ManageOrganization,
         PermissionName::ViewAnyDocument,
         PermissionName::ViewAnyWorkflow,
+        PermissionName::ViewImpersonationLogs,
     ];
 
     pub fn label(self) -> &'static str {
@@ -60,6 +63,7 @@ impl PermissionName {
             PermissionName::ManageOrganization => "Manage organization",
             PermissionName::ViewAnyDocument => "View all documents",
             PermissionName::ViewAnyWorkflow => "View all workflows",
+            PermissionName::ViewImpersonationLogs => "View impersonation logs",
         }
     }
 
@@ -78,6 +82,9 @@ impl PermissionName {
             PermissionName::ViewAnyDocument => "See every document in the organization and who uploaded it.",
             PermissionName::ViewAnyWorkflow => {
                 "See every workflow in the organization, who started it, and its approvals."
+            }
+            PermissionName::ViewImpersonationLogs => {
+                "See every request made in the organization while someone was impersonating a member."
             }
         }
     }

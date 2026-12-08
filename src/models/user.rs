@@ -13,6 +13,7 @@ use crate::models::{
     PermissionAssignment, PermissionName, RoleAssignment, RolePermission, TenantPermission, TenantUser,
     UserSignatureDocument,
 };
+use crate::tenancy::current_tenant_id;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -87,6 +88,38 @@ impl User {
             .await?;
 
         Ok(tenant_ids == [tenant_id])
+    }
+
+    /// Why the user may not impersonate `target` in the tenant, or `None` when they may. Beyond
+    /// `users.impersonate`, impersonating must never gain the user anything: platform admins
+    /// can only be impersonated by platform admins, and nobody can impersonate someone holding a
+    /// permission they don't hold themselves.
+    pub async fn impersonation_refusal(
+        &self,
+        target: &User,
+        tenant_id: uuid::Uuid,
+    ) -> laravel::Result<Option<&'static str>> {
+        if target.id == self.id {
+            return Ok(Some("This is you"));
+        }
+        if !self.has_permission(tenant_id, PermissionName::ImpersonateUsers).await? {
+            return Ok(Some("You aren't allowed to impersonate users."));
+        }
+        if self.is_platform_admin() {
+            return Ok(None);
+        }
+        if target.is_platform_admin() {
+            return Ok(Some("Platform admins can't be impersonated."));
+        }
+
+        let own = self.held_permissions(tenant_id).await?;
+        let gains_permissions = target
+            .held_permissions(tenant_id)
+            .await?
+            .iter()
+            .any(|permission| !own.contains(permission));
+
+        Ok(gains_permissions.then_some("They hold permissions you don't, so you can't impersonate them."))
     }
 
     /// Whether the user holds `permission` in the tenant, directly or through a role.
@@ -224,6 +257,19 @@ impl UserPolicy {
             "You aren't allowed to impersonate users.",
         )
         .await
+    }
+
+    /// Impersonating one particular member of the current tenant. See
+    /// [`User::impersonation_refusal`].
+    pub async fn impersonate_member(user: &User, target: &User) -> laravel::Result<Access> {
+        let Some(tenant_id) = current_tenant_id() else {
+            return Ok(Access::deny("You aren't allowed to impersonate users."));
+        };
+
+        Ok(match user.impersonation_refusal(target, tenant_id).await? {
+            None => Access::allow(),
+            Some(reason) => Access::deny(reason),
+        })
     }
 
     /// Assigning roles and granting permissions, changing their expiry, and deactivating them.

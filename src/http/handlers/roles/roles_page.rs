@@ -15,6 +15,9 @@ pub struct RolesPageProps {
     pub permissions: Vec<PermissionOption>,
     /// Whether the viewer may delete roles, which only platform admins can.
     pub can_delete: bool,
+    /// Whether the viewer may protect roles and lift their protection, which only platform
+    /// admins can.
+    pub can_protect: bool,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -99,6 +102,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
             roles,
             permissions: permission_options(tenant_id).await?,
             can_delete: user.can(RolePolicy::delete, ()).await?,
+            can_protect: user.can(RolePolicy::protect, ()).await?,
         },
     ))
 }
