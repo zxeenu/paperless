@@ -91,7 +91,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["documentsPage.handler"];
+        get: operations["documents.documentsPage.handler"];
         put?: never;
         post?: never;
         delete?: never;
@@ -276,6 +276,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organization/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["organization.documentsPage.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organization/logo": {
         parameters: {
             query?: never;
@@ -287,6 +303,22 @@ export interface paths {
         put?: never;
         post: operations["organizationLogo.storeAction.handler"];
         delete: operations["organizationLogo.destroyAction.handler"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organization/workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["organization.workflowsPage.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -843,7 +875,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["workflowsPage.handler"];
+        get: operations["workflows.workflowsPage.handler"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1382,7 +1414,9 @@ export interface components {
                 | "documents.download_any"
                 | "roles.manage"
                 | "users.manage_access"
-                | "organization.manage";
+                | "organization.manage"
+                | "documents.view_any"
+                | "workflows.view_any";
             /** @description When the grant lapses; `None` keeps it until it is deactivated. */
             expires_at?: string | null;
         };
@@ -1423,6 +1457,52 @@ export interface components {
             logo_url?: string | null;
             created_at: string;
         };
+        OrganizationDocumentItem: {
+            /** Format: uuid */
+            id: string;
+            original_filename: string;
+            /** Format: int64 */
+            size_bytes?: number | null;
+            /** @description Who uploaded it; `None` if the upload has no recorded uploader. */
+            owner?: components["schemas"]["Owner"] | null;
+            uploaded_at: string;
+            /** @description Whether the upload finished. */
+            uploaded: boolean;
+            workflow_counts: components["schemas"]["DocumentWorkflowCounts"];
+        };
+        OrganizationDocumentsPageProps: {
+            title: string;
+            documents: components["schemas"]["OrganizationDocumentItem"][];
+            owners: components["schemas"]["Owner"][];
+            filters: components["schemas"]["OrganizationDocumentsQuery"];
+            /** @description Whether every document may be downloaded; otherwise only the viewer's own. */
+            can_download_any: boolean;
+            /** Format: uint64 */
+            current_page: number;
+            /** Format: uint64 */
+            last_page: number;
+            /** Format: uint64 */
+            per_page: number;
+            /** Format: uint64 */
+            total: number;
+        };
+        OrganizationDocumentsQuery: {
+            /**
+             * Format: uint64
+             * @default 1
+             */
+            page: number;
+            /**
+             * @description Matches the document's filename.
+             * @default
+             */
+            search: string;
+            /**
+             * Format: uuid
+             * @description Only documents this member uploaded.
+             */
+            owner?: string | null;
+        };
         OrganizationPageProps: {
             title: string;
             organization: components["schemas"]["OrganizationDetails"];
@@ -1451,6 +1531,73 @@ export interface components {
              */
             active_roles: number;
         };
+        OrganizationWorkflowItem: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            type: components["schemas"]["WorkflowType"];
+            status: components["schemas"]["WorkflowStatus"];
+            document: components["schemas"]["WorkflowListDocument"];
+            created_by: components["schemas"]["WorkflowListUser"];
+            /** Format: int16 */
+            current_level?: number | null;
+            /** @description The active level's name, while one is active. */
+            current_level_name?: string | null;
+            /** Format: uint64 */
+            level_count: number;
+            /** Format: uint64 */
+            signatory_count: number;
+            /** Format: uint64 */
+            approved_count: number;
+            created_at: string;
+            started_at?: string | null;
+            completed_at?: string | null;
+            /** @description Who started it, with their email so admins can reach them. */
+            owner: components["schemas"]["Owner"];
+        };
+        OrganizationWorkflowsPageProps: {
+            title: string;
+            workflows: components["schemas"]["OrganizationWorkflowItem"][];
+            /** @description Every workflow in the organization by status, ignoring the other filters. */
+            status_counts: components["schemas"]["WorkflowStatusCounts"];
+            owners: components["schemas"]["Owner"][];
+            filters: components["schemas"]["OrganizationWorkflowsQuery"];
+            /** @description Whether every workflow's document may be downloaded. */
+            can_download_any: boolean;
+            /** Format: uint64 */
+            current_page: number;
+            /** Format: uint64 */
+            last_page: number;
+            /** Format: uint64 */
+            per_page: number;
+            /** Format: uint64 */
+            total: number;
+        };
+        OrganizationWorkflowsQuery: {
+            /**
+             * Format: uint64
+             * @default 1
+             */
+            page: number;
+            status?: components["schemas"]["WorkflowStatus"] | null;
+            /**
+             * @description Matches the workflow's name or its document's filename.
+             * @default
+             */
+            search: string;
+            /**
+             * Format: uuid
+             * @description Only workflows this member started.
+             */
+            owner?: string | null;
+        };
+        /** @description Someone who owns documents or workflows, as the organization's lists show them. */
+        Owner: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+        };
         /** @enum {string} */
         ParticipantStatus: "pending" | "approved" | "rejected";
         PermissionAssignmentItem: {
@@ -1475,7 +1622,9 @@ export interface components {
             | "documents.download_any"
             | "roles.manage"
             | "users.manage_access"
-            | "organization.manage";
+            | "organization.manage"
+            | "documents.view_any"
+            | "workflows.view_any";
         /** @description A permission as forms offer it. */
         PermissionOption: {
             name: components["schemas"]["PermissionName"];
@@ -1548,7 +1697,9 @@ export interface components {
                 | "documents.download_any"
                 | "roles.manage"
                 | "users.manage_access"
-                | "organization.manage";
+                | "organization.manage"
+                | "documents.view_any"
+                | "workflows.view_any";
             expires_at?: string | null;
         };
         PlatformImpersonationRequest: {
@@ -1871,6 +2022,10 @@ export interface components {
             can_manage_roles: boolean;
             /** @description Whether to offer the Organization page; mirrors `TenantPolicy::manage`. */
             can_manage_organization: boolean;
+            /** @description Whether to offer the organization's Documents page; mirrors `DocumentPolicy::view_any`. */
+            can_view_all_documents: boolean;
+            /** @description Whether to offer the organization's Workflows page; mirrors `DocumentWorkflowPolicy::view_any`. */
+            can_view_all_workflows: boolean;
             /** @description Whether this host serves only the platform admin pages, so the tenant pages are left out. */
             on_platform: boolean;
             /** @description Where platform admins manage every tenant's users; `None` for everyone else. */
@@ -2822,7 +2977,7 @@ export interface operations {
             };
         };
     };
-    "documentsPage.handler": {
+    "documents.documentsPage.handler": {
         parameters: {
             query?: {
                 page?: number;
@@ -4352,6 +4507,130 @@ export interface operations {
             };
         };
     };
+    "organization.documentsPage.handler": {
+        parameters: {
+            query?: {
+                page?: number;
+                /** @description Matches the document's filename. */
+                search?: string;
+                /** @description Only documents this member uploaded. */
+                owner?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationDocumentsPageProps"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "organizationLogo.showAction.handler": {
         parameters: {
             query?: never;
@@ -4581,6 +4860,131 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "organization.workflowsPage.handler": {
+        parameters: {
+            query?: {
+                page?: number;
+                status?: components["schemas"]["WorkflowStatus"] | null;
+                /** @description Matches the workflow's name or its document's filename. */
+                search?: string;
+                /** @description Only workflows this member started. */
+                owner?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationWorkflowsPageProps"];
+                };
+            };
             /** @description The request failed. */
             400: {
                 headers: {
@@ -9995,7 +10399,7 @@ export interface operations {
             };
         };
     };
-    "workflowsPage.handler": {
+    "workflows.workflowsPage.handler": {
         parameters: {
             query?: {
                 page?: number;

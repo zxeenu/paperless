@@ -31,6 +31,10 @@ pub struct SharedPageProps {
     pub can_manage_roles: bool,
     /// Whether to offer the Organization page; mirrors `TenantPolicy::manage`.
     pub can_manage_organization: bool,
+    /// Whether to offer the organization's Documents page; mirrors `DocumentPolicy::view_any`.
+    pub can_view_all_documents: bool,
+    /// Whether to offer the organization's Workflows page; mirrors `DocumentWorkflowPolicy::view_any`.
+    pub can_view_all_workflows: bool,
     /// Whether this host serves only the platform admin pages, so the tenant pages are left out.
     pub on_platform: bool,
     /// Where platform admins manage every tenant's users; `None` for everyone else.
@@ -85,6 +89,8 @@ impl inertia::Middleware for HandleInertiaRequests {
             can_view_users => held.contains(&PermissionName::ViewUsers),
             can_manage_roles => held.contains(&PermissionName::ManageRoles),
             can_manage_organization => held.contains(&PermissionName::ManageOrganization),
+            can_view_all_documents => held.contains(&PermissionName::ViewAnyDocument),
+            can_view_all_workflows => held.contains(&PermissionName::ViewAnyWorkflow),
             on_platform => on_platform,
             platform_url => platform_url
         })

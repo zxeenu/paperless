@@ -48,7 +48,14 @@ interface AppLayoutProps {
 const STORAGE_KEY = "paperless.sidebar.collapsed";
 
 /** `external` links leave this domain, such as to the platform domain, so they skip Inertia. */
-type NavigationItem = { label: string; icon: typeof IconHome; href: string; external?: boolean };
+type NavigationItem = {
+    label: string;
+    icon: typeof IconHome;
+    href: string;
+    external?: boolean;
+    /** Active only on its own URL, not on the pages beneath it. */
+    exact?: boolean;
+};
 
 const navigation: NavigationItem[] = [
     { label: "Overview", icon: IconHome, href: "/dashboard" },
@@ -60,10 +67,21 @@ const navigation: NavigationItem[] = [
 
 const usersNavigation: NavigationItem = { label: "Users", icon: IconUsers, href: "/users" };
 const rolesNavigation: NavigationItem = { label: "Roles", icon: IconShieldLock, href: "/roles" };
-const organizationNavigation: NavigationItem = {
-    label: "Organization",
+const organizationOverview: NavigationItem = {
+    label: "Overview",
     icon: IconBuilding,
     href: "/organization",
+    exact: true,
+};
+const organizationDocuments: NavigationItem = {
+    label: "All documents",
+    icon: IconFiles,
+    href: "/organization/documents",
+};
+const organizationWorkflows: NavigationItem = {
+    label: "All workflows",
+    icon: IconGalaxy,
+    href: "/organization/workflows",
 };
 const platformUsersNavigation: NavigationItem = {
     label: "All users",
@@ -162,6 +180,8 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         can_view_users: canViewUsers,
         can_manage_roles: canManageRoles,
         can_manage_organization: canManageOrganization,
+        can_view_all_documents: canViewAllDocuments,
+        can_view_all_workflows: canViewAllWorkflows,
         on_platform: onPlatform,
         platform_url: platformUrl,
         organization_name: organizationName,
@@ -172,6 +192,12 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
     useEffect(() => {
         if (isServerMessage(flash.message)) showServerMessage(flash.message);
     }, [flash]);
+    const organizationNavigation = [
+        ...(canManageOrganization ? [organizationOverview] : []),
+        ...(canViewAllDocuments ? [organizationDocuments] : []),
+        ...(canViewAllWorkflows ? [organizationWorkflows] : []),
+    ];
+
     const impersonating = useImpersonating();
     // The mobile drawer has room for labels, so it always shows them.
     const isMobile = useMediaQuery("(max-width: 48em)", false);
@@ -193,7 +219,9 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
 
     function renderNavLink(item: NavigationItem) {
         const Icon = item.icon;
-        const active = !item.external && isActive(url, item.href);
+        const active =
+            !item.external &&
+            (item.exact ? url.split("?")[0] === item.href : isActive(url, item.href));
         // Mantine's polymorphic props take one component type, so the plain anchor is cast to it.
         const linkProps = {
             component: (item.external ? "a" : Link) as typeof Link,
@@ -312,7 +340,6 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                                       ...navigation,
                                       ...(canViewUsers ? [usersNavigation] : []),
                                       ...(canManageRoles ? [rolesNavigation] : []),
-                                      ...(canManageOrganization ? [organizationNavigation] : []),
                                   ].map(renderNavLink)}
                         </Stack>
 
@@ -326,6 +353,10 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                                     external: true,
                                 })),
                             )}
+
+                        {!onPlatform &&
+                            organizationNavigation.length > 0 &&
+                            renderGroup("Organization", organizationNavigation)}
 
                         {!onPlatform && renderGroup("Preferences", preferences)}
                     </AppShell.Section>

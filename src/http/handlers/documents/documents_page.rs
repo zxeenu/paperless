@@ -103,17 +103,6 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
 
     let document_ids: Vec<uuid::Uuid> = page_documents.iter().map(|document| document.id).collect();
 
-    let workflow_rows: Vec<(uuid::Uuid, WorkflowStatus, u64)> = db::table("document_workflows")
-        .select(("original_document_id", "status", col("*").count()))
-        .filter(
-            col("tenant_id").eq(tenant_id)
-                & col("original_document_id").is_in(&document_ids)
-                & col("deleted_at").is_null(),
-        )
-        .group_by(["original_document_id", "status"])
-        .get()
-        .await?;
-
     let mut draft_workflow_ids: HashMap<uuid::Uuid, uuid::Uuid> = DocumentWorkflow::query()
         .filter(
             DocumentWorkflow::tenant_id.eq(tenant_id)
@@ -130,21 +119,7 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
     let draft_ids: Vec<uuid::Uuid> = draft_workflow_ids.values().copied().collect();
     let mut missing_boxes = signatories_without_boxes(&draft_ids).await?;
 
-    let mut workflow_counts: HashMap<uuid::Uuid, DocumentWorkflowCounts> = HashMap::new();
-
-    for (document_id, status, count) in workflow_rows {
-        let counts = workflow_counts.entry(document_id).or_default();
-
-        match status {
-            WorkflowStatus::Draft => counts.draft = count,
-            WorkflowStatus::Pending => counts.pending = count,
-            WorkflowStatus::RecallPending => counts.recall_pending = count,
-            WorkflowStatus::Recalled => counts.recalled = count,
-            WorkflowStatus::Approved => counts.approved = count,
-            WorkflowStatus::Rejected => counts.rejected = count,
-            WorkflowStatus::Cancelled => counts.cancelled = count,
-        }
-    }
+    let mut workflow_counts = workflow_counts_by_document(tenant_id, &document_ids).await?;
 
     let documents = page_documents
         .into_iter()
@@ -192,4 +167,39 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
             total,
         },
     ))
+}
+
+/// How many workflows each document has in each status.
+pub(crate) async fn workflow_counts_by_document(
+    tenant_id: uuid::Uuid,
+    document_ids: &[uuid::Uuid],
+) -> laravel::Result<HashMap<uuid::Uuid, DocumentWorkflowCounts>> {
+    let rows: Vec<(uuid::Uuid, WorkflowStatus, u64)> = db::table("document_workflows")
+        .select(("original_document_id", "status", col("*").count()))
+        .filter(
+            col("tenant_id").eq(tenant_id)
+                & col("original_document_id").is_in(document_ids)
+                & col("deleted_at").is_null(),
+        )
+        .group_by(["original_document_id", "status"])
+        .get()
+        .await?;
+
+    let mut workflow_counts: HashMap<uuid::Uuid, DocumentWorkflowCounts> = HashMap::new();
+
+    for (document_id, status, count) in rows {
+        let counts = workflow_counts.entry(document_id).or_default();
+
+        match status {
+            WorkflowStatus::Draft => counts.draft = count,
+            WorkflowStatus::Pending => counts.pending = count,
+            WorkflowStatus::RecallPending => counts.recall_pending = count,
+            WorkflowStatus::Recalled => counts.recalled = count,
+            WorkflowStatus::Approved => counts.approved = count,
+            WorkflowStatus::Rejected => counts.rejected = count,
+            WorkflowStatus::Cancelled => counts.cancelled = count,
+        }
+    }
+
+    Ok(workflow_counts)
 }

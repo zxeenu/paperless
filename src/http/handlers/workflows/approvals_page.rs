@@ -1,4 +1,4 @@
-use laravel::auth::Authenticated;
+use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
 use laravel::inertia::{self, Page};
 use laravel::model::Relation as _;
@@ -9,7 +9,8 @@ use serde::Serialize;
 use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::{
     AuditActorType, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, ParticipantStatus, User, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
+    DocumentWorkflowParticipant, DocumentWorkflowPolicy, ParticipantStatus, User, WorkflowLevelStatus, WorkflowStatus,
+    WorkflowType,
 };
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -90,12 +91,7 @@ pub struct ApprovalHistoryEntry {
     middleware(EnsureTenantOwnership::<DocumentWorkflow>::new())
 )]
 pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<DocumentWorkflow>) -> laravel::Result<Page> {
-    if !workflow.involves(user.id).await? {
-        laravel::abort!(
-            403,
-            "Only the workflow's creator and signatories can see its approvals."
-        );
-    }
+    user.authorize(DocumentWorkflowPolicy::view, &workflow).await?;
 
     workflow
         .load((

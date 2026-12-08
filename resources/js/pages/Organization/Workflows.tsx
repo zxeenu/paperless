@@ -1,0 +1,291 @@
+import { Link, router } from "@inertiajs/react";
+import {
+    Anchor,
+    Box,
+    Group,
+    Pagination,
+    Paper,
+    ScrollArea,
+    SegmentedControl,
+    Select,
+    Stack,
+    Table,
+    Text,
+    TextInput,
+} from "@mantine/core";
+import { useDebouncedCallback } from "@mantine/hooks";
+import {
+    IconDownload,
+    IconFileText,
+    IconGalaxy,
+    IconListCheck,
+    IconSearch,
+} from "@tabler/icons-react";
+import { useState } from "react";
+import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import OwnerCell from "@/components/OwnerCell";
+import PageHeader from "@/components/PageHeader";
+import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
+import WorkflowProgress from "@/components/WorkflowProgress";
+import { useSharedPageProps } from "@/hooks/use-shared-page-props";
+import { openDocument } from "@/lib/documents";
+import { formatDate } from "@/lib/format";
+import { WORKFLOW_STATUSES, type WorkflowStatus } from "@/lib/workflows";
+import type { components } from "@/types/api";
+
+type PageProps = components["schemas"]["OrganizationWorkflowsPageProps"];
+type Workflow = PageProps["workflows"][number];
+
+const STATUS_FILTERS: WorkflowStatus[] = [
+    "draft",
+    "pending",
+    "recall_pending",
+    "approved",
+    "rejected",
+    "recalled",
+    "cancelled",
+];
+
+function WorkflowName({ workflow }: { workflow: Workflow }) {
+    return (
+        <Stack gap={2}>
+            <Anchor
+                component={Link}
+                href={`/workflows/${workflow.id}/approvals`}
+                size="sm"
+                fw={500}
+                lineClamp={1}
+                c="inherit"
+            >
+                {workflow.name}
+            </Anchor>
+            <Group gap={4} wrap="nowrap">
+                <IconFileText size={14} stroke={1.5} color="gray" />
+                <Text size="xs" c="dimmed" lineClamp={1}>
+                    {workflow.document.original_filename}
+                </Text>
+            </Group>
+        </Stack>
+    );
+}
+
+export default function OrganizationWorkflows(props: PageProps) {
+    const { filters, status_counts: counts } = props;
+    const { user_id: userId } = useSharedPageProps();
+    const [search, setSearch] = useState(filters.search);
+
+    const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
+
+    // Drafts belong to their creator, so this view only looks; actions that change a
+    // workflow stay on the creator's own Workflows page.
+    const actions: ActionSection<Workflow>[] = [
+        {
+            actions: [
+                {
+                    key: "approvals",
+                    label: "View approvals",
+                    icon: <IconListCheck size={16} />,
+                    run: (workflow) => router.visit(`/workflows/${workflow.id}/approvals`),
+                },
+                {
+                    key: "download",
+                    label: "Download document",
+                    icon: <IconDownload size={16} />,
+                    hidden: (workflow) => !props.can_download_any && workflow.owner.id !== userId,
+                    run: (workflow) => openDocument(workflow.document.id),
+                },
+            ],
+        },
+    ];
+
+    function applyFilters(next: {
+        status?: WorkflowStatus | null;
+        owner?: string | null;
+        search?: string;
+        page?: number;
+    }) {
+        const status = next.status === undefined ? filters.status : next.status;
+        const owner = next.owner === undefined ? filters.owner : next.owner;
+        const term = (next.search ?? search).trim();
+
+        router.get(
+            "/organization/workflows",
+            {
+                ...(status ? { status } : {}),
+                ...(owner ? { owner } : {}),
+                ...(term ? { search: term } : {}),
+                ...(next.page && next.page > 1 ? { page: next.page } : {}),
+            },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    }
+
+    const searchLater = useDebouncedCallback((term: string) => applyFilters({ search: term }), 300);
+
+    const statusOptions = [
+        { value: "all", label: `All · ${total}` },
+        ...STATUS_FILTERS.filter((status) => counts[status] > 0 || status === filters.status).map(
+            (status) => ({
+                value: status,
+                label: `${WORKFLOW_STATUSES[status].label} · ${counts[status]}`,
+            }),
+        ),
+    ];
+
+    const filtered = Boolean(filters.status || filters.owner || filters.search);
+
+    return (
+        <Stack gap="lg">
+            <PageHeader
+                title={props.title}
+                description="Every workflow in the organization, and who started it."
+            />
+
+            <Group justify="space-between" gap="sm">
+                <ScrollArea type="never" maw="100%">
+                    <SegmentedControl
+                        value={filters.status ?? "all"}
+                        onChange={(value) =>
+                            applyFilters({
+                                status: value === "all" ? null : (value as WorkflowStatus),
+                            })
+                        }
+                        data={statusOptions}
+                    />
+                </ScrollArea>
+
+                <Group gap="sm" w={{ base: "100%", md: "auto" }}>
+                    <Select
+                        placeholder="Everyone"
+                        data={props.owners.map((owner) => ({ value: owner.id, label: owner.name }))}
+                        value={filters.owner ?? null}
+                        onChange={(owner) => applyFilters({ owner })}
+                        searchable
+                        clearable
+                        w={{ base: "100%", sm: 200 }}
+                        aria-label="Started by"
+                    />
+                    <TextInput
+                        placeholder="Search by workflow or document"
+                        leftSection={<IconSearch size={16} />}
+                        value={search}
+                        onChange={(event) => {
+                            setSearch(event.currentTarget.value);
+                            searchLater(event.currentTarget.value);
+                        }}
+                        w={{ base: "100%", sm: 260 }}
+                        aria-label="Search workflows"
+                    />
+                </Group>
+            </Group>
+
+            {props.workflows.length === 0 ? (
+                <Paper withBorder radius="sm">
+                    <Stack align="center" py="xl" px="md" gap="xs">
+                        <IconGalaxy size={32} stroke={1.5} color="gray" />
+                        <Text size="sm" fw={500}>
+                            {filtered ? "No workflows match" : "No workflows yet"}
+                        </Text>
+                    </Stack>
+                </Paper>
+            ) : (
+                <>
+                    <Paper withBorder radius="sm" visibleFrom="sm">
+                        <ScrollArea>
+                            <Table
+                                highlightOnHover
+                                verticalSpacing="sm"
+                                horizontalSpacing="md"
+                                miw={1000}
+                            >
+                                <Table.Thead>
+                                    <Table.Tr>
+                                        <Table.Th>Owner</Table.Th>
+                                        <Table.Th>Workflow</Table.Th>
+                                        <Table.Th>Status</Table.Th>
+                                        <Table.Th>Progress</Table.Th>
+                                        <Table.Th>Created</Table.Th>
+                                        <Table.Th w={60} />
+                                    </Table.Tr>
+                                </Table.Thead>
+                                <Table.Tbody>
+                                    {props.workflows.map((workflow) => (
+                                        <Table.Tr key={workflow.id}>
+                                            <Table.Td>
+                                                <OwnerCell owner={workflow.owner} />
+                                            </Table.Td>
+                                            <Table.Td>
+                                                <WorkflowName workflow={workflow} />
+                                            </Table.Td>
+                                            <Table.Td>
+                                                <Stack gap={4} align="flex-start">
+                                                    <WorkflowStatusBadge status={workflow.status} />
+                                                    <WorkflowTypeBadge type={workflow.type} />
+                                                </Stack>
+                                            </Table.Td>
+                                            <Table.Td>
+                                                <WorkflowProgress workflow={workflow} />
+                                            </Table.Td>
+                                            <Table.Td>
+                                                <Text size="sm" style={{ whiteSpace: "nowrap" }}>
+                                                    {formatDate(workflow.created_at)}
+                                                </Text>
+                                            </Table.Td>
+                                            <Table.Td>
+                                                <Group justify="flex-end">
+                                                    <ActionMenu
+                                                        item={workflow}
+                                                        sections={actions}
+                                                        label="Workflow actions"
+                                                    />
+                                                </Group>
+                                            </Table.Td>
+                                        </Table.Tr>
+                                    ))}
+                                </Table.Tbody>
+                            </Table>
+                        </ScrollArea>
+                    </Paper>
+
+                    <Stack gap="xs" hiddenFrom="sm">
+                        {props.workflows.map((workflow) => (
+                            <Paper key={workflow.id} withBorder radius="sm" p="sm">
+                                <Stack gap="sm">
+                                    <Group justify="space-between" align="flex-start" wrap="nowrap">
+                                        <Box style={{ minWidth: 0 }}>
+                                            <WorkflowName workflow={workflow} />
+                                        </Box>
+                                        <ActionMenu
+                                            item={workflow}
+                                            sections={actions}
+                                            label="Workflow actions"
+                                        />
+                                    </Group>
+                                    <OwnerCell owner={workflow.owner} />
+                                    <Group gap="xs">
+                                        <WorkflowStatusBadge status={workflow.status} />
+                                        <WorkflowTypeBadge type={workflow.type} />
+                                    </Group>
+                                    <WorkflowProgress workflow={workflow} />
+                                </Stack>
+                            </Paper>
+                        ))}
+                    </Stack>
+                </>
+            )}
+
+            <Group justify="space-between" align="center">
+                <Text size="xs" c="dimmed">
+                    {props.total} workflow{props.total === 1 ? "" : "s"}
+                </Text>
+                <Pagination
+                    size="sm"
+                    value={props.current_page}
+                    total={props.last_page}
+                    onChange={(page) => applyFilters({ page })}
+                    disabled={props.last_page <= 1}
+                />
+            </Group>
+        </Stack>
+    );
+}

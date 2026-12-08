@@ -1,12 +1,14 @@
 use laravel::Enum;
+use laravel::auth::{Access, policy};
 use laravel::db::sqlx::types::uuid;
 use laravel::model::{BelongsTo, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
+use crate::models::permission::allow_with;
 use crate::models::{
     Document, DocumentWorkflowAuditLog, DocumentWorkflowComment, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowRecall, Tenant, User,
+    DocumentWorkflowRecall, PermissionName, Tenant, User,
 };
 use model_macros::{tenant_owned, versioned};
 
@@ -122,6 +124,37 @@ impl DocumentWorkflow {
     /// Whether the user started the workflow or signs in it, at any level.
     pub async fn involves(&self, user_id: uuid::Uuid) -> laravel::Result<bool> {
         Ok(self.is_started_by(user_id) || signs_in_any(&[self.id], user_id).await?)
+    }
+}
+
+pub struct DocumentWorkflowPolicy;
+
+#[policy]
+impl DocumentWorkflowPolicy {
+    /// Seeing every workflow in the current tenant, not only ones the user started or signs in.
+    pub async fn view_any(user: &User) -> laravel::Result<Access> {
+        allow_with(
+            user,
+            PermissionName::ViewAnyWorkflow,
+            "You aren't allowed to see every workflow in the organization.",
+        )
+        .await
+    }
+
+    /// The creator and signatories may see a workflow's approvals; so may anyone holding
+    /// `workflows.view_any` in its tenant.
+    pub async fn view(user: &User, workflow: &DocumentWorkflow) -> laravel::Result<Access> {
+        if workflow.involves(user.id).await?
+            || user
+                .has_permission(workflow.tenant_id, PermissionName::ViewAnyWorkflow)
+                .await?
+        {
+            return Ok(Access::allow());
+        }
+
+        Ok(Access::deny(
+            "Only the workflow's creator and signatories, or someone allowed to see every workflow, can see its approvals.",
+        ))
     }
 }
 

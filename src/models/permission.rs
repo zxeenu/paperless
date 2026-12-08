@@ -28,10 +28,14 @@ pub enum PermissionName {
     ManageAccess,
     #[serde(rename = "organization.manage")]
     ManageOrganization,
+    #[serde(rename = "documents.view_any")]
+    ViewAnyDocument,
+    #[serde(rename = "workflows.view_any")]
+    ViewAnyWorkflow,
 }
 
 impl PermissionName {
-    pub const ALL: [PermissionName; 8] = [
+    pub const ALL: [PermissionName; 10] = [
         PermissionName::StartWorkflows,
         PermissionName::ViewUsers,
         PermissionName::ManageUsers,
@@ -40,6 +44,8 @@ impl PermissionName {
         PermissionName::ManageRoles,
         PermissionName::ManageAccess,
         PermissionName::ManageOrganization,
+        PermissionName::ViewAnyDocument,
+        PermissionName::ViewAnyWorkflow,
     ];
 
     pub fn label(self) -> &'static str {
@@ -52,6 +58,8 @@ impl PermissionName {
             PermissionName::ManageRoles => "Manage roles",
             PermissionName::ManageAccess => "Manage user access",
             PermissionName::ManageOrganization => "Manage organization",
+            PermissionName::ViewAnyDocument => "View all documents",
+            PermissionName::ViewAnyWorkflow => "View all workflows",
         }
     }
 
@@ -67,6 +75,10 @@ impl PermissionName {
             PermissionName::ManageRoles => "Create, change and deactivate roles and the permissions they grant.",
             PermissionName::ManageAccess => "Assign roles and permissions to users, with or without an expiry.",
             PermissionName::ManageOrganization => "Change the organization's details, such as its logo.",
+            PermissionName::ViewAnyDocument => "See every document in the organization and who uploaded it.",
+            PermissionName::ViewAnyWorkflow => {
+                "See every workflow in the organization, who started it, and its approvals."
+            }
         }
     }
 }

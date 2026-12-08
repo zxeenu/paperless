@@ -1,0 +1,54 @@
+import { Group, Progress, Stack, Text } from "@mantine/core";
+import { formatDate } from "@/lib/format";
+import type { components } from "@/types/api";
+
+type Workflow = components["schemas"]["WorkflowListItem"];
+
+/** Where a workflow stands: not started, how far through its levels, or when it finished. */
+export default function WorkflowProgress({ workflow }: { workflow: Workflow }) {
+    const { status, signatory_count: signatories, approved_count: approved } = workflow;
+
+    if (status === "draft") {
+        return (
+            <Text size="sm" c="dimmed">
+                Not started · {workflow.level_count}{" "}
+                {workflow.level_count === 1 ? "level" : "levels"}
+            </Text>
+        );
+    }
+
+    if (status === "approved") {
+        return (
+            <Text size="sm" c="dimmed">
+                Completed {formatDate(workflow.completed_at)}
+            </Text>
+        );
+    }
+
+    return (
+        <Stack gap={4} miw={160}>
+            <Text size="sm" lineClamp={1}>
+                {workflow.current_level !== null && workflow.current_level !== undefined
+                    ? `Level ${workflow.current_level} of ${workflow.level_count}`
+                    : "—"}
+                {workflow.current_level_name && (
+                    <Text span size="sm" c="dimmed">
+                        {" "}
+                        · {workflow.current_level_name}
+                    </Text>
+                )}
+            </Text>
+            <Group gap="xs" wrap="nowrap">
+                <Progress
+                    value={signatories ? (approved / signatories) * 100 : 0}
+                    size="sm"
+                    radius="xl"
+                    style={{ flex: 1 }}
+                />
+                <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                    {approved}/{signatories} signed
+                </Text>
+            </Group>
+        </Stack>
+    );
+}

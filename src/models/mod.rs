@@ -22,7 +22,9 @@ pub mod user_signature_document;
 mod versioned;
 
 pub use document::{Document, DocumentFactory, DocumentKind, DocumentPolicy};
-pub use document_workflow::{DocumentWorkflow, DocumentWorkflowFactory, RecallPolicy, WorkflowStatus, WorkflowType};
+pub use document_workflow::{
+    DocumentWorkflow, DocumentWorkflowFactory, DocumentWorkflowPolicy, RecallPolicy, WorkflowStatus, WorkflowType,
+};
 pub use document_workflow_audit_log::{AuditActorType, DocumentWorkflowAuditLog, DocumentWorkflowAuditLogFactory};
 pub use document_workflow_comment::{DocumentWorkflowComment, DocumentWorkflowCommentFactory};
 pub use document_workflow_field::{DocumentWorkflowField, DocumentWorkflowFieldFactory, WorkflowFieldType};

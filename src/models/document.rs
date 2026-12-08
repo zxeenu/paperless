@@ -5,6 +5,7 @@ use laravel::model::{BelongsTo, Draft, Faker, HasMany, HasOne, Hooks, IntoCreate
 use laravel::time::Timestamp;
 
 use crate::models::document_workflow::signs_in_any;
+use crate::models::permission::allow_with;
 use crate::models::{DocumentWorkflow, PermissionName, Tenant, User};
 use crate::tenancy::current_tenant_id;
 use model_macros::{tenant_owned, versioned};
@@ -117,6 +118,16 @@ pub struct DocumentPolicy;
 
 #[policy]
 impl DocumentPolicy {
+    /// Seeing every document in the current tenant, not only one's own uploads.
+    pub async fn view_any(user: &User) -> laravel::Result<Access> {
+        allow_with(
+            user,
+            PermissionName::ViewAnyDocument,
+            "You aren't allowed to see every document in the organization.",
+        )
+        .await
+    }
+
     /// The uploader and anyone who started or signs in a workflow on the document may download
     /// it; so may anyone holding `documents.download_any` in the document's tenant.
     pub async fn download(user: &User, document: &Document) -> laravel::Result<Access> {

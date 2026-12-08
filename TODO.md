@@ -55,8 +55,8 @@
 
 ### Organization administration
 
-- [ ] Organization documents page: anyone with the right permission sees every document in the organization, not just their own uploads, with its uploader.
-- [ ] Organization workflows page: the same for workflows, across all creators and signatories.
+- [x] Organization documents page (`/organization/documents`, `documents.view_any`, `DocumentPolicy::view_any`): every document in the organization with its owner (name and email), filterable by owner and filename. Downloads follow `documents.download_any`, or the viewer's own uploads.
+- [x] Organization workflows page (`/organization/workflows`, `workflows.view_any`, `DocumentWorkflowPolicy::view_any`): every workflow with its owner first, filterable by status, owner and search; read-only (no draft actions). `workflows.view_any` also opens any workflow's approvals page (`DocumentWorkflowPolicy::view`). Both pages sit in the sidebar's Organization group with the Organization overview.
 - [ ] Folders: a document in a folder can be viewed by everyone with access to that folder. Access is granted to a user, a group of users, or the whole organization. Replaces the placeholder Folders page.
     - [ ] User groups, to grant folder access to.
 - [x] Organization page (`/organization`, `organization.manage`, `TenantPolicy::manage`; in the sidebar for holders): the organization's details, figures (members, documents, workflows in progress and approved, active roles), allowed permissions, and its logo. The logo is uploaded or removed there (`POST`/`DELETE /organization/logo`) or by platform admins from the Organizations page (`/platform/tenants/{tenant}/logo`): an `image` of 1 MB or less, no SVG, stored as a `logo` document linked by `tenants.logo_document_id` (a composite FK, so it must be the organization's own document); a replaced or removed logo's document is soft-deleted. `GET /organization/logo` serves it publicly for the login page and header.

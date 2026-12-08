@@ -130,7 +130,7 @@ pub async fn handler(user: Authenticated<User>, Query(filters): Query<WorkflowsQ
         WorkflowsPageProps {
             title: "Workflows".to_string(),
             workflows,
-            status_counts: status_counts(tenant_id, user.id, &participating).await?,
+            status_counts: status_counts(tenant_id, Some((user.id, &participating))).await?,
             filters,
             current_page,
             last_page,
@@ -215,15 +215,19 @@ pub(crate) async fn participating_workflow_ids(
         .await
 }
 
-async fn status_counts(
+/// How many workflows are in each status: every one in the tenant, or with `involving`, only
+/// those the user started or takes part in.
+pub(crate) async fn status_counts(
     tenant_id: uuid::Uuid,
-    user_id: uuid::Uuid,
-    participating: &[uuid::Uuid],
+    involving: Option<(uuid::Uuid, &[uuid::Uuid])>,
 ) -> laravel::Result<WorkflowStatusCounts> {
     let rows: Vec<(WorkflowStatus, u64)> = db::table("document_workflows")
         .select(("status", col("*").count()))
         .filter(col("tenant_id").eq(tenant_id) & col("deleted_at").is_null())
-        .filter(col("created_by_user_id").eq(user_id) | col("id").is_in(participating))
+        .filter(
+            involving
+                .map(|(user_id, participating)| col("created_by_user_id").eq(user_id) | col("id").is_in(participating)),
+        )
         .group_by(["status"])
         .get()
         .await?;

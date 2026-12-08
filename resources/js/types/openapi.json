@@ -642,7 +642,7 @@
         },
         "/documents": {
             "get": {
-                "operationId": "documentsPage.handler",
+                "operationId": "documents.documentsPage.handler",
                 "tags": ["DocumentsPage"],
                 "parameters": [
                     {
@@ -2363,6 +2363,164 @@
                 }
             }
         },
+        "/organization/documents": {
+            "get": {
+                "operationId": "organization.documentsPage.handler",
+                "tags": ["DocumentsPage"],
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "format": "uint64",
+                            "minimum": 0,
+                            "default": 1
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "description": "Matches the document's filename.",
+                        "schema": {
+                            "type": "string",
+                            "default": ""
+                        }
+                    },
+                    {
+                        "name": "owner",
+                        "in": "query",
+                        "description": "Only documents this member uploaded.",
+                        "schema": {
+                            "type": ["string", "null"],
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrganizationDocumentsPageProps"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/organization/logo": {
             "delete": {
                 "operationId": "organizationLogo.destroyAction.handler",
@@ -2600,6 +2758,178 @@
                 "operationId": "organizationLogo.storeAction.handler",
                 "tags": ["StoreAction"],
                 "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/organization/workflows": {
+            "get": {
+                "operationId": "organization.workflowsPage.handler",
+                "tags": ["WorkflowsPage"],
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "format": "uint64",
+                            "minimum": 0,
+                            "default": 1
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/components/schemas/WorkflowStatus"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "description": "Matches the workflow's name or its document's filename.",
+                        "schema": {
+                            "type": "string",
+                            "default": ""
+                        }
+                    },
+                    {
+                        "name": "owner",
+                        "in": "query",
+                        "description": "Only workflows this member started.",
+                        "schema": {
+                            "type": ["string", "null"],
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrganizationWorkflowsPageProps"
+                                }
+                            }
+                        }
+                    },
                     "400": {
                         "description": "The request failed.",
                         "content": {
@@ -8858,7 +9188,7 @@
         },
         "/workflows": {
             "get": {
-                "operationId": "workflowsPage.handler",
+                "operationId": "workflows.workflowsPage.handler",
                 "tags": ["WorkflowsPage"],
                 "parameters": [
                     {
@@ -11023,7 +11353,9 @@
                             "documents.download_any",
                             "roles.manage",
                             "users.manage_access",
-                            "organization.manage"
+                            "organization.manage",
+                            "documents.view_any",
+                            "workflows.view_any"
                         ],
                         "description": "Everything a role or a direct grant can allow. The `permissions` table mirrors this list;\nthe `permissions` seeder keeps it in step."
                     },
@@ -11135,6 +11467,129 @@
                 },
                 "required": ["name", "slug", "domain", "created_at"]
             },
+            "OrganizationDocumentItem": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "original_filename": {
+                        "type": "string"
+                    },
+                    "size_bytes": {
+                        "type": ["integer", "null"],
+                        "format": "int64"
+                    },
+                    "owner": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Owner"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "Who uploaded it; `None` if the upload has no recorded uploader."
+                    },
+                    "uploaded_at": {
+                        "type": "string"
+                    },
+                    "uploaded": {
+                        "type": "boolean",
+                        "description": "Whether the upload finished."
+                    },
+                    "workflow_counts": {
+                        "$ref": "#/components/schemas/DocumentWorkflowCounts"
+                    }
+                },
+                "required": [
+                    "id",
+                    "original_filename",
+                    "uploaded_at",
+                    "uploaded",
+                    "workflow_counts"
+                ]
+            },
+            "OrganizationDocumentsPageProps": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "documents": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OrganizationDocumentItem"
+                        }
+                    },
+                    "owners": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Owner"
+                        }
+                    },
+                    "filters": {
+                        "$ref": "#/components/schemas/OrganizationDocumentsQuery"
+                    },
+                    "can_download_any": {
+                        "type": "boolean",
+                        "description": "Whether every document may be downloaded; otherwise only the viewer's own."
+                    },
+                    "current_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "last_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "per_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "total": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    }
+                },
+                "required": [
+                    "title",
+                    "documents",
+                    "owners",
+                    "filters",
+                    "can_download_any",
+                    "current_page",
+                    "last_page",
+                    "per_page",
+                    "total"
+                ]
+            },
+            "OrganizationDocumentsQuery": {
+                "type": "object",
+                "properties": {
+                    "page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0,
+                        "default": 1
+                    },
+                    "search": {
+                        "type": "string",
+                        "description": "Matches the document's filename.",
+                        "default": ""
+                    },
+                    "owner": {
+                        "type": ["string", "null"],
+                        "format": "uuid",
+                        "description": "Only documents this member uploaded."
+                    }
+                }
+            },
             "OrganizationPageProps": {
                 "type": "object",
                 "properties": {
@@ -11197,6 +11652,192 @@
                     "active_roles"
                 ]
             },
+            "OrganizationWorkflowItem": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "$ref": "#/components/schemas/WorkflowType"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/WorkflowStatus"
+                    },
+                    "document": {
+                        "$ref": "#/components/schemas/WorkflowListDocument"
+                    },
+                    "created_by": {
+                        "$ref": "#/components/schemas/WorkflowListUser"
+                    },
+                    "current_level": {
+                        "type": ["integer", "null"],
+                        "format": "int16",
+                        "minimum": -32768,
+                        "maximum": 32767
+                    },
+                    "current_level_name": {
+                        "type": ["string", "null"],
+                        "description": "The active level's name, while one is active."
+                    },
+                    "level_count": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "signatory_count": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "approved_count": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "created_at": {
+                        "type": "string"
+                    },
+                    "started_at": {
+                        "type": ["string", "null"]
+                    },
+                    "completed_at": {
+                        "type": ["string", "null"]
+                    },
+                    "owner": {
+                        "$ref": "#/components/schemas/Owner",
+                        "description": "Who started it, with their email so admins can reach them."
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "type",
+                    "status",
+                    "document",
+                    "created_by",
+                    "level_count",
+                    "signatory_count",
+                    "approved_count",
+                    "created_at",
+                    "owner"
+                ]
+            },
+            "OrganizationWorkflowsPageProps": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "workflows": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OrganizationWorkflowItem"
+                        }
+                    },
+                    "status_counts": {
+                        "$ref": "#/components/schemas/WorkflowStatusCounts",
+                        "description": "Every workflow in the organization by status, ignoring the other filters."
+                    },
+                    "owners": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Owner"
+                        }
+                    },
+                    "filters": {
+                        "$ref": "#/components/schemas/OrganizationWorkflowsQuery"
+                    },
+                    "can_download_any": {
+                        "type": "boolean",
+                        "description": "Whether every workflow's document may be downloaded."
+                    },
+                    "current_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "last_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "per_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "total": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    }
+                },
+                "required": [
+                    "title",
+                    "workflows",
+                    "status_counts",
+                    "owners",
+                    "filters",
+                    "can_download_any",
+                    "current_page",
+                    "last_page",
+                    "per_page",
+                    "total"
+                ]
+            },
+            "OrganizationWorkflowsQuery": {
+                "type": "object",
+                "properties": {
+                    "page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0,
+                        "default": 1
+                    },
+                    "status": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/WorkflowStatus"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "search": {
+                        "type": "string",
+                        "description": "Matches the workflow's name or its document's filename.",
+                        "default": ""
+                    },
+                    "owner": {
+                        "type": ["string", "null"],
+                        "format": "uuid",
+                        "description": "Only workflows this member started."
+                    }
+                }
+            },
+            "Owner": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "name", "email"],
+                "description": "Someone who owns documents or workflows, as the organization's lists show them."
+            },
             "ParticipantStatus": {
                 "type": "string",
                 "enum": ["pending", "approved", "rejected"]
@@ -11236,7 +11877,9 @@
                     "documents.download_any",
                     "roles.manage",
                     "users.manage_access",
-                    "organization.manage"
+                    "organization.manage",
+                    "documents.view_any",
+                    "workflows.view_any"
                 ],
                 "description": "Everything a role or a direct grant can allow. The `permissions` table mirrors this list;\nthe `permissions` seeder keeps it in step."
             },
@@ -11405,7 +12048,9 @@
                             "documents.download_any",
                             "roles.manage",
                             "users.manage_access",
-                            "organization.manage"
+                            "organization.manage",
+                            "documents.view_any",
+                            "workflows.view_any"
                         ],
                         "description": "Everything a role or a direct grant can allow. The `permissions` table mirrors this list;\nthe `permissions` seeder keeps it in step."
                     },
@@ -12246,6 +12891,14 @@
                         "description": "Whether to offer the Organization page; mirrors `TenantPolicy::manage`.",
                         "type": "boolean"
                     },
+                    "can_view_all_documents": {
+                        "description": "Whether to offer the organization's Documents page; mirrors `DocumentPolicy::view_any`.",
+                        "type": "boolean"
+                    },
+                    "can_view_all_workflows": {
+                        "description": "Whether to offer the organization's Workflows page; mirrors `DocumentWorkflowPolicy::view_any`.",
+                        "type": "boolean"
+                    },
                     "on_platform": {
                         "description": "Whether this host serves only the platform admin pages, so the tenant pages are left out.",
                         "type": "boolean"
@@ -12261,6 +12914,8 @@
                     "can_view_users",
                     "can_manage_roles",
                     "can_manage_organization",
+                    "can_view_all_documents",
+                    "can_view_all_workflows",
                     "on_platform"
                 ]
             },
