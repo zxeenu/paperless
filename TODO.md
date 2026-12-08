@@ -13,7 +13,7 @@
 - [x] `versioned_update()` is the only write path for versioned models: the generated `updating()` hook rejects `update!`, and a `BEFORE UPDATE` trigger on `documents` and `document_workflows` rejects any update (bulk or raw SQL) that doesn't increment `version` by one.
 - [x] `EnsureVersion` route middleware: compares bound model version with request `version` (`422` if missing, `409` if stale), used by `PATCH /documents/{document}`.
 - [x] Expose `version` in page props where records are edited (`DocumentListItem`).
-- [ ] Row-level locking (`lock_for_update`) for workflow decisions.
+- [x] Row-level locking (`lock_for_update`) for workflow decisions. Everything that changes a running or starting workflow locks its row first (decide, start, placing boxes, the signed copy), on top of the `LockModel` request lock; draft edits are guarded by the workflow's version. A `versioned_update()` that changes nothing is a `409`, never silently dropped.
 - [x] Document upload via presigned URLs, RustFS webhook, `DocumentUploaded` broadcast.
 - [x] Tenant-scoped document list with per-status workflow counts.
 - [x] Light/dark theme.
@@ -92,9 +92,9 @@
 - [x] Separate valid transitions from current eligibility: the table says what the status allows; policies say who may. Handlers call `workflow.ensure_allows(action)` (`409` with a message from the table) beside `authorize`, and the `can` flags combine both, so the UI never checks the status itself.
 - [ ] Add named guards for permissions, active level, active participant membership, and workflow/document state.
 - [x] Re-check eligibility inside the write transaction, not only when rendering UI actions: start and decide check the table on the row they lock.
-- [ ] Lock the workflow, active level, and relevant participants in the same transaction for decisions, recalls, and participant changes.
+- [ ] Lock the workflow, active level, and relevant participants in the same transaction for decisions, recalls, and participant changes. Decisions lock the workflow row, which every writer takes first, so its levels and participants need no locks of their own; recalls and participant changes must do the same when they land.
 - [ ] Write actor and transition metadata to the append-only audit log for every workflow action.
-- [ ] Add concurrency tests for simultaneous decisions, duplicate workflow starts, participant removal/re-addition races, recall races, and completion races.
+- [ ] Add concurrency tests for simultaneous decisions, duplicate workflow starts, participant removal/re-addition races, recall races, and completion races. `#[laravel::test]` runs each test in one uncommitted transaction on one connection, so concurrent calls there run one after another and pass with or without locks; so they live in `laravel dev:workflow-races` instead, which commits each call on its own connection against the local database and cleans up after. It covers simultaneous decisions (the last two approvals of a level, the same approval twice, an approval and a rejection) and duplicate starts; removing the row locks makes it fail. Still to add as those features land: participant removal/re-addition, recall, and completion races.
 - [ ] Adapt the illustrative Rust state-machine sketch in section 16 to actual Laravel for Rust transaction, model-locking, and query APIs; do not copy framework pseudocode blindly.
 
 ### Tenant isolation and deployment

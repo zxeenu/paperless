@@ -90,11 +90,12 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<()> {
         })
         .await?;
 
-        workflow
+        let updated = workflow
             .versioned_update()
             .signed_document_id(Some(signed.id))
             .signed_document_sha256(Some(signed_sha256.clone()))
             .await?;
+        laravel::abort_if(updated == 0, 409)?;
 
         create!(DocumentWorkflowAuditLog {
             document_workflow_id: workflow.id,

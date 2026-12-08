@@ -141,6 +141,15 @@ async fn replace_fields(
     fields: &[FieldInput],
 ) -> laravel::Result<Vec<DocumentWorkflowField>> {
     db::transaction(async |_| {
+        // Checked again under the lock that starting takes, so boxes never change once it starts.
+        DocumentWorkflow::query()
+            .filter(DocumentWorkflow::id.eq(workflow.id))
+            .lock_for_update()
+            .first()
+            .await?
+            .ok_or_else(|| laravel::abort(404))?
+            .ensure_allows(WorkflowAction::PlaceFields)?;
+
         // A draft has no decisions to preserve, so its boxes are replaced rather than soft-deleted.
         DocumentWorkflowField::query()
             .filter(DocumentWorkflowField::document_workflow_participant_id.is_in(participant_ids))

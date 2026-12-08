@@ -46,7 +46,7 @@ pub async fn handler(
     }))
 }
 
-async fn start(workflow_id: uuid::Uuid, actor: &User) -> laravel::Result<DocumentWorkflow> {
+pub(crate) async fn start(workflow_id: uuid::Uuid, actor: &User) -> laravel::Result<DocumentWorkflow> {
     // Boxed: the body's state is large enough to overflow a thread's stack in debug builds, even
     // while the future is being built, so it never lives on the stack.
     db::transaction(async |_| Box::pin(start_in_transaction(workflow_id, actor)).await).await
@@ -97,13 +97,14 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
     let now = laravel::now();
 
     // The document's hash is kept so the signed output can be checked against what was sent.
-    workflow
+    let updated = workflow
         .versioned_update()
         .status(WorkflowStatus::Pending)
         .current_level(Some(first_level.level))
         .started_at(Some(now.clone()))
         .original_document_sha256(document.sha256.clone())
         .await?;
+    laravel::abort_if(updated == 0, 409)?;
 
     DocumentWorkflowLevel::query()
         .filter(DocumentWorkflowLevel::id.eq(first_level.id))
