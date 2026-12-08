@@ -18,6 +18,7 @@ import {
 import { useDebouncedCallback } from "@mantine/hooks";
 import { modals } from "@mantine/modals";
 import {
+    IconBell,
     IconKey,
     IconLink,
     IconPencil,
@@ -262,6 +263,17 @@ export default function UsersIndex(props: PageProps) {
                     disabled: (user) => (user.can.update ? false : SHARED_ACCOUNT),
                     run: (user) =>
                         createPasswordLink(`/users/${user.id}/password-reset-link`, user),
+                },
+            ],
+        },
+        {
+            hidden: () => !props.can_view_notifications,
+            actions: [
+                {
+                    key: "notifications",
+                    label: "View notifications",
+                    icon: <IconBell size={16} />,
+                    run: (user) => router.get("/organization/notifications", { user_id: user.id }),
                 },
             ],
         },

@@ -1,10 +1,11 @@
+use laravel::Enum;
 use laravel::auth::Authenticated;
 use laravel::http::Query;
 use laravel::inertia::{self, Page};
 use route_macros::get;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-use crate::models::{NotificationDelivery, User};
+use crate::models::{NotificationChannel, NotificationDelivery, User};
 use crate::notifications::InboxItem;
 use crate::tenancy::current_tenant_id;
 
@@ -14,9 +15,21 @@ pub struct InboxQuery {
     #[default = 1]
     #[validate(min_value(1))]
     pub page: u64,
-    /// Only what hasn't been read.
+    /// Only what hasn't been read. In-app notifications only: email has no read state here.
     #[default]
     pub unread: bool,
+    /// Which channel's notifications to list.
+    #[default]
+    pub channel: InboxChannel,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum InboxChannel {
+    #[default]
+    InApp,
+    Email,
+    All,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -31,13 +44,21 @@ pub struct InboxPageProps {
     pub total: u64,
 }
 
-/// Everything sent to the person in the app, in this organization, newest first.
+/// What was sent to the person in this organization, newest first: in the app, by email, or both.
 #[get(path = "/notifications", group = Web, props = InboxPageProps, query = InboxQuery)]
 pub async fn handler(user: Authenticated<User>, Query(filters): Query<InboxQuery>) -> laravel::Result<Page> {
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(404))?;
 
-    let paginator = NotificationDelivery::inbox(tenant_id, user.id)
-        .filter(filters.unread.then(|| NotificationDelivery::read_at.is_null()))
+    let received = NotificationDelivery::received(tenant_id, user.id);
+    let listed = match filters.channel {
+        InboxChannel::InApp => received.filter(NotificationDelivery::channel.eq(NotificationChannel::InApp)),
+        InboxChannel::Email => received.filter(NotificationDelivery::channel.eq(NotificationChannel::Email)),
+        InboxChannel::All => received,
+    };
+    let paginator = listed
+        .filter(
+            (filters.unread && filters.channel == InboxChannel::InApp).then(|| NotificationDelivery::read_at.is_null()),
+        )
         .order_by(NotificationDelivery::created_at.desc())
         .order_by(NotificationDelivery::id.desc())
         .paginate(25)

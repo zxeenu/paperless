@@ -1,7 +1,10 @@
+use crate::config::mailpit::Mailpit;
 use crate::config::trusted_proxies::TrustedProxies;
 use crate::http::middleware::{HandleInertiaRequests, SharedPageProps, example_middleware};
 use crate::models::User;
+use crate::notifications::mailpit::MailpitTransport;
 use crate::routes;
+use laravel::config::mail::MailerConfig;
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 use laravel_openapi::OpenApiServiceProvider;
@@ -27,6 +30,16 @@ pub fn configure() -> ApplicationBuilder {
                         document.add_server("/", "");
                     }),
             ));
+        })
+        .with_config(|config, _env| {
+            config.mail.add_mailer("mailpit", MailerConfig::custom("mailpit"));
+        })
+        .with_services(|app| {
+            app.mail().extend("mailpit", async |app, _mailer| {
+                Ok(MailpitTransport {
+                    url: app.config().section::<Mailpit>().url.clone(),
+                })
+            });
         })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();

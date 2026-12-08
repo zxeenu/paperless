@@ -48,10 +48,14 @@ pub struct NotificationDelivery {
 impl NotificationDelivery {
     /// The person's inbox in the organization: what was sent to them in the app.
     pub fn inbox(tenant_id: uuid::Uuid, user_id: uuid::Uuid) -> laravel::db::Builder<NotificationDelivery> {
+        Self::received(tenant_id, user_id).filter(NotificationDelivery::channel.eq(NotificationChannel::InApp))
+    }
+
+    /// Everything sent to the person in the organization, on any channel.
+    pub fn received(tenant_id: uuid::Uuid, user_id: uuid::Uuid) -> laravel::db::Builder<NotificationDelivery> {
         NotificationDelivery::query().filter(
             NotificationDelivery::tenant_id.eq(tenant_id)
                 & NotificationDelivery::user_id.eq(user_id)
-                & NotificationDelivery::channel.eq(NotificationChannel::InApp)
                 & NotificationDelivery::status.eq(DeliveryStatus::Sent),
         )
     }

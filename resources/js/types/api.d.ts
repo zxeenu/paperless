@@ -2022,6 +2022,8 @@ export interface components {
              */
             person?: string | null;
         };
+        /** @enum {string} */
+        InboxChannel: "in_app" | "email" | "all";
         /** @description An inbox notification, as the bell and the inbox page show it. */
         InboxItem: {
             /** Format: uuid */
@@ -2032,9 +2034,11 @@ export interface components {
              */
             tenant_id: string;
             type: components["schemas"]["NotificationType"];
+            channel: components["schemas"]["NotificationChannel"];
             title: string;
             body: string;
             path?: string | null;
+            /** @description When it was read in the app. Always `None` for email. */
             read_at?: string | null;
             created_at: string;
         };
@@ -2060,10 +2064,15 @@ export interface components {
              */
             page: number;
             /**
-             * @description Only what hasn't been read.
+             * @description Only what hasn't been read. In-app notifications only: email has no read state here.
              * @default false
              */
             unread: boolean;
+            /**
+             * @description Which channel's notifications to list.
+             * @default in_app
+             */
+            channel: components["schemas"]["InboxChannel"];
         };
         LandingPageProps: {
             /** @description Where to ask about an organisational setup: the platform's `contact_email_address`, if set. */
@@ -2166,6 +2175,11 @@ export interface components {
             | "recall_requested"
             | "recall_decided"
             | "workflow_recalled";
+        /** @description A notification type, for the lists' filters. */
+        NotificationTypeOption: {
+            value: components["schemas"]["NotificationType"];
+            label: string;
+        };
         OrganizationDetails: {
             name: string;
             slug: string;
@@ -2229,6 +2243,8 @@ export interface components {
             /** @description What was sent, or skipped, to the organization's members. */
             deliveries: components["schemas"]["NotificationDeliveryItem"][];
             filters: components["schemas"]["OrganizationNotificationsQuery"];
+            members: components["schemas"]["Owner"][];
+            type_options: components["schemas"]["NotificationTypeOption"][];
             /** Format: uint64 */
             current_page: number;
             /** Format: uint64 */
@@ -2244,6 +2260,13 @@ export interface components {
              * @default 1
              */
             page: number;
+            /**
+             * Format: uuid
+             * @description Only what went to this member.
+             */
+            user_id?: string | null;
+            channel?: components["schemas"]["NotificationChannel"] | null;
+            type?: components["schemas"]["NotificationType"] | null;
         };
         OrganizationPageProps: {
             title: string;
@@ -2535,6 +2558,11 @@ export interface components {
             deliveries: components["schemas"]["NotificationDeliveryItem"][];
             tenant_options: components["schemas"]["TenantOption"][];
             filters: components["schemas"]["PlatformNotificationsQuery"];
+            /** @description The chosen organization's members, to pick a person from. */
+            members: components["schemas"]["Owner"][];
+            /** @description The person chosen, so the page can name them even without an organization chosen. */
+            filtered_user?: components["schemas"]["Owner"] | null;
+            type_options: components["schemas"]["NotificationTypeOption"][];
             /** Format: uint64 */
             current_page: number;
             /** Format: uint64 */
@@ -2555,6 +2583,13 @@ export interface components {
              * @description Only what went to this organization's members.
              */
             tenant_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Only what went to this person, in any organization unless one is chosen.
+             */
+            user_id?: string | null;
+            channel?: components["schemas"]["NotificationChannel"] | null;
+            type?: components["schemas"]["NotificationType"] | null;
         };
         PlatformSettingsPageProps: {
             title: string;
@@ -3233,6 +3268,8 @@ export interface components {
             can_manage_access: boolean;
             /** @description Whether the viewer may add, edit and remove members. */
             can_manage_users: boolean;
+            /** @description See what was sent to members: `NotificationSettingPolicy::manage`. */
+            can_view_notifications: boolean;
             /** Format: uint64 */
             current_page: number;
             /** Format: uint64 */
@@ -5769,8 +5806,10 @@ export interface operations {
         parameters: {
             query?: {
                 page?: number;
-                /** @description Only what hasn't been read. */
+                /** @description Only what hasn't been read. In-app notifications only: email has no read state here. */
                 unread?: boolean;
+                /** @description Which channel's notifications to list. */
+                channel?: components["schemas"]["InboxChannel"];
             };
             header?: never;
             path?: never;
@@ -7163,6 +7202,10 @@ export interface operations {
         parameters: {
             query?: {
                 page?: number;
+                /** @description Only what went to this member. */
+                user_id?: string | null;
+                channel?: components["schemas"]["NotificationChannel"] | null;
+                type?: components["schemas"]["NotificationType"] | null;
             };
             header?: never;
             path?: never;
@@ -8448,6 +8491,10 @@ export interface operations {
                 page?: number;
                 /** @description Only what went to this organization's members. */
                 tenant_id?: string | null;
+                /** @description Only what went to this person, in any organization unless one is chosen. */
+                user_id?: string | null;
+                channel?: components["schemas"]["NotificationChannel"] | null;
+                type?: components["schemas"]["NotificationType"] | null;
             };
             header?: never;
             path?: never;

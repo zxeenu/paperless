@@ -311,7 +311,7 @@ Locally, Paperless runs over HTTPS behind [Traefik](https://traefik.io/), the sa
 
     This trusts mkcert's local certificate authority (it may ask for your sudo password once) and writes a certificate for `paperless.localhost` and `*.paperless.localhost` to `infra/certs/`.
 
-4. Start PostgreSQL, RustFS and Traefik:
+4. Start PostgreSQL, RustFS, Mailpit and Traefik:
 
     ```bash
     docker compose -f infra/docker-compose.yml up -d
@@ -327,6 +327,8 @@ Locally, Paperless runs over HTTPS behind [Traefik](https://traefik.io/), the sa
 
 6. Start the app with `laravel dev` (see [Running the Application](#running-the-application)) and open `https://paperless.localhost`. Sign in as `admin@paperless.org` with the password `password`.
 
+Locally, `MAIL_MAILER=mailpit` sends every email to the Mailpit container instead of a real inbox, through its send API (Laravel for Rust has no SMTP transport). Set `MAIL_MAILER=log` to write emails to the server log instead.
+
 #### Local URLs
 
 | URL                                  | Serves                                              |
@@ -337,6 +339,7 @@ Locally, Paperless runs over HTTPS behind [Traefik](https://traefik.io/), the sa
 | `https://vite.paperless.localhost`   | The Vite dev server (scripts and hot reload)        |
 | `wss://ws.paperless.localhost`       | Reverb, for live updates                            |
 | `https://s3.paperless.localhost`     | RustFS, for signed upload and download URLs         |
+| `http://localhost:8025`              | Mailpit: every email the app sends, rendered        |
 
 Traefik (`infra/traefik/dynamic.yml`) forwards the app, Vite and Reverb to the processes `laravel dev` runs on your machine (ports 8000, 5173 and 8080), and `s3.` to the RustFS container. It routes on the first label of the host, so `vite`, `ws` and `s3` can't be organization subdomains. The certificate covers one level of subdomains: `acme.paperless.localhost` works, `a.b.paperless.localhost` doesn't.
 
@@ -353,7 +356,7 @@ The app trusts the `X-Forwarded-*` headers Traefik sends only from the addresses
 
 With `REGISTRATION_ENABLED=true`, anyone can create an account and an organization from the landing page on the platform domain. It's off by default; turn it on for a demo instance and leave it off where organizations are set up by a platform admin.
 
-1. **Account:** name, email and password. A six-digit code is emailed to the address (locally, with `MAIL_MAILER=log`, it's in the server log).
+1. **Account:** name, email and password. A six-digit code is emailed to the address (locally it's in Mailpit at `http://localhost:8025`, or in the server log with `MAIL_MAILER=log`).
 2. **Confirm email:** the code expires after 10 minutes, and after 5 wrong tries a new one must be sent.
 3. **Organization:** its name becomes its subdomain: `Northwind Traders` gets `https://northwind-traders.<platform domain>`. The page checks the address as you type. Names with fewer than 3 letters or digits, names already in use, and reserved ones such as `www`, `api`, `vite`, `ws` and `s3` are refused.
 

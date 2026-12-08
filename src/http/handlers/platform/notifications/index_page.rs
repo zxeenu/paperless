@@ -6,10 +6,12 @@ use route_macros::get;
 use serde::Serialize;
 
 use crate::http::handlers::notifications::{
-    NotificationDeliveryItem, NotificationSettingItem, SettingsLevel, deliveries, setting_items,
+    NotificationDeliveryItem, NotificationSettingItem, NotificationTypeOption, SettingsLevel, deliveries,
+    member_options, narrowed, setting_items, type_options,
 };
+use crate::http::handlers::organization::Owner;
 use crate::http::handlers::platform::TenantOption;
-use crate::models::{NotificationDelivery, NotificationSettings, Tenant, User};
+use crate::models::{NotificationChannel, NotificationDelivery, NotificationSettings, NotificationType, Tenant, User};
 
 #[laravel::query]
 #[derive(Serialize, schemars::JsonSchema)]
@@ -19,6 +21,10 @@ pub struct PlatformNotificationsQuery {
     pub page: u64,
     /// Only what went to this organization's members.
     pub tenant_id: Option<uuid::Uuid>,
+    /// Only what went to this person, in any organization unless one is chosen.
+    pub user_id: Option<uuid::Uuid>,
+    pub channel: Option<NotificationChannel>,
+    pub r#type: Option<NotificationType>,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -29,6 +35,11 @@ pub struct PlatformNotificationsPageProps {
     pub deliveries: Vec<NotificationDeliveryItem>,
     pub tenant_options: Vec<TenantOption>,
     pub filters: PlatformNotificationsQuery,
+    /// The chosen organization's members, to pick a person from.
+    pub members: Vec<Owner>,
+    /// The person chosen, so the page can name them even without an organization chosen.
+    pub filtered_user: Option<Owner>,
+    pub type_options: Vec<NotificationTypeOption>,
     pub current_page: u64,
     pub last_page: u64,
     pub per_page: u64,
@@ -47,15 +58,26 @@ pub async fn handler(
     Query(filters): Query<PlatformNotificationsQuery>,
 ) -> laravel::Result<Page> {
     let settings = NotificationSettings::load(None, &[]).await?;
-    let paginator = deliveries(
+    let paginator = deliveries(narrowed(
         NotificationDelivery::query().filter(
             filters
                 .tenant_id
                 .map(|tenant_id| NotificationDelivery::tenant_id.eq(tenant_id)),
         ),
-    )
+        filters.user_id,
+        filters.channel,
+        filters.r#type,
+    ))
     .paginate(50)
     .await?;
+    let members = match filters.tenant_id {
+        Some(tenant_id) => member_options(tenant_id).await?,
+        None => Vec::new(),
+    };
+    let filtered_user = match filters.user_id {
+        Some(user_id) => User::find(user_id).await?.as_ref().map(Owner::from),
+        None => None,
+    };
     let tenants = Tenant::query().order_by(Tenant::name.asc()).get().await?;
 
     Ok(inertia::render(
@@ -73,6 +95,9 @@ pub async fn handler(
                 .map(NotificationDeliveryItem::from)
                 .collect(),
             tenant_options: tenants.iter().map(TenantOption::from).collect(),
+            members,
+            filtered_user,
+            type_options: type_options(),
             filters,
         },
     ))

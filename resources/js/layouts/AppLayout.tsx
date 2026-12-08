@@ -9,6 +9,7 @@ import {
     Group,
     Image,
     NavLink,
+    ScrollArea,
     Stack,
     Text,
     Tooltip,
@@ -365,7 +366,15 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                 </AppShell.Header>
 
                 <AppShell.Navbar p={compact ? "sm" : "md"}>
-                    <AppShell.Section grow>
+                    {/* Scrolls when the links are taller than the window, such as when collapsed. */}
+                    <AppShell.Section
+                        grow
+                        component={ScrollArea}
+                        type="scroll"
+                        scrollbarSize={6}
+                        mx={compact ? "-sm" : "-md"}
+                        px={compact ? "sm" : "md"}
+                    >
                         {/* The first group's divider would sit under nothing, so it gets none. */}
                         <Stack gap={compact ? 6 : 2} align={compact ? "center" : "stretch"}>
                             {!compact && (

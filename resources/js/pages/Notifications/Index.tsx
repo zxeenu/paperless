@@ -8,6 +8,7 @@ import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["InboxPageProps"];
+type Channel = components["schemas"]["InboxChannel"];
 
 /** Reloads the list when a notification arrives for this organization. */
 function ArrivalListener({ userId, tenantId }: { userId: string; tenantId: string }) {
@@ -26,12 +27,14 @@ export default function NotificationsIndex(props: PageProps) {
     const { filters } = props;
     const { user_id: userId, tenant_id: tenantId } = useSharedPageProps();
 
-    function visit(next: { unread?: boolean; page?: number }) {
-        const unread = next.unread ?? filters.unread;
+    function visit(next: { unread?: boolean; page?: number; channel?: Channel }) {
+        const channel = next.channel ?? filters.channel;
+        const unread = channel === "in_app" && (next.unread ?? filters.unread);
 
         router.get(
             "/notifications",
             {
+                ...(channel !== "in_app" ? { channel } : {}),
                 ...(unread ? { unread: true } : {}),
                 ...(next.page && next.page > 1 ? { page: next.page } : {}),
             },
@@ -40,7 +43,7 @@ export default function NotificationsIndex(props: PageProps) {
     }
 
     async function open(item: InboxItem) {
-        if (!item.read_at) await markNotificationsRead(item.id);
+        if (item.channel === "in_app" && !item.read_at) await markNotificationsRead(item.id);
         if (item.path) router.visit(item.path);
         else router.reload();
     }
@@ -71,13 +74,24 @@ export default function NotificationsIndex(props: PageProps) {
 
             <Group justify="space-between">
                 <SegmentedControl
-                    value={filters.unread ? "unread" : "all"}
-                    onChange={(value) => visit({ unread: value === "unread", page: 1 })}
+                    value={filters.channel}
+                    onChange={(value) => visit({ channel: value as Channel, page: 1 })}
                     data={[
-                        { value: "all", label: "All" },
-                        { value: "unread", label: `Unread (${props.unread_count})` },
+                        { value: "in_app", label: "In the app" },
+                        { value: "email", label: "Emailed to you" },
+                        { value: "all", label: "Both" },
                     ]}
                 />
+                {filters.channel === "in_app" && (
+                    <SegmentedControl
+                        value={filters.unread ? "unread" : "all"}
+                        onChange={(value) => visit({ unread: value === "unread", page: 1 })}
+                        data={[
+                            { value: "all", label: "All" },
+                            { value: "unread", label: `Unread (${props.unread_count})` },
+                        ]}
+                    />
+                )}
             </Group>
 
             {props.notifications.length === 0 ? (
@@ -85,7 +99,11 @@ export default function NotificationsIndex(props: PageProps) {
                     <Stack align="center" py="xl" px="md" gap="xs">
                         <IconBell size={32} stroke={1.5} color="gray" />
                         <Text size="sm" fw={500}>
-                            {filters.unread ? "You're all caught up" : "No notifications yet"}
+                            {filters.unread
+                                ? "You're all caught up"
+                                : filters.channel === "email"
+                                  ? "Nothing has been emailed to you yet"
+                                  : "No notifications yet"}
                         </Text>
                     </Stack>
                 </Paper>

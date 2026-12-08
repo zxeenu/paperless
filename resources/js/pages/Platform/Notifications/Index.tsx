@@ -1,5 +1,9 @@
 import { router } from "@inertiajs/react";
 import { Group, Pagination, Select, Stack, Text, Title } from "@mantine/core";
+import NotificationDeliveryFilters, {
+    type DeliveryFilterValues,
+    deliveryFilterQuery,
+} from "@/components/NotificationDeliveryFilters";
 import NotificationDeliveryTable from "@/components/NotificationDeliveryTable";
 import NotificationSettingsGrid from "@/components/NotificationSettingsGrid";
 import PageHeader from "@/components/PageHeader";
@@ -10,13 +14,20 @@ type PageProps = components["schemas"]["PlatformNotificationsPageProps"];
 export default function PlatformNotifications(props: PageProps) {
     const { filters } = props;
 
-    function visit(next: { tenant_id?: string | null; page?: number }) {
+    const values: DeliveryFilterValues = {
+        user_id: filters.user_id,
+        channel: filters.channel,
+        type: filters.type,
+    };
+
+    function visit(next: { tenant_id?: string | null; page?: number } & DeliveryFilterValues) {
         const tenantId = next.tenant_id === undefined ? filters.tenant_id : next.tenant_id;
 
         router.get(
             "/platform/notifications",
             {
                 ...(tenantId ? { tenant_id: tenantId } : {}),
+                ...deliveryFilterQuery({ ...values, ...next }),
                 ...(next.page && next.page > 1 ? { page: next.page } : {}),
             },
             { preserveState: true, preserveScroll: true, replace: true },
@@ -36,10 +47,14 @@ export default function PlatformNotifications(props: PageProps) {
                 <Stack gap="xs">
                     <Title order={4}>Sent</Title>
                     <Text size="sm" c="dimmed">
-                        Every notification in every organization, and the ones a setting turned off.
-                        Email is only written to the log until email sending is set up.
+                        Every notification in every organization, in the app and by email, and the
+                        ones a setting turned off. Choose an organization to pick one of its
+                        members.
                     </Text>
                 </Stack>
+            </Group>
+
+            <Group gap="xs" wrap="wrap">
                 <Select
                     placeholder="Every organization"
                     data={props.tenant_options.map((tenant) => ({
@@ -47,11 +62,18 @@ export default function PlatformNotifications(props: PageProps) {
                         label: tenant.name,
                     }))}
                     value={filters.tenant_id ?? null}
-                    onChange={(tenantId) => visit({ tenant_id: tenantId })}
+                    onChange={(tenantId) => visit({ tenant_id: tenantId, user_id: null })}
                     searchable
                     clearable
                     w={{ base: "100%", sm: 240 }}
                     aria-label="Organization"
+                />
+                <NotificationDeliveryFilters
+                    people={props.members}
+                    chosen={props.filtered_user}
+                    typeOptions={props.type_options}
+                    values={values}
+                    onChange={(next) => visit(next)}
                 />
             </Group>
 

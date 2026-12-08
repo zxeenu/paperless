@@ -308,3 +308,102 @@ async fn people_read_their_own_inbox(app: Application) -> laravel::Result<()> {
 
     Ok(())
 }
+
+#[laravel::test]
+async fn admins_see_one_persons_notifications_on_each_channel(app: Application) -> laravel::Result<()> {
+    let _broadcasts = broadcast::fake();
+    let _mail = mail::fake();
+    let tenant = Tenant::factory().create().await?;
+    let admin = member_of(&tenant).await?;
+    let signer = member_of(&tenant).await?;
+    let other = member_of(&tenant).await?;
+    grant(tenant.id, &admin, PermissionName::ManageNotifications).await?;
+    notify(tenant.id, &[signer.id, other.id], signature_requested()).await?;
+
+    let list = |query: String| {
+        app.get(format!("/organization/notifications{query}"))
+            .header("Host", &tenant.domain)
+            .acting_as(&admin)
+    };
+
+    list(String::new())
+        .await
+        .assert_inertia()
+        .has_count("deliveries", 4)
+        .has_count("members", 3);
+    list(format!("?user_id={}", signer.id))
+        .await
+        .assert_inertia()
+        .has_count("deliveries", 2)
+        .equals("deliveries.0.user.id", signer.id.to_string());
+    list(format!("?user_id={}&channel=email", signer.id))
+        .await
+        .assert_inertia()
+        .has_count("deliveries", 1)
+        .equals("deliveries.0.channel", "email");
+    list("?type=workflow_recalled".to_string())
+        .await
+        .assert_inertia()
+        .has_count("deliveries", 0);
+
+    // The platform finds the same person across organizations.
+    let platform_admin = User::factory()
+        .state(|user, _| user.role(UserRole::PlatformAdmin))
+        .create()
+        .await?;
+    let platform = laravel::config()
+        .section::<app::config::domains::Domains>()
+        .platform
+        .clone();
+    app.get(format!("/platform/notifications?user_id={}&channel=in_app", signer.id))
+        .header("Host", &platform)
+        .acting_as(&platform_admin)
+        .await
+        .assert_inertia()
+        .has_count("deliveries", 1)
+        .equals("filtered_user.id", signer.id.to_string());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn people_see_what_was_emailed_to_them(app: Application) -> laravel::Result<()> {
+    let _broadcasts = broadcast::fake();
+    let _mail = mail::fake();
+    let tenant = Tenant::factory().create().await?;
+    let reader = member_of(&tenant).await?;
+    let other = member_of(&tenant).await?;
+    notify(tenant.id, &[reader.id, other.id], signature_requested()).await?;
+
+    let inbox = |query: &str| {
+        app.get(format!("/notifications{query}"))
+            .header("Host", &tenant.domain)
+            .acting_as(&reader)
+    };
+
+    inbox("")
+        .await
+        .assert_inertia()
+        .has_count("notifications", 1)
+        .equals("notifications.0.channel", "in_app");
+    inbox("?channel=email")
+        .await
+        .assert_inertia()
+        .has_count("notifications", 1)
+        .equals("notifications.0.channel", "email")
+        .equals("notifications.0.title", "Your signature is needed");
+    inbox("?channel=all")
+        .await
+        .assert_inertia()
+        .has_count("notifications", 2);
+
+    // Email never counts as unread.
+    app.get("/dashboard")
+        .header("Host", &tenant.domain)
+        .acting_as(&reader)
+        .await
+        .assert_inertia()
+        .equals("unread_notifications", 1);
+
+    Ok(())
+}

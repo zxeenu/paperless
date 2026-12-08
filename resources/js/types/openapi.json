@@ -2654,10 +2654,19 @@
                     {
                         "name": "unread",
                         "in": "query",
-                        "description": "Only what hasn't been read.",
+                        "description": "Only what hasn't been read. In-app notifications only: email has no read state here.",
                         "schema": {
                             "type": "boolean",
                             "default": false
+                        }
+                    },
+                    {
+                        "name": "channel",
+                        "in": "query",
+                        "description": "Which channel's notifications to list.",
+                        "schema": {
+                            "$ref": "#/components/schemas/InboxChannel",
+                            "default": "in_app"
                         }
                     }
                 ],
@@ -4265,6 +4274,43 @@
                             "minimum": 0,
                             "default": 1
                         }
+                    },
+                    {
+                        "name": "user_id",
+                        "in": "query",
+                        "description": "Only what went to this member.",
+                        "schema": {
+                            "type": ["string", "null"],
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "channel",
+                        "in": "query",
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/components/schemas/NotificationChannel"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "name": "type",
+                        "in": "query",
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/components/schemas/NotificationType"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        }
                     }
                 ],
                 "responses": {
@@ -5816,6 +5862,43 @@
                         "schema": {
                             "type": ["string", "null"],
                             "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "user_id",
+                        "in": "query",
+                        "description": "Only what went to this person, in any organization unless one is chosen.",
+                        "schema": {
+                            "type": ["string", "null"],
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "channel",
+                        "in": "query",
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/components/schemas/NotificationChannel"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "name": "type",
+                        "in": "query",
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/components/schemas/NotificationType"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
                         }
                     }
                 ],
@@ -17347,6 +17430,10 @@
                     }
                 }
             },
+            "InboxChannel": {
+                "type": "string",
+                "enum": ["in_app", "email", "all"]
+            },
             "InboxItem": {
                 "type": "object",
                 "properties": {
@@ -17362,6 +17449,9 @@
                     "type": {
                         "$ref": "#/components/schemas/NotificationType"
                     },
+                    "channel": {
+                        "$ref": "#/components/schemas/NotificationChannel"
+                    },
                     "title": {
                         "type": "string"
                     },
@@ -17372,13 +17462,14 @@
                         "type": ["string", "null"]
                     },
                     "read_at": {
-                        "type": ["string", "null"]
+                        "type": ["string", "null"],
+                        "description": "When it was read in the app. Always `None` for email."
                     },
                     "created_at": {
                         "type": "string"
                     }
                 },
-                "required": ["id", "tenant_id", "type", "title", "body", "created_at"],
+                "required": ["id", "tenant_id", "type", "channel", "title", "body", "created_at"],
                 "description": "An inbox notification, as the bell and the inbox page show it."
             },
             "InboxPageProps": {
@@ -17444,8 +17535,13 @@
                     },
                     "unread": {
                         "type": "boolean",
-                        "description": "Only what hasn't been read.",
+                        "description": "Only what hasn't been read. In-app notifications only: email has no read state here.",
                         "default": false
+                    },
+                    "channel": {
+                        "$ref": "#/components/schemas/InboxChannel",
+                        "description": "Which channel's notifications to list.",
+                        "default": "in_app"
                     }
                 }
             },
@@ -17733,6 +17829,19 @@
                 ],
                 "description": "Everything Paperless notifies people about. Platform admins, organizations and members choose\nwhich of these go out, and where."
             },
+            "NotificationTypeOption": {
+                "type": "object",
+                "properties": {
+                    "value": {
+                        "$ref": "#/components/schemas/NotificationType"
+                    },
+                    "label": {
+                        "type": "string"
+                    }
+                },
+                "required": ["value", "label"],
+                "description": "A notification type, for the lists' filters."
+            },
             "OrganizationDetails": {
                 "type": "object",
                 "properties": {
@@ -17909,6 +18018,18 @@
                     "filters": {
                         "$ref": "#/components/schemas/OrganizationNotificationsQuery"
                     },
+                    "members": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Owner"
+                        }
+                    },
+                    "type_options": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/NotificationTypeOption"
+                        }
+                    },
                     "current_page": {
                         "type": "integer",
                         "format": "uint64",
@@ -17935,6 +18056,8 @@
                     "settings",
                     "deliveries",
                     "filters",
+                    "members",
+                    "type_options",
                     "current_page",
                     "last_page",
                     "per_page",
@@ -17949,6 +18072,31 @@
                         "format": "uint64",
                         "minimum": 0,
                         "default": 1
+                    },
+                    "user_id": {
+                        "type": ["string", "null"],
+                        "format": "uuid",
+                        "description": "Only what went to this member."
+                    },
+                    "channel": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/NotificationChannel"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "type": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/NotificationType"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 }
             },
@@ -18651,6 +18799,30 @@
                     "filters": {
                         "$ref": "#/components/schemas/PlatformNotificationsQuery"
                     },
+                    "members": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Owner"
+                        },
+                        "description": "The chosen organization's members, to pick a person from."
+                    },
+                    "filtered_user": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Owner"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "The person chosen, so the page can name them even without an organization chosen."
+                    },
+                    "type_options": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/NotificationTypeOption"
+                        }
+                    },
                     "current_page": {
                         "type": "integer",
                         "format": "uint64",
@@ -18678,6 +18850,8 @@
                     "deliveries",
                     "tenant_options",
                     "filters",
+                    "members",
+                    "type_options",
                     "current_page",
                     "last_page",
                     "per_page",
@@ -18697,6 +18871,31 @@
                         "type": ["string", "null"],
                         "format": "uuid",
                         "description": "Only what went to this organization's members."
+                    },
+                    "user_id": {
+                        "type": ["string", "null"],
+                        "format": "uuid",
+                        "description": "Only what went to this person, in any organization unless one is chosen."
+                    },
+                    "channel": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/NotificationChannel"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "type": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/NotificationType"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 }
             },
@@ -20547,6 +20746,10 @@
                         "type": "boolean",
                         "description": "Whether the viewer may add, edit and remove members."
                     },
+                    "can_view_notifications": {
+                        "type": "boolean",
+                        "description": "See what was sent to members: `NotificationSettingPolicy::manage`."
+                    },
                     "current_page": {
                         "type": "integer",
                         "format": "uint64",
@@ -20575,6 +20778,7 @@
                     "can_impersonate",
                     "can_manage_access",
                     "can_manage_users",
+                    "can_view_notifications",
                     "current_page",
                     "last_page",
                     "per_page",

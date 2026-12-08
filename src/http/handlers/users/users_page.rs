@@ -5,7 +5,7 @@ use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
 
-use crate::models::{TenantUser, User, UserPolicy, UserRole};
+use crate::models::{NotificationSettingPolicy, TenantUser, User, UserPolicy, UserRole};
 use crate::tenancy::current_tenant_id;
 
 #[laravel::query]
@@ -31,6 +31,8 @@ pub struct UsersPageProps {
     pub can_manage_access: bool,
     /// Whether the viewer may add, edit and remove members.
     pub can_manage_users: bool,
+    /// See what was sent to members: `NotificationSettingPolicy::manage`.
+    pub can_view_notifications: bool,
     pub current_page: u64,
     pub last_page: u64,
     pub per_page: u64,
@@ -144,6 +146,7 @@ pub async fn handler(viewer: Authenticated<User>, Query(filters): Query<UsersQue
             can_impersonate,
             can_manage_access: viewer.can(UserPolicy::manage_access, ()).await?,
             can_manage_users: viewer.can(UserPolicy::manage, ()).await?,
+            can_view_notifications: viewer.can(NotificationSettingPolicy::manage, ()).await?,
             current_page,
             last_page,
             per_page,

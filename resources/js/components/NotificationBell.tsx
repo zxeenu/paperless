@@ -44,7 +44,8 @@ export function InboxEntry({
     item: InboxItem;
     onOpen: (item: InboxItem) => void;
 }) {
-    const unread = !item.read_at;
+    // Email has no read state here; it's listed for reference.
+    const unread = item.channel === "in_app" && !item.read_at;
 
     return (
         <UnstyledButton
@@ -72,6 +73,7 @@ export function InboxEntry({
                         {item.body}
                     </Text>
                     <Text size="xs" c="dimmed">
+                        {item.channel === "email" ? "Emailed · " : ""}
                         {formatDate(item.created_at)}
                     </Text>
                 </Stack>

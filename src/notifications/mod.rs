@@ -5,6 +5,8 @@
 //! sent or skipped. In-app ones are the person's inbox, pushed to their open tabs as they arrive.
 //! Email goes through the configured mailer, which only logs it until real email is set up.
 
+pub mod mailpit;
+
 use laravel::db::sqlx::types::uuid;
 use laravel::mail::{self, Mailable};
 use laravel::model::create;
@@ -32,9 +34,11 @@ pub struct InboxItem {
     /// The organization it's from: tabs open on another organization leave it alone.
     pub tenant_id: uuid::Uuid,
     pub r#type: NotificationType,
+    pub channel: NotificationChannel,
     pub title: String,
     pub body: String,
     pub path: Option<String>,
+    /// When it was read in the app. Always `None` for email.
     pub read_at: Option<String>,
     pub created_at: String,
 }
@@ -45,6 +49,7 @@ impl From<&NotificationDelivery> for InboxItem {
             id: delivery.id,
             tenant_id: delivery.tenant_id,
             r#type: delivery.r#type,
+            channel: delivery.channel,
             title: delivery.title.clone(),
             body: delivery.body.clone(),
             path: delivery.path.clone(),

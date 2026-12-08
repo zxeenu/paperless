@@ -46,6 +46,16 @@ services:
         extra_hosts:
             - "host.docker.internal:host-gateway"
 
+    # Catches every email the app sends with MAIL_MAILER=mailpit; read them at http://localhost:8025.
+    mailpit:
+        image: axllent/mailpit:latest
+        container_name: paperless-mailpit
+        restart: unless-stopped
+        environment:
+            MP_MAX_MESSAGES: 5000
+        ports:
+            - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
     traefik:
         image: traefik:v3.6
         container_name: paperless-traefik

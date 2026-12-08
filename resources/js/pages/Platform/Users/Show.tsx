@@ -16,6 +16,7 @@ import { modals } from "@mantine/modals";
 import {
     IconArrowLeft,
     IconBan,
+    IconBell,
     IconBuilding,
     IconKey,
     IconLink,
@@ -156,6 +157,19 @@ function MembershipCard({ props, membership }: { props: PageProps; membership: M
                     </Text>
                 </div>
                 <Group gap="xs" wrap="nowrap">
+                    <Button
+                        size="xs"
+                        variant="light"
+                        leftSection={<IconBell size={14} />}
+                        onClick={() =>
+                            router.get("/platform/notifications", {
+                                tenant_id: membership.tenant.id,
+                                user_id: user.id,
+                            })
+                        }
+                    >
+                        Notifications
+                    </Button>
                     {!user.is_you && !user.disabled_at && (
                         <Button
                             size="xs"

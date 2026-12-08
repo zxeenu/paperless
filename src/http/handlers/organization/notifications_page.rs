@@ -4,10 +4,16 @@ use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
 
+use laravel::db::sqlx::types::uuid;
+
 use crate::http::handlers::notifications::{
-    NotificationDeliveryItem, NotificationSettingItem, SettingsLevel, deliveries, setting_items,
+    NotificationDeliveryItem, NotificationSettingItem, NotificationTypeOption, SettingsLevel, deliveries,
+    member_options, narrowed, setting_items, type_options,
 };
-use crate::models::{NotificationDelivery, NotificationSettingPolicy, NotificationSettings, User};
+use crate::http::handlers::organization::Owner;
+use crate::models::{
+    NotificationChannel, NotificationDelivery, NotificationSettingPolicy, NotificationSettings, NotificationType, User,
+};
 use crate::tenancy::current_tenant_id;
 
 #[laravel::query]
@@ -16,6 +22,10 @@ pub struct OrganizationNotificationsQuery {
     #[default = 1]
     #[validate(min_value(1))]
     pub page: u64,
+    /// Only what went to this member.
+    pub user_id: Option<uuid::Uuid>,
+    pub channel: Option<NotificationChannel>,
+    pub r#type: Option<NotificationType>,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -25,6 +35,8 @@ pub struct OrganizationNotificationsPageProps {
     /// What was sent, or skipped, to the organization's members.
     pub deliveries: Vec<NotificationDeliveryItem>,
     pub filters: OrganizationNotificationsQuery,
+    pub members: Vec<Owner>,
+    pub type_options: Vec<NotificationTypeOption>,
     pub current_page: u64,
     pub last_page: u64,
     pub per_page: u64,
@@ -46,9 +58,14 @@ pub async fn handler(
 
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(404))?;
     let settings = NotificationSettings::load(Some(tenant_id), &[]).await?;
-    let paginator = deliveries(NotificationDelivery::query().filter(NotificationDelivery::tenant_id.eq(tenant_id)))
-        .paginate(50)
-        .await?;
+    let paginator = deliveries(narrowed(
+        NotificationDelivery::query().filter(NotificationDelivery::tenant_id.eq(tenant_id)),
+        filters.user_id,
+        filters.channel,
+        filters.r#type,
+    ))
+    .paginate(50)
+    .await?;
 
     Ok(inertia::render(
         "Organization/Notifications",
@@ -64,6 +81,8 @@ pub async fn handler(
                 .iter()
                 .map(NotificationDeliveryItem::from)
                 .collect(),
+            members: member_options(tenant_id).await?,
+            type_options: type_options(),
             filters,
         },
     ))

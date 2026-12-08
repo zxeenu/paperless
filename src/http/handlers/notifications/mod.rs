@@ -133,6 +133,53 @@ impl From<&NotificationDelivery> for NotificationDeliveryItem {
     }
 }
 
+/// A notification type, for the lists' filters.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct NotificationTypeOption {
+    pub value: NotificationType,
+    pub label: String,
+}
+
+pub(crate) fn type_options() -> Vec<NotificationTypeOption> {
+    NotificationType::ALL
+        .into_iter()
+        .map(|value| NotificationTypeOption {
+            value,
+            label: value.label().to_string(),
+        })
+        .collect()
+}
+
+/// Narrows deliveries to one person, channel or type, for whichever are chosen.
+pub(crate) fn narrowed(
+    query: laravel::db::Builder<NotificationDelivery>,
+    user_id: Option<uuid::Uuid>,
+    channel: Option<NotificationChannel>,
+    r#type: Option<NotificationType>,
+) -> laravel::db::Builder<NotificationDelivery> {
+    query
+        .filter(user_id.map(|user_id| NotificationDelivery::user_id.eq(user_id)))
+        .filter(channel.map(|channel| NotificationDelivery::channel.eq(channel)))
+        .filter(r#type.map(|r#type| NotificationDelivery::r#type.eq(r#type)))
+}
+
+/// The organization's members, by name, to choose whose notifications to see.
+pub(crate) async fn member_options(tenant_id: uuid::Uuid) -> laravel::Result<Vec<Owner>> {
+    let member_ids = crate::models::TenantUser::query()
+        .filter(crate::models::TenantUser::tenant_id.eq(tenant_id))
+        .pluck(crate::models::TenantUser::user_id)
+        .await?;
+
+    Ok(crate::models::User::query()
+        .filter(crate::models::User::id.is_in(&member_ids))
+        .order_by(crate::models::User::name.asc())
+        .get()
+        .await?
+        .iter()
+        .map(Owner::from)
+        .collect())
+}
+
 /// The deliveries, newest first, with who they were for.
 pub(crate) fn deliveries(
     query: laravel::db::Builder<NotificationDelivery>,
