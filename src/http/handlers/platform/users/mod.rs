@@ -9,8 +9,16 @@ use crate::config::domains::Domains;
 use crate::models::{Tenant, TenantUser, User};
 
 /// Where `user`'s password links open: their first organization's domain, where they sign in, or
-/// the platform domain if they belong to none.
-async fn sign_in_domain(user: &User, domains: &Domains) -> laravel::Result<String> {
+/// the platform domain for a platform admin in none. `Err` says why a link would be no use, so the
+/// admin fixes that first.
+async fn reset_link_domain(user: &User, domains: &Domains) -> laravel::Result<Result<String, String>> {
+    if user.is_disabled() {
+        return Ok(Err(format!(
+            "{}'s account is disabled, so they couldn't sign in with a new password. Enable the account first, then reset the password.",
+            user.name
+        )));
+    }
+
     let tenant_id = TenantUser::query()
         .filter(TenantUser::user_id.eq(user.id))
         .order_by(TenantUser::created_at.asc())
@@ -20,7 +28,11 @@ async fn sign_in_domain(user: &User, domains: &Domains) -> laravel::Result<Strin
         .next();
 
     Ok(match tenant_id {
-        Some(tenant_id) => Tenant::find_or_fail(tenant_id).await?.domain,
-        None => domains.platform.clone(),
+        Some(tenant_id) => Ok(Tenant::find_or_fail(tenant_id).await?.domain),
+        None if user.is_platform_admin() => Ok(domains.platform.clone()),
+        None => Err(format!(
+            "{} doesn't belong to any organization, so there's nowhere to sign in with a new password. Add them to an organization first, then reset the password.",
+            user.name
+        )),
     })
 }

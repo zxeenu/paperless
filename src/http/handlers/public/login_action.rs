@@ -1,8 +1,7 @@
-use crate::config::domains::Domains;
 use crate::http::handlers::{dashboard, platform};
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
-use crate::models::{Tenant, TenantUser, User};
-use crate::tenancy::is_platform_only;
+use crate::models::User;
+use crate::tenancy::{is_platform_only, may_sign_in_at};
 use laravel::auth::Auth;
 use laravel::hash::Password;
 use laravel::prelude::*;
@@ -79,16 +78,4 @@ pub async fn handler(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::R
     }
 
     Ok(Redirect::intended(dashboard::dashboard_page::handler, ()))
-}
-
-/// Members sign in at their organization's domain, and platform admins at the platform domain.
-async fn may_sign_in_at(user: &User, host: &str) -> laravel::Result<bool> {
-    if user.is_platform_admin() && host.eq_ignore_ascii_case(&laravel::config().section::<Domains>().platform) {
-        return Ok(true);
-    }
-
-    match Tenant::for_host(host).await? {
-        Some(tenant) => TenantUser::is_member(tenant.id, user.id).await,
-        None => Ok(false),
-    }
 }

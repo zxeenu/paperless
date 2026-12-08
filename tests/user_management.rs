@@ -330,3 +330,35 @@ async fn managers_create_password_links_to_send_themselves(app: Application) -> 
 
     Ok(())
 }
+
+#[laravel::test]
+async fn managers_are_told_a_disabled_member_needs_enabling_before_a_reset(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let tenant = Tenant::factory().create().await?;
+    let manager = user_manager(&tenant).await?;
+    let disabled = member_of(&tenant, User::factory().disabled().create().await?).await?;
+
+    for action in ["password-reset", "password-reset-link"] {
+        let refused = request(
+            &app,
+            "POST",
+            format!("/users/{}/{action}", disabled.id),
+            &tenant,
+            &manager,
+        )
+        .await;
+        refused.assert_redirect();
+
+        let page = request(&app, "GET", "/users".into(), &tenant, &manager)
+            .with_cookies_from(&refused)
+            .await;
+        let inertia = page.assert_inertia();
+        inertia.missing_flash("password_reset_link");
+        let message = inertia.page().flash.get("message").expect("a message").to_string();
+        assert!(message.contains("Contact support"), "{action}: {message}");
+    }
+
+    assert!(mail.queued::<ResetPasswordEmail>().is_empty());
+
+    Ok(())
+}

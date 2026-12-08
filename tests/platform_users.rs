@@ -510,3 +510,41 @@ async fn platform_admins_create_password_links_without_emailing_them(app: Applic
 
     Ok(())
 }
+
+#[laravel::test]
+async fn platform_admins_are_told_why_a_reset_link_would_be_no_use(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let admin = User::factory().admin().create().await?;
+    let tenant = Tenant::factory().create().await?;
+    let loner = User::factory().create().await?;
+    let disabled = member_of(&tenant, User::factory().disabled().create().await?).await?;
+
+    for (user, reason) in [
+        (&loner, "doesn't belong to any organization"),
+        (&disabled, "account is disabled"),
+    ] {
+        for action in ["password-reset", "password-reset-link"] {
+            let refused = app
+                .post(format!("/platform/users/{}/{action}", user.id))
+                .header("Host", PLATFORM)
+                .acting_as(&admin)
+                .await;
+            refused.assert_redirect();
+
+            let page = app
+                .get(format!("/platform/users/{}", user.id))
+                .header("Host", PLATFORM)
+                .acting_as(&admin)
+                .with_cookies_from(&refused)
+                .await;
+            let inertia = page.assert_inertia();
+            inertia.missing_flash("password_reset_link");
+            let message = inertia.page().flash.get("message").expect("a message").to_string();
+            assert!(message.contains(reason), "{action} for {}: {message}", user.name);
+        }
+    }
+
+    assert!(mail.queued::<ResetPasswordEmail>().is_empty());
+
+    Ok(())
+}

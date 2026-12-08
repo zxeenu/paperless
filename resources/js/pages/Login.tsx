@@ -6,6 +6,7 @@ import {
     Button,
     Checkbox,
     Container,
+    Group,
     Image,
     Paper,
     PasswordInput,
@@ -127,13 +128,18 @@ export default function Login({
                                     error={errors.password}
                                 />
 
-                                <Checkbox
-                                    label="Remember me"
-                                    checked={data.remember}
-                                    onChange={(event) =>
-                                        setData("remember", event.currentTarget.checked)
-                                    }
-                                />
+                                <Group justify="space-between">
+                                    <Checkbox
+                                        label="Remember me"
+                                        checked={data.remember}
+                                        onChange={(event) =>
+                                            setData("remember", event.currentTarget.checked)
+                                        }
+                                    />
+                                    <Anchor component={Link} href="/forgot-password" size="sm">
+                                        Forgot password?
+                                    </Anchor>
+                                </Group>
 
                                 <Button type="submit" fullWidth loading={processing}>
                                     Sign in

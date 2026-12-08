@@ -4,15 +4,14 @@ use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
 use route_macros::post;
 
-use super::sign_in_domain;
+use super::reset_link_domain;
 use crate::config::domains::Domains;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::http::password_resets::{PASSWORD_RESET_LINK, send_reset_link};
 use crate::messages::Message;
 use crate::models::User;
 
-/// Emails the user a link to choose a new password. The link opens on one of their organizations'
-/// domains, where they sign in, or the platform domain if they belong to none.
+/// Emails the user a link to choose a new password, which opens where they sign in.
 #[post(
     path = "/platform/users/{user}/password-reset",
     group = Platform,
@@ -27,7 +26,11 @@ pub async fn handler(
     Bound(user): Bound<User>,
     request: Request,
 ) -> laravel::Result<HttpResponse> {
-    let domain = sign_in_domain(&user, &domains).await?;
+    let domain = match reset_link_domain(&user, &domains).await? {
+        Ok(domain) => domain,
+        Err(problem) => return Ok(inertia.flash("message", Message::warning(problem)).back()),
+    };
+
     if let Some(link) = send_reset_link(&passwords, &user, &request.url(), &domain).await? {
         inertia.flash(PASSWORD_RESET_LINK, link);
     }

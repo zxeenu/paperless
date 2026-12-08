@@ -26,7 +26,7 @@ configureEcho({
     enabledTransports: ["ws", "wss"],
 });
 
-const PagesForNoLayout = ["Login", "ResetPassword", "Error", "Landing"];
+const PagesForNoLayout = ["Login", "ForgotPassword", "ResetPassword", "Error", "Landing"];
 // Sign-up pages bring their own layout.
 const isWithoutLayout = (page: string) =>
     PagesForNoLayout.includes(page) || page.startsWith("Registration/");

@@ -21,3 +21,14 @@ async fn managed_member(viewer: &User, tenant_id: uuid::Uuid, user: &User) -> la
 
     viewer.authorize(UserPolicy::update_member, user).await
 }
+
+/// Why a reset link for a member would be no use, if it would: a disabled account can't sign in
+/// with a new password, and only the platform can enable it again.
+fn reset_link_problem(user: &User) -> Option<String> {
+    user.is_disabled().then(|| {
+        format!(
+            "{}'s account is disabled, so they couldn't sign in with a new password. Contact support to have it enabled, then reset the password.",
+            user.name
+        )
+    })
+}
