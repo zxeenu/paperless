@@ -5,8 +5,8 @@ use laravel::console::{Console, command};
 use laravel::model::create;
 use laravel::str;
 
-#[command("dev_setup")]
-async fn bootstrap_dev(console: &mut Console) -> Result<()> {
+#[command("setup_dev")]
+async fn setup_dev(console: &mut Console) -> Result<()> {
     const ADMIN_EMAIL: &str = "admin@paperless.org";
     const TENANT_SLUG: &str = "paperless";
     const USERS_TO_CREATE: usize = 10;
