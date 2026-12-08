@@ -16,6 +16,7 @@ import {
 } from "@mantine/core";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import {
+    IconBell,
     IconBuilding,
     IconFiles,
     IconFolder,
@@ -36,6 +37,7 @@ import ImpersonationBanner, {
     IMPERSONATION_BANNER_HEIGHT,
     useImpersonating,
 } from "@/components/ImpersonationBanner";
+import NotificationBell from "@/components/NotificationBell";
 import UserMenu from "@/components/UserMenu";
 import UserNotifications from "@/components/UserNotifications";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
@@ -89,6 +91,16 @@ const organizationImpersonationLogs: NavigationItem = {
     icon: IconUserShare,
     href: "/organization/impersonation-logs",
 };
+const organizationNotifications: NavigationItem = {
+    label: "Notifications",
+    icon: IconBell,
+    href: "/organization/notifications",
+};
+const platformNotificationsNavigation: NavigationItem = {
+    label: "Notifications",
+    icon: IconBell,
+    href: "/platform/notifications",
+};
 const platformImpersonationLogsNavigation: NavigationItem = {
     label: "Impersonation logs",
     icon: IconUserShare,
@@ -113,6 +125,7 @@ const platformNavigation = [
     platformUsersNavigation,
     platformTenantsNavigation,
     platformImpersonationLogsNavigation,
+    platformNotificationsNavigation,
     platformSettingsNavigation,
 ];
 
@@ -204,6 +217,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         can_view_all_documents: canViewAllDocuments,
         can_view_all_workflows: canViewAllWorkflows,
         can_view_impersonation_logs: canViewImpersonationLogs,
+        can_manage_notifications: canManageNotifications,
         show_folders: showFolders,
         on_platform: onPlatform,
         platform_url: platformUrl,
@@ -220,6 +234,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         ...(canViewAllDocuments ? [organizationDocuments] : []),
         ...(canViewAllWorkflows ? [organizationWorkflows] : []),
         ...(canViewImpersonationLogs ? [organizationImpersonationLogs] : []),
+        ...(canManageNotifications ? [organizationNotifications] : []),
     ];
 
     const impersonating = useImpersonating();
@@ -342,6 +357,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                                 v0.0.1
                             </Text>
 
+                            <NotificationBell />
                             <ColorSchemeToggle />
                             <UserMenu />
                         </Group>

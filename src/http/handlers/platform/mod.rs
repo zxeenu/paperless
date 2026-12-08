@@ -3,6 +3,8 @@
 pub mod configs;
 pub mod impersonation_logs;
 pub mod memberships;
+pub mod notification_settings;
+pub mod notifications;
 pub mod permission_assignments;
 pub mod role_assignments;
 pub mod role_protections;

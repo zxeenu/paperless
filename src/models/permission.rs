@@ -36,10 +36,12 @@ pub enum PermissionName {
     ViewImpersonationLogs,
     #[serde(rename = "electronic_signatures.retry")]
     RetrySigning,
+    #[serde(rename = "notifications.manage")]
+    ManageNotifications,
 }
 
 impl PermissionName {
-    pub const ALL: [PermissionName; 12] = [
+    pub const ALL: [PermissionName; 13] = [
         PermissionName::StartWorkflows,
         PermissionName::ViewUsers,
         PermissionName::ManageUsers,
@@ -52,6 +54,7 @@ impl PermissionName {
         PermissionName::ViewAnyWorkflow,
         PermissionName::ViewImpersonationLogs,
         PermissionName::RetrySigning,
+        PermissionName::ManageNotifications,
     ];
 
     pub fn label(self) -> &'static str {
@@ -68,6 +71,7 @@ impl PermissionName {
             PermissionName::ViewAnyWorkflow => "View all workflows",
             PermissionName::ViewImpersonationLogs => "View impersonation logs",
             PermissionName::RetrySigning => "Retry signed copies",
+            PermissionName::ManageNotifications => "Manage notifications",
         }
     }
 
@@ -92,6 +96,9 @@ impl PermissionName {
             }
             PermissionName::ViewImpersonationLogs => {
                 "See every request made in the organization while someone was impersonating a member."
+            }
+            PermissionName::ManageNotifications => {
+                "Choose which notifications the organization's members get, and whether they can change that, and see what was sent."
             }
         }
     }

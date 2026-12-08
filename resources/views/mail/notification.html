@@ -1,0 +1,17 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ subject }}</h1>
+    <p>{{ body }}</p>
+
+    {% if url %}
+        {{ mail.button("Open in Paperless", url) }}
+    {% endif %}
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}
+        You're getting this from {{ organization }}. Choose which notifications you get in Settings.
+    {% endcall %}
+{% endblock %}

@@ -12,8 +12,9 @@ use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::messages::Message;
 use crate::models::{
     AuditActorType, Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, DocumentWorkflowPolicy, User, WorkflowLevelStatus, WorkflowStatus,
+    DocumentWorkflowParticipant, DocumentWorkflowPolicy, NotificationType, User, WorkflowLevelStatus, WorkflowStatus,
 };
+use crate::notifications::{Notification, notify};
 
 #[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
 pub struct StartWorkflowResponse {
@@ -131,15 +132,25 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
         .clone()
         .unwrap_or_else(|| format!("Level {}", first_level.level));
 
-    for participant in first_level.participants.iter() {
-        Message::info(format!(
-            "{} asked you to sign “{}” ({level_name}).",
-            actor.name, document.original_filename
-        ))
-        .title("Your signature is needed")
-        .send_to(participant.user_id)
-        .await?;
-    }
+    let signatories: Vec<_> = first_level
+        .participants
+        .iter()
+        .map(|participant| participant.user_id)
+        .collect();
+    notify(
+        workflow.tenant_id,
+        &signatories,
+        Notification {
+            r#type: NotificationType::SignatureRequested,
+            title: "Your signature is needed".to_string(),
+            body: format!(
+                "{} asked you to sign “{}” ({level_name}).",
+                actor.name, document.original_filename
+            ),
+            path: Some(format!("/workflows/{}/review", workflow.id)),
+        },
+    )
+    .await?;
 
     let count = first_level.participants.len();
     Message::info(format!(

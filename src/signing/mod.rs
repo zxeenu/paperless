@@ -15,9 +15,10 @@ use sha2::{Digest, Sha256};
 
 use crate::models::{
     AuditActorType, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
-    DocumentWorkflowLevel, DocumentWorkflowParticipant, ParticipantStatus, User, UserSignatureDocument,
-    WorkflowFieldType, WorkflowStatus,
+    DocumentWorkflowLevel, DocumentWorkflowParticipant, NotificationType, ParticipantStatus, User,
+    UserSignatureDocument, WorkflowFieldType, WorkflowStatus,
 };
+use crate::notifications::{Notification, notify};
 use audit_trail::{Entry, Section, Trail};
 use stamp::{Stamp, StampContent};
 
@@ -104,6 +105,18 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<()> {
             subject_id: Some(signed.id),
             metadata: Some(serde_json::json!({ "sha256": signed_sha256 })),
         })
+        .await?;
+
+        notify(
+            workflow.tenant_id,
+            &[workflow.created_by_user_id],
+            Notification {
+                r#type: NotificationType::SignedCopyReady,
+                title: "Signed copy ready".to_string(),
+                body: format!("The signed copy of “{}” is ready to download.", workflow.name),
+                path: Some(format!("/workflows/{}/approvals", workflow.id)),
+            },
+        )
         .await?;
 
         Ok(true)

@@ -5,7 +5,7 @@ use serde::Serialize;
 use crate::config::domains::Domains;
 use crate::http::cross_domain::url_on;
 use crate::impersonation::IMPERSONATOR_SESSION_KEY;
-use crate::models::{ConfigKey, DynamicTenantConfig, PermissionName, Tenant, TenantUser, User};
+use crate::models::{ConfigKey, DynamicTenantConfig, NotificationDelivery, PermissionName, Tenant, TenantUser, User};
 use crate::tenancy::is_platform_only;
 
 pub struct HandleInertiaRequests;
@@ -37,6 +37,10 @@ pub struct SharedPageProps {
     pub can_view_all_workflows: bool,
     /// Whether to offer the organization's impersonation logs; mirrors `ImpersonationLogPolicy::view_any`.
     pub can_view_impersonation_logs: bool,
+    /// Whether to offer the organization's Notifications page; mirrors `NotificationSettingPolicy::manage`.
+    pub can_manage_notifications: bool,
+    /// How many inbox notifications in this organization the user hasn't read, for the bell.
+    pub unread_notifications: u64,
     /// Whether the sidebar offers the Folders page; the organization's `navigation.show_folders`.
     pub show_folders: bool,
     /// Whether this host serves only the platform admin pages, so the tenant pages are left out.
@@ -66,6 +70,11 @@ impl inertia::Middleware for HandleInertiaRequests {
         let held = match (&user, tenant_id) {
             (Some(user), Some(tenant_id)) => user.held_permissions(tenant_id).await?,
             _ => Vec::new(),
+        };
+
+        let unread_notifications = match (&user, tenant_id) {
+            (Some(user), Some(tenant_id)) => NotificationDelivery::unread_count(tenant_id, user.id).await?,
+            _ => 0,
         };
 
         let impersonator_id = request
@@ -100,6 +109,8 @@ impl inertia::Middleware for HandleInertiaRequests {
             can_view_all_documents => held.contains(&PermissionName::ViewAnyDocument),
             can_view_all_workflows => held.contains(&PermissionName::ViewAnyWorkflow),
             can_view_impersonation_logs => held.contains(&PermissionName::ViewImpersonationLogs),
+            can_manage_notifications => held.contains(&PermissionName::ManageNotifications),
+            unread_notifications => unread_notifications,
             show_folders => show_folders,
             on_platform => on_platform,
             platform_url => platform_url

@@ -1,0 +1,310 @@
+use app::events::notifications::InboxNotificationArrived;
+use app::models::{
+    DeliveryStatus, NotificationChannel, NotificationDelivery, NotificationType, PermissionName,
+    PlatformNotificationSetting, Rule, SettingLevel, Tenant, TenantUser, User, UserRole,
+};
+use app::notifications::{Notification, NotificationEmail, notify};
+use app::testing::grant;
+use laravel::testing::prelude::*;
+use laravel::{broadcast, mail};
+use serde_json::json;
+
+async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
+    let user = User::factory().create().await?;
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    Ok(user)
+}
+
+fn signature_requested() -> Notification {
+    Notification {
+        r#type: NotificationType::SignatureRequested,
+        title: "Your signature is needed".to_string(),
+        body: "Ada asked you to sign “contract.pdf”.".to_string(),
+        path: Some("/workflows/1/review".to_string()),
+    }
+}
+
+async fn delivery(user: &User, channel: NotificationChannel) -> laravel::Result<NotificationDelivery> {
+    Ok(NotificationDelivery::query()
+        .filter(NotificationDelivery::user_id.eq(user.id) & NotificationDelivery::channel.eq(channel))
+        .order_by(NotificationDelivery::created_at.desc())
+        .first()
+        .await?
+        .expect("a delivery was recorded"))
+}
+
+#[laravel::test]
+async fn notifications_go_to_the_inbox_and_by_email(_app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let broadcasts = broadcast::fake();
+    let tenant = Tenant::factory().create().await?;
+    let signer = member_of(&tenant).await?;
+
+    notify(tenant.id, &[signer.id, signer.id], signature_requested()).await?;
+
+    let in_app = delivery(&signer, NotificationChannel::InApp).await?;
+    assert_eq!(in_app.status, DeliveryStatus::Sent);
+    assert!(in_app.read_at.is_none());
+    assert_eq!(
+        delivery(&signer, NotificationChannel::Email).await?.status,
+        DeliveryStatus::Sent
+    );
+
+    let channel = format!("private-users.{}", signer.id);
+    broadcasts.assert_broadcasted_where::<InboxNotificationArrived>(|event| {
+        event.channels == [channel.as_str()]
+            && event.payload["notification"]["id"] == in_app.id.to_string()
+            && event.payload["notification"]["tenant_id"] == tenant.id.to_string()
+    });
+    broadcasts.assert_broadcasted_times::<InboxNotificationArrived>(1);
+
+    // On the organization's domain, with the scheme and port of `APP_URL`.
+    mail.assert_queued_where::<NotificationEmail>(|queued| {
+        let url = queued.mailable().url.clone().unwrap_or_default();
+        queued.has_to(signer.email.as_str())
+            && queued.subject() == "Your signature is needed"
+            && url.contains(&format!("://{}", tenant.domain))
+            && url.ends_with("/workflows/1/review")
+    });
+    mail.assert_queued_times::<NotificationEmail>(1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn each_level_decides_unless_the_one_above_allows_no_changes(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    let _broadcasts = broadcast::fake();
+    let tenant = Tenant::factory().create().await?;
+    let admin = member_of(&tenant).await?;
+    grant(tenant.id, &admin, PermissionName::ManageNotifications).await?;
+    let member = member_of(&tenant).await?;
+    let email = "/organization/notification-settings/signature_requested/email";
+    let my_email = "/settings/notifications/signature_requested/email";
+    let put = |user: &User, path: &str, body: serde_json::Value| {
+        app.put(path).header("Host", &tenant.domain).acting_as(user).json(body)
+    };
+
+    // A member turns email off for themselves.
+    put(&member, my_email, json!({ "enabled": false }))
+        .await
+        .assert_redirect();
+    notify(tenant.id, &[member.id], signature_requested()).await?;
+    let skipped = delivery(&member, NotificationChannel::Email).await?;
+    assert_eq!(skipped.status, DeliveryStatus::Skipped);
+    assert_eq!(skipped.skipped_by, Some(SettingLevel::User));
+    assert_eq!(
+        delivery(&member, NotificationChannel::InApp).await?.status,
+        DeliveryStatus::Sent
+    );
+
+    // The organization makes it mandatory: the member's choice no longer counts, and can't change.
+    put(&admin, email, json!({ "enabled": true, "overridable": false }))
+        .await
+        .assert_redirect();
+    notify(tenant.id, &[member.id], signature_requested()).await?;
+    assert_eq!(
+        delivery(&member, NotificationChannel::Email).await?.status,
+        DeliveryStatus::Sent
+    );
+    put(&member, my_email, json!({ "enabled": false }))
+        .await
+        .assert_status(409);
+
+    app.get("/settings")
+        .header("Host", &tenant.domain)
+        .acting_as(&member)
+        .await
+        .assert_inertia()
+        .equals("notifications.1.type", "signature_requested")
+        .equals("notifications.1.channel", "email")
+        .equals("notifications.1.enabled", true)
+        .equals("notifications.1.can_change", false)
+        .equals("notifications.1.decided_by", "organization");
+
+    // The platform turns it off everywhere: the organization can't change it either.
+    PlatformNotificationSetting::set(
+        NotificationType::SignatureRequested,
+        NotificationChannel::Email,
+        Rule {
+            enabled: false,
+            overridable: false,
+        },
+        admin.id,
+    )
+    .await?;
+    notify(tenant.id, &[member.id], signature_requested()).await?;
+    let skipped = delivery(&member, NotificationChannel::Email).await?;
+    assert_eq!(skipped.status, DeliveryStatus::Skipped);
+    assert_eq!(skipped.skipped_by, Some(SettingLevel::Platform));
+    put(&admin, email, json!({ "enabled": true, "overridable": true }))
+        .await
+        .assert_status(409);
+
+    // Unknown notifications and channels aren't there.
+    put(
+        &member,
+        "/settings/notifications/signature_requested/carrier_pigeon",
+        json!({ "enabled": true }),
+    )
+    .await
+    .assert_client_error();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_permitted_members_manage_the_organizations_notifications(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let member = member_of(&tenant).await?;
+    let admin = member_of(&tenant).await?;
+    grant(tenant.id, &admin, PermissionName::ManageNotifications).await?;
+
+    app.get("/organization/notifications")
+        .header("Host", &tenant.domain)
+        .acting_as(&member)
+        .await
+        .assert_forbidden();
+    app.put("/organization/notification-settings/workflow_approved/in_app")
+        .header("Host", &tenant.domain)
+        .acting_as(&member)
+        .json(json!({ "enabled": false, "overridable": true }))
+        .await
+        .assert_forbidden();
+
+    let _broadcasts = broadcast::fake();
+    let _mail = mail::fake();
+    notify(tenant.id, &[member.id], signature_requested()).await?;
+    let elsewhere = Tenant::factory().create().await?;
+    let outsider = member_of(&elsewhere).await?;
+    notify(elsewhere.id, &[outsider.id], signature_requested()).await?;
+
+    app.get("/organization/notifications")
+        .header("Host", &tenant.domain)
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("can_manage_notifications", true)
+        .equals("settings.0.can_change", true)
+        .equals("total", 2)
+        .equals("deliveries.0.user.id", member.id.to_string());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn platform_admins_set_notifications_for_every_organization(app: Application) -> laravel::Result<()> {
+    let admin = User::factory()
+        .state(|user, _| user.role(UserRole::PlatformAdmin))
+        .create()
+        .await?;
+    let platform = laravel::config()
+        .section::<app::config::domains::Domains>()
+        .platform
+        .clone();
+
+    app.put("/platform/notification-settings/workflow_rejected/email")
+        .header("Host", &platform)
+        .acting_as(&admin)
+        .json(json!({ "enabled": false, "overridable": false }))
+        .await
+        .assert_redirect();
+
+    app.get("/platform/notifications")
+        .header("Host", &platform)
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("settings.5.type", "workflow_rejected")
+        .equals("settings.5.channel", "email")
+        .equals("settings.5.enabled", false)
+        .equals("settings.5.overridable", false)
+        .equals("settings.5.is_set", true);
+
+    app.delete("/platform/notification-settings/workflow_rejected/email")
+        .header("Host", &platform)
+        .acting_as(&admin)
+        .await
+        .assert_redirect();
+    assert!(!PlatformNotificationSetting::query().exists().await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn people_read_their_own_inbox(app: Application) -> laravel::Result<()> {
+    let _broadcasts = broadcast::fake();
+    let _mail = mail::fake();
+    let tenant = Tenant::factory().create().await?;
+    let reader = member_of(&tenant).await?;
+    let other = member_of(&tenant).await?;
+    notify(tenant.id, &[reader.id, other.id], signature_requested()).await?;
+    notify(tenant.id, &[reader.id], signature_requested()).await?;
+    let first = NotificationDelivery::inbox(tenant.id, reader.id)
+        .order_by(NotificationDelivery::created_at.asc())
+        .first()
+        .await?
+        .expect("an inbox notification");
+
+    app.get("/notifications/recent")
+        .header("Host", &tenant.domain)
+        .acting_as(&reader)
+        .await
+        .assert_ok()
+        .assert_json_path_where("unread_count", |count: u64| count == 2)
+        .assert_json_path_where("notifications", |items: Vec<serde_json::Value>| items.len() == 2);
+
+    app.get("/dashboard")
+        .header("Host", &tenant.domain)
+        .acting_as(&reader)
+        .await
+        .assert_inertia()
+        .equals("unread_notifications", 2);
+
+    app.post("/notification-reads")
+        .header("Host", &tenant.domain)
+        .acting_as(&reader)
+        .json(json!({ "id": first.id }))
+        .await
+        .assert_ok()
+        .assert_json_path_where("unread_count", |count: u64| count == 1);
+
+    // Someone else's notification stays unread.
+    let theirs = NotificationDelivery::inbox(tenant.id, other.id)
+        .first()
+        .await?
+        .expect("their notification");
+    app.post("/notification-reads")
+        .header("Host", &tenant.domain)
+        .acting_as(&reader)
+        .json(json!({ "id": theirs.id }))
+        .await
+        .assert_ok();
+    assert!(NotificationDelivery::find_or_fail(theirs.id).await?.read_at.is_none());
+
+    app.post("/notification-reads")
+        .header("Host", &tenant.domain)
+        .acting_as(&reader)
+        .json(json!({}))
+        .await
+        .assert_ok()
+        .assert_json_path_where("unread_count", |count: u64| count == 0);
+
+    app.get("/notifications")
+        .header("Host", &tenant.domain)
+        .acting_as(&reader)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("total", 2)
+        .equals("unread_count", 0);
+
+    Ok(())
+}

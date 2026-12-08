@@ -1,4 +1,4 @@
-use app::events::user_notified::UserNotified;
+use app::events::notifications::InboxNotificationArrived;
 use app::events::workflows::WorkflowApproved;
 use app::models::{
     Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
@@ -194,8 +194,8 @@ async fn the_last_approval_in_a_level_activates_the_next(app: Application) -> la
     assert_eq!(levels[1].status, WorkflowLevelStatus::Active);
 
     let channel = format!("private-users.{}", running.last.id);
-    broadcasts.assert_broadcasted_where::<UserNotified>(|event| {
-        event.channels == [channel.as_str()] && event.payload["title"] == "Your signature is needed"
+    broadcasts.assert_broadcasted_where::<InboxNotificationArrived>(|event| {
+        event.channels == [channel.as_str()] && event.payload["notification"]["title"] == "Your signature is needed"
     });
 
     Ok(())

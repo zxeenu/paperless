@@ -1,0 +1,36 @@
+use laravel::auth::Authenticated;
+use laravel::db::sqlx::types::uuid;
+use laravel::http::Json;
+use laravel::validation::{ValidRequest, Validate};
+use route_macros::post;
+use serde::{Deserialize, Serialize};
+
+use crate::models::{NotificationDelivery, User};
+use crate::tenancy::current_tenant_id;
+
+#[derive(Deserialize, Validate, schemars::JsonSchema)]
+#[validate(authenticated)]
+pub struct MarkReadRequest {
+    /// The notification to mark read; every unread one when left out.
+    pub id: Option<uuid::Uuid>,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct MarkReadResponse {
+    pub unread_count: u64,
+}
+
+/// Marks one of the person's inbox notifications read, or all of them.
+#[post(path = "/notification-reads", group = Web, body = MarkReadRequest, responses(200))]
+pub async fn handler(
+    user: Authenticated<User>,
+    request: ValidRequest<MarkReadRequest>,
+) -> laravel::Result<Json<MarkReadResponse>> {
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(404))?;
+
+    NotificationDelivery::mark_read(tenant_id, user.id, request.id).await?;
+
+    Ok(Json(MarkReadResponse {
+        unread_count: NotificationDelivery::unread_count(tenant_id, user.id).await?,
+    }))
+}

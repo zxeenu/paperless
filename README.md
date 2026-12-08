@@ -236,9 +236,27 @@ laravel migrate
 laravel setup
 laravel dev_setup
 laravel db:seed permissions
+laravel settings:defaults --tenants
 ```
 
-`laravel setup` initialises the required storage buckets. It only needs to be run once, provided the environment is configured correctly.
+`laravel setup` initialises the required storage buckets. It only needs to be run once, provided the environment is configured correctly. Each command is described under [Application commands](#application-commands).
+
+### Application commands
+
+Run any of these with `laravel <command>`, or `cargo run -- <command>` without the `laravel` CLI. `laravel list` shows every command, and `laravel <command> --help` shows a command's options.
+
+| Command | What it does | When to run it |
+| --- | --- | --- |
+| `migrate` | Applies the migrations in `database/migrations`. | After pulling changes that add migrations. |
+| `setup` | Creates the storage bucket named by `AWS_BUCKET` if it's missing, and points its upload notifications at the app's webhook (`/api/webhooks/rustfs`). | Once per environment, and again if the bucket or webhook changes. |
+| `dev_setup` | Creates the development platform admin (`admin@paperless.org`), the `PAPERLESS` organization on the platform domain with the admin as a member, and 10 development users. Existing records are reused. | Local development only. |
+| `db:seed permissions` | Adds every permission in `PermissionName` to the `permissions` table, gives every organization a protected Admin role granting what it's allowed, and assigns that role to every platform admin. Existing rows are left alone. | After adding a permission. A platform admin must then allow new permissions for existing organizations. |
+| `settings:defaults` | Stores the built-in defaults as rows: platform notification settings (every notification on every channel: on, and organizations may change it) and platform settings such as `max_pdf_upload_mb`. Fills in only what's missing. | Optional. Everything works without it, because a missing row means the default. Run it to see the defaults stored, or after adding a notification type or setting. |
+| `settings:defaults --tenants` | Also stores each organization's settings, such as `documents.per_page`. | As above. |
+| `settings:defaults --force` | Also puts values that are already stored back to their defaults. | To undo admins' choices across the platform. |
+| `make:model <Name>` | Scaffolds `src/models/<name>.rs` with the model and its factory. | When adding a model. |
+
+`settings:defaults` never writes organization or member notification settings. A row there is that organization's or member's own choice, and would stop later platform changes from reaching them, so those levels keep inheriting until someone chooses.
 
 ### Running the Application
 

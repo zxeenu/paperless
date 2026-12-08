@@ -1,0 +1,116 @@
+import { router } from "@inertiajs/react";
+import { useEcho } from "@laravel/echo-react";
+import { Button, Group, Pagination, Paper, SegmentedControl, Stack, Text } from "@mantine/core";
+import { IconBell, IconChecks } from "@tabler/icons-react";
+import { InboxEntry, type InboxItem, markNotificationsRead } from "@/components/NotificationBell";
+import PageHeader from "@/components/PageHeader";
+import { useSharedPageProps } from "@/hooks/use-shared-page-props";
+import type { components } from "@/types/api";
+
+type PageProps = components["schemas"]["InboxPageProps"];
+
+/** Reloads the list when a notification arrives for this organization. */
+function ArrivalListener({ userId, tenantId }: { userId: string; tenantId: string }) {
+    useEcho<{ notification: InboxItem }>(
+        `users.${userId}`,
+        ".InboxNotificationArrived",
+        ({ notification }) => {
+            if (notification.tenant_id === tenantId) router.reload();
+        },
+    );
+
+    return null;
+}
+
+export default function NotificationsIndex(props: PageProps) {
+    const { filters } = props;
+    const { user_id: userId, tenant_id: tenantId } = useSharedPageProps();
+
+    function visit(next: { unread?: boolean; page?: number }) {
+        const unread = next.unread ?? filters.unread;
+
+        router.get(
+            "/notifications",
+            {
+                ...(unread ? { unread: true } : {}),
+                ...(next.page && next.page > 1 ? { page: next.page } : {}),
+            },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    }
+
+    async function open(item: InboxItem) {
+        if (!item.read_at) await markNotificationsRead(item.id);
+        if (item.path) router.visit(item.path);
+        else router.reload();
+    }
+
+    return (
+        <Stack gap="lg">
+            {userId && tenantId && (
+                <ArrivalListener key={userId} userId={userId} tenantId={tenantId} />
+            )}
+
+            <PageHeader
+                title={props.title}
+                description="What you've been told about in this organization."
+                actions={
+                    <Button
+                        variant="light"
+                        leftSection={<IconChecks size={16} />}
+                        disabled={props.unread_count === 0}
+                        onClick={async () => {
+                            await markNotificationsRead();
+                            router.reload();
+                        }}
+                    >
+                        Mark all read
+                    </Button>
+                }
+            />
+
+            <Group justify="space-between">
+                <SegmentedControl
+                    value={filters.unread ? "unread" : "all"}
+                    onChange={(value) => visit({ unread: value === "unread", page: 1 })}
+                    data={[
+                        { value: "all", label: "All" },
+                        { value: "unread", label: `Unread (${props.unread_count})` },
+                    ]}
+                />
+            </Group>
+
+            {props.notifications.length === 0 ? (
+                <Paper withBorder radius="sm">
+                    <Stack align="center" py="xl" px="md" gap="xs">
+                        <IconBell size={32} stroke={1.5} color="gray" />
+                        <Text size="sm" fw={500}>
+                            {filters.unread ? "You're all caught up" : "No notifications yet"}
+                        </Text>
+                    </Stack>
+                </Paper>
+            ) : (
+                <Paper withBorder radius="sm" p={4}>
+                    <Stack gap={2}>
+                        {props.notifications.map((item) => (
+                            <InboxEntry key={item.id} item={item} onOpen={open} />
+                        ))}
+                    </Stack>
+                </Paper>
+            )}
+
+            {props.last_page > 1 && (
+                <Group justify="space-between">
+                    <Text size="sm" c="dimmed">
+                        {props.total} notifications
+                    </Text>
+                    <Pagination
+                        total={props.last_page}
+                        value={props.current_page}
+                        onChange={(page) => visit({ page })}
+                    />
+                </Group>
+            )}
+        </Stack>
+    );
+}

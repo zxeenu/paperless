@@ -6,7 +6,6 @@ import {
     Paper,
     PasswordInput,
     Stack,
-    Switch,
     Tabs,
     Text,
     TextInput,
@@ -14,6 +13,7 @@ import {
 } from "@mantine/core";
 import { IconBell, IconLock, IconUser } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+import NotificationSettingsGrid from "@/components/NotificationSettingsGrid";
 import PageHeader from "@/components/PageHeader";
 import PlaceholderNotice from "@/components/PlaceholderNotice";
 import type { components } from "@/types/api";
@@ -53,12 +53,12 @@ function Section({
     );
 }
 
-export default function SettingsIndex({ title }: PageProps) {
+export default function SettingsIndex({ title, notifications }: PageProps) {
     return (
         <Stack gap="lg">
             <PageHeader title={title} description="Manage your account." />
 
-            <PlaceholderNotice>Settings can't be changed yet.</PlaceholderNotice>
+            <PlaceholderNotice>Profile and password can't be changed here yet.</PlaceholderNotice>
 
             <Tabs defaultValue="profile" keepMounted={false}>
                 <Tabs.List style={{ overflowX: "auto", flexWrap: "nowrap" }}>
@@ -81,19 +81,20 @@ export default function SettingsIndex({ title }: PageProps) {
                 </Tabs.Panel>
 
                 <Tabs.Panel value="notifications">
-                    <Section
-                        title="Notifications"
-                        description="Choose what you're told about, and how."
-                    >
-                        <Switch
-                            label="A document is waiting for my signature"
-                            defaultChecked
-                            disabled
-                        />
-                        <Switch label="A workflow I started is completed" defaultChecked disabled />
-                        <Switch label="A workflow I started is rejected" defaultChecked disabled />
-                        <Switch label="Weekly summary by email" disabled />
-                    </Section>
+                    <Stack gap="sm" mt="md">
+                        <Text size="sm" c="dimmed">
+                            Choose what you're told about in this organization, and how. Changes
+                            save at once. Your organization or the platform decides some of these
+                            for everyone.
+                        </Text>
+                        {notifications.length > 0 ? (
+                            <NotificationSettingsGrid items={notifications} level="member" />
+                        ) : (
+                            <Text size="sm">
+                                Open Settings from an organization to choose its notifications.
+                            </Text>
+                        )}
+                    </Stack>
                 </Tabs.Panel>
 
                 <Tabs.Panel value="security">

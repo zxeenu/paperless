@@ -1,0 +1,562 @@
+use laravel::Enum;
+use laravel::auth::{Access, policy};
+use laravel::db::sqlx::types::uuid;
+use laravel::model::{BelongsTo, create, model};
+use laravel::time::Timestamp;
+use model_macros::tenant_owned;
+use serde::{Deserialize, Serialize};
+
+use crate::models::permission::allow_with;
+use crate::models::{PermissionName, Tenant, User};
+
+/// Everything Paperless notifies people about. Platform admins, organizations and members choose
+/// which of these go out, and where.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Enum, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum NotificationType {
+    /// A workflow reached a level the person signs in.
+    SignatureRequested,
+    /// Everyone approved a workflow the person started.
+    WorkflowApproved,
+    /// Someone rejected a workflow the person started.
+    WorkflowRejected,
+    /// The signed copy of a workflow the person started is ready to download.
+    SignedCopyReady,
+}
+
+impl NotificationType {
+    pub const ALL: [NotificationType; 4] = [
+        NotificationType::SignatureRequested,
+        NotificationType::WorkflowApproved,
+        NotificationType::WorkflowRejected,
+        NotificationType::SignedCopyReady,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            NotificationType::SignatureRequested => "signature_requested",
+            NotificationType::WorkflowApproved => "workflow_approved",
+            NotificationType::WorkflowRejected => "workflow_rejected",
+            NotificationType::SignedCopyReady => "signed_copy_ready",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.name() == name)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            NotificationType::SignatureRequested => "Your signature is needed",
+            NotificationType::WorkflowApproved => "Workflow approved",
+            NotificationType::WorkflowRejected => "Workflow rejected",
+            NotificationType::SignedCopyReady => "Signed copy ready",
+        }
+    }
+
+    pub fn description(self) -> &'static str {
+        match self {
+            NotificationType::SignatureRequested => "A workflow reached a level you sign in.",
+            NotificationType::WorkflowApproved => "Everyone approved a workflow you started.",
+            NotificationType::WorkflowRejected => "Someone rejected a workflow you started.",
+            NotificationType::SignedCopyReady => "The signed copy of a workflow you started is ready.",
+        }
+    }
+
+    /// The channels it can go out on.
+    pub fn channels(self) -> &'static [NotificationChannel] {
+        &NotificationChannel::ALL
+    }
+}
+
+/// Where a notification goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Enum, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum NotificationChannel {
+    /// The inbox behind the bell, pushed to open tabs as it arrives.
+    InApp,
+    Email,
+}
+
+impl NotificationChannel {
+    pub const ALL: [NotificationChannel; 2] = [NotificationChannel::InApp, NotificationChannel::Email];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            NotificationChannel::InApp => "in_app",
+            NotificationChannel::Email => "email",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|channel| channel.name() == name)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            NotificationChannel::InApp => "In app",
+            NotificationChannel::Email => "Email",
+        }
+    }
+}
+
+/// Which level's setting decided whether a notification goes out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SettingLevel {
+    /// Nobody chose: every notification is on, and every level may change it.
+    Default,
+    Platform,
+    Organization,
+    User,
+}
+
+/// A platform or organization setting: on or off, and whether the level below may change it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rule {
+    pub enabled: bool,
+    pub overridable: bool,
+}
+
+impl Rule {
+    /// What applies where nobody chose: on, and every level below may change it.
+    pub const DEFAULT: Rule = Rule {
+        enabled: true,
+        overridable: true,
+    };
+}
+
+/// Whether a notification goes out, and which level decided.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Resolved {
+    pub enabled: bool,
+    pub decided_by: SettingLevel,
+}
+
+/// Walks down from the platform. A level that doesn't let the one below change the setting
+/// decides it; otherwise the lowest level that chose wins. Choices below a level that stopped
+/// allowing changes are kept, just ignored, so they apply again if it allows changes again.
+pub fn resolve(platform: Option<Rule>, tenant: Option<Rule>, user: Option<bool>) -> Resolved {
+    let mut resolved = Resolved {
+        enabled: Rule::DEFAULT.enabled,
+        decided_by: SettingLevel::Default,
+    };
+
+    if let Some(platform) = platform {
+        resolved = Resolved {
+            enabled: platform.enabled,
+            decided_by: SettingLevel::Platform,
+        };
+        if !platform.overridable {
+            return resolved;
+        }
+    }
+
+    if let Some(tenant) = tenant {
+        resolved = Resolved {
+            enabled: tenant.enabled,
+            decided_by: SettingLevel::Organization,
+        };
+        if !tenant.overridable {
+            return resolved;
+        }
+    }
+
+    if let Some(enabled) = user {
+        resolved = Resolved {
+            enabled,
+            decided_by: SettingLevel::User,
+        };
+    }
+
+    resolved
+}
+
+/// The platform's setting for one notification on one channel.
+#[model]
+pub struct PlatformNotificationSetting {
+    pub id: uuid::Uuid,
+    pub r#type: NotificationType,
+    pub channel: NotificationChannel,
+    pub enabled: bool,
+    /// Whether organizations may change it.
+    pub overridable: bool,
+    pub updated_by_user_id: Option<uuid::Uuid>,
+
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// An organization's setting for one notification on one channel.
+#[tenant_owned]
+#[model]
+pub struct TenantNotificationSetting {
+    pub id: uuid::Uuid,
+    pub tenant_id: uuid::Uuid,
+    pub r#type: NotificationType,
+    pub channel: NotificationChannel,
+    pub enabled: bool,
+    /// Whether its members may change it.
+    pub overridable: bool,
+    pub updated_by_user_id: Option<uuid::Uuid>,
+
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub tenant: BelongsTo<Tenant>,
+}
+
+/// A member's choice for one notification on one channel, in one organization.
+#[tenant_owned]
+#[model]
+pub struct UserNotificationSetting {
+    pub id: uuid::Uuid,
+    pub tenant_id: uuid::Uuid,
+    pub user_id: uuid::Uuid,
+    pub r#type: NotificationType,
+    pub channel: NotificationChannel,
+    pub enabled: bool,
+
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub tenant: BelongsTo<Tenant>,
+}
+
+impl PlatformNotificationSetting {
+    pub async fn set(
+        r#type: NotificationType,
+        channel: NotificationChannel,
+        rule: Rule,
+        by_user_id: uuid::Uuid,
+    ) -> laravel::Result<()> {
+        let existing = PlatformNotificationSetting::query()
+            .filter(PlatformNotificationSetting::r#type.eq(r#type) & PlatformNotificationSetting::channel.eq(channel))
+            .first()
+            .await?;
+
+        match existing {
+            Some(mut setting) => {
+                setting
+                    .update()
+                    .enabled(rule.enabled)
+                    .overridable(rule.overridable)
+                    .updated_by_user_id(Some(by_user_id))
+                    .await?;
+            }
+            None => {
+                create!(PlatformNotificationSetting {
+                    r#type: r#type,
+                    channel: channel,
+                    enabled: rule.enabled,
+                    overridable: rule.overridable,
+                    updated_by_user_id: Some(by_user_id),
+                })
+                .await?;
+            }
+        }
+
+        Ok(())
+    }
+
+    pub async fn reset(r#type: NotificationType, channel: NotificationChannel) -> laravel::Result<()> {
+        PlatformNotificationSetting::query()
+            .filter(PlatformNotificationSetting::r#type.eq(r#type) & PlatformNotificationSetting::channel.eq(channel))
+            .delete()
+            .await?;
+
+        Ok(())
+    }
+}
+
+impl TenantNotificationSetting {
+    pub async fn set(
+        tenant_id: uuid::Uuid,
+        r#type: NotificationType,
+        channel: NotificationChannel,
+        rule: Rule,
+        by_user_id: uuid::Uuid,
+    ) -> laravel::Result<()> {
+        let existing = TenantNotificationSetting::query()
+            .filter(
+                TenantNotificationSetting::tenant_id.eq(tenant_id)
+                    & TenantNotificationSetting::r#type.eq(r#type)
+                    & TenantNotificationSetting::channel.eq(channel),
+            )
+            .first()
+            .await?;
+
+        match existing {
+            Some(mut setting) => {
+                setting
+                    .update()
+                    .enabled(rule.enabled)
+                    .overridable(rule.overridable)
+                    .updated_by_user_id(Some(by_user_id))
+                    .await?;
+            }
+            None => {
+                create!(TenantNotificationSetting {
+                    tenant_id: tenant_id,
+                    r#type: r#type,
+                    channel: channel,
+                    enabled: rule.enabled,
+                    overridable: rule.overridable,
+                    updated_by_user_id: Some(by_user_id),
+                })
+                .await?;
+            }
+        }
+
+        Ok(())
+    }
+
+    pub async fn reset(
+        tenant_id: uuid::Uuid,
+        r#type: NotificationType,
+        channel: NotificationChannel,
+    ) -> laravel::Result<()> {
+        TenantNotificationSetting::query()
+            .filter(
+                TenantNotificationSetting::tenant_id.eq(tenant_id)
+                    & TenantNotificationSetting::r#type.eq(r#type)
+                    & TenantNotificationSetting::channel.eq(channel),
+            )
+            .delete()
+            .await?;
+
+        Ok(())
+    }
+}
+
+impl UserNotificationSetting {
+    pub async fn set(
+        tenant_id: uuid::Uuid,
+        user_id: uuid::Uuid,
+        r#type: NotificationType,
+        channel: NotificationChannel,
+        enabled: bool,
+    ) -> laravel::Result<()> {
+        let existing = UserNotificationSetting::query()
+            .filter(
+                UserNotificationSetting::tenant_id.eq(tenant_id)
+                    & UserNotificationSetting::user_id.eq(user_id)
+                    & UserNotificationSetting::r#type.eq(r#type)
+                    & UserNotificationSetting::channel.eq(channel),
+            )
+            .first()
+            .await?;
+
+        match existing {
+            Some(mut setting) => {
+                setting.update().enabled(enabled).await?;
+            }
+            None => {
+                create!(UserNotificationSetting {
+                    tenant_id: tenant_id,
+                    user_id: user_id,
+                    r#type: r#type,
+                    channel: channel,
+                    enabled: enabled,
+                })
+                .await?;
+            }
+        }
+
+        Ok(())
+    }
+
+    pub async fn reset(
+        tenant_id: uuid::Uuid,
+        user_id: uuid::Uuid,
+        r#type: NotificationType,
+        channel: NotificationChannel,
+    ) -> laravel::Result<()> {
+        UserNotificationSetting::query()
+            .filter(
+                UserNotificationSetting::tenant_id.eq(tenant_id)
+                    & UserNotificationSetting::user_id.eq(user_id)
+                    & UserNotificationSetting::r#type.eq(r#type)
+                    & UserNotificationSetting::channel.eq(channel),
+            )
+            .delete()
+            .await?;
+
+        Ok(())
+    }
+}
+
+/// The settings that apply in one organization, loaded at once, for some of its members (or none,
+/// for the organization's own page).
+pub struct NotificationSettings {
+    platform: Vec<PlatformNotificationSetting>,
+    tenant: Vec<TenantNotificationSetting>,
+    user: Vec<UserNotificationSetting>,
+}
+
+impl NotificationSettings {
+    pub async fn load(tenant_id: Option<uuid::Uuid>, user_ids: &[uuid::Uuid]) -> laravel::Result<Self> {
+        let platform = PlatformNotificationSetting::query().get().await?;
+        let (tenant, user) = match tenant_id {
+            Some(tenant_id) => (
+                TenantNotificationSetting::query()
+                    .filter(TenantNotificationSetting::tenant_id.eq(tenant_id))
+                    .get()
+                    .await?,
+                UserNotificationSetting::query()
+                    .filter(
+                        UserNotificationSetting::tenant_id.eq(tenant_id)
+                            & UserNotificationSetting::user_id.is_in(user_ids),
+                    )
+                    .get()
+                    .await?,
+            ),
+            None => (Vec::new(), Vec::new()),
+        };
+
+        Ok(Self { platform, tenant, user })
+    }
+
+    pub fn platform_rule(&self, r#type: NotificationType, channel: NotificationChannel) -> Option<Rule> {
+        self.platform
+            .iter()
+            .find(|setting| setting.r#type == r#type && setting.channel == channel)
+            .map(|setting| Rule {
+                enabled: setting.enabled,
+                overridable: setting.overridable,
+            })
+    }
+
+    pub fn tenant_rule(&self, r#type: NotificationType, channel: NotificationChannel) -> Option<Rule> {
+        self.tenant
+            .iter()
+            .find(|setting| setting.r#type == r#type && setting.channel == channel)
+            .map(|setting| Rule {
+                enabled: setting.enabled,
+                overridable: setting.overridable,
+            })
+    }
+
+    pub fn user_choice(
+        &self,
+        user_id: uuid::Uuid,
+        r#type: NotificationType,
+        channel: NotificationChannel,
+    ) -> Option<bool> {
+        self.user
+            .iter()
+            .find(|setting| setting.user_id == user_id && setting.r#type == r#type && setting.channel == channel)
+            .map(|setting| setting.enabled)
+    }
+
+    /// Whether the notification goes to `user_id` on `channel`.
+    pub fn for_user(&self, user_id: uuid::Uuid, r#type: NotificationType, channel: NotificationChannel) -> Resolved {
+        resolve(
+            self.platform_rule(r#type, channel),
+            self.tenant_rule(r#type, channel),
+            self.user_choice(user_id, r#type, channel),
+        )
+    }
+
+    /// What the organization's members get when they haven't chosen.
+    pub fn for_organization(&self, r#type: NotificationType, channel: NotificationChannel) -> Resolved {
+        resolve(
+            self.platform_rule(r#type, channel),
+            self.tenant_rule(r#type, channel),
+            None,
+        )
+    }
+
+    /// Whether organizations may change the setting.
+    pub fn organization_may_change(&self, r#type: NotificationType, channel: NotificationChannel) -> bool {
+        self.platform_rule(r#type, channel).unwrap_or(Rule::DEFAULT).overridable
+    }
+
+    /// Whether members may change the setting.
+    pub fn member_may_change(&self, r#type: NotificationType, channel: NotificationChannel) -> bool {
+        self.organization_may_change(r#type, channel)
+            && self.tenant_rule(r#type, channel).unwrap_or(Rule::DEFAULT).overridable
+    }
+}
+
+/// Who may change the organization's notification settings and see what it sent.
+pub struct NotificationSettingPolicy;
+
+#[policy]
+impl NotificationSettingPolicy {
+    pub async fn manage(user: &User) -> laravel::Result<Access> {
+        allow_with(
+            user,
+            PermissionName::ManageNotifications,
+            "You aren't allowed to manage the organization's notifications.",
+        )
+        .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ON: Rule = Rule {
+        enabled: true,
+        overridable: true,
+    };
+    const OFF: Rule = Rule {
+        enabled: false,
+        overridable: true,
+    };
+    const ALWAYS: Rule = Rule {
+        enabled: true,
+        overridable: false,
+    };
+    const NEVER: Rule = Rule {
+        enabled: false,
+        overridable: false,
+    };
+
+    fn decided(enabled: bool, decided_by: SettingLevel) -> Resolved {
+        Resolved { enabled, decided_by }
+    }
+
+    #[test]
+    fn everything_is_on_until_someone_chooses() {
+        assert_eq!(resolve(None, None, None), decided(true, SettingLevel::Default));
+    }
+
+    #[test]
+    fn the_lowest_level_that_chose_wins_while_changes_are_allowed() {
+        assert_eq!(resolve(Some(OFF), None, None), decided(false, SettingLevel::Platform));
+        assert_eq!(
+            resolve(Some(OFF), Some(ON), None),
+            decided(true, SettingLevel::Organization)
+        );
+        assert_eq!(
+            resolve(Some(ON), Some(OFF), Some(true)),
+            decided(true, SettingLevel::User)
+        );
+        assert_eq!(resolve(None, None, Some(false)), decided(false, SettingLevel::User));
+    }
+
+    #[test]
+    fn a_level_that_allows_no_changes_decides() {
+        assert_eq!(
+            resolve(Some(NEVER), Some(ON), Some(true)),
+            decided(false, SettingLevel::Platform)
+        );
+        assert_eq!(
+            resolve(Some(ALWAYS), Some(OFF), Some(false)),
+            decided(true, SettingLevel::Platform)
+        );
+        assert_eq!(
+            resolve(Some(ON), Some(ALWAYS), Some(false)),
+            decided(true, SettingLevel::Organization)
+        );
+        assert_eq!(
+            resolve(None, Some(NEVER), Some(true)),
+            decided(false, SettingLevel::Organization)
+        );
+    }
+}

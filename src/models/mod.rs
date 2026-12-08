@@ -10,6 +10,8 @@ pub mod dynamic_platform_config;
 pub mod dynamic_tenant_config;
 pub mod impersonation_log;
 mod lockable;
+pub mod notification_delivery;
+pub mod notification_setting;
 pub mod permission;
 pub mod permission_assignment;
 pub mod role;
@@ -39,6 +41,12 @@ pub use dynamic_platform_config::{DynamicPlatformConfig, PlatformConfigKey};
 pub use dynamic_tenant_config::{ConfigItem, ConfigKey, ConfigKeyDefinition, ConfigType, DynamicTenantConfig};
 pub use impersonation_log::{ImpersonationLog, ImpersonationLogPolicy};
 pub use lockable::Lockable;
+pub use notification_delivery::{DeliveryStatus, NotificationDelivery};
+pub use notification_setting::{
+    NotificationChannel, NotificationSettingPolicy, NotificationSettings, NotificationType,
+    PlatformNotificationSetting, Resolved, Rule, SettingLevel, TenantNotificationSetting, UserNotificationSetting,
+    resolve,
+};
 pub use permission::{GrantStatus, Permission, PermissionFactory, PermissionName};
 pub use permission_assignment::{PermissionAssignment, PermissionAssignmentFactory};
 pub use role::{Role, RoleFactory, RolePolicy};

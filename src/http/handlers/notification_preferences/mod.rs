@@ -1,0 +1,22 @@
+//! A member's own choices of which notifications they get, where their organization allows it.
+
+pub mod destroy_action;
+pub mod update_action;
+
+use laravel::db::sqlx::types::uuid;
+
+use crate::models::{NotificationChannel, NotificationSettings, NotificationType};
+
+/// Refuses with `409` when the organization or the platform decides this one for everyone.
+async fn ensure_member_may_change(
+    tenant_id: uuid::Uuid,
+    r#type: NotificationType,
+    channel: NotificationChannel,
+) -> laravel::Result<()> {
+    let settings = NotificationSettings::load(Some(tenant_id), &[]).await?;
+    if !settings.member_may_change(r#type, channel) {
+        laravel::abort!(409, "Your organization decides this one for everyone.");
+    }
+
+    Ok(())
+}

@@ -8,11 +8,11 @@ use laravel::model::{Relation as _, create};
 use serde_json::json;
 
 use crate::events::workflows::WorkflowApproved;
-use crate::messages::Message;
 use crate::models::{
     AuditActorType, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    ParticipantStatus, User, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
+    NotificationType, ParticipantStatus, User, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
 };
+use crate::notifications::{Notification, notify};
 
 #[derive(Clone)]
 pub enum Decision {
@@ -189,17 +189,22 @@ async fn activate(workflow: &DocumentWorkflow, mut level: DocumentWorkflowLevel,
 
     let level_name = level.name.clone().unwrap_or_else(|| format!("Level {}", level.level));
 
-    for participant in level.participants.iter() {
-        Message::info(format!(
-            "“{}” is ready for your signature ({level_name}).",
-            workflow.name
-        ))
-        .title("Your signature is needed")
-        .send_to(participant.user_id)
-        .await?;
-    }
-
-    Ok(())
+    let signatories: Vec<_> = level
+        .participants
+        .iter()
+        .map(|participant| participant.user_id)
+        .collect();
+    notify(
+        workflow.tenant_id,
+        &signatories,
+        Notification {
+            r#type: NotificationType::SignatureRequested,
+            title: "Your signature is needed".to_string(),
+            body: format!("“{}” is ready for your signature ({level_name}).", workflow.name),
+            path: Some(format!("/workflows/{}/review", workflow.id)),
+        },
+    )
+    .await
 }
 
 async fn complete(workflow: &DocumentWorkflow, actor: &User) -> laravel::Result<()> {
@@ -220,10 +225,17 @@ async fn complete(workflow: &DocumentWorkflow, actor: &User) -> laravel::Result<
     )
     .await?;
 
-    Message::info(format!("Everyone approved “{}”.", workflow.name))
-        .title("Workflow approved")
-        .send_to(workflow.created_by_user_id)
-        .await
+    notify(
+        workflow.tenant_id,
+        &[workflow.created_by_user_id],
+        Notification {
+            r#type: NotificationType::WorkflowApproved,
+            title: "Workflow approved".to_string(),
+            body: format!("Everyone approved “{}”.", workflow.name),
+            path: Some(format!("/workflows/{}/approvals", workflow.id)),
+        },
+    )
+    .await
 }
 
 async fn reject(
@@ -259,10 +271,17 @@ async fn reject(
     )
     .await?;
 
-    Message::warning(format!("{} rejected “{}”: {reason}", actor.name, workflow.name))
-        .title("Workflow rejected")
-        .send_to(workflow.created_by_user_id)
-        .await
+    notify(
+        workflow.tenant_id,
+        &[workflow.created_by_user_id],
+        Notification {
+            r#type: NotificationType::WorkflowRejected,
+            title: "Workflow rejected".to_string(),
+            body: format!("{} rejected “{}”: {reason}", actor.name, workflow.name),
+            path: Some(format!("/workflows/{}/approvals", workflow.id)),
+        },
+    )
+    .await
 }
 
 async fn audit(

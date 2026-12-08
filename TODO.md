@@ -71,8 +71,8 @@
 - [ ] `tenant_configs`: per-organization limits and plan, such as seats, subscription, and the number of documents that can be uploaded per term.
 - [x] Creating an organization can also name its first admin (optional): a new account (name needed) is emailed a set-password link on the organization's domain; an existing account just joins. Either way they become a member holding the Admin role.
 - [x] `dynamic_configs`: arbitrary feature settings, configurable for the platform and for each organization. Keys are declared in code (`ConfigKey`, `PlatformConfigKey`) with a type (text, on/off, number or JSON object) and a default; values are checked against the type when saved. Organizations edit theirs on `/organization` (needs `organization.manage`), platform admins edit the platform's on `/platform/settings`. Stored in `dynamic_tenant_configs` and `dynamic_platform_configs`.
-- [ ] `tenant_notification_configs`: organization admins set each notification type to `enabled`, `disabled`, `enabled_but_user_override_allowed` or `disabled_but_user_override_allowed`.
-- [ ] `user_notification_configs`: a user's choice for each notification type whose organization setting allows an override.
+- [x] Organization notification settings (`tenant_notification_settings`, `/organization/notifications`, `notifications.manage`): each notification on each channel is on or off, and members may change it or not (the four states). See Email and in-app notifications.
+- [x] Member notification choices (`user_notification_settings`, the Notifications tab in Settings), where the organization allows them.
 
 ### Workflow schema and models
 
@@ -116,16 +116,23 @@
 - [ ] Discard a draft workflow.
 - [x] `signature_placement_page` loads the real workflow and document (`/workflows/{document_workflow}/signature-placement`).
 - [x] Start a workflow (`POST /workflows/{document_workflow}/start`): under a row lock, re-checks the draft is ready, moves it `draft` → `pending`, activates level 1, snapshots `original_document_sha256`, writes a `workflow.started` audit row, and notifies level 1's signatories and the owner over Reverb after commit. Start buttons on the documents list and placement page.
-    - [ ] Email notifications for workflow start (section 9).
+    - [x] Email notifications for workflow start (section 9): `signature_requested`, through `notify`.
 - [ ] Approve/reject decisions, progress levels, skip later levels on rejection (sections 4, 5).
 - [ ] Remove participants during an active flow through soft removal, preserving decisions in audit history.
 - [ ] Re-add removed participants with a fresh `pending` participation where permitted; do not rewrite historical decisions.
 - [ ] Recall flows for each policy, including `recall_pending` and restoring prior state (section 8).
 - [ ] Workflow comments.
 - [ ] Audit entries for every workflow action.
-- [ ] Email and in-app notifications (section 12).
-    - [ ] User notification preferences: each user chooses, per notification type (workflow started, waiting for your signature, level activated, decisions, completion, recalls), whether they get it by email, in-app, both or neither. Settings page tab; sensible defaults for new users.
-    - [ ] Tenant notification settings: organization admins (behind a new permission) set the organization's defaults and can make some notifications mandatory, so users can't switch off e.g. "waiting for your signature". A user's preference applies only where the organization allows a choice. Platform admins can see and change them per organization. Stored in `tenant_notification_configs` and `user_notification_configs` (see Organization administration).
+- [x] Email and in-app notifications (section 12).
+    - [x] Types in code (`NotificationType`): `signature_requested` (a workflow starts or reaches your level), `workflow_approved`, `workflow_rejected`, `signed_copy_ready`. Channels: `in_app` and `email`.
+    - [x] Three levels, per type and channel: the platform (`platform_notification_settings`, `/platform/notifications`) sets on/off and whether organizations may change it; the organization (`tenant_notification_settings`) the same for its members; a member (`user_notification_settings`) chooses where allowed. A missing row inherits; the first level that allows no changes decides; with nothing set everything is on and changeable. Choices below a level that stopped allowing changes are kept but ignored.
+    - [x] `notifications::notify(tenant_id, user_ids, notification)` resolves each person's channels and records every delivery, sent or skipped and by whose setting, in `notification_deliveries`. In a transaction it all waits for the commit.
+    - [x] In-app: sent deliveries are the inbox. The header bell shows the unread count (shared `unread_notifications`) and the latest few (`GET /notifications/recent`); `InboxNotificationArrived` on `users.{id}` bumps it live and shows a toast; `POST /notification-reads` marks one or all read; `/notifications` lists them all.
+    - [x] Email: `NotificationEmail` (`mail/notification.html`), queued, linking to the organization's domain. Only logged until `MAIL_MAILER` is set to a real mailer.
+    - [x] The organization's and the platform's Notifications pages list what was sent or skipped.
+    - [x] `laravel settings:defaults` stores the built-in defaults as rows: platform notification settings and platform config keys, plus each organization's config keys with `--tenants`. It fills in only what's missing unless `--force`. It never writes organization or member notification rows, since those would block later platform changes.
+    - [ ] More types as their features land: level activated for the creator, recalls, cancellation, participant removal, comments.
+    - [ ] SMS as a channel, once there's a reason (the framework's `log` SMS sender works the same way).
 - [ ] Workflow eligibility rules, including no new workflow after `approved` (section 10).
 - [x] Review and sign: `GET /workflows/{document_workflow}/review` (the PDF with the signatory's boxes and their saved signature) and `POST /workflows/{document_workflow}/decision` (approve or reject with a reason). The generic flow in `workflows/approval/` records the decision, completes the level once everyone in it approved, activates the next level or approves the workflow, and notifies; each workflow type supplies its own review data and approval step (`approval/electronic_signature.rs` records the saved signature and its hash on the participant).
 - [x] Dashboard (`/`): counts for waiting signatures, the user's workflows in progress, drafts and approvals this month; the oldest waiting requests, the user's running workflows with their progress, recent activity on workflows they started or sign in (with impersonators shown), their recent uploads, and a prompt to save a signature.

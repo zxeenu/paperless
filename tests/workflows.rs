@@ -1,3 +1,4 @@
+use app::events::notifications::InboxNotificationArrived;
 use app::events::user_notified::UserNotified;
 use app::models::{
     Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
@@ -674,13 +675,15 @@ async fn starting_a_draft_activates_its_first_level(app: Application) -> laravel
 
     // Only the active level is asked to sign; the owner hears that it went out.
     let channel_of = |user: &User| format!("private-users.{}", user.id);
-    broadcasts.assert_broadcasted_where::<UserNotified>(|event| {
-        event.channels == [channel_of(&first_signer)] && event.payload["title"] == "Your signature is needed"
+    broadcasts.assert_broadcasted_where::<InboxNotificationArrived>(|event| {
+        event.channels == [channel_of(&first_signer)]
+            && event.payload["notification"]["title"] == "Your signature is needed"
     });
+    broadcasts.assert_broadcasted_times::<InboxNotificationArrived>(1);
     broadcasts.assert_broadcasted_where::<UserNotified>(|event| {
         event.channels == [channel_of(&owner)] && event.payload["title"] == "Workflow started"
     });
-    broadcasts.assert_broadcasted_times::<UserNotified>(2);
+    broadcasts.assert_broadcasted_times::<UserNotified>(1);
 
     Ok(())
 }

@@ -1,7 +1,7 @@
 use app::models::{
     Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, PermissionName, Tenant, TenantUser, User, UserSignatureDocument, WorkflowFieldType,
-    WorkflowStatus,
+    DocumentWorkflowParticipant, NotificationDelivery, NotificationType, PermissionName, Tenant, TenantUser, User,
+    UserSignatureDocument, WorkflowFieldType, WorkflowStatus,
 };
 use app::signing;
 use app::testing::{grant, pdf};
@@ -195,11 +195,24 @@ async fn approved_workflows_get_a_signed_copy(_app: Application) -> laravel::Res
         .await?;
     assert!(logged);
 
-    // Running again keeps the first copy.
+    // The workflow's creator hears that it's ready.
+    let told = NotificationDelivery::inbox(approved.tenant.id, approved.owner.id)
+        .filter(NotificationDelivery::r#type.eq(NotificationType::SignedCopyReady))
+        .count()
+        .await?;
+    assert_eq!(told, 1);
+
+    // Running again keeps the first copy, and doesn't tell them again.
     signing::sign(workflow.id).await?;
     assert_eq!(
         DocumentWorkflow::find_or_fail(workflow.id).await?.signed_document_id,
         Some(signed.id)
+    );
+    assert_eq!(
+        NotificationDelivery::inbox(approved.tenant.id, approved.owner.id)
+            .count()
+            .await?,
+        1
     );
 
     Ok(())
