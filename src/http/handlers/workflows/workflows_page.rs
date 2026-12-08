@@ -8,7 +8,7 @@ use serde::Serialize;
 
 use crate::models::{
     Document, DocumentKind, DocumentPolicy, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowPolicy, ParticipantStatus, User, WorkflowStatus, WorkflowType,
+    DocumentWorkflowPolicy, ParticipantStatus, User, WorkflowAction, WorkflowStatus, WorkflowType,
 };
 use crate::tenancy::current_tenant_id;
 
@@ -66,7 +66,8 @@ pub struct WorkflowListItem {
 /// What the viewer may do with the workflow, from the policies its actions are authorized by.
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct WorkflowAbilities {
-    /// Change it, place its signature boxes and start it: `DocumentWorkflowPolicy::update`.
+    /// Change it, place its signature boxes and start it: `DocumentWorkflowPolicy::update`, while
+    /// its status allows editing (a draft).
     pub update: bool,
     /// Download its document: `DocumentPolicy::download`.
     pub download: bool,
@@ -211,7 +212,8 @@ pub(crate) async fn list_item(viewer: &User, workflow: &DocumentWorkflow) -> lar
         completed_at: workflow.completed_at.as_ref().map(ToString::to_string),
         signed: workflow.signed_document_id.is_some(),
         can: WorkflowAbilities {
-            update: viewer.can(DocumentWorkflowPolicy::update, workflow).await?,
+            update: workflow.allows(WorkflowAction::Edit)
+                && viewer.can(DocumentWorkflowPolicy::update, workflow).await?,
             download: viewer
                 .can(DocumentPolicy::download, &*workflow.original_document)
                 .await?,

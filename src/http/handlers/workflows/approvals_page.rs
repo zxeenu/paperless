@@ -10,7 +10,7 @@ use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::{
     AuditActorType, Document, DocumentPolicy, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
     DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowPolicy, ParticipantStatus, User,
-    WorkflowLevelStatus, WorkflowStatus, WorkflowType,
+    WorkflowAction, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
 };
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -52,11 +52,13 @@ pub struct SignedDocument {
 /// What the viewer may do with the workflow, from the policies its actions are authorized by.
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct ApprovalsAbilities {
-    /// `DocumentWorkflowPolicy::update`.
+    /// Change it and place its signature boxes: `DocumentWorkflowPolicy::update`, while its status
+    /// allows editing (a draft).
     pub update: bool,
     /// Download the document and its signed copy: `DocumentPolicy::download`.
     pub download: bool,
-    /// Make the signed copy when it's missing: `DocumentWorkflowPolicy::retry_signing`.
+    /// Make the signed copy: `DocumentWorkflowPolicy::retry_signing`, while its status allows a
+    /// signed copy (approved) and none was made yet.
     pub retry_signing: bool,
 }
 
@@ -162,9 +164,11 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
         None => None,
     };
     let can = ApprovalsAbilities {
-        update: user.can(DocumentWorkflowPolicy::update, &workflow).await?,
+        update: workflow.allows(WorkflowAction::Edit) && user.can(DocumentWorkflowPolicy::update, &workflow).await?,
         download: user.can(DocumentPolicy::download, &*workflow.original_document).await?,
-        retry_signing: user.can(DocumentWorkflowPolicy::retry_signing, &workflow).await?,
+        retry_signing: workflow.allows(WorkflowAction::MakeSignedCopy)
+            && workflow.signed_document_id.is_none()
+            && user.can(DocumentWorkflowPolicy::retry_signing, &workflow).await?,
     };
 
     Ok(inertia::render(

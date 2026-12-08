@@ -383,7 +383,7 @@ async fn a_tenant_on_the_platform_domain_keeps_its_own_pages(app: Application) -
         .header("Host", PLATFORM)
         .json(json!({ "email": user.email, "password": "password" }))
         .await
-        .assert_redirect_to("/");
+        .assert_redirect_to("/dashboard");
     app.get("/documents")
         .header("Host", PLATFORM)
         .acting_as(&user)
@@ -398,7 +398,7 @@ async fn a_tenant_on_the_platform_domain_keeps_its_own_pages(app: Application) -
         .header("Host", PLATFORM)
         .json(json!({ "email": admin.email, "password": "password" }))
         .await
-        .assert_redirect_to("/");
+        .assert_redirect_to("/dashboard");
     app.get("/documents")
         .header("Host", PLATFORM)
         .acting_as(&admin)

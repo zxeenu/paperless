@@ -5,7 +5,7 @@ use route_macros::post;
 
 use crate::http::middleware::EnsureTenantOwnership;
 use crate::messages::Message;
-use crate::models::{DocumentWorkflow, DocumentWorkflowPolicy, User, WorkflowStatus};
+use crate::models::{DocumentWorkflow, DocumentWorkflowPolicy, User, WorkflowAction};
 use crate::signing;
 
 /// Makes an approved workflow's signed copy now, when the queued attempt didn't. Runs in the
@@ -23,9 +23,7 @@ pub async fn handler(
 ) -> laravel::Result<HttpResponse> {
     user.authorize(DocumentWorkflowPolicy::retry_signing, &workflow).await?;
 
-    if workflow.status != WorkflowStatus::Approved {
-        laravel::abort!(409, "Only approved workflows have a signed copy.");
-    }
+    workflow.ensure_allows(WorkflowAction::MakeSignedCopy)?;
     if workflow.signed_document_id.is_some() {
         laravel::abort!(409, "The signed copy has already been made.");
     }

@@ -1470,11 +1470,17 @@ export interface components {
         };
         /** @description What the viewer may do with the workflow, from the policies its actions are authorized by. */
         ApprovalsAbilities: {
-            /** @description `DocumentWorkflowPolicy::update`. */
+            /**
+             * @description Change it and place its signature boxes: `DocumentWorkflowPolicy::update`, while its status
+             *     allows editing (a draft).
+             */
             update: boolean;
             /** @description Download the document and its signed copy: `DocumentPolicy::download`. */
             download: boolean;
-            /** @description Make the signed copy when it's missing: `DocumentWorkflowPolicy::retry_signing`. */
+            /**
+             * @description Make the signed copy: `DocumentWorkflowPolicy::retry_signing`, while its status allows a
+             *     signed copy (approved) and none was made yet.
+             */
             retry_signing: boolean;
         };
         ApprovalsDocument: {
@@ -2938,7 +2944,10 @@ export interface components {
         };
         /** @description What the viewer may do with the workflow, from the policies its actions are authorized by. */
         WorkflowAbilities: {
-            /** @description Change it, place its signature boxes and start it: `DocumentWorkflowPolicy::update`. */
+            /**
+             * @description Change it, place its signature boxes and start it: `DocumentWorkflowPolicy::update`, while
+             *     its status allows editing (a draft).
+             */
             update: boolean;
             /** @description Download its document: `DocumentPolicy::download`. */
             download: boolean;

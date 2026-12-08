@@ -12,7 +12,7 @@ use super::approvals_page::{ApprovalLevel, approval_levels};
 use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::{
     Document, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, ParticipantStatus, User,
-    WorkflowLevelStatus, WorkflowStatus, WorkflowType,
+    WorkflowAction, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
 };
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -99,7 +99,7 @@ pub async fn handler(user: Authenticated<User>, Bound(workflow): Bound<DocumentW
     let document = Document::find_or_fail(workflow.original_document_id).await?;
     let requested_by = User::find_or_fail(workflow.created_by_user_id).await?;
 
-    let can_decide = workflow.status == WorkflowStatus::Pending
+    let can_decide = workflow.allows(WorkflowAction::Decide)
         && level.status == WorkflowLevelStatus::Active
         && participant.status == ParticipantStatus::Pending;
 

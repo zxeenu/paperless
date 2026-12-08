@@ -258,7 +258,6 @@ export default function WorkflowApprovals({ workflow, levels, history }: PagePro
                 title={workflow.name}
                 description={`Created by ${workflow.created_by.name} on ${formatDate(workflow.created_at)}`}
                 actions={
-                    workflow.status === "draft" &&
                     workflow.can.update && (
                         <Button
                             size="xs"

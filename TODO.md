@@ -88,10 +88,10 @@
 
 ### Workflow state machine
 
-- [ ] Represent transitions as typed states/actions with explicit `from -> action -> to` definitions.
-- [ ] Separate valid transitions from current eligibility: static rules define possible actions; database-backed guards decide if an actor may perform one now.
+- [x] Represent transitions as typed states/actions: `WorkflowAction` and `WorkflowStatus::allowed_actions`, the one table of what each status allows, keyed on the `status` column (the audit log is the history, not the state). Targets aren't in the table, since some depend on the outcome (an approval may finish the level, the workflow, or neither).
+- [x] Separate valid transitions from current eligibility: the table says what the status allows; policies say who may. Handlers call `workflow.ensure_allows(action)` (`409` with a message from the table) beside `authorize`, and the `can` flags combine both, so the UI never checks the status itself.
 - [ ] Add named guards for permissions, active level, active participant membership, and workflow/document state.
-- [ ] Re-check eligibility inside the write transaction, not only when rendering UI actions.
+- [x] Re-check eligibility inside the write transaction, not only when rendering UI actions: start and decide check the table on the row they lock.
 - [ ] Lock the workflow, active level, and relevant participants in the same transaction for decisions, recalls, and participant changes.
 - [ ] Write actor and transition metadata to the append-only audit log for every workflow action.
 - [ ] Add concurrency tests for simultaneous decisions, duplicate workflow starts, participant removal/re-addition races, recall races, and completion races.

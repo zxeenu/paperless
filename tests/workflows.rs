@@ -719,10 +719,28 @@ async fn a_workflow_can_only_start_once(app: Application) -> laravel::Result<()>
         .await
         .assert_status(409)
         .assert_json_path_where("message", |message: String| {
-            message == "This workflow has already started."
+            message == "This workflow is waiting for decisions, so it can't be started."
         });
 
     assert_eq!(DocumentWorkflowAuditLog::query().count().await?, 1);
+
+    // Once it runs, the state machine stops it being changed, and the page stops offering it.
+    app.put(format!("/workflows/{}/fields", workflow.id))
+        .header("Host", &tenant.domain)
+        .header("Accept", "application/json")
+        .acting_as(&user)
+        .json(serde_json::json!({ "fields": [] }))
+        .await
+        .assert_status(409)
+        .assert_json_path_where("message", |message: String| {
+            message == "This workflow is waiting for decisions, so it can't have its signature boxes placed."
+        });
+    app.get(format!("/workflows/{}/approvals", workflow.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .equals("workflow.can.update", false);
 
     Ok(())
 }

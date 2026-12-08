@@ -2,8 +2,27 @@ use app::models::{User, tenant::Tenant, tenant_user::TenantUser};
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn the_welcome_page_redirects_guests_to_login(app: Application) {
-    app.get("/").await.assert_redirect();
+async fn guests_see_the_landing_page(app: Application) {
+    app.get("/").await.assert_ok().assert_inertia().component("Landing");
+}
+
+#[laravel::test]
+async fn signed_in_members_go_from_the_landing_page_to_their_dashboard(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let tenant = Tenant::factory().create().await?;
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    app.get("/")
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_redirect_to("/dashboard");
+
+    Ok(())
 }
 
 #[laravel::test]

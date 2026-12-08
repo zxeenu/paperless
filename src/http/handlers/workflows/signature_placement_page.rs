@@ -10,7 +10,7 @@ use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::User;
 use crate::models::{
     DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowPolicy, WorkflowStatus,
+    DocumentWorkflowPolicy, WorkflowAction,
 };
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -85,7 +85,7 @@ pub struct SignaturePlacementPageProps {
 pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<DocumentWorkflow>) -> laravel::Result<Page> {
     user.authorize(DocumentWorkflowPolicy::update, &workflow).await?;
 
-    laravel::abort_if(workflow.status != WorkflowStatus::Draft, 409)?;
+    workflow.ensure_allows(WorkflowAction::PlaceFields)?;
 
     workflow
         .load((

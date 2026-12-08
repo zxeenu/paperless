@@ -14096,7 +14096,7 @@
                 "properties": {
                     "update": {
                         "type": "boolean",
-                        "description": "`DocumentWorkflowPolicy::update`."
+                        "description": "Change it and place its signature boxes: `DocumentWorkflowPolicy::update`, while its status\nallows editing (a draft)."
                     },
                     "download": {
                         "type": "boolean",
@@ -14104,7 +14104,7 @@
                     },
                     "retry_signing": {
                         "type": "boolean",
-                        "description": "Make the signed copy when it's missing: `DocumentWorkflowPolicy::retry_signing`."
+                        "description": "Make the signed copy: `DocumentWorkflowPolicy::retry_signing`, while its status allows a\nsigned copy (approved) and none was made yet."
                     }
                 },
                 "required": ["update", "download", "retry_signing"],
@@ -17932,7 +17932,7 @@
                 "properties": {
                     "update": {
                         "type": "boolean",
-                        "description": "Change it, place its signature boxes and start it: `DocumentWorkflowPolicy::update`."
+                        "description": "Change it, place its signature boxes and start it: `DocumentWorkflowPolicy::update`, while\nits status allows editing (a draft)."
                     },
                     "download": {
                         "type": "boolean",

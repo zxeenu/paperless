@@ -16,7 +16,7 @@ use sha2::{Digest, Sha256};
 use crate::models::{
     AuditActorType, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
     DocumentWorkflowLevel, DocumentWorkflowParticipant, NotificationType, ParticipantStatus, User,
-    UserSignatureDocument, WorkflowFieldType, WorkflowStatus,
+    UserSignatureDocument, WorkflowAction, WorkflowFieldType,
 };
 use crate::notifications::{Notification, notify};
 use audit_trail::{Entry, Section, Trail};
@@ -27,7 +27,7 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<()> {
     let Some(workflow) = DocumentWorkflow::find(workflow_id).await? else {
         return Ok(());
     };
-    if workflow.status != WorkflowStatus::Approved
+    if !workflow.allows(WorkflowAction::MakeSignedCopy)
         || workflow.signed_document_id.is_some()
         || workflow.deleted_at.is_some()
     {

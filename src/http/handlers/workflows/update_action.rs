@@ -14,7 +14,7 @@ use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::models::User;
 use crate::models::{
     DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowPolicy, WorkflowStatus,
+    DocumentWorkflowPolicy, WorkflowAction,
 };
 
 #[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
@@ -41,7 +41,7 @@ pub async fn handler(
 ) -> laravel::Result<Json<UpdateWorkflowResponse>> {
     user.authorize(DocumentWorkflowPolicy::update, &workflow).await?;
 
-    laravel::abort_if(workflow.status != WorkflowStatus::Draft, 409)?;
+    workflow.ensure_allows(WorkflowAction::Edit)?;
 
     ensure_signatories_are_members(workflow.tenant_id, &request.levels).await?;
 

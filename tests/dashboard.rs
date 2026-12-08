@@ -80,7 +80,7 @@ async fn workflow_in(
 }
 
 fn dashboard(app: &Application, tenant: &Tenant, user: &User) -> TestRequest {
-    app.get("/").header("Host", &tenant.domain).acting_as(user)
+    app.get("/dashboard").header("Host", &tenant.domain).acting_as(user)
 }
 
 #[laravel::test]

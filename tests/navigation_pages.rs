@@ -3,7 +3,7 @@ use app::testing::grant;
 use laravel::testing::prelude::*;
 
 const PAGES: [(&str, &str, &str); 6] = [
-    ("/", "Overview", "Overview"),
+    ("/dashboard", "Overview", "Overview"),
     ("/workflows", "Workflows/Index", "Workflows"),
     ("/signatures", "Signatures/Index", "Signatures"),
     ("/folders", "Folders/Index", "Folders"),

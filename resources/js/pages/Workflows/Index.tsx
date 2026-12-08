@@ -64,7 +64,7 @@ const workflowActions: ActionSection<Workflow>[] = [
     },
     {
         label: "Draft",
-        hidden: (workflow) => workflow.status !== "draft" || !workflow.can.update,
+        hidden: (workflow) => !workflow.can.update,
         actions: [
             {
                 key: "continue-placement",

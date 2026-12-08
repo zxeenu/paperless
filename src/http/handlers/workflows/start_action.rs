@@ -12,7 +12,8 @@ use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::messages::Message;
 use crate::models::{
     AuditActorType, Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, DocumentWorkflowPolicy, NotificationType, User, WorkflowLevelStatus, WorkflowStatus,
+    DocumentWorkflowParticipant, DocumentWorkflowPolicy, NotificationType, User, WorkflowAction, WorkflowLevelStatus,
+    WorkflowStatus,
 };
 use crate::notifications::{Notification, notify};
 
@@ -60,9 +61,7 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
         .await?
         .ok_or_else(|| laravel::abort(404))?;
 
-    if workflow.status != WorkflowStatus::Draft {
-        laravel::abort!(409, "This workflow has already started.");
-    }
+    workflow.ensure_allows(WorkflowAction::Start)?;
 
     if let Some(names) = signatories_without_boxes(&[workflow.id]).await?.remove(&workflow.id) {
         laravel::abort!(422, "{}", describe_missing_boxes(&names));

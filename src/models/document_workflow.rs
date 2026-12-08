@@ -34,6 +34,75 @@ impl WorkflowStatus {
     /// While a document has a workflow in one of these, it can't start another: an ongoing
     /// workflow blocks until it finishes, and an approved one blocks for good.
     pub const BLOCKS_NEW_WORKFLOW: [Self; 4] = [Self::Draft, Self::Pending, Self::RecallPending, Self::Approved];
+
+    /// The state machine: what may happen to a workflow in this status. Every handler checks
+    /// here through [`DocumentWorkflow::ensure_allows`], and the `can` flags sent to the browser
+    /// read it too, so this is the one place the rules live.
+    pub const fn allowed_actions(self) -> &'static [WorkflowAction] {
+        use WorkflowAction::*;
+
+        match self {
+            Self::Draft => &[Edit, PlaceFields, Start, Cancel],
+            Self::Pending => &[Decide, Recall, Cancel],
+            Self::RecallPending => &[DecideRecall],
+            Self::Approved => &[MakeSignedCopy],
+            Self::Rejected | Self::Recalled | Self::Cancelled => &[],
+        }
+    }
+
+    pub fn allows(self, action: WorkflowAction) -> bool {
+        self.allowed_actions().contains(&action)
+    }
+
+    /// Fits after "This workflow is …".
+    fn describe(self) -> &'static str {
+        match self {
+            Self::Draft => "still a draft",
+            Self::Pending => "waiting for decisions",
+            Self::RecallPending => "waiting on a recall",
+            Self::Approved => "approved",
+            Self::Rejected => "rejected",
+            Self::Recalled => "recalled",
+            Self::Cancelled => "cancelled",
+        }
+    }
+}
+
+/// Everything that can happen to a workflow. [`WorkflowStatus::allowed_actions`] says when.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkflowAction {
+    /// Change its name, levels and signatories.
+    Edit,
+    /// Place the signature boxes on the document.
+    PlaceFields,
+    /// Send it to the first level's signatories.
+    Start,
+    /// A signatory in the current level approves or rejects.
+    Decide,
+    /// Ask to take it back while it runs.
+    Recall,
+    /// Accept or refuse a recall.
+    DecideRecall,
+    Cancel,
+    /// Make the signed copy, from the queued listener or the Retry button.
+    MakeSignedCopy,
+}
+
+impl WorkflowAction {
+    /// Fits after "so it can't …".
+    fn describe(self) -> &'static str {
+        match self {
+            Self::Edit => "be changed",
+            Self::PlaceFields => "have its signature boxes placed",
+            Self::Start => "be started",
+            Self::Decide => "be approved or rejected",
+            Self::Recall => "be recalled",
+            Self::DecideRecall => "have a recall decided",
+            Self::Cancel => "be cancelled",
+            Self::MakeSignedCopy => "get a signed copy",
+        }
+    }
 }
 
 /// Who may recall a running workflow.
@@ -117,6 +186,25 @@ pub struct DocumentWorkflow {
 
 // Who may see or act on a workflow. Policies will widen these, such as for department heads.
 impl DocumentWorkflow {
+    pub fn allows(&self, action: WorkflowAction) -> bool {
+        self.status.allows(action)
+    }
+
+    /// Refuses with `409` when the workflow's status doesn't allow `action`. Check it on a row
+    /// locked for the rest of the transaction, so the status can't change before the write.
+    pub fn ensure_allows(&self, action: WorkflowAction) -> laravel::Result<()> {
+        if !self.allows(action) {
+            laravel::abort!(
+                409,
+                "This workflow is {}, so it can't {}.",
+                self.status.describe(),
+                action.describe()
+            );
+        }
+
+        Ok(())
+    }
+
     pub fn is_started_by(&self, user_id: uuid::Uuid) -> bool {
         self.created_by_user_id == user_id
     }
@@ -237,5 +325,64 @@ impl DocumentWorkflowFactory {
                 .current_level(Some(1i16))
                 .started_at(Some(laravel::now()))
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const STATUSES: [WorkflowStatus; 7] = [
+        WorkflowStatus::Draft,
+        WorkflowStatus::Pending,
+        WorkflowStatus::RecallPending,
+        WorkflowStatus::Approved,
+        WorkflowStatus::Rejected,
+        WorkflowStatus::Recalled,
+        WorkflowStatus::Cancelled,
+    ];
+
+    fn statuses_allowing(action: WorkflowAction) -> Vec<WorkflowStatus> {
+        STATUSES.into_iter().filter(|status| status.allows(action)).collect()
+    }
+
+    #[test]
+    fn only_drafts_are_changed_and_started() {
+        for action in [WorkflowAction::Edit, WorkflowAction::PlaceFields, WorkflowAction::Start] {
+            assert_eq!(statuses_allowing(action), [WorkflowStatus::Draft], "{action:?}");
+        }
+    }
+
+    #[test]
+    fn running_workflows_take_decisions_and_recalls() {
+        assert_eq!(statuses_allowing(WorkflowAction::Decide), [WorkflowStatus::Pending]);
+        assert_eq!(statuses_allowing(WorkflowAction::Recall), [WorkflowStatus::Pending]);
+        assert_eq!(
+            statuses_allowing(WorkflowAction::DecideRecall),
+            [WorkflowStatus::RecallPending]
+        );
+        assert_eq!(
+            statuses_allowing(WorkflowAction::Cancel),
+            [WorkflowStatus::Draft, WorkflowStatus::Pending]
+        );
+    }
+
+    #[test]
+    fn only_approved_workflows_get_a_signed_copy() {
+        assert_eq!(
+            statuses_allowing(WorkflowAction::MakeSignedCopy),
+            [WorkflowStatus::Approved]
+        );
+    }
+
+    #[test]
+    fn finished_workflows_allow_nothing() {
+        for status in [
+            WorkflowStatus::Rejected,
+            WorkflowStatus::Recalled,
+            WorkflowStatus::Cancelled,
+        ] {
+            assert!(status.allowed_actions().is_empty(), "{status:?}");
+        }
     }
 }

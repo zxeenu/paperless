@@ -10,7 +10,7 @@ use serde_json::json;
 use crate::events::workflows::WorkflowApproved;
 use crate::models::{
     AuditActorType, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    NotificationType, ParticipantStatus, User, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
+    NotificationType, ParticipantStatus, User, WorkflowAction, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
 };
 use crate::notifications::{Notification, notify};
 
@@ -56,9 +56,7 @@ async fn decide_in_transaction(
         .await?
         .ok_or_else(|| laravel::abort(404))?;
 
-    if workflow.status != WorkflowStatus::Pending {
-        laravel::abort!(409, "This workflow isn't waiting for decisions.");
-    }
+    workflow.ensure_allows(WorkflowAction::Decide)?;
 
     let current_level = workflow
         .current_level

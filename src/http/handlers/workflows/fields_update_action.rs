@@ -16,7 +16,7 @@ use crate::messages::Message;
 use crate::models::User;
 use crate::models::{
     DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowPolicy, WorkflowFieldType, WorkflowStatus,
+    DocumentWorkflowPolicy, WorkflowAction, WorkflowFieldType,
 };
 
 /// Rounding to the 7 decimal places the database stores can push a box past the page edge
@@ -70,7 +70,7 @@ pub async fn handler(
 ) -> laravel::Result<Json<UpdateFieldsResponse>> {
     user.authorize(DocumentWorkflowPolicy::update, &workflow).await?;
 
-    laravel::abort_if(workflow.status != WorkflowStatus::Draft, 409)?;
+    workflow.ensure_allows(WorkflowAction::PlaceFields)?;
 
     let participant_ids = participant_ids(&workflow).await?;
 
