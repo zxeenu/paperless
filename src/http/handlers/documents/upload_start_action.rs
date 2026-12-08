@@ -1,5 +1,4 @@
-use crate::models::Document;
-use crate::models::User;
+use crate::models::{Document, DynamicPlatformConfig, User};
 use laravel::auth::Auth;
 use laravel::str;
 use laravel::{
@@ -7,7 +6,7 @@ use laravel::{
     model::create,
     storage,
     time::{Timestamp, ToSpan},
-    validation::{ValidRequest, Validate},
+    validation::{InvalidInput, ValidRequest, Validate},
 };
 use route_macros::post;
 use serde::{Deserialize, Serialize};
@@ -16,8 +15,12 @@ use std::collections::BTreeMap;
 #[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
 #[validate(authenticated)]
 pub struct UploadRequest {
+    #[validate(required, max_length(255))]
     pub original_filename: String,
     pub content_type: String,
+    /// The file's size, checked against the platform's limit before storage accepts it. Storage
+    /// can't enforce it, so the uploaded file is measured again once it arrives.
+    pub size_bytes: i64,
 }
 
 #[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
@@ -33,6 +36,7 @@ pub struct UploadResponse {
     path = "/documents/upload/start",
     group = Web,
     body = UploadRequest,
+    responses(200, 422),
 )]
 pub async fn handler(auth: Auth<User>, request: ValidRequest<UploadRequest>) -> laravel::Result<Json<UploadResponse>> {
     let user = match auth.user().await? {
@@ -42,6 +46,22 @@ pub async fn handler(auth: Auth<User>, request: ValidRequest<UploadRequest>) -> 
             laravel::abort!(500);
         }
     };
+
+    let mut errors = InvalidInput::new();
+    let max_bytes = DynamicPlatformConfig::max_pdf_upload_bytes().await?;
+    if request.content_type != "application/pdf" || !request.original_filename.to_lowercase().ends_with(".pdf") {
+        errors.add("original_filename", "Only PDF files can be uploaded.");
+    } else if request.size_bytes <= 0 {
+        errors.add("size_bytes", "The file is empty.");
+    } else if request.size_bytes > max_bytes {
+        errors.add(
+            "size_bytes",
+            format!("PDFs can be at most {} MB.", max_bytes / 1024 / 1024),
+        );
+    }
+    if !errors.is_empty() {
+        return Err(errors.into());
+    }
 
     let id = str::uuid();
     let key = format!("documents/{id}");

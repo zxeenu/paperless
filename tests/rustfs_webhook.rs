@@ -26,6 +26,7 @@ async fn create_incomplete_document(app: &Application) -> laravel::Result<Docume
         .json(serde_json::json!({
             "original_filename": filename,
             "content_type": "application/pdf",
+            "size_bytes": 1024,
         }))
         .await;
 

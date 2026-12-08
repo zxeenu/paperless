@@ -4,37 +4,13 @@ use app::models::{
     WorkflowStatus,
 };
 use app::signing;
-use app::testing::grant;
+use app::testing::{grant, pdf};
 use laravel::storage;
 use laravel::testing::prelude::*;
-use lopdf::{Dictionary, Object, Stream, dictionary};
 use sha2::{Digest, Sha256};
 
 fn sha256(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
-}
-
-/// A one-page, A4 PDF.
-fn pdf() -> Vec<u8> {
-    let mut document = lopdf::Document::with_version("1.5");
-    let pages_id = document.new_object_id();
-    let content = document.add_object(Stream::new(Dictionary::new(), b"BT ET".to_vec()));
-    let page_id = document.add_object(dictionary! {
-        "Type" => "Page",
-        "Parent" => pages_id,
-        "Contents" => content,
-        "MediaBox" => vec![0.into(), 0.into(), 595.into(), 842.into()],
-    });
-    document.objects.insert(
-        pages_id,
-        Object::Dictionary(dictionary! { "Type" => "Pages", "Kids" => vec![page_id.into()], "Count" => 1 }),
-    );
-    let catalog = document.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
-    document.trailer.set("Root", catalog);
-
-    let mut bytes = Vec::new();
-    document.save_to(&mut bytes).unwrap();
-    bytes
 }
 
 /// A small, half-transparent PNG.

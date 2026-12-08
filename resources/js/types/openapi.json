@@ -805,6 +805,16 @@
                             }
                         }
                     },
+                    "422": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UploadResponse"
+                                }
+                            }
+                        }
+                    },
                     "400": {
                         "description": "The request failed.",
                         "content": {
@@ -901,16 +911,6 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "The request failed validation.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ValidationErrorResponse"
                                 }
                             }
                         }
@@ -13036,9 +13036,22 @@
                         "type": "integer",
                         "format": "uint64",
                         "minimum": 0
+                    },
+                    "max_upload_bytes": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "The largest PDF that can be uploaded, so the browser can say so before uploading."
                     }
                 },
-                "required": ["title", "documents", "current_page", "last_page", "per_page", "total"]
+                "required": [
+                    "title",
+                    "documents",
+                    "current_page",
+                    "last_page",
+                    "per_page",
+                    "total",
+                    "max_upload_bytes"
+                ]
             },
             "DownloadLinkResponse": {
                 "type": "object",
@@ -15660,9 +15673,14 @@
                     },
                     "content_type": {
                         "type": "string"
+                    },
+                    "size_bytes": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "The file's size, checked against the platform's limit before storage accepts it. Storage\ncan't enforce it, so the uploaded file is measured again once it arrives."
                     }
                 },
-                "required": ["original_filename", "content_type"]
+                "required": ["original_filename", "content_type", "size_bytes"]
             },
             "UploadResponse": {
                 "type": "object",

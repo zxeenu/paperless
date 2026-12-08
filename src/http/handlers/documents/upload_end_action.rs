@@ -1,11 +1,15 @@
 use crate::{
     config::rustfs::RustFs,
-    events::{document_uploaded::DocumentUploaded, signatures::SignatureUploaded},
+    events::{
+        document_uploaded::{DocumentRefused, DocumentUploaded},
+        signatures::SignatureUploaded,
+    },
     http::middleware::{
         ensure_either_trusted_external_domain_or_platform_domain::ensure_either_trusted_external_domain_or_platform_domain,
         ensure_rs_webhook_api_key::ensure_rs_webhook_api_key,
     },
-    models::{Document, DocumentKind},
+    messages::Message,
+    models::{Document, DocumentKind, DynamicPlatformConfig},
 };
 use laravel::{
     config::Section,
@@ -98,11 +102,30 @@ pub async fn handler(
         // Get the actual stored file size.
         let size_bytes = i64::try_from(file.metadata.size).map_err(|_| laravel::abort(413))?;
 
-        // Calculate SHA-256 without loading the entire file into memory.
+        // The size declared when the upload started isn't binding on storage, so check it again.
+        let is_document = document.kind == DocumentKind::Document;
+        let max_bytes = DynamicPlatformConfig::max_pdf_upload_bytes().await?;
+        if is_document && size_bytes > max_bytes {
+            refuse(document, format!("is larger than {} MB", max_bytes / 1024 / 1024)).await?;
+            continue;
+        }
+
+        // Calculate SHA-256 as the file streams in. Documents are kept in memory too, to check
+        // they're PDFs; they're no larger than the limit.
         let mut hasher = Sha256::new();
+        let mut bytes = Vec::new();
 
         while let Some(chunk) = file.stream.next().await {
-            hasher.update(chunk?);
+            let chunk = chunk?;
+            hasher.update(&chunk);
+            if is_document {
+                bytes.extend_from_slice(&chunk);
+            }
+        }
+
+        if is_document && let Some(reason) = Document::pdf_refusal(&bytes) {
+            refuse(document, reason.to_string()).await?;
+            continue;
         }
 
         let digest = hasher.finalize();
@@ -134,6 +157,43 @@ pub async fn handler(
     Ok(Json(RustFsWebhookResponse {
         status: "Success".to_string(),
     }))
+}
+
+/// Turns away an uploaded file that can't be a document. It's deleted, and the uploader is told
+/// why; `reason` follows the filename, such as "isn't a PDF".
+async fn refuse(mut document: Document, reason: String) -> laravel::Result<()> {
+    tracing::info!(document_id = %document.id, reason, "Uploaded document refused");
+
+    // A rename can land in between; reload and try again, unless it's already been settled.
+    let mut attempts = 0;
+    while document.versioned_update().deleted_at(Some(laravel::now())).await? == 0 {
+        attempts += 1;
+        match Document::find(document.id).await? {
+            Some(fresh) if fresh.deleted_at.is_none() && fresh.upload_ended.is_none() => document = fresh,
+            _ => return Ok(()),
+        }
+        if attempts == COMPLETE_UPLOAD_ATTEMPTS {
+            laravel::abort!(409);
+        }
+    }
+    storage::delete(&document.storage_key).await?;
+
+    if let Some(user_id) = document.created_by_user_id {
+        Message::error(format!(
+            "{} {reason}, so it wasn't uploaded.",
+            document.original_filename
+        ))
+        .title("Upload refused")
+        .send_to(user_id)
+        .await?;
+    }
+
+    DocumentRefused {
+        document_id: document.id,
+        tenant_id: document.tenant_id,
+    }
+    .dispatch()
+    .await
 }
 
 /// How many times to retry completing an upload when the document keeps changing underneath us.

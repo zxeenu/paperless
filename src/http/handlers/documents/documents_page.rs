@@ -1,5 +1,7 @@
 use crate::http::handlers::workflows::readiness::signatories_without_boxes;
-use crate::models::{Document, DocumentKind, DocumentWorkflow, DynamicTenantConfig, User, WorkflowStatus};
+use crate::models::{
+    Document, DocumentKind, DocumentWorkflow, DynamicPlatformConfig, DynamicTenantConfig, User, WorkflowStatus,
+};
 use crate::tenancy::current_tenant_id;
 
 use laravel::auth::Authenticated;
@@ -69,6 +71,8 @@ pub struct DocumentsPageProps {
     pub last_page: u64,
     pub per_page: u64,
     pub total: u64,
+    /// The largest PDF that can be uploaded, so the browser can say so before uploading.
+    pub max_upload_bytes: i64,
 }
 
 #[get(
@@ -165,6 +169,7 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
             last_page,
             per_page,
             total,
+            max_upload_bytes: DynamicPlatformConfig::max_pdf_upload_bytes().await?,
         },
     ))
 }

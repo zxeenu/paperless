@@ -18,7 +18,7 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
 
     const ORIGINAL_FILENAME: &str = "lifecycle-test.pdf";
     const CONTENT_TYPE: &str = "application/pdf";
-    const PDF_CONTENT: &[u8] = b"%PDF-1.4\nPaperless lifecycle test\n%%EOF";
+    let pdf_content = app::testing::pdf();
 
     // Set up two tenants and a user belonging to both.
     let user = User::factory().create().await?;
@@ -46,6 +46,7 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
         .json(serde_json::json!({
             "original_filename": ORIGINAL_FILENAME,
             "content_type": CONTENT_TYPE,
+            "size_bytes": pdf_content.len(),
         }))
         .await;
 
@@ -71,7 +72,7 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
         .assert_json_path_where("expires_in", |expires_in: u64| expires_in == 300);
 
     // Simulate the client uploading the PDF to S3.
-    fake_disk.put(&document.storage_key, PDF_CONTENT).await?;
+    fake_disk.put(&document.storage_key, pdf_content.clone()).await?;
 
     // Construct an S3 event using a URL-encoded object key.
     let encoded_key = urlencoding::encode(&document.storage_key).into_owned();
@@ -115,7 +116,7 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
         .upload_ended
         .expect("Webhook should mark the document as complete");
 
-    assert_eq!(completed_document.size_bytes, Some(PDF_CONTENT.len() as i64));
+    assert_eq!(completed_document.size_bytes, Some(pdf_content.len() as i64));
     assert!(completed_document.sha256.is_some());
 
     // Replay the same webhook.

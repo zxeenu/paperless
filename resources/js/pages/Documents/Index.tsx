@@ -48,11 +48,15 @@ const jsonHeaders = {
     "X-Requested-With": "XMLHttpRequest",
 };
 
-/** Refreshes the list when an upload in the organization finishes, which may be one of the user's own. */
+/** Refreshes the list when an upload in the organization finishes or is refused, which may be one of the user's own. */
 function DocumentUploadListener({ tenantId }: { tenantId: string }) {
-    useEcho<{ document_id: string }>(`tenants.${tenantId}.documents`, ".DocumentUploaded", () => {
-        router.reload();
-    });
+    useEcho<{ document_id: string }>(
+        `tenants.${tenantId}.documents`,
+        [".DocumentUploaded", ".DocumentRefused"],
+        () => {
+            router.reload();
+        },
+    );
 
     return null;
 }
@@ -501,7 +505,7 @@ export default function Documents(props: PageProps) {
                         Select a document to upload.
                     </Text>
 
-                    <DocumentUpload onUploaded={handleUploaded} />
+                    <DocumentUpload maxBytes={props.max_upload_bytes} onUploaded={handleUploaded} />
                 </Stack>
             </Drawer>
         </>

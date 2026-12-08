@@ -11,20 +11,30 @@ use crate::models::{ConfigKeyDefinition, ConfigType};
 pub enum PlatformConfigKey {
     #[serde(rename = "contact_email_address")]
     ContactEmailAddress,
+    #[serde(rename = "max_pdf_upload_mb")]
+    MaxPdfUploadMb,
 }
 
+/// The most a platform admin can allow a PDF to be, in MB.
+const MAX_PDF_UPLOAD_MB_CEILING: u64 = 1024;
+
 impl ConfigKeyDefinition for PlatformConfigKey {
-    const ALL: &'static [Self] = &[PlatformConfigKey::ContactEmailAddress];
+    const ALL: &'static [Self] = &[
+        PlatformConfigKey::ContactEmailAddress,
+        PlatformConfigKey::MaxPdfUploadMb,
+    ];
 
     fn name(self) -> &'static str {
         match self {
             PlatformConfigKey::ContactEmailAddress => "contact_email_address",
+            PlatformConfigKey::MaxPdfUploadMb => "max_pdf_upload_mb",
         }
     }
 
     fn label(self) -> &'static str {
         match self {
             PlatformConfigKey::ContactEmailAddress => "Contact email address",
+            PlatformConfigKey::MaxPdfUploadMb => "Largest PDF upload (MB)",
         }
     }
 
@@ -33,18 +43,23 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::ContactEmailAddress => {
                 "Where people can ask for help, shown on every sign-in page. Leave empty to show none."
             }
+            PlatformConfigKey::MaxPdfUploadMb => {
+                "The largest PDF anyone can upload, in megabytes: a whole number from 1 to 1024."
+            }
         }
     }
 
     fn value_type(self) -> ConfigType {
         match self {
             PlatformConfigKey::ContactEmailAddress => ConfigType::String,
+            PlatformConfigKey::MaxPdfUploadMb => ConfigType::Number,
         }
     }
 
     fn default_value(self) -> Value {
         match self {
             PlatformConfigKey::ContactEmailAddress => json!(""),
+            PlatformConfigKey::MaxPdfUploadMb => json!(25),
         }
     }
 
@@ -55,6 +70,10 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::ContactEmailAddress => match value.as_str() {
                 Some(email) if !email.is_empty() && !looks_like_email(email) => Err("Must be an email address."),
                 _ => Ok(()),
+            },
+            PlatformConfigKey::MaxPdfUploadMb => match value.as_u64() {
+                Some(1..=MAX_PDF_UPLOAD_MB_CEILING) => Ok(()),
+                _ => Err("Must be a whole number from 1 to 1024."),
             },
         }
     }
@@ -106,6 +125,16 @@ impl DynamicPlatformConfig {
             .map(str::trim)
             .filter(|email| !email.is_empty())
             .map(str::to_string))
+    }
+
+    /// The largest PDF anyone can upload, in bytes.
+    pub async fn max_pdf_upload_bytes() -> laravel::Result<i64> {
+        let megabytes = Self::current(PlatformConfigKey::MaxPdfUploadMb)
+            .await?
+            .as_i64()
+            .unwrap_or(25);
+
+        Ok(megabytes * 1024 * 1024)
     }
 
     /// Every key with a stored value, as name and value pairs.
@@ -170,5 +199,18 @@ mod tests {
         assert!(key.check(&json!("help@localhost")).is_err());
         assert!(key.check(&json!("help me@paperless.example")).is_err());
         assert!(key.check(&json!(true)).is_err());
+    }
+
+    #[test]
+    fn the_largest_pdf_upload_is_a_whole_number_of_megabytes() {
+        let key = PlatformConfigKey::MaxPdfUploadMb;
+
+        assert!(key.check(&json!(1)).is_ok());
+        assert!(key.check(&json!(1024)).is_ok());
+        assert!(key.check(&json!(0)).is_err());
+        assert!(key.check(&json!(1025)).is_err());
+        assert!(key.check(&json!(2.5)).is_err());
+        assert!(key.check(&json!(-3)).is_err());
+        assert!(key.check(&json!("25")).is_err());
     }
 }

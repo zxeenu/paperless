@@ -1527,6 +1527,11 @@ export interface components {
             per_page: number;
             /** Format: uint64 */
             total: number;
+            /**
+             * Format: int64
+             * @description The largest PDF that can be uploaded, so the browser can say so before uploading.
+             */
+            max_upload_bytes: number;
         };
         DownloadLinkResponse: {
             url: string;
@@ -2542,6 +2547,12 @@ export interface components {
         UploadRequest: {
             original_filename: string;
             content_type: string;
+            /**
+             * Format: int64
+             * @description The file's size, checked against the platform's limit before storage accepts it. Storage
+             *     can't enforce it, so the uploaded file is measured again once it arrives.
+             */
+            size_bytes: number;
         };
         UploadResponse: {
             key: string;
@@ -3548,13 +3559,12 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description The request failed validation. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                    "application/json": components["schemas"]["UploadResponse"];
                 };
             };
             /** @description The request failed. */

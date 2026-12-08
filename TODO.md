@@ -64,7 +64,10 @@
     - [ ] A way for platform admins to protect or unprotect other roles (only the Admin role is protected so far).
 - [x] Login page shows whose application it is: the organization at the hostname, with its name and logo.
 - [ ] Bulk user upload from a CSV.
-- [ ] PDF validation on upload: check the file really is a PDF, and enforce a file size limit.
+- [x] PDF validation on upload: check the file really is a PDF, and enforce a file size limit.
+    - The limit is the platform setting `max_pdf_upload_mb` (default 25, 1–1024), sent to the upload form.
+    - Starting an upload refuses (`422`) anything but a `.pdf` of `application/pdf`, empty files, and files over the limit, by their declared size. The browser checks the same first.
+    - Storage can't enforce the declared size, so the webhook measures the real file, then opens it with lopdf: it must have the `%PDF-` header, parse, open without a password and have a page. Otherwise the document is soft-deleted, the file is deleted from storage, the uploader gets an "Upload refused" message saying why, and `DocumentRefused` refreshes document lists.
 - [ ] `tenant_configs`: per-organization limits and plan, such as seats, subscription, and the number of documents that can be uploaded per term.
 - [x] Creating an organization can also name its first admin (optional): a new account (name needed) is emailed a set-password link on the organization's domain; an existing account just joins. Either way they become a member holding the Admin role.
 - [x] `dynamic_configs`: arbitrary feature settings, configurable for the platform and for each organization. Keys are declared in code (`ConfigKey`, `PlatformConfigKey`) with a type (text, on/off, number or JSON object) and a default; values are checked against the type when saved. Organizations edit theirs on `/organization` (needs `organization.manage`), platform admins edit the platform's on `/platform/settings`. Stored in `dynamic_tenant_configs` and `dynamic_platform_configs`.

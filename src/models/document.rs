@@ -87,6 +87,25 @@ impl Document {
         laravel::abort_if(self.kind != DocumentKind::Document, 404)
     }
 
+    /// Why `bytes` can't be taken as a document, if they can't. They must be a PDF that opens
+    /// without a password and has a page, since that's what signing will need later.
+    pub fn pdf_refusal(bytes: &[u8]) -> Option<&'static str> {
+        // Readers accept the header anywhere in the first 1024 bytes.
+        let head = &bytes[..bytes.len().min(1024)];
+        if !head.windows(5).any(|window| window == b"%PDF-") {
+            return Some("isn't a PDF");
+        }
+
+        match lopdf::Document::load_mem(bytes) {
+            Err(_) => Some("is damaged and can't be opened"),
+            // Opening without a password decrypts the file and drops `/Encrypt`; still there,
+            // the file needs a password to open.
+            Ok(pdf) if pdf.trailer.has(b"Encrypt") => Some("is password-protected"),
+            Ok(pdf) if pdf.get_pages().is_empty() => Some("has no pages"),
+            Ok(_) => None,
+        }
+    }
+
     pub fn is_uploaded_by(&self, user_id: uuid::Uuid) -> bool {
         self.created_by_user_id == Some(user_id)
     }
