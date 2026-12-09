@@ -1,6 +1,10 @@
 pub mod dashboard;
+pub mod document_folders;
 pub mod documents;
+pub mod folder_documents;
+pub mod folder_sharing;
 pub mod folders;
+pub mod groups;
 pub mod impersonation;
 pub mod notification_preferences;
 pub mod notification_reads;

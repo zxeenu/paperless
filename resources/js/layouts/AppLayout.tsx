@@ -28,6 +28,7 @@ import {
     IconSettings,
     IconShieldLock,
     IconSignature,
+    IconUserCircle,
     IconUserShare,
     IconUsers,
     IconUsersGroup,
@@ -71,6 +72,7 @@ const navigation: NavigationItem[] = [
 
 const usersNavigation: NavigationItem = { label: "Users", icon: IconUsers, href: "/users" };
 const rolesNavigation: NavigationItem = { label: "Roles", icon: IconShieldLock, href: "/roles" };
+const groupsNavigation: NavigationItem = { label: "Groups", icon: IconUserCircle, href: "/groups" };
 const organizationOverview: NavigationItem = {
     label: "Overview",
     icon: IconBuilding,
@@ -214,6 +216,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
     const {
         can_view_users: canViewUsers,
         can_manage_roles: canManageRoles,
+        can_manage_groups: canManageGroups,
         can_manage_organization: canManageOrganization,
         can_view_all_documents: canViewAllDocuments,
         can_view_all_workflows: canViewAllWorkflows,
@@ -391,6 +394,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                                       ),
                                       ...(canViewUsers ? [usersNavigation] : []),
                                       ...(canManageRoles ? [rolesNavigation] : []),
+                                      ...(canManageGroups ? [groupsNavigation] : []),
                                   ].map(renderNavLink)}
                         </Stack>
 

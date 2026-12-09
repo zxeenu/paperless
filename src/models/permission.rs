@@ -42,10 +42,16 @@ pub enum PermissionName {
     RetrySigning,
     #[serde(rename = "notifications.manage")]
     ManageNotifications,
+    #[serde(rename = "groups.manage")]
+    ManageGroups,
+    #[serde(rename = "folders.share_organization")]
+    ShareFoldersWithOrganization,
+    #[serde(rename = "folders.share_groups")]
+    ShareFoldersWithGroups,
 }
 
 impl PermissionName {
-    pub const ALL: [PermissionName; 15] = [
+    pub const ALL: [PermissionName; 18] = [
         PermissionName::StartWorkflows,
         PermissionName::ViewUsers,
         PermissionName::ManageUsers,
@@ -61,6 +67,9 @@ impl PermissionName {
         PermissionName::ViewImpersonationLogs,
         PermissionName::RetrySigning,
         PermissionName::ManageNotifications,
+        PermissionName::ManageGroups,
+        PermissionName::ShareFoldersWithOrganization,
+        PermissionName::ShareFoldersWithGroups,
     ];
 
     pub fn label(self) -> &'static str {
@@ -80,6 +89,9 @@ impl PermissionName {
             PermissionName::ViewImpersonationLogs => "View impersonation logs",
             PermissionName::RetrySigning => "Retry signed copies",
             PermissionName::ManageNotifications => "Manage notifications",
+            PermissionName::ManageGroups => "Manage groups",
+            PermissionName::ShareFoldersWithOrganization => "Share folders with the organization",
+            PermissionName::ShareFoldersWithGroups => "Share folders with groups",
         }
     }
 
@@ -113,6 +125,15 @@ impl PermissionName {
             }
             PermissionName::ManageNotifications => {
                 "Choose which notifications the organization's members get, and whether they can change that, and see what was sent."
+            }
+            PermissionName::ManageGroups => {
+                "Create groups, choose their members, and choose who may share folders with each group."
+            }
+            PermissionName::ShareFoldersWithOrganization => {
+                "Make their folders visible to everyone in the organization."
+            }
+            PermissionName::ShareFoldersWithGroups => {
+                "Share their folders with the groups they've been allowed to share with."
             }
         }
     }

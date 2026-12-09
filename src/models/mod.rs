@@ -8,6 +8,8 @@ pub mod document_workflow_participant;
 pub mod document_workflow_recall;
 pub mod dynamic_platform_config;
 pub mod dynamic_tenant_config;
+pub mod folder;
+pub mod group;
 pub mod impersonation_log;
 mod lockable;
 pub mod notification_delivery;
@@ -41,6 +43,8 @@ pub use document_workflow_participant::{
 pub use document_workflow_recall::{DocumentWorkflowRecall, DocumentWorkflowRecallFactory, RecallStatus};
 pub use dynamic_platform_config::{DynamicPlatformConfig, PlatformConfigKey};
 pub use dynamic_tenant_config::{ConfigItem, ConfigKey, ConfigKeyDefinition, ConfigType, DynamicTenantConfig};
+pub use folder::{Folder, FolderDocument, FolderFactory, FolderPolicy, FolderShare, FolderVisibility};
+pub use group::{Group, GroupFactory, GroupMember, GroupPolicy, GroupShareGrant};
 pub use impersonation_log::{ImpersonationLog, ImpersonationLogPolicy};
 pub use lockable::Lockable;
 pub use notification_delivery::{DeliveryStatus, NotificationDelivery};

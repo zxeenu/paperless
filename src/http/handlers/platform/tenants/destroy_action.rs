@@ -8,12 +8,14 @@ use route_macros::delete;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
 use crate::models::{
-    Document, ImpersonationLog, PermissionAssignment, Role, RoleAssignment, RolePermission, Tenant, TenantPermission,
-    TenantUser, User, UserSignatureDocument,
+    Document, Folder, FolderDocument, FolderShare, Group, GroupMember, GroupShareGrant, ImpersonationLog,
+    PermissionAssignment, Role, RoleAssignment, RolePermission, Tenant, TenantPermission, TenantUser, User,
+    UserSignatureDocument,
 };
 
 /// Deletes an organization that nobody belongs to and that holds no documents or signatures,
-/// with its roles, grants and allowed permissions. Impersonation logs are kept, without it.
+/// with its roles, grants, allowed permissions, groups and folders. Impersonation logs are kept,
+/// without it.
 #[delete(
     path = "/platform/tenants/{tenant}",
     group = Platform,
@@ -71,6 +73,24 @@ pub async fn handler(
             .filter(TenantPermission::tenant_id.eq(id))
             .delete()
             .await?;
+        FolderShare::query()
+            .filter(FolderShare::tenant_id.eq(id))
+            .delete()
+            .await?;
+        FolderDocument::query()
+            .filter(FolderDocument::tenant_id.eq(id))
+            .delete()
+            .await?;
+        Folder::query().filter(Folder::tenant_id.eq(id)).delete().await?;
+        GroupMember::query()
+            .filter(GroupMember::tenant_id.eq(id))
+            .delete()
+            .await?;
+        GroupShareGrant::query()
+            .filter(GroupShareGrant::tenant_id.eq(id))
+            .delete()
+            .await?;
+        Group::query().filter(Group::tenant_id.eq(id)).delete().await?;
         Tenant::query().filter(Tenant::id.eq(id)).delete().await?;
 
         Ok(())

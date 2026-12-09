@@ -1,0 +1,34 @@
+use laravel::auth::Authenticated;
+use laravel::inertia::{HttpResponse, Inertia};
+use laravel::model::create;
+use laravel::validation::ValidRequest;
+use route_macros::post;
+
+use super::SaveFolderRequest;
+use crate::messages::Message;
+use crate::models::{Folder, User};
+use crate::tenancy::current_tenant_id;
+
+/// Creates a private folder. Anyone may.
+#[post(path = "/folders", group = Web, body = SaveFolderRequest, responses(302))]
+pub async fn handler(
+    user: Authenticated<User>,
+    inertia: Inertia,
+    request: ValidRequest<SaveFolderRequest>,
+) -> laravel::Result<HttpResponse> {
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
+
+    let folder = create!(Folder {
+        tenant_id: tenant_id,
+        created_by_user_id: user.id,
+        name: request.name.trim(),
+    })
+    .await?;
+
+    Ok(inertia
+        .flash(
+            "message",
+            Message::info(format!("The {} folder was created.", folder.name)),
+        )
+        .back())
+}

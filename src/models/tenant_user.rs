@@ -2,7 +2,9 @@ use laravel::db::{self, sqlx::types::uuid};
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::models::{PermissionAssignment, Role, RoleAssignment, Tenant, User};
+use crate::models::{
+    FolderShare, GroupMember, GroupShareGrant, PermissionAssignment, Role, RoleAssignment, Tenant, User,
+};
 
 #[model]
 pub struct TenantUser {
@@ -30,7 +32,9 @@ impl TenantUser {
 
     /// Removes the user from the organization. Their roles and direct grants there are
     /// deactivated by `by_user_id`, not deleted, so they come back switched off if the user is
-    /// added again. Refused (`409`) when they're the last holder of a protected role.
+    /// added again. They leave its groups, lose their grants to share with them, and folders
+    /// shared with them personally stop being. Refused (`409`) when they're the last holder of a
+    /// protected role.
     pub async fn remove(tenant_id: uuid::Uuid, user_id: uuid::Uuid, by_user_id: uuid::Uuid) -> laravel::Result<()> {
         Role::ensure_not_last_protected_holder(tenant_id, user_id).await?;
 
@@ -55,6 +59,18 @@ impl TenantUser {
                 .update()
                 .deactivated_at(Some(now))
                 .deactivated_by_user_id(Some(by_user_id))
+                .await?;
+            GroupMember::query()
+                .filter(GroupMember::tenant_id.eq(tenant_id) & GroupMember::user_id.eq(user_id))
+                .delete()
+                .await?;
+            GroupShareGrant::query()
+                .filter(GroupShareGrant::tenant_id.eq(tenant_id) & GroupShareGrant::user_id.eq(user_id))
+                .delete()
+                .await?;
+            FolderShare::query()
+                .filter(FolderShare::tenant_id.eq(tenant_id) & FolderShare::user_id.eq(user_id))
+                .delete()
                 .await?;
             TenantUser::query()
                 .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.eq(user_id))

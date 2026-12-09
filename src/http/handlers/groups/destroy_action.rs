@@ -1,0 +1,38 @@
+use laravel::auth::{Authenticated, Authorizable};
+use laravel::inertia::{HttpResponse, Inertia};
+use laravel::routing::Bound;
+use route_macros::delete;
+
+use crate::http::middleware::EnsureTenantOwnership;
+use crate::http::middleware::forbid_impersonation::forbid_impersonation;
+use crate::messages::Message;
+use crate::models::{Group, GroupPolicy, User};
+
+/// Deletes a group. Folders shared with it stop being shown to its members.
+#[delete(
+    path = "/groups/{group}",
+    group = Web,
+    responses(302, 403, 404),
+    middleware(forbid_impersonation),
+    middleware(EnsureTenantOwnership::<Group>::new())
+)]
+pub async fn handler(
+    user: Authenticated<User>,
+    inertia: Inertia,
+    Bound(mut group): Bound<Group>,
+) -> laravel::Result<HttpResponse> {
+    user.authorize(GroupPolicy::manage, ()).await?;
+
+    if group.deleted_at.is_some() {
+        laravel::abort!(404);
+    }
+
+    group.soft_delete(user.id).await?;
+
+    Ok(inertia
+        .flash(
+            "message",
+            Message::info(format!("The {} group was deleted.", group.name)),
+        )
+        .back())
+}

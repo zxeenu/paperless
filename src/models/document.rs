@@ -6,7 +6,7 @@ use laravel::time::Timestamp;
 
 use crate::models::document_workflow::signs_in_any;
 use crate::models::permission::allow_with;
-use crate::models::{DocumentWorkflow, PermissionName, Tenant, User};
+use crate::models::{DocumentWorkflow, Folder, PermissionName, Tenant, User};
 use crate::tenancy::current_tenant_id;
 use model_macros::{tenant_owned, versioned};
 use serde::{Deserialize, Serialize};
@@ -150,9 +150,11 @@ impl DocumentPolicy {
     }
 
     /// The uploader and anyone who started or signs in a workflow on the document may download
-    /// it; so may anyone holding `documents.download_any` in the document's tenant.
+    /// it; so may anyone who can see a folder it's in, and anyone holding
+    /// `documents.download_any` in the document's tenant.
     pub async fn download(user: &User, document: &Document) -> laravel::Result<Access> {
         if document.involves(user.id).await?
+            || Folder::shares_document_with(document, user.id).await?
             || user
                 .has_permission(document.tenant_id, PermissionName::DownloadAnyDocument)
                 .await?
@@ -161,7 +163,7 @@ impl DocumentPolicy {
         }
 
         Ok(Access::deny(
-            "Only people involved with the document, or someone allowed to download any document, can download it.",
+            "Only people involved with the document or shown it through a folder, or someone allowed to download any document, can download it.",
         ))
     }
 

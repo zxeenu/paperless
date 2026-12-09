@@ -1,4 +1,4 @@
-import { router } from "@inertiajs/react";
+import { router, useForm } from "@inertiajs/react";
 import { useEcho } from "@laravel/echo-react";
 import {
     Badge,
@@ -6,6 +6,8 @@ import {
     Button,
     Drawer,
     Group,
+    Modal,
+    MultiSelect,
     Pagination,
     Paper,
     ScrollArea,
@@ -19,6 +21,8 @@ import {
     IconDownload,
     IconEdit,
     IconFileText,
+    IconFolderPlus,
+    IconInfoCircle,
     IconListDetails,
     IconPencilCheck,
     IconPlayerPlay,
@@ -26,9 +30,10 @@ import {
     IconTrash,
     IconUpload,
 } from "@tabler/icons-react";
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import DocumentId from "@/components/DocumentId";
+import DocumentProperties from "@/components/DocumentProperties";
 import DocumentUpload from "@/components/DocumentUpload";
 import ElectronicSignatureWorkflowBuilder, {
     type SignatureWorkflowDraft,
@@ -43,6 +48,7 @@ import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["DocumentsPageProps"];
 type Document = PageProps["documents"][number];
+type FolderOption = PageProps["folders"][number];
 
 const jsonHeaders = {
     Accept: "application/json",
@@ -93,6 +99,62 @@ async function downloadDocument(document: Document) {
     }
 
     window.open(data.url, "_blank", "noopener,noreferrer");
+}
+
+/** Files the document in some of the user's folders. Taking it out is done from the folder. */
+function AddToFolderForm({
+    document,
+    folders,
+    onDone,
+}: {
+    document: Document;
+    folders: FolderOption[];
+    onDone: () => void;
+}) {
+    const form = useForm({ folder_ids: [] as string[] });
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.post(`/documents/${document.id}/folders`, { preserveScroll: true, onSuccess: onDone });
+    }
+
+    return (
+        <form onSubmit={submit}>
+            <Stack gap="md">
+                <MultiSelect
+                    label="Folders"
+                    description="Everyone who can see a folder can see and download its documents. To take a document out, open the folder."
+                    data={folders.map((folder) => {
+                        const filed = document.folder_ids.includes(folder.id);
+
+                        return {
+                            value: folder.id,
+                            label: filed ? `${folder.name} (already in it)` : folder.name,
+                            disabled: filed,
+                        };
+                    })}
+                    value={form.data.folder_ids}
+                    onChange={(value) => form.setData("folder_ids", value)}
+                    searchable
+                    clearable
+                    data-autofocus
+                    error={form.errors.folder_ids}
+                />
+                <Group justify="flex-end">
+                    <Button variant="default" onClick={onDone}>
+                        Cancel
+                    </Button>
+                    <Button
+                        type="submit"
+                        loading={form.processing}
+                        disabled={form.data.folder_ids.length === 0}
+                    >
+                        Add to folders
+                    </Button>
+                </Group>
+            </Stack>
+        </form>
+    );
 }
 
 function DocumentRow({
@@ -204,6 +266,8 @@ export default function Documents(props: PageProps) {
     const isMobile = useMediaQuery("(max-width: 48em)");
     const { tenant_id: tenantId } = useSharedPageProps();
     const [uploadOpened, setUploadOpened] = useState(false);
+    const [filing, setFiling] = useState<Document | null>(null);
+    const [inspecting, setInspecting] = useState<Document | null>(null);
     const [builder, setBuilder] = useState<{
         document: Document;
         workflowId: string | null;
@@ -287,6 +351,30 @@ export default function Documents(props: PageProps) {
                     disabled: (document) =>
                         !document.upload_ended && "Available once the upload has finished.",
                     run: downloadDocument,
+                },
+                {
+                    key: "add-to-folder",
+                    label: "Add to folder",
+                    icon: <IconFolderPlus size={16} />,
+                    disabled: (document) => {
+                        if (!document.upload_ended)
+                            return "Available once the upload has finished.";
+                        if (props.folders.length === 0)
+                            return "Create a folder first, on the Folders page.";
+                        if (
+                            props.folders.every((folder) => document.folder_ids.includes(folder.id))
+                        ) {
+                            return "It's in all of your folders.";
+                        }
+                        return false;
+                    },
+                    run: setFiling,
+                },
+                {
+                    key: "properties",
+                    label: "Properties",
+                    icon: <IconInfoCircle size={16} />,
+                    run: setInspecting,
                 },
             ],
         },
@@ -506,6 +594,34 @@ export default function Documents(props: PageProps) {
                         initial={builder.initial}
                         onContinue={continueToPlacement}
                     />
+                )}
+            </Drawer>
+
+            <Modal
+                opened={filing !== null}
+                onClose={() => setFiling(null)}
+                title="Add to folder"
+                size="lg"
+            >
+                {filing && (
+                    <AddToFolderForm
+                        key={filing.id}
+                        document={filing}
+                        folders={props.folders}
+                        onDone={() => setFiling(null)}
+                    />
+                )}
+            </Modal>
+
+            <Drawer
+                opened={inspecting !== null}
+                onClose={() => setInspecting(null)}
+                position="right"
+                size="md"
+                title={<Title order={4}>Properties</Title>}
+            >
+                {inspecting && (
+                    <DocumentProperties key={inspecting.id} documentId={inspecting.id} />
                 )}
             </Drawer>
 

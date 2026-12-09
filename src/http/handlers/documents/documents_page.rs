@@ -1,7 +1,7 @@
 use crate::http::handlers::workflows::readiness::signatories_without_boxes;
 use crate::models::{
-    Document, DocumentKind, DocumentWorkflow, DocumentWorkflowPolicy, DynamicPlatformConfig, DynamicTenantConfig, User,
-    WorkflowStatus,
+    Document, DocumentKind, DocumentWorkflow, DocumentWorkflowPolicy, DynamicPlatformConfig, DynamicTenantConfig,
+    Folder, FolderDocument, User, WorkflowStatus,
 };
 use crate::tenancy::current_tenant_id;
 
@@ -65,6 +65,15 @@ pub struct DocumentListItem {
     pub draft_signatories_without_boxes: Vec<String>,
 
     pub workflow_counts: DocumentWorkflowCounts,
+    /// Which of the viewer's own folders the document is in.
+    pub folder_ids: Vec<uuid::Uuid>,
+}
+
+/// One of the viewer's own folders, to file documents in.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct FolderOption {
+    pub id: uuid::Uuid,
+    pub name: String,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -77,6 +86,8 @@ pub struct DocumentsPageProps {
     pub total: u64,
     /// The largest PDF that can be uploaded, so the browser can say so before uploading.
     pub max_upload_bytes: i64,
+    /// The viewer's own folders, by name.
+    pub folders: Vec<FolderOption>,
 }
 
 #[get(
@@ -139,6 +150,21 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
 
     let mut workflow_counts = workflow_counts_by_document(tenant_id, &document_ids).await?;
 
+    let folders = Folder::query()
+        .filter(Folder::tenant_id.eq(tenant_id) & Folder::created_by_user_id.eq(user.id) & Folder::deleted_at.is_null())
+        .order_by(Folder::name.asc())
+        .get()
+        .await?;
+    let folder_ids: Vec<uuid::Uuid> = folders.iter().map(|folder| folder.id).collect();
+    let filings = FolderDocument::query()
+        .filter(
+            FolderDocument::folder_id.is_in(&folder_ids)
+                & FolderDocument::document_id.is_in(&document_ids)
+                & FolderDocument::deleted_at.is_null(),
+        )
+        .get()
+        .await?;
+
     let documents = page_documents
         .into_iter()
         .map(|document| DocumentListItem {
@@ -169,6 +195,11 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
             draft_workflow_id: draft_workflow_ids.remove(&document.id),
 
             workflow_counts: workflow_counts.remove(&document.id).unwrap_or_default(),
+            folder_ids: filings
+                .iter()
+                .filter(|filing| filing.document_id == document.id)
+                .map(|filing| filing.folder_id)
+                .collect(),
         })
         .collect();
 
@@ -185,6 +216,13 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
             per_page,
             total,
             max_upload_bytes: DynamicPlatformConfig::max_pdf_upload_bytes().await?,
+            folders: folders
+                .into_iter()
+                .map(|folder| FolderOption {
+                    id: folder.id,
+                    name: folder.name,
+                })
+                .collect(),
         },
     ))
 }

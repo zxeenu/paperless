@@ -29,6 +29,8 @@ pub struct SharedPageProps {
     pub can_view_users: bool,
     /// Whether to offer the Roles page; mirrors `RolePolicy::manage`.
     pub can_manage_roles: bool,
+    /// Whether to offer the Groups page; mirrors `GroupPolicy::manage`.
+    pub can_manage_groups: bool,
     /// Whether to offer the Organization page; mirrors `TenantPolicy::manage`.
     pub can_manage_organization: bool,
     /// Whether to offer the organization's Documents page; mirrors `DocumentPolicy::view_any`.
@@ -105,6 +107,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             impersonator_name => impersonator_name,
             can_view_users => held.contains(&PermissionName::ViewUsers),
             can_manage_roles => held.contains(&PermissionName::ManageRoles),
+            can_manage_groups => held.contains(&PermissionName::ManageGroups),
             can_manage_organization => held.contains(&PermissionName::ManageOrganization),
             can_view_all_documents => held.contains(&PermissionName::ViewAnyDocument),
             can_view_all_workflows => held.contains(&PermissionName::ViewAnyWorkflow),

@@ -1,0 +1,189 @@
+use laravel::auth::{Authenticated, Authorizable};
+use laravel::db::sqlx::types::uuid;
+use laravel::inertia::{self, Page};
+use laravel::routing::Bound;
+use route_macros::get;
+use serde::Serialize;
+
+use super::filed_in;
+use crate::http::handlers::groups::{MemberOption, member_options};
+use crate::http::middleware::EnsureTenantOwnership;
+use crate::models::{Document, Folder, FolderDocument, FolderPolicy, FolderShare, FolderVisibility, Group, User};
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct FolderPageProps {
+    pub title: String,
+    pub folder: FolderSummary,
+    pub documents: Vec<FolderDocumentItem>,
+    /// Who the folder is shared with and what it can be shared with; only for its owner.
+    pub sharing: Option<FolderSharing>,
+    /// The documents its owner can file in it; empty for everyone else.
+    pub addable_documents: Vec<DocumentOption>,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct FolderSummary {
+    pub id: uuid::Uuid,
+    pub name: String,
+    pub visibility: FolderVisibility,
+    pub owner_name: String,
+    /// Whether the viewer owns it, and so may change it.
+    pub owned: bool,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct FolderDocumentItem {
+    /// The document's id.
+    pub id: uuid::Uuid,
+    pub original_filename: String,
+    pub uploader_name: Option<String>,
+    pub filed_at: String,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct DocumentOption {
+    pub id: uuid::Uuid,
+    pub original_filename: String,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct FolderSharing {
+    pub user_ids: Vec<uuid::Uuid>,
+    pub group_ids: Vec<uuid::Uuid>,
+    /// The organization's other members, to share with.
+    pub members: Vec<MemberOption>,
+    /// The groups the owner may share with, and those it's shared with already.
+    pub groups: Vec<GroupOption>,
+    pub can_share_with_organization: bool,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct GroupOption {
+    pub id: uuid::Uuid,
+    pub name: String,
+    /// Whether the owner may share with it now. A group it's shared with already stays shared
+    /// even when they no longer may, until they take it off.
+    pub shareable: bool,
+}
+
+/// A folder and its documents, for anyone who can see it. Its owner also gets what they need to
+/// file documents in it and share it.
+#[get(
+    path = "/folders/{folder}",
+    group = Web,
+    props = FolderPageProps,
+    responses(403, 404),
+    middleware(EnsureTenantOwnership::<Folder>::new())
+)]
+pub async fn handler(user: Authenticated<User>, Bound(folder): Bound<Folder>) -> laravel::Result<Page> {
+    folder.ensure_exists()?;
+    user.authorize(FolderPolicy::view, &folder).await?;
+
+    let owned = folder.is_owned_by(user.id);
+    let owner = User::find_or_fail(folder.created_by_user_id).await?;
+
+    let filings = FolderDocument::query()
+        .filter(filed_in(&[folder.id]))
+        .with(FolderDocument::document)
+        .order_by(FolderDocument::created_at.desc())
+        .get()
+        .await?;
+    let uploader_ids: Vec<uuid::Uuid> = filings
+        .iter()
+        .filter_map(|filing| filing.document.created_by_user_id)
+        .collect();
+    let uploaders = User::query().filter(User::id.is_in(&uploader_ids)).get().await?;
+
+    let documents = filings
+        .iter()
+        .map(|filing| FolderDocumentItem {
+            id: filing.document_id,
+            original_filename: filing.document.original_filename.clone(),
+            uploader_name: uploaders
+                .iter()
+                .find(|uploader| Some(uploader.id) == filing.document.created_by_user_id)
+                .map(|uploader| uploader.name.clone()),
+            filed_at: filing.created_at.to_string(),
+        })
+        .collect();
+
+    let (sharing, addable_documents) = if owned {
+        let filed: Vec<uuid::Uuid> = filings.iter().map(|filing| filing.document_id).collect();
+        (
+            Some(sharing(&user, &folder).await?),
+            addable_documents(&user, &folder, &filed).await?,
+        )
+    } else {
+        (None, Vec::new())
+    };
+
+    Ok(inertia::render(
+        "Folders/Show",
+        FolderPageProps {
+            title: folder.name.clone(),
+            folder: FolderSummary {
+                id: folder.id,
+                name: folder.name,
+                visibility: folder.visibility,
+                owner_name: owner.name,
+                owned,
+            },
+            documents,
+            sharing,
+            addable_documents,
+        },
+    ))
+}
+
+async fn sharing(user: &User, folder: &Folder) -> laravel::Result<FolderSharing> {
+    let shares = FolderShare::query()
+        .filter(FolderShare::folder_id.eq(folder.id) & FolderShare::live())
+        .get()
+        .await?;
+    let group_ids: Vec<uuid::Uuid> = shares.iter().filter_map(|share| share.group_id).collect();
+
+    let shareable = Group::shareable_by(user, folder.tenant_id).await?;
+    let mut groups: Vec<GroupOption> = Group::query()
+        .filter(Group::id.is_in(&group_ids))
+        .get()
+        .await?
+        .into_iter()
+        .chain(shareable.iter().filter(|group| !group_ids.contains(&group.id)).cloned())
+        .map(|group| GroupOption {
+            shareable: shareable.iter().any(|option| option.id == group.id),
+            id: group.id,
+            name: group.name,
+        })
+        .collect();
+    groups.sort_by(|a, b| a.name.cmp(&b.name));
+
+    Ok(FolderSharing {
+        user_ids: shares.iter().filter_map(|share| share.user_id).collect(),
+        group_ids,
+        members: member_options(folder.tenant_id)
+            .await?
+            .into_iter()
+            .filter(|member| member.id != user.id)
+            .collect(),
+        groups,
+        can_share_with_organization: user.can(FolderPolicy::share_with_organization, ()).await?,
+    })
+}
+
+/// The documents the owner may file in the folder that aren't in it yet: their own uploads, or
+/// every document for those who may see every document.
+async fn addable_documents(user: &User, folder: &Folder, filed: &[uuid::Uuid]) -> laravel::Result<Vec<DocumentOption>> {
+    let documents =
+        Document::query().filter(Folder::fileable_by(user, folder.tenant_id).await? & Document::id.is_not_in(filed));
+
+    Ok(documents
+        .order_by(Document::original_filename.asc())
+        .get()
+        .await?
+        .into_iter()
+        .map(|document| DocumentOption {
+            id: document.id,
+            original_filename: document.original_filename,
+        })
+        .collect())
+}
