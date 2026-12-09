@@ -1,0 +1,7 @@
+# Builds the image on this machine instead of pulling it from the registry:
+#   BUILD_LOCALLY=1 ./deploy.sh <tag>
+# It needs about 4 GB of memory for the Rust release build.
+services:
+    app:
+        build:
+            context: ../..

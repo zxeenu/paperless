@@ -3,6 +3,7 @@ mod database;
 pub mod domains;
 pub mod mailpit;
 pub mod registration;
+pub mod reverb_client;
 pub mod rustfs;
 pub mod services;
 pub mod trusted_external_domains;

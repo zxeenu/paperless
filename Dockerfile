@@ -1,16 +1,12 @@
 # Production image: one binary that serves the app, works the queue or runs Reverb, depending on
-# its command. Build it through infra/production/docker-compose.yml, which passes the build args.
+# its command. Nothing deployment-specific is built in, so one image runs on any domain: CI
+# publishes it to GHCR when a deploy-* tag is pushed (.github/workflows/publish.yml).
 
 FROM node:24-bookworm-slim AS assets
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-# Vite bakes these into the bundle: browsers connect to Reverb with them.
-ARG VITE_REVERB_APP_KEY
-ARG VITE_REVERB_HOST
-ARG VITE_REVERB_PORT=443
-ARG VITE_REVERB_SCHEME=https
 RUN npm run build
 
 FROM rust:1.100-bookworm AS binary

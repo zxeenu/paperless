@@ -14,17 +14,10 @@ import "@mantine/dates/styles.css";
 import "@mantine/notifications/styles.css";
 import "@mantine/nprogress/styles.css";
 
+import type { components } from "@/types/api";
 import AppLayout from "./layouts/AppLayout";
 
-configureEcho({
-    broadcaster: "reverb",
-    key: import.meta.env.VITE_REVERB_APP_KEY,
-    wsHost: import.meta.env.VITE_REVERB_HOST,
-    wsPort: Number(import.meta.env.VITE_REVERB_PORT),
-    wssPort: Number(import.meta.env.VITE_REVERB_PORT),
-    forceTLS: import.meta.env.VITE_REVERB_SCHEME === "https",
-    enabledTransports: ["ws", "wss"],
-});
+type SharedPageProps = components["schemas"]["SharedPageProps"];
 
 const PagesForNoLayout = ["Login", "ForgotPassword", "ResetPassword", "Error", "Landing"];
 // Sign-up pages bring their own layout.
@@ -42,6 +35,18 @@ void createInertiaApp({
         if (!el) {
             throw new Error("Element for React SPA mount could not be found!");
         }
+
+        // The server says where Reverb is, so the same build works on any domain.
+        const shared = props.initialPage.props as unknown as SharedPageProps;
+        configureEcho({
+            broadcaster: "reverb",
+            key: shared.reverb_key,
+            wsHost: shared.reverb_host,
+            wsPort: shared.reverb_port,
+            wssPort: shared.reverb_port,
+            forceTLS: shared.reverb_scheme === "https",
+            enabledTransports: ["ws", "wss"],
+        });
 
         const root = createRoot(el);
 

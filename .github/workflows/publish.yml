@@ -1,0 +1,49 @@
+name: Publish
+
+# Pushing a deploy-* tag builds that commit's production image and publishes it to GHCR, where
+# infra/production/deploy.sh pulls it:
+#   git tag deploy-2026-12-09 && git push origin deploy-2026-12-09
+on:
+    push:
+        tags: ["deploy-*"]
+
+permissions:
+    contents: read
+    packages: write
+
+concurrency:
+    group: publish-${{ github.ref }}
+
+jobs:
+    image:
+        name: Build and push
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: docker/setup-buildx-action@v3
+
+            - uses: docker/login-action@v3
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+
+            - id: meta
+              uses: docker/metadata-action@v5
+              with:
+                  images: ghcr.io/${{ github.repository }}
+                  # The tag itself, for deploy.sh, and the commit, to trace an image back.
+                  tags: |
+                      type=ref,event=tag
+                      type=sha,format=short,prefix=
+
+            - uses: docker/build-push-action@v6
+              with:
+                  context: .
+                  platforms: linux/amd64
+                  push: true
+                  tags: ${{ steps.meta.outputs.tags }}
+                  labels: ${{ steps.meta.outputs.labels }}
+                  cache-from: type=gha
+                  cache-to: type=gha,mode=max

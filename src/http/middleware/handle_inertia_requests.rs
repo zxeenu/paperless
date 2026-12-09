@@ -3,6 +3,7 @@ use laravel::prelude::*;
 use serde::Serialize;
 
 use crate::config::domains::Domains;
+use crate::config::reverb_client::ReverbClient;
 use crate::http::cross_domain::url_on;
 use crate::impersonation::IMPERSONATOR_SESSION_KEY;
 use crate::models::{ConfigKey, DynamicTenantConfig, NotificationDelivery, PermissionName, Tenant, TenantUser, User};
@@ -49,6 +50,11 @@ pub struct SharedPageProps {
     pub on_platform: bool,
     /// Where platform admins manage every tenant's users; `None` for everyone else.
     pub platform_url: Option<String>,
+    /// Where the browser connects to Reverb for live updates.
+    pub reverb_key: String,
+    pub reverb_host: String,
+    pub reverb_port: u16,
+    pub reverb_scheme: String,
 }
 
 impl inertia::Middleware for HandleInertiaRequests {
@@ -95,6 +101,8 @@ impl inertia::Middleware for HandleInertiaRequests {
             .filter(|user| user.is_platform_admin())
             .map(|_| url_on(&request.url(), platform_domain, "/platform/users"));
 
+        let reverb = laravel::config().section::<ReverbClient>().clone();
+
         Ok(props! {
             name => laravel::config().app.name.clone(),
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
@@ -116,7 +124,11 @@ impl inertia::Middleware for HandleInertiaRequests {
             unread_notifications => unread_notifications,
             show_folders => show_folders,
             on_platform => on_platform,
-            platform_url => platform_url
+            platform_url => platform_url,
+            reverb_key => reverb.key,
+            reverb_host => reverb.host,
+            reverb_port => reverb.port,
+            reverb_scheme => reverb.scheme
         })
     }
 

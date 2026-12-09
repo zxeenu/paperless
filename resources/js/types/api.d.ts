@@ -3309,6 +3309,12 @@ export interface components {
             on_platform: boolean;
             /** @description Where platform admins manage every tenant's users; `None` for everyone else. */
             platform_url?: string | null;
+            /** @description Where the browser connects to Reverb for live updates. */
+            reverb_key: string;
+            reverb_host: string;
+            /** Format: uint16 */
+            reverb_port: number;
+            reverb_scheme: string;
         };
         SignaturePlacementPageProps: {
             workflow: components["schemas"]["PlacementWorkflow"];

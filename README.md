@@ -483,7 +483,8 @@ laravel mail:test you@example.com
 
 ### Before you start
 
-- **A server** with Docker and ports 80 and 443 open. [`infra/production/README.md`](infra/production/README.md) lists every port the server needs, so you can close the rest. Compiling the Rust release build needs about 4 GB of memory, so add swap on a smaller server, or build elsewhere (below).
+- **A server** (x86/amd64) with Docker and ports 80 and 443 open. [`infra/production/README.md`](infra/production/README.md) lists every port the server needs, so you can close the rest. It never compiles anything: GitHub Actions builds the image and the server pulls it, so 4 GB of memory is plenty for the whole stack.
+- **Pulling the image.** The image is published to `ghcr.io/zxeenu/paperless`. While the repository is private, so is the image: create a GitHub personal access token with only `read:packages`, and on the server run `docker login ghcr.io -u <github user>` once with it as the password.
 - **Cloudflare DNS:** two A records pointing at the server, `DOMAIN` and `*.DOMAIN`, both **DNS only** (grey cloud). Then an API token with _Zone → DNS → Edit_ on that zone, which Traefik uses to prove the domain to Let's Encrypt. Let's Encrypt only issues wildcard certificates that way.
 - **Resend:** a verified sending domain and an API key.
 
@@ -492,7 +493,7 @@ laravel mail:test you@example.com
 ```bash
 git clone <this repository> paperless && cd paperless/infra/production
 cp .env.example .env                   # fill in every value; secrets: openssl rand -hex 32
-./deploy.sh                            # build, migrate, seed permissions, start
+./deploy.sh deploy-2026-12-09          # a published tag (below): pull, migrate, seed permissions, start
 docker compose logs -f traefik         # wait for the certificate: "Register..." then no ACME errors
 
 docker compose run --rm app setup                              # storage bucket and upload webhook
@@ -506,35 +507,35 @@ docker compose run --rm app mail:test you@example.com
 
 ### Updating
 
+Release by pushing a tag that starts with `deploy-`, from your machine:
+
 ```bash
-git pull && infra/production/deploy.sh
+git tag deploy-2026-12-09 && git push origin deploy-2026-12-09
 ```
 
-`deploy.sh` builds the checkout as `paperless:<commit>`, runs migrations and the permissions seeder, then restarts every container and waits for them to become healthy. Only then does it record the tag as `IMAGE_TAG` in `.env`, so later `docker compose` commands use the same image. It keeps the five newest builds. Running uploads and in-flight requests get the server's shutdown grace period. The frontend is compiled with `DOMAIN` and `REVERB_APP_KEY` built in, so changing either needs a rebuild, which `deploy.sh` does.
+The **Publish** workflow builds that commit and pushes `ghcr.io/zxeenu/paperless:deploy-2026-12-09` (also tagged with the short commit). The first build takes a while; later ones reuse GitHub's build cache. Once it's green, on the server:
+
+```bash
+cd paperless && git pull && infra/production/deploy.sh deploy-2026-12-09
+```
+
+`git pull` only brings compose and Traefik changes; the code comes in the image. `deploy.sh` pulls the image, runs migrations and the permissions seeder, then restarts every container and waits for them to become healthy. Only then does it record the tag as `IMAGE_TAG` in `.env`, so later `docker compose` commands use the same image. It keeps the five newest images on disk; the registry keeps them all. Running uploads and in-flight requests get the server's shutdown grace period. Nothing about the domain is built into the image: Reverb's public address comes from `.env` at runtime, so changing `DOMAIN` or `REVERB_APP_KEY` needs only `docker compose up -d`.
 
 ### Rolling back
 
 ```bash
-cd infra/production
-docker image ls paperless                       # the kept builds, newest first
-sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=<tag>/' .env
-docker compose up -d
+infra/production/deploy.sh deploy-<an earlier day>
 ```
 
 Migrations only go forward, so an older build runs against the newer schema. That works as long as the newer migrations only added tables and nullable columns. If they changed anything else, restore the backup taken before the deploy (below).
 
-### Building elsewhere
+### Building on the server
 
-On a small server, build on your machine and copy the image over instead of running `deploy.sh`'s build:
+Without GitHub Actions, build on the server itself (it needs about 4 GB of memory for the Rust release build):
 
 ```bash
-cd infra/production                                  # with the server's .env here
-export IMAGE_TAG=$(git rev-parse --short=12 HEAD)
-docker compose build app
-docker save paperless:$IMAGE_TAG | ssh server docker load
+BUILD_LOCALLY=1 infra/production/deploy.sh deploy-<name>
 ```
-
-Then check out the same commit on the server and run `SKIP_BUILD=1 infra/production/deploy.sh`.
 
 ### Other hosts
 
@@ -542,7 +543,7 @@ Then check out the same commit on the server and run `SKIP_BUILD=1 infra/product
 
 - **Wildcard subdomains.** Each organization lives at `<org>.DOMAIN`, so the host must route `*.DOMAIN` to the app and serve a wildcard certificate for it. Traefik and Cloudflare do that here; check that a managed platform can before choosing it.
 - **Trusted hosts.** In production, Paperless answers only `PLATFORM_DOMAIN`, its subdomains and the hosts in `TRUSTED_EXTERNAL_DOMAINS`. List there the name the storage webhook uses to reach the app (`app` in this Compose setup), or leave it empty if the webhook arrives on the public domain.
-- **Reverb's address is built in.** The frontend is compiled with `VITE_REVERB_HOST`, `VITE_REVERB_PORT`, `VITE_REVERB_SCHEME` and `VITE_REVERB_APP_KEY`. With a managed Reverb, such as Laravel Cloud's, build with its values.
+- **Reverb's public address.** Browsers connect to `REVERB_PUBLIC_HOST`, `REVERB_PUBLIC_PORT` and `REVERB_PUBLIC_SCHEME` with `REVERB_APP_KEY`, read when the app starts. With a managed Reverb, such as Laravel Cloud's, set them to its values.
 - **Storage must be RustFS.** Paperless learns that an upload finished from RustFS's webhook, which `setup` configures. RustFS can run anywhere the app can reach it, but S3, Cloudflare R2 or other object storage would need their own upload events wired to the app, and a different `setup`. This is the one part that needs code to change.
 
 ### Security notes

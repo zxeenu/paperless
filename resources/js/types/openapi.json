@@ -22309,6 +22309,22 @@
                     "platform_url": {
                         "description": "Where platform admins manage every tenant's users; `None` for everyone else.",
                         "type": ["string", "null"]
+                    },
+                    "reverb_key": {
+                        "description": "Where the browser connects to Reverb for live updates.",
+                        "type": "string"
+                    },
+                    "reverb_host": {
+                        "type": "string"
+                    },
+                    "reverb_port": {
+                        "type": "integer",
+                        "format": "uint16",
+                        "minimum": 0,
+                        "maximum": 65535
+                    },
+                    "reverb_scheme": {
+                        "type": "string"
                     }
                 },
                 "required": [
@@ -22324,7 +22340,11 @@
                     "can_manage_notifications",
                     "unread_notifications",
                     "show_folders",
-                    "on_platform"
+                    "on_platform",
+                    "reverb_key",
+                    "reverb_host",
+                    "reverb_port",
+                    "reverb_scheme"
                 ]
             },
             "SignaturePlacementPageProps": {
