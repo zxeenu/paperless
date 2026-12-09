@@ -28,10 +28,12 @@ pub enum NotificationType {
     RecallDecided,
     /// A workflow the person signs in was recalled.
     WorkflowRecalled,
+    /// A file the person started uploading never arrived, so it was removed.
+    UploadFailed,
 }
 
 impl NotificationType {
-    pub const ALL: [NotificationType; 7] = [
+    pub const ALL: [NotificationType; 8] = [
         NotificationType::SignatureRequested,
         NotificationType::WorkflowApproved,
         NotificationType::WorkflowRejected,
@@ -39,6 +41,7 @@ impl NotificationType {
         NotificationType::RecallRequested,
         NotificationType::RecallDecided,
         NotificationType::WorkflowRecalled,
+        NotificationType::UploadFailed,
     ];
 
     pub fn name(self) -> &'static str {
@@ -50,6 +53,7 @@ impl NotificationType {
             NotificationType::RecallRequested => "recall_requested",
             NotificationType::RecallDecided => "recall_decided",
             NotificationType::WorkflowRecalled => "workflow_recalled",
+            NotificationType::UploadFailed => "upload_failed",
         }
     }
 
@@ -66,6 +70,7 @@ impl NotificationType {
             NotificationType::RecallRequested => "A recall needs a decision",
             NotificationType::RecallDecided => "Your recall was decided",
             NotificationType::WorkflowRecalled => "Workflow recalled",
+            NotificationType::UploadFailed => "Upload failed",
         }
     }
 
@@ -80,6 +85,7 @@ impl NotificationType {
             }
             NotificationType::RecallDecided => "Your request to recall a workflow was approved or refused.",
             NotificationType::WorkflowRecalled => "A workflow you sign in was recalled before it finished.",
+            NotificationType::UploadFailed => "A file you started uploading never arrived, so it was removed.",
         }
     }
 

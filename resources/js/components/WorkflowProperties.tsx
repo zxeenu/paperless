@@ -1,0 +1,124 @@
+import { Link } from "@inertiajs/react";
+import { Anchor, Box, Divider, Group, Loader, SimpleGrid, Stack, Text, Title } from "@mantine/core";
+import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import ApprovalTimeline from "@/components/ApprovalTimeline";
+import DocumentId from "@/components/DocumentId";
+import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
+import { api } from "@/lib/api";
+import { openDocument } from "@/lib/documents";
+import { formatDate } from "@/lib/format";
+
+function Property({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <Box>
+            <Text size="xs" c="dimmed">
+                {label}
+            </Text>
+            <Text size="sm" component="div">
+                {children}
+            </Text>
+        </Box>
+    );
+}
+
+/** A workflow at a glance: its document, dates, levels and signatories, and activity counts. */
+export default function WorkflowProperties({ workflowId }: { workflowId: string }) {
+    const { data, error, isPending } = useQuery({
+        queryKey: ["workflow-properties", workflowId],
+        queryFn: async ({ signal }) => {
+            const { data, error } = await api.GET("/workflows/{document_workflow}/properties", {
+                params: { path: { document_workflow: workflowId } },
+                signal,
+            });
+
+            if (error || !data) throw new Error("The workflow's properties could not be loaded.");
+
+            return data;
+        },
+    });
+
+    if (isPending) {
+        return (
+            <Group justify="center" py="xl">
+                <Loader size="sm" />
+            </Group>
+        );
+    }
+
+    if (error || !data) {
+        return (
+            <Text size="sm" c="red">
+                {error?.message ?? "The workflow's properties could not be loaded."}
+            </Text>
+        );
+    }
+
+    const signatoryCount = data.levels.reduce((sum, level) => sum + level.approvers.length, 0);
+
+    return (
+        <Stack gap="lg">
+            <Stack gap="sm">
+                <Stack gap={4}>
+                    <Anchor
+                        component={Link}
+                        href={`/workflows/${data.id}/approvals`}
+                        fw={600}
+                        c="inherit"
+                    >
+                        {data.name}
+                    </Anchor>
+                    <Group gap="xs">
+                        <WorkflowStatusBadge status={data.status} />
+                        <WorkflowTypeBadge type={data.type} />
+                    </Group>
+                </Stack>
+
+                <Property label="Document">
+                    {data.document.can_download ? (
+                        <Anchor
+                            component="button"
+                            size="sm"
+                            onClick={() => openDocument(data.document.id)}
+                            style={{ wordBreak: "break-all", textAlign: "left" }}
+                        >
+                            {data.document.original_filename}
+                        </Anchor>
+                    ) : (
+                        <Text size="sm" style={{ wordBreak: "break-all" }}>
+                            {data.document.original_filename}
+                        </Text>
+                    )}
+                    <DocumentId id={data.document.id} />
+                </Property>
+
+                <SimpleGrid cols={2} spacing="sm">
+                    <Property label="Created by">{data.created_by_name}</Property>
+                    <Property label="Created">{formatDate(data.created_at)}</Property>
+                    <Property label="Started">{formatDate(data.started_at)}</Property>
+                    <Property label={data.recalled_at ? "Recalled" : "Finished"}>
+                        {formatDate(data.recalled_at ?? data.completed_at)}
+                    </Property>
+                    <Property label="Signed copy">{data.signed ? "Made" : "Not yet"}</Property>
+                </SimpleGrid>
+            </Stack>
+
+            <Divider />
+
+            <SimpleGrid cols={3} spacing="sm">
+                <Property label="Signatories">{signatoryCount}</Property>
+                <Property label="Signature boxes">{data.box_count}</Property>
+                <Property label="Comments">{data.comment_count}</Property>
+                <Property label="Levels">{data.levels.length}</Property>
+                <Property label="Recall requests">{data.recall_count}</Property>
+            </SimpleGrid>
+
+            <Divider />
+
+            <Stack gap="sm">
+                <Title order={5}>Levels</Title>
+                <ApprovalTimeline levels={data.levels} compact />
+            </Stack>
+        </Stack>
+    );
+}

@@ -1,21 +1,22 @@
 ---
+
 name: writing-handlers
 description: This application's conventions for HTTP handlers under src/http/handlers/ — file naming with the `_page`, `_action` and `_query` suffixes, the route-macros attributes, route groups, tenant scoping, authorization, responses, and how a new handler reaches the frontend types and tests. Use when adding, renaming or changing any route or handler.
 ---
 
 # Writing Handlers
 
-Read `writing-laravel-rust-apps` for the framework itself. This skill is how *this* app lays handlers out; match it exactly and check a sibling handler before writing a new one.
+Read `writing-laravel-rust-apps` for the framework itself. This skill is how _this_ app lays handlers out; match it exactly and check a sibling handler before writing a new one.
 
 ## 1. One handler per file, named by what it returns
 
 Each route is one file holding one `pub async fn handler(...)`, under a module named for its resource (`src/http/handlers/<resource>/`). The file name is `<what>_<kind>.rs`, and the suffix says what the route returns:
 
-| Suffix | Verb | Returns | Examples |
-| --- | --- | --- | --- |
-| `_page` | `GET` | `Page` from `inertia::render("Resource/Name", Props)` | `roles_page.rs`, `folder_page.rs`, `platform/users/show_page.rs` |
-| `_action` | `POST`/`PATCH`/`PUT`/`DELETE` | `HttpResponse` from `inertia.flash(...).back()`, or `Redirect`; `Json<...Response>` only for actions the frontend calls through `api` | `store_action.rs`, `update_action.rs`, `destroy_action.rs` |
-| `_query` | `GET` | `Json<T>` read by the frontend through `api.GET(...)` (react-query), never a page | `download_link_query.rs`, `properties_query.rs` |
+| Suffix    | Verb                          | Returns                                                                                                                               | Examples                                                         |
+| --------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `_page`   | `GET`                         | `Page` from `inertia::render("Resource/Name", Props)`                                                                                 | `roles_page.rs`, `folder_page.rs`, `platform/users/show_page.rs` |
+| `_action` | `POST`/`PATCH`/`PUT`/`DELETE` | `HttpResponse` from `inertia.flash(...).back()`, or `Redirect`; `Json<...Response>` only for actions the frontend calls through `api` | `store_action.rs`, `update_action.rs`, `destroy_action.rs`       |
+| `_query`  | `GET`                         | `Json<T>` read by the frontend through `api.GET(...)` (react-query), never a page                                                     | `download_link_query.rs`, `properties_query.rs`                  |
 
 - Actions are named for the CRUD verb: `store_action`, `update_action`, `destroy_action`. A `GET` that serves a file (not a page or JSON) is a `show_action` (`organization_logo/show_action.rs`).
 - Pages are named for what they show: `<resources>_page` for a list (`folders_page`), `<resource>_page` for one record (`folder_page`), or `index_page` / `show_page` inside platform modules.
@@ -82,7 +83,7 @@ Read top-down: guards, authorization, work, response.
 
 ## 6. Doc comments
 
-Each handler gets a one- or two-sentence `///` comment saying what the route does and who may do it ("Renames a folder. Only its owner may."). Prop and response fields get a `///` comment when their meaning isn't obvious from the name. No other comments unless a *why* is non-obvious.
+Each handler gets a one- or two-sentence `///` comment saying what the route does and who may do it ("Renames a folder. Only its owner may."). Prop and response fields get a `///` comment when their meaning isn't obvious from the name. No other comments unless a _why_ is non-obvious.
 
 ## 7. After adding or changing a route
 

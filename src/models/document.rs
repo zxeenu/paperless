@@ -53,6 +53,10 @@ pub struct Document {
     #[default]
     pub version: i64,
 
+    /// How many times a check for a stalled upload looked in storage and found nothing.
+    #[default]
+    pub upload_check_attempts: i32,
+
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

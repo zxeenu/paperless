@@ -10,7 +10,9 @@ mod setup_fresh;
 mod store_defaults;
 use laravel::schedule::{self, Schedule};
 
+use crate::jobs::CheckStaleUploads;
+
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
-    schedule.command("inspire").hourly();
+    schedule.job(CheckStaleUploads).every_five_minutes().on_one_runner();
 }

@@ -16,3 +16,9 @@
         "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
     --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
 }
+
+/* Toasts sit just under the header, clear of page and modal actions. The app shell sets the
+   header height (banner included); pages without it have no header. */
+.mantine-Notifications-root[data-position="top-center"] {
+    top: calc(var(--app-shell-header-height, 0rem) + var(--mantine-spacing-md));
+}

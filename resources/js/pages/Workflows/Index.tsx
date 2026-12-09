@@ -2,6 +2,7 @@ import { Link, router } from "@inertiajs/react";
 import {
     Anchor,
     Box,
+    Drawer,
     Group,
     Pagination,
     Paper,
@@ -11,6 +12,7 @@ import {
     Table,
     Text,
     TextInput,
+    Title,
 } from "@mantine/core";
 import { useDebouncedCallback } from "@mantine/hooks";
 import {
@@ -18,6 +20,7 @@ import {
     IconFileCertificate,
     IconFileText,
     IconGalaxy,
+    IconInfoCircle,
     IconListCheck,
     IconPencilCheck,
     IconPlayerPlay,
@@ -30,6 +33,7 @@ import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
 import WorkflowProgress from "@/components/WorkflowProgress";
+import WorkflowProperties from "@/components/WorkflowProperties";
 import { openDocument, openSignedDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import {
@@ -54,80 +58,97 @@ const STATUS_FILTERS: WorkflowStatus[] = [
     "cancelled",
 ];
 
-const workflowActions: ActionSection<Workflow>[] = [
-    {
-        label: "Signed",
-        hidden: (workflow) => !workflow.signed || !workflow.can.download,
-        actions: [
-            {
-                key: "download-signed",
-                label: "Download signed PDF",
-                icon: <IconFileCertificate size={16} />,
-                color: "teal",
-                run: (workflow) => openSignedDocument(workflow.id),
-            },
-        ],
-    },
-    {
-        label: "Draft",
-        hidden: (workflow) => !workflow.can.update && !workflow.can.discard,
-        actions: [
-            {
-                key: "continue-placement",
-                label: "Continue signature placement",
-                icon: <IconPencilCheck size={16} />,
-                hidden: (workflow) => !workflow.can.update,
-                run: (workflow) => router.visit(`/workflows/${workflow.id}/signature-placement`),
-            },
-            {
-                key: "start",
-                label: "Start workflow",
-                icon: <IconPlayerPlay size={16} />,
-                color: "teal",
-                hidden: (workflow) => !workflow.can.update,
-                run: async (workflow) => {
-                    if (await startWorkflow({ id: workflow.id, subject: `“${workflow.name}”` })) {
-                        router.reload();
-                    }
+function workflowActions(inspect: (workflow: Workflow) => void): ActionSection<Workflow>[] {
+    return [
+        {
+            label: "Signed",
+            hidden: (workflow) => !workflow.signed || !workflow.can.download,
+            actions: [
+                {
+                    key: "download-signed",
+                    label: "Download signed PDF",
+                    icon: <IconFileCertificate size={16} />,
+                    color: "teal",
+                    run: (workflow) => openSignedDocument(workflow.id),
                 },
-            },
-            {
-                key: "discard",
-                label: "Discard draft",
-                icon: <IconTrash size={16} />,
-                color: "red",
-                hidden: (workflow) => !workflow.can.discard,
-                run: (workflow) =>
-                    discardWorkflow({ id: workflow.id, subject: `“${workflow.name}”` }),
-            },
-        ],
-    },
-    {
-        label: "Workflow",
-        actions: [
-            {
-                key: "approvals",
-                label: "View approvals",
-                icon: <IconListCheck size={16} />,
-                run: (workflow) => router.visit(`/workflows/${workflow.id}/approvals`),
-            },
-        ],
-    },
-    {
-        label: "Document",
-        actions: [
-            {
-                key: "download",
-                label: "Download document",
-                icon: <IconDownload size={16} />,
-                hidden: (workflow) => !workflow.can.download,
-                run: (workflow) => openDocument(workflow.document.id),
-            },
-        ],
-    },
-];
+            ],
+        },
+        {
+            label: "Draft",
+            hidden: (workflow) => !workflow.can.update && !workflow.can.discard,
+            actions: [
+                {
+                    key: "continue-placement",
+                    label: "Continue signature placement",
+                    icon: <IconPencilCheck size={16} />,
+                    hidden: (workflow) => !workflow.can.update,
+                    run: (workflow) =>
+                        router.visit(`/workflows/${workflow.id}/signature-placement`),
+                },
+                {
+                    key: "start",
+                    label: "Start workflow",
+                    icon: <IconPlayerPlay size={16} />,
+                    color: "teal",
+                    hidden: (workflow) => !workflow.can.update,
+                    run: async (workflow) => {
+                        if (
+                            await startWorkflow({ id: workflow.id, subject: `“${workflow.name}”` })
+                        ) {
+                            router.reload();
+                        }
+                    },
+                },
+                {
+                    key: "discard",
+                    label: "Discard draft",
+                    icon: <IconTrash size={16} />,
+                    color: "red",
+                    hidden: (workflow) => !workflow.can.discard,
+                    run: (workflow) =>
+                        discardWorkflow({ id: workflow.id, subject: `“${workflow.name}”` }),
+                },
+            ],
+        },
+        {
+            label: "Workflow",
+            actions: [
+                {
+                    key: "approvals",
+                    label: "View approvals",
+                    icon: <IconListCheck size={16} />,
+                    run: (workflow) => router.visit(`/workflows/${workflow.id}/approvals`),
+                },
+                {
+                    key: "properties",
+                    label: "Properties",
+                    icon: <IconInfoCircle size={16} />,
+                    run: inspect,
+                },
+            ],
+        },
+        {
+            label: "Document",
+            actions: [
+                {
+                    key: "download",
+                    label: "Download document",
+                    icon: <IconDownload size={16} />,
+                    hidden: (workflow) => !workflow.can.download,
+                    run: (workflow) => openDocument(workflow.document.id),
+                },
+            ],
+        },
+    ];
+}
 
-function WorkflowRow({ workflow }: { workflow: Workflow }) {
+function WorkflowRow({
+    workflow,
+    actions,
+}: {
+    workflow: Workflow;
+    actions: ActionSection<Workflow>[];
+}) {
     return (
         <Table.Tr>
             <Table.Td>
@@ -170,18 +191,20 @@ function WorkflowRow({ workflow }: { workflow: Workflow }) {
             </Table.Td>
             <Table.Td>
                 <Group justify="flex-end">
-                    <ActionMenu
-                        item={workflow}
-                        sections={workflowActions}
-                        label="Workflow actions"
-                    />
+                    <ActionMenu item={workflow} sections={actions} label="Workflow actions" />
                 </Group>
             </Table.Td>
         </Table.Tr>
     );
 }
 
-function MobileWorkflowRow({ workflow }: { workflow: Workflow }) {
+function MobileWorkflowRow({
+    workflow,
+    actions,
+}: {
+    workflow: Workflow;
+    actions: ActionSection<Workflow>[];
+}) {
     return (
         <Paper withBorder radius="sm" p="sm">
             <Stack gap="sm">
@@ -202,11 +225,7 @@ function MobileWorkflowRow({ workflow }: { workflow: Workflow }) {
                         </Text>
                         <DocumentId id={workflow.document.id} />
                     </Box>
-                    <ActionMenu
-                        item={workflow}
-                        sections={workflowActions}
-                        label="Workflow actions"
-                    />
+                    <ActionMenu item={workflow} sections={actions} label="Workflow actions" />
                 </Group>
 
                 <Group gap="xs">
@@ -227,6 +246,8 @@ function MobileWorkflowRow({ workflow }: { workflow: Workflow }) {
 export default function WorkflowsIndex(props: PageProps) {
     const { filters, status_counts: counts } = props;
     const [search, setSearch] = useState(filters.search);
+    const [inspecting, setInspecting] = useState<Workflow | null>(null);
+    const actions = workflowActions(setInspecting);
 
     const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
 
@@ -332,7 +353,11 @@ export default function WorkflowsIndex(props: PageProps) {
                                 </Table.Thead>
                                 <Table.Tbody>
                                     {props.workflows.map((workflow) => (
-                                        <WorkflowRow key={workflow.id} workflow={workflow} />
+                                        <WorkflowRow
+                                            key={workflow.id}
+                                            workflow={workflow}
+                                            actions={actions}
+                                        />
                                     ))}
                                 </Table.Tbody>
                             </Table>
@@ -341,7 +366,11 @@ export default function WorkflowsIndex(props: PageProps) {
 
                     <Stack gap="xs" hiddenFrom="sm">
                         {props.workflows.map((workflow) => (
-                            <MobileWorkflowRow key={workflow.id} workflow={workflow} />
+                            <MobileWorkflowRow
+                                key={workflow.id}
+                                workflow={workflow}
+                                actions={actions}
+                            />
                         ))}
                     </Stack>
                 </>
@@ -359,6 +388,18 @@ export default function WorkflowsIndex(props: PageProps) {
                     disabled={props.last_page <= 1}
                 />
             </Group>
+
+            <Drawer
+                opened={inspecting !== null}
+                onClose={() => setInspecting(null)}
+                position="right"
+                size="md"
+                title={<Title order={4}>Properties</Title>}
+            >
+                {inspecting && (
+                    <WorkflowProperties key={inspecting.id} workflowId={inspecting.id} />
+                )}
+            </Drawer>
         </Stack>
     );
 }

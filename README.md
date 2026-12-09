@@ -399,7 +399,7 @@ Start the development environment:
 laravel dev
 ```
 
-The development environment runs the application server, queue worker, Reverb server, Vite development server, and API type generation.
+The development environment runs the application server, queue worker, scheduler (`schedule:work`), Reverb server, Vite development server, and API type generation.
 
 ### Quick Commands
 
@@ -472,7 +472,7 @@ laravel mail:test you@example.com
 
 ## Deploying to a server
 
-`infra/production/` runs Paperless on one Linux server with Docker Compose. Traefik serves HTTPS with a wildcard Let's Encrypt certificate, and the stack includes the app, a queue worker, Reverb, PostgreSQL and RustFS. Email goes through Resend. The `Dockerfile` at the root builds one image whose command picks the role: no command serves the app, `queue:work` works the queue and `reverb:start` runs Reverb.
+`infra/production/` runs Paperless on one Linux server with Docker Compose. Traefik serves HTTPS with a wildcard Let's Encrypt certificate, and the stack includes the app, a queue worker, a scheduler, Reverb, PostgreSQL and RustFS. Email goes through Resend. The `Dockerfile` at the root builds one image whose command picks the role: no command serves the app, `queue:work` works the queue, `schedule:work` runs scheduled tasks (such as checking stalled uploads every five minutes) and `reverb:start` runs Reverb.
 
 | Address                | Serves                                       |
 | ---------------------- | -------------------------------------------- |
@@ -538,7 +538,7 @@ Then check out the same commit on the server and run `SKIP_BUILD=1 infra/product
 
 ### Other hosts
 
-`infra/production/` is one way to run Paperless, not the only one. The image is an ordinary container configured entirely through environment variables, so it also runs on Fly.io, Railway, Kubernetes, ECS or Laravel Cloud. Give the queue worker and Reverb their own processes with `queue:work` and `reverb:start`, and point health checks at `/up`. Wherever it runs:
+`infra/production/` is one way to run Paperless, not the only one. The image is an ordinary container configured entirely through environment variables, so it also runs on Fly.io, Railway, Kubernetes, ECS or Laravel Cloud. Give the queue worker, the scheduler and Reverb their own processes with `queue:work`, `schedule:work` and `reverb:start` (run one scheduler, or a cron entry for `schedule:run` every minute), and point health checks at `/up`. Wherever it runs:
 
 - **Wildcard subdomains.** Each organization lives at `<org>.DOMAIN`, so the host must route `*.DOMAIN` to the app and serve a wildcard certificate for it. Traefik and Cloudflare do that here; check that a managed platform can before choosing it.
 - **Trusted hosts.** In production, Paperless answers only `PLATFORM_DOMAIN`, its subdomains and the hosts in `TRUSTED_EXTERNAL_DOMAINS`. List there the name the storage webhook uses to reach the app (`app` in this Compose setup), or leave it empty if the webhook arrives on the public domain.
@@ -558,17 +558,17 @@ Everything worth keeping is in two Docker volumes: `postgres-data` (records, aud
 
 ```bash
 cd infra/production && day=$(date +%F)
-docker compose stop app queue rustfs
+docker compose stop app queue scheduler rustfs
 docker compose exec -T postgres pg_dump -U paperless -Fc paperless > paperless-$day.dump
 docker run --rm -v paperless-production_rustfs-data:/data:ro -v "$PWD":/backup alpine \
     tar czf /backup/rustfs-$day.tar.gz -C /data .
-docker compose start rustfs app queue
+docker compose start rustfs app queue scheduler
 ```
 
 Copy both files off the server. To restore a pair:
 
 ```bash
-docker compose stop app queue reverb rustfs
+docker compose stop app queue scheduler reverb rustfs
 docker compose exec -T postgres sh -c 'dropdb -U paperless paperless && createdb -U paperless paperless'
 docker compose exec -T postgres pg_restore -U paperless -d paperless --no-owner < paperless-<day>.dump
 docker run --rm -v paperless-production_rustfs-data:/data -v "$PWD":/backup alpine \

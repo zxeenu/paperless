@@ -4,6 +4,7 @@ mod console;
 pub mod events;
 pub mod http;
 pub mod impersonation;
+pub mod jobs;
 pub mod listeners;
 pub mod messages;
 pub mod models;
@@ -15,6 +16,7 @@ pub mod seeders;
 pub mod signing;
 pub mod tenancy;
 pub mod testing;
+pub mod uploads;
 
 pub use app::{configure, create};
 pub use inventory;

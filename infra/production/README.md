@@ -11,7 +11,7 @@ The stack needs only three inbound ports. Close everything else.
 Nothing else needs to be reachable from outside:
 
 - **Let's Encrypt** proves the domain through Cloudflare's DNS API, not through an inbound connection, so port 80 isn't needed for certificates.
-- **PostgreSQL, the app, the queue worker, Reverb and RustFS** talk to each other on the Compose network and publish no ports.
+- **PostgreSQL, the app, the queue worker, the scheduler, Reverb and RustFS** talk to each other on the Compose network and publish no ports.
 - **The RustFS console** (9001) listens only on the server's loopback. Reach it through SSH: `ssh -L 9001:127.0.0.1:9001 server`, then open `http://localhost:9001`.
 - **HTTP/3 isn't enabled**, so UDP 443 can stay closed.
 

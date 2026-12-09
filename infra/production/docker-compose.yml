@@ -93,6 +93,11 @@ services:
         <<: *app
         command: ["queue:work"]
 
+    # Runs scheduled tasks every minute, such as checking stalled uploads.
+    scheduler:
+        <<: *app
+        command: ["schedule:work"]
+
     reverb:
         <<: *app
         command: ["reverb:start"]

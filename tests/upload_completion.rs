@@ -1,5 +1,5 @@
-use app::http::handlers::documents::upload_end_action::complete_upload;
 use app::models::{Document, Tenant};
+use app::uploads::complete_upload;
 use laravel::testing::prelude::*;
 
 #[laravel::test]

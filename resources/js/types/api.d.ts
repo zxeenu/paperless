@@ -171,7 +171,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["propertiesQuery.handler"];
+        get: operations["documents.propertiesQuery.handler"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1492,6 +1492,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workflows/{document_workflow}/properties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workflows.propertiesQuery.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workflows/{document_workflow}/recalls": {
         parameters: {
             query?: never;
@@ -2448,7 +2464,8 @@ export interface components {
             | "signed_copy_ready"
             | "recall_requested"
             | "recall_decided"
-            | "workflow_recalled";
+            | "workflow_recalled"
+            | "upload_failed";
         /** @description A notification type, for the lists' filters. */
         NotificationTypeOption: {
             value: components["schemas"]["NotificationType"];
@@ -3667,6 +3684,43 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        WorkflowProperties: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            type: components["schemas"]["WorkflowType"];
+            status: components["schemas"]["WorkflowStatus"];
+            document: components["schemas"]["WorkflowPropertiesDocument"];
+            created_by_name: string;
+            created_at: string;
+            started_at?: string | null;
+            completed_at?: string | null;
+            recalled_at?: string | null;
+            /** Format: int16 */
+            current_level?: number | null;
+            levels: components["schemas"]["ApprovalLevel"][];
+            /**
+             * Format: uint64
+             * @description Signature boxes placed on the document, across every signatory.
+             */
+            box_count: number;
+            /** Format: uint64 */
+            comment_count: number;
+            /**
+             * Format: uint64
+             * @description Requests to recall it, whatever became of them.
+             */
+            recall_count: number;
+            /** @description Whether its signed copy has been made. */
+            signed: boolean;
+        };
+        WorkflowPropertiesDocument: {
+            /** Format: uuid */
+            id: string;
+            original_filename: string;
+            /** @description Whether the viewer may download it. */
+            can_download: boolean;
         };
         WorkflowResponse: {
             /** Format: uuid */
@@ -4942,7 +4996,7 @@ export interface operations {
             };
         };
     };
-    "propertiesQuery.handler": {
+    "documents.propertiesQuery.handler": {
         parameters: {
             query?: never;
             header?: never;
@@ -18458,6 +18512,124 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "workflows.propertiesQuery.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_workflow: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowProperties"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowProperties"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowProperties"];
                 };
             };
             /** @description The request failed. */

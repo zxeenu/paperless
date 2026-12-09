@@ -149,7 +149,7 @@ export default function PdfSignaturePlacement({
     const [renderError, setRenderError] = useState<string | null>(null);
     const [zoom, setZoom] = useState(1);
     const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
-    const [cursorMode, setCursorMode] = useState<CursorMode>("select");
+    const [cursorMode, setCursorMode] = useState<CursorMode>("add");
     const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
     const [newBoxSize, setNewBoxSize] = useState<BoxSizeName>("medium");
     const newBox = BOX_SIZES[newBoxSize];

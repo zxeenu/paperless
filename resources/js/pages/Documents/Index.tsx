@@ -585,7 +585,6 @@ export default function Documents(props: PageProps) {
                             : "Configure electronic signature workflow"}
                     </Title>
                 }
-                closeOnClickOutside={false}
             >
                 {builder && (
                     <ElectronicSignatureWorkflowBuilder

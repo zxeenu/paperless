@@ -5,6 +5,7 @@ pub mod decision_action;
 pub mod destroy_action;
 pub(crate) mod draft;
 pub mod fields_update_action;
+pub mod properties_query;
 pub(crate) mod readiness;
 pub mod review_page;
 pub mod show_query;

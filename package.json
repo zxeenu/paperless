@@ -2,10 +2,11 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "dev": "concurrently --kill-others --names server,queue,reverb,vite,api-types --prefix-colors blue,green,cyan,magenta,yellow \"npm run dev:server\" \"npm run dev:queue\" \"npm run dev:reverb\" \"npm run dev:vite\" \"npm run dev:api-types\"",
+        "dev": "concurrently --kill-others --names server,queue,schedule,reverb,vite,api-types --prefix-colors blue,green,red,cyan,magenta,yellow \"npm run dev:server\" \"npm run dev:queue\" \"npm run dev:schedule\" \"npm run dev:reverb\" \"npm run dev:vite\" \"npm run dev:api-types\"",
         "dev:server": "nodemon --watch src --watch Cargo.toml --watch Cargo.lock --watch .env --ext rs,toml,lock,env --delay 300ms --signal SIGTERM --exec \"cargo run\"",
         "dev:api-types": "nodemon --watch src --watch Cargo.toml --watch Cargo.lock --ext rs,toml,lock --delay 500ms --exec \"npm run types:api\"",
         "dev:queue": "nodemon --watch src --watch Cargo.toml --watch Cargo.lock --watch .env --ext rs,toml,lock,env --delay 300ms --signal SIGTERM --exec \"cargo run --quiet -- queue:work\"",
+        "dev:schedule": "nodemon --watch src --watch Cargo.toml --watch Cargo.lock --watch .env --ext rs,toml,lock,env --delay 300ms --signal SIGTERM --exec \"cargo run --quiet -- schedule:work\"",
         "dev:reverb": "nodemon --watch src --watch Cargo.toml --watch Cargo.lock --watch .env --ext rs,toml,lock,env --delay 300ms --signal SIGTERM --exec \"cargo run -- reverb:start --debug\"",
         "dev:vite": "vp dev",
         "build": "vp build",
