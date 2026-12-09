@@ -6,7 +6,7 @@ use model_macros::tenant_owned;
 use serde::{Deserialize, Serialize};
 
 use crate::impersonation::current_impersonator_id;
-use crate::models::{DocumentWorkflow, User};
+use crate::models::{DocumentWorkflow, Tenant, User};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -35,6 +35,15 @@ pub struct DocumentWorkflowAuditLog {
 
     pub metadata: Option<serde_json::Value>,
 
+    /// Who acted and for which organization, as they were called at the time: kept with the
+    /// entry because names, emails and organizations can change later.
+    pub actor_name: Option<String>,
+    pub actor_email: Option<String>,
+    pub impersonator_name: Option<String>,
+    pub impersonator_email: Option<String>,
+    pub tenant_name: Option<String>,
+    pub tenant_domain: Option<String>,
+
     pub created_at: Timestamp,
 
     #[belongs_to]
@@ -43,6 +52,35 @@ pub struct DocumentWorkflowAuditLog {
     pub user: BelongsTo<Option<User>>,
     #[belongs_to(foreign_key = "impersonator_id")]
     pub impersonator: BelongsTo<Option<User>>,
+}
+
+impl DocumentWorkflowAuditLog {
+    /// Who acted, as they were called then: `(name, email)`. `None` for Paperless itself. Needs
+    /// `user` loaded for entries from before names were kept.
+    pub fn actor(&self) -> Option<(String, String)> {
+        if self.actor_type == AuditActorType::System {
+            return None;
+        }
+
+        recorded(&self.actor_name, &self.actor_email)
+            .or_else(|| self.user.as_ref().map(|user| (user.name.clone(), user.email.clone())))
+    }
+
+    /// Who was impersonating the actor, as they were called then. Needs `impersonator` loaded for
+    /// entries from before names were kept.
+    pub fn impersonated_by(&self) -> Option<(String, String)> {
+        self.impersonator_id?;
+
+        recorded(&self.impersonator_name, &self.impersonator_email).or_else(|| {
+            self.impersonator
+                .as_ref()
+                .map(|user| (user.name.clone(), user.email.clone()))
+        })
+    }
+}
+
+fn recorded(name: &Option<String>, email: &Option<String>) -> Option<(String, String)> {
+    Some((name.clone()?, email.clone()?))
 }
 
 impl Hooks for DocumentWorkflowAuditLog {
@@ -58,6 +96,25 @@ impl Hooks for DocumentWorkflowAuditLog {
             && let Some(impersonator_id) = current_impersonator_id()
         {
             log.set(DocumentWorkflowAuditLog::impersonator_id, Some(impersonator_id));
+        }
+
+        if let Some(&Some(user_id)) = log.get(DocumentWorkflowAuditLog::user_id)
+            && let Some(user) = User::find(user_id).await?
+        {
+            log.set(DocumentWorkflowAuditLog::actor_name, Some(user.name));
+            log.set(DocumentWorkflowAuditLog::actor_email, Some(user.email));
+        }
+        if let Some(&Some(impersonator_id)) = log.get(DocumentWorkflowAuditLog::impersonator_id)
+            && let Some(impersonator) = User::find(impersonator_id).await?
+        {
+            log.set(DocumentWorkflowAuditLog::impersonator_name, Some(impersonator.name));
+            log.set(DocumentWorkflowAuditLog::impersonator_email, Some(impersonator.email));
+        }
+        if let Some(&tenant_id) = log.get(DocumentWorkflowAuditLog::tenant_id)
+            && let Some(tenant) = Tenant::find(tenant_id).await?
+        {
+            log.set(DocumentWorkflowAuditLog::tenant_name, Some(tenant.name));
+            log.set(DocumentWorkflowAuditLog::tenant_domain, Some(tenant.domain));
         }
 
         Ok(())

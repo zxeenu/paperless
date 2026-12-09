@@ -415,3 +415,67 @@ async fn the_review_shows_who_has_approved_and_who_approves_next(app: Applicatio
 
     Ok(())
 }
+
+#[laravel::test]
+async fn decisions_keep_who_made_them_as_they_were_called_then(app: Application) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+    let (name, email) = (running.first.name.clone(), running.first.email.clone());
+
+    decide(&app, &running, &running.first, json!({ "decision": "approve" }))
+        .await
+        .assert_ok();
+
+    // Later an admin changes their details, and the organization is renamed.
+    User::query()
+        .filter(User::id.eq(running.first.id))
+        .update()
+        .name("Someone Else".to_string())
+        .email("someone-else@example.com".to_string())
+        .await?;
+    Tenant::query()
+        .filter(Tenant::id.eq(running.tenant.id))
+        .update()
+        .name("Renamed Ltd".to_string())
+        .await?;
+
+    let decided = participant(&running, &running.first).await?;
+    assert_eq!(decided.decided_name.as_deref(), Some(name.as_str()));
+    assert_eq!(decided.decided_email.as_deref(), Some(email.as_str()));
+
+    let entry = DocumentWorkflowAuditLog::query()
+        .filter(
+            DocumentWorkflowAuditLog::document_workflow_id.eq(running.workflow.id)
+                & DocumentWorkflowAuditLog::action.eq("participant.approved"),
+        )
+        .first()
+        .await?
+        .expect("the approval is in the history");
+    assert_eq!(entry.actor(), Some((name.clone(), email.clone())));
+    assert_eq!(entry.tenant_name.as_deref(), Some(running.tenant.name.as_str()));
+    assert_eq!(entry.tenant_domain.as_deref(), Some(running.tenant.domain.as_str()));
+
+    let page = app
+        .get(format!("/workflows/{}/approvals", running.workflow.id))
+        .header("Host", &running.tenant.domain)
+        .acting_as(&running.first)
+        .await;
+    let inertia = page.assert_inertia();
+    let approvers = inertia.prop("levels.0.approvers").cloned().unwrap_or_default();
+    assert!(
+        approvers
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|approver| approver["name"] == name.as_str() && approver["email"] == email.as_str())
+    );
+    let history = inertia.prop("history").cloned().unwrap_or_default();
+    assert!(
+        history
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|entry| entry["action"] == "participant.approved" && entry["actor_name"] == name.as_str())
+    );
+
+    Ok(())
+}

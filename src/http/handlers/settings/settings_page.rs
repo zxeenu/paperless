@@ -12,10 +12,18 @@ use crate::tenancy::current_tenant_id;
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct SettingsPageProps {
     pub title: String,
+    /// Their own name and email, which they can change here.
+    pub profile: SettingsProfile,
     /// Which notifications the person gets in this organization, and which they can change.
     pub notifications: Vec<NotificationSettingItem>,
     /// Their Telegram connection, while people can connect Telegram.
     pub telegram: Option<TelegramSettings>,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct SettingsProfile {
+    pub name: String,
+    pub email: String,
 }
 
 /// Where the person's Telegram connection stands.
@@ -33,8 +41,7 @@ pub struct TelegramSettings {
     pub organization_allows: Option<bool>,
 }
 
-/// Account and notification preferences. The profile and password sections are placeholders:
-/// nothing there is saved yet.
+/// The person's own profile, password, notification preferences and Telegram connection.
 #[get(path = "/settings", group = Web, props = SettingsPageProps)]
 pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
     let tenant = match current_tenant_id() {
@@ -75,6 +82,10 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
         "Settings/Index",
         SettingsPageProps {
             title: "Settings".to_string(),
+            profile: SettingsProfile {
+                name: user.name.clone(),
+                email: user.email.clone(),
+            },
             notifications,
             telegram,
         },

@@ -110,6 +110,8 @@ async fn approve(
         .update()
         .status(ParticipantStatus::Approved)
         .decision_at(Some(laravel::now()))
+        .decided_name(Some(actor.name.clone()))
+        .decided_email(Some(actor.email.clone()))
         .await?;
 
     audit(
@@ -251,6 +253,8 @@ async fn reject(
         .update()
         .status(ParticipantStatus::Rejected)
         .decision_at(Some(now.clone()))
+        .decided_name(Some(actor.name.clone()))
+        .decided_email(Some(actor.email.clone()))
         .rejection_reason(Some(reason.clone()))
         .await?;
 

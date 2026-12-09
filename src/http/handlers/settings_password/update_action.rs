@@ -1,0 +1,45 @@
+use laravel::auth::Auth;
+use laravel::hash::Password;
+use laravel::inertia::{HttpResponse, Inertia};
+use laravel::validation::ValidRequest;
+use route_macros::put;
+
+use crate::http::middleware::forbid_impersonation::forbid_impersonation;
+use crate::messages::Message;
+use crate::models::User;
+
+#[laravel::input]
+#[validate(authenticated)]
+#[derive(schemars::JsonSchema)]
+pub struct UpdatePasswordRequest {
+    #[validate(required, current_password)]
+    #[schemars(with = "String")]
+    pub current_password: Password,
+    #[validate(required, password, confirmed)]
+    #[schemars(with = "String")]
+    pub password: Password,
+}
+
+/// Changes the signed-in person's password. This device stays signed in; every other session
+/// and "remember me" cookie is signed out.
+#[put(
+    path = "/settings/password",
+    group = Web,
+    body = UpdatePasswordRequest,
+    responses(302, 422),
+    middleware(forbid_impersonation)
+)]
+pub async fn handler(
+    auth: Auth<User>,
+    inertia: Inertia,
+    request: ValidRequest<UpdatePasswordRequest>,
+) -> laravel::Result<HttpResponse> {
+    auth.update_password(&request.password).await?;
+
+    Ok(inertia
+        .flash(
+            "message",
+            Message::info("Your password is changed. You're signed out everywhere else."),
+        )
+        .back())
+}

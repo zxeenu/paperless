@@ -8,10 +8,9 @@ use serde::Serialize;
 
 use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::{
-    AuditActorType, Document, DocumentPolicy, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
-    DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowPolicy, DocumentWorkflowRecall,
-    DocumentWorkflowSigningAttempt, ParticipantStatus, RecallStatus, User, WorkflowAction, WorkflowLevelStatus,
-    WorkflowStatus, WorkflowType,
+    Document, DocumentPolicy, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
+    DocumentWorkflowParticipant, DocumentWorkflowPolicy, DocumentWorkflowRecall, DocumentWorkflowSigningAttempt,
+    ParticipantStatus, RecallStatus, User, WorkflowAction, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
 };
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -170,11 +169,8 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
         .map(|entry| ApprovalHistoryEntry {
             id: entry.id,
             action: entry.action.clone(),
-            actor_name: match entry.actor_type {
-                AuditActorType::User => entry.user.as_ref().map(|user| user.name.clone()),
-                AuditActorType::System => None,
-            },
-            impersonator_name: entry.impersonator.as_ref().map(|user| user.name.clone()),
+            actor_name: entry.actor().map(|(name, _)| name),
+            impersonator_name: entry.impersonated_by().map(|(name, _)| name),
             created_at: entry.created_at.to_string(),
         })
         .collect();
@@ -329,15 +325,18 @@ fn approval_level(level: &DocumentWorkflowLevel) -> ApprovalLevel {
         approvers: level
             .participants
             .iter()
-            .map(|participant| Approver {
-                participant_id: participant.id,
-                user_id: participant.user_id,
-                name: participant.user.name.clone(),
-                email: participant.user.email.clone(),
-                status: participant.status,
-                decided_at: participant.decision_at.as_ref().map(ToString::to_string),
-                rejection_reason: participant.rejection_reason.clone(),
-                box_count: participant.fields.len() as u64,
+            .map(|participant| {
+                let (name, email) = participant.signatory();
+                Approver {
+                    participant_id: participant.id,
+                    user_id: participant.user_id,
+                    name,
+                    email,
+                    status: participant.status,
+                    decided_at: participant.decision_at.as_ref().map(ToString::to_string),
+                    rejection_reason: participant.rejection_reason.clone(),
+                    box_count: participant.fields.len() as u64,
+                }
             })
             .collect(),
     }

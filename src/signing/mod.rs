@@ -311,10 +311,8 @@ async fn trail(
             .get()
             .await?;
         for participant in &participants {
-            signatories.push(field(
-                "Signatory",
-                &format!("{} <{}>", participant.user.name, participant.user.email),
-            ));
+            let (name, email) = participant.signatory();
+            signatories.push(field("Signatory", &format!("{name} <{email}>")));
             signatories.push(field(
                 "Decision",
                 &format!("{:?} at {}", participant.status, when(participant.decision_at.as_ref())),
@@ -362,19 +360,16 @@ async fn trail(
 }
 
 fn event(log: &DocumentWorkflowAuditLog) -> Entry {
-    let actor = match (log.actor_type, log.user.as_ref()) {
-        (AuditActorType::System, _) | (_, None) => "Paperless".to_string(),
-        (AuditActorType::User, Some(user)) => user.name.clone(),
-    };
     let mut details = Vec::new();
-    if let Some(user) = log.user.as_ref() {
-        details.push(user.email.clone());
-    }
-    if let Some(impersonator) = log.impersonator.as_ref() {
-        details.push(format!(
-            "Done by {} <{}>, impersonating them",
-            impersonator.name, impersonator.email
-        ));
+    let actor = match log.actor() {
+        Some((name, email)) => {
+            details.push(email);
+            name
+        }
+        None => "Paperless".to_string(),
+    };
+    if let Some((name, email)) = log.impersonated_by() {
+        details.push(format!("Done by {name} <{email}>, impersonating them"));
     }
     if let Some(metadata) = &log.metadata {
         if let Some(level) = metadata.get("level").and_then(serde_json::Value::as_i64) {

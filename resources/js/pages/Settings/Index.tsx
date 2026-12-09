@@ -25,7 +25,6 @@ import {
 import { type FormEvent, type ReactNode, useState } from "react";
 import NotificationSettingsGrid from "@/components/NotificationSettingsGrid";
 import PageHeader from "@/components/PageHeader";
-import PlaceholderNotice from "@/components/PlaceholderNotice";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["SettingsPageProps"];
@@ -220,12 +219,97 @@ function Section({
     );
 }
 
-export default function SettingsIndex({ title, notifications, telegram }: PageProps) {
+function ProfileForm({ profile }: { profile: PageProps["profile"] }) {
+    const form = useForm({ name: profile.name });
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.patch("/settings/profile", SAVE);
+    }
+
+    return (
+        <form onSubmit={submit}>
+            <Section title="Profile" description="How you appear to signatories.">
+                <TextInput
+                    label="Name"
+                    required
+                    value={form.data.name}
+                    onChange={(event) => form.setData("name", event.currentTarget.value)}
+                    error={form.errors.name}
+                />
+                <TextInput
+                    label="Email"
+                    description="You sign in with it, so it can't be changed here. An administrator can change it."
+                    value={profile.email}
+                    readOnly
+                    disabled
+                />
+                <Group justify="flex-end">
+                    <Button type="submit" loading={form.processing} disabled={!form.isDirty}>
+                        Save
+                    </Button>
+                </Group>
+            </Section>
+        </form>
+    );
+}
+
+function PasswordForm() {
+    const form = useForm({ current_password: "", password: "", password_confirmation: "" });
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.put("/settings/password", { ...SAVE, onFinish: () => form.reset() });
+    }
+
+    return (
+        <form onSubmit={submit}>
+            <Section
+                title="Password"
+                description="Change the password you sign in with. You stay signed in here; everywhere else you're signed out."
+            >
+                <PasswordInput
+                    label="Current password"
+                    required
+                    autoComplete="current-password"
+                    value={form.data.current_password}
+                    onChange={(event) =>
+                        form.setData("current_password", event.currentTarget.value)
+                    }
+                    error={form.errors.current_password}
+                />
+                <PasswordInput
+                    label="New password"
+                    required
+                    autoComplete="new-password"
+                    value={form.data.password}
+                    onChange={(event) => form.setData("password", event.currentTarget.value)}
+                    error={form.errors.password}
+                />
+                <PasswordInput
+                    label="Confirm new password"
+                    required
+                    autoComplete="new-password"
+                    value={form.data.password_confirmation}
+                    onChange={(event) =>
+                        form.setData("password_confirmation", event.currentTarget.value)
+                    }
+                    error={form.errors.password_confirmation}
+                />
+                <Group justify="flex-end">
+                    <Button type="submit" loading={form.processing}>
+                        Change password
+                    </Button>
+                </Group>
+            </Section>
+        </form>
+    );
+}
+
+export default function SettingsIndex({ title, profile, notifications, telegram }: PageProps) {
     return (
         <Stack gap="lg">
             <PageHeader title={title} description="Manage your account." />
-
-            <PlaceholderNotice>Profile and password can't be changed here yet.</PlaceholderNotice>
 
             <Tabs defaultValue="profile" keepMounted={false}>
                 <Tabs.List style={{ overflowX: "auto", flexWrap: "nowrap" }}>
@@ -246,10 +330,7 @@ export default function SettingsIndex({ title, notifications, telegram }: PagePr
                 </Tabs.List>
 
                 <Tabs.Panel value="profile">
-                    <Section title="Profile" description="How you appear to signatories.">
-                        <TextInput label="Name" placeholder="Your name" disabled />
-                        <TextInput label="Email" placeholder="you@example.com" disabled />
-                    </Section>
+                    <ProfileForm profile={profile} />
                 </Tabs.Panel>
 
                 <Tabs.Panel value="notifications">
@@ -276,11 +357,7 @@ export default function SettingsIndex({ title, notifications, telegram }: PagePr
                 )}
 
                 <Tabs.Panel value="security">
-                    <Section title="Password" description="Change the password you sign in with.">
-                        <PasswordInput label="Current password" disabled />
-                        <PasswordInput label="New password" disabled />
-                        <PasswordInput label="Confirm new password" disabled />
-                    </Section>
+                    <PasswordForm />
                 </Tabs.Panel>
             </Tabs>
         </Stack>

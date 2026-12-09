@@ -30,6 +30,9 @@ pub struct DocumentWorkflowParticipant {
     pub status: ParticipantStatus,
 
     pub decision_at: Option<Timestamp>,
+    /// The signatory's name and email when they decided, kept because either can change later.
+    pub decided_name: Option<String>,
+    pub decided_email: Option<String>,
     pub rejection_reason: Option<String>,
 
     pub deleted_at: Option<Timestamp>,
@@ -49,6 +52,17 @@ pub struct DocumentWorkflowParticipant {
 
     #[has_many]
     pub fields: HasMany<DocumentWorkflowField>,
+}
+
+impl DocumentWorkflowParticipant {
+    /// The signatory's name and email, as they were when they decided; their current ones until
+    /// then. Needs `user` loaded.
+    pub fn signatory(&self) -> (String, String) {
+        match (&self.decided_name, &self.decided_email) {
+            (Some(name), Some(email)) => (name.clone(), email.clone()),
+            _ => (self.user.name.clone(), self.user.email.clone()),
+        }
+    }
 }
 
 impl Hooks for DocumentWorkflowParticipant {
