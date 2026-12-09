@@ -83,6 +83,10 @@ async fn the_development_setup_steps_fit_together(app: Application) -> laravel::
         "demo:users --tenant acme --count 10",
         "settings:defaults --tenants",
         "feature:enable registration",
+        "feature:enable telegram",
+        "feature:enable ops_telegram",
+        "feature:enable telegram_server_name",
+        "settings:set telegram_server_name testing",
     ] {
         app.command(step).await.assert_successful();
     }

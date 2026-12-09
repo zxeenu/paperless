@@ -22,6 +22,15 @@ pub fn sign_in_prefill() -> bool {
     false
 }
 
+/// Names this server in every Telegram message, by the `telegram_server_name` platform setting or
+/// else its domain, and marks it 🟡: for a
+/// server that runs in production mode but isn't production, such as staging, sharing a bot or
+/// group with it. Platform only.
+#[flag]
+pub fn telegram_server_name() -> bool {
+    false
+}
+
 /// The Telegram integration as a whole. Platform only: while it's off nothing is sent to Telegram
 /// at all. It only ever stops sending; turning it on opts no organization in.
 #[flag]
@@ -59,6 +68,10 @@ pub fn about(name: &str) -> About {
         "sign_in_prefill" => (
             "Prefilled sign-in",
             "Fills in the sign-in page on the platform domain with the email and password from Platform settings, in every environment alike. Organizations' sign-in pages are never filled in. Anyone who opens a sign-in page sees them: on a server, use a throwaway account, never a platform admin.",
+        ),
+        "telegram_server_name" => (
+            "Server name in Telegram",
+            "Adds this server's name (the “Server name in Telegram” platform setting, or else its address) to every Telegram message and marks it 🟡, to tell servers apart when they share a bot or group. Switch it on for staging, which runs in production mode, and leave it off on production.",
         ),
         "telegram" => (
             "Telegram",

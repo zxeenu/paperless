@@ -2,8 +2,10 @@ use laravel::feature;
 use laravel::http::client;
 use serde_json::json;
 
+use crate::config::domains::Domains;
 use crate::config::telegram::{Ops, Telegram};
 use crate::features;
+use crate::models::{DynamicPlatformConfig, PlatformConfigKey};
 
 /// Where an ops message goes in the ops group.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,19 +29,31 @@ pub async fn post_to_ops(topic: OpsTopic, html: &str) -> laravel::Result<()> {
         OpsTopic::Alerts => telegram.alerts_topic_id,
     };
 
-    send_message(chat_id, topic_id, &format!("{}\n{html}", source())).await
+    send_message(chat_id, topic_id, html).await
 }
 
-/// Which app and environment a message came from, so one group can serve production, other
-/// servers and test runs: `🟢 Paperless · production`, `🟡 Paperless · staging`, or
-/// `🧪 Paperless · testing · CI` from a test runner.
-fn source() -> String {
+/// Which app and server a message came from, so one group or bot can serve production, staging
+/// and test runs. The marker tells the kind apart: `🟢 Paperless` from production, `🧪 Paperless`
+/// from tests (` · CI` on a runner), and `🟡 Paperless · staging` from a server with
+/// `telegram_server_name` on, named by the platform's `telegram_server_name` setting or else its
+/// domain. Other environments get 🟡 too.
+async fn source() -> laravel::Result<String> {
     let config = laravel::config();
     let environment = config.app.env.to_string();
+    let named = feature::active(features::telegram_server_name).await?;
     let marker = match environment.as_str() {
+        _ if named => "🟡",
         "production" => "🟢",
         "testing" => "🧪",
         _ => "🟡",
+    };
+    let server = if named {
+        let name = DynamicPlatformConfig::text(PlatformConfigKey::TelegramServerName)
+            .await?
+            .unwrap_or_else(|| config.section::<Domains>().platform.clone());
+        format!(" · {}", escape(&name))
+    } else {
+        String::new()
     };
     let runner = if config.section::<Ops>().ci.is_some() {
         " · CI"
@@ -47,15 +61,11 @@ fn source() -> String {
         ""
     };
 
-    format!(
-        "{marker} <b>{}</b> · {}{runner}",
-        escape(&config.app.name),
-        escape(&environment)
-    )
+    Ok(format!("{marker} <b>{}</b>{server}{runner}", escape(&config.app.name)))
 }
 
-/// Sends an HTML-formatted message to a chat, optionally into one of its topics. Nothing is sent
-/// while the platform's `telegram` switch is off. Callers also check their own feature first:
+/// Sends an HTML-formatted message to a chat, optionally into one of its topics, under a line
+/// saying where it came from. Nothing is sent while the platform's `telegram` switch is off. Callers also check their own feature first:
 /// `ops_telegram` for the ops group, an organization's `telegram_notifications` for its members.
 pub async fn send_message(chat_id: &str, topic_id: Option<i64>, html: &str) -> laravel::Result<()> {
     if !feature::active(features::telegram).await? {
@@ -68,7 +78,7 @@ pub async fn send_message(chat_id: &str, topic_id: Option<i64>, html: &str) -> l
 
     let mut message = json!({
         "chat_id": chat_id,
-        "text": html,
+        "text": format!("{}\n{html}", source().await?),
         "parse_mode": "HTML",
         "link_preview_options": { "is_disabled": true },
     });

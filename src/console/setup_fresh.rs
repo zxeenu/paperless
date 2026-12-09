@@ -6,7 +6,7 @@ use laravel::process::{OutputKind, Process};
 use crate::config::domains::Domains;
 
 const DEV_ADMIN_EMAIL: &str = "admin@paperless.org";
-const DEV_ADMIN_PASSWORD: &str = "password@123";
+const DEV_ADMIN_PASSWORD: &str = "password";
 
 /// Migrate, provision, and seed a fresh development environment: sample organizations and users,
 /// the dev admin, the demo admin the sign-in page fills in, and the features worth having locally.
@@ -59,6 +59,10 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
             &["demo:users", "--tenant", "acme", "--count", "10"],
             &["settings:defaults", "--tenants"],
             &["feature:enable", "registration"],
+            &["feature:enable", "telegram"],
+            &["feature:enable", "ops_telegram"],
+            &["feature:enable", "telegram_server_name"],
+            &["settings:set", "telegram_server_name", "testing"],
         ],
     )
     .await?;
@@ -86,6 +90,7 @@ async fn setup_fresh_prod(
             &["migrate", "--force"],
             &["setup"],
             &["settings:defaults"],
+            &["settings:set", "telegram_server_name", ""],
             &["platform:admin", &email, "--name", &name],
             &["db:seed", "permissions", "--force"],
             &["feature:list"],

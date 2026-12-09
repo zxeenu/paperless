@@ -1,6 +1,6 @@
 use app::features;
 use app::jobs::SendHeartbeat;
-use app::models::{Document, Tenant};
+use app::models::{Document, DynamicPlatformConfig, PlatformConfigKey, Tenant, User};
 use app::ops;
 use laravel::http::client;
 use laravel::testing::prelude::*;
@@ -11,6 +11,7 @@ fn with_ops_group() -> Application {
     app::testing::configure()
         .with_envs([
             ("TELEGRAM_BOT_TOKEN", "test-token"),
+            ("TELEGRAM_BOT_USERNAME", "paperless_ops_bot"),
             ("TELEGRAM_OPS_CHAT_ID", "-1001234"),
             ("TELEGRAM_HEARTBEAT_TOPIC_ID", "7"),
             ("TELEGRAM_ALERTS_TOPIC_ID", "8"),
@@ -31,7 +32,7 @@ async fn the_heartbeat_posts_the_days_work_to_its_topic(app: Application) -> lar
 
     app.job(SendHeartbeat).await.assert_succeeded();
 
-    let source = format!("🧪 <b>{}</b> · testing", laravel::config().app.name);
+    let source = format!("🧪 <b>{}</b>\n", laravel::config().app.name);
     http.assert_sent_count(1);
     http.assert_sent(|request| {
         let message = request.data();
@@ -225,7 +226,39 @@ async fn messages_from_a_ci_runner_say_so(app: Application) -> laravel::Result<(
 
     app.job(SendHeartbeat).await.assert_succeeded();
 
-    let source = format!("🧪 <b>{}</b> · testing · CI\n", laravel::config().app.name);
+    let source = format!("🧪 <b>{}</b> · CI\n", laravel::config().app.name);
+    http.assert_sent(|request| request.data()["text"].as_str().unwrap_or_default().starts_with(&source));
+
+    Ok(())
+}
+
+#[laravel::test(app = with_ops_group)]
+async fn a_server_with_its_name_switched_on_says_which_it_is(app: Application) -> laravel::Result<()> {
+    let http = client::fake();
+    feature::fake(features::telegram, true);
+    feature::fake(features::ops_telegram, true);
+    feature::fake(features::telegram_server_name, true);
+
+    app.job(SendHeartbeat).await.assert_succeeded();
+
+    let source = format!("🟡 <b>{}</b> · platform.paperless.test\n", laravel::config().app.name);
+    http.assert_sent(|request| request.data()["text"].as_str().unwrap_or_default().starts_with(&source));
+
+    Ok(())
+}
+
+#[laravel::test(app = with_ops_group)]
+async fn the_server_goes_by_the_name_platform_admins_give_it(app: Application) -> laravel::Result<()> {
+    let http = client::fake();
+    feature::fake(features::telegram, true);
+    feature::fake(features::ops_telegram, true);
+    feature::fake(features::telegram_server_name, true);
+    let admin = User::factory().admin().create().await?;
+    DynamicPlatformConfig::set(PlatformConfigKey::TelegramServerName, json!("staging"), admin.id).await?;
+
+    app.job(SendHeartbeat).await.assert_succeeded();
+
+    let source = format!("🟡 <b>{}</b> · staging\n", laravel::config().app.name);
     http.assert_sent(|request| request.data()["text"].as_str().unwrap_or_default().starts_with(&source));
 
     Ok(())
@@ -279,7 +312,7 @@ async fn telegram_setup_confirms_a_finished_setup(app: Application) -> laravel::
         .assert_successful()
         .assert_output_contains("✓ The token belongs to @paperless_ops_bot")
         .assert_output_contains("✓ Topics: Heartbeat is 7, Alerts is 8")
-        .assert_output_contains("✓ .env has these ids")
+        .assert_output_contains("✓ .env has the bot and these ids")
         .assert_error_output_contains("All set. Run `laravel ops:test`")
         .assert_output_missing("✗");
 
@@ -299,7 +332,7 @@ async fn telegram_setup_says_what_is_missing_and_what_to_paste(app: Application)
         .assert_output_contains("✗ Alerts topic")
         .assert_output_contains("Send /start@paperless_ops_bot inside the Alerts topic")
         .assert_output_contains(
-            "TELEGRAM_OPS_CHAT_ID=-1009999\nTELEGRAM_HEARTBEAT_TOPIC_ID=3\nTELEGRAM_ALERTS_TOPIC_ID=\n",
+            "TELEGRAM_BOT_USERNAME=paperless_ops_bot\nTELEGRAM_OPS_CHAT_ID=-1009999\nTELEGRAM_HEARTBEAT_TOPIC_ID=3\nTELEGRAM_ALERTS_TOPIC_ID=\n",
         )
         .assert_output_contains("✗ The `telegram` feature")
         .assert_output_contains("Run `laravel feature:enable ops_telegram`")

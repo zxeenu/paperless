@@ -19,6 +19,8 @@ pub enum PlatformConfigKey {
     SignInPrefillEmail,
     #[serde(rename = "sign_in_prefill_password")]
     SignInPrefillPassword,
+    #[serde(rename = "telegram_server_name")]
+    TelegramServerName,
 }
 
 /// The most a platform admin can allow a PDF to be, in MB.
@@ -31,6 +33,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
         PlatformConfigKey::DemoUrl,
         PlatformConfigKey::SignInPrefillEmail,
         PlatformConfigKey::SignInPrefillPassword,
+        PlatformConfigKey::TelegramServerName,
     ];
 
     fn name(self) -> &'static str {
@@ -40,6 +43,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::DemoUrl => "demo_url",
             PlatformConfigKey::SignInPrefillEmail => "sign_in_prefill_email",
             PlatformConfigKey::SignInPrefillPassword => "sign_in_prefill_password",
+            PlatformConfigKey::TelegramServerName => "telegram_server_name",
         }
     }
 
@@ -50,6 +54,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::DemoUrl => "Demo link",
             PlatformConfigKey::SignInPrefillEmail => "Prefilled sign-in email",
             PlatformConfigKey::SignInPrefillPassword => "Prefilled sign-in password",
+            PlatformConfigKey::TelegramServerName => "Server name in Telegram",
         }
     }
 
@@ -70,6 +75,9 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::SignInPrefillPassword => {
                 "The password filled in with the prefilled email. Anyone who opens the platform's sign-in page can read it while the feature is on."
             }
+            PlatformConfigKey::TelegramServerName => {
+                "How Telegram messages name this server while the “Server name in Telegram” feature is on, such as “staging”. Leave empty to use the platform domain."
+            }
         }
     }
 
@@ -79,7 +87,8 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::MaxPdfUploadMb => ConfigType::Number,
             PlatformConfigKey::DemoUrl
             | PlatformConfigKey::SignInPrefillEmail
-            | PlatformConfigKey::SignInPrefillPassword => ConfigType::String,
+            | PlatformConfigKey::SignInPrefillPassword
+            | PlatformConfigKey::TelegramServerName => ConfigType::String,
         }
     }
 
@@ -89,7 +98,8 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::MaxPdfUploadMb => json!(25),
             PlatformConfigKey::DemoUrl
             | PlatformConfigKey::SignInPrefillEmail
-            | PlatformConfigKey::SignInPrefillPassword => json!(""),
+            | PlatformConfigKey::SignInPrefillPassword
+            | PlatformConfigKey::TelegramServerName => json!(""),
         }
     }
 
@@ -111,7 +121,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
                 }
                 _ => Ok(()),
             },
-            PlatformConfigKey::SignInPrefillPassword => Ok(()),
+            PlatformConfigKey::SignInPrefillPassword | PlatformConfigKey::TelegramServerName => Ok(()),
         }
     }
 }

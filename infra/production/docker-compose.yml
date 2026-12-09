@@ -74,6 +74,7 @@ x-app: &app
 
         # The ops group on Telegram: a daily heartbeat and alerts. Optional; see README.
         TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+        TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
         TELEGRAM_OPS_CHAT_ID: ${TELEGRAM_OPS_CHAT_ID:-}
         TELEGRAM_HEARTBEAT_TOPIC_ID: ${TELEGRAM_HEARTBEAT_TOPIC_ID:-}
         TELEGRAM_ALERTS_TOPIC_ID: ${TELEGRAM_ALERTS_TOPIC_ID:-}

@@ -7,6 +7,10 @@ pub struct Telegram {
     #[env("TELEGRAM_BOT_TOKEN")]
     pub bot_token: Option<String>,
 
+    /// The bot's username, such as `paperless_doc_bot`, for links that open a chat with it.
+    #[env("TELEGRAM_BOT_USERNAME")]
+    pub bot_username: Option<String>,
+
     /// The ops group (a supergroup with topics) that hears how the platform is doing.
     #[env("TELEGRAM_OPS_CHAT_ID")]
     pub ops_chat_id: Option<String>,

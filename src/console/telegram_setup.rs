@@ -107,15 +107,21 @@ async fn telegram_setup(console: &mut Console) -> laravel::Result<u8> {
         );
     }
 
-    let matches = configured_chat == Some(id.to_string().as_str())
+    let configured_username = telegram
+        .bot_username
+        .as_deref()
+        .map(|name| name.trim().trim_start_matches('@').to_lowercase());
+    let matches = configured_username.as_deref() == Some(bot.to_lowercase().as_str())
+        && configured_chat == Some(id.to_string().as_str())
         && telegram.heartbeat_topic_id == heartbeat
         && telegram.alerts_topic_id == alerts;
     if matches {
-        done(console, ".env has these ids");
+        done(console, ".env has the bot and these ids");
     } else {
         missing(console, ".env");
         console.line("  Paste these into .env, replacing any old ones:");
         console.line("");
+        console.line(format!("TELEGRAM_BOT_USERNAME={bot}"));
         console.line(format!("TELEGRAM_OPS_CHAT_ID={id}"));
         console.line(format!("TELEGRAM_HEARTBEAT_TOPIC_ID={}", optional(heartbeat)));
         console.line(format!("TELEGRAM_ALERTS_TOPIC_ID={}", optional(alerts)));

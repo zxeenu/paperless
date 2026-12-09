@@ -122,3 +122,33 @@ async fn the_login_page_shows_the_contact_email(app: Application) -> laravel::Re
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_console_sets_a_platform_setting_with_the_same_checks(app: Application) -> laravel::Result<()> {
+    app.command("settings:set telegram_server_name staging")
+        .await
+        .assert_successful();
+    app.command("settings:set max_pdf_upload_mb 50")
+        .await
+        .assert_successful();
+    app.command("settings:set max_pdf_upload_mb 5000").await.assert_failed();
+    app.command("settings:set max_pdf_upload_mb lots").await.assert_failed();
+    app.command("settings:set contact_email_address not-an-email")
+        .await
+        .assert_failed();
+    app.command("settings:set nonsense 1")
+        .await
+        .assert_failed()
+        .assert_error_output_contains("telegram_server_name");
+
+    assert_eq!(
+        DynamicPlatformConfig::text(PlatformConfigKey::TelegramServerName)
+            .await?
+            .as_deref(),
+        Some("staging")
+    );
+    assert_eq!(DynamicPlatformConfig::max_pdf_upload_bytes().await?, 50 * 1024 * 1024);
+    assert_eq!(DynamicPlatformConfig::contact_email().await?, None);
+
+    Ok(())
+}

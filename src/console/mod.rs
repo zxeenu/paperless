@@ -8,6 +8,7 @@ mod make_model;
 mod ops_test;
 mod organization_create;
 mod platform_admin;
+mod settings_set;
 mod setup;
 mod setup_fresh;
 mod store_defaults;
