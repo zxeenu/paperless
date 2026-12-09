@@ -6,6 +6,7 @@ pub mod document_workflow_field;
 pub mod document_workflow_level;
 pub mod document_workflow_participant;
 pub mod document_workflow_recall;
+pub mod document_workflow_signing_attempt;
 pub mod dynamic_platform_config;
 pub mod dynamic_tenant_config;
 pub mod feature_change;
@@ -43,6 +44,7 @@ pub use document_workflow_participant::{
     DocumentWorkflowParticipant, DocumentWorkflowParticipantFactory, ParticipantStatus,
 };
 pub use document_workflow_recall::{DocumentWorkflowRecall, DocumentWorkflowRecallFactory, RecallStatus};
+pub use document_workflow_signing_attempt::{DocumentWorkflowSigningAttempt, SigningSource};
 pub use dynamic_platform_config::{DynamicPlatformConfig, PlatformConfigKey};
 pub use dynamic_tenant_config::{ConfigItem, ConfigKey, ConfigKeyDefinition, ConfigType, DynamicTenantConfig};
 pub use feature_change::FeatureChange;

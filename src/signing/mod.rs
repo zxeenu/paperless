@@ -15,23 +15,80 @@ use sha2::{Digest, Sha256};
 
 use crate::models::{
     AuditActorType, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
-    DocumentWorkflowLevel, DocumentWorkflowParticipant, NotificationType, ParticipantStatus, User,
-    UserSignatureDocument, WorkflowAction, WorkflowFieldType,
+    DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowSigningAttempt, NotificationType,
+    ParticipantStatus, SigningSource, Tenant, User, UserSignatureDocument, WorkflowAction, WorkflowFieldType,
 };
 use crate::notifications::{Notification, notify};
+use crate::ops;
+use crate::telegram::escape;
 use audit_trail::{Entry, Section, Trail};
 use stamp::{Stamp, StampContent};
 
-/// Makes the signed copy of an approved workflow's document, once. Anything else is left alone.
-pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<()> {
+/// What started a try at the signed copy, for its [`DocumentWorkflowSigningAttempt`].
+#[derive(Clone, Copy, Debug)]
+pub struct Trigger {
+    pub source: SigningSource,
+    /// Which of the queue's tries; 1 for a retry.
+    pub attempt: u32,
+    /// Whether the queue tries again if this one fails.
+    pub will_retry: bool,
+    pub requested_by: Option<uuid::Uuid>,
+}
+
+impl Trigger {
+    pub fn retry_by(user_id: uuid::Uuid) -> Self {
+        Trigger {
+            source: SigningSource::Retry,
+            attempt: 1,
+            will_retry: false,
+            requested_by: Some(user_id),
+        }
+    }
+}
+
+/// [`sign`], keeping a [`DocumentWorkflowSigningAttempt`] of how it went. A failure nothing will
+/// try again is [given up](give_up) on.
+pub async fn attempt(workflow_id: uuid::Uuid, trigger: Trigger) -> laravel::Result<()> {
+    let outcome = sign(workflow_id).await;
+    let (succeeded, error) = match &outcome {
+        Ok(false) => return Ok(()),
+        Ok(true) => (true, None),
+        Err(error) => (false, Some(reason(error))),
+    };
+
+    if DocumentWorkflow::find(workflow_id).await?.is_some() {
+        create!(DocumentWorkflowSigningAttempt {
+            document_workflow_id: workflow_id,
+            source: trigger.source,
+            attempt: trigger.attempt as i32,
+            requested_by_user_id: trigger.requested_by,
+            succeeded: succeeded,
+            error: error,
+            will_retry: !succeeded && trigger.will_retry,
+        })
+        .await?;
+    }
+
+    match outcome {
+        Err(error) if !trigger.will_retry => {
+            give_up(workflow_id, &error).await?;
+            Err(error)
+        }
+        outcome => outcome.map(|_| ()),
+    }
+}
+
+/// Makes the signed copy of an approved workflow's document, once, and says whether it did.
+/// Anything else is left alone.
+pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
     let Some(workflow) = DocumentWorkflow::find(workflow_id).await? else {
-        return Ok(());
+        return Ok(false);
     };
     if !workflow.allows(WorkflowAction::MakeSignedCopy)
         || workflow.signed_document_id.is_some()
         || workflow.deleted_at.is_some()
     {
-        return Ok(());
+        return Ok(false);
     }
 
     let original = Document::find_or_fail(workflow.original_document_id).await?;
@@ -63,7 +120,7 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<()> {
     let mut signed_pdf = Vec::new();
     document.save_to(&mut signed_pdf)?;
     let signed_sha256 = sha256(&signed_pdf);
-    let key = format!("documents/signed/{}.pdf", str::uuid());
+    let key = Document::storage_key_for(workflow.tenant_id, &format!("signed/{}.pdf", str::uuid()));
     storage::put(&key, signed_pdf.clone()).await?;
 
     let stored = db::transaction(async |_| {
@@ -122,13 +179,75 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<()> {
 
         Ok(true)
     })
-    .await?;
+    .await;
 
-    if !stored {
-        storage::delete(&key).await?;
+    // Another attempt's copy stands, or nothing was recorded: either way this file is unused.
+    match stored {
+        Ok(true) => Ok(true),
+        Ok(false) => storage::delete(&key).await.map(|()| false),
+        Err(error) => {
+            if let Err(cleanup) = storage::delete(&key).await {
+                tracing::warn!("Couldn't remove the unused signed copy {key}: {cleanup}");
+            }
+            Err(error)
+        }
+    }
+}
+
+/// Making the signed copy failed and nothing will try again: the workflow's history says so,
+/// with the error in its metadata, and the ops group hears which workflow it was. The latest
+/// try stops counting as one the queue will repeat. Nothing changes once a copy exists.
+pub async fn give_up(workflow_id: uuid::Uuid, error: &laravel::Error) -> laravel::Result<()> {
+    let Some(workflow) = DocumentWorkflow::find(workflow_id).await? else {
+        return Ok(());
+    };
+    if workflow.signed_document_id.is_some() {
+        return Ok(());
     }
 
-    Ok(())
+    let reason = reason(error);
+    DocumentWorkflowSigningAttempt::query()
+        .filter(
+            DocumentWorkflowSigningAttempt::document_workflow_id.eq(workflow.id)
+                & DocumentWorkflowSigningAttempt::will_retry.eq(true),
+        )
+        .update()
+        .will_retry(false)
+        .await?;
+    create!(DocumentWorkflowAuditLog {
+        document_workflow_id: workflow.id,
+        tenant_id: workflow.tenant_id,
+        actor_type: AuditActorType::System,
+        action: FAILED_ACTION,
+        subject_type: None::<String>,
+        subject_id: None::<uuid::Uuid>,
+        metadata: Some(serde_json::json!({ "error": reason })),
+    })
+    .await?;
+
+    let organization = Tenant::find(workflow.tenant_id)
+        .await?
+        .map(|tenant| tenant.name)
+        .unwrap_or_default();
+    ops::alert(
+        &format!("signing-failed:{}", workflow.id),
+        &format!(
+            "🚨 <b>A signed copy couldn't be made</b>\n{} · {}\n<code>{}</code>\nIt can be retried from the workflow's approvals page.",
+            escape(&organization),
+            escape(&workflow.name),
+            escape(&reason)
+        ),
+    )
+    .await
+}
+
+/// The audit-log action for giving up on the signed copy. Kept out of the copy's own audit trail,
+/// which records how the document was approved.
+const FAILED_ACTION: &str = "workflow.signed_document_failed";
+
+/// An error as kept with a try, short enough for a message.
+fn reason(error: &laravel::Error) -> String {
+    error.to_string().chars().take(1000).collect()
 }
 
 /// Everything that happened on the way to the approval, for the pages after the document.
@@ -208,7 +327,10 @@ async fn trail(
     }
 
     let logs = DocumentWorkflowAuditLog::query()
-        .filter(DocumentWorkflowAuditLog::document_workflow_id.eq(workflow.id))
+        .filter(
+            DocumentWorkflowAuditLog::document_workflow_id.eq(workflow.id)
+                & DocumentWorkflowAuditLog::action.ne(FAILED_ACTION),
+        )
         .with((DocumentWorkflowAuditLog::user, DocumentWorkflowAuditLog::impersonator))
         .order_by(DocumentWorkflowAuditLog::created_at.asc())
         .order_by(DocumentWorkflowAuditLog::id.asc())

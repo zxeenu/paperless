@@ -35,6 +35,10 @@ pub fn configure() -> ApplicationBuilder {
             ("WORKFLOW_STORE", "memory"),
             ("RUSTFS_WEBHOOK_TOKEN", "paperless-test-webhook-token"),
             ("AWS_BUCKET", "paperless-test"),
+            // No credentials, as on CI: a test that touches storage must fake it, rather than
+            // pass here by reaching the RustFS in `.env`.
+            ("AWS_ACCESS_KEY_ID", ""),
+            ("AWS_SECRET_ACCESS_KEY", ""),
             ("FILESYSTEM_DISK", "s3"),
             ("PLATFORM_DOMAIN", "platform.paperless.test"),
             ("TRUSTED_EXTERNAL_DOMAINS", "paperless.test"),

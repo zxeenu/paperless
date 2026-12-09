@@ -111,8 +111,8 @@
 - [x] Decide which tenant-owned tables carry `tenant_id` directly and document why: every document and workflow table (see "Schema as built"); `users`, `tenant_users`, cache, and job tables stay global.
 - [x] Add `tenant_id` to tenant-owned workflow tables, with composite foreign keys so a child can never disagree with its parent's tenant.
 - [ ] If users may belong to only one tenant, enforce it in the database with a unique constraint on `tenant_users.user_id` and reject cross-tenant membership in application logic. Keep platform-admin identities/roles distinct as appropriate.
-- [ ] Ensure hostname-to-tenant resolution uses configured domains; do not trust arbitrary client-supplied host or forwarded headers.
-- [ ] Configure trusted proxy headers and ensure the origin cannot be reached to bypass proxy/firewall policy.
+- [x] Ensure hostname-to-tenant resolution uses configured domains; do not trust arbitrary client-supplied host or forwarded headers. The app answers only the platform domain, its subdomains and `TRUSTED_EXTERNAL_DOMAINS` (`trust_hosts` in `src/app.rs`), and an organization is found by its stored domain (`Tenant::for_host`), never by a header naming it.
+- [x] Configure trusted proxy headers and ensure the origin cannot be reached to bypass proxy/firewall policy. Forwarded headers are trusted only from `TRUSTED_PROXIES` (Traefik's Docker network, `172.30.0.0/24`, in production), and the production app container publishes no ports, so it's reachable only through Traefik.
 - [x] Test cross-tenant access for document/workflow routes, downloads, recalls, roles, grants, users, lists, notification reads and the documents broadcast channel (`tests/tenant_isolation.rs`).
 - [x] Storage keys, queued jobs and the upload webhook need no cross-tenant tests: keys are generated server-side (`documents/{id}`), uploads use a presigned URL for that key only, the webhook is API-key protected and takes the tenant from the stored document, and jobs read the tenant from database rows.
 - [x] Production-like deployment on one server: `Dockerfile`, `infra/production/` (Compose with Traefik + Cloudflare wildcard certificate, app, queue, Reverb, Postgres, RustFS), `deploy.sh`, `platform:admin`, trusted hosts for the internal webhook name.
@@ -582,10 +582,10 @@ Workflow actions are job types that can run inline (`dispatch_sync`) or on the q
 
 - [ ] Shared domain function + `ActionContext` (with `source`) for each workflow action; jobs as thin adapters.
 - [ ] Typed error split: terminal domain errors vs retryable infrastructure errors, read by each job's retry policy.
-- [ ] Durable pending marker for deferred work (`signed_document_status` or outbox row), plus a way to re-run stuck jobs.
-- [ ] Make `GenerateSignedDocument` idempotent (no-op if output exists).
+- [x] Durable pending marker for deferred work (`signed_document_status` or outbox row), plus a way to re-run stuck jobs. Signed copies: every try is a `document_workflow_signing_attempts` row; the health check alerts on an approved workflow with no copy and no failed try after 15 minutes, and `signing:check --retry` re-runs them.
+- [x] Make `GenerateSignedDocument` idempotent (no-op if output exists). `signing::sign` returns early once the workflow has a signed copy and checks again under the workflow's row lock before saving, so concurrent attempts keep one copy and notify once (`tests/signing.rs`); a losing or failed attempt removes the file it uploaded.
 - [ ] Redis processing key: set at acceptance, cleared in job middleware, TTL as safety net.
-- [ ] Explicit failure marker and "failed, retry" UI state.
+- [x] Explicit failure marker and "failed, retry" UI state. For signed copies: once nothing will try again, a `workflow.signed_document_failed` audit entry, an ops alert, and "Not made" with **Retry** on the approvals page.
 - [ ] Expose processing state in page props and list queries.
 - [ ] Websocket events for pending, finished, and failed, sent to the workflow channel after commit and after clearing Redis.
 - [ ] Event versioning/ordering and client-side stale-event rejection.

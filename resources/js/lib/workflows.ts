@@ -93,6 +93,7 @@ const ACTIVITY_LABELS: Record<string, string> = {
     "level.activated": "completed a level, and the next one started",
     "workflow.approved": "gave the final approval",
     "workflow.signed_document_created": "made the signed copy",
+    "workflow.signed_document_failed": "couldn't make the signed copy",
 };
 
 /** What an audit-log action says happened, to follow the actor's name: "Ada started the workflow". */

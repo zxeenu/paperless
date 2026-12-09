@@ -10,7 +10,8 @@ use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::{
     AuditActorType, Document, DocumentPolicy, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
     DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowPolicy, DocumentWorkflowRecall,
-    ParticipantStatus, RecallStatus, User, WorkflowAction, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
+    DocumentWorkflowSigningAttempt, ParticipantStatus, RecallStatus, User, WorkflowAction, WorkflowLevelStatus,
+    WorkflowStatus, WorkflowType,
 };
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -36,6 +37,9 @@ pub struct ApprovalsWorkflow {
     pub completed_at: Option<String>,
     /// The copy with every signature stamped in, once it's been made after approval.
     pub signed_document: Option<SignedDocument>,
+    /// When making the signed copy last failed for good; `None` while it's still being made, or
+    /// once it's made.
+    pub signing_failed_at: Option<String>,
     /// The recall request waiting for a decision, or the recall that ended the workflow.
     pub recall: Option<ApprovalsRecall>,
     pub can: ApprovalsAbilities,
@@ -237,6 +241,9 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
                 started_at: workflow.started_at.as_ref().map(ToString::to_string),
                 completed_at: workflow.completed_at.as_ref().map(ToString::to_string),
                 signed_document,
+                signing_failed_at: DocumentWorkflowSigningAttempt::gave_up_at(&workflow)
+                    .await?
+                    .map(|at| at.to_string()),
                 recall,
                 can,
             },

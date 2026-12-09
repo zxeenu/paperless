@@ -1,4 +1,5 @@
 use crate::models::{Document, DynamicPlatformConfig, User};
+use crate::tenancy::current_tenant_id;
 use laravel::auth::Auth;
 use laravel::str;
 use laravel::{
@@ -64,7 +65,8 @@ pub async fn handler(auth: Auth<User>, request: ValidRequest<UploadRequest>) -> 
     }
 
     let id = str::uuid();
-    let key = format!("documents/{id}");
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(404))?;
+    let key = Document::storage_key_for(tenant_id, &id.to_string());
     tracing::debug!(key);
 
     let expires_in = 300;

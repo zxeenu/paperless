@@ -6,11 +6,15 @@ use laravel::db::{self, col};
 use laravel::prelude::*;
 
 use crate::config::telegram::Ops;
-use crate::models::{Document, DocumentKind, DocumentWorkflow, WorkflowStatus};
+use crate::models::{Document, DocumentKind, DocumentWorkflow, DocumentWorkflowSigningAttempt, WorkflowStatus};
 use crate::telegram::{self, OpsTopic, escape};
 
 /// A job ready this long without a worker taking it means the queue is stuck or behind.
 pub const BACKLOG_AFTER_MINUTES: i64 = 10;
+
+/// An approved workflow without a signed copy this long after approval, and no failure recorded,
+/// was never attempted or is stuck: the event was lost, or no worker is running.
+pub const SIGNED_COPY_AFTER_MINUTES: i64 = 15;
 
 /// The same problem is reported at most once in this long.
 const ALERT_EVERY_MINUTES: i64 = 60;
@@ -97,11 +101,42 @@ pub async fn check_health() -> laravel::Result<()> {
         .await?;
     }
 
+    let mut unsigned = 0;
+    for workflow in missing_signed_copies(SIGNED_COPY_AFTER_MINUTES).await? {
+        if DocumentWorkflowSigningAttempt::gave_up_at(&workflow).await?.is_none() {
+            unsigned += 1;
+        }
+    }
+    if unsigned > 0 {
+        alert(
+            "signed-copies-missing",
+            &format!(
+                "🚨 <b>{unsigned} approved workflow(s) have no signed copy</b> after {SIGNED_COPY_AFTER_MINUTES} minutes, and no attempt failed. Is the queue worker running? Each can be retried from its approvals page."
+            ),
+        )
+        .await?;
+    }
+
     Ok(())
 }
 
+/// Approved workflows still without a signed copy this many minutes after approval, oldest
+/// first.
+pub async fn missing_signed_copies(after_minutes: i64) -> laravel::Result<Vec<DocumentWorkflow>> {
+    DocumentWorkflow::query()
+        .filter(
+            DocumentWorkflow::status.eq(WorkflowStatus::Approved)
+                & DocumentWorkflow::signed_document_id.is_null()
+                & DocumentWorkflow::deleted_at.is_null()
+                & DocumentWorkflow::completed_at.lt(laravel::now().minus(after_minutes.minutes())),
+        )
+        .order_by(DocumentWorkflow::completed_at.asc())
+        .get()
+        .await
+}
+
 /// Sends an alert unless the same one went out within the last hour.
-async fn alert(key: &str, html: &str) -> laravel::Result<()> {
+pub async fn alert(key: &str, html: &str) -> laravel::Result<()> {
     if cache::add(&format!("ops:alert:{key}"), true, ALERT_EVERY_MINUTES.minutes()).await? {
         telegram::post_to_ops(OpsTopic::Alerts, html).await?;
     }

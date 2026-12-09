@@ -63,7 +63,7 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
     assert_eq!(document.tenant_id, tenant_a.id);
     assert!(document.upload_ended.is_none());
     assert_eq!(document.content_type, CONTENT_TYPE);
-    assert!(document.storage_key.starts_with("documents/"));
+    assert!(document.storage_key.starts_with(&format!("documents/{}/", tenant_a.id)));
 
     // Verify the upload response matches the persisted document.
     upload_response

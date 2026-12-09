@@ -63,7 +63,7 @@ impl Tenant {
             .collect::<String>();
         let extension = file.extension().unwrap_or("png");
         let content_type = file.content_type().unwrap_or("image/png").to_string();
-        let key = format!("documents/logos/{}.{extension}", str::uuid());
+        let key = Document::storage_key_for(self.id, &format!("logos/{}.{extension}", str::uuid()));
 
         storage::put(&key, bytes.clone()).await?;
 

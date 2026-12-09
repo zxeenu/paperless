@@ -83,6 +83,17 @@ impl Hooks for Document {
 }
 
 impl Document {
+    /// Where a file of the organization's is stored: `name` in its own folder under `documents/`.
+    /// Storage tells the webhook about everything under `documents/`.
+    pub fn storage_key_for(tenant_id: uuid::Uuid, name: &str) -> String {
+        format!("{}{name}", Self::storage_folder(tenant_id))
+    }
+
+    /// The organization's folder in storage.
+    pub fn storage_folder(tenant_id: uuid::Uuid) -> String {
+        format!("documents/{tenant_id}/")
+    }
+
     /// Renames the document unless someone else changed it since it was loaded.
     ///
     /// Returns `false` when the stored version no longer matches.

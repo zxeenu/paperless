@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use crate::http::handlers::documents::upload_start_action::UploadResponse;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::models::{Document, DocumentKind, User};
+use crate::tenancy::current_tenant_id;
 
 const UPLOAD_EXPIRES_IN_SECONDS: u64 = 300;
 
@@ -23,8 +24,8 @@ const UPLOAD_EXPIRES_IN_SECONDS: u64 = 300;
     middleware(forbid_impersonation)
 )]
 pub async fn handler(user: Authenticated<User>) -> laravel::Result<Json<UploadResponse>> {
-    // Under `documents/` like every upload, so storage notifications reach the webhook.
-    let key = format!("documents/signatures/{}.png", str::uuid());
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(404))?;
+    let key = Document::storage_key_for(tenant_id, &format!("signatures/{}.png", str::uuid()));
 
     let upload = storage::temporary_upload_url(&key, 5.minutes()).await?;
 

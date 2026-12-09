@@ -19465,6 +19465,10 @@
                         ],
                         "description": "The copy with every signature stamped in, once it's been made after approval."
                     },
+                    "signing_failed_at": {
+                        "type": ["string", "null"],
+                        "description": "When making the signed copy last failed for good; `None` while it's still being made, or\nonce it's made."
+                    },
                     "recall": {
                         "anyOf": [
                             {

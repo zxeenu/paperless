@@ -1,9 +1,9 @@
 use app::models::{
     Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, NotificationDelivery, NotificationType, PermissionName, Tenant, TenantUser, User,
-    UserSignatureDocument, WorkflowFieldType, WorkflowStatus,
+    DocumentWorkflowParticipant, DocumentWorkflowSigningAttempt, NotificationDelivery, NotificationType,
+    PermissionName, SigningSource, Tenant, TenantUser, User, UserSignatureDocument, WorkflowFieldType, WorkflowStatus,
 };
-use app::signing;
+use app::signing::{self, Trigger};
 use app::testing::{grant, pdf};
 use laravel::storage;
 use laravel::testing::prelude::*;
@@ -393,6 +393,159 @@ async fn only_approved_workflows_are_retried(app: Application) -> laravel::Resul
         .acting_as(&approved.owner)
         .await
         .assert_status(409);
+
+    Ok(())
+}
+
+fn queue_try(attempt: u32) -> Trigger {
+    Trigger {
+        source: SigningSource::Queue,
+        attempt,
+        will_retry: attempt < 3,
+        requested_by: None,
+    }
+}
+
+#[laravel::test]
+async fn failed_tries_are_kept_and_the_last_one_gives_up(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3")?;
+    let approved = approved_workflow().await?;
+    storage::put(&approved.original.storage_key, pdf().repeat(2)).await?;
+    let failed_at = || async {
+        app.get(format!("/workflows/{}/approvals", approved.workflow.id))
+            .header("Host", &approved.tenant.domain)
+            .acting_as(&approved.owner)
+            .await
+    };
+
+    assert!(signing::attempt(approved.workflow.id, queue_try(1)).await.is_err());
+    // The queue tries again, so it's still being made.
+    failed_at()
+        .await
+        .assert_inertia()
+        .equals("workflow.signing_failed_at", serde_json::Value::Null);
+
+    assert!(signing::attempt(approved.workflow.id, queue_try(3)).await.is_err());
+    let attempts = DocumentWorkflowSigningAttempt::query()
+        .filter(DocumentWorkflowSigningAttempt::document_workflow_id.eq(approved.workflow.id))
+        .get()
+        .await?;
+    assert_eq!(attempts.len(), 2);
+    assert!(attempts.iter().all(|attempt| !attempt.succeeded && !attempt.will_retry));
+    assert!(attempts.iter().all(|attempt| {
+        attempt
+            .error
+            .as_deref()
+            .unwrap_or_default()
+            .contains("no longer matches")
+    }));
+    let page = failed_at().await;
+    let inertia = page.assert_inertia();
+    assert!(
+        inertia
+            .prop("workflow.signing_failed_at")
+            .is_some_and(serde_json::Value::is_string)
+    );
+
+    let logged = DocumentWorkflowAuditLog::query()
+        .filter(
+            DocumentWorkflowAuditLog::document_workflow_id.eq(approved.workflow.id)
+                & DocumentWorkflowAuditLog::action.eq("workflow.signed_document_failed"),
+        )
+        .first()
+        .await?
+        .expect("the history says it failed");
+    assert!(
+        logged.metadata.unwrap()["error"]
+            .as_str()
+            .unwrap()
+            .contains("no longer matches")
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_successful_retry_ends_the_failure(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3")?;
+    let approved = approved_workflow().await?;
+    storage::put(&approved.original.storage_key, pdf().repeat(2)).await?;
+    assert!(signing::attempt(approved.workflow.id, queue_try(3)).await.is_err());
+
+    storage::put(&approved.original.storage_key, approved.original_bytes.clone()).await?;
+    app.post(format!("/workflows/{}/signed-document", approved.workflow.id))
+        .header("Host", &approved.tenant.domain)
+        .acting_as(&approved.owner)
+        .await
+        .assert_redirect();
+
+    let latest = DocumentWorkflowSigningAttempt::query()
+        .filter(DocumentWorkflowSigningAttempt::document_workflow_id.eq(approved.workflow.id))
+        .order_by(DocumentWorkflowSigningAttempt::created_at.desc())
+        .first()
+        .await?
+        .expect("the retry was kept");
+    assert!(latest.succeeded);
+    assert_eq!(latest.source, SigningSource::Retry);
+    assert_eq!(latest.requested_by_user_id, Some(approved.owner.id));
+
+    // The failure stays in the history but not in the signed copy's audit trail.
+    let workflow = DocumentWorkflow::find_or_fail(approved.workflow.id).await?;
+    let signed = Document::find_or_fail(workflow.signed_document_id.expect("made")).await?;
+    let pdf = lopdf::Document::load_mem(&storage::get(&signed.storage_key).await?).unwrap();
+    let trail: String = pdf
+        .get_pages()
+        .values()
+        .map(|page| String::from_utf8_lossy(&pdf.get_page_content(*page)).into_owned())
+        .collect();
+    assert!(trail.contains("(Audit trail) Tj"));
+    assert!(!trail.contains("signed_document_failed"));
+
+    app.get(format!("/workflows/{}/approvals", approved.workflow.id))
+        .header("Host", &approved.tenant.domain)
+        .acting_as(&approved.owner)
+        .await
+        .assert_inertia()
+        .equals("workflow.signing_failed_at", serde_json::Value::Null);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_daily_check_finds_approved_workflows_without_a_signed_copy(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3")?;
+    let approved = approved_workflow().await?;
+    approved
+        .workflow
+        .versioned_update()
+        .completed_at(Some(laravel::now()))
+        .await?;
+
+    // Approved moments ago: the queue may still be making it.
+    app.command("signing:check").await.assert_successful();
+
+    app.travel(20.minutes());
+    app.command("signing:check")
+        .await
+        .assert_failed()
+        .assert_error_output_contains("No signed copy of")
+        .assert_error_output_contains("not attempted or still trying");
+
+    app.command("signing:check --retry").await.assert_successful();
+    assert!(
+        DocumentWorkflow::find_or_fail(approved.workflow.id)
+            .await?
+            .signed_document_id
+            .is_some()
+    );
+    let attempt = DocumentWorkflowSigningAttempt::query()
+        .filter(DocumentWorkflowSigningAttempt::document_workflow_id.eq(approved.workflow.id))
+        .first()
+        .await?
+        .expect("the retry was kept");
+    assert_eq!(attempt.source, SigningSource::Check);
+
+    app.command("signing:check").await.assert_successful();
 
     Ok(())
 }

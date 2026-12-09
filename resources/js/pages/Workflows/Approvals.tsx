@@ -187,6 +187,7 @@ function ApprovedDocuments({ workflow }: Pick<PageProps, "workflow">) {
 
     const original = workflow.document;
     const signed = workflow.signed_document;
+    const failedAt = signed ? null : workflow.signing_failed_at;
 
     return (
         <Paper withBorder radius="sm" p="md">
@@ -194,12 +195,14 @@ function ApprovedDocuments({ workflow }: Pick<PageProps, "workflow">) {
                 <DocumentRow
                     icon={<IconFileCertificate size={28} stroke={1.5} color="teal" />}
                     label="Signed copy"
-                    name={signed?.original_filename ?? "Being prepared"}
+                    name={signed?.original_filename ?? (failedAt ? "Not made" : "Being prepared")}
                     id={signed?.id}
                     details={
                         signed
                             ? `Signatures stamped in, audit trail appended · ${formatBytes(signed.size_bytes)} · ${formatDate(signed.created_at)}`
-                            : "It's usually ready within a minute. If it doesn't appear, retry."
+                            : failedAt
+                              ? `It couldn't be made (${formatDate(failedAt)}). Retry, or ask an administrator if it keeps failing.`
+                              : "It's usually ready within a minute. If it doesn't appear, retry."
                     }
                     sha256={signed?.sha256}
                     action={

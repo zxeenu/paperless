@@ -4,6 +4,7 @@ use app::models::{
 };
 use app::testing::grant;
 use laravel::model::create;
+use laravel::storage;
 use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -237,6 +238,7 @@ async fn taking_a_document_out_keeps_the_filing(app: Application) -> laravel::Re
 
 #[laravel::test]
 async fn sharing_with_people_shows_them_the_folder_and_its_documents(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3")?;
     let tenant = Tenant::factory().create().await?;
     let owner = member_of(&tenant).await?;
     let colleague = member_of(&tenant).await?;

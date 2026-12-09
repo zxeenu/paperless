@@ -1972,6 +1972,11 @@ export interface components {
             completed_at?: string | null;
             /** @description The copy with every signature stamped in, once it's been made after approval. */
             signed_document?: components["schemas"]["SignedDocument"] | null;
+            /**
+             * @description When making the signed copy last failed for good; `None` while it's still being made, or
+             *     once it's made.
+             */
+            signing_failed_at?: string | null;
             /** @description The recall request waiting for a decision, or the recall that ended the workflow. */
             recall?: components["schemas"]["ApprovalsRecall"] | null;
             can: components["schemas"]["ApprovalsAbilities"];

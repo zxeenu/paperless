@@ -1,6 +1,6 @@
 use app::features;
 use app::jobs::SendHeartbeat;
-use app::models::{Document, DynamicPlatformConfig, PlatformConfigKey, Tenant, User};
+use app::models::{Document, DocumentWorkflow, DynamicPlatformConfig, PlatformConfigKey, Tenant, User, WorkflowStatus};
 use app::ops;
 use laravel::http::client;
 use laravel::testing::prelude::*;
@@ -108,6 +108,36 @@ async fn a_stuck_queue_is_alerted(_app: Application) -> laravel::Result<()> {
             .as_str()
             .unwrap_or_default()
             .contains("queue is stuck")
+    });
+
+    Ok(())
+}
+
+#[laravel::test(app = with_ops_group)]
+async fn an_approved_workflow_without_its_signed_copy_is_alerted(app: Application) -> laravel::Result<()> {
+    let http = client::fake();
+    feature::fake(features::telegram, true);
+    feature::fake(features::ops_telegram, true);
+    DocumentWorkflow::factory()
+        .state(|workflow, _| {
+            workflow
+                .status(WorkflowStatus::Approved)
+                .completed_at(Some(laravel::now()))
+        })
+        .create()
+        .await?;
+
+    // The queue usually makes it within a minute.
+    ops::check_health().await?;
+    http.assert_nothing_sent();
+
+    app.travel(20.minutes());
+    ops::check_health().await?;
+    http.assert_sent(|request| {
+        request.data()["text"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("1 approved workflow(s) have no signed copy")
     });
 
     Ok(())
