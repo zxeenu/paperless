@@ -34,11 +34,22 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - Write expressive, direct, idiomatic Rust. Favor clear domain names, short cohesive functions, and shallow structure over layers of indirection (no speculative repositories or abstract wrappers). Use comments sparingly—only for a non-obvious _why_, never to narrate what the code does.
 - Keep tests straightforward and focused on app behavior. Write HTTP feature tests (`app.get`, `app.post`, etc.) with subsystem fakes (`queue::fake`, `mail::fake`, etc.), and test jobs, listeners, and scheduled logic directly in their own test files. Verify changes with real tests rather than throwaway scripts, and do not test framework behavior itself.
 
+## Handlers
+
+One route per file in `src/http/handlers/<resource>/`, each with a single `pub async fn handler`, declared with the `route_macros` attributes (`#[get(path = …, group = Web, …)]`). The file suffix says what it returns:
+
+- `_page` — `GET`, renders an Inertia page (`roles_page.rs`, `folder_page.rs`).
+- `_action` — `POST`/`PATCH`/`PUT`/`DELETE`, named for the CRUD verb (`store_action.rs`, `update_action.rs`, `destroy_action.rs`); flashes a `Message` and goes back, or returns JSON when the frontend calls it directly.
+- `_query` — `GET`, returns JSON for the frontend (`download_link_query.rs`, `properties_query.rs`).
+
+Operations that aren't CRUD become their own resource module (`role_copies`, `folder_sharing`), never custom verbs. Bound tenant-owned models get `EnsureTenantOwnership`, authorization goes through the model's `#[policy]`, and access-changing actions get `forbid_impersonation`. After changing routes, run `npm run types:api`. Load the `writing-handlers` skill for the full conventions.
+
 ## Skills
 
 Load the relevant skill under `.agents/skills/` when working on these areas:
 
 - `writing-laravel-rust-apps` — Locating version-matched framework docs, application structure, resource handlers, action functions, and Rust style.
+- `writing-handlers` — This app's handler conventions: `_page`/`_action`/`_query` file suffixes, the route macro, route groups, tenant scoping, authorization, responses, and regenerating API types.
 - `database-and-models` — Models, typed queries, relationships, forward-only migrations, schema builder, and factories.
 - `validation-and-input` — Typed request bodies (`Valid<T>`), query structs (`Query<T>`), authorization hooks, and custom rules.
 - `auth-and-authorization` — Session/request authentication, auth pages, `#[policy]` structs, and permission checks.
