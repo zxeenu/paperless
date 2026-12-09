@@ -328,10 +328,10 @@ Locally, Paperless runs over HTTPS behind [Traefik](https://traefik.io/), the sa
 5. Migrate, provision storage, and seed the development data:
 
     ```bash
-    laravel setup:fresh
+    laravel setup:fresh-dev
     ```
 
-    This runs `dev:certs` (skipped once the certificate exists), `migrate`, `setup`, `setup_dev`, `db:seed permissions` and `settings:defaults --tenants` in order, and stops at the first failure. Each is described under [Application commands](#application-commands).
+    This runs `dev:certs` (skipped once the certificate exists), `migrate`, `setup`, `db:seed permissions` (first, so organizations created next have permissions to take), `platform:admin admin@paperless.org --password password`, `organization:create` for PAPERLESS (on the platform domain) and Acme (`acme.<platform domain>`) with the dev admin as their admin, `demo:users --tenant paperless --members 10`, `settings:defaults --tenants` and `feature:enable registration` in order, and stops at the first failure. It adds to whatever is in the database; for a clean start run `laravel migrate:fresh` first, which drops everything. It refuses to run in production. Each is described under [Application commands](#application-commands).
 
 6. Start the app with `laravel dev` (see [Running the Application](#running-the-application)) and open `https://paperless.localhost`. Sign in as `admin@paperless.org` with the password `password`.
 
@@ -360,9 +360,13 @@ The app trusts the `X-Forwarded-*` headers Traefik sends only from the addresses
 - **Port 443 is in use**, or rootless Docker can't bind it: free the port. The URLs assume 443.
 - **Uploads or `laravel setup` fail to reach storage:** the app connects to `https://s3.paperless.localhost` itself, so your system resolver, not only the browser, must resolve `*.localhost`. Check with `getent hosts s3.paperless.localhost` (systemd-resolved does this by default).
 
+### Prefilled sign-in
+
+A platform-only feature fills in the platform domain's sign-in page with one account (organizations' sign-in pages are never filled in), the same way in every environment: set **Prefilled sign-in email** and **Prefilled sign-in password** under **Platform settings**, then switch on **Prefilled sign-in** under **Features** (or `feature:enable sign_in_prefill`). The form is filled only while the feature is on and both are set. `demo:users --tenant <slug>` does all of this in any environment, staging included: it creates `demo@paperless.org` (or `--email`) as that organization's Admin (not a platform admin, so it can add people and run the signing flow) with a random password, puts both in the settings and switches the feature on; `--members 10` adds ten sample members too. Later runs keep that password. The organization must be the one on the platform domain, since only that sign-in page is filled in. Run `db:seed permissions` afterwards if the organization is new. `setup:fresh-dev` runs it for PAPERLESS. Anyone who opens the platform's sign-in page can read them, so on any server use a throwaway account, never a platform admin.
+
 ### Self-service sign-up
 
-With `REGISTRATION_ENABLED=true`, anyone can create an account and an organization from the landing page on the platform domain. It's off by default; turn it on for a demo instance and leave it off where organizations are set up by a platform admin.
+While the platform-only `registration` feature is on, anyone can create an account and an organization from the landing page on the platform domain. It's off by default; switch it on for a demo instance under **Features** in the platform admin area, or with `feature:enable registration` (`docker compose run --rm app feature:enable registration` on the server), and leave it off where organizations are set up by a platform admin.
 
 1. **Account:** name, email and password. A six-digit code is emailed to the address (locally it's in Mailpit at `http://localhost:8025`, or in the server log with `MAIL_MAILER=log`).
 2. **Confirm email:** the code expires after 10 minutes, and after 5 wrong tries a new one must be sent.
@@ -381,8 +385,10 @@ Run any of these with `laravel <command>`, or `cargo run -- <command>` without t
 | `mail:test <address>`         | Sends a test email through the configured mailer, straight away. Warns when the mailer is `log` or `mailpit`, which deliver to no real inbox.                                                                                                                                                                                                                                                                                                                                                                     | After setting up a mail provider, or when email seems not to arrive.                                                                                               |
 | `dev:certs`                   | Trusts mkcert's local certificate authority and writes a certificate for `PLATFORM_DOMAIN` and its subdomains to `infra/certs/`, for Traefik. Skips if one exists; `--force` replaces it. Refuses to run outside `APP_ENV=local`.                                                                                                                                                                                                                                                                                 | Once per machine, before starting Traefik, or after changing `PLATFORM_DOMAIN`.                                                                                    |
 | `dev:workflow-races`          | Races workflow actions against each other on the real database (the last two approvals of a level, the same approval twice, an approval and a rejection, two starts, two new workflows for one document, discarding a draft while it starts, a recall and an approval, two recalls), each call committing on its own connection, and checks every outcome. Runs each race 20 times (`--rounds` to change), deletes everything it made, and exits `1` if any round failed. Refuses to run outside `APP_ENV=local`. | After changing how workflows start or decide. Automated tests can't catch these races: each runs in one uncommitted transaction.                                   |
-| `setup:fresh`                 | Runs `dev:certs`, `migrate`, `setup`, `setup_dev`, `db:seed permissions` and `settings:defaults --tenants` in order, stopping at the first failure.                                                                                                                                                                                                                                                                                                                                                               | To set up a new local environment.                                                                                                                                 |
-| `setup_dev`                   | Creates the development platform admin (`admin@paperless.org`), the `PAPERLESS` organization on the platform domain and the `Acme` organization on `acme.<platform domain>` with the admin as a member of both, and 10 development users in `PAPERLESS`. Existing records are reused; the 10 users are added on every run.                                                                                                                                                                                        | Local development only.                                                                                                                                            |
+| `setup:fresh-dev`             | Runs `dev:certs`, `migrate`, `setup`, `db:seed permissions`, `platform:admin` (the dev admin, password `password`), `organization:create` for PAPERLESS and Acme, `demo:users --tenant paperless --members 10`, `settings:defaults --tenants` and `feature:enable registration` in order, stopping at the first failure. Refuses to run in production.                                                                                                                                                            | To set up a new local environment.                                                                                                                                 |
+| `demo:users --tenant <slug>`  | Creates the demo account (`--email`, default `demo@paperless.org`) as the organization's Admin, points Prefilled sign-in at it with a random password and switches it on; `--members <n>` adds sample members. The organization must be on the platform domain.                                                                                                                                                                                                                                                   | Locally (through `setup:fresh-dev`) and on staging.                                                                                                                |
+| `setup:fresh-prod <email>`    | Runs `migrate`, `setup`, `settings:defaults`, `platform:admin <email> --name …`, `db:seed permissions` and `feature:list` in order, stopping at the first failure. Leaves every feature as it is (all off on a new server).                                                                                                                                                                                                                                                                                       | Once, on a new server.                                                                                                                                             |
+| `organization:create <name>`  | Creates an organization (`--slug`, `--domain`) allowed every permission, with its Admin role held by every platform admin and by `--admin <email>`, an existing user who also becomes a member. Leaves an existing slug alone, apart from `--admin`. Needs `db:seed permissions` first.                                                                                                                                                                                                                           | From setup scripts; the **Organizations** page does the same.                                                                                                      |
 | `db:seed permissions`         | Adds every permission in `PermissionName` to the `permissions` table, gives every organization a protected Admin role granting what it's allowed, and assigns that role to every platform admin. Existing rows are left alone.                                                                                                                                                                                                                                                                                    | After adding a permission. A platform admin must then allow new permissions for existing organizations.                                                            |
 | `settings:defaults`           | Stores the built-in defaults as rows: platform notification settings (every notification on every channel: on, and organizations may change it) and platform settings such as `max_pdf_upload_mb`. Fills in only what's missing.                                                                                                                                                                                                                                                                                  | Optional. Everything works without it, because a missing row means the default. Run it to see the defaults stored, or after adding a notification type or setting. |
 | `settings:defaults --tenants` | Also stores each organization's settings, such as `documents.per_page`.                                                                                                                                                                                                                                                                                                                                                                                                                                           | As above.                                                                                                                                                          |
@@ -496,14 +502,11 @@ cp .env.example .env                   # fill in every value; secrets: openssl r
 ./deploy.sh deploy-2026-12-09          # a published tag (below): pull, migrate, seed permissions, start
 docker compose logs -f traefik         # wait for the certificate: "Register..." then no ACME errors
 
-docker compose run --rm app setup                              # storage bucket and upload webhook
-docker compose run --rm app settings:defaults
-docker compose run --rm app platform:admin you@example.com --name "Your Name"
-docker compose run --rm app db:seed permissions --force        # gives the new admin the Admin role
+docker compose run --rm app setup:fresh-prod you@example.com --name "Your Name"
 docker compose run --rm app mail:test you@example.com
 ```
 
-`platform:admin` prints a random password once. Sign in at `https://DOMAIN/login`, change it through _Forgot password?_ if you like, and create organizations under **Organizations**. Each one lives at `https://<subdomain>.DOMAIN`.
+`setup:fresh-prod` sets up storage and the default settings, creates you as platform admin (printing a random password once) and lists the features, which all start off; switch them on under **Features** when you want them. Sign in at `https://DOMAIN/login`, change it through _Forgot password?_ if you like, and create organizations under **Organizations**. Each one lives at `https://<subdomain>.DOMAIN`.
 
 ### Updating
 
@@ -552,6 +555,36 @@ BUILD_LOCALLY=1 infra/production/deploy.sh deploy-<name>
 - **Storage CORS allows any origin.** RustFS accepts only exact origins or `*`, and organization subdomains are created at runtime, so it has to be `*`. In that mode RustFS never sends credentials. A signed URL is the only thing that grants access, and it expires.
 - **The RustFS console** listens only on the server's loopback: `ssh -L 9001:127.0.0.1:9001 server`, then open `http://localhost:9001`.
 - **Queue and cache run in PostgreSQL.** That's enough for a small deployment. Watch queue delays (`SELECT count(*), min(available_at) FROM jobs`) and database load as usage grows.
+
+### Telegram ops group
+
+Paperless can report to a Telegram group: a daily heartbeat (sent through the queue, so its arrival shows the scheduler, queue worker and database all work) and alerts within five minutes of failed jobs or a stuck queue, at most one an hour per problem. Every message starts with the app name and `APP_ENV`, so one group can serve production and test servers alike. It can't tell you the whole server is down; for that, point an outside check such as UptimeRobot at `https://DOMAIN/up`.
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) (`/newbot`) and keep its token.
+2. Create a group, turn on **Topics** in its settings, and add topics such as _Heartbeat_ and _Alerts_.
+3. Add the bot to the group as a member that may post.
+4. In each topic, post a message, then _Copy Message Link_: `https://t.me/c/1234567890/7/15` means the group is `-1001234567890` (prefix `-100`) and the topic is `7`.
+5. Set them in `infra/production/.env`, then apply and check:
+
+```bash
+TELEGRAM_BOT_TOKEN=123456:ABC...
+TELEGRAM_OPS_CHAT_ID=-1001234567890
+TELEGRAM_HEARTBEAT_TOPIC_ID=7
+TELEGRAM_ALERTS_TOPIC_ID=8
+OPS_TIMEZONE=Indian/Maldives      # the heartbeat's clock; the app itself stays in UTC
+OPS_HEARTBEAT_HOUR=9
+```
+
+```bash
+docker compose up -d
+docker compose run --rm app feature:enable telegram
+docker compose run --rm app feature:enable ops_telegram
+docker compose run --rm app ops:test       # sends the heartbeat and a test alert now
+```
+
+Two platform-only feature flags, stored in the database and off until enabled, switch it at any time without a deploy or restart: `telegram` is the whole Telegram integration (off means nothing at all is sent), and `ops_telegram` is the heartbeat and alerts (`feature:disable ops_telegram` silences just those). It has nothing to do with organizations: Telegram notifications for their members are switched per organization (`telegram_notifications`), each opting in on its own, including the one that runs the platform; the `telegram` switch can stop them but never opts an organization in. and `feature:list` shows where each flag stands. Without a token, nothing is sent either.
+
+Flags can also be switched per organization, for features rolled out to some organizations first: `feature:enable <name> --tenant <slug>`, and `feature:list --tenant <slug>` shows that organization's flags. Each flag is either app-wide or per organization, and the commands say so if you mix them up. Platform admins can do all of this from **Features** in the platform admin area too, which also shows who switched each flag and when; every switch, from the page or the console, is recorded in `feature_changes`.
 
 ### Backups
 

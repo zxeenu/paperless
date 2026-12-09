@@ -1,15 +1,14 @@
+use app::features;
 use app::models::{PermissionName, Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User};
 use app::registration::RegistrationCodeEmail;
-use laravel::mail;
 use laravel::testing::prelude::*;
+use laravel::{feature, mail};
 use serde_json::json;
 
 const PLATFORM: &str = "platform.paperless.test";
 
-fn app_with_registration() -> Application {
-    app::testing::configure()
-        .with_env("REGISTRATION_ENABLED", "true")
-        .create()
+fn open_registration() {
+    feature::fake(features::registration, true);
 }
 
 fn account() -> serde_json::Value {
@@ -40,8 +39,9 @@ async fn registration_is_off_unless_enabled(app: Application) -> laravel::Result
     Ok(())
 }
 
-#[laravel::test(app = app_with_registration)]
+#[laravel::test]
 async fn registration_happens_only_on_the_platform_domain(app: Application) -> laravel::Result<()> {
+    open_registration();
     let tenant = Tenant::factory().create().await?;
 
     app.get("/register")
@@ -57,10 +57,11 @@ async fn registration_happens_only_on_the_platform_domain(app: Application) -> l
     Ok(())
 }
 
-#[laravel::test(app = app_with_registration)]
+#[laravel::test]
 async fn people_sign_up_confirm_their_email_and_land_in_their_new_organization(
     app: Application,
 ) -> laravel::Result<()> {
+    open_registration();
     let mail = mail::fake();
 
     let started = app.post("/register").header("Host", PLATFORM).json(account()).await;
@@ -161,8 +162,9 @@ async fn people_sign_up_confirm_their_email_and_land_in_their_new_organization(
     Ok(())
 }
 
-#[laravel::test(app = app_with_registration)]
+#[laravel::test]
 async fn sign_ups_need_a_new_address_and_a_free_organization_name(app: Application) -> laravel::Result<()> {
+    open_registration();
     let mail = mail::fake();
     User::factory()
         .state(|user, _| user.email("taken@example.com".to_string()))
@@ -225,8 +227,9 @@ async fn sign_ups_need_a_new_address_and_a_free_organization_name(app: Applicati
     Ok(())
 }
 
-#[laravel::test(app = app_with_registration)]
+#[laravel::test]
 async fn too_many_wrong_codes_need_a_new_one(app: Application) -> laravel::Result<()> {
+    open_registration();
     let mail = mail::fake();
 
     let mut response = app.post("/register").header("Host", PLATFORM).json(account()).await;
@@ -269,6 +272,22 @@ async fn too_many_wrong_codes_need_a_new_one(app: Application) -> laravel::Resul
         .json(json!({ "code": new_code }))
         .await
         .assert_redirect_to("/register/organization");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn platform_admins_open_registration_from_the_features_page(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+
+    app.put("/platform/features/registration")
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .json(json!({ "active": true }))
+        .await
+        .assert_redirect();
+
+    app.get("/register").header("Host", PLATFORM).await.assert_ok();
 
     Ok(())
 }

@@ -30,20 +30,15 @@ export default function Login({
     contact_email,
     registration_open,
     home_url: homeUrl,
+    prefill_email,
+    prefill_password,
 }: PageProps) {
     const sharedData = useSharedPageProps();
-    const defaultData =
-        sharedData.environment === "local"
-            ? {
-                  email: "admin@paperless.org",
-                  password: "password",
-                  remember: true,
-              }
-            : {
-                  email: "",
-                  password: "",
-                  remember: false,
-              };
+    const defaultData = {
+        email: prefill_email ?? "",
+        password: prefill_password ?? "",
+        remember: prefill_email !== null && prefill_email !== undefined,
+    };
 
     const { data, setData, post, processing, errors } = useForm<LoginForm>(defaultData);
 

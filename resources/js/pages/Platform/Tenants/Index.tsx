@@ -1,5 +1,6 @@
-import { router, useForm } from "@inertiajs/react";
+import { Link, router, useForm } from "@inertiajs/react";
 import {
+    Anchor,
     Badge,
     Button,
     Checkbox,
@@ -22,6 +23,7 @@ import { modals } from "@mantine/modals";
 import {
     IconBuilding,
     IconCopy,
+    IconFlag,
     IconKey,
     IconPencil,
     IconPhoto,
@@ -34,6 +36,7 @@ import { type FormEvent, useState } from "react";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import LogoForm from "@/components/LogoForm";
 import PageHeader from "@/components/PageHeader";
+import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["PlatformTenantsPageProps"];
@@ -45,7 +48,7 @@ type TenantRole = Tenant["roles"][number];
 
 type Dialog =
     | { kind: "permissions" | "copy" | "details" | "logo"; tenant: Tenant }
-    | { kind: "roles"; tenantId: string }
+    | { kind: "roles" | "features"; tenantId: string }
     | { kind: "new" }
     | null;
 
@@ -338,6 +341,54 @@ function setProtected(role: TenantRole, protect: boolean) {
     });
 }
 
+/** The features switched for this organization alone, each with its switch. */
+function FeaturesList({ tenant }: { tenant: Tenant }) {
+    return (
+        <Stack gap="md">
+            <Text size="sm" c="dimmed">
+                These apply to {tenant.name} only. Every switch is recorded, and the{" "}
+                <Anchor component={Link} href="/platform/features" size="sm">
+                    Features page
+                </Anchor>{" "}
+                shows them across every organization.
+            </Text>
+            {tenant.features.map((feature, index) => (
+                <Stack key={feature.name} gap="md">
+                    {index > 0 && <Divider />}
+                    <Group justify="space-between" wrap="nowrap" align="flex-start">
+                        <Stack gap={4} style={{ minWidth: 0 }}>
+                            <Text fw={600} size="sm">
+                                {feature.label}
+                            </Text>
+                            {feature.description && (
+                                <Text size="sm" c="dimmed">
+                                    {feature.description}
+                                </Text>
+                            )}
+                            <Text size="xs" c="dimmed">
+                                {feature.last_change
+                                    ? `Switched ${formatDate(feature.last_change.at)} by ${feature.last_change.by_name ?? "the console"}`
+                                    : "Never switched"}
+                            </Text>
+                        </Stack>
+                        <Switch
+                            checked={feature.active}
+                            aria-label={`${feature.label} for ${tenant.name}`}
+                            onChange={(event) =>
+                                router.put(
+                                    `/platform/tenants/${tenant.id}/features/${encodeURIComponent(feature.name)}`,
+                                    { active: event.currentTarget.checked },
+                                    { preserveScroll: true, preserveState: true },
+                                )
+                            }
+                        />
+                    </Group>
+                </Stack>
+            ))}
+        </Stack>
+    );
+}
+
 /** The organization's roles, each with a switch for its protection. */
 function RolesList({ tenant }: { tenant: Tenant }) {
     if (tenant.roles.length === 0) {
@@ -414,6 +465,10 @@ export default function PlatformTenantsIndex(props: PageProps) {
         dialog?.kind === "roles"
             ? props.tenants.find((tenant) => tenant.id === dialog.tenantId)
             : undefined;
+    const featuresTenant =
+        dialog?.kind === "features"
+            ? props.tenants.find((tenant) => tenant.id === dialog.tenantId)
+            : undefined;
     const [search, setSearch] = useState(props.filters.search);
     const searchLater = useDebouncedCallback((term: string) => {
         router.get("/platform/tenants", term.trim() ? { search: term.trim() } : {}, {
@@ -452,6 +507,13 @@ export default function PlatformTenantsIndex(props: PageProps) {
                     label: "Roles",
                     icon: <IconShieldLock size={16} />,
                     run: (tenant) => setDialog({ kind: "roles", tenantId: tenant.id }),
+                },
+                {
+                    key: "features",
+                    label: "Features",
+                    icon: <IconFlag size={16} />,
+                    hidden: (tenant) => tenant.features.length === 0,
+                    run: (tenant) => setDialog({ kind: "features", tenantId: tenant.id }),
                 },
                 {
                     key: "copy",
@@ -649,6 +711,16 @@ export default function PlatformTenantsIndex(props: PageProps) {
                 title={`${rolesTenant?.name ?? "Organization"} roles`}
             >
                 {rolesTenant && <RolesList tenant={rolesTenant} />}
+            </Drawer>
+
+            <Drawer
+                opened={dialog?.kind === "features"}
+                onClose={close}
+                position="right"
+                size="md"
+                title={`${featuresTenant?.name ?? "Organization"} features`}
+            >
+                {featuresTenant && <FeaturesList tenant={featuresTenant} />}
             </Drawer>
 
             <Modal

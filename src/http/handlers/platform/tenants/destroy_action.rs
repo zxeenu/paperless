@@ -1,6 +1,7 @@
 use laravel::auth::Authenticated;
 use laravel::db;
 use laravel::db::sqlx::types::uuid;
+use laravel::feature::{self, AnyFlag, HasFeatures as _};
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
 use route_macros::delete;
@@ -8,9 +9,9 @@ use route_macros::delete;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
 use crate::models::{
-    Document, Folder, FolderDocument, FolderShare, Group, GroupMember, GroupShareGrant, ImpersonationLog,
-    PermissionAssignment, Role, RoleAssignment, RolePermission, Tenant, TenantPermission, TenantUser, User,
-    UserSignatureDocument,
+    Document, FeatureChange, Folder, FolderDocument, FolderShare, Group, GroupMember, GroupShareGrant,
+    ImpersonationLog, PermissionAssignment, Role, RoleAssignment, RolePermission, Tenant, TenantPermission, TenantUser,
+    User, UserSignatureDocument,
 };
 
 /// Deletes an organization that nobody belongs to and that holds no documents or signatures,
@@ -91,11 +92,19 @@ pub async fn handler(
             .delete()
             .await?;
         Group::query().filter(Group::tenant_id.eq(id)).delete().await?;
+        FeatureChange::query()
+            .filter(FeatureChange::tenant_id.eq(id))
+            .delete()
+            .await?;
         Tenant::query().filter(Tenant::id.eq(id)).delete().await?;
 
         Ok(())
     })
     .await?;
+
+    for flag in feature::defined().filter(AnyFlag::is_for::<Tenant>) {
+        tenant.features().forget(flag).await?;
+    }
 
     Ok(inertia
         .flash("message", Message::info(format!("{} was deleted.", tenant.name)))

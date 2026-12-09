@@ -1,9 +1,11 @@
 use crate::config::domains::Domains;
+use crate::features;
 use crate::http::cross_domain::url_on;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
-use crate::models::{ConfigKey, DynamicPlatformConfig, DynamicTenantConfig, Tenant};
+use crate::models::{ConfigKey, DynamicPlatformConfig, DynamicTenantConfig, PlatformConfigKey, Tenant};
 use crate::registration::registration_open;
 use laravel::config::Section;
+use laravel::feature;
 use laravel::http::Request;
 use laravel::inertia::{self, Page};
 use route_macros::get;
@@ -23,6 +25,10 @@ pub struct LoginPageProps {
     pub registration_open: bool,
     /// The landing page on the platform domain, where "Home" leads from any domain.
     pub home_url: String,
+    /// The platform's prefilled account, while the `sign_in_prefill` feature is on. Only on the
+    /// platform domain: the account belongs to no organization, so it can't sign in on theirs.
+    pub prefill_email: Option<String>,
+    pub prefill_password: Option<String>,
 }
 
 #[get(
@@ -41,6 +47,9 @@ pub async fn handler(domains: Section<Domains>, request: Request) -> laravel::Re
         None => None,
     };
 
+    let on_platform = request.host().eq_ignore_ascii_case(&domains.platform);
+    let (prefill_email, prefill_password) = if on_platform { prefill().await? } else { None }.unzip();
+
     Ok(inertia::render(
         "Login",
         LoginPageProps {
@@ -48,8 +57,22 @@ pub async fn handler(domains: Section<Domains>, request: Request) -> laravel::Re
             logo_url: tenant.as_ref().and_then(Tenant::logo_url),
             welcome_message,
             contact_email: DynamicPlatformConfig::contact_email().await?,
-            registration_open: registration_open(&request.host()),
+            registration_open: registration_open(&request.host()).await?,
             home_url: url_on(&request.url(), &domains.platform, "/"),
+            prefill_email,
+            prefill_password,
         },
     ))
+}
+
+/// The email and password to fill in, if any. Both are needed: half an account helps nobody.
+async fn prefill() -> laravel::Result<Option<(String, String)>> {
+    if !feature::active(features::sign_in_prefill).await? {
+        return Ok(None);
+    }
+
+    let email = DynamicPlatformConfig::text(PlatformConfigKey::SignInPrefillEmail).await?;
+    let password = DynamicPlatformConfig::text(PlatformConfigKey::SignInPrefillPassword).await?;
+
+    Ok(email.zip(password))
 }

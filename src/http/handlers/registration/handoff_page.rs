@@ -1,9 +1,8 @@
 use laravel::auth::Auth;
-use laravel::config::Section;
 use laravel::prelude::*;
 use route_macros::get;
 
-use crate::config::registration::Registration;
+use crate::features;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::models::{TenantUser, User};
 use crate::registration::redeem_handoff;
@@ -16,12 +15,8 @@ use crate::tenancy::current_tenant_id;
     responses(302, 404),
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)
 )]
-pub async fn handler(
-    registration: Section<Registration>,
-    auth: Auth<User>,
-    Params(token): Params<String>,
-) -> laravel::Result<Redirect> {
-    if !registration.enabled {
+pub async fn handler(auth: Auth<User>, Params(token): Params<String>) -> laravel::Result<Redirect> {
+    if !laravel::feature::active(features::registration).await? {
         laravel::abort!(404);
     }
 

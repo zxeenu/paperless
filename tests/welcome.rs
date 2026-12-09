@@ -1,4 +1,6 @@
+use app::features;
 use app::models::{DynamicPlatformConfig, PlatformConfigKey, User, tenant::Tenant, tenant_user::TenantUser};
+use laravel::feature;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -107,6 +109,47 @@ async fn authenticated_tenant_members_can_access_the_documents_page(app: Applica
         .acting_as(&user)
         .await
         .assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_sign_in_form_is_filled_in_only_while_prefill_is_on_and_set(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    DynamicPlatformConfig::set(
+        PlatformConfigKey::SignInPrefillEmail,
+        json!("demo@paperless.example"),
+        admin.id,
+    )
+    .await?;
+
+    let login = || app.get("/login").header("Host", PLATFORM);
+    login()
+        .await
+        .assert_inertia()
+        .equals("prefill_email", serde_json::Value::Null)
+        .equals("prefill_password", serde_json::Value::Null);
+
+    feature::fake(features::sign_in_prefill, true);
+    login()
+        .await
+        .assert_inertia()
+        .equals("prefill_email", serde_json::Value::Null);
+
+    DynamicPlatformConfig::set(PlatformConfigKey::SignInPrefillPassword, json!("try-it-out"), admin.id).await?;
+    login()
+        .await
+        .assert_inertia()
+        .equals("prefill_email", "demo@paperless.example")
+        .equals("prefill_password", "try-it-out");
+
+    let tenant = Tenant::factory().create().await?;
+    app.get("/login")
+        .header("Host", &tenant.domain)
+        .await
+        .assert_inertia()
+        .equals("prefill_email", serde_json::Value::Null)
+        .equals("prefill_password", serde_json::Value::Null);
 
     Ok(())
 }

@@ -15,6 +15,10 @@ pub enum PlatformConfigKey {
     MaxPdfUploadMb,
     #[serde(rename = "demo_url")]
     DemoUrl,
+    #[serde(rename = "sign_in_prefill_email")]
+    SignInPrefillEmail,
+    #[serde(rename = "sign_in_prefill_password")]
+    SignInPrefillPassword,
 }
 
 /// The most a platform admin can allow a PDF to be, in MB.
@@ -25,6 +29,8 @@ impl ConfigKeyDefinition for PlatformConfigKey {
         PlatformConfigKey::ContactEmailAddress,
         PlatformConfigKey::MaxPdfUploadMb,
         PlatformConfigKey::DemoUrl,
+        PlatformConfigKey::SignInPrefillEmail,
+        PlatformConfigKey::SignInPrefillPassword,
     ];
 
     fn name(self) -> &'static str {
@@ -32,6 +38,8 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::ContactEmailAddress => "contact_email_address",
             PlatformConfigKey::MaxPdfUploadMb => "max_pdf_upload_mb",
             PlatformConfigKey::DemoUrl => "demo_url",
+            PlatformConfigKey::SignInPrefillEmail => "sign_in_prefill_email",
+            PlatformConfigKey::SignInPrefillPassword => "sign_in_prefill_password",
         }
     }
 
@@ -40,6 +48,8 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::ContactEmailAddress => "Contact email address",
             PlatformConfigKey::MaxPdfUploadMb => "Largest PDF upload (MB)",
             PlatformConfigKey::DemoUrl => "Demo link",
+            PlatformConfigKey::SignInPrefillEmail => "Prefilled sign-in email",
+            PlatformConfigKey::SignInPrefillPassword => "Prefilled sign-in password",
         }
     }
 
@@ -54,6 +64,12 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::DemoUrl => {
                 "Where the landing page's “Try the demo” buttons lead, such as https://demo.example.com/login. Leave empty for this app's own sign-in page."
             }
+            PlatformConfigKey::SignInPrefillEmail => {
+                "Filled in on the platform domain's sign-in page while the “Prefilled sign-in” feature is on, for staging or a demo. Shown to anyone who opens the page: on a server, use a throwaway account, never a platform admin."
+            }
+            PlatformConfigKey::SignInPrefillPassword => {
+                "The password filled in with the prefilled email. Anyone who opens the platform's sign-in page can read it while the feature is on."
+            }
         }
     }
 
@@ -61,7 +77,9 @@ impl ConfigKeyDefinition for PlatformConfigKey {
         match self {
             PlatformConfigKey::ContactEmailAddress => ConfigType::String,
             PlatformConfigKey::MaxPdfUploadMb => ConfigType::Number,
-            PlatformConfigKey::DemoUrl => ConfigType::String,
+            PlatformConfigKey::DemoUrl
+            | PlatformConfigKey::SignInPrefillEmail
+            | PlatformConfigKey::SignInPrefillPassword => ConfigType::String,
         }
     }
 
@@ -69,7 +87,9 @@ impl ConfigKeyDefinition for PlatformConfigKey {
         match self {
             PlatformConfigKey::ContactEmailAddress => json!(""),
             PlatformConfigKey::MaxPdfUploadMb => json!(25),
-            PlatformConfigKey::DemoUrl => json!(""),
+            PlatformConfigKey::DemoUrl
+            | PlatformConfigKey::SignInPrefillEmail
+            | PlatformConfigKey::SignInPrefillPassword => json!(""),
         }
     }
 
@@ -77,7 +97,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
         self.value_type().check(value)?;
 
         match self {
-            PlatformConfigKey::ContactEmailAddress => match value.as_str() {
+            PlatformConfigKey::ContactEmailAddress | PlatformConfigKey::SignInPrefillEmail => match value.as_str() {
                 Some(email) if !email.is_empty() && !looks_like_email(email) => Err("Must be an email address."),
                 _ => Ok(()),
             },
@@ -91,6 +111,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
                 }
                 _ => Ok(()),
             },
+            PlatformConfigKey::SignInPrefillPassword => Ok(()),
         }
     }
 }
@@ -181,6 +202,16 @@ impl DynamicPlatformConfig {
         Ok(chosen)
     }
 
+    /// The platform's value for a text setting, trimmed, or `None` when it's empty.
+    pub async fn text(key: PlatformConfigKey) -> laravel::Result<Option<String>> {
+        Ok(Self::current(key)
+            .await?
+            .as_str()
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+            .map(str::to_string))
+    }
+
     /// Every key with a stored value, as name and value pairs.
     pub async fn stored() -> laravel::Result<Vec<(String, Value)>> {
         Ok(DynamicPlatformConfig::query()
@@ -192,24 +223,26 @@ impl DynamicPlatformConfig {
     }
 
     /// Stores `value` for `key`, which the caller has checked with [`ConfigKeyDefinition::check`].
-    pub async fn set(key: PlatformConfigKey, value: Value, by_user_id: uuid::Uuid) -> laravel::Result<()> {
+    /// `by_user_id` is `None` from the console.
+    pub async fn set(
+        key: PlatformConfigKey,
+        value: Value,
+        by_user_id: impl Into<Option<uuid::Uuid>>,
+    ) -> laravel::Result<()> {
+        let by_user_id = by_user_id.into();
         match DynamicPlatformConfig::query()
             .filter(DynamicPlatformConfig::key.eq(key.name()))
             .first()
             .await?
         {
             Some(mut config) => {
-                config
-                    .update()
-                    .value(value)
-                    .updated_by_user_id(Some(by_user_id))
-                    .await?;
+                config.update().value(value).updated_by_user_id(by_user_id).await?;
             }
             None => {
                 create!(DynamicPlatformConfig {
                     key: key.name(),
                     value: value,
-                    updated_by_user_id: Some(by_user_id),
+                    updated_by_user_id: by_user_id,
                 })
                 .await?;
             }

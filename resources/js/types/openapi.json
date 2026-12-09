@@ -6987,6 +6987,272 @@
                 }
             }
         },
+        "/platform/features": {
+            "get": {
+                "operationId": "featuresPage.handler",
+                "tags": ["FeaturesPage"],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlatformFeaturesPageProps"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/features/{feature}": {
+            "put": {
+                "operationId": "platform.features.updateAction.handler",
+                "tags": ["UpdateAction"],
+                "parameters": [
+                    {
+                        "name": "feature",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateFeatureRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/platform/impersonation-logs": {
             "get": {
                 "operationId": "platform.impersonationLogs.indexPage.handler",
@@ -9069,6 +9335,152 @@
                         "application/json": {
                             "schema": {
                                 "$ref": "#/components/schemas/UpdateTenantRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/tenants/{tenant}/features/{feature}": {
+            "put": {
+                "operationId": "platform.tenantFeatures.updateAction.handler",
+                "tags": ["UpdateAction"],
+                "parameters": [
+                    {
+                        "name": "tenant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "feature",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateFeatureRequest"
                             }
                         }
                     }
@@ -18317,6 +18729,34 @@
                 },
                 "required": ["tenant_id"]
             },
+            "AppWideFeature": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": ["string", "null"]
+                    },
+                    "active": {
+                        "type": "boolean"
+                    },
+                    "last_change": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/LastChange"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": ["name", "label", "active"]
+            },
             "ApprovalHistoryEntry": {
                 "type": "object",
                 "properties": {
@@ -19190,6 +19630,32 @@
                 },
                 "required": ["message"]
             },
+            "FeatureChangeEntry": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "feature_label": {
+                        "type": "string"
+                    },
+                    "organization_name": {
+                        "type": ["string", "null"],
+                        "description": "The organization, for a per-organization feature."
+                    },
+                    "active": {
+                        "type": "boolean"
+                    },
+                    "by_name": {
+                        "type": ["string", "null"]
+                    },
+                    "at": {
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "feature_label", "active", "at"]
+            },
             "FieldInput": {
                 "type": "object",
                 "properties": {
@@ -19850,6 +20316,20 @@
                 },
                 "required": ["demo_url", "registration_open"]
             },
+            "LastChange": {
+                "type": "object",
+                "properties": {
+                    "by_name": {
+                        "type": ["string", "null"],
+                        "description": "`None` when switched from the console."
+                    },
+                    "at": {
+                        "type": "string"
+                    }
+                },
+                "required": ["at"],
+                "description": "Who last switched a feature, and when."
+            },
             "Login": {
                 "type": "object",
                 "properties": {
@@ -19892,6 +20372,13 @@
                     "home_url": {
                         "type": "string",
                         "description": "The landing page on the platform domain, where \"Home\" leads from any domain."
+                    },
+                    "prefill_email": {
+                        "type": ["string", "null"],
+                        "description": "The platform's prefilled account, while the `sign_in_prefill` feature is on. Only on the\nplatform domain: the account belongs to no organization, so it can't sign in on theirs."
+                    },
+                    "prefill_password": {
+                        "type": ["string", "null"]
                     }
                 },
                 "required": ["registration_open", "home_url"]
@@ -20304,6 +20791,49 @@
                         "description": "Only documents this member uploaded."
                     }
                 }
+            },
+            "OrganizationFeature": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": ["string", "null"]
+                    },
+                    "organizations": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OrganizationFeatureState"
+                        }
+                    }
+                },
+                "required": ["name", "label", "organizations"]
+            },
+            "OrganizationFeatureState": {
+                "type": "object",
+                "properties": {
+                    "tenant": {
+                        "$ref": "#/components/schemas/TenantOption"
+                    },
+                    "active": {
+                        "type": "boolean"
+                    },
+                    "last_change": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/LastChange"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": ["tenant", "active"]
             },
             "OrganizationNotificationsPageProps": {
                 "type": "object",
@@ -20878,6 +21408,36 @@
                 },
                 "required": ["tenant_id", "role_id"]
             },
+            "PlatformFeaturesPageProps": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "app_wide": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AppWideFeature"
+                        },
+                        "description": "Features with one value for the whole platform."
+                    },
+                    "per_organization": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OrganizationFeature"
+                        },
+                        "description": "Features switched for each organization on its own."
+                    },
+                    "recent_changes": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FeatureChangeEntry"
+                        },
+                        "description": "The latest switches, newest first."
+                    }
+                },
+                "required": ["title", "app_wide", "per_organization", "recent_changes"]
+            },
             "PlatformGrantPermissionRequest": {
                 "type": "object",
                 "properties": {
@@ -21228,6 +21788,35 @@
                 },
                 "required": ["title", "configs"]
             },
+            "PlatformTenantFeature": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": ["string", "null"]
+                    },
+                    "active": {
+                        "type": "boolean"
+                    },
+                    "last_change": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/LastChange"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": ["name", "label", "active"],
+                "description": "A feature switched for this organization alone."
+            },
             "PlatformTenantListItem": {
                 "type": "object",
                 "properties": {
@@ -21270,6 +21859,13 @@
                             "$ref": "#/components/schemas/PlatformTenantRole"
                         },
                         "description": "The organization's roles, alphabetically, for protecting them."
+                    },
+                    "features": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PlatformTenantFeature"
+                        },
+                        "description": "The features switched per organization, with where this one stands."
                     }
                 },
                 "required": [
@@ -21280,7 +21876,8 @@
                     "member_count",
                     "has_documents",
                     "permissions",
-                    "roles"
+                    "roles",
+                    "features"
                 ]
             },
             "PlatformTenantRole": {
@@ -22778,6 +23375,16 @@
                 },
                 "required": ["value"],
                 "description": "A setting's new value: text, `true`/`false`, a number or an object, as the setting's type says."
+            },
+            "UpdateFeatureRequest": {
+                "type": "object",
+                "properties": {
+                    "active": {
+                        "type": "boolean"
+                    }
+                },
+                "required": ["active"],
+                "description": "Whether to turn a feature on or off."
             },
             "UpdateFieldsRequest": {
                 "type": "object",

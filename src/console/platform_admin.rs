@@ -14,6 +14,9 @@ async fn platform_admin(
     /// The admin's name, for a new user.
     #[arg(long, default_value = "Platform admin")]
     name: String,
+    /// The new admin's password, for development. Without it a random one is printed once.
+    #[arg(long)]
+    password: Option<String>,
     console: &mut Console,
 ) -> laravel::Result<u8> {
     let email = email.trim().to_lowercase();
@@ -30,7 +33,8 @@ async fn platform_admin(
             console.success(format!("{email} is now a platform admin."));
         }
         None => {
-            let password = laravel::str::random(24);
+            let chosen = password.is_some();
+            let password = password.unwrap_or_else(|| laravel::str::random(24));
             create!(User {
                 name: name,
                 email: email.clone(),
@@ -40,7 +44,9 @@ async fn platform_admin(
             })
             .await?;
             console.success(format!("Created platform admin {email}."));
-            console.line(format!("Password, shown only once: {password}"));
+            if !chosen {
+                console.line(format!("Password, shown only once: {password}"));
+            }
         }
     }
 

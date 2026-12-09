@@ -1,6 +1,7 @@
 //! Platform admin screens, on the platform domain, across every tenant.
 
 pub mod configs;
+pub mod features;
 pub mod impersonation_logs;
 pub mod memberships;
 pub mod notification_settings;
@@ -9,6 +10,7 @@ pub mod permission_assignments;
 pub mod role_assignments;
 pub mod role_protections;
 pub mod settings;
+pub mod tenant_features;
 pub mod tenant_logos;
 pub mod tenant_permission_copies;
 pub mod tenant_permissions;

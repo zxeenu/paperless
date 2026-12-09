@@ -1,0 +1,124 @@
+use laravel::console::{Console, command};
+use laravel::hash::{self, PasswordHash};
+use laravel::model::create;
+use laravel::str;
+use serde_json::json;
+
+use crate::config::domains::Domains;
+use crate::features;
+use crate::models::{DynamicPlatformConfig, PlatformConfigKey, Role, Tenant, TenantUser, User, UserRole};
+
+/// Creates the demo account the platform domain's sign-in page fills in: the organization's Admin
+/// (not a platform admin) with a random password, saved in the prefilled sign-in settings, with
+/// Prefilled sign-in switched on. `--members` adds that many sample members too.
+///
+/// Runs in any environment, staging included. Anyone who opens the platform's sign-in page sees
+/// the account's password.
+#[command("demo:users")]
+async fn demo_users(
+    /// The organization they join, by slug. It must be the one on the platform domain, the only
+    /// place the sign-in page is filled in.
+    #[arg(long)]
+    tenant: String,
+    /// How many sample members to add, with made-up names and emails.
+    #[arg(long, default_value_t = 0)]
+    members: usize,
+    /// The demo account's email address.
+    #[arg(long, default_value = "demo@paperless.org")]
+    email: String,
+    console: &mut Console,
+) -> laravel::Result<u8> {
+    let Some(tenant) = Tenant::query().filter(Tenant::slug.eq(&tenant)).first().await? else {
+        console.error(format!("No organization has the slug `{tenant}`."));
+        return Ok(1);
+    };
+    let platform = laravel::config().section::<Domains>().platform.clone();
+    if !tenant.domain.eq_ignore_ascii_case(&platform) {
+        console.error(format!(
+            "{} is at {}, but only the platform domain ({platform}) fills in its sign-in page. Use the organization on the platform domain.",
+            tenant.name, tenant.domain
+        ));
+        return Ok(1);
+    }
+
+    let email = email.trim().to_lowercase();
+    let demo = demo_admin(console, &tenant, &email).await?;
+    prefill_sign_in(console, &demo).await?;
+
+    for index in 1..=members {
+        let user = User::factory().create().await?;
+        join(&tenant, &user).await?;
+        console.info(format!("Created sample member {index}/{members}: {}", user.email));
+    }
+
+    Ok(0)
+}
+
+/// The demo account, created if it's missing, holding the organization's Admin role.
+async fn demo_admin(console: &mut Console, tenant: &Tenant, email: &str) -> laravel::Result<User> {
+    let user = match User::query().filter(User::email.eq(email)).first().await? {
+        Some(user) => user,
+        None => {
+            let user = create!(User {
+                name: "Demo".to_string(),
+                email: email.to_string(),
+                email_verified_at: laravel::now().timestamp(),
+                role: UserRole::Customer,
+                password: laravel::str::random(64),
+            })
+            .await?;
+            console.info(format!("Demo account {email} created."));
+            user
+        }
+    };
+
+    join(tenant, &user).await?;
+    // `db:seed permissions` fills in the Admin role's permissions if the organization has none yet.
+    Role::ensure_admin(tenant.id).await?.ensure_assigned(user.id).await?;
+
+    Ok(user)
+}
+
+/// Points the prefilled sign-in at the demo account and switches it on. The account keeps its
+/// password once the settings name it; otherwise it gets a new one.
+async fn prefill_sign_in(console: &mut Console, demo: &User) -> laravel::Result<()> {
+    let prefilled = DynamicPlatformConfig::text(PlatformConfigKey::SignInPrefillEmail).await?;
+    let password = DynamicPlatformConfig::text(PlatformConfigKey::SignInPrefillPassword).await?;
+
+    if prefilled.as_deref() != Some(demo.email.as_str()) || password.is_none() {
+        let password = laravel::str::random(24);
+        User::query()
+            .filter(User::id.eq(demo.id))
+            .update()
+            .password(PasswordHash::from(hash::make(&password).await?.into_string().as_str()))
+            .await?;
+        DynamicPlatformConfig::set(PlatformConfigKey::SignInPrefillEmail, json!(demo.email), None).await?;
+        DynamicPlatformConfig::set(PlatformConfigKey::SignInPrefillPassword, json!(password), None).await?;
+        console.info(format!(
+            "The platform's sign-in page now fills in {} with a new password.",
+            demo.email
+        ));
+    }
+
+    if !laravel::feature::active(features::sign_in_prefill).await? {
+        let flag = laravel::feature::find("sign_in_prefill").expect("`sign_in_prefill` is defined");
+        features::switch(flag, None, true, None).await?;
+        console.info("Prefilled sign-in switched on.");
+    }
+
+    Ok(())
+}
+
+async fn join(tenant: &Tenant, user: &User) -> laravel::Result<()> {
+    if !TenantUser::is_member(tenant.id, user.id).await? {
+        create!(TenantUser {
+            id: str::uuid(),
+            tenant_id: tenant.id,
+            user_id: user.id,
+            role: "customer".to_string(),
+        })
+        .await?;
+    }
+
+    Ok(())
+}

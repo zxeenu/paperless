@@ -1,5 +1,6 @@
 use laravel::auth::{Access, policy};
 use laravel::db::{self, sqlx::types::uuid};
+use laravel::feature::{HasFeatures, ScopeKey};
 use laravel::http::UploadedFile;
 use laravel::model::{BelongsTo, HasMany, model};
 use laravel::model::{Faker, IntoCreate, create, factory};
@@ -127,6 +128,13 @@ async fn retire_logo(logo_document_id: Option<uuid::Uuid>, by: &User) -> laravel
 }
 
 pub struct TenantPolicy;
+
+/// Organizations get their own feature flags, for features rolled out to some organizations first.
+impl HasFeatures for Tenant {
+    fn feature_key(&self) -> ScopeKey {
+        ScopeKey::new("Tenant", self.id)
+    }
+}
 
 #[policy]
 impl TenantPolicy {

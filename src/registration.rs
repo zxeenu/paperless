@@ -1,4 +1,4 @@
-//! Self-service sign-up, when `REGISTRATION_ENABLED` is on: an account, a code emailed to prove
+//! Self-service sign-up, while the `registration` feature is on: an account, a code emailed to prove
 //! the address, then an organization on its own subdomain of the platform domain.
 //!
 //! Nothing is written to the database until the last step, so an abandoned sign-up leaves no
@@ -11,7 +11,7 @@ use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
 use crate::config::domains::Domains;
-use crate::config::registration::Registration;
+use crate::features;
 use crate::models::Tenant;
 
 pub const SESSION_KEY: &str = "registration";
@@ -25,11 +25,11 @@ const RESERVED_SUBDOMAINS: &[&str] = &[
     "support", "vite", "www", "ws",
 ];
 
-/// Whether `host` takes sign-ups: only the platform domain, and only while they're enabled.
-pub fn registration_open(host: &str) -> bool {
-    let config = laravel::config();
+/// Whether `host` takes sign-ups: only the platform domain, and only while they're switched on.
+pub async fn registration_open(host: &str) -> laravel::Result<bool> {
+    let on_platform = host.eq_ignore_ascii_case(&laravel::config().section::<Domains>().platform);
 
-    config.section::<Registration>().enabled && host.eq_ignore_ascii_case(&config.section::<Domains>().platform)
+    Ok(on_platform && laravel::feature::active(features::registration).await?)
 }
 
 /// A sign-up in progress, kept in the session.

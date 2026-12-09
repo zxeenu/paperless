@@ -628,6 +628,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/platform/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["featuresPage.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/features/{feature}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["platform.features.updateAction.handler"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/platform/impersonation-logs": {
         parameters: {
             query?: never;
@@ -786,6 +818,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["platform.tenants.updateAction.handler"];
+        trace?: never;
+    };
+    "/platform/tenants/{tenant}/features/{feature}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["platform.tenantFeatures.updateAction.handler"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/platform/tenants/{tenant}/logo": {
@@ -1782,6 +1830,13 @@ export interface components {
             /** Format: uuid */
             tenant_id: string;
         };
+        AppWideFeature: {
+            name: string;
+            label: string;
+            description?: string | null;
+            active: boolean;
+            last_change?: components["schemas"]["LastChange"] | null;
+        };
         ApprovalHistoryEntry: {
             /** Format: uuid */
             id: string;
@@ -2102,6 +2157,16 @@ export interface components {
         ErrorResponse: {
             message: string;
         };
+        FeatureChangeEntry: {
+            /** Format: uuid */
+            id: string;
+            feature_label: string;
+            /** @description The organization, for a per-organization feature. */
+            organization_name?: string | null;
+            active: boolean;
+            by_name?: string | null;
+            at: string;
+        };
         FieldInput: {
             /** Format: uuid */
             participant_id: string;
@@ -2365,6 +2430,12 @@ export interface components {
             /** @description Whether people can sign up and create their own organization here. */
             registration_open: boolean;
         };
+        /** @description Who last switched a feature, and when. */
+        LastChange: {
+            /** @description `None` when switched from the console. */
+            by_name?: string | null;
+            at: string;
+        };
         Login: {
             /** Format: email */
             email: string;
@@ -2387,6 +2458,12 @@ export interface components {
             registration_open: boolean;
             /** @description The landing page on the platform domain, where "Home" leads from any domain. */
             home_url: string;
+            /**
+             * @description The platform's prefilled account, while the `sign_in_prefill` feature is on. Only on the
+             *     platform domain: the account belongs to no organization, so it can't sign in on theirs.
+             */
+            prefill_email?: string | null;
+            prefill_password?: string | null;
         };
         MarkReadRequest: {
             /**
@@ -2527,6 +2604,17 @@ export interface components {
              * @description Only documents this member uploaded.
              */
             owner?: string | null;
+        };
+        OrganizationFeature: {
+            name: string;
+            label: string;
+            description?: string | null;
+            organizations: components["schemas"]["OrganizationFeatureState"][];
+        };
+        OrganizationFeatureState: {
+            tenant: components["schemas"]["TenantOption"];
+            active: boolean;
+            last_change?: components["schemas"]["LastChange"] | null;
         };
         OrganizationNotificationsPageProps: {
             title: string;
@@ -2748,6 +2836,15 @@ export interface components {
             role_id: string;
             expires_at?: string | null;
         };
+        PlatformFeaturesPageProps: {
+            title: string;
+            /** @description Features with one value for the whole platform. */
+            app_wide: components["schemas"]["AppWideFeature"][];
+            /** @description Features switched for each organization on its own. */
+            per_organization: components["schemas"]["OrganizationFeature"][];
+            /** @description The latest switches, newest first. */
+            recent_changes: components["schemas"]["FeatureChangeEntry"][];
+        };
         PlatformGrantPermissionRequest: {
             /** Format: uuid */
             tenant_id: string;
@@ -2891,6 +2988,14 @@ export interface components {
             /** @description Every platform-wide setting, with its current value. */
             configs: components["schemas"]["ConfigItem"][];
         };
+        /** @description A feature switched for this organization alone. */
+        PlatformTenantFeature: {
+            name: string;
+            label: string;
+            description?: string | null;
+            active: boolean;
+            last_change?: components["schemas"]["LastChange"] | null;
+        };
         PlatformTenantListItem: {
             /** Format: uuid */
             id: string;
@@ -2907,6 +3012,8 @@ export interface components {
             permissions: components["schemas"]["PermissionName"][];
             /** @description The organization's roles, alphabetically, for protecting them. */
             roles: components["schemas"]["PlatformTenantRole"][];
+            /** @description The features switched per organization, with where this one stands. */
+            features: components["schemas"]["PlatformTenantFeature"][];
         };
         PlatformTenantRole: {
             /** Format: uuid */
@@ -3461,6 +3568,10 @@ export interface components {
         /** @description A setting's new value: text, `true`/`false`, a number or an object, as the setting's type says. */
         UpdateConfigRequest: {
             value: unknown;
+        };
+        /** @description Whether to turn a feature on or off. */
+        UpdateFeatureRequest: {
+            active: boolean;
         };
         UpdateFieldsRequest: {
             fields: components["schemas"]["FieldInput"][];
@@ -9872,6 +9983,240 @@ export interface operations {
             };
         };
     };
+    "featuresPage.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformFeaturesPageProps"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.features.updateAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feature: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateFeatureRequest"];
+            };
+        };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "platform.impersonationLogs.indexPage.handler": {
         parameters: {
             query?: {
@@ -11623,6 +11968,123 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateTenantRequest"];
+            };
+        };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.tenantFeatures.updateAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                feature: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateFeatureRequest"];
             };
         };
         responses: {

@@ -1,14 +1,20 @@
+use std::collections::HashMap;
+
 use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
+use laravel::feature::{self, AnyFlag, HasFeatures as _};
 use laravel::http::Query;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
 
+use crate::features;
 use crate::http::handlers::platform::TenantOption;
+use crate::http::handlers::platform::features::{LastChange, latest_changes};
 use crate::http::handlers::roles::{PermissionOption, all_permission_options};
 use crate::models::{
-    Document, PermissionName, Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User, UserSignatureDocument,
+    Document, FeatureChange, PermissionName, Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User,
+    UserSignatureDocument,
 };
 
 #[laravel::query]
@@ -46,6 +52,18 @@ pub struct PlatformTenantListItem {
     pub permissions: Vec<PermissionName>,
     /// The organization's roles, alphabetically, for protecting them.
     pub roles: Vec<PlatformTenantRole>,
+    /// The features switched per organization, with where this one stands.
+    pub features: Vec<PlatformTenantFeature>,
+}
+
+/// A feature switched for this organization alone.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct PlatformTenantFeature {
+    pub name: String,
+    pub label: String,
+    pub description: Option<String>,
+    pub active: bool,
+    pub last_change: Option<LastChange>,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -119,6 +137,8 @@ pub async fn handler(
             .await?,
     );
 
+    let mut features_by_tenant = organization_features(&tenants).await?;
+
     let tenants = tenants
         .into_iter()
         .map(|tenant| {
@@ -151,6 +171,7 @@ pub async fn handler(
                         holder_count: held.iter().filter(|role_id| **role_id == role.id).count() as u64,
                     })
                     .collect(),
+                features: features_by_tenant.remove(&tenant.id).unwrap_or_default(),
                 name: tenant.name,
                 slug: tenant.slug,
                 domain: tenant.domain,
@@ -168,4 +189,41 @@ pub async fn handler(
             permission_options: all_permission_options(),
         },
     ))
+}
+
+/// Each organization's per-organization features: whether it's on, and who last switched it.
+async fn organization_features(tenants: &[Tenant]) -> laravel::Result<HashMap<uuid::Uuid, Vec<PlatformTenantFeature>>> {
+    let flags: Vec<AnyFlag> = feature::defined()
+        .filter(|flag| flag.is_for::<Tenant>() && !flag.is_rich())
+        .collect();
+    if flags.is_empty() {
+        return Ok(HashMap::new());
+    }
+
+    let tenant_ids: Vec<uuid::Uuid> = tenants.iter().map(|tenant| tenant.id).collect();
+    let changes = FeatureChange::query()
+        .filter(FeatureChange::tenant_id.is_in(&tenant_ids))
+        .with(FeatureChange::changed_by)
+        .order_by(FeatureChange::created_at.desc())
+        .get()
+        .await?;
+    let last_changes = latest_changes(&changes);
+
+    let mut by_tenant = HashMap::new();
+    for tenant in tenants {
+        let mut states = Vec::new();
+        for flag in &flags {
+            let about = features::about(flag.name());
+            states.push(PlatformTenantFeature {
+                name: flag.name().to_string(),
+                label: about.label,
+                description: about.description.map(str::to_string),
+                active: tenant.features().active(flag.clone()).await?,
+                last_change: last_changes.get(&(flag.name().to_string(), Some(tenant.id))).cloned(),
+            });
+        }
+        by_tenant.insert(tenant.id, states);
+    }
+
+    Ok(by_tenant)
 }

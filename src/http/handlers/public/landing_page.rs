@@ -39,7 +39,7 @@ pub async fn handler(domains: Section<Domains>, request: Request) -> laravel::Re
         LandingPageProps {
             contact_email: DynamicPlatformConfig::contact_email().await?,
             demo_url: DynamicPlatformConfig::demo_url().await?,
-            registration_open: registration_open(&request.host()),
+            registration_open: registration_open(&request.host()).await?,
         },
     )
     .into_response())

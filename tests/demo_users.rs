@@ -1,0 +1,91 @@
+use app::features;
+use app::models::{DynamicPlatformConfig, PlatformConfigKey, Tenant, TenantUser, User};
+use laravel::feature;
+use laravel::testing::prelude::*;
+use serde_json::json;
+
+const PLATFORM: &str = "platform.paperless.test";
+
+async fn platform_organization() -> laravel::Result<Tenant> {
+    Tenant::factory()
+        .state(|tenant, _| tenant.slug("paperless".to_string()).domain(PLATFORM.to_string()))
+        .create()
+        .await
+}
+
+#[laravel::test]
+async fn the_demo_admin_signs_in_with_the_prefilled_password(app: Application) -> laravel::Result<()> {
+    let paperless = platform_organization().await?;
+
+    app.command("demo:users --tenant paperless --members 3")
+        .await
+        .assert_successful();
+    app.command("db:seed permissions").await.assert_successful();
+
+    assert!(feature::active(features::sign_in_prefill).await?);
+    let password = DynamicPlatformConfig::text(PlatformConfigKey::SignInPrefillPassword)
+        .await?
+        .expect("a prefilled password");
+    app.get("/login")
+        .header("Host", PLATFORM)
+        .await
+        .assert_inertia()
+        .equals("prefill_email", "demo@paperless.org")
+        .equals("prefill_password", password.as_str());
+
+    let demo = User::query()
+        .filter(User::email.eq("demo@paperless.org"))
+        .first_or_fail()
+        .await?;
+    app.post("/login")
+        .header("Host", PLATFORM)
+        .json(json!({ "email": "demo@paperless.org", "password": password, "remember": false }))
+        .await
+        .assert_redirect()
+        .assert_authenticated_as(&demo);
+
+    // The organization's Admin, not a platform admin.
+    assert!(!demo.is_platform_admin());
+    app.get("/users")
+        .header("Host", PLATFORM)
+        .acting_as(&demo)
+        .await
+        .assert_ok();
+    assert_eq!(
+        TenantUser::query()
+            .filter(TenantUser::tenant_id.eq(paperless.id))
+            .count()
+            .await?,
+        4
+    );
+
+    // A second run keeps the account and its password.
+    app.command("demo:users --tenant paperless").await.assert_successful();
+    assert_eq!(
+        DynamicPlatformConfig::text(PlatformConfigKey::SignInPrefillPassword)
+            .await?
+            .as_deref(),
+        Some(password.as_str())
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn demo_users_join_only_the_organization_on_the_platform_domain(app: Application) -> laravel::Result<()> {
+    Tenant::factory()
+        .state(|tenant, _| tenant.slug("acme".to_string()))
+        .create()
+        .await?;
+
+    app.command("demo:users --tenant acme")
+        .await
+        .assert_failed()
+        .assert_error_output_contains("only the platform domain");
+    app.command("demo:users --tenant nowhere").await.assert_failed();
+
+    assert_eq!(User::query().count().await?, 0);
+    assert!(!feature::active(features::sign_in_prefill).await?);
+
+    Ok(())
+}

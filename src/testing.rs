@@ -39,7 +39,9 @@ pub fn configure() -> ApplicationBuilder {
             ("PLATFORM_DOMAIN", "platform.paperless.test"),
             ("TRUSTED_EXTERNAL_DOMAINS", "paperless.test"),
             ("TRUSTED_PROXIES", ""),
-            ("REGISTRATION_ENABLED", "false"),
+            // Tests never reach the real bot, even with a token in `.env`; a test opts in with its
+            // own (and fakes the HTTP client).
+            ("TELEGRAM_BOT_TOKEN", ""),
         ])
         .refresh_database()
         .seed_once(crate::seeders::permissions)

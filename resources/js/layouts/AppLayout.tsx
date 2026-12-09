@@ -20,6 +20,7 @@ import {
     IconBell,
     IconBuilding,
     IconFiles,
+    IconFlag,
     IconFolder,
     IconGalaxy,
     IconHome,
@@ -119,6 +120,11 @@ const platformTenantsNavigation: NavigationItem = {
     icon: IconBuilding,
     href: "/platform/tenants",
 };
+const platformFeaturesNavigation: NavigationItem = {
+    label: "Features",
+    icon: IconFlag,
+    href: "/platform/features",
+};
 const platformSettingsNavigation: NavigationItem = {
     label: "Platform settings",
     icon: IconSettings,
@@ -129,6 +135,7 @@ const platformNavigation = [
     platformTenantsNavigation,
     platformImpersonationLogsNavigation,
     platformNotificationsNavigation,
+    platformFeaturesNavigation,
     platformSettingsNavigation,
 ];
 
