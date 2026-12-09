@@ -5,6 +5,7 @@ use app::ops;
 use laravel::http::client;
 use laravel::testing::prelude::*;
 use laravel::{db, feature};
+use serde_json::json;
 
 fn with_ops_group() -> Application {
     app::testing::configure()
@@ -239,6 +240,113 @@ async fn switching_telegram_off_silences_the_ops_group_too(app: Application) -> 
     app.job(SendHeartbeat).await.assert_succeeded();
     app.command("ops:test").await.assert_failed();
 
+    http.assert_nothing_sent();
+
+    Ok(())
+}
+
+fn telegram_replies(updates: serde_json::Value) -> client::HttpFake {
+    client::fake()
+        .with(
+            "api.telegram.org/*/getMe",
+            json!({ "ok": true, "result": { "username": "paperless_ops_bot" } }),
+        )
+        .with(
+            "api.telegram.org/*/getUpdates",
+            json!({ "ok": true, "result": updates }),
+        )
+}
+
+fn in_topic(chat_id: i64, topic: i64, name: &str) -> serde_json::Value {
+    json!({ "message": {
+        "chat": { "id": chat_id, "title": "Paperless ops", "type": "supergroup", "is_forum": true },
+        "message_thread_id": topic,
+        "reply_to_message": { "forum_topic_created": { "name": name } },
+    } })
+}
+
+#[laravel::test(app = with_ops_group)]
+async fn telegram_setup_confirms_a_finished_setup(app: Application) -> laravel::Result<()> {
+    let _http = telegram_replies(json!([
+        in_topic(-1001234, 7, "Heartbeat"),
+        in_topic(-1001234, 8, "Alerts")
+    ]));
+    feature::fake(features::telegram, true);
+    feature::fake(features::ops_telegram, true);
+
+    app.command("telegram:setup")
+        .await
+        .assert_successful()
+        .assert_output_contains("✓ The token belongs to @paperless_ops_bot")
+        .assert_output_contains("✓ Topics: Heartbeat is 7, Alerts is 8")
+        .assert_output_contains("✓ .env has these ids")
+        .assert_error_output_contains("All set. Run `laravel ops:test`")
+        .assert_output_missing("✗");
+
+    Ok(())
+}
+
+#[laravel::test(app = with_ops_group)]
+async fn telegram_setup_says_what_is_missing_and_what_to_paste(app: Application) -> laravel::Result<()> {
+    let _http = telegram_replies(json!([
+        in_topic(-1009999, 3, "Heartbeat"),
+        { "message": { "chat": { "id": 5801171778_i64, "first_name": "Ada", "type": "private" } } },
+    ]));
+
+    app.command("telegram:setup")
+        .await
+        .assert_successful()
+        .assert_output_contains("✗ Alerts topic")
+        .assert_output_contains("Send /start@paperless_ops_bot inside the Alerts topic")
+        .assert_output_contains(
+            "TELEGRAM_OPS_CHAT_ID=-1009999\nTELEGRAM_HEARTBEAT_TOPIC_ID=3\nTELEGRAM_ALERTS_TOPIC_ID=\n",
+        )
+        .assert_output_contains("✗ The `telegram` feature")
+        .assert_output_contains("Run `laravel feature:enable ops_telegram`")
+        .assert_error_output_missing("All set");
+
+    Ok(())
+}
+
+#[laravel::test(app = with_ops_group)]
+async fn telegram_setup_explains_how_to_reach_the_bot(app: Application) -> laravel::Result<()> {
+    let _http = telegram_replies(json!([]));
+
+    app.command("telegram:setup")
+        .await
+        .assert_successful()
+        .assert_output_contains("✗ Ops group")
+        .assert_output_contains("Send /start@paperless_ops_bot inside the Heartbeat topic");
+
+    Ok(())
+}
+
+#[laravel::test(app = with_ops_group)]
+async fn telegram_setup_says_why_telegram_refused_the_token(app: Application) -> laravel::Result<()> {
+    let _http = client::fake().with(
+        "api.telegram.org/*",
+        client::response()
+            .status(401)
+            .json(json!({ "ok": false, "description": "Unauthorized" })),
+    );
+
+    app.command("telegram:setup")
+        .await
+        .assert_failed()
+        .assert_output_contains("Telegram refused the token: Unauthorized.");
+
+    Ok(())
+}
+
+#[laravel::test(app = with_empty_ops_settings)]
+async fn telegram_setup_starts_with_making_a_bot(app: Application) -> laravel::Result<()> {
+    let http = client::fake();
+
+    app.command("telegram:setup")
+        .await
+        .assert_failed()
+        .assert_output_contains("✗ Bot token")
+        .assert_output_contains("@BotFather");
     http.assert_nothing_sent();
 
     Ok(())

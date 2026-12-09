@@ -564,8 +564,8 @@ Paperless can report to a Telegram group: a daily heartbeat (sent through the qu
 1. Create a bot with [@BotFather](https://t.me/BotFather) (`/newbot`) and keep its token.
 2. Create a group, turn on **Topics** in its settings, and add topics such as _Heartbeat_ and _Alerts_.
 3. Add the bot to the group as a member that may post.
-4. In each topic, post a message, then _Copy Message Link_: `https://t.me/c/1234567890/7/15` means the group is `-1001234567890` (prefix `-100`) and the topic is `7`.
-5. Set them in `infra/production/.env`, then apply and check:
+4. Run `laravel telegram:setup` (`docker compose run --rm app telegram:setup` on the server) and follow it. It checks each step (the bot token, the group, its Heartbeat and Alerts topics, `.env` and the two features), says exactly what to do for anything missing, such as sending `/start@yourbot` inside each topic (bots in groups only see commands addressed to them), and prints the `.env` lines to paste. Run it again after each step until it says _All set_. It only reads, so it's safe any time.
+5. The settings it fills in, in `infra/production/.env` on the server; then apply and check:
 
 ```bash
 TELEGRAM_BOT_TOKEN=123456:ABC...

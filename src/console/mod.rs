@@ -11,6 +11,7 @@ mod platform_admin;
 mod setup;
 mod setup_fresh;
 mod store_defaults;
+mod telegram_setup;
 use laravel::schedule::{self, Schedule};
 
 use crate::jobs::{CheckStaleUploads, SendHeartbeat};
