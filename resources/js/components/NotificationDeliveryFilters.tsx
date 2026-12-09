@@ -15,6 +15,7 @@ export type DeliveryFilterValues = {
 const CHANNELS: { value: Channel; label: string }[] = [
     { value: "in_app", label: "In the app" },
     { value: "email", label: "Email" },
+    { value: "telegram", label: "Telegram" },
 ];
 
 /** The query string for `values`, leaving out what isn't chosen. */

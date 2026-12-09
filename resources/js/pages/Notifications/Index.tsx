@@ -79,13 +79,13 @@ export default function NotificationsIndex(props: PageProps) {
                     data={[
                         { value: "in_app", label: "In the app" },
                         { value: "email", label: "Emailed to you" },
-                        ...(props.has_telegram || filters.channel === "telegram"
+                        ...(props.telegram_available || filters.channel === "telegram"
                             ? [{ value: "telegram", label: "Sent to Telegram" }]
                             : []),
                         {
                             value: "all",
                             label:
-                                props.has_telegram || filters.channel === "telegram"
+                                props.telegram_available || filters.channel === "telegram"
                                     ? "All"
                                     : "Both",
                         },

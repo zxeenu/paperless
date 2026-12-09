@@ -7,6 +7,12 @@ import type { components } from "@/types/api";
 
 type Delivery = components["schemas"]["NotificationDeliveryItem"];
 
+const CHANNEL_LABELS: Record<Delivery["channel"], string> = {
+    in_app: "In app",
+    email: "Email",
+    telegram: "Telegram",
+};
+
 const SKIPPED_BY: Record<NonNullable<Delivery["skipped_by"]>, string> = {
     default: "by default",
     platform: "by platform admins",
@@ -99,9 +105,7 @@ export default function NotificationDeliveryTable({
                                     </Text>
                                 </Table.Td>
                                 <Table.Td>
-                                    <Text size="sm">
-                                        {delivery.channel === "in_app" ? "In app" : "Email"}
-                                    </Text>
+                                    <Text size="sm">{CHANNEL_LABELS[delivery.channel]}</Text>
                                 </Table.Td>
                                 <Table.Td>
                                     <Status delivery={delivery} />

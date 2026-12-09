@@ -2452,8 +2452,8 @@ export interface components {
             per_page: number;
             /** Format: uint64 */
             total: number;
-            /** @description Whether they connected Telegram, so it's worth a filter of its own. */
-            has_telegram: boolean;
+            /** @description Whether this organization sends notifications to Telegram, so it gets a filter of its own. */
+            telegram_available: boolean;
         };
         InboxQuery: {
             /**

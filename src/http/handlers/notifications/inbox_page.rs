@@ -5,8 +5,8 @@ use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{NotificationChannel, NotificationDelivery, TelegramAccount, User};
-use crate::notifications::InboxItem;
+use crate::models::{NotificationChannel, NotificationDelivery, Tenant, User};
+use crate::notifications::{InboxItem, available_channels};
 use crate::tenancy::current_tenant_id;
 
 #[laravel::query]
@@ -43,8 +43,8 @@ pub struct InboxPageProps {
     pub last_page: u64,
     pub per_page: u64,
     pub total: u64,
-    /// Whether they connected Telegram, so it's worth a filter of its own.
-    pub has_telegram: bool,
+    /// Whether this organization sends notifications to Telegram, so it gets a filter of its own.
+    pub telegram_available: bool,
 }
 
 /// What was sent to the person in this organization, newest first: in the app, by email, to
@@ -79,9 +79,9 @@ pub async fn handler(user: Authenticated<User>, Query(filters): Query<InboxQuery
             per_page: paginator.per_page(),
             total: paginator.total(),
             notifications: paginator.into_items().iter().map(InboxItem::from).collect(),
-            has_telegram: TelegramAccount::for_user(user.id)
+            telegram_available: available_channels(Some(&Tenant::find_or_fail(tenant_id).await?))
                 .await?
-                .is_some_and(|account| account.verified_at.is_some()),
+                .contains(&NotificationChannel::Telegram),
             filters,
         },
     ))

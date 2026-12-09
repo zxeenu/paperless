@@ -311,3 +311,33 @@ async fn members_choose_which_notifications_go_to_telegram(app: Application) -> 
 
     Ok(())
 }
+
+#[laravel::test(app = with_bot)]
+async fn the_inbox_lists_what_went_to_telegram_where_the_organization_sends_there(
+    app: Application,
+) -> laravel::Result<()> {
+    let _http = client::fake();
+    feature::fake(features::telegram, true);
+    let tenant = Tenant::factory().create().await?;
+    let ada = member_of(&tenant).await?;
+    connected(&ada).await?;
+    let inbox = || {
+        app.get("/notifications?channel=telegram")
+            .header("Host", &tenant.domain)
+            .acting_as(&ada)
+    };
+
+    inbox().await.assert_inertia().equals("telegram_available", false);
+
+    tenant.features().activate(features::telegram_notifications).await?;
+    notify(tenant.id, &[ada.id], signature_requested()).await?;
+
+    inbox()
+        .await
+        .assert_inertia()
+        .equals("telegram_available", true)
+        .equals("total", 1)
+        .equals("notifications.0.channel", "telegram");
+
+    Ok(())
+}

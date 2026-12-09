@@ -20755,9 +20755,9 @@
                         "format": "uint64",
                         "minimum": 0
                     },
-                    "has_telegram": {
+                    "telegram_available": {
                         "type": "boolean",
-                        "description": "Whether they connected Telegram, so it's worth a filter of its own."
+                        "description": "Whether this organization sends notifications to Telegram, so it gets a filter of its own."
                     }
                 },
                 "required": [
@@ -20769,7 +20769,7 @@
                     "last_page",
                     "per_page",
                     "total",
-                    "has_telegram"
+                    "telegram_available"
                 ]
             },
             "InboxQuery": {

@@ -74,6 +74,7 @@ export function InboxEntry({
                     </Text>
                     <Text size="xs" c="dimmed">
                         {item.channel === "email" ? "Emailed · " : ""}
+                        {item.channel === "telegram" ? "Sent to Telegram · " : ""}
                         {formatDate(item.created_at)}
                     </Text>
                 </Stack>
