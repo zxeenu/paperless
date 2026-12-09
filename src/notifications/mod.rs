@@ -4,19 +4,25 @@
 //! Every notification for every person and channel is recorded as a [`NotificationDelivery`],
 //! sent or skipped. In-app ones are the person's inbox, pushed to their open tabs as they arrive.
 //! Email goes through the configured mailer, which only logs it until real email is set up.
+//! Telegram goes to people who connected it, in organizations that opted in.
 
 pub mod mailpit;
 
 use laravel::db::sqlx::types::uuid;
+use laravel::feature::{self, HasFeatures as _};
 use laravel::mail::{self, Mailable};
 use laravel::model::create;
 use serde::Serialize;
 
 use crate::events::notifications::InboxNotificationArrived;
+use crate::features;
 use crate::http::cross_domain::url_on;
+use crate::jobs::SendTelegramNotification;
 use crate::models::{
-    DeliveryStatus, NotificationChannel, NotificationDelivery, NotificationSettings, NotificationType, Tenant, User,
+    DeliveryStatus, NotificationChannel, NotificationDelivery, NotificationSettings, NotificationType, TelegramAccount,
+    Tenant, User,
 };
+use crate::telegram::escape;
 
 /// What to tell people: one of the [`NotificationType`]s, in words.
 pub struct Notification {
@@ -69,6 +75,22 @@ pub struct NotificationEmail {
     pub organization: String,
 }
 
+/// The channels notifications can use for `tenant`, or across the platform without one. Telegram
+/// needs the platform's `telegram` switch on and, in an organization, its own
+/// `telegram_notifications`.
+pub async fn available_channels(tenant: Option<&Tenant>) -> laravel::Result<Vec<NotificationChannel>> {
+    let telegram = feature::active(features::telegram).await?
+        && match tenant {
+            Some(tenant) => tenant.features().active(features::telegram_notifications).await?,
+            None => true,
+        };
+
+    Ok(NotificationChannel::ALL
+        .into_iter()
+        .filter(|channel| *channel != NotificationChannel::Telegram || telegram)
+        .collect())
+}
+
 /// Sends `notification` to each of `user_ids` in the organization, on every channel their
 /// settings allow, and records each delivery. Called inside a transaction, it all waits for the
 /// commit: the records roll back with it, and broadcasts and queued email go out only after.
@@ -80,9 +102,36 @@ pub async fn notify(tenant_id: uuid::Uuid, user_ids: &[uuid::Uuid], notification
     let tenant = Tenant::find_or_fail(tenant_id).await?;
     let users = User::query().filter(User::id.is_in(&user_ids)).get().await?;
     let settings = NotificationSettings::load(Some(tenant_id), &user_ids).await?;
+    let available = available_channels(Some(&tenant)).await?;
+    let telegram_chats: Vec<(uuid::Uuid, i64)> = if available.contains(&NotificationChannel::Telegram) {
+        TelegramAccount::query()
+            .filter(TelegramAccount::user_id.is_in(&user_ids) & TelegramAccount::verified_at.is_not_null())
+            .get()
+            .await?
+            .into_iter()
+            .filter_map(|account| Some((account.user_id, account.chat_id?)))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let url = notification
+        .path
+        .as_deref()
+        .map(|path| url_on(&laravel::config().app.url, &tenant.domain, path));
 
     for user in &users {
-        for &channel in notification.r#type.channels() {
+        let telegram_chat = telegram_chats
+            .iter()
+            .find(|(user_id, _)| *user_id == user.id)
+            .map(|(_, chat_id)| *chat_id);
+        // Telegram counts only for people it can reach; for everyone else it isn't a channel.
+        let channels = notification
+            .r#type
+            .channels()
+            .iter()
+            .filter(|channel| **channel != NotificationChannel::Telegram || telegram_chat.is_some());
+
+        for &channel in channels {
             let resolved = settings.for_user(user.id, notification.r#type, channel);
             let delivery = create!(NotificationDelivery {
                 tenant_id: tenant_id,
@@ -115,23 +164,44 @@ pub async fn notify(tenant_id: uuid::Uuid, user_ids: &[uuid::Uuid], notification
                     .await?;
                 }
                 NotificationChannel::Email => {
-                    let url = notification
-                        .path
-                        .as_deref()
-                        .map(|path| url_on(&laravel::config().app.url, &tenant.domain, path));
-
                     mail::to(user)
                         .queue(NotificationEmail {
                             subject: notification.title.clone(),
                             body: notification.body.clone(),
-                            url,
+                            url: url.clone(),
                             organization: tenant.name.clone(),
                         })
                         .await?;
+                }
+                NotificationChannel::Telegram => {
+                    let Some(chat_id) = telegram_chat else {
+                        continue;
+                    };
+                    SendTelegramNotification {
+                        chat_id,
+                        html: telegram_message(&tenant, &notification, url.as_deref()),
+                    }
+                    .dispatch()
+                    .await?;
                 }
             }
         }
     }
 
     Ok(())
+}
+
+/// A notification as a Telegram message: whose it is, what happened, and a link to it.
+fn telegram_message(tenant: &Tenant, notification: &Notification, url: Option<&str>) -> String {
+    let mut html = format!(
+        "<b>{}</b>\n<b>{}</b>\n{}",
+        escape(&tenant.name),
+        escape(&notification.title),
+        escape(&notification.body)
+    );
+    if let Some(url) = url {
+        html.push_str(&format!("\n<a href=\"{}\">Open in Paperless</a>", escape(url)));
+    }
+
+    html
 }

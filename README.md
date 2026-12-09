@@ -591,6 +591,16 @@ Two platform-only feature flags, stored in the database and off until enabled, s
 
 Flags can also be switched per organization, for features rolled out to some organizations first: `feature:enable <name> --tenant <slug>`, and `feature:list --tenant <slug>` shows that organization's flags. Each flag is either app-wide or per organization, and the commands say so if you mix them up. Platform admins can do all of this from **Features** in the platform admin area too, which also shows who switched each flag and when; every switch, from the page or the console, is recorded in `feature_changes`.
 
+### Telegram notifications for members
+
+Members can get their notifications as messages from the bot, with the same choices as in-app and email. It needs:
+
+1. The bot set up as in [Telegram ops group](#telegram-ops-group), including `TELEGRAM_BOT_USERNAME`, and the platform's `telegram` feature on. The ops group itself isn't needed.
+2. The organization opted in: its `telegram_notifications` feature, under **Features** or the Organizations page's **Features** row action (`feature:enable telegram_notifications --tenant <slug>`). Each organization decides for itself, including the one that runs the platform.
+3. The member connected Telegram under **Settings → Telegram**: they give their username, open the bot with the button and press **Start**, then enter the 6-digit code the bot sends. Paperless keeps their Telegram user id, chat id and username.
+
+Then Telegram shows as a channel in that organization's notification settings, at every level, and each message names the organization under the usual header (with the server's name where `telegram_server_name` is on). People who haven't connected simply don't have the channel. Starts are found by reading what the bot has seen without marking it handled, so staging and production can share one bot.
+
 ### Backups
 
 Everything worth keeping is in two Docker volumes: `postgres-data` (records, audit trails) and `rustfs-data` (every document, signed copy and signature). Each references the other, so back them up together, with the writers stopped for the minute it takes:

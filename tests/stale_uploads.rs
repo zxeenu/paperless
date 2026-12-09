@@ -1,6 +1,6 @@
 use app::events::document_uploaded::{DocumentRefused, DocumentUploaded};
 use app::jobs::{CheckStaleUploads, MAX_UPLOAD_CHECKS};
-use app::models::{Document, NotificationDelivery, NotificationType, Tenant, TenantUser, User};
+use app::models::{Document, NotificationChannel, NotificationDelivery, NotificationType, Tenant, TenantUser, User};
 use app::testing::pdf;
 use laravel::testing::prelude::*;
 use laravel::{broadcast, storage};
@@ -116,6 +116,12 @@ async fn a_missing_file_is_looked_for_a_few_times_then_given_up_on(app: Applicat
 }
 
 /// One delivery per channel for a single notification.
+/// One delivery per channel: in the app and by email. Telegram isn't one for someone who never
+/// connected it.
 fn notification_channels() -> u64 {
-    NotificationType::UploadFailed.channels().len() as u64
+    NotificationType::UploadFailed
+        .channels()
+        .iter()
+        .filter(|channel| **channel != NotificationChannel::Telegram)
+        .count() as u64
 }

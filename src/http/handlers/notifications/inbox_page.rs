@@ -5,7 +5,7 @@ use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{NotificationChannel, NotificationDelivery, User};
+use crate::models::{NotificationChannel, NotificationDelivery, TelegramAccount, User};
 use crate::notifications::InboxItem;
 use crate::tenancy::current_tenant_id;
 
@@ -29,6 +29,7 @@ pub enum InboxChannel {
     #[default]
     InApp,
     Email,
+    Telegram,
     All,
 }
 
@@ -42,9 +43,12 @@ pub struct InboxPageProps {
     pub last_page: u64,
     pub per_page: u64,
     pub total: u64,
+    /// Whether they connected Telegram, so it's worth a filter of its own.
+    pub has_telegram: bool,
 }
 
-/// What was sent to the person in this organization, newest first: in the app, by email, or both.
+/// What was sent to the person in this organization, newest first: in the app, by email, to
+/// Telegram, or all of them.
 #[get(path = "/notifications", group = Web, props = InboxPageProps, query = InboxQuery)]
 pub async fn handler(user: Authenticated<User>, Query(filters): Query<InboxQuery>) -> laravel::Result<Page> {
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(404))?;
@@ -53,6 +57,7 @@ pub async fn handler(user: Authenticated<User>, Query(filters): Query<InboxQuery
     let listed = match filters.channel {
         InboxChannel::InApp => received.filter(NotificationDelivery::channel.eq(NotificationChannel::InApp)),
         InboxChannel::Email => received.filter(NotificationDelivery::channel.eq(NotificationChannel::Email)),
+        InboxChannel::Telegram => received.filter(NotificationDelivery::channel.eq(NotificationChannel::Telegram)),
         InboxChannel::All => received,
     };
     let paginator = listed
@@ -74,6 +79,9 @@ pub async fn handler(user: Authenticated<User>, Query(filters): Query<InboxQuery
             per_page: paginator.per_page(),
             total: paginator.total(),
             notifications: paginator.into_items().iter().map(InboxItem::from).collect(),
+            has_telegram: TelegramAccount::for_user(user.id)
+                .await?
+                .is_some_and(|account| account.verified_at.is_some()),
             filters,
         },
     ))

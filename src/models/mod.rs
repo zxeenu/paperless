@@ -21,6 +21,7 @@ pub mod recall_approval_policy;
 pub mod role;
 pub mod role_assignment;
 pub mod role_permission;
+pub mod telegram_account;
 pub mod tenant;
 pub mod tenant_owned;
 pub mod tenant_permission;
@@ -61,6 +62,7 @@ pub use recall_approval_policy::{RecallApprovalMember, RecallApprovalPolicy, Rec
 pub use role::{Role, RoleFactory, RolePolicy};
 pub use role_assignment::{RoleAssignment, RoleAssignmentFactory};
 pub use role_permission::{RolePermission, RolePermissionFactory};
+pub use telegram_account::{TelegramAccount, TelegramConnection};
 pub use tenant::{Tenant, TenantFactory, TenantPolicy};
 pub use tenant_owned::TenantOwned;
 pub use tenant_permission::{TenantPermission, TenantPermissionFactory};

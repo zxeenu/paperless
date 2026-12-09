@@ -5,6 +5,7 @@ use laravel::validation::ValidRequest;
 use route_macros::put;
 
 use super::ensure_member_may_change;
+use crate::http::handlers::notifications::ensure_channel_available;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
 use crate::models::{NotificationChannel, NotificationType, User, UserNotificationSetting};
@@ -32,6 +33,7 @@ pub async fn handler(
     request: ValidRequest<UpdateNotificationPreferenceRequest>,
 ) -> laravel::Result<HttpResponse> {
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(404))?;
+    ensure_channel_available(Some(tenant_id), channel).await?;
     ensure_member_may_change(tenant_id, r#type, channel).await?;
 
     UserNotificationSetting::set(tenant_id, user.id, r#type, channel, request.enabled).await?;

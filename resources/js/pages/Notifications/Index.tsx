@@ -79,7 +79,16 @@ export default function NotificationsIndex(props: PageProps) {
                     data={[
                         { value: "in_app", label: "In the app" },
                         { value: "email", label: "Emailed to you" },
-                        { value: "all", label: "Both" },
+                        ...(props.has_telegram || filters.channel === "telegram"
+                            ? [{ value: "telegram", label: "Sent to Telegram" }]
+                            : []),
+                        {
+                            value: "all",
+                            label:
+                                props.has_telegram || filters.channel === "telegram"
+                                    ? "All"
+                                    : "Both",
+                        },
                     ]}
                 />
                 {filters.channel === "in_app" && (
@@ -103,7 +112,9 @@ export default function NotificationsIndex(props: PageProps) {
                                 ? "You're all caught up"
                                 : filters.channel === "email"
                                   ? "Nothing has been emailed to you yet"
-                                  : "No notifications yet"}
+                                  : filters.channel === "telegram"
+                                    ? "Nothing has been sent to your Telegram yet"
+                                    : "No notifications yet"}
                         </Text>
                     </Stack>
                 </Paper>

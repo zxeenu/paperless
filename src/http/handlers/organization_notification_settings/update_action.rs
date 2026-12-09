@@ -5,6 +5,7 @@ use laravel::validation::ValidRequest;
 use route_macros::put;
 
 use super::ensure_organization_may_change;
+use crate::http::handlers::notifications::ensure_channel_available;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
 use crate::models::{
@@ -39,6 +40,7 @@ pub async fn handler(
     user.authorize(NotificationSettingPolicy::manage, ()).await?;
 
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(404))?;
+    ensure_channel_available(Some(tenant_id), channel).await?;
     ensure_organization_may_change(tenant_id, r#type, channel).await?;
 
     let rule = Rule {

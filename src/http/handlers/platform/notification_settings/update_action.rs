@@ -4,6 +4,7 @@ use laravel::routing::Params;
 use laravel::validation::ValidRequest;
 use route_macros::put;
 
+use crate::http::handlers::notifications::ensure_channel_available;
 use crate::http::handlers::organization_notification_settings::update_action::UpdateNotificationRuleRequest;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
@@ -23,6 +24,8 @@ pub async fn handler(
     Params((r#type, channel)): Params<(NotificationType, NotificationChannel)>,
     request: ValidRequest<UpdateNotificationRuleRequest>,
 ) -> laravel::Result<HttpResponse> {
+    ensure_channel_available(None, channel).await?;
+
     let rule = Rule {
         enabled: request.enabled,
         overridable: request.overridable,

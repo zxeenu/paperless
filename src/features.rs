@@ -83,7 +83,7 @@ pub fn about(name: &str) -> About {
         ),
         "telegram_notifications" => (
             "Telegram notifications",
-            "Lets the organization's members get their notifications in Telegram. Each organization opts in on its own, the one running the platform included. Coming soon: members can't connect Telegram yet, so this has no effect until they can.",
+            "Lets the organization's members get their notifications in Telegram. Each organization opts in on its own, the one running the platform included. Members connect Telegram under Settings, then choose which notifications go there; it also needs the platform's Telegram switch on.",
         ),
         _ => {
             return About {

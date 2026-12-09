@@ -1,0 +1,53 @@
+use laravel::auth::Authenticated;
+use laravel::inertia::{HttpResponse, Inertia};
+use laravel::validation::{InvalidInput, ValidRequest};
+use route_macros::post;
+
+use crate::http::handlers::telegram_account::connectable_bot;
+use crate::http::middleware::forbid_impersonation::forbid_impersonation;
+use crate::messages::Message;
+use crate::models::telegram_account::CodeProblem;
+use crate::models::{TelegramAccount, User};
+
+#[laravel::input]
+#[validate(authenticated)]
+#[derive(schemars::JsonSchema)]
+pub struct VerifyTelegramAccountRequest {
+    #[validate(required, max_length(16))]
+    pub code: String,
+}
+
+/// Connects their Telegram account once they enter the code the bot sent.
+#[post(
+    path = "/settings/telegram/verification",
+    group = Web,
+    body = VerifyTelegramAccountRequest,
+    responses(302, 404, 422),
+    middleware(forbid_impersonation)
+)]
+pub async fn handler(
+    user: Authenticated<User>,
+    inertia: Inertia,
+    request: ValidRequest<VerifyTelegramAccountRequest>,
+) -> laravel::Result<HttpResponse> {
+    connectable_bot().await?;
+    let Some(account) = TelegramAccount::for_user(user.id).await? else {
+        laravel::abort!(404);
+    };
+
+    let code: String = request.code.chars().filter(char::is_ascii_digit).collect();
+    if let Err(problem) = account.verify(&code).await? {
+        let mut errors = InvalidInput::new();
+        errors.add(
+            "code",
+            match problem {
+                CodeProblem::TooManyAttempts => "Too many wrong codes. Send a new one.",
+                CodeProblem::Expired => "This code has expired. Send a new one.",
+                CodeProblem::Wrong => "That code isn't right. Check the message from the bot and try again.",
+            },
+        );
+        return Err(errors.into());
+    }
+
+    Ok(inertia.flash("message", Message::info("Telegram is connected.")).back())
+}

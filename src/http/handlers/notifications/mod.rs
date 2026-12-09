@@ -9,8 +9,9 @@ use serde::Serialize;
 use crate::http::handlers::organization::Owner;
 use crate::models::{
     DeliveryStatus, NotificationChannel, NotificationDelivery, NotificationSettings, NotificationType, Rule,
-    SettingLevel,
+    SettingLevel, Tenant,
 };
+use crate::notifications::available_channels;
 
 /// One notification on one channel, as a settings grid shows it at one level.
 #[derive(Serialize, schemars::JsonSchema)]
@@ -39,11 +40,16 @@ pub(crate) enum SettingsLevel {
     Member(uuid::Uuid),
 }
 
-/// Every notification on every channel, as `level` sees it.
-pub(crate) fn setting_items(settings: &NotificationSettings, level: SettingsLevel) -> Vec<NotificationSettingItem> {
+/// Every notification on each of `channels`, as `level` sees it.
+pub(crate) fn setting_items(
+    settings: &NotificationSettings,
+    level: SettingsLevel,
+    channels: &[NotificationChannel],
+) -> Vec<NotificationSettingItem> {
     NotificationType::ALL
         .into_iter()
         .flat_map(|r#type| r#type.channels().iter().map(move |&channel| (r#type, channel)))
+        .filter(|(_, channel)| channels.contains(channel))
         .map(|(r#type, channel)| {
             let (enabled, overridable, is_set, can_change, decided_by) = match level {
                 SettingsLevel::Platform => {
@@ -97,6 +103,23 @@ pub(crate) fn setting_items(settings: &NotificationSettings, level: SettingsLeve
             }
         })
         .collect()
+}
+
+/// Refuses with `404` a channel that isn't available to the organization, or to the platform
+/// without one: Telegram while it's switched off.
+pub(crate) async fn ensure_channel_available(
+    tenant_id: Option<uuid::Uuid>,
+    channel: NotificationChannel,
+) -> laravel::Result<()> {
+    let tenant = match tenant_id {
+        Some(tenant_id) => Some(Tenant::find_or_fail(tenant_id).await?),
+        None => None,
+    };
+    if !available_channels(tenant.as_ref()).await?.contains(&channel) {
+        laravel::abort!(404);
+    }
+
+    Ok(())
 }
 
 /// A delivery, as the organization's and the platform's notification pages list it.

@@ -102,15 +102,22 @@ pub enum NotificationChannel {
     /// The inbox behind the bell, pushed to open tabs as it arrives.
     InApp,
     Email,
+    /// A message from the bot, for people who connected Telegram, in organizations that opted in.
+    Telegram,
 }
 
 impl NotificationChannel {
-    pub const ALL: [NotificationChannel; 2] = [NotificationChannel::InApp, NotificationChannel::Email];
+    pub const ALL: [NotificationChannel; 3] = [
+        NotificationChannel::InApp,
+        NotificationChannel::Email,
+        NotificationChannel::Telegram,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
             NotificationChannel::InApp => "in_app",
             NotificationChannel::Email => "email",
+            NotificationChannel::Telegram => "telegram",
         }
     }
 
@@ -122,6 +129,7 @@ impl NotificationChannel {
         match self {
             NotificationChannel::InApp => "In app",
             NotificationChannel::Email => "Email",
+            NotificationChannel::Telegram => "Telegram",
         }
     }
 }

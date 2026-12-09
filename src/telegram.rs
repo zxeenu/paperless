@@ -98,3 +98,43 @@ pub async fn send_message(chat_id: &str, topic_id: Option<i64>, html: &str) -> l
 pub fn escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
+
+/// Someone who pressed Start on the bot.
+pub struct Started {
+    pub user_id: i64,
+    pub chat_id: i64,
+}
+
+/// Finds a Start on the bot through the link carrying `start_token`, from `username`. Reads the
+/// messages the bot has seen without marking them as handled, so servers sharing the bot, and
+/// `telegram:setup`, still see them; each server only knows its own tokens.
+pub async fn find_start(start_token: &str, username: &str) -> laravel::Result<Option<Started>> {
+    let telegram = laravel::config().section::<Telegram>().clone();
+    let Some(token) = telegram.bot_token.as_deref() else {
+        return Ok(None);
+    };
+
+    let reply: serde_json::Value = client::get(format!("https://api.telegram.org/bot{token}/getUpdates"))
+        .await?
+        .json()?;
+    let wanted = format!("/start {start_token}");
+
+    Ok(reply["result"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|update| update.get("message"))
+        .find(|message| {
+            message["chat"]["type"] == "private"
+                && message["text"].as_str() == Some(wanted.as_str())
+                && message["from"]["username"]
+                    .as_str()
+                    .is_some_and(|from| from.eq_ignore_ascii_case(username))
+        })
+        .and_then(|message| {
+            Some(Started {
+                user_id: message["from"]["id"].as_i64()?,
+                chat_id: message["chat"]["id"].as_i64()?,
+            })
+        }))
+}

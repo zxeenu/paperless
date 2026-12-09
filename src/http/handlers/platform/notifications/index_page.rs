@@ -12,6 +12,7 @@ use crate::http::handlers::notifications::{
 use crate::http::handlers::organization::Owner;
 use crate::http::handlers::platform::TenantOption;
 use crate::models::{NotificationChannel, NotificationDelivery, NotificationSettings, NotificationType, Tenant, User};
+use crate::notifications::available_channels;
 
 #[laravel::query]
 #[derive(Serialize, schemars::JsonSchema)]
@@ -84,7 +85,7 @@ pub async fn handler(
         "Platform/Notifications/Index",
         PlatformNotificationsPageProps {
             title: "Notifications".to_string(),
-            settings: setting_items(&settings, SettingsLevel::Platform),
+            settings: setting_items(&settings, SettingsLevel::Platform, &available_channels(None).await?),
             current_page: paginator.current_page(),
             last_page: paginator.last_page(),
             per_page: paginator.per_page(),

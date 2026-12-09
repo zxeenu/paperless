@@ -1,4 +1,7 @@
+import { router, useForm } from "@inertiajs/react";
 import {
+    Alert,
+    Anchor,
     Box,
     Button,
     Divider,
@@ -11,14 +14,178 @@ import {
     TextInput,
     Title,
 } from "@mantine/core";
-import { IconBell, IconLock, IconUser } from "@tabler/icons-react";
-import type { ReactNode } from "react";
+import { modals } from "@mantine/modals";
+import {
+    IconBell,
+    IconBrandTelegram,
+    IconExternalLink,
+    IconLock,
+    IconUser,
+} from "@tabler/icons-react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import NotificationSettingsGrid from "@/components/NotificationSettingsGrid";
 import PageHeader from "@/components/PageHeader";
 import PlaceholderNotice from "@/components/PlaceholderNotice";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["SettingsPageProps"];
+type Telegram = components["schemas"]["TelegramSettings"];
+
+const SAVE = { preserveScroll: true, preserveState: true };
+
+function UsernameForm({ telegram, onDone }: { telegram: Telegram; onDone?: () => void }) {
+    const form = useForm({ username: telegram.username ? `@${telegram.username}` : "" });
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.post("/settings/telegram", { ...SAVE, onSuccess: () => onDone?.() });
+    }
+
+    return (
+        <form onSubmit={submit}>
+            <Group align="flex-end">
+                <TextInput
+                    label="Your Telegram username"
+                    description="In Telegram, under Settings. It starts with @."
+                    placeholder="@ada_lovelace"
+                    value={form.data.username}
+                    onChange={(event) => form.setData("username", event.currentTarget.value)}
+                    error={form.errors.username}
+                    style={{ flex: 1 }}
+                />
+                <Button type="submit" loading={form.processing}>
+                    Continue
+                </Button>
+            </Group>
+        </form>
+    );
+}
+
+function CodeForm() {
+    const form = useForm({ code: "" });
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.post("/settings/telegram/verification", { ...SAVE, onSuccess: () => form.reset() });
+    }
+
+    return (
+        <form onSubmit={submit}>
+            <Group align="flex-end">
+                <TextInput
+                    label="Code from the bot"
+                    placeholder="123456"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    value={form.data.code}
+                    onChange={(event) => form.setData("code", event.currentTarget.value)}
+                    error={form.errors.code}
+                    w={200}
+                />
+                <Button type="submit" loading={form.processing}>
+                    Connect
+                </Button>
+            </Group>
+        </form>
+    );
+}
+
+/** Connecting Telegram: their username, Start on the bot, then the code the bot sends. */
+function TelegramConnection({ telegram }: { telegram: Telegram }) {
+    const [changing, setChanging] = useState(false);
+    const bot = `@${telegram.bot_username}`;
+
+    function disconnect() {
+        modals.openConfirmModal({
+            title: "Disconnect Telegram?",
+            children: "Notifications stop going to Telegram. You can connect again at any time.",
+            labels: { confirm: "Disconnect", cancel: "Cancel" },
+            confirmProps: { color: "red" },
+            onConfirm: () => router.delete("/settings/telegram", SAVE),
+        });
+    }
+
+    return (
+        <Stack gap="md" mt="md">
+            <Text size="sm" c="dimmed">
+                Get your notifications as messages from {bot}. Choose which ones under
+                Notifications, where Telegram shows once your organization sends notifications
+                there.
+            </Text>
+            {telegram.organization_allows === false && (
+                <Alert color="gray">
+                    This organization doesn't send notifications to Telegram. You can still connect:
+                    organizations that do will use it.
+                </Alert>
+            )}
+
+            <Paper withBorder radius="sm" p="md">
+                {telegram.status === "connected" ? (
+                    <Group justify="space-between">
+                        <Text size="sm">
+                            Connected as <b>@{telegram.username}</b>.
+                        </Text>
+                        <Button variant="default" color="red" onClick={disconnect}>
+                            Disconnect
+                        </Button>
+                    </Group>
+                ) : !telegram.status || changing ? (
+                    <UsernameForm telegram={telegram} onDone={() => setChanging(false)} />
+                ) : (
+                    <Stack gap="md">
+                        <Text size="sm">
+                            Connecting <b>@{telegram.username}</b>.{" "}
+                            <Anchor component="button" size="sm" onClick={() => setChanging(true)}>
+                                Use a different username
+                            </Anchor>
+                        </Text>
+                        <Box>
+                            <Text size="sm" fw={500}>
+                                1. Open {bot} and press Start
+                            </Text>
+                            <Group mt="xs">
+                                <Button
+                                    component="a"
+                                    href={telegram.start_url ?? undefined}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    leftSection={<IconBrandTelegram size={16} />}
+                                    rightSection={<IconExternalLink size={14} />}
+                                    variant="light"
+                                >
+                                    Open {bot}
+                                </Button>
+                            </Group>
+                        </Box>
+                        <Box>
+                            <Text size="sm" fw={500}>
+                                2. Get a code from the bot
+                            </Text>
+                            <Group mt="xs">
+                                <Button
+                                    variant={telegram.status === "code_sent" ? "default" : "filled"}
+                                    onClick={() => router.post("/settings/telegram/code", {}, SAVE)}
+                                >
+                                    {telegram.status === "code_sent"
+                                        ? "Send a new code"
+                                        : "I've pressed Start"}
+                                </Button>
+                            </Group>
+                        </Box>
+                        {telegram.status === "code_sent" && (
+                            <Box>
+                                <Text size="sm" fw={500} mb="xs">
+                                    3. Enter the code
+                                </Text>
+                                <CodeForm />
+                            </Box>
+                        )}
+                    </Stack>
+                )}
+            </Paper>
+        </Stack>
+    );
+}
 
 function Section({
     title,
@@ -53,7 +220,7 @@ function Section({
     );
 }
 
-export default function SettingsIndex({ title, notifications }: PageProps) {
+export default function SettingsIndex({ title, notifications, telegram }: PageProps) {
     return (
         <Stack gap="lg">
             <PageHeader title={title} description="Manage your account." />
@@ -68,6 +235,11 @@ export default function SettingsIndex({ title, notifications }: PageProps) {
                     <Tabs.Tab value="notifications" leftSection={<IconBell size={16} />}>
                         Notifications
                     </Tabs.Tab>
+                    {telegram && (
+                        <Tabs.Tab value="telegram" leftSection={<IconBrandTelegram size={16} />}>
+                            Telegram
+                        </Tabs.Tab>
+                    )}
                     <Tabs.Tab value="security" leftSection={<IconLock size={16} />}>
                         Security
                     </Tabs.Tab>
@@ -96,6 +268,12 @@ export default function SettingsIndex({ title, notifications }: PageProps) {
                         )}
                     </Stack>
                 </Tabs.Panel>
+
+                {telegram && (
+                    <Tabs.Panel value="telegram">
+                        <TelegramConnection telegram={telegram} />
+                    </Tabs.Panel>
+                )}
 
                 <Tabs.Panel value="security">
                     <Section title="Password" description="Change the password you sign in with.">

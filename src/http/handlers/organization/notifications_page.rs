@@ -11,9 +11,11 @@ use crate::http::handlers::notifications::{
     member_options, narrowed, setting_items, type_options,
 };
 use crate::http::handlers::organization::Owner;
+use crate::models::Tenant;
 use crate::models::{
     NotificationChannel, NotificationDelivery, NotificationSettingPolicy, NotificationSettings, NotificationType, User,
 };
+use crate::notifications::available_channels;
 use crate::tenancy::current_tenant_id;
 
 #[laravel::query]
@@ -71,7 +73,11 @@ pub async fn handler(
         "Organization/Notifications",
         OrganizationNotificationsPageProps {
             title: "Notifications".to_string(),
-            settings: setting_items(&settings, SettingsLevel::Organization),
+            settings: setting_items(
+                &settings,
+                SettingsLevel::Organization,
+                &available_channels(Some(&Tenant::find_or_fail(tenant_id).await?)).await?,
+            ),
             current_page: paginator.current_page(),
             last_page: paginator.last_page(),
             per_page: paginator.per_page(),
