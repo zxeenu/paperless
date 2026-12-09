@@ -68,8 +68,11 @@ async fn missing_defaults_are_stored_and_choices_kept(app: Application) -> larav
     app.command("settings:defaults --force").await.assert_successful();
     let rejected_email = PlatformNotificationSetting::find_or_fail(rejected_email.id).await?;
     assert_eq!(
-        (rejected_email.enabled, rejected_email.overridable),
-        (Rule::DEFAULT.enabled, Rule::DEFAULT.overridable)
+        Rule {
+            enabled: rejected_email.enabled,
+            overridable: rejected_email.overridable
+        },
+        Rule::default_for(NotificationType::WorkflowRejected, NotificationChannel::Email)
     );
     assert_eq!(
         DynamicPlatformConfig::current(PlatformConfigKey::MaxPdfUploadMb).await?,

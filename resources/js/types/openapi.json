@@ -23300,7 +23300,7 @@
                     {
                         "type": "string",
                         "const": "default",
-                        "description": "Nobody chose: every notification is on, and every level may change it."
+                        "description": "Nobody chose: Paperless's default for that notification and channel applies, and every\nlevel may change it."
                     }
                 ],
                 "description": "Which level's setting decided whether a notification goes out."

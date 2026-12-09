@@ -407,3 +407,34 @@ async fn people_see_what_was_emailed_to_them(app: Application) -> laravel::Resul
 
     Ok(())
 }
+
+#[laravel::test]
+async fn by_default_only_what_needs_people_is_emailed(_app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let _broadcasts = broadcast::fake();
+    let tenant = Tenant::factory().create().await?;
+    let starter = member_of(&tenant).await?;
+
+    notify(
+        tenant.id,
+        &[starter.id],
+        Notification {
+            r#type: NotificationType::WorkflowApproved,
+            title: "Workflow approved".to_string(),
+            body: "Everyone approved “contract.pdf”.".to_string(),
+            path: None,
+        },
+    )
+    .await?;
+
+    assert_eq!(
+        delivery(&starter, NotificationChannel::InApp).await?.status,
+        DeliveryStatus::Sent
+    );
+    let email = delivery(&starter, NotificationChannel::Email).await?;
+    assert_eq!(email.status, DeliveryStatus::Skipped);
+    assert_eq!(email.skipped_by, Some(SettingLevel::Default));
+    mail.assert_queued_times::<NotificationEmail>(0);
+
+    Ok(())
+}

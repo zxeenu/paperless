@@ -93,6 +93,22 @@ impl NotificationType {
     pub fn channels(self) -> &'static [NotificationChannel] {
         &NotificationChannel::ALL
     }
+
+    /// Whether it goes out on `channel` where nobody chose. Everything reaches the inbox; email
+    /// is for what needs the person or what they'd act on; Telegram only for what needs them soon.
+    pub fn on_by_default(self, channel: NotificationChannel) -> bool {
+        use NotificationType::*;
+
+        match channel {
+            NotificationChannel::InApp => true,
+            // The signed copy follows straight after an approval, so that email says it.
+            NotificationChannel::Email => matches!(
+                self,
+                SignatureRequested | WorkflowRejected | SignedCopyReady | RecallRequested | RecallDecided
+            ),
+            NotificationChannel::Telegram => matches!(self, SignatureRequested | RecallRequested | WorkflowRejected),
+        }
+    }
 }
 
 /// Where a notification goes.
@@ -138,7 +154,8 @@ impl NotificationChannel {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SettingLevel {
-    /// Nobody chose: every notification is on, and every level may change it.
+    /// Nobody chose: Paperless's default for that notification and channel applies, and every
+    /// level may change it.
     Default,
     Platform,
     Organization,
@@ -153,11 +170,14 @@ pub struct Rule {
 }
 
 impl Rule {
-    /// What applies where nobody chose: on, and every level below may change it.
-    pub const DEFAULT: Rule = Rule {
-        enabled: true,
-        overridable: true,
-    };
+    /// What applies where nobody chose: the notification's default on that channel, and every
+    /// level below may change it.
+    pub fn default_for(r#type: NotificationType, channel: NotificationChannel) -> Rule {
+        Rule {
+            enabled: r#type.on_by_default(channel),
+            overridable: true,
+        }
+    }
 }
 
 /// Whether a notification goes out, and which level decided.
@@ -167,12 +187,12 @@ pub struct Resolved {
     pub decided_by: SettingLevel,
 }
 
-/// Walks down from the platform. A level that doesn't let the one below change the setting
+/// Walks down from the platform, starting from `default` where nobody chose. A level that doesn't let the one below change the setting
 /// decides it; otherwise the lowest level that chose wins. Choices below a level that stopped
 /// allowing changes are kept, just ignored, so they apply again if it allows changes again.
-pub fn resolve(platform: Option<Rule>, tenant: Option<Rule>, user: Option<bool>) -> Resolved {
+pub fn resolve(default: bool, platform: Option<Rule>, tenant: Option<Rule>, user: Option<bool>) -> Resolved {
     let mut resolved = Resolved {
-        enabled: Rule::DEFAULT.enabled,
+        enabled: default,
         decided_by: SettingLevel::Default,
     };
 
@@ -488,6 +508,7 @@ impl NotificationSettings {
     /// Whether the notification goes to `user_id` on `channel`.
     pub fn for_user(&self, user_id: uuid::Uuid, r#type: NotificationType, channel: NotificationChannel) -> Resolved {
         resolve(
+            r#type.on_by_default(channel),
             self.platform_rule(r#type, channel),
             self.tenant_rule(r#type, channel),
             self.user_choice(user_id, r#type, channel),
@@ -497,6 +518,7 @@ impl NotificationSettings {
     /// What the organization's members get when they haven't chosen.
     pub fn for_organization(&self, r#type: NotificationType, channel: NotificationChannel) -> Resolved {
         resolve(
+            r#type.on_by_default(channel),
             self.platform_rule(r#type, channel),
             self.tenant_rule(r#type, channel),
             None,
@@ -505,13 +527,13 @@ impl NotificationSettings {
 
     /// Whether organizations may change the setting.
     pub fn organization_may_change(&self, r#type: NotificationType, channel: NotificationChannel) -> bool {
-        self.platform_rule(r#type, channel).unwrap_or(Rule::DEFAULT).overridable
+        self.platform_rule(r#type, channel).is_none_or(|rule| rule.overridable)
     }
 
     /// Whether members may change the setting.
     pub fn member_may_change(&self, r#type: NotificationType, channel: NotificationChannel) -> bool {
         self.organization_may_change(r#type, channel)
-            && self.tenant_rule(r#type, channel).unwrap_or(Rule::DEFAULT).overridable
+            && self.tenant_rule(r#type, channel).is_none_or(|rule| rule.overridable)
     }
 }
 
@@ -557,39 +579,45 @@ mod tests {
 
     #[test]
     fn everything_is_on_until_someone_chooses() {
-        assert_eq!(resolve(None, None, None), decided(true, SettingLevel::Default));
+        assert_eq!(resolve(true, None, None, None), decided(true, SettingLevel::Default));
     }
 
     #[test]
     fn the_lowest_level_that_chose_wins_while_changes_are_allowed() {
-        assert_eq!(resolve(Some(OFF), None, None), decided(false, SettingLevel::Platform));
         assert_eq!(
-            resolve(Some(OFF), Some(ON), None),
+            resolve(true, Some(OFF), None, None),
+            decided(false, SettingLevel::Platform)
+        );
+        assert_eq!(
+            resolve(true, Some(OFF), Some(ON), None),
             decided(true, SettingLevel::Organization)
         );
         assert_eq!(
-            resolve(Some(ON), Some(OFF), Some(true)),
+            resolve(true, Some(ON), Some(OFF), Some(true)),
             decided(true, SettingLevel::User)
         );
-        assert_eq!(resolve(None, None, Some(false)), decided(false, SettingLevel::User));
+        assert_eq!(
+            resolve(true, None, None, Some(false)),
+            decided(false, SettingLevel::User)
+        );
     }
 
     #[test]
     fn a_level_that_allows_no_changes_decides() {
         assert_eq!(
-            resolve(Some(NEVER), Some(ON), Some(true)),
+            resolve(true, Some(NEVER), Some(ON), Some(true)),
             decided(false, SettingLevel::Platform)
         );
         assert_eq!(
-            resolve(Some(ALWAYS), Some(OFF), Some(false)),
+            resolve(true, Some(ALWAYS), Some(OFF), Some(false)),
             decided(true, SettingLevel::Platform)
         );
         assert_eq!(
-            resolve(Some(ON), Some(ALWAYS), Some(false)),
+            resolve(true, Some(ON), Some(ALWAYS), Some(false)),
             decided(true, SettingLevel::Organization)
         );
         assert_eq!(
-            resolve(None, Some(NEVER), Some(true)),
+            resolve(true, None, Some(NEVER), Some(true)),
             decided(false, SettingLevel::Organization)
         );
     }

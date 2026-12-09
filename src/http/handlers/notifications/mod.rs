@@ -54,9 +54,10 @@ pub(crate) fn setting_items(
             let (enabled, overridable, is_set, can_change, decided_by) = match level {
                 SettingsLevel::Platform => {
                     let rule = settings.platform_rule(r#type, channel);
+                    let shown = rule.unwrap_or(Rule::default_for(r#type, channel));
                     (
-                        rule.unwrap_or(Rule::DEFAULT).enabled,
-                        rule.unwrap_or(Rule::DEFAULT).overridable,
+                        shown.enabled,
+                        shown.overridable,
                         rule.is_some(),
                         true,
                         if rule.is_some() {
