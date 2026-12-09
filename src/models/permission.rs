@@ -46,12 +46,10 @@ pub enum PermissionName {
     ManageGroups,
     #[serde(rename = "folders.share_organization")]
     ShareFoldersWithOrganization,
-    #[serde(rename = "folders.share_groups")]
-    ShareFoldersWithGroups,
 }
 
 impl PermissionName {
-    pub const ALL: [PermissionName; 18] = [
+    pub const ALL: [PermissionName; 17] = [
         PermissionName::StartWorkflows,
         PermissionName::ViewUsers,
         PermissionName::ManageUsers,
@@ -69,7 +67,6 @@ impl PermissionName {
         PermissionName::ManageNotifications,
         PermissionName::ManageGroups,
         PermissionName::ShareFoldersWithOrganization,
-        PermissionName::ShareFoldersWithGroups,
     ];
 
     pub fn label(self) -> &'static str {
@@ -91,7 +88,6 @@ impl PermissionName {
             PermissionName::ManageNotifications => "Manage notifications",
             PermissionName::ManageGroups => "Manage groups",
             PermissionName::ShareFoldersWithOrganization => "Share folders with the organization",
-            PermissionName::ShareFoldersWithGroups => "Share folders with groups",
         }
     }
 
@@ -127,13 +123,10 @@ impl PermissionName {
                 "Choose which notifications the organization's members get, and whether they can change that, and see what was sent."
             }
             PermissionName::ManageGroups => {
-                "Create groups, choose their members, and choose who may share folders with each group."
+                "Create groups, choose their members, and choose who may share folders with each group. They may share with any group themselves."
             }
             PermissionName::ShareFoldersWithOrganization => {
                 "Make their folders visible to everyone in the organization."
-            }
-            PermissionName::ShareFoldersWithGroups => {
-                "Share their folders with the groups they've been allowed to share with."
             }
         }
     }

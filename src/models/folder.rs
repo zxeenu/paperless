@@ -280,15 +280,6 @@ impl FolderPolicy {
         )
         .await
     }
-
-    pub async fn share_with_groups(user: &User) -> laravel::Result<Access> {
-        allow_with(
-            user,
-            PermissionName::ShareFoldersWithGroups,
-            "You aren't allowed to share folders with groups.",
-        )
-        .await
-    }
 }
 
 #[factory(Folder)]

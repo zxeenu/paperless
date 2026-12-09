@@ -19368,8 +19368,7 @@
                             "electronic_signatures.retry",
                             "notifications.manage",
                             "groups.manage",
-                            "folders.share_organization",
-                            "folders.share_groups"
+                            "folders.share_organization"
                         ],
                         "description": "Everything a role or a direct grant can allow. The `permissions` table mirrors this list;\nthe `permissions` seeder keeps it in step."
                     },
@@ -20584,8 +20583,7 @@
                     "electronic_signatures.retry",
                     "notifications.manage",
                     "groups.manage",
-                    "folders.share_organization",
-                    "folders.share_groups"
+                    "folders.share_organization"
                 ],
                 "description": "Everything a role or a direct grant can allow. The `permissions` table mirrors this list;\nthe `permissions` seeder keeps it in step."
             },
@@ -20763,8 +20761,7 @@
                             "electronic_signatures.retry",
                             "notifications.manage",
                             "groups.manage",
-                            "folders.share_organization",
-                            "folders.share_groups"
+                            "folders.share_organization"
                         ],
                         "description": "Everything a role or a direct grant can allow. The `permissions` table mirrors this list;\nthe `permissions` seeder keeps it in step."
                     },
@@ -21975,7 +21972,7 @@
                             "type": "string",
                             "format": "uuid"
                         },
-                        "description": "Who may share folders with the group, provided they hold `folders.share_groups`.",
+                        "description": "Who may share folders with the group.",
                         "default": []
                     }
                 },

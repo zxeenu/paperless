@@ -27,8 +27,8 @@ pub struct UpdateFolderSharingRequest {
 
 /// Shares a folder with exactly the chosen members and groups, and with the whole organization or
 /// not. Only its owner may. Anyone may share with members; showing it to the organization needs
-/// `folders.share_organization`, and adding a group needs `folders.share_groups` and to be
-/// allowed that group. Taking any of them off needs nothing.
+/// `folders.share_organization`, and adding a group needs an admin to have allowed them that
+/// group. Taking any of them off needs nothing.
 #[put(
     path = "/folders/{folder}/sharing",
     group = Web,
@@ -60,10 +60,6 @@ pub async fn handler(
         .filter(|id| !shared_groups.contains(&Some(**id)))
         .copied()
         .collect();
-    if !added_groups.is_empty() {
-        user.authorize(FolderPolicy::share_with_groups, ()).await?;
-    }
-
     ensure_recipients(&user, &folder, &request.user_ids, &added_groups).await?;
 
     db::transaction(async |_| {

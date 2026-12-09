@@ -349,7 +349,7 @@ async fn sharing_with_the_organization_needs_a_permission(app: Application) -> l
 }
 
 #[laravel::test]
-async fn sharing_with_a_group_needs_the_permission_and_a_grant(app: Application) -> laravel::Result<()> {
+async fn sharing_with_a_group_needs_a_grant(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let owner = member_of(&tenant).await?;
     let hr_member = member_of(&tenant).await?;
@@ -359,13 +359,6 @@ async fn sharing_with_a_group_needs_the_permission_and_a_grant(app: Application)
     let sharing = format!("/folders/{}/sharing", folder.id);
     let share = json!({ "visibility": "private", "group_ids": [group.id] });
 
-    request(&app, "PUT", sharing.clone(), &tenant, &owner)
-        .json(share.clone())
-        .await
-        .assert_forbidden();
-
-    // The permission alone isn't enough: an admin must allow them this group.
-    grant(tenant.id, &owner, PermissionName::ShareFoldersWithGroups).await?;
     request(&app, "PUT", sharing.clone(), &tenant, &owner)
         .json(share.clone())
         .await
@@ -402,7 +395,6 @@ async fn sharing_with_a_group_needs_the_permission_and_a_grant(app: Application)
 async fn group_managers_may_share_with_any_group(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let owner = member_of(&tenant).await?;
-    grant(tenant.id, &owner, PermissionName::ShareFoldersWithGroups).await?;
     grant(tenant.id, &owner, PermissionName::ManageGroups).await?;
     let folder = folder_of(&tenant, &owner).await?;
     let group = Group::factory().for_tenant(tenant.id).create().await?;

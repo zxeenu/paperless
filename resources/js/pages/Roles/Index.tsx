@@ -126,6 +126,28 @@ function setActive(role: Role, active: boolean) {
     );
 }
 
+function duplicateRole(role: Role) {
+    modals.openConfirmModal({
+        title: `Duplicate the ${role.name} role?`,
+        children: `This creates a new role called “Copy of ${role.name}” with the same permissions. Nobody holds it until you assign it.`,
+        labels: { confirm: "Duplicate role", cancel: "Cancel" },
+        onConfirm: () => router.post(`/roles/${role.id}/copies`, {}, { preserveScroll: true }),
+    });
+}
+
+function deactivateRole(role: Role) {
+    modals.openConfirmModal({
+        title: `Deactivate the ${role.name} role?`,
+        children:
+            role.member_count > 0
+                ? `${role.member_count === 1 ? "The 1 person holding it loses" : `The ${role.member_count} people holding it lose`} its permissions until it's reactivated. They keep the role, so reactivating it gives the permissions back.`
+                : "It grants nothing until it's reactivated.",
+        labels: { confirm: "Deactivate role", cancel: "Cancel" },
+        confirmProps: { color: "red" },
+        onConfirm: () => setActive(role, false),
+    });
+}
+
 function deleteRole(role: Role) {
     modals.openConfirmModal({
         title: `Delete the ${role.name} role?`,
@@ -156,15 +178,14 @@ export default function RolesIndex(props: PageProps) {
                     key: "duplicate",
                     label: "Duplicate",
                     icon: <IconCopy size={16} />,
-                    run: (role) =>
-                        router.post(`/roles/${role.id}/copies`, {}, { preserveScroll: true }),
+                    run: duplicateRole,
                 },
                 {
                     key: "deactivate",
                     label: "Deactivate",
                     icon: <IconBan size={16} />,
                     hidden: (role) => role.protected || !role.active,
-                    run: (role) => setActive(role, false),
+                    run: deactivateRole,
                 },
                 {
                     key: "reactivate",

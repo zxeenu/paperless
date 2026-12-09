@@ -57,17 +57,11 @@ impl Group {
         Ok(())
     }
 
-    /// The groups in the tenant the user may share things with: none without
-    /// `folders.share_groups`; every group for those who manage groups; otherwise the ones an
-    /// admin granted them.
+    /// The groups in the tenant the user may share things with: every group for those who manage
+    /// groups, otherwise the ones an admin granted them.
     pub async fn shareable_by(user: &User, tenant_id: uuid::Uuid) -> laravel::Result<Vec<Group>> {
-        let held = user.held_permissions(tenant_id).await?;
-        if !held.contains(&PermissionName::ShareFoldersWithGroups) {
-            return Ok(Vec::new());
-        }
-
         let mut groups = Group::query().filter(Group::active_in(tenant_id));
-        if !held.contains(&PermissionName::ManageGroups) {
+        if !user.has_permission(tenant_id, PermissionName::ManageGroups).await? {
             let granted = GroupShareGrant::query()
                 .filter(GroupShareGrant::tenant_id.eq(tenant_id) & GroupShareGrant::user_id.eq(user.id))
                 .pluck(GroupShareGrant::group_id)
@@ -143,8 +137,7 @@ pub struct GroupMember {
     pub user: BelongsTo<User>,
 }
 
-/// Lets a member share things with a group, which they need on top of `folders.share_groups`.
-/// Not needed by those who manage groups.
+/// Lets a member share things with a group. Not needed by those who manage groups.
 #[tenant_owned]
 #[model]
 pub struct GroupShareGrant {

@@ -74,7 +74,7 @@ function GroupForm({
                 />
                 <MultiSelect
                     label="Members"
-                    description="They see every folder shared with the group."
+                    description="They can see every folder that's shared with this group."
                     data={options}
                     value={form.data.member_ids}
                     onChange={(value) => form.setData("member_ids", value)}
@@ -83,8 +83,8 @@ function GroupForm({
                     error={form.errors.member_ids}
                 />
                 <MultiSelect
-                    label="Who may share with this group"
-                    description="They also need the Share folders with groups permission. People who manage groups may always share with it."
+                    label="Can share folders with this group"
+                    description="These people can pick this group when sharing their own folders. They don't have to be members. People who manage groups can always share with any group."
                     data={options}
                     value={form.data.sharer_ids}
                     onChange={(value) => form.setData("sharer_ids", value)}
@@ -186,7 +186,7 @@ export default function GroupsIndex(props: PageProps) {
                             <Table.Tr>
                                 <Table.Th>Group</Table.Th>
                                 <Table.Th>Members</Table.Th>
-                                <Table.Th>May share with it</Table.Th>
+                                <Table.Th>Can share folders with it</Table.Th>
                                 <Table.Th />
                             </Table.Tr>
                         </Table.Thead>

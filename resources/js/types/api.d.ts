@@ -2209,8 +2209,7 @@ export interface components {
                 | "electronic_signatures.retry"
                 | "notifications.manage"
                 | "groups.manage"
-                | "folders.share_organization"
-                | "folders.share_groups";
+                | "folders.share_organization";
             /** @description When the grant lapses; `None` keeps it until it is deactivated. */
             expires_at?: string | null;
         };
@@ -2675,8 +2674,7 @@ export interface components {
             | "electronic_signatures.retry"
             | "notifications.manage"
             | "groups.manage"
-            | "folders.share_organization"
-            | "folders.share_groups";
+            | "folders.share_organization";
         /** @description A permission as forms offer it. */
         PermissionOption: {
             name: components["schemas"]["PermissionName"];
@@ -2758,8 +2756,7 @@ export interface components {
                 | "electronic_signatures.retry"
                 | "notifications.manage"
                 | "groups.manage"
-                | "folders.share_organization"
-                | "folders.share_groups";
+                | "folders.share_organization";
             expires_at?: string | null;
         };
         PlatformImpersonationLogItem: {
@@ -3212,7 +3209,7 @@ export interface components {
             /** @default [] */
             member_ids: string[];
             /**
-             * @description Who may share folders with the group, provided they hold `folders.share_groups`.
+             * @description Who may share folders with the group.
              * @default []
              */
             sharer_ids: string[];

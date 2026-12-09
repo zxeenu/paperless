@@ -21,7 +21,7 @@ pub struct SaveGroupRequest {
     #[serde(default)]
     #[validate(distinct)]
     pub member_ids: Vec<uuid::Uuid>,
-    /// Who may share folders with the group, provided they hold `folders.share_groups`.
+    /// Who may share folders with the group.
     #[serde(default)]
     #[validate(distinct)]
     pub sharer_ids: Vec<uuid::Uuid>,
