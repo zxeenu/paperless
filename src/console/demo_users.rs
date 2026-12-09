@@ -9,20 +9,23 @@ use crate::features;
 use crate::models::{DynamicPlatformConfig, PlatformConfigKey, Role, Tenant, TenantUser, User, UserRole};
 
 /// Creates the demo account the platform domain's sign-in page fills in: the organization's Admin
-/// (not a platform admin) with a random password, saved in the prefilled sign-in settings, with
-/// Prefilled sign-in switched on.
+/// (not a platform admin), its password saved in the prefilled sign-in settings, with Prefilled
+/// sign-in switched on.
 ///
 /// Runs in any environment, staging included. Anyone who opens the platform's sign-in page sees
 /// the account's password.
 #[command("demo:admin")]
 async fn demo_admin_command(
+    /// The demo account's email address. Created if no one has it.
+    email: String,
     /// The organization it administers, by slug. It must be the one on the platform domain, the
     /// only place the sign-in page is filled in.
     #[arg(long)]
     tenant: String,
-    /// The demo account's email address.
-    #[arg(long, default_value = "demo@paperless.org")]
-    email: String,
+    /// Its password, set on every run. Without it the account gets a random one, kept by later
+    /// runs.
+    #[arg(long)]
+    password: Option<String>,
     console: &mut Console,
 ) -> laravel::Result<u8> {
     let Some(tenant) = organization(console, &tenant).await? else {
@@ -38,8 +41,17 @@ async fn demo_admin_command(
     }
 
     let email = email.trim().to_lowercase();
+    // The sign-in page shows the password to anyone, so it must never open a platform admin.
+    let existing = User::query().filter(User::email.eq(&email)).first().await?;
+    if existing.is_some_and(|user| user.role == UserRole::PlatformAdmin) {
+        console.error(format!(
+            "{email} is a platform admin. The sign-in page shows the demo password to anyone, so use an account of its own."
+        ));
+        return Ok(1);
+    }
+
     let demo = demo_admin(console, &tenant, &email).await?;
-    prefill_sign_in(console, &demo).await?;
+    prefill_sign_in(console, &demo, password.as_deref()).await?;
 
     Ok(0)
 }
@@ -105,14 +117,19 @@ async fn demo_admin(console: &mut Console, tenant: &Tenant, email: &str) -> lara
     Ok(user)
 }
 
-/// Points the prefilled sign-in at the demo account and switches it on. The account keeps its
-/// password once the settings name it; otherwise it gets a new one.
-async fn prefill_sign_in(console: &mut Console, demo: &User) -> laravel::Result<()> {
+/// Points the prefilled sign-in at the demo account and switches it on. A given `password` is
+/// always set; without one, the account keeps its password once the settings name it, and
+/// otherwise gets a random one.
+async fn prefill_sign_in(console: &mut Console, demo: &User, password: Option<&str>) -> laravel::Result<()> {
     let prefilled = DynamicPlatformConfig::text(PlatformConfigKey::SignInPrefillEmail).await?;
-    let password = DynamicPlatformConfig::text(PlatformConfigKey::SignInPrefillPassword).await?;
+    let stored = DynamicPlatformConfig::text(PlatformConfigKey::SignInPrefillPassword).await?;
+    let new_password = match password {
+        Some(password) => Some(password.to_string()),
+        None if prefilled.as_deref() != Some(demo.email.as_str()) || stored.is_none() => Some(laravel::str::random(24)),
+        None => None,
+    };
 
-    if prefilled.as_deref() != Some(demo.email.as_str()) || password.is_none() {
-        let password = laravel::str::random(24);
+    if let Some(password) = new_password {
         User::query()
             .filter(User::id.eq(demo.id))
             .update()
@@ -121,7 +138,7 @@ async fn prefill_sign_in(console: &mut Console, demo: &User) -> laravel::Result<
         DynamicPlatformConfig::set(PlatformConfigKey::SignInPrefillEmail, json!(demo.email), None).await?;
         DynamicPlatformConfig::set(PlatformConfigKey::SignInPrefillPassword, json!(password), None).await?;
         console.info(format!(
-            "The platform's sign-in page now fills in {} with a new password.",
+            "The platform's sign-in page now fills in {} and its password.",
             demo.email
         ));
     }

@@ -7,6 +7,8 @@ use crate::config::domains::Domains;
 
 const DEV_ADMIN_EMAIL: &str = "admin@paperless.org";
 const DEV_ADMIN_PASSWORD: &str = "password";
+const DEMO_ADMIN_EMAIL: &str = "demo@paperless.org";
+const DEMO_ADMIN_PASSWORD: &str = "password";
 
 /// Migrate, provision, and seed a fresh development environment: sample organizations and users,
 /// the dev admin, the demo admin the sign-in page fills in, and the features worth having locally.
@@ -54,7 +56,14 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
                 "--admin",
                 DEV_ADMIN_EMAIL,
             ],
-            &["demo:admin", "--tenant", "paperless"],
+            &[
+                "demo:admin",
+                DEMO_ADMIN_EMAIL,
+                "--tenant",
+                "paperless",
+                "--password",
+                DEMO_ADMIN_PASSWORD,
+            ],
             &["demo:users", "--tenant", "paperless", "--count", "10"],
             &["demo:users", "--tenant", "acme", "--count", "10"],
             &["settings:defaults", "--tenants"],
@@ -67,7 +76,7 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
     )
     .await?;
     console.success(format!(
-        "Development environment ready. Sign in as {DEV_ADMIN_EMAIL} / {DEV_ADMIN_PASSWORD}."
+        "Development environment ready. Sign in as {DEV_ADMIN_EMAIL} / {DEV_ADMIN_PASSWORD} (platform admin), or {DEMO_ADMIN_EMAIL} / {DEMO_ADMIN_PASSWORD} (PAPERLESS's Admin, filled in on the sign-in page)."
     ));
 
     Ok(0)

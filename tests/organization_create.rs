@@ -78,7 +78,7 @@ async fn the_development_setup_steps_fit_together(app: Application) -> laravel::
         "platform:admin admin@paperless.org --name Dev --password password@123",
         "organization:create PAPERLESS --slug paperless --domain platform.paperless.test --admin admin@paperless.org",
         "organization:create Acme --slug acme --domain acme.platform.paperless.test --admin admin@paperless.org",
-        "demo:admin --tenant paperless",
+        "demo:admin demo@paperless.org --tenant paperless --password password",
         "demo:users --tenant paperless --count 10",
         "demo:users --tenant acme --count 10",
         "settings:defaults --tenants",

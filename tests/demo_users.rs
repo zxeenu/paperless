@@ -1,5 +1,5 @@
 use app::features;
-use app::models::{DynamicPlatformConfig, PlatformConfigKey, Tenant, TenantUser, User};
+use app::models::{DynamicPlatformConfig, PlatformConfigKey, Tenant, TenantUser, User, UserRole};
 use laravel::feature;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -17,7 +17,9 @@ async fn platform_organization() -> laravel::Result<Tenant> {
 async fn the_demo_admin_signs_in_with_the_prefilled_password(app: Application) -> laravel::Result<()> {
     let paperless = platform_organization().await?;
 
-    app.command("demo:admin --tenant paperless").await.assert_successful();
+    app.command("demo:admin demo@paperless.org --tenant paperless")
+        .await
+        .assert_successful();
     app.command("demo:users --tenant paperless --count 3")
         .await
         .assert_successful();
@@ -61,7 +63,9 @@ async fn the_demo_admin_signs_in_with_the_prefilled_password(app: Application) -
     );
 
     // A second run keeps the account and its password.
-    app.command("demo:admin --tenant paperless").await.assert_successful();
+    app.command("demo:admin demo@paperless.org --tenant paperless")
+        .await
+        .assert_successful();
     assert_eq!(
         DynamicPlatformConfig::text(PlatformConfigKey::SignInPrefillPassword)
             .await?
@@ -81,14 +85,66 @@ async fn the_demo_admin_belongs_only_to_the_organization_on_the_platform_domain(
         .create()
         .await?;
 
-    app.command("demo:admin --tenant acme")
+    app.command("demo:admin demo@paperless.org --tenant acme")
         .await
         .assert_failed()
         .assert_error_output_contains("only the platform domain");
-    app.command("demo:admin --tenant nowhere").await.assert_failed();
+    app.command("demo:admin demo@paperless.org --tenant nowhere")
+        .await
+        .assert_failed();
     app.command("demo:users --tenant nowhere").await.assert_failed();
 
     assert_eq!(User::query().count().await?, 0);
+    assert!(!feature::active(features::sign_in_prefill).await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_given_password_is_what_the_sign_in_page_fills_in(app: Application) -> laravel::Result<()> {
+    platform_organization().await?;
+
+    app.command("demo:admin Demo@Example.com --tenant paperless --password first-one")
+        .await
+        .assert_successful();
+    app.command("demo:admin demo@example.com --tenant paperless --password second-one")
+        .await
+        .assert_successful();
+
+    app.get("/login")
+        .header("Host", PLATFORM)
+        .await
+        .assert_inertia()
+        .equals("prefill_email", "demo@example.com")
+        .equals("prefill_password", "second-one");
+    app.post("/login")
+        .header("Host", PLATFORM)
+        .json(json!({ "email": "demo@example.com", "password": "second-one", "remember": false }))
+        .await
+        .assert_redirect()
+        .assert_authenticated();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_platform_admin_is_never_the_demo_account(app: Application) -> laravel::Result<()> {
+    platform_organization().await?;
+    let admin = User::factory()
+        .state(|user, _| user.role(UserRole::PlatformAdmin))
+        .create()
+        .await?;
+    let command = format!("demo:admin {} --tenant paperless --password public", admin.email);
+
+    app.command(command.as_str())
+        .await
+        .assert_failed()
+        .assert_error_output_contains("is a platform admin");
+    assert!(
+        DynamicPlatformConfig::text(PlatformConfigKey::SignInPrefillPassword)
+            .await?
+            .is_none()
+    );
     assert!(!feature::active(features::sign_in_prefill).await?);
 
     Ok(())
