@@ -17,7 +17,8 @@ async fn platform_organization() -> laravel::Result<Tenant> {
 async fn the_demo_admin_signs_in_with_the_prefilled_password(app: Application) -> laravel::Result<()> {
     let paperless = platform_organization().await?;
 
-    app.command("demo:users --tenant paperless --members 3")
+    app.command("demo:admin --tenant paperless").await.assert_successful();
+    app.command("demo:users --tenant paperless --count 3")
         .await
         .assert_successful();
     app.command("db:seed permissions").await.assert_successful();
@@ -60,7 +61,7 @@ async fn the_demo_admin_signs_in_with_the_prefilled_password(app: Application) -
     );
 
     // A second run keeps the account and its password.
-    app.command("demo:users --tenant paperless").await.assert_successful();
+    app.command("demo:admin --tenant paperless").await.assert_successful();
     assert_eq!(
         DynamicPlatformConfig::text(PlatformConfigKey::SignInPrefillPassword)
             .await?
@@ -72,19 +73,45 @@ async fn the_demo_admin_signs_in_with_the_prefilled_password(app: Application) -
 }
 
 #[laravel::test]
-async fn demo_users_join_only_the_organization_on_the_platform_domain(app: Application) -> laravel::Result<()> {
+async fn the_demo_admin_belongs_only_to_the_organization_on_the_platform_domain(
+    app: Application,
+) -> laravel::Result<()> {
     Tenant::factory()
         .state(|tenant, _| tenant.slug("acme".to_string()))
         .create()
         .await?;
 
-    app.command("demo:users --tenant acme")
+    app.command("demo:admin --tenant acme")
         .await
         .assert_failed()
         .assert_error_output_contains("only the platform domain");
+    app.command("demo:admin --tenant nowhere").await.assert_failed();
     app.command("demo:users --tenant nowhere").await.assert_failed();
 
     assert_eq!(User::query().count().await?, 0);
+    assert!(!feature::active(features::sign_in_prefill).await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn sample_members_join_any_organization(app: Application) -> laravel::Result<()> {
+    let acme = Tenant::factory()
+        .state(|tenant, _| tenant.slug("acme".to_string()))
+        .create()
+        .await?;
+
+    app.command("demo:users --tenant acme --count 4")
+        .await
+        .assert_successful();
+
+    assert_eq!(
+        TenantUser::query()
+            .filter(TenantUser::tenant_id.eq(acme.id))
+            .count()
+            .await?,
+        4
+    );
     assert!(!feature::active(features::sign_in_prefill).await?);
 
     Ok(())

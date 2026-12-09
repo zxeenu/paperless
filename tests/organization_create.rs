@@ -70,15 +70,17 @@ async fn organizations_need_a_free_domain_and_a_known_admin(app: Application) ->
     Ok(())
 }
 
-/// The steps of `setup:fresh-dev` after migrating and provisioning storage, in its order.
+/// The steps of `setup:fresh:dev` after migrating and provisioning storage, in its order.
 #[laravel::test]
 async fn the_development_setup_steps_fit_together(app: Application) -> laravel::Result<()> {
     for step in [
         "db:seed permissions",
-        "platform:admin admin@paperless.org --name Dev --password password",
+        "platform:admin admin@paperless.org --name Dev --password password@123",
         "organization:create PAPERLESS --slug paperless --domain platform.paperless.test --admin admin@paperless.org",
         "organization:create Acme --slug acme --domain acme.platform.paperless.test --admin admin@paperless.org",
-        "demo:users --tenant paperless --members 10",
+        "demo:admin --tenant paperless",
+        "demo:users --tenant paperless --count 10",
+        "demo:users --tenant acme --count 10",
         "settings:defaults --tenants",
         "feature:enable registration",
     ] {
@@ -100,7 +102,7 @@ async fn the_development_setup_steps_fit_together(app: Application) -> laravel::
         .await?;
     app.post("/login")
         .header("Host", "acme.platform.paperless.test")
-        .json(json!({ "email": "admin@paperless.org", "password": "password", "remember": false }))
+        .json(json!({ "email": "admin@paperless.org", "password": "password@123", "remember": false }))
         .await
         .assert_redirect()
         .assert_authenticated_as(&admin);

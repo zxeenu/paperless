@@ -10,32 +10,28 @@ use crate::models::{DynamicPlatformConfig, PlatformConfigKey, Role, Tenant, Tena
 
 /// Creates the demo account the platform domain's sign-in page fills in: the organization's Admin
 /// (not a platform admin) with a random password, saved in the prefilled sign-in settings, with
-/// Prefilled sign-in switched on. `--members` adds that many sample members too.
+/// Prefilled sign-in switched on.
 ///
 /// Runs in any environment, staging included. Anyone who opens the platform's sign-in page sees
 /// the account's password.
-#[command("demo:users")]
-async fn demo_users(
-    /// The organization they join, by slug. It must be the one on the platform domain, the only
-    /// place the sign-in page is filled in.
+#[command("demo:admin")]
+async fn demo_admin_command(
+    /// The organization it administers, by slug. It must be the one on the platform domain, the
+    /// only place the sign-in page is filled in.
     #[arg(long)]
     tenant: String,
-    /// How many sample members to add, with made-up names and emails.
-    #[arg(long, default_value_t = 0)]
-    members: usize,
     /// The demo account's email address.
     #[arg(long, default_value = "demo@paperless.org")]
     email: String,
     console: &mut Console,
 ) -> laravel::Result<u8> {
-    let Some(tenant) = Tenant::query().filter(Tenant::slug.eq(&tenant)).first().await? else {
-        console.error(format!("No organization has the slug `{tenant}`."));
+    let Some(tenant) = organization(console, &tenant).await? else {
         return Ok(1);
     };
     let platform = laravel::config().section::<Domains>().platform.clone();
     if !tenant.domain.eq_ignore_ascii_case(&platform) {
         console.error(format!(
-            "{} is at {}, but only the platform domain ({platform}) fills in its sign-in page. Use the organization on the platform domain.",
+            "{} is at {}, but only the platform domain ({platform}) fills in its sign-in page. Use the organization on the platform domain, or `demo:users` for sample members.",
             tenant.name, tenant.domain
         ));
         return Ok(1);
@@ -45,13 +41,43 @@ async fn demo_users(
     let demo = demo_admin(console, &tenant, &email).await?;
     prefill_sign_in(console, &demo).await?;
 
-    for index in 1..=members {
+    Ok(0)
+}
+
+/// Adds sample members, with made-up names and emails, to any organization.
+#[command("demo:users")]
+async fn demo_users(
+    /// The organization they join, by slug.
+    #[arg(long)]
+    tenant: String,
+    /// How many to add.
+    #[arg(long, default_value_t = 10)]
+    count: usize,
+    console: &mut Console,
+) -> laravel::Result<u8> {
+    let Some(tenant) = organization(console, &tenant).await? else {
+        return Ok(1);
+    };
+
+    for index in 1..=count {
         let user = User::factory().create().await?;
         join(&tenant, &user).await?;
-        console.info(format!("Created sample member {index}/{members}: {}", user.email));
+        console.info(format!(
+            "Added sample member {index}/{count} to {}: {}",
+            tenant.name, user.email
+        ));
     }
 
     Ok(0)
+}
+
+async fn organization(console: &mut Console, slug: &str) -> laravel::Result<Option<Tenant>> {
+    let tenant = Tenant::query().filter(Tenant::slug.eq(slug)).first().await?;
+    if tenant.is_none() {
+        console.error(format!("No organization has the slug `{slug}`."));
+    }
+
+    Ok(tenant)
 }
 
 /// The demo account, created if it's missing, holding the organization's Admin role.

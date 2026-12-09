@@ -6,13 +6,14 @@ use laravel::process::{OutputKind, Process};
 use crate::config::domains::Domains;
 
 const DEV_ADMIN_EMAIL: &str = "admin@paperless.org";
+const DEV_ADMIN_PASSWORD: &str = "password@123";
 
 /// Migrate, provision, and seed a fresh development environment: sample organizations and users,
 /// the dev admin, the demo admin the sign-in page fills in, and the features worth having locally.
-#[command("setup:fresh-dev")]
+#[command("setup:fresh:dev")]
 async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
     if is_production() {
-        console.error("`setup:fresh-dev` creates users with known passwords; use `setup:fresh-prod` in production.");
+        console.error("`setup:fresh:dev` creates users with known passwords; use `setup:fresh:prod` in production.");
         return Ok(1);
     }
 
@@ -31,7 +32,7 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
                 "--name",
                 "Development admin",
                 "--password",
-                "password@123",
+                DEV_ADMIN_PASSWORD,
             ],
             &[
                 "organization:create",
@@ -53,15 +54,16 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
                 "--admin",
                 DEV_ADMIN_EMAIL,
             ],
-            &["demo:users", "--tenant", "paperless", "--members", "10"],
-            &["demo:users", "--tenant", "acme", "--members", "10"],
+            &["demo:admin", "--tenant", "paperless"],
+            &["demo:users", "--tenant", "paperless", "--count", "10"],
+            &["demo:users", "--tenant", "acme", "--count", "10"],
             &["settings:defaults", "--tenants"],
             &["feature:enable", "registration"],
         ],
     )
     .await?;
     console.success(format!(
-        "Development environment ready. Sign in as {DEV_ADMIN_EMAIL} / password."
+        "Development environment ready. Sign in as {DEV_ADMIN_EMAIL} / {DEV_ADMIN_PASSWORD}."
     ));
 
     Ok(0)
@@ -69,7 +71,7 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
 
 /// Set up a new server: migrations, storage, default settings, and its first platform admin.
 /// Every feature stays as it is, off on a new server, so a second run undoes no one's choices.
-#[command("setup:fresh-prod")]
+#[command("setup:fresh:prod")]
 async fn setup_fresh_prod(
     /// The first platform admin's email address.
     email: String,
