@@ -5,8 +5,8 @@ use laravel::http::StatusCode;
 
 /// Create a fresh application for tests, reading `.env.testing` or `.env` with the overrides below.
 ///
-/// Tests run on SQLite unless `TEST_DATABASE_URL`, from the shell or `.env`, points them at another
-/// database, such as `postgres://postgres:password@127.0.0.1:5432/paperless_test`.
+/// Tests run on an in-memory SQLite database unless `TEST_DATABASE_URL`, from the shell or `.env`,
+/// points them at another database, such as `postgres://postgres:password@127.0.0.1:5432/paperless_test`.
 pub fn create() -> Application {
     configure().create()
 }
@@ -54,7 +54,11 @@ pub fn configure() -> ApplicationBuilder {
 
 fn test_database() -> (&'static str, String) {
     let Some(url) = Env::from_process().get::<String>("TEST_DATABASE_URL") else {
-        return ("sqlite", "sqlite://storage/app/database.sqlite?mode=rwc".into());
+        // In memory, each test builds its own database. The framework's numbered SQLite files
+        // are shared between tests one after another, and it lets a test's file go before its
+        // connection has closed: the next test then waits on that connection's lock, past the
+        // busy timeout, and fails to boot.
+        return ("sqlite", "sqlite://:memory:".into());
     };
 
     let connection = match url.split_once("://").map(|(scheme, _)| scheme) {

@@ -21,6 +21,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Tests run on an in-memory SQLite database by default, instead of numbered copies of `storage/app/database.sqlite`. The framework let a test's copy go before its connection had closed, so the next test to take it sometimes failed to boot ("the SQLite database is locked by another connection's write"): 5 runs in 15 failed before, none in 15 after. The suite takes about 4 seconds instead of 2.3, since each test runs the migrations. `TEST_DATABASE_URL` still picks Postgres. The old copies (`storage/app/database_*.sqlite`) can be deleted.
+
 - The upload webhook (`POST /api/webhooks/rustfs`) queues a `FinishUpload` job per arrived file and answers `202 Accepted`, instead of downloading and checking each file inside the request and answering `200`. The job retries a slow or failing storage read (4 tries, backing off to 5 minutes), alerts ops when it gives up, and leaves the upload to `CheckStaleUploads`. Needs a queue worker running, as signatures and logos already do.
 
 - `POST /documents/upload/start` and `POST /signatures/upload/start` answer `201 Created`, since each creates a document record, instead of `200`. The route macro now reads `(StatusCode, Json<T>)` handlers, and puts a handler's JSON body only on its success statuses: error statuses listed in `responses(...)` used to be documented with the success body, and now show the error body.
