@@ -8,6 +8,7 @@ use laravel::stream::StreamExt;
 use sha2::{Digest, Sha256};
 
 use crate::events::document_uploaded::{DocumentRefused, DocumentUploaded};
+use crate::events::logos::LogoUploaded;
 use crate::events::signatures::SignatureUploaded;
 use crate::messages::Message;
 use crate::models::{Document, DocumentKind, DynamicPlatformConfig, NotificationType};
@@ -78,8 +79,10 @@ pub async fn finish(document: Document) -> laravel::Result<()> {
         DocumentKind::Document => DocumentUploaded { document_id, tenant_id }.dispatch().await?,
         // A signature is checked before it's used, and isn't news to the organization.
         DocumentKind::Signature => SignatureUploaded { document_id }.dispatch().await?,
-        // Logos and signed copies are complete when they're created, so storage never completes one.
-        DocumentKind::Logo | DocumentKind::Signed => {}
+        // A logo is checked before it's shown, like a signature.
+        DocumentKind::Logo => LogoUploaded { document_id }.dispatch().await?,
+        // Signed copies are complete when they're created, so storage never completes one.
+        DocumentKind::Signed => {}
     }
     tracing::info!(key, "Document upload completed");
 

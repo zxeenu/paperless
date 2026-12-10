@@ -2,13 +2,10 @@ use laravel::auth::{Access, policy};
 use laravel::db::{self, sqlx::types::uuid};
 use laravel::feature::{HasFeatures, ScopeKey};
 use laravel::http::StatusCode;
-use laravel::http::UploadedFile;
 use laravel::model::{BelongsTo, HasMany, model};
 use laravel::model::{Faker, IntoCreate, create, factory};
-use laravel::storage;
 use laravel::str;
 use laravel::time::Timestamp;
-use sha2::{Digest, Sha256};
 
 use crate::models::permission::allow_with;
 use crate::models::{Document, DocumentKind, DocumentWorkflow, PermissionName, TenantUser, User};
@@ -54,40 +51,36 @@ impl Tenant {
             .map(|document_id| format!("/organization/logo?v={document_id}"))
     }
 
-    /// Makes `file` the organization's logo, kept as a `logo` document. The previous logo's
-    /// document is soft-deleted.
-    pub async fn replace_logo(&self, file: &UploadedFile, by: &User) -> laravel::Result<()> {
-        let bytes = file.bytes().await?;
-        let sha256 = Sha256::digest(&bytes)
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect::<String>();
-        let extension = file.extension().unwrap_or("png");
-        let content_type = file.content_type().unwrap_or("image/png").to_string();
+    /// Records a logo about to be uploaded straight to storage, as a `logo` document with no
+    /// file yet. It becomes the organization's logo once storage has it and it's been checked
+    /// (`listeners::logos`).
+    pub async fn start_logo(&self, content_type: &str, by: &User) -> laravel::Result<Document> {
+        let extension = content_type.strip_prefix("image/").unwrap_or("png");
         let key = Document::storage_key_for(self.id, &format!("logos/{}.{extension}", str::uuid()));
 
-        storage::put(&key, bytes.clone()).await?;
+        create!(Document {
+            tenant_id: self.id,
+            kind: DocumentKind::Logo,
+            created_by_user_id: Some(by.id),
+            storage_key: key,
+            original_filename: format!("logo.{extension}"),
+            content_type: content_type.to_string(),
+            size_bytes: None::<i64>,
+            sha256: None::<String>,
+            upload_started: Timestamp::now(),
+            upload_ended: None,
+        })
+        .await
+    }
 
+    /// Makes an uploaded, checked logo the organization's, retiring the one it had.
+    pub async fn use_logo(&self, logo_document_id: uuid::Uuid, by_user_id: uuid::Uuid) -> laravel::Result<()> {
         db::transaction(async |_| {
             let mut tenant = Tenant::query().lock_for_update().find_or_fail(self.id).await?;
-
-            let logo = create!(Document {
-                tenant_id: tenant.id,
-                kind: DocumentKind::Logo,
-                created_by_user_id: Some(by.id),
-                storage_key: key.clone(),
-                original_filename: format!("logo.{extension}"),
-                content_type: content_type.clone(),
-                size_bytes: Some(bytes.len() as i64),
-                sha256: Some(sha256.clone()),
-                upload_started: Timestamp::now(),
-                upload_ended: Some(Timestamp::now()),
-            })
-            .await?;
-
             let previous = tenant.logo_document_id;
-            tenant.update().logo_document_id(Some(logo.id)).await?;
-            retire_logo(previous, by).await
+
+            tenant.update().logo_document_id(Some(logo_document_id)).await?;
+            retire_logo(previous, by_user_id).await
         })
         .await
     }
@@ -102,13 +95,13 @@ impl Tenant {
                 tenant.update().logo_document_id(None::<uuid::Uuid>).await?;
             }
 
-            retire_logo(previous, by).await
+            retire_logo(previous, by.id).await
         })
         .await
     }
 }
 
-async fn retire_logo(logo_document_id: Option<uuid::Uuid>, by: &User) -> laravel::Result<()> {
+async fn retire_logo(logo_document_id: Option<uuid::Uuid>, by_user_id: uuid::Uuid) -> laravel::Result<()> {
     let Some(document_id) = logo_document_id else {
         return Ok(());
     };
@@ -118,7 +111,7 @@ async fn retire_logo(logo_document_id: Option<uuid::Uuid>, by: &User) -> laravel
     if logo
         .versioned_update()
         .deleted_at(Some(laravel::now()))
-        .deleted_by_user_id(Some(by.id))
+        .deleted_by_user_id(Some(by_user_id))
         .await?
         == 0
     {

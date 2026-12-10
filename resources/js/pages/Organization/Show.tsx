@@ -92,7 +92,6 @@ export default function OrganizationShow({
                 <Card title="Logo" description="Shown in the header and on the sign-in page.">
                     <LogoForm
                         logoUrl={organization.logo_url}
-                        action="/organization/logo"
                         organizationName={organization.name}
                     />
                 </Card>

@@ -1,30 +1,31 @@
 use laravel::auth::Authenticated;
-use laravel::inertia::{HttpResponse, Inertia};
+use laravel::http::middleware::Throttle;
+use laravel::http::{Json, StatusCode};
+use laravel::rate_limit::Limit;
 use laravel::routing::Bound;
 use laravel::validation::ValidRequest;
 use route_macros::post;
 
-use crate::http::handlers::organization_logo::StoreLogoRequest;
+use crate::http::handlers::documents::upload_start_action::UploadResponse;
+use crate::http::handlers::organization_logo::{StoreLogoRequest, start_upload};
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
-use crate::messages::Message;
 use crate::models::{Tenant, User};
 
-/// Uploads an organization's logo, replacing the one it had.
+/// Starts uploading a new logo for an organization, straight to storage. It replaces the old one
+/// once storage has it and it's been checked.
 #[post(
     path = "/platform/tenants/{tenant}/logo",
     group = Platform,
-    responses(302, 404, 422),
-    middleware(forbid_impersonation)
+    body = StoreLogoRequest,
+    responses(201, 404, 422),
+    middleware(forbid_impersonation),
+    // Each call hands out a storage URL, and logos rarely change.
+    middleware(Throttle::per_minute(5).and(Limit::per_hour(20)).bucket("logo-uploads")),
 )]
 pub async fn handler(
     admin: Authenticated<User>,
-    inertia: Inertia,
     Bound(tenant): Bound<Tenant>,
     request: ValidRequest<StoreLogoRequest>,
-) -> laravel::Result<HttpResponse> {
-    tenant.replace_logo(&request.logo, &admin).await?;
-
-    Ok(inertia
-        .flash("message", Message::info(format!("{}'s logo was updated.", tenant.name)))
-        .back())
+) -> laravel::Result<(StatusCode, Json<UploadResponse>)> {
+    start_upload(&tenant, &request, &admin).await
 }

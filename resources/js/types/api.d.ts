@@ -3605,6 +3605,19 @@ export interface components {
             id: string;
             status: components["schemas"]["WorkflowStatus"];
         };
+        /**
+         * @description The logo about to be uploaded straight to storage. The file is checked again once it's there:
+         *     it must really be an image of this type.
+         */
+        StoreLogoRequest: {
+            /**
+             * @description `image/png`, `image/jpeg`, `image/gif`, `image/webp` or `image/bmp`. Not SVG, which can
+             *     carry scripts.
+             */
+            content_type: string;
+            /** Format: int64 */
+            size_bytes: number;
+        };
         StoreRegistration: {
             name: string;
             /** Format: email */
@@ -8848,8 +8861,20 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreLogoRequest"];
+            };
+        };
         responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadResponse"];
+                };
+            };
             /** @description The request failed. */
             400: {
                 headers: {
@@ -12437,8 +12462,20 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreLogoRequest"];
+            };
+        };
         responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadResponse"];
+                };
+            };
             /** @description The request failed. */
             400: {
                 headers: {

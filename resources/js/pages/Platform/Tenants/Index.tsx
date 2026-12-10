@@ -696,7 +696,7 @@ export default function PlatformTenantsIndex(props: PageProps) {
                     <LogoForm
                         key={dialog.tenant.id}
                         logoUrl={dialog.tenant.logo_url}
-                        action={`/platform/tenants/${dialog.tenant.id}/logo`}
+                        tenantId={dialog.tenant.id}
                         organizationName={dialog.tenant.name}
                         onDone={close}
                     />

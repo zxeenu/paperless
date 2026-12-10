@@ -5588,7 +5588,27 @@
             "post": {
                 "operationId": "organizationLogo.storeAction.handler",
                 "tags": ["StoreAction"],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreLogoRequest"
+                            }
+                        }
+                    }
+                },
                 "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UploadResponse"
+                                }
+                            }
+                        }
+                    },
                     "400": {
                         "description": "The request failed.",
                         "content": {
@@ -9865,7 +9885,27 @@
                         }
                     }
                 ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreLogoRequest"
+                            }
+                        }
+                    }
+                },
                 "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UploadResponse"
+                                }
+                            }
+                        }
+                    },
                     "400": {
                         "description": "The request failed.",
                         "content": {
@@ -24012,6 +24052,21 @@
                     }
                 },
                 "required": ["id", "status"]
+            },
+            "StoreLogoRequest": {
+                "type": "object",
+                "properties": {
+                    "content_type": {
+                        "type": "string",
+                        "description": "`image/png`, `image/jpeg`, `image/gif`, `image/webp` or `image/bmp`. Not SVG, which can\ncarry scripts."
+                    },
+                    "size_bytes": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                },
+                "required": ["content_type", "size_bytes"],
+                "description": "The logo about to be uploaded straight to storage. The file is checked again once it's there:\nit must really be an image of this type."
             },
             "StoreRegistration": {
                 "type": "object",

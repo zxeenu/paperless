@@ -25,7 +25,7 @@ impl CheckStaleUploads {
     pub async fn handle(self) -> laravel::Result<()> {
         let stale = Document::query()
             .filter(
-                Document::kind.is_in([DocumentKind::Document, DocumentKind::Signature])
+                Document::kind.is_in([DocumentKind::Document, DocumentKind::Signature, DocumentKind::Logo])
                     & Document::upload_ended.is_null()
                     & Document::deleted_at.is_null()
                     & Document::upload_started.lt(laravel::now().minus(STALE_AFTER_MINUTES.minutes())),
