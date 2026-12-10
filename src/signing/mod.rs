@@ -16,13 +16,25 @@ use sha2::{Digest, Sha256};
 use crate::models::{
     AuditActorType, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
     DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowSigningAttempt, NotificationType,
-    ParticipantStatus, SigningSource, Tenant, User, UserSignatureDocument, WorkflowAction, WorkflowFieldType,
+    ParticipantStatus, SigningSource, Tenant, TenantOwned, User, UserSignatureDocument, WorkflowAction,
+    WorkflowFieldType,
 };
 use crate::notifications::{Notification, notify};
 use crate::ops;
 use crate::telegram::escape;
 use audit_trail::{Entry, Section, Trail};
 use stamp::{Stamp, StampContent};
+
+/// `records`, once every one is certain to be the workflow's organization's. Filtering by
+/// organization instead would quietly leave a mismatched signatory out of the copy; refusing
+/// stops the copy, keeps the failed try and alerts ops.
+fn owned_by<T: TenantOwned>(records: Vec<T>, tenant_id: uuid::Uuid) -> laravel::Result<Vec<T>> {
+    for record in &records {
+        record.ensure_belongs_to(tenant_id)?;
+    }
+
+    Ok(records)
+}
 
 /// What started a try at the signed copy, for its [`DocumentWorkflowSigningAttempt`].
 #[derive(Clone, Copy, Debug)]
@@ -92,6 +104,8 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
     }
 
     let original = Document::find_or_fail(workflow.original_document_id).await?;
+    original.ensure_belongs_to(workflow.tenant_id)?;
+    original.ensure_stored_in_its_folder()?;
     let pdf = storage::get(&original.storage_key).await?;
     let expected = workflow.original_document_sha256.as_ref().or(original.sha256.as_ref());
     if expected.is_some_and(|expected| *expected != sha256(&pdf)) {
@@ -260,12 +274,26 @@ async fn trail(
     let creator = User::find_or_fail(workflow.created_by_user_id).await?;
     let when = |timestamp: Option<&Timestamp>| timestamp.map_or_else(|| "—".to_string(), utc);
 
+    let logs = DocumentWorkflowAuditLog::query()
+        .filter(
+            DocumentWorkflowAuditLog::document_workflow_id.eq(workflow.id)
+                & DocumentWorkflowAuditLog::action.ne(FAILED_ACTION),
+        )
+        .with((DocumentWorkflowAuditLog::user, DocumentWorkflowAuditLog::impersonator))
+        .order_by(DocumentWorkflowAuditLog::created_at.asc())
+        .order_by(DocumentWorkflowAuditLog::id.asc())
+        .get()
+        .await?;
+    let logs = owned_by(logs, workflow.tenant_id)?;
+    let organization = organization(workflow, &logs).await?;
+
     let workflow_section = Section {
         heading: "Workflow".into(),
         entries: vec![
             field("Name", &workflow.name),
             mono("Workflow ID", &workflow.id.to_string()),
             field("Type", "Electronic signature"),
+            field("Organization", &organization),
             field("Created by", &format!("{} <{}>", creator.name, creator.email)),
             mono("Created", &utc(&workflow.created_at)),
             mono("Started", &when(workflow.started_at.as_ref())),
@@ -295,6 +323,7 @@ async fn trail(
         .order_by(DocumentWorkflowLevel::level.asc())
         .get()
         .await?;
+    let levels = owned_by(levels, workflow.tenant_id)?;
     let mut signatories = Vec::new();
     for level in &levels {
         signatories.push(Entry::Subheading(match &level.name {
@@ -310,6 +339,7 @@ async fn trail(
             .with(DocumentWorkflowParticipant::user)
             .get()
             .await?;
+        let participants = owned_by(participants, workflow.tenant_id)?;
         for participant in &participants {
             let (name, email) = participant.signatory();
             signatories.push(field("Signatory", &format!("{name} <{email}>")));
@@ -324,16 +354,6 @@ async fn trail(
         }
     }
 
-    let logs = DocumentWorkflowAuditLog::query()
-        .filter(
-            DocumentWorkflowAuditLog::document_workflow_id.eq(workflow.id)
-                & DocumentWorkflowAuditLog::action.ne(FAILED_ACTION),
-        )
-        .with((DocumentWorkflowAuditLog::user, DocumentWorkflowAuditLog::impersonator))
-        .order_by(DocumentWorkflowAuditLog::created_at.asc())
-        .order_by(DocumentWorkflowAuditLog::id.asc())
-        .get()
-        .await?;
     let events = logs.iter().map(event).collect();
 
     Ok(Trail {
@@ -356,6 +376,27 @@ async fn trail(
             },
         ],
         footer: format!("Paperless audit trail · workflow {}", workflow.id),
+    })
+}
+
+/// The organization as the history recorded it, from the latest entry, so renaming it later
+/// doesn't change a copy made again. Today's name only for a workflow with no entries.
+async fn organization(workflow: &DocumentWorkflow, logs: &[DocumentWorkflowAuditLog]) -> laravel::Result<String> {
+    let recorded = logs
+        .iter()
+        .rev()
+        .find_map(|log| Some((log.tenant_name.clone()?, log.tenant_domain.clone())));
+    let (name, domain) = match recorded {
+        Some(recorded) => recorded,
+        None => {
+            let tenant = Tenant::find_or_fail(workflow.tenant_id).await?;
+            (tenant.name, Some(tenant.domain))
+        }
+    };
+
+    Ok(match domain {
+        Some(domain) => format!("{name} ({domain})"),
+        None => name,
     })
 }
 
@@ -450,6 +491,7 @@ async fn recorded_signatures(workflow: &DocumentWorkflow) -> laravel::Result<Vec
         )
         .get()
         .await?;
+    let participants = owned_by(participants, workflow.tenant_id)?;
 
     let mut signatures = Vec::new();
     for participant in participants {
@@ -463,7 +505,10 @@ async fn recorded_signatures(workflow: &DocumentWorkflow) -> laravel::Result<Vec
         let link = UserSignatureDocument::find(participant.user_signature_document_id.ok_or_else(missing)?)
             .await?
             .ok_or_else(missing)?;
+        link.ensure_belongs_to(workflow.tenant_id)?;
         let document = Document::find_or_fail(link.document_id).await?;
+        document.ensure_belongs_to(workflow.tenant_id)?;
+        document.ensure_stored_in_its_folder()?;
         let image = storage::get(&document.storage_key).await?.to_vec();
 
         // The image must be exactly the one recorded when they approved.
@@ -481,6 +526,7 @@ async fn recorded_signatures(workflow: &DocumentWorkflow) -> laravel::Result<Vec
             )
             .get()
             .await?;
+        let fields = owned_by(fields, workflow.tenant_id)?;
 
         signatures.push(RecordedSignature {
             image,

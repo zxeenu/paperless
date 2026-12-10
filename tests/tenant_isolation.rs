@@ -6,7 +6,7 @@
 use app::models::{
     Document, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowRecall,
     NotificationDelivery, NotificationType, PermissionAssignment, PermissionName, RecallStatus, Role, RoleAssignment,
-    Tenant, TenantUser, User, WorkflowStatus,
+    Tenant, TenantOwned, TenantUser, User, WorkflowStatus,
 };
 use app::notifications::{Notification, notify};
 use app::testing::grant;
@@ -456,6 +456,21 @@ async fn only_members_hear_an_organizations_document_changes(app: Application) -
 
     subscribe(&b).await.assert_ok();
     subscribe(&a).await.assert_forbidden();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn records_are_refused_for_another_organization(_app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let other = Tenant::factory().create().await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+
+    document.ensure_belongs_to(tenant.id)?;
+    let error = document
+        .ensure_belongs_to(other.id)
+        .expect_err("another organization's document");
+    assert!(error.to_string().contains("A Document of organization"));
 
     Ok(())
 }

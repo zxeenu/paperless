@@ -94,6 +94,19 @@ impl Document {
         format!("documents/{tenant_id}/")
     }
 
+    /// Refuses a document whose file isn't in its organization's folder, so a wrong key can never
+    /// hand one organization another's file.
+    pub fn ensure_stored_in_its_folder(&self) -> laravel::Result<()> {
+        if self.storage_key.starts_with(&Self::storage_folder(self.tenant_id)) {
+            return Ok(());
+        }
+
+        Err(laravel::Error::msg(format!(
+            "Document {} of organization {} is stored outside its organization's folder.",
+            self.id, self.tenant_id
+        )))
+    }
+
     /// Renames the document unless someone else changed it since it was loaded.
     ///
     /// Returns `false` when the stored version no longer matches.
@@ -217,7 +230,11 @@ impl DocumentFactory {
     }
 
     pub fn for_tenant(self, tenant_id: uuid::Uuid) -> Self {
-        self.state(move |document, _| document.tenant_id(tenant_id))
+        self.state(move |document, fake| {
+            document
+                .tenant_id(tenant_id)
+                .storage_key(Document::storage_key_for(tenant_id, &fake.uuid().to_string()))
+        })
     }
 
     pub fn uploaded_by(self, user_id: uuid::Uuid) -> Self {

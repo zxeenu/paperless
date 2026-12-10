@@ -174,6 +174,7 @@ async fn approved_workflows_get_a_signed_copy(_app: Application) -> laravel::Res
         format!("({} <{}>) Tj", approved.signatory.name, approved.signatory.email),
         format!("({} approved and signed) Tj", approved.signatory.name),
         "(Done by Grace Hopper <grace@example.com>, impersonating them) Tj".to_string(),
+        format!("({} \\({}\\)) Tj", approved.tenant.name, approved.tenant.domain),
         "(Page 1 of 1) Tj".to_string(),
     ] {
         assert!(trail.contains(&expected), "{expected} is missing from the trail");
@@ -242,6 +243,56 @@ async fn a_changed_original_is_not_signed(_app: Application) -> laravel::Result<
     storage::put(&approved.original.storage_key, pdf().repeat(2)).await?;
 
     assert!(signing::sign(approved.workflow.id).await.is_err());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_file_outside_its_organizations_folder_is_not_signed(_app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3")?;
+    let approved = approved_workflow().await?;
+    let other = Tenant::factory().create().await?;
+    let key = Document::storage_key_for(other.id, "contract.pdf");
+    storage::put(&key, approved.original_bytes.clone()).await?;
+    approved.original.versioned_update().storage_key(key).await?;
+
+    let error = signing::sign(approved.workflow.id)
+        .await
+        .expect_err("another organization's file");
+    assert!(error.to_string().contains("outside its organization's folder"));
+    assert!(
+        DocumentWorkflow::find_or_fail(approved.workflow.id)
+            .await?
+            .signed_document_id
+            .is_none()
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_trail_names_the_organization_as_the_history_recorded_it(_app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3")?;
+    let approved = approved_workflow().await?;
+    let mut tenant = approved.tenant.clone();
+    tenant.update().name("Acme Ltd").domain("acme.test").await?;
+    DocumentWorkflowAuditLog::factory()
+        .for_(DocumentWorkflowAuditLog::document_workflow, &approved.workflow)
+        .for_(DocumentWorkflowAuditLog::user, &approved.signatory)
+        .state(|log, _| log.action("participant.approved"))
+        .create()
+        .await?;
+    tenant.update().name("Acme Group").domain("acme-group.test").await?;
+
+    signing::sign(approved.workflow.id).await?;
+
+    let workflow = DocumentWorkflow::find_or_fail(approved.workflow.id).await?;
+    let signed = Document::find_or_fail(workflow.signed_document_id.expect("the signed copy was made")).await?;
+    let pdf = lopdf::Document::load_mem(&storage::get(&signed.storage_key).await?).unwrap();
+    let trail = String::from_utf8_lossy(&pdf.get_page_content(pdf.get_pages()[&2])).into_owned();
+
+    assert!(trail.contains("(Acme Ltd \\(acme.test\\)) Tj"));
+    assert!(!trail.contains("Acme Group"));
 
     Ok(())
 }

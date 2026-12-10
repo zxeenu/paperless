@@ -16,6 +16,27 @@ mod store_defaults;
 mod telegram_setup;
 use laravel::schedule::{self, Schedule};
 
+/// Commands that drop data, refused in production even with `--force`: a live database is never
+/// wiped. The framework only asks for confirmation, and `--force` skips that.
+const REFUSED_IN_PRODUCTION: &[&str] = &["migrate:fresh"];
+
+/// The command in `args` that production refuses, if there is one. Takes the configuration
+/// because it runs before the application starts a command.
+pub fn refused_in_production(config: &laravel::config::Config, args: &[String]) -> Option<&'static str> {
+    if !config.app.env.is_production() {
+        return None;
+    }
+
+    refused_command(args)
+}
+
+fn refused_command(args: &[String]) -> Option<&'static str> {
+    REFUSED_IN_PRODUCTION
+        .iter()
+        .copied()
+        .find(|command| args.iter().any(|arg| arg == command))
+}
+
 use crate::jobs::{CheckStaleUploads, SendHeartbeat};
 use crate::ops;
 
@@ -44,4 +65,24 @@ fn schedule(schedule: &mut Schedule) {
         .hourly()
         .when(ops::is_heartbeat_hour)
         .on_one_runner();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::refused_command;
+
+    fn args(line: &str) -> Vec<String> {
+        line.split_whitespace().map(String::from).collect()
+    }
+
+    #[test]
+    fn wiping_the_database_is_refused_however_it_is_asked_for() {
+        assert_eq!(refused_command(&args("app migrate:fresh")), Some("migrate:fresh"));
+        assert_eq!(
+            refused_command(&args("app migrate:fresh --force --seed")),
+            Some("migrate:fresh")
+        );
+        assert_eq!(refused_command(&args("app migrate --force")), None);
+        assert_eq!(refused_command(&args("app setup:fresh:prod admin@example.com")), None);
+    }
 }

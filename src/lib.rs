@@ -23,6 +23,7 @@ pub mod testing;
 pub mod uploads;
 
 pub use app::{configure, create};
+pub use console::refused_in_production;
 pub use inventory;
 pub use model_macros::versioned;
 pub use route_macros::{delete, get, head, options, patch, post, put};

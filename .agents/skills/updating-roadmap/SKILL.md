@@ -1,11 +1,16 @@
 ---
 name: updating-roadmap
-description: Keeps TODO.md and docs/ in step when work lands — moves a finished roadmap item out of TODO.md and describes the feature in docs/features.md, updates partly done items, and adds newly found work. Use whenever a change finishes, partly finishes, or makes obsolete an item in TODO.md, or when adding, closing or reorganizing roadmap items.
+description: Keeps TODO.md, docs/ and the changelogs in step when work lands — moves a finished roadmap item out of TODO.md and describes the feature in docs/features.md, records every finished change in CHANGELOG.md (and in resources/changelog/whats-new.md when people using the app will notice it), updates partly done items, and adds newly found work. Use whenever a change is finished (on the roadmap or not), partly finishes or makes obsolete an item in TODO.md, or when adding, closing or reorganizing roadmap items.
 ---
 
 # Updating the Roadmap
 
 `TODO.md` lists open work only. Finished work is described in `docs/features.md`, never left ticked in the roadmap. The workflow design lives in `docs/workflow-design.md` ("design §N" in the roadmap) and the async-actions plan in `docs/workflow-actions.md`.
+
+Every finished change is also recorded in two changelogs, each for its own readers:
+
+- `CHANGELOG.md` (repository root): every change, for developers and operators.
+- `resources/changelog/whats-new.md`: only what people using the app will notice, shown in the app's "What's new" page.
 
 Do this as part of the change that finishes the work, not as a separate pass.
 
@@ -30,8 +35,18 @@ Describe the finished part in `docs/features.md` as above, and rewrite the `TODO
 - An item that no longer applies: delete it, and if the reason is a decision rather than a feature, record it under "Decisions" in `docs/workflow-design.md`.
 - Don't duplicate: merge an item into an existing one that covers the same work.
 
-## 5. Style
+## 5. The changelogs
 
-- Match the existing files: `-` bullets, 4-space nesting, backticks for routes, permissions, types, files and commands. Neither file is run through Prettier.
+Do this for every finished change, whether or not it was on the roadmap: a feature, a fix, a new command, a migration.
+
+1. **`CHANGELOG.md`:** add a line under `## [Unreleased]`, in the group it belongs to (`### Added`, `### Changed`, `### Fixed`, `### Removed`; add the heading if it's missing). Be specific and technical: the command, setting, route or migration by name, and anything an operator must do ("Run `storage:organize` once after deploying"). One line per change; group a feature's parts into one line.
+2. **`resources/changelog/whats-new.md`:** only if someone using the app (a member, an organization admin or a platform admin) will see or feel the difference. Add a line under `## Unreleased`, in plain words about what they can now do or what changed for them, with no code, file or command names: "Signed PDFs now name your organization in their audit trail", not "Added the Organization field to `signing::trail`". Internal work (tests, refactors, checks with no visible effect, operations) never goes here.
+3. **Don't edit released sections.** A mistake in a released entry is corrected by a new entry.
+4. **At a release** (not part of finishing work): `## [Unreleased]` becomes `## [x.y.z] - YYYY-MM-DD` in `CHANGELOG.md`, and `## Unreleased` becomes `## x.y.z - YYYY-MM-DD` in `whats-new.md`, each with a fresh empty `Unreleased` above. The version follows semantic versioning: patch for fixes, minor for features, major for changes people must act on; below `1.0.0` until going live.
+
+## 6. Style
+
+- Match the existing files: `-` bullets, 4-space nesting, backticks for routes, permissions, types, files and commands. None of these files is run through Prettier.
+- Findings that aren't work (a test result, a measured behaviour) are plain bullets in `TODO.md`, not ticked checkboxes.
 - Keep `TODO.md` short: one or two lines per item, details in sub-items. The detail belongs in the docs once the work is done.
 - Use the names the code uses (handler paths, `PermissionName` values, audit action strings), and verify them with a search before writing them down.

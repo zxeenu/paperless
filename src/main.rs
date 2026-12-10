@@ -6,6 +6,11 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() -> ExitCode {
     let app = app::configure().create();
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(command) = app::refused_in_production(app.config(), &args) {
+        eprintln!("`{command}` drops every table, so it never runs in production.");
+        return ExitCode::FAILURE;
+    }
     // for route in app.routes().iter() {
     //     println!("{} {} [{}]", route.methods.join("|"), route.uri, route.handler);
     // }

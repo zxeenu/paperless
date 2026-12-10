@@ -193,6 +193,90 @@ async fn a_document_can_only_have_one_ongoing_workflow(app: Application) -> lara
 }
 
 #[laravel::test]
+async fn an_approved_document_cannot_have_another_workflow(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
+    draft_workflow(&document, &[&user])
+        .await?
+        .versioned_update()
+        .status(WorkflowStatus::Approved)
+        .await?;
+
+    app.post(format!("/documents/{}/workflows", document.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .json(json!({ "name": "Approval", "levels": [{ "name": "Review", "user_ids": [user.id] }] }))
+        .await
+        .assert_status(409);
+
+    assert_eq!(DocumentWorkflow::query().count().await?, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_rejected_or_recalled_document_can_have_a_new_workflow(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+
+    for ended in [WorkflowStatus::Rejected, WorkflowStatus::Recalled] {
+        let document = Document::factory()
+            .for_tenant(tenant.id)
+            .uploaded_by(user.id)
+            .create()
+            .await?;
+        draft_workflow(&document, &[&user])
+            .await?
+            .versioned_update()
+            .status(ended)
+            .await?;
+
+        app.post(format!("/documents/{}/workflows", document.id))
+            .header("Host", &tenant.domain)
+            .acting_as(&user)
+            .json(json!({ "name": "Approval", "levels": [{ "name": "Review", "user_ids": [user.id] }] }))
+            .await
+            .assert_ok();
+
+        assert_eq!(
+            DocumentWorkflow::query()
+                .filter(DocumentWorkflow::original_document_id.eq(document.id))
+                .count()
+                .await?,
+            2
+        );
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_database_refuses_a_workflow_on_an_approved_document(_app: Application) -> laravel::Result<()> {
+    let document = Document::factory().create().await?;
+    let new_workflow = || {
+        DocumentWorkflow::factory()
+            .for_(DocumentWorkflow::original_document, &document)
+            .create()
+    };
+
+    new_workflow()
+        .await?
+        .versioned_update()
+        .status(WorkflowStatus::Approved)
+        .await?;
+
+    let error = new_workflow().await.expect_err("a workflow on an approved document");
+    assert!(laravel::db::is_unique_violation(&error));
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn signatories_must_be_members_and_appear_once(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
