@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A "Local tools" group in the sidebar for platform admins in local development (`APP_ENV=local` only): Mailpit while it's the mailer (`MAILPIT_URL`), and the RustFS console (new `RUSTFS_CONSOLE_URL`, default `http://127.0.0.1:9003/rustfs/console/`). Each shows only once the browser finds it answering, and opens in a new tab. Shared as `local_tools`, empty everywhere else.
 - "Find where to sign in" (`GET`/`POST /find-organization`, platform domain only): someone enters their email and is sent one email (`SignInPagesEmail`) linking to the sign-in page of each organization they belong to. It signs nobody in. Same answer for every address; rate limited per IP and per address. Organizations can opt out with the new `login.hide_from_sign_in_emails` setting ("Leave out of sign-in emails"). This replaces the roadmap's plan of signing in on the platform domain and handing off to the organization.
 - Throttling on the routes that hand out presigned upload URLs, per user: documents 20 a minute and 200 an hour, signatures and logos 5 a minute and 20 an hour; past it, `429`.
 - Drag-and-drop uploads: PDFs dropped on the upload drawer, or anywhere on the documents page (which opens the drawer), collect in a list of up to five where each can be removed; "Upload N PDFs" sends them with a progress bar each, then the drawer closes slowly once all uploaded.

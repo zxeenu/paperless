@@ -23992,6 +23992,23 @@
                         "description": "Where platform admins manage every tenant's users; `None` for everyone else.",
                         "type": ["string", "null"]
                     },
+                    "local_tools": {
+                        "description": "Development tools running beside the app, linked for platform admins. Only in the local\nenvironment; empty everywhere else.",
+                        "type": "array",
+                        "items": {
+                            "description": "A development tool's name and web address, such as Mailpit's.",
+                            "type": "object",
+                            "properties": {
+                                "label": {
+                                    "type": "string"
+                                },
+                                "url": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": ["label", "url"]
+                        }
+                    },
                     "reverb_key": {
                         "description": "Where the browser connects to Reverb for live updates.",
                         "type": "string"
@@ -24023,6 +24040,7 @@
                     "unread_notifications",
                     "show_folders",
                     "on_platform",
+                    "local_tools",
                     "reverb_key",
                     "reverb_host",
                     "reverb_port",

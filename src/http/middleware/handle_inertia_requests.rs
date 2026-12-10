@@ -3,7 +3,9 @@ use laravel::prelude::*;
 use serde::Serialize;
 
 use crate::config::domains::Domains;
+use crate::config::mailpit::Mailpit;
 use crate::config::reverb_client::ReverbClient;
+use crate::config::rustfs::RustFs;
 use crate::http::cross_domain::url_on;
 use crate::impersonation::IMPERSONATOR_SESSION_KEY;
 use crate::models::{ConfigKey, DynamicTenantConfig, NotificationDelivery, PermissionName, Tenant, TenantUser, User};
@@ -50,11 +52,46 @@ pub struct SharedPageProps {
     pub on_platform: bool,
     /// Where platform admins manage every tenant's users; `None` for everyone else.
     pub platform_url: Option<String>,
+    /// Development tools running beside the app, linked for platform admins. Only in the local
+    /// environment; empty everywhere else.
+    pub local_tools: Vec<LocalTool>,
     /// Where the browser connects to Reverb for live updates.
     pub reverb_key: String,
     pub reverb_host: String,
     pub reverb_port: u16,
     pub reverb_scheme: String,
+}
+
+/// A development tool's name and web address, such as Mailpit's.
+// Inline: the shared props' schema is exported without the types it refers to.
+#[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
+#[schemars(inline)]
+pub struct LocalTool {
+    pub label: String,
+    pub url: String,
+}
+
+/// The tools to link for `user`: Mailpit while it's the mailer, and the storage console. The
+/// browser shows each only once it answers, so a stopped one isn't linked.
+fn local_tools(user: Option<&User>) -> Vec<LocalTool> {
+    let config = laravel::config();
+    if !config.app.env.is_local() || !user.is_some_and(User::is_platform_admin) {
+        return Vec::new();
+    }
+
+    let mut tools = Vec::new();
+    if config.mail.default == "mailpit" {
+        tools.push(LocalTool {
+            label: "Mailpit".to_string(),
+            url: config.section::<Mailpit>().url.clone(),
+        });
+    }
+    tools.push(LocalTool {
+        label: "Storage console".to_string(),
+        url: config.section::<RustFs>().console_url.clone(),
+    });
+
+    tools
 }
 
 impl inertia::Middleware for HandleInertiaRequests {
@@ -125,6 +162,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             show_folders => show_folders,
             on_platform => on_platform,
             platform_url => platform_url,
+            local_tools => local_tools(user.as_ref()),
             reverb_key => reverb.key,
             reverb_host => reverb.host,
             reverb_port => reverb.port,

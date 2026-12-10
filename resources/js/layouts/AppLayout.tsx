@@ -19,6 +19,7 @@ import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import {
     IconBell,
     IconBuilding,
+    IconDatabase,
     IconFiles,
     IconFlag,
     IconFolder,
@@ -26,6 +27,7 @@ import {
     IconHome,
     IconLayoutSidebarLeftCollapse,
     IconLayoutSidebarLeftExpand,
+    IconMail,
     IconSettings,
     IconShieldLock,
     IconSignature,
@@ -61,7 +63,40 @@ type NavigationItem = {
     external?: boolean;
     /** Active only on its own URL, not on the pages beneath it. */
     exact?: boolean;
+    /** Opens in a new tab, for tools outside the app. */
+    newTab?: boolean;
 };
+
+type LocalTool = { label: string; url: string };
+
+/** The local tools that answer, so a stopped container isn't linked. */
+function useRunningTools(tools: LocalTool[]): LocalTool[] {
+    const [running, setRunning] = useState<string[]>([]);
+    const urls = tools.map((tool) => tool.url).join(" ");
+
+    useEffect(() => {
+        if (!urls) return;
+
+        let cancelled = false;
+        // An opaque answer is enough to know it's up; only a stopped one fails to connect.
+        Promise.all(
+            urls.split(" ").map((url) =>
+                fetch(url, { mode: "no-cors" }).then(
+                    () => url,
+                    () => null,
+                ),
+            ),
+        ).then((answered) => {
+            if (!cancelled) setRunning(answered.filter((url) => url !== null));
+        });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [urls]);
+
+    return tools.filter((tool) => running.includes(tool.url));
+}
 
 const navigation: NavigationItem[] = [
     { label: "Overview", icon: IconHome, href: "/dashboard" },
@@ -232,6 +267,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         show_folders: showFolders,
         on_platform: onPlatform,
         platform_url: platformUrl,
+        local_tools: localTools,
         organization_name: organizationName,
         organization_logo_url: organizationLogoUrl,
     } = useSharedPageProps();
@@ -247,6 +283,14 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         ...(canViewImpersonationLogs ? [organizationImpersonationLogs] : []),
         ...(canManageNotifications ? [organizationNotifications] : []),
     ];
+
+    const localToolsNavigation: NavigationItem[] = useRunningTools(localTools).map((tool) => ({
+        label: tool.label,
+        icon: tool.label === "Mailpit" ? IconMail : IconDatabase,
+        href: tool.url,
+        external: true,
+        newTab: true,
+    }));
 
     const impersonating = useImpersonating();
     // The mobile drawer has room for labels, so it always shows them.
@@ -276,6 +320,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         const linkProps = {
             component: (item.external ? "a" : Link) as typeof Link,
             href: item.href,
+            ...(item.newTab ? { target: "_blank", rel: "noreferrer" } : {}),
         };
 
         if (!compact) {
@@ -421,6 +466,9 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                             renderGroup("Organization", organizationNavigation)}
 
                         {!onPlatform && renderGroup("Preferences", preferences)}
+
+                        {localToolsNavigation.length > 0 &&
+                            renderGroup("Local tools", localToolsNavigation)}
                     </AppShell.Section>
 
                     <AppShell.Section visibleFrom="sm" pt="sm">

@@ -3536,6 +3536,14 @@ export interface components {
             on_platform: boolean;
             /** @description Where platform admins manage every tenant's users; `None` for everyone else. */
             platform_url?: string | null;
+            /**
+             * @description Development tools running beside the app, linked for platform admins. Only in the local
+             *     environment; empty everywhere else.
+             */
+            local_tools: {
+                label: string;
+                url: string;
+            }[];
             /** @description Where the browser connects to Reverb for live updates. */
             reverb_key: string;
             reverb_host: string;

@@ -548,3 +548,18 @@ async fn platform_admins_are_told_why_a_reset_link_would_be_no_use(app: Applicat
 
     Ok(())
 }
+
+#[laravel::test]
+async fn local_tools_are_never_linked_outside_local_development(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+
+    app.get("/platform/users")
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("local_tools", json!([]));
+
+    Ok(())
+}

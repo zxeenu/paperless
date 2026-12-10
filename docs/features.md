@@ -176,6 +176,7 @@ A reference for how each finished feature works: its routes, permissions, models
 
 ## Operations
 
+- **Local tools** (local development only): platform admins get a "Local tools" sidebar group linking Mailpit, while it's the mailer, and the RustFS console (`RUSTFS_CONSOLE_URL`). The shared `local_tools` prop is empty outside `APP_ENV=local` and for everyone else; the browser shows each link only once the tool answers, so a stopped container isn't linked.
 - **Telegram ops group:** a daily heartbeat (`SendHeartbeat`, hourly with `ops::is_heartbeat_hour` picking `OPS_HEARTBEAT_HOUR` in `OPS_TIMEZONE`) and alerts (`ops::check_health` in the scheduler every five minutes: failed jobs, a stuck queue, signed copies that never arrived; once an hour per problem), each in its own topic and headed with the app and environment. `ops:test` sends both now; `telegram:setup` walks through setting up the group.
 - **Storage audit** (`storage:audit`, daily; `--alert` tells the ops group): every file under `documents/` belongs to a document, and every uploaded document's file is there. Changes nothing.
 - **Signing check** (`signing:check`, with `--retry`): approved workflows still missing their signed copy.
