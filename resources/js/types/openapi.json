@@ -15533,7 +15533,7 @@
                 "operationId": "signatures.uploadStartAction.handler",
                 "tags": ["UploadStartAction"],
                 "responses": {
-                    "200": {
+                    "201": {
                         "description": "",
                         "content": {
                             "application/json": {

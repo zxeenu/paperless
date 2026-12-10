@@ -20,7 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- `POST /documents/upload/start` answers `201 Created`, since it creates the document's record, instead of `200`. The route macro now reads `(StatusCode, Json<T>)` handlers, and puts a handler's JSON body only on its success statuses: error statuses listed in `responses(...)` used to be documented with the success body, and now show the error body.
+- `POST /documents/upload/start` and `POST /signatures/upload/start` answer `201 Created`, since each creates a document record, instead of `200`. The route macro now reads `(StatusCode, Json<T>)` handlers, and puts a handler's JSON body only on its success statuses: error statuses listed in `responses(...)` used to be documented with the success body, and now show the error body.
 - HTTP errors are raised with `StatusCode` constants (`StatusCode::CONFLICT`) instead of numbers, across every handler, model and job; `AGENTS.md` and the `writing-handlers` skill make it the rule.
 
 - Status changes on participants, levels and recalls only apply when the row is still in the status they expect, and answer `409` otherwise, rolling back the decision. A level that isn't active can no longer be completed by approving its last signature.

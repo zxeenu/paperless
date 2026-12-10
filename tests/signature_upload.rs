@@ -35,7 +35,7 @@ async fn start_upload(app: &Application, tenant: &Tenant, user: &User) -> larave
         .json(json!({}))
         .await;
 
-    response.assert_ok();
+    response.assert_created();
 
     let key = response.json()["key"].as_str().expect("a storage key").to_string();
 
@@ -262,7 +262,7 @@ async fn starting_signature_uploads_is_throttled(app: Application) -> laravel::R
     };
 
     for _ in 0..5 {
-        start().await.assert_ok();
+        start().await.assert_created();
     }
     start().await.assert_status(429);
 
