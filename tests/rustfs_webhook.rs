@@ -1,9 +1,10 @@
+use app::jobs::FinishUpload;
 use app::{
     config::{domains::Domains, rustfs::RustFs},
     models::{User, document::Document, tenant::Tenant, tenant_user::TenantUser},
 };
 use laravel::testing::prelude::*;
-use laravel::{Application, storage, str};
+use laravel::{Application, queue, storage, str};
 
 async fn create_incomplete_document(app: &Application) -> laravel::Result<Document> {
     let _disk = storage::fake("s3").unwrap();
@@ -112,7 +113,7 @@ async fn rustfs_webhook_ignores_wrong_bucket(app: Application) -> laravel::Resul
         .header("Authorization", format!("Bearer {}", rustfs.webhook_token))
         .json(&payload)
         .await
-        .assert_ok();
+        .assert_accepted();
 
     let unchanged = Document::query()
         .filter(Document::id.eq(document.id))
@@ -140,7 +141,7 @@ async fn rustfs_webhook_ignores_unrelated_event_types(app: Application) -> larav
         .header("Authorization", format!("Bearer {}", rustfs.webhook_token))
         .json(&payload)
         .await
-        .assert_ok();
+        .assert_accepted();
 
     let unchanged = Document::query()
         .filter(Document::id.eq(document.id))
@@ -168,7 +169,43 @@ async fn rustfs_webhook_ignores_unknown_storage_keys(app: Application) -> larave
         .header("Authorization", format!("Bearer {}", rustfs.webhook_token))
         .json(&payload)
         .await
-        .assert_ok();
+        .assert_accepted();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn rustfs_webhook_queues_each_arrived_upload_to_be_finished(app: Application) -> laravel::Result<()> {
+    let document = create_incomplete_document(&app).await?;
+    let queue = queue::fake();
+
+    let config = laravel::config();
+    let domains = config.section::<Domains>();
+    let rustfs = config.section::<RustFs>();
+
+    let record =
+        |bucket: &str, key: &str, event_name: &str| webhook_payload(bucket, key, event_name)["Records"][0].clone();
+    let payload = serde_json::json!({
+        "Records": [
+            record(&rustfs.bucket, &document.storage_key, "s3:ObjectCreated:Put"),
+            record(&rustfs.bucket, &document.storage_key, "s3:ObjectRemoved:Delete"),
+            record("some-other-bucket", &document.storage_key, "s3:ObjectCreated:Put"),
+            record(&rustfs.bucket, "spool/elsewhere.json", "s3:ObjectCreated:Put"),
+        ],
+    });
+
+    app.post("/api/webhooks/rustfs")
+        .header("Host", &domains.platform)
+        .header("Authorization", format!("Bearer {}", rustfs.webhook_token))
+        .json(&payload)
+        .await
+        .assert_accepted();
+
+    queue.assert_pushed_times::<FinishUpload>(1);
+    queue.assert_pushed_where::<FinishUpload>(|job| job.key == document.storage_key);
+
+    // Finishing it is the job's work, not the webhook's.
+    assert!(Document::find_or_fail(document.id).await?.upload_ended.is_none());
 
     Ok(())
 }

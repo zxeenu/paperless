@@ -4,8 +4,7 @@ use crate::{
         ensure_either_trusted_external_domain_or_platform_domain::ensure_either_trusted_external_domain_or_platform_domain,
         ensure_rs_webhook_api_key::ensure_rs_webhook_api_key,
     },
-    models::Document,
-    uploads,
+    jobs::FinishUpload,
 };
 use laravel::http::StatusCode;
 use laravel::{
@@ -51,18 +50,20 @@ pub struct RustFsWebhookResponse {
     pub status: String,
 }
 
-/// RustFS S3 webhook implementation.
+/// Storage (RustFS) tells us a file arrived. Each upload is queued to be finished, so this answers
+/// at once and leaves retrying a slow or failing storage read to the job.
 #[post(
     path = "/webhooks/rustfs",
     group = Api,
     body = UploadEndRequest,
+    responses(StatusCode::ACCEPTED),
     middleware(ensure_either_trusted_external_domain_or_platform_domain),
     middleware(ensure_rs_webhook_api_key)
 )]
 pub async fn handler(
     config: Section<RustFs>,
     request: ValidRequest<UploadEndRequest>,
-) -> laravel::Result<Json<RustFsWebhookResponse>> {
+) -> laravel::Result<(StatusCode, Json<RustFsWebhookResponse>)> {
     for record in &request.records {
         if !record.event_name.starts_with("s3:ObjectCreated:") {
             continue;
@@ -80,15 +81,14 @@ pub async fn handler(
             continue;
         }
 
-        let Some(document) = Document::query().filter(Document::storage_key.eq(&key)).first().await? else {
-            tracing::info!("Document not found: {key}");
-            continue;
-        };
-
-        uploads::finish(document).await?;
+        FinishUpload { key }.dispatch().await?;
     }
 
-    Ok(Json(RustFsWebhookResponse {
-        status: "Success".to_string(),
-    }))
+    // Accepted: the uploads are queued to be finished, not finished yet.
+    Ok((
+        StatusCode::ACCEPTED,
+        Json(RustFsWebhookResponse {
+            status: "Success".to_string(),
+        }),
+    ))
 }

@@ -101,7 +101,7 @@ async fn notify_uploaded(app: &Application, key: &str) {
             }],
         }))
         .await
-        .assert_ok();
+        .assert_accepted();
 }
 
 #[laravel::test]

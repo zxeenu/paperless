@@ -83,7 +83,7 @@ async fn arrive(app: &Application, logo: &Document, bytes: impl Into<Vec<u8>>) -
             }],
         }))
         .await
-        .assert_ok();
+        .assert_accepted();
 
     Ok(())
 }

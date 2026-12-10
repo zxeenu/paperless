@@ -101,7 +101,7 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
         .json(&webhook_payload)
         .await;
 
-    webhook_response.assert_ok().assert_json(serde_json::json!({
+    webhook_response.assert_accepted().assert_json(serde_json::json!({
         "status": "Success",
     }));
 
@@ -127,7 +127,7 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
         .json(&webhook_payload)
         .await;
 
-    replay_response.assert_ok().assert_json(serde_json::json!({
+    replay_response.assert_accepted().assert_json(serde_json::json!({
         "status": "Success",
     }));
 

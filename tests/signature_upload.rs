@@ -64,7 +64,7 @@ async fn notify_uploaded(app: &Application, key: &str) {
             }],
         }))
         .await
-        .assert_ok();
+        .assert_accepted();
 }
 
 async fn linked_signatures(user: &User) -> laravel::Result<Vec<UserSignatureDocument>> {
