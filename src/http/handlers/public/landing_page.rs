@@ -24,7 +24,7 @@ pub struct LandingPageProps {
 #[get(
     path = "/",
     group = Web,
-    responses(200, 302),
+    responses(StatusCode::OK, StatusCode::FOUND),
     middleware(laravel::auth::RedirectIfAuthenticated),
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership),
     props = LandingPageProps

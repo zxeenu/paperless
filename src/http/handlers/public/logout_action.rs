@@ -9,7 +9,7 @@ use route_macros::post;
     path = "/logout",
     group = Web,
     without_middleware(ensure_tenant_membership),
-    responses(302),
+    responses(StatusCode::FOUND),
 )]
 pub async fn handler(auth: Auth<User>) -> laravel::Result<Redirect> {
     auth.logout().await?;

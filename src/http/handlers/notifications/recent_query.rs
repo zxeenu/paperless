@@ -15,7 +15,7 @@ pub struct RecentNotifications {
 }
 
 /// The latest few inbox notifications, for the bell's menu.
-#[get(path = "/notifications/recent", group = Web, responses(200))]
+#[get(path = "/notifications/recent", group = Web, responses(StatusCode::OK))]
 pub async fn handler(user: Authenticated<User>) -> laravel::Result<Json<RecentNotifications>> {
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
 

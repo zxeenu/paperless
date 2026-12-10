@@ -38,7 +38,7 @@ pub struct WorkflowSignatoryResponse {
 #[get(
     path = "/workflows/{document_workflow}",
     group = Web,
-    responses(200),
+    responses(StatusCode::OK),
     middleware(EnsureTenantOwnership::<DocumentWorkflow>::new())
 )]
 pub async fn handler(

@@ -31,7 +31,7 @@ pub struct StoreRegistration {
     path = "/register",
     group = Web,
     body = StoreRegistration,
-    responses(302, 422, 429),
+    responses(StatusCode::FOUND, StatusCode::UNPROCESSABLE_ENTITY, StatusCode::TOO_MANY_REQUESTS),
     middleware(ensure_registration_open),
     middleware(laravel::auth::RedirectIfAuthenticated),
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)

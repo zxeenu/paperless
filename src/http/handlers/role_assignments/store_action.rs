@@ -29,7 +29,7 @@ pub struct AssignRoleRequest {
     path = "/users/{user}/role-assignments",
     group = Web,
     body = AssignRoleRequest,
-    responses(302, 403, 404),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

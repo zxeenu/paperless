@@ -16,7 +16,7 @@ use crate::models::{Role, RolePolicy, TenantPermission, User};
 #[post(
     path = "/roles/{role}/copies",
     group = Web,
-    responses(302, 403, 404),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND),
     middleware(forbid_impersonation),
     middleware(EnsureTenantOwnership::<Role>::new())
 )]

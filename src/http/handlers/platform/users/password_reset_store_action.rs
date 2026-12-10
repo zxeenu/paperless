@@ -15,7 +15,7 @@ use crate::models::User;
 #[post(
     path = "/platform/users/{user}/password-reset",
     group = Platform,
-    responses(302),
+    responses(StatusCode::FOUND),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

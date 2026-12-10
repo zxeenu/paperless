@@ -27,7 +27,7 @@ pub struct UpdateRecallPolicyRequest {
     path = "/organization/recall-policy",
     group = Web,
     body = UpdateRecallPolicyRequest,
-    responses(302, 403, 422),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

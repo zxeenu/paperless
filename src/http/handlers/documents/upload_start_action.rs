@@ -40,7 +40,7 @@ pub struct UploadResponse {
     path = "/documents/upload/start",
     group = Web,
     body = UploadRequest,
-    responses(201, 422),
+    responses(StatusCode::CREATED, StatusCode::UNPROCESSABLE_ENTITY),
     // Each call hands out a storage URL, so a runaway script can't fill storage.
     middleware(Throttle::per_minute(20).and(Limit::per_hour(200)).bucket("document-uploads")),
 )]

@@ -12,7 +12,7 @@ use crate::models::{Role, User};
 #[post(
     path = "/platform/roles/{role}/protection",
     group = Platform,
-    responses(302, 404, 409),
+    responses(StatusCode::FOUND, StatusCode::NOT_FOUND, StatusCode::CONFLICT),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

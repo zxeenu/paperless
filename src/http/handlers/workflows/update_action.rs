@@ -31,7 +31,7 @@ pub struct UpdateWorkflowResponse {
     path = "/workflows/{document_workflow}",
     group = Web,
     body = SaveWorkflowRequest,
-    responses(200),
+    responses(StatusCode::OK),
     middleware(EnsureTenantOwnership::<DocumentWorkflow>::new()),
     middleware(LockModel::<DocumentWorkflow>::new())
 )]

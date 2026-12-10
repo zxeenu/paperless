@@ -30,7 +30,7 @@ pub struct Login {
     path = "/login",
     group = Web,
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership),
-    responses(302, 422, 429),
+    responses(StatusCode::FOUND, StatusCode::UNPROCESSABLE_ENTITY, StatusCode::TOO_MANY_REQUESTS),
     body = Login,
 )]
 pub async fn handler(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Result<Redirect> {

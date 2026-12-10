@@ -10,7 +10,7 @@ use crate::tenancy::current_tenant_id;
 
 /// Switches back to the user who started impersonating. A platform admin who came from the
 /// platform is sent back there, still signed in here only if they belong to this organization.
-#[delete(path = "/impersonation", group = Web, responses(302, 409))]
+#[delete(path = "/impersonation", group = Web, responses(StatusCode::FOUND, StatusCode::CONFLICT))]
 pub async fn handler(
     auth: Auth<User>,
     inertia: Inertia,

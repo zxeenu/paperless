@@ -28,7 +28,7 @@ pub struct GrantPermissionRequest {
     path = "/users/{user}/permission-assignments",
     group = Web,
     body = GrantPermissionRequest,
-    responses(302, 403, 404),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

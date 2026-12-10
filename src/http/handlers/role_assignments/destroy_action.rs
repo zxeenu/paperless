@@ -13,7 +13,7 @@ use crate::models::{RoleAssignment, User, UserPolicy};
 #[delete(
     path = "/role-assignments/{role_assignment}",
     group = Web,
-    responses(302, 403, 404),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND),
     middleware(forbid_impersonation),
     middleware(EnsureTenantOwnership::<RoleAssignment>::new())
 )]

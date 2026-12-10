@@ -19,7 +19,7 @@ use crate::models::{
 #[delete(
     path = "/workflows/{document_workflow}",
     group = Web,
-    responses(302, 403, 404, 409),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND, StatusCode::CONFLICT),
     middleware(EnsureTenantOwnership::<DocumentWorkflow>::new()),
     middleware(LockModel::<DocumentWorkflow>::new())
 )]

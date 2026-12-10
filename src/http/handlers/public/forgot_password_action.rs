@@ -25,7 +25,7 @@ pub struct ForgotPassword {
     path = "/forgot-password",
     group = Web,
     body = ForgotPassword,
-    responses(302, 422, 429),
+    responses(StatusCode::FOUND, StatusCode::UNPROCESSABLE_ENTITY, StatusCode::TOO_MANY_REQUESTS),
     middleware(laravel::auth::RedirectIfAuthenticated),
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)
 )]

@@ -14,7 +14,7 @@ use crate::tenancy::current_tenant_id;
 #[delete(
     path = "/organization/configs/{key}",
     group = Web,
-    responses(302, 403, 404),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

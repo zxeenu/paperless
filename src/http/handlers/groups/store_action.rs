@@ -17,7 +17,7 @@ use crate::tenancy::current_tenant_id;
     path = "/groups",
     group = Web,
     body = SaveGroupRequest,
-    responses(302, 403),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

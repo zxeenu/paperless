@@ -11,7 +11,7 @@ use crate::models::{Folder, User};
 use crate::tenancy::current_tenant_id;
 
 /// Creates a private folder. Anyone may.
-#[post(path = "/folders", group = Web, body = SaveFolderRequest, responses(302))]
+#[post(path = "/folders", group = Web, body = SaveFolderRequest, responses(StatusCode::FOUND))]
 pub async fn handler(
     user: Authenticated<User>,
     inertia: Inertia,

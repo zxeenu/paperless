@@ -21,7 +21,7 @@ use crate::models::{
 #[delete(
     path = "/platform/tenants/{tenant}",
     group = Platform,
-    responses(302, 404, 409),
+    responses(StatusCode::FOUND, StatusCode::NOT_FOUND, StatusCode::CONFLICT),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

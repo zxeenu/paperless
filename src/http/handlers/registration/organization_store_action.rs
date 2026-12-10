@@ -27,7 +27,7 @@ pub struct StoreRegistrationOrganization {
     path = "/register/organization",
     group = Web,
     body = StoreRegistrationOrganization,
-    responses(302, 409, 422),
+    responses(StatusCode::FOUND, StatusCode::CONFLICT, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(ensure_registration_open),
     middleware(laravel::auth::RedirectIfAuthenticated),
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)

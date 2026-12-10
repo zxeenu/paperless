@@ -22,7 +22,7 @@ pub struct MarkReadResponse {
 }
 
 /// Marks one of the person's inbox notifications read, or all of them.
-#[post(path = "/notification-reads", group = Web, body = MarkReadRequest, responses(200))]
+#[post(path = "/notification-reads", group = Web, body = MarkReadRequest, responses(StatusCode::OK))]
 pub async fn handler(
     user: Authenticated<User>,
     request: ValidRequest<MarkReadRequest>,

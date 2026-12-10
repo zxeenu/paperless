@@ -31,7 +31,7 @@ pub struct RenameDocumentResponse {
     path = "/documents/{document}",
     group = Web,
     body = RenameDocumentRequest,
-    responses(200),
+    responses(StatusCode::OK),
     middleware(EnsureTenantOwnership::<Document>::new()),
     middleware(LockModel::<Document>::new()),
     middleware(EnsureVersion::<Document>::new())

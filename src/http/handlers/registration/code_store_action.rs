@@ -14,7 +14,7 @@ use crate::registration::{RegistrationCodeEmail, SESSION_KEY};
 #[post(
     path = "/register/code",
     group = Web,
-    responses(302, 429),
+    responses(StatusCode::FOUND, StatusCode::TOO_MANY_REQUESTS),
     middleware(ensure_registration_open),
     middleware(laravel::auth::RedirectIfAuthenticated),
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)

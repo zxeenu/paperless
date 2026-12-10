@@ -13,7 +13,7 @@ use crate::models::{Folder, FolderPolicy, User};
 #[delete(
     path = "/folders/{folder}",
     group = Web,
-    responses(302, 403, 404),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND),
     middleware(EnsureTenantOwnership::<Folder>::new())
 )]
 pub async fn handler(

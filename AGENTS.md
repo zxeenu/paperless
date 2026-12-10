@@ -42,7 +42,7 @@ One route per file in `src/http/handlers/<resource>/`, each with a single `pub a
 - `_action` — `POST`/`PATCH`/`PUT`/`DELETE`, named for the CRUD verb (`store_action.rs`, `update_action.rs`, `destroy_action.rs`); flashes a `Message` and goes back, or returns JSON when the frontend calls it directly.
 - `_query` — `GET`, returns JSON for the frontend (`download_link_query.rs`, `properties_query.rs`).
 
-Operations that aren't CRUD become their own resource module (`role_copies`, `folder_sharing`), never custom verbs. Bound tenant-owned models get `EnsureTenantOwnership`, authorization goes through the model's `#[policy]`, and access-changing actions get `forbid_impersonation`. Raise HTTP errors with `StatusCode` constants (`laravel::abort!(StatusCode::CONFLICT, "…")`), never bare numbers like `409`. After changing routes, run `npm run types:api`. Load the `writing-handlers` skill for the full conventions.
+Operations that aren't CRUD become their own resource module (`role_copies`, `folder_sharing`), never custom verbs. Bound tenant-owned models get `EnsureTenantOwnership`, authorization goes through the model's `#[policy]`, and access-changing actions get `forbid_impersonation`. Raise HTTP errors and list a route's `responses(...)` with `StatusCode` constants (`laravel::abort!(StatusCode::CONFLICT, "…")`, `responses(StatusCode::CREATED, StatusCode::UNPROCESSABLE_ENTITY)`), never bare numbers like `409`. After changing routes, run `npm run types:api`. Load the `writing-handlers` skill for the full conventions.
 
 ## Skills
 

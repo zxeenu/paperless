@@ -25,7 +25,7 @@ pub struct RecallRequest {
     path = "/workflows/{document_workflow}/recalls",
     group = Web,
     body = RecallRequest,
-    responses(302, 403, 404, 409, 422),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND, StatusCode::CONFLICT, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(forbid_impersonation),
     middleware(EnsureTenantOwnership::<DocumentWorkflow>::new()),
     middleware(LockModel::<DocumentWorkflow>::new())

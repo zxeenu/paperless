@@ -17,7 +17,7 @@ use crate::tenancy::current_tenant_id;
 #[post(
     path = "/users/{user}/password-reset-link",
     group = Web,
-    responses(302, 403, 404),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

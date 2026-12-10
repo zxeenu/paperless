@@ -29,7 +29,7 @@ pub struct StartWorkflowResponse {
 #[post(
     path = "/workflows/{document_workflow}/start",
     group = Web,
-    responses(200),
+    responses(StatusCode::OK),
     middleware(EnsureTenantOwnership::<DocumentWorkflow>::new()),
     middleware(LockModel::<DocumentWorkflow>::new())
 )]

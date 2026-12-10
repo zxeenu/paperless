@@ -28,7 +28,7 @@ pub struct PlatformImpersonationRequest {
     path = "/platform/users/{user}/impersonation",
     group = Platform,
     body = PlatformImpersonationRequest,
-    responses(302, 404, 409),
+    responses(StatusCode::FOUND, StatusCode::NOT_FOUND, StatusCode::CONFLICT),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

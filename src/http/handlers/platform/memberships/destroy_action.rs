@@ -12,7 +12,7 @@ use crate::models::{TenantUser, User};
 #[delete(
     path = "/platform/memberships/{tenant_user}",
     group = Platform,
-    responses(302, 409),
+    responses(StatusCode::FOUND, StatusCode::CONFLICT),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

@@ -20,7 +20,7 @@ pub struct UpdateProfileRequest {
     path = "/settings/profile",
     group = Web,
     body = UpdateProfileRequest,
-    responses(302, 422),
+    responses(StatusCode::FOUND, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

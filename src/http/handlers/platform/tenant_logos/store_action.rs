@@ -17,7 +17,7 @@ use crate::models::{Tenant, User};
     path = "/platform/tenants/{tenant}/logo",
     group = Platform,
     body = StoreLogoRequest,
-    responses(201, 404, 422),
+    responses(StatusCode::CREATED, StatusCode::NOT_FOUND, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(forbid_impersonation),
     // Each call hands out a storage URL, and logos rarely change.
     middleware(Throttle::per_minute(5).and(Limit::per_hour(20)).bucket("logo-uploads")),

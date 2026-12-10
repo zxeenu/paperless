@@ -17,7 +17,7 @@ pub struct DownloadLinkResponse {
 #[get(
     path = "/documents/{document}/download-link",
     group = Web,
-    responses(200),
+    responses(StatusCode::OK),
     middleware(EnsureTenantOwnership::<Document>::new()),
     middleware(
         LockModel::<Document>::new()

@@ -1,7 +1,7 @@
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};
 use syn::{
-    Expr, Ident, ItemFn, LitInt, LitStr, Token, Type,
+    Expr, Ident, ItemFn, LitStr, Token, Type,
     parse::{Parse, ParseStream},
     parse_macro_input,
     punctuated::Punctuated,
@@ -18,7 +18,8 @@ enum RouteOption {
 struct RouteArgs {
     path: LitStr,
     group: Ident,
-    responses: Vec<u16>,
+    /// The `StatusCode` constant names, such as `CREATED`.
+    responses: Vec<Ident>,
     options: Vec<RouteOption>,
 }
 
@@ -98,25 +99,18 @@ impl Parse for RouteArgs {
                     let content;
                     syn::parenthesized!(content in input);
 
-                    let statuses = Punctuated::<LitInt, Token![,]>::parse_terminated(&content)?;
+                    let statuses = Punctuated::<Expr, Token![,]>::parse_terminated(&content)?;
 
-                    let mut parsed = Vec::new();
+                    let mut parsed: Vec<Ident> = Vec::new();
 
                     for status in statuses {
-                        let code = status.base10_parse::<u16>()?;
+                        let name = status_code_name(&status)?;
 
-                        if !(100..=599).contains(&code) {
-                            return Err(syn::Error::new(
-                                status.span(),
-                                "HTTP status codes must be between 100 and 599",
-                            ));
+                        if parsed.contains(&name) {
+                            return Err(syn::Error::new(name.span(), "Duplicate HTTP status code"));
                         }
 
-                        if parsed.contains(&code) {
-                            return Err(syn::Error::new(status.span(), "Duplicate HTTP status code"));
-                        }
-
-                        parsed.push(code);
+                        parsed.push(name);
                     }
 
                     if parsed.is_empty() {
@@ -163,7 +157,7 @@ impl Parse for RouteArgs {
         Ok(Self {
             path: path.ok_or_else(|| input.error("Missing required argument `path`"))?,
             group: group.ok_or_else(|| input.error("Missing required argument `group`"))?,
-            responses: responses.unwrap_or_else(|| vec![200]),
+            responses: responses.unwrap_or_else(|| vec![Ident::new("OK", proc_macro2::Span::call_site())]),
             options,
         })
     }
@@ -282,15 +276,15 @@ fn route(method: &str, args: TokenStream, input: TokenStream) -> TokenStream {
     // Register typed JSON response schemas, for the success statuses only: errors have their own.
     let response_registration = match json_response_type(&handler.sig.output) {
         Some(response_type) => {
-            let registrations = args
-                .responses
-                .iter()
-                .filter(|status| (200..300).contains(*status))
-                .map(|status| {
-                    quote! {
-                        let operation = operation.response::<#response_type>(#status);
-                    }
-                });
+            let registrations = args.responses.iter().map(|status| {
+                quote! {
+                    let operation = if ::laravel::http::StatusCode::#status.is_success() {
+                        operation.response::<#response_type>(::laravel::http::StatusCode::#status.as_u16())
+                    } else {
+                        operation
+                    };
+                }
+            });
 
             quote! {
                 #(#registrations)*
@@ -305,7 +299,7 @@ fn route(method: &str, args: TokenStream, input: TokenStream) -> TokenStream {
         RouteOption::Props(props) => {
             let registrations = args.responses.iter().map(|status| {
                 quote! {
-                    let operation = operation.response::<#props>(#status);
+                    let operation = operation.response::<#props>(::laravel::http::StatusCode::#status.as_u16());
                 }
             });
 
@@ -400,4 +394,26 @@ pub fn head(args: TokenStream, input: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn options(args: TokenStream, input: TokenStream) -> TokenStream {
     route("options", args, input)
+}
+
+/// The constant's name in a `responses(...)` entry such as `StatusCode::CREATED`. Numbers are
+/// refused, so every route names its statuses the same way handlers raise them.
+fn status_code_name(status: &Expr) -> syn::Result<Ident> {
+    let refusal = || {
+        syn::Error::new_spanned(
+            status,
+            "Name the status with a `StatusCode` constant, such as `StatusCode::CREATED`",
+        )
+    };
+
+    let Expr::Path(path) = status else {
+        return Err(refusal());
+    };
+
+    match path.path.segments.iter().collect::<Vec<_>>().as_slice() {
+        [ty, name] if ty.ident == "StatusCode" && ty.arguments.is_none() && name.arguments.is_none() => {
+            Ok(name.ident.clone())
+        }
+        _ => Err(refusal()),
+    }
 }

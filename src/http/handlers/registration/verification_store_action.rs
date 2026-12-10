@@ -21,7 +21,7 @@ pub struct VerifyRegistration {
     path = "/register/verify",
     group = Web,
     body = VerifyRegistration,
-    responses(302, 422),
+    responses(StatusCode::FOUND, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(ensure_registration_open),
     middleware(laravel::auth::RedirectIfAuthenticated),
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)

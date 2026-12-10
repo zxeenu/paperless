@@ -25,7 +25,7 @@ pub struct FileInFoldersRequest {
     path = "/documents/{document}/folders",
     group = Web,
     body = FileInFoldersRequest,
-    responses(302, 403, 404),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND),
     middleware(EnsureTenantOwnership::<Document>::new())
 )]
 pub async fn handler(

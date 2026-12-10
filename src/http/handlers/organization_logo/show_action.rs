@@ -10,7 +10,7 @@ use crate::tenancy::current_tenant_id;
 #[get(
     path = "/organization/logo",
     group = Web,
-    responses(200, 404),
+    responses(StatusCode::OK, StatusCode::NOT_FOUND),
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)
 )]
 pub async fn handler() -> laravel::Result<FileResponse> {

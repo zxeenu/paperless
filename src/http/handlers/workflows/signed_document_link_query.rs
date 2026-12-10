@@ -12,7 +12,7 @@ use crate::models::{Document, DocumentPolicy, DocumentWorkflow, User};
 #[get(
     path = "/workflows/{document_workflow}/signed-document/download-link",
     group = Web,
-    responses(200, 403, 404),
+    responses(StatusCode::OK, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND),
     middleware(EnsureTenantOwnership::<DocumentWorkflow>::new())
 )]
 pub async fn handler(

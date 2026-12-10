@@ -29,7 +29,7 @@ pub struct PlatformAssignRoleRequest {
     path = "/platform/users/{user}/role-assignments",
     group = Platform,
     body = PlatformAssignRoleRequest,
-    responses(302, 404, 422),
+    responses(StatusCode::FOUND, StatusCode::NOT_FOUND, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

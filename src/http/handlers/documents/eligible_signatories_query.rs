@@ -32,7 +32,7 @@ pub struct EligibleSignatoriesResponse {
     pub total: u64,
 }
 
-#[get(path = "/eligible-signatories", group = Web, responses(200), query = EligibleSignatoriesQuery,)]
+#[get(path = "/eligible-signatories", group = Web, responses(StatusCode::OK), query = EligibleSignatoriesQuery,)]
 pub async fn handler(
     Query(params): Query<EligibleSignatoriesQuery>,
 ) -> laravel::Result<Json<EligibleSignatoriesResponse>> {

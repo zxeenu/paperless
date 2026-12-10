@@ -28,7 +28,7 @@ pub struct StoreUserRequest {
     path = "/users",
     group = Web,
     body = StoreUserRequest,
-    responses(302, 403, 422),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

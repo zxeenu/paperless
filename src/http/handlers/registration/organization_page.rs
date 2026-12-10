@@ -18,7 +18,7 @@ pub struct RegistrationOrganizationProps {
 #[get(
     path = "/register/organization",
     group = Web,
-    responses(200, 302),
+    responses(StatusCode::OK, StatusCode::FOUND),
     middleware(ensure_registration_open),
     middleware(laravel::auth::RedirectIfAuthenticated),
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership),

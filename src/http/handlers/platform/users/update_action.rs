@@ -28,7 +28,7 @@ pub struct UpdatePlatformUserRequest {
     path = "/platform/users/{user}",
     group = Platform,
     body = UpdatePlatformUserRequest,
-    responses(302, 422),
+    responses(StatusCode::FOUND, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

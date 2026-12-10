@@ -11,7 +11,7 @@ use crate::models::{Role, User};
 #[delete(
     path = "/platform/roles/{role}/protection",
     group = Platform,
-    responses(302, 404),
+    responses(StatusCode::FOUND, StatusCode::NOT_FOUND),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

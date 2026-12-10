@@ -11,7 +11,7 @@ use crate::models::{Tenant, User};
 #[delete(
     path = "/platform/tenants/{tenant}/logo",
     group = Platform,
-    responses(302, 404),
+    responses(StatusCode::FOUND, StatusCode::NOT_FOUND),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

@@ -17,7 +17,7 @@ use crate::tenancy::current_tenant_id;
     path = "/organization/logo",
     group = Web,
     body = StoreLogoRequest,
-    responses(201, 403, 422),
+    responses(StatusCode::CREATED, StatusCode::FORBIDDEN, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(forbid_impersonation),
     // Each call hands out a storage URL, and logos rarely change.
     middleware(Throttle::per_minute(5).and(Limit::per_hour(20)).bucket("logo-uploads")),

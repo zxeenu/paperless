@@ -29,7 +29,7 @@ pub struct PlatformGrantPermissionRequest {
     path = "/platform/users/{user}/permission-assignments",
     group = Platform,
     body = PlatformGrantPermissionRequest,
-    responses(302, 404, 422),
+    responses(StatusCode::FOUND, StatusCode::NOT_FOUND, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

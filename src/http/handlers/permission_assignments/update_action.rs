@@ -15,7 +15,7 @@ use crate::models::{PermissionAssignment, User, UserPolicy};
     path = "/permission-assignments/{permission_assignment}",
     group = Web,
     body = UpdateGrantRequest,
-    responses(302, 403, 404),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND),
     middleware(forbid_impersonation),
     middleware(EnsureTenantOwnership::<PermissionAssignment>::new())
 )]

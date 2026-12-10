@@ -44,7 +44,7 @@ Routes are declared with `route_macros::{get, post, patch, put, delete}` on the 
     path = "/groups/{group}",
     group = Web,
     body = SaveGroupRequest,
-    responses(302, 403, 404),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND),
     middleware(forbid_impersonation),
     middleware(EnsureTenantOwnership::<Group>::new())
 )]
@@ -59,7 +59,7 @@ pub async fn handler(
 - `path` — kebab-case segments; route parameters are the model's snake-case name (`{document_workflow}`, `{folder}`) so `Bound<Model>` finds them. Several `Bound<_>` arguments work in one route (`/folders/{folder}/documents/{document}`).
 - `group` — `Web` (tenant domain: `identify_tenant`, `Authenticate`, `ensure_user_enabled`, `log_impersonation`, `ensure_tenant_membership`), `Platform` (platform domain, platform admins only), or `Api`. See `src/routes/web.rs`.
 - `props = T` on pages, `body = T` on actions with input, `query = T` with a `#[laravel::query]` struct. These feed the OpenAPI document, so every page's props and every body must derive `schemars::JsonSchema`.
-- `responses(...)` — the statuses the route can answer with besides errors common to all routes: `302` for redirecting actions, `200` for queries, plus `403`, `404`, `409` as they apply.
+- `responses(...)` — the statuses the route can answer with besides errors common to all routes, as `StatusCode` constants: `StatusCode::FOUND` for redirecting actions, `StatusCode::OK` for queries (`StatusCode::CREATED` when one creates a record), plus `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `UNPROCESSABLE_ENTITY` and `TOO_MANY_REQUESTS` as they apply. The macro refuses a bare number, and the file needn't import `StatusCode` for it. The JSON body is documented on the success statuses only.
 - `middleware(...)` adds route middleware; `without_middleware(...)` drops group middleware, as for public routes (`without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)`).
 
 ## 4. The handler body
@@ -71,7 +71,7 @@ Read top-down: guards, authorization, work, response.
 3. **Authorization.** Through the model's `#[policy]`, never inline checks: `user.authorize(FolderPolicy::manage, &folder).await?` (`403` with the policy's message). Permission-only abilities use `allow_with(user, PermissionName::…, "…")`. Send the same checks to the frontend as `can_*` flags computed with `user.can(...)`.
 4. **Validation.** Input structs are `#[laravel::input]`, `#[validate(authenticated)]`, `#[derive(schemars::JsonSchema)]`; take `ValidRequest<T>` (or `Valid<T>`) as the last argument. Checks that need the database build `InvalidInput`, `errors.add("field", "…")` and return `Err(errors.into())` (`422`, shown on the form field).
 5. **State conflicts** — the request is allowed but the record's state refuses it (protected role, workflow already started) — are `laravel::abort!(StatusCode::CONFLICT, "…")`.
-6. **Status codes are `StatusCode` constants** (`laravel::http::StatusCode`, also in the prelude) wherever code raises an HTTP error: `abort`, `abort!`, `abort_if`, `abort_with`. Never a bare number: `laravel::abort_if(updated == 0, StatusCode::CONFLICT)?`, not `abort_if(updated == 0, 409)`. The route macro's `responses(...)` list and test assertions keep numbers.
+6. **Status codes are `StatusCode` constants** (`laravel::http::StatusCode`, also in the prelude) wherever code raises an HTTP error (`abort`, `abort!`, `abort_if`, `abort_with`) or declares one, in the route macro's `responses(...)`. Never a bare number: `laravel::abort_if(updated == 0, StatusCode::CONFLICT)?`, not `abort_if(updated == 0, 409)`; `responses(StatusCode::CREATED, StatusCode::UNPROCESSABLE_ENTITY)`, not `responses(201, 422)`. Test assertions keep numbers.
 7. **Writes** of more than one row go in `db::transaction(async |_| { … }).await?`. Versioned models change only through `versioned_update()`; routes that edit them add `LockModel::<Model>` and, when the client sends a version, `EnsureVersion::<Model>`.
 8. **Impersonation.** Actions that change access, roles, groups, sharing or other people's data add `middleware(forbid_impersonation)`.
 

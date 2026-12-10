@@ -28,7 +28,7 @@ pub struct ResetPassword {
     path = "/reset-password",
     group = Web,
     body = ResetPassword,
-    responses(302, 422),
+    responses(StatusCode::FOUND, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(laravel::auth::RedirectIfAuthenticated),
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)
 )]

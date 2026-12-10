@@ -60,7 +60,7 @@ pub struct UpdateFieldsResponse {
     path = "/workflows/{document_workflow}/fields",
     group = Web,
     body = UpdateFieldsRequest,
-    responses(200),
+    responses(StatusCode::OK),
     middleware(EnsureTenantOwnership::<DocumentWorkflow>::new()),
     middleware(LockModel::<DocumentWorkflow>::new())
 )]

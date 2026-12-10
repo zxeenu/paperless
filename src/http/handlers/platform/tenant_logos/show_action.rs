@@ -7,7 +7,7 @@ use route_macros::get;
 use crate::models::{Document, Tenant, User};
 
 /// An organization's logo, for the platform's Organizations page.
-#[get(path = "/platform/tenants/{tenant}/logo", group = Platform, responses(200, 404))]
+#[get(path = "/platform/tenants/{tenant}/logo", group = Platform, responses(StatusCode::OK, StatusCode::NOT_FOUND))]
 pub async fn handler(_admin: Authenticated<User>, Bound(tenant): Bound<Tenant>) -> laravel::Result<FileResponse> {
     let document_id = tenant
         .logo_document_id

@@ -52,7 +52,7 @@ pub struct DocumentFolderSummary {
 #[get(
     path = "/documents/{document}/properties",
     group = Web,
-    responses(200, 403, 404),
+    responses(StatusCode::OK, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND),
     middleware(EnsureTenantOwnership::<Document>::new())
 )]
 pub async fn handler(

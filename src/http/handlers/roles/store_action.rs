@@ -16,7 +16,7 @@ use crate::tenancy::current_tenant_id;
     path = "/roles",
     group = Web,
     body = SaveRoleRequest,
-    responses(302, 403),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

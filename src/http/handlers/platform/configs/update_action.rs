@@ -15,7 +15,7 @@ use crate::models::{ConfigKeyDefinition, DynamicPlatformConfig, User};
     path = "/platform/configs/{key}",
     group = Platform,
     body = UpdateConfigRequest,
-    responses(302, 404, 422),
+    responses(StatusCode::FOUND, StatusCode::NOT_FOUND, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

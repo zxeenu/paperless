@@ -25,7 +25,7 @@ pub struct CreateWorkflowResponse {
     path = "/documents/{document}/workflows",
     group = Web,
     body = SaveWorkflowRequest,
-    responses(200),
+    responses(StatusCode::OK),
     middleware(EnsureTenantOwnership::<Document>::new()),
     middleware(LockModel::<Document>::new())
 )]

@@ -24,7 +24,7 @@ pub struct UpdateNotificationPreferenceRequest {
     path = "/settings/notifications/{type}/{channel}",
     group = Web,
     body = UpdateNotificationPreferenceRequest,
-    responses(302, 404, 409, 422),
+    responses(StatusCode::FOUND, StatusCode::NOT_FOUND, StatusCode::CONFLICT, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

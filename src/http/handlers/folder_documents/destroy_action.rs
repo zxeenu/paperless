@@ -12,7 +12,7 @@ use crate::models::{Document, Folder, FolderDocument, FolderPolicy, User};
 #[delete(
     path = "/folders/{folder}/documents/{document}",
     group = Web,
-    responses(302, 403, 404),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND),
     middleware(EnsureTenantOwnership::<Folder>::new()),
     middleware(EnsureTenantOwnership::<Document>::new())
 )]

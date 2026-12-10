@@ -13,7 +13,7 @@ use crate::models::{Group, GroupPolicy, User};
 #[delete(
     path = "/groups/{group}",
     group = Web,
-    responses(302, 403, 404),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND),
     middleware(forbid_impersonation),
     middleware(EnsureTenantOwnership::<Group>::new())
 )]

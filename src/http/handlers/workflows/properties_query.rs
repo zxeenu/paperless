@@ -49,7 +49,7 @@ pub struct WorkflowPropertiesDocument {
 #[get(
     path = "/workflows/{document_workflow}/properties",
     group = Web,
-    responses(200, 403, 404),
+    responses(StatusCode::OK, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND),
     middleware(EnsureTenantOwnership::<DocumentWorkflow>::new())
 )]
 pub async fn handler(

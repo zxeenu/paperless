@@ -12,7 +12,7 @@ use crate::models::{ConfigKeyDefinition, DynamicPlatformConfig, User};
 #[delete(
     path = "/platform/configs/{key}",
     group = Platform,
-    responses(302, 404),
+    responses(StatusCode::FOUND, StatusCode::NOT_FOUND),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

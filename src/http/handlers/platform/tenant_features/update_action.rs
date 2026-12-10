@@ -17,7 +17,7 @@ use crate::models::{Tenant, User};
     path = "/platform/tenants/{tenant}/features/{feature}",
     group = Platform,
     body = UpdateFeatureRequest,
-    responses(302, 404, 422),
+    responses(StatusCode::FOUND, StatusCode::NOT_FOUND, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

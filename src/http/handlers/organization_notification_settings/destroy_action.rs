@@ -16,7 +16,7 @@ use crate::tenancy::current_tenant_id;
 #[delete(
     path = "/organization/notification-settings/{type}/{channel}",
     group = Web,
-    responses(302, 403, 404, 409),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND, StatusCode::CONFLICT),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

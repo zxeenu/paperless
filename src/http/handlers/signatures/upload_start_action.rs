@@ -23,7 +23,7 @@ const UPLOAD_EXPIRES_IN_SECONDS: u64 = 300;
 #[post(
     path = "/signatures/upload/start",
     group = Web,
-    responses(201, 403),
+    responses(StatusCode::CREATED, StatusCode::FORBIDDEN),
     middleware(forbid_impersonation),
     // Each call hands out a storage URL, and people rarely change their signature.
     middleware(Throttle::per_minute(5).and(Limit::per_hour(20)).bucket("signature-uploads")),

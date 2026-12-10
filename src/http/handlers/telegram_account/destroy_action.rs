@@ -10,7 +10,7 @@ use crate::models::{TelegramAccount, User};
 #[delete(
     path = "/settings/telegram",
     group = Web,
-    responses(302),
+    responses(StatusCode::FOUND),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(user: Authenticated<User>, inertia: Inertia) -> laravel::Result<HttpResponse> {

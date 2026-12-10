@@ -12,7 +12,7 @@ use crate::models::{PermissionAssignment, User};
 #[delete(
     path = "/platform/permission-assignments/{permission_assignment}",
     group = Platform,
-    responses(302, 404),
+    responses(StatusCode::FOUND, StatusCode::NOT_FOUND),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

@@ -13,7 +13,7 @@ use crate::models::{DocumentWorkflowRecall, User};
 #[delete(
     path = "/workflow-recalls/{document_workflow_recall}",
     group = Web,
-    responses(302, 403, 404, 409),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND, StatusCode::CONFLICT),
     middleware(forbid_impersonation),
     middleware(EnsureTenantOwnership::<DocumentWorkflowRecall>::new()),
     middleware(LockModel::<DocumentWorkflowRecall>::new())

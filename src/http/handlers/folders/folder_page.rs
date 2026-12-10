@@ -72,7 +72,7 @@ pub struct GroupOption {
     path = "/folders/{folder}",
     group = Web,
     props = FolderPageProps,
-    responses(403, 404),
+    responses(StatusCode::FORBIDDEN, StatusCode::NOT_FOUND),
     middleware(EnsureTenantOwnership::<Folder>::new())
 )]
 pub async fn handler(user: Authenticated<User>, Bound(folder): Bound<Folder>) -> laravel::Result<Page> {

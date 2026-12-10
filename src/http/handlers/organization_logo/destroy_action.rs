@@ -12,7 +12,7 @@ use crate::tenancy::current_tenant_id;
 #[delete(
     path = "/organization/logo",
     group = Web,
-    responses(302, 403),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(user: Authenticated<User>, inertia: Inertia) -> laravel::Result<HttpResponse> {

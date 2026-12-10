@@ -24,7 +24,7 @@ pub struct UpdateConfigRequest {
     path = "/organization/configs/{key}",
     group = Web,
     body = UpdateConfigRequest,
-    responses(302, 403, 404, 422),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

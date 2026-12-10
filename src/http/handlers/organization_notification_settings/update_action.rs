@@ -29,7 +29,7 @@ pub struct UpdateNotificationRuleRequest {
     path = "/organization/notification-settings/{type}/{channel}",
     group = Web,
     body = UpdateNotificationRuleRequest,
-    responses(302, 403, 404, 409, 422),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND, StatusCode::CONFLICT, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(

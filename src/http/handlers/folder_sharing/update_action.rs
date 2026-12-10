@@ -33,7 +33,7 @@ pub struct UpdateFolderSharingRequest {
     path = "/folders/{folder}/sharing",
     group = Web,
     body = UpdateFolderSharingRequest,
-    responses(302, 403, 404),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND),
     middleware(forbid_impersonation),
     middleware(EnsureTenantOwnership::<Folder>::new())
 )]

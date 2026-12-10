@@ -12,7 +12,7 @@ use crate::tenancy::current_tenant_id;
 #[get(
     path = "/impersonation/handoff/{token}",
     group = Web,
-    responses(302, 404),
+    responses(StatusCode::FOUND, StatusCode::NOT_FOUND),
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)
 )]
 pub async fn handler(auth: Auth<User>, session: Session, Params(token): Params<String>) -> laravel::Result<Redirect> {

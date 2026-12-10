@@ -45,7 +45,7 @@ pub struct DecisionResponse {
     path = "/workflows/{document_workflow}/decision",
     group = Web,
     body = DecisionRequest,
-    responses(200, 403, 409, 422),
+    responses(StatusCode::OK, StatusCode::FORBIDDEN, StatusCode::CONFLICT, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(forbid_impersonation),
     middleware(EnsureTenantOwnership::<DocumentWorkflow>::new()),
     middleware(LockModel::<DocumentWorkflow>::new())

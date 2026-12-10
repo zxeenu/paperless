@@ -27,7 +27,7 @@ pub struct SubdomainResponse {
     path = "/register/subdomain",
     query = SubdomainQuery,
     group = Web,
-    responses(200),
+    responses(StatusCode::OK),
     middleware(ensure_registration_open),
     middleware(laravel::auth::RedirectIfAuthenticated),
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)

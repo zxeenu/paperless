@@ -26,7 +26,7 @@ pub struct UpdatePasswordRequest {
     path = "/settings/password",
     group = Web,
     body = UpdatePasswordRequest,
-    responses(302, 422),
+    responses(StatusCode::FOUND, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(
