@@ -1,4 +1,5 @@
 ---
+
 name: updating-roadmap
 description: Keeps TODO.md, docs/ and the changelogs in step when work lands — moves a finished roadmap item out of TODO.md and describes the feature in docs/features.md, records every finished change in CHANGELOG.md (and in resources/changelog/whats-new.md when people using the app will notice it), updates partly done items, and adds newly found work. Use whenever a change is finished (on the roadmap or not), partly finishes or makes obsolete an item in TODO.md, or when adding, closing or reorganizing roadmap items.
 ---

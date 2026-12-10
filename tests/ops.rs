@@ -18,6 +18,8 @@ fn with_ops_group() -> Application {
             ("APP_VERSION", "deploy-2026-12-09"),
             ("OPS_TIMEZONE", "Indian/Maldives"),
             ("OPS_HEARTBEAT_HOUR", "9"),
+            // As on a developer's machine, even on a CI runner, which sets `CI` for every job.
+            ("CI", ""),
         ])
         .create()
 }

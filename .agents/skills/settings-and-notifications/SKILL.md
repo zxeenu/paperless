@@ -1,4 +1,5 @@
 ---
+
 name: settings-and-notifications
 description: How this app adds a setting or a notification that the platform, each organization (and for notifications, each member) can choose, where a higher level can set a value and lock it. Covers organization settings (`ConfigKey`, with platform rules for every organization and for one), platform-only settings (`PlatformConfigKey`), notification types and their channels, sending with `notify`, and when a feature flag fits instead. Use when adding or changing a setting, a notification, or anything an organization should be able to configure.
 ---
@@ -9,12 +10,12 @@ Anything an organization can configure is layered, so the platform stays in char
 
 Pick the kind first:
 
-| You want | Use | Levels |
-| --- | --- | --- |
-| A value an organization chooses (text, on/off, number, JSON) | `ConfigKey` | default → platform rule for every organization → platform rule for this organization → the organization |
-| Who gets told about something, on which channel | `NotificationType` | default → platform → organization → member |
-| A value only the platform has | `PlatformConfigKey` | default → platform |
-| Code that's switched on or off, being rolled out, or paid for | a feature flag (`src/features.rs`) | platform, and per organization by platform admins only |
+| You want                                                      | Use                                | Levels                                                                                                  |
+| ------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| A value an organization chooses (text, on/off, number, JSON)  | `ConfigKey`                        | default → platform rule for every organization → platform rule for this organization → the organization |
+| Who gets told about something, on which channel               | `NotificationType`                 | default → platform → organization → member                                                              |
+| A value only the platform has                                 | `PlatformConfigKey`                | default → platform                                                                                      |
+| Code that's switched on or off, being rolled out, or paid for | a feature flag (`src/features.rs`) | platform, and per organization by platform admins only                                                  |
 
 Make organization behaviour a `ConfigKey` by default. That gets the platform rules and the UI for free. Use a feature flag only for whether a piece of the product exists for an organization, not for how it behaves.
 
@@ -27,9 +28,9 @@ Everything is in `src/models/dynamic_tenant_config.rs`.
 3. Fill in `label()`, `description()`, `value_type()` (`String`, `Bool`, `Number` or `Object`) and `default_value()`. Write the description for an organization admin: what it changes and who notices. It's shown on the organization's page and on both platform screens.
 4. For a stricter check than the type, such as a range or a list of allowed words, override `check` for that key. `check` runs on every save at every level, and a stored value that no longer passes counts as unset. For a clamp applied when the value is read, add a typed reader instead (below).
 5. Read the value through the resolver, **never** by querying `dynamic_tenant_configs`, which holds only the organization's own choice:
-   - `DynamicTenantConfig::flag(tenant_id, key)`, `::text`, `::number` or `::current` give the value that applies.
-   - Add a typed reader next to `documents_per_page` when callers need a clamped or converted value.
-   - `DynamicTenantConfig::resolved(tenant_id, key)` also gives `decided_by` (a `ConfigLevel`) and `organization_may_change`.
+    - `DynamicTenantConfig::flag(tenant_id, key)`, `::text`, `::number` or `::current` give the value that applies.
+    - Add a typed reader next to `documents_per_page` when callers need a clamped or converted value.
+    - `DynamicTenantConfig::resolved(tenant_id, key)` also gives `decided_by` (a `ConfigLevel`) and `organization_may_change`.
 
 That's all. The organization's page (`/organization`), the platform's "Organization settings" section on `/platform/settings`, and the Settings drawer on `/platform/tenants` all list `ConfigKey::ALL`, with an input that suits the type. No migration, route or page change is needed.
 
@@ -51,28 +52,28 @@ Types and their defaults are in `src/models/notification_setting.rs`. Sending is
 
 1. Add a variant to `NotificationType` with a doc comment saying who gets it, then add it to `ALL` and to `name()` (snake_case, matching serde), `label()` and `description()`. The label and description are what people read on every notification settings screen ("Your signature is needed", "A workflow reached a level you sign in."), so write them from the recipient's side.
 2. Decide its defaults in `on_by_default(channel)`:
-   - **In app:** always.
-   - **Email:** for what needs the person, or what they'd act on.
-   - **Telegram:** only for what needs them soon.
+    - **In app:** always.
+    - **Email:** for what needs the person, or what they'd act on.
+    - **Telegram:** only for what needs them soon.
 
-   `channels()` lists where it can go at all (every channel by default).
+    `channels()` lists where it can go at all (every channel by default).
 3. Send it where the thing happens, usually inside the same transaction:
 
-   ```rust
-   notify(
-       tenant_id,
-       &[user_id],
-       Notification {
-           r#type: NotificationType::UploadFailed,
-           title: format!("{} wasn't uploaded", name),
-           body: "…what happened, and what to do…".to_string(),
-           path: Some("/documents".to_string()), // where it leads in the organization
-       },
-   )
-   .await?;
-   ```
+    ```rust
+    notify(
+        tenant_id,
+        &[user_id],
+        Notification {
+            r#type: NotificationType::UploadFailed,
+            title: format!("{} wasn't uploaded", name),
+            body: "…what happened, and what to do…".to_string(),
+            path: Some("/documents".to_string()), // where it leads in the organization
+        },
+    )
+    .await?;
+    ```
 
-   `notify` works out, for each person and channel, whether it goes out, using `NotificationSettings` (`for_user`). It records every delivery, sent or skipped, and waits for the transaction to commit before broadcasting or queueing email. **Never** check the settings yourself before calling it, and never send mail or Telegram for a notification directly.
+    `notify` works out, for each person and channel, whether it goes out, using `NotificationSettings` (`for_user`). It records every delivery, sent or skipped, and waits for the transaction to commit before broadcasting or queueing email. **Never** check the settings yourself before calling it, and never send mail or Telegram for a notification directly.
 
 The settings screens (`/platform/notifications`, `/organization/notifications`, and the Notifications tab in Settings) list every type and channel from `NotificationType::ALL`, so nothing else needs adding. Telegram is a channel only where `available_channels` allows it: the platform's `telegram` flag, the organization's `telegram_notifications`, and a connected account.
 

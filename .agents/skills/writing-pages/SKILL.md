@@ -1,4 +1,5 @@
 ---
+
 name: writing-pages
 description: How this app adds an Inertia page, end to end — the `_page` handler and its props, the React component under resources/js/pages/, the layout it renders in, and how it's tested. Covers the two kinds — a signed-in page inside the app's sidebar layout, and a public page (sign-in, password reset, and the like) that's listed in `PagesForNoLayout` in resources/js/app.tsx. Use when creating or renaming a page, or making a page public.
 ---
@@ -10,7 +11,14 @@ A page is two halves with one name: a `_page` handler that calls `inertia::rende
 Which layout a page gets is decided in `resources/js/app.tsx`:
 
 ```tsx
-const PagesForNoLayout = ["Login", "ForgotPassword", "ResetPassword", "Error", "Landing", "FindOrganization"];
+const PagesForNoLayout = [
+    "Login",
+    "ForgotPassword",
+    "ResetPassword",
+    "Error",
+    "Landing",
+    "FindOrganization",
+];
 // Sign-up pages bring their own layout.
 const isWithoutLayout = (page: string) =>
     PagesForNoLayout.includes(page) || page.startsWith("Registration/");
@@ -150,8 +158,14 @@ export default function FindOrganization() {
     return (
         <>
             <Box pos="absolute" top="var(--mantine-spacing-md)" left="var(--mantine-spacing-md)">
-                <Button component={Link} href="/login" variant="subtle" color="gray" size="sm"
-                    leftSection={<IconArrowLeft size={16} />}>
+                <Button
+                    component={Link}
+                    href="/login"
+                    variant="subtle"
+                    color="gray"
+                    size="sm"
+                    leftSection={<IconArrowLeft size={16} />}
+                >
                     Sign in
                 </Button>
             </Box>
@@ -164,10 +178,14 @@ export default function FindOrganization() {
                 <Stack gap="lg">
                     <Stack align="center" gap="xs">
                         <Title order={2}>Find where to sign in</Title>
-                        <Text c="dimmed" size="sm" ta="center">…</Text>
+                        <Text c="dimmed" size="sm" ta="center">
+                            …
+                        </Text>
                     </Stack>
 
-                    <Paper withBorder shadow="sm" radius="md" p="xl">{/* the form */}</Paper>
+                    <Paper withBorder shadow="sm" radius="md" p="xl">
+                        {/* the form */}
+                    </Paper>
                 </Stack>
             </Container>
         </>

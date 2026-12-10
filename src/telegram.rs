@@ -55,7 +55,7 @@ async fn source() -> laravel::Result<String> {
     } else {
         String::new()
     };
-    let runner = if config.section::<Ops>().ci.is_some() {
+    let runner = if config.section::<Ops>().ci.as_deref().is_some_and(|ci| !ci.is_empty()) {
         " · CI"
     } else {
         ""

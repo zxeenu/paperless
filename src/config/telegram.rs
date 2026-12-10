@@ -39,7 +39,8 @@ pub struct Ops {
     #[env("APP_VERSION")]
     pub version: Option<String>,
 
-    /// Set by CI runners such as GitHub Actions, so their messages say they came from one.
+    /// Set by CI runners such as GitHub Actions, so their messages say they came from one. Empty
+    /// counts as unset, so tests can pin it off on a runner.
     #[env("CI")]
     pub ci: Option<String>,
 }
