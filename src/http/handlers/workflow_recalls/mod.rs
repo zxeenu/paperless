@@ -152,8 +152,8 @@ async fn decide_in_transaction(
     };
     let now = laravel::now();
 
-    DocumentWorkflowRecall::query()
-        .filter(DocumentWorkflowRecall::id.eq(recall.id))
+    let updated = DocumentWorkflowRecall::query()
+        .filter(DocumentWorkflowRecall::id.eq(recall.id) & DocumentWorkflowRecall::status.eq(RecallStatus::Pending))
         .update()
         .status(status)
         .reviewed_by_user_id(Some(actor.id))
@@ -161,6 +161,7 @@ async fn decide_in_transaction(
         .review_comment(comment.clone())
         .completed_at(Some(now))
         .await?;
+    laravel::abort_if(updated == 0, 409)?;
 
     let requester = User::find_or_fail(recall.requested_by_user_id).await?;
     let reason = recall.reason.clone().unwrap_or_default();
@@ -210,12 +211,13 @@ pub async fn withdraw(recall_id: uuid::Uuid, actor: &User) -> laravel::Result<()
             laravel::abort!(403, "Only whoever asked for the recall can withdraw it.");
         }
 
-        DocumentWorkflowRecall::query()
-            .filter(DocumentWorkflowRecall::id.eq(recall.id))
+        let updated = DocumentWorkflowRecall::query()
+            .filter(DocumentWorkflowRecall::id.eq(recall.id) & DocumentWorkflowRecall::status.eq(RecallStatus::Pending))
             .update()
             .status(RecallStatus::Cancelled)
             .completed_at(Some(laravel::now()))
             .await?;
+        laravel::abort_if(updated == 0, 409)?;
 
         restore(&workflow).await?;
         audit(&workflow, actor, "recall.withdrawn", &recall, json!({})).await

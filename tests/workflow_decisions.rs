@@ -479,3 +479,40 @@ async fn decisions_keep_who_made_them_as_they_were_called_then(app: Application)
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_decision_on_a_level_that_isnt_active_changes_nothing(app: Application) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+
+    decide(&app, &running, &running.first, json!({ "decision": "approve" }))
+        .await
+        .assert_ok();
+
+    // The workflow still points at level 1, but the level is no longer active: completing it
+    // would move a level that isn't the one running.
+    DocumentWorkflowLevel::query()
+        .filter(
+            DocumentWorkflowLevel::document_workflow_id.eq(running.workflow.id) & DocumentWorkflowLevel::level.eq(1i16),
+        )
+        .update()
+        .status(WorkflowLevelStatus::Pending)
+        .await?;
+
+    decide(&app, &running, &running.second, json!({ "decision": "approve" }))
+        .await
+        .assert_status(409);
+
+    assert_eq!(
+        participant(&running, &running.second).await?.status,
+        ParticipantStatus::Pending
+    );
+    let levels = levels(&running).await?;
+    assert_eq!(levels[0].status, WorkflowLevelStatus::Pending);
+    assert_eq!(levels[1].status, WorkflowLevelStatus::Pending);
+    assert_eq!(
+        DocumentWorkflow::find_or_fail(running.workflow.id).await?.current_level,
+        Some(1)
+    );
+
+    Ok(())
+}

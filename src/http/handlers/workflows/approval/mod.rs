@@ -105,14 +105,18 @@ async fn approve(
         WorkflowType::ElectronicSignature => electronic_signature::approve(workflow, participant).await?,
     }
 
-    DocumentWorkflowParticipant::query()
-        .filter(DocumentWorkflowParticipant::id.eq(participant.id))
+    let updated = DocumentWorkflowParticipant::query()
+        .filter(
+            DocumentWorkflowParticipant::id.eq(participant.id)
+                & DocumentWorkflowParticipant::status.eq(ParticipantStatus::Pending),
+        )
         .update()
         .status(ParticipantStatus::Approved)
         .decision_at(Some(laravel::now()))
         .decided_name(Some(actor.name.clone()))
         .decided_email(Some(actor.email.clone()))
         .await?;
+    laravel::abort_if(updated == 0, 409)?;
 
     audit(
         workflow,
@@ -137,12 +141,13 @@ async fn approve(
         return Ok(());
     }
 
-    DocumentWorkflowLevel::query()
-        .filter(DocumentWorkflowLevel::id.eq(level.id))
+    let updated = DocumentWorkflowLevel::query()
+        .filter(DocumentWorkflowLevel::id.eq(level.id) & DocumentWorkflowLevel::status.eq(WorkflowLevelStatus::Active))
         .update()
         .status(WorkflowLevelStatus::Approved)
         .completed_at(Some(laravel::now()))
         .await?;
+    laravel::abort_if(updated == 0, 409)?;
 
     let next_level = DocumentWorkflowLevel::query()
         .filter(
@@ -161,12 +166,13 @@ async fn approve(
 }
 
 async fn activate(workflow: &DocumentWorkflow, mut level: DocumentWorkflowLevel, actor: &User) -> laravel::Result<()> {
-    DocumentWorkflowLevel::query()
-        .filter(DocumentWorkflowLevel::id.eq(level.id))
+    let updated = DocumentWorkflowLevel::query()
+        .filter(DocumentWorkflowLevel::id.eq(level.id) & DocumentWorkflowLevel::status.eq(WorkflowLevelStatus::Pending))
         .update()
         .status(WorkflowLevelStatus::Active)
         .activated_at(Some(laravel::now()))
         .await?;
+    laravel::abort_if(updated == 0, 409)?;
 
     let updated = workflow.versioned_update().current_level(Some(level.level)).await?;
     laravel::abort_if(updated == 0, 409)?;
@@ -248,8 +254,11 @@ async fn reject(
 ) -> laravel::Result<()> {
     let now = laravel::now();
 
-    DocumentWorkflowParticipant::query()
-        .filter(DocumentWorkflowParticipant::id.eq(participant.id))
+    let updated = DocumentWorkflowParticipant::query()
+        .filter(
+            DocumentWorkflowParticipant::id.eq(participant.id)
+                & DocumentWorkflowParticipant::status.eq(ParticipantStatus::Pending),
+        )
         .update()
         .status(ParticipantStatus::Rejected)
         .decision_at(Some(now.clone()))
@@ -257,6 +266,7 @@ async fn reject(
         .decided_email(Some(actor.email.clone()))
         .rejection_reason(Some(reason.clone()))
         .await?;
+    laravel::abort_if(updated == 0, 409)?;
 
     DocumentWorkflowLevel::query()
         .filter(

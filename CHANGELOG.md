@@ -16,6 +16,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Status changes on participants, levels and recalls only apply when the row is still in the status they expect, and answer `409` otherwise, rolling back the decision. A level that isn't active can no longer be completed by approving its last signature.
+
 - Migrations are folded into the ones that create their tables: the ten migrations that altered or backfilled earlier tables are gone, and the backfill of names on workflow history with them. **Every existing database must be rebuilt:** locally `migrate:fresh` then `setup:fresh:dev`; on the test deployment (production, which refuses `migrate:fresh`) drop the database volume and run `setup:fresh:prod`.
 
 - The roadmap is split: `TODO.md` holds open work only; built features are described in `docs/features.md`, the workflow design in `docs/workflow-design.md`, and async workflow actions in `docs/workflow-actions.md` (formerly `WORKFLOW_JOBS.md`).

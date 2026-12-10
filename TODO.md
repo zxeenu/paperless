@@ -95,8 +95,7 @@ Nothing that was committed should lose its message because a send failed. Every 
 
 ## Data integrity
 
-- [ ] **State changes guard themselves in the database.** Decisions are safe today only because every writer locks the workflow row first (`approval::decide_in_transaction`); the participant and level updates are unconditional (`WHERE id = ?`). Make each one a compare-and-swap on the status it expects (`WHERE status = 'pending'` for the participant, `'active'` for the level being completed, `'pending'` for the one being activated) and abort with `409` when it changes no row, as `versioned_update` already does for the workflow. Then a missed lock in future code fails instead of double-advancing. Same for recalls.
-- [ ] Decide whether status transitions (workflow, level, participant) are enforced by a database trigger, like `require_version_increments`, or left to the conditional updates above.
+- [ ] Decide whether status transitions (workflow, level, participant) are enforced by a database trigger, like `require_version_increments`, or left to the conditional updates (see Foundation in `docs/features.md`).
 
 ## Access control
 

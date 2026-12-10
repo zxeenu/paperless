@@ -106,12 +106,16 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
         .await?;
     laravel::abort_if(updated == 0, 409)?;
 
-    DocumentWorkflowLevel::query()
-        .filter(DocumentWorkflowLevel::id.eq(first_level.id))
+    let updated = DocumentWorkflowLevel::query()
+        .filter(
+            DocumentWorkflowLevel::id.eq(first_level.id)
+                & DocumentWorkflowLevel::status.eq(WorkflowLevelStatus::Pending),
+        )
         .update()
         .status(WorkflowLevelStatus::Active)
         .activated_at(Some(now))
         .await?;
+    laravel::abort_if(updated == 0, 409)?;
 
     create!(DocumentWorkflowAuditLog {
         document_workflow_id: workflow.id,
