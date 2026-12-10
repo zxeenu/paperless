@@ -41,6 +41,8 @@ pub struct ApprovalsWorkflow {
     pub signing_failed_at: Option<String>,
     /// The recall request waiting for a decision, or the recall that ended the workflow.
     pub recall: Option<ApprovalsRecall>,
+    /// Once an administrator cancelled it.
+    pub cancellation: Option<ApprovalsCancellation>,
     pub can: ApprovalsAbilities,
 }
 
@@ -84,6 +86,16 @@ pub struct ApprovalsAbilities {
     pub decide_recall: bool,
     /// Withdraw the pending recall request: whoever asked for it.
     pub withdraw_recall: bool,
+    /// Cancel it: `DocumentWorkflowPolicy::cancel`, while it's running or waiting on a recall.
+    pub cancel: bool,
+}
+
+/// Who cancelled the workflow, when and why.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct ApprovalsCancellation {
+    pub cancelled_by: ApprovalsUser,
+    pub reason: Option<String>,
+    pub cancelled_at: String,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -186,6 +198,17 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
         None => None,
     };
     let recall = current_recall(&workflow).await?;
+    let cancellation = match (workflow.cancelled_by_user_id, &workflow.cancelled_at) {
+        (Some(id), Some(at)) => User::find(id).await?.map(|by| ApprovalsCancellation {
+            cancelled_by: ApprovalsUser {
+                id: by.id,
+                name: by.name,
+            },
+            reason: workflow.cancellation_reason.clone(),
+            cancelled_at: at.to_string(),
+        }),
+        _ => None,
+    };
     let pending_request = recall.as_ref().filter(|recall| recall.status == RecallStatus::Pending);
 
     let can = ApprovalsAbilities {
@@ -197,6 +220,7 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
             None => false,
         },
         withdraw_recall: pending_request.is_some_and(|request| request.requested_by.id == user.id),
+        cancel: workflow.allows(WorkflowAction::Cancel) && user.can(DocumentWorkflowPolicy::cancel, &workflow).await?,
         update: workflow.allows(WorkflowAction::Edit) && user.can(DocumentWorkflowPolicy::update, &workflow).await?,
         download: user.can(DocumentPolicy::download, &*workflow.original_document).await?,
         retry_signing: workflow.allows(WorkflowAction::MakeSignedCopy)
@@ -241,6 +265,7 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
                     .await?
                     .map(|at| at.to_string()),
                 recall,
+                cancellation,
                 can,
             },
             levels,

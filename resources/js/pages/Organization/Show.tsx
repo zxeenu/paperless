@@ -1,8 +1,9 @@
-import { Badge, Box, Divider, Group, Paper, SimpleGrid, Stack, Text, Title } from "@mantine/core";
+import { Box, Divider, Group, Paper, SimpleGrid, Stack, Text, Title } from "@mantine/core";
 import type { ReactNode } from "react";
 import ConfigRow from "@/components/ConfigRow";
 import LogoForm from "@/components/LogoForm";
 import PageHeader from "@/components/PageHeader";
+import { PermissionBadge } from "@/components/PermissionLabel";
 import RecallApprovalForm from "@/components/RecallApprovalForm";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
@@ -128,7 +129,7 @@ export default function OrganizationShow({
 
             <Card
                 title="Allowed permissions"
-                description="What roles and direct grants here may give. Platform admins choose these."
+                description="What roles and direct grants here may give. Platform admins choose these. A shield means holders must sign in with two-factor; hover for details."
             >
                 <Group gap={6}>
                     {allowed_permissions.length === 0 ? (
@@ -137,15 +138,7 @@ export default function OrganizationShow({
                         </Text>
                     ) : (
                         allowed_permissions.map((permission) => (
-                            <Badge
-                                key={permission.name}
-                                variant="light"
-                                color="gray"
-                                tt="none"
-                                title={permission.description}
-                            >
-                                {permission.label}
-                            </Badge>
+                            <PermissionBadge key={permission.name} permission={permission} />
                         ))
                     )}
                 </Group>

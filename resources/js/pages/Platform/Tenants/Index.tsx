@@ -38,6 +38,7 @@ import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import ConfigRuleRow from "@/components/ConfigRuleRow";
 import LogoForm from "@/components/LogoForm";
 import PageHeader from "@/components/PageHeader";
+import { PermissionBadge, PermissionLabel } from "@/components/PermissionLabel";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
@@ -253,7 +254,7 @@ function PermissionsForm({
                             <Checkbox
                                 key={permission.name}
                                 value={permission.name}
-                                label={permission.label}
+                                label={<PermissionLabel permission={permission} />}
                                 description={permission.description}
                             />
                         ))}
@@ -509,8 +510,8 @@ export default function PlatformTenantsIndex(props: PageProps) {
             replace: true,
         });
     }, 300);
-    const labels = new Map(
-        props.permission_options.map((permission) => [permission.name, permission.label]),
+    const options = new Map(
+        props.permission_options.map((permission) => [permission.name, permission]),
     );
 
     const sections: ActionSection<Tenant>[] = [
@@ -653,16 +654,24 @@ export default function PlatformTenantsIndex(props: PageProps) {
                                                     None
                                                 </Text>
                                             ) : (
-                                                tenant.permissions.map((name) => (
-                                                    <Badge
-                                                        key={name}
-                                                        variant="light"
-                                                        color="gray"
-                                                        tt="none"
-                                                    >
-                                                        {labels.get(name) ?? name}
-                                                    </Badge>
-                                                ))
+                                                tenant.permissions.map((name) => {
+                                                    const option = options.get(name);
+                                                    return option ? (
+                                                        <PermissionBadge
+                                                            key={name}
+                                                            permission={option}
+                                                        />
+                                                    ) : (
+                                                        <Badge
+                                                            key={name}
+                                                            variant="light"
+                                                            color="gray"
+                                                            tt="none"
+                                                        >
+                                                            {name}
+                                                        </Badge>
+                                                    );
+                                                })
                                             )}
                                         </Group>
                                     </Table.Td>

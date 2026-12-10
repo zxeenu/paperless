@@ -13,10 +13,12 @@ const USER: &str = "user@eggbase.net";
 const DEMO_USER: &str = "demo.user@eggbase.net";
 /// Filled in on the platform domain's sign-in page.
 const DEMO_ADMIN: &str = "demo.admin@eggbase.net";
+/// A platform admin for demonstrating the platform pages.
+const DEMO_PLATFORM_ADMIN: &str = "demo.platform.admin@eggbase.net";
 
 /// Migrate, provision, and seed a fresh development environment: Eggbase on the platform domain
 /// and Acme beside it, an account for each kind of person (all with the password `password`),
-/// sample members, and the features worth having locally. Only the two demo accounts are exempt
+/// sample members, and the features worth having locally. Only the demo accounts are exempt
 /// from two-factor sign-in, so the others go through setting it up and the code step.
 #[command("setup:fresh:dev")]
 async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
@@ -27,7 +29,7 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
 
     let platform = laravel::config().section::<Domains>().platform.clone();
     let acme = format!("acme.{platform}");
-    let exempt = [DEMO_USER, DEMO_ADMIN].join(", ");
+    let exempt = [DEMO_USER, DEMO_ADMIN, DEMO_PLATFORM_ADMIN].join(", ");
     run_steps(
         console,
         &[
@@ -40,6 +42,14 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
                 PLATFORM_ADMIN,
                 "--name",
                 "Platform admin",
+                "--password",
+                DEV_PASSWORD,
+            ],
+            &[
+                "platform:admin",
+                DEMO_PLATFORM_ADMIN,
+                "--name",
+                "Demo platform admin",
                 "--password",
                 DEV_PASSWORD,
             ],
@@ -124,7 +134,7 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
     )
     .await?;
     console.success(format!(
-        "Development environment ready. Every account below signs in with `{DEV_PASSWORD}`:\n  {PLATFORM_ADMIN} (platform admin; sets up two-factor at first sign-in)\n  {ADMIN} (Eggbase's Admin; sets up two-factor at first sign-in)\n  {USER} (an Eggbase member; two-factor optional)\n  {DEMO_USER} (an Eggbase member; exempt from two-factor)\n  {DEMO_ADMIN} (Eggbase's Admin, filled in on the sign-in page; exempt from two-factor)"
+        "Development environment ready. Every account below signs in with `{DEV_PASSWORD}`:\n  {PLATFORM_ADMIN} (platform admin; sets up two-factor at first sign-in)\n  {ADMIN} (Eggbase's Admin; sets up two-factor at first sign-in)\n  {USER} (an Eggbase member; two-factor optional)\n  {DEMO_USER} (an Eggbase member; exempt from two-factor)\n  {DEMO_ADMIN} (Eggbase's Admin, filled in on the sign-in page; exempt from two-factor)\n  {DEMO_PLATFORM_ADMIN} (platform admin; exempt from two-factor)"
     ));
 
     Ok(0)

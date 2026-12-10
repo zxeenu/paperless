@@ -31,6 +31,8 @@ pub struct PermissionOption {
     pub name: PermissionName,
     pub label: String,
     pub description: String,
+    /// Whether holding it means signing in with two-factor (`two_factor::PRIVILEGED`).
+    pub requires_two_factor: bool,
 }
 
 impl From<PermissionName> for PermissionOption {
@@ -39,6 +41,7 @@ impl From<PermissionName> for PermissionOption {
             name,
             label: name.label().to_string(),
             description: name.description().to_string(),
+            requires_two_factor: crate::two_factor::PRIVILEGED.contains(&name),
         }
     }
 }

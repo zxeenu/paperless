@@ -45,7 +45,7 @@ impl WorkflowStatus {
         match self {
             Self::Draft => &[Edit, PlaceFields, Start, Discard],
             Self::Pending => &[Decide, Recall, Cancel],
-            Self::RecallPending => &[DecideRecall],
+            Self::RecallPending => &[DecideRecall, Cancel],
             Self::Approved => &[MakeSignedCopy],
             Self::Rejected | Self::Recalled | Self::Cancelled => &[],
         }
@@ -85,7 +85,7 @@ pub enum WorkflowAction {
     Recall,
     /// Accept or refuse a recall.
     DecideRecall,
-    /// Stop it while it runs.
+    /// Stop it while it runs, as an administrator, closing any recall request.
     Cancel,
     /// Throw away a draft that was never sent, freeing its document for another workflow.
     Discard,
@@ -151,6 +151,11 @@ pub struct DocumentWorkflow {
     pub completed_at: Option<Timestamp>,
 
     pub recalled_by_user_id: Option<uuid::Uuid>,
+
+    /// Who stopped it as an administrator, when and why; see `workflow_cancellations`.
+    pub cancelled_at: Option<Timestamp>,
+    pub cancelled_by_user_id: Option<uuid::Uuid>,
+    pub cancellation_reason: Option<String>,
 
     pub deactivated_at: Option<Timestamp>,
     pub deactivated_by_user_id: Option<uuid::Uuid>,
@@ -293,6 +298,22 @@ impl DocumentWorkflowPolicy {
         }
     }
 
+    /// Cancelling a running workflow: anyone holding `workflows.cancel_any` in its tenant, except
+    /// its creator, who recalls it instead so the organization's recall approval still applies.
+    pub async fn cancel(user: &User, workflow: &DocumentWorkflow) -> laravel::Result<Access> {
+        if workflow.is_started_by(user.id) {
+            return Ok(Access::deny("You started this workflow, so recall it instead."));
+        }
+        if user
+            .has_permission(workflow.tenant_id, PermissionName::CancelAnyWorkflow)
+            .await?
+        {
+            return Ok(Access::allow());
+        }
+
+        Ok(Access::deny("You aren't allowed to cancel workflows."))
+    }
+
     /// Approving or refusing a recall request: anyone holding `workflows.decide_recalls` in the
     /// workflow's tenant.
     pub async fn decide_recall(user: &User, workflow: &DocumentWorkflow) -> laravel::Result<Access> {
@@ -427,14 +448,17 @@ mod tests {
     }
 
     #[test]
-    fn running_workflows_take_decisions_and_recalls() {
+    fn running_workflows_take_decisions_recalls_and_cancellation() {
         assert_eq!(statuses_allowing(WorkflowAction::Decide), [WorkflowStatus::Pending]);
         assert_eq!(statuses_allowing(WorkflowAction::Recall), [WorkflowStatus::Pending]);
         assert_eq!(
             statuses_allowing(WorkflowAction::DecideRecall),
             [WorkflowStatus::RecallPending]
         );
-        assert_eq!(statuses_allowing(WorkflowAction::Cancel), [WorkflowStatus::Pending]);
+        assert_eq!(
+            statuses_allowing(WorkflowAction::Cancel),
+            [WorkflowStatus::Pending, WorkflowStatus::RecallPending]
+        );
     }
 
     #[test]

@@ -14,8 +14,7 @@ This file is near-term work. The security and compliance backlog, and ideas for 
     - [ ] Lock the workflow row first, as decisions and recalls do, and re-evaluate the level's progress in the same transaction.
     - [ ] Audit entries and a notification for removal and re-addition.
     - [ ] Add removal/re-addition races to `laravel dev:workflow-races`.
-- [ ] **Cancel a running workflow.** `WorkflowAction::Cancel` and the `cancelled` status exist, but nothing cancels yet: a route, who may cancel, an audit entry and a notification to signatories (design §9).
-- [ ] **Audit every workflow action.** Draft edits (`PUT /workflows/{id}`) and box placement (`PUT /workflows/{id}/fields`) write no audit entry; cancellation and participant changes will need one when they land.
+- [ ] **Audit every workflow action.** Draft edits (`PUT /workflows/{id}`) and box placement (`PUT /workflows/{id}/fields`) write no audit entry; participant changes will need one when they land.
 - [ ] **Workflows don't get stuck when a signatory leaves.** Removing someone from an organization (`TenantUser::remove`) takes away their roles, grants, groups and shares, but not their place as a signatory: if they're in a running workflow's active level, they can't sign any more and nothing can move it on. Disabling an account does the same.
     - [ ] Before removing or disabling someone, show the running workflows they're a pending signatory in, and ask to replace them first (depends on changing signatories mid-flow, above).
     - [ ] An admin action to replace a departed or disabled signatory with another member, audited like any participant change.
@@ -54,7 +53,7 @@ What a first real organization needs before it relies on Paperless, ahead of bro
 - [ ] Text boxes record what a signatory typed. They're placed but stay empty: needs a separate model for completed field values, keeping placements as definitions (design §13.6, §15).
 - [ ] Document deactivation (tenant) and deletion (platform), including what happens to an ongoing workflow (design §2).
 - [ ] Named guards for active level and active participant membership (`ensure_can_approve` and the like), used by decisions and participant changes (design §16).
-- [ ] Notification types for level activated (to the creator), cancellation, participant removal and comments.
+- [ ] Notification types for level activated (to the creator), participant removal and comments.
 - [ ] Decide whether drafts expire, and how long they're kept (design §13.8).
 
 ## Documents and uploads

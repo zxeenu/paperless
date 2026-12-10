@@ -181,7 +181,7 @@ impl ConfigKeyDefinition for ConfigKey {
                 "People who don't know where to sign in can ask the platform to email them a link to each of their organizations' sign-in pages. Turn this on to leave this organization out, so its address is never sent that way. Members can still sign in at its own address."
             }
             ConfigKey::RequireTwoFactor => {
-                "Members who can manage people, roles, access or the organization always need a code from an authenticator app to sign in. Turn this on to require it of every member: anyone without it is asked to set it up before they can carry on."
+                "Members who can manage people, roles, access or the organization, or cancel workflows, always need a code from an authenticator app to sign in. Turn this on to require it of every member: anyone without it is asked to set it up before they can carry on."
             }
         }
     }

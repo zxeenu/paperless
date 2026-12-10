@@ -1732,6 +1732,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workflows/{document_workflow}/cancellation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["workflowCancellations.storeAction.handler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workflows/{document_workflow}/decision": {
         parameters: {
             query?: never;
@@ -2106,6 +2122,14 @@ export interface components {
             decide_recall: boolean;
             /** @description Withdraw the pending recall request: whoever asked for it. */
             withdraw_recall: boolean;
+            /** @description Cancel it: `DocumentWorkflowPolicy::cancel`, while it's running or waiting on a recall. */
+            cancel: boolean;
+        };
+        /** @description Who cancelled the workflow, when and why. */
+        ApprovalsCancellation: {
+            cancelled_by: components["schemas"]["ApprovalsUser"];
+            reason?: string | null;
+            cancelled_at: string;
         };
         ApprovalsDocument: {
             /** Format: uuid */
@@ -2155,6 +2179,8 @@ export interface components {
             signing_failed_at?: string | null;
             /** @description The recall request waiting for a decision, or the recall that ended the workflow. */
             recall?: components["schemas"]["ApprovalsRecall"] | null;
+            /** @description Once an administrator cancelled it. */
+            cancellation?: components["schemas"]["ApprovalsCancellation"] | null;
             can: components["schemas"]["ApprovalsAbilities"];
         };
         Approver: {
@@ -2175,6 +2201,10 @@ export interface components {
             role_id: string;
             /** @description When the assignment lapses; `None` keeps it until it is deactivated. */
             expires_at?: string | null;
+        };
+        CancellationRequest: {
+            /** @description Why the workflow is being stopped. Its creator and signatories are told. */
+            reason: string;
         };
         /** @description A setting as settings pages show it. */
         ConfigItem: {
@@ -2544,6 +2574,7 @@ export interface components {
                 | "workflows.view_any"
                 | "workflows.discard_any_draft"
                 | "workflows.decide_recalls"
+                | "workflows.cancel_any"
                 | "impersonation_logs.view"
                 | "electronic_signatures.retry"
                 | "notifications.manage"
@@ -2807,7 +2838,8 @@ export interface components {
             | "recall_requested"
             | "recall_decided"
             | "workflow_recalled"
-            | "upload_failed";
+            | "upload_failed"
+            | "workflow_cancelled";
         /** @description A notification type, for the lists' filters. */
         NotificationTypeOption: {
             value: components["schemas"]["NotificationType"];
@@ -3043,6 +3075,7 @@ export interface components {
             | "workflows.view_any"
             | "workflows.discard_any_draft"
             | "workflows.decide_recalls"
+            | "workflows.cancel_any"
             | "impersonation_logs.view"
             | "electronic_signatures.retry"
             | "notifications.manage"
@@ -3053,6 +3086,8 @@ export interface components {
             name: components["schemas"]["PermissionName"];
             label: string;
             description: string;
+            /** @description Whether holding it means signing in with two-factor (`two_factor::PRIVILEGED`). */
+            requires_two_factor: boolean;
         };
         PlacementDocument: {
             /** Format: uuid */
@@ -3134,6 +3169,7 @@ export interface components {
                 | "workflows.view_any"
                 | "workflows.discard_any_draft"
                 | "workflows.decide_recalls"
+                | "workflows.cancel_any"
                 | "impersonation_logs.view"
                 | "electronic_signatures.retry"
                 | "notifications.manage"
@@ -21514,6 +21550,122 @@ export interface operations {
                     "application/json": components["schemas"]["WorkflowApprovalsPageProps"];
                 };
             };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "workflowCancellations.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_workflow: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancellationRequest"];
+            };
+        };
+        responses: {
             /** @description The request failed. */
             400: {
                 headers: {

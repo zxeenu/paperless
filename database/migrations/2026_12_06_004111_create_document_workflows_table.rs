@@ -35,6 +35,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("recall_policy").default("owner");
 
             table.timestamp("recalled_at").nullable();
+            table.timestamp("cancelled_at").nullable();
+            table.text("cancellation_reason").nullable();
             table.timestamp("started_at").nullable();
             table.timestamp("completed_at").nullable();
 
@@ -43,6 +45,12 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
             table
                 .foreign_uuid("recalled_by_user_id")
+                .nullable()
+                .references("users")
+                .restrict_on_delete();
+
+            table
+                .foreign_uuid("cancelled_by_user_id")
                 .nullable()
                 .references("users")
                 .restrict_on_delete();

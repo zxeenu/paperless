@@ -28,6 +28,7 @@ import ApprovalTimeline from "@/components/ApprovalTimeline";
 import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
+import { CancelButton, CancellationNotice } from "@/components/WorkflowCancellation";
 import { RecallButton, RecallNotice } from "@/components/WorkflowRecall";
 import { openDocument, openSignedDocument } from "@/lib/documents";
 import { formatBytes, formatDate } from "@/lib/format";
@@ -276,6 +277,7 @@ export default function WorkflowApprovals({ workflow, levels, history }: PagePro
                             </Button>
                         )}
                         {workflow.can.recall && <RecallButton workflow={workflow} />}
+                        {workflow.can.cancel && <CancelButton workflow={workflow} />}
                     </Group>
                 }
             />
@@ -296,6 +298,7 @@ export default function WorkflowApprovals({ workflow, levels, history }: PagePro
             </Group>
 
             <RecallNotice workflow={workflow} />
+            <CancellationNotice workflow={workflow} />
 
             <ApprovedDocuments workflow={workflow} />
 

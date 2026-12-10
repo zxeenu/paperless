@@ -30,10 +30,12 @@ pub enum NotificationType {
     WorkflowRecalled,
     /// A file the person started uploading never arrived, so it was removed.
     UploadFailed,
+    /// An administrator cancelled a workflow the person started or signs in.
+    WorkflowCancelled,
 }
 
 impl NotificationType {
-    pub const ALL: [NotificationType; 8] = [
+    pub const ALL: [NotificationType; 9] = [
         NotificationType::SignatureRequested,
         NotificationType::WorkflowApproved,
         NotificationType::WorkflowRejected,
@@ -42,6 +44,7 @@ impl NotificationType {
         NotificationType::RecallDecided,
         NotificationType::WorkflowRecalled,
         NotificationType::UploadFailed,
+        NotificationType::WorkflowCancelled,
     ];
 
     pub fn name(self) -> &'static str {
@@ -54,6 +57,7 @@ impl NotificationType {
             NotificationType::RecallDecided => "recall_decided",
             NotificationType::WorkflowRecalled => "workflow_recalled",
             NotificationType::UploadFailed => "upload_failed",
+            NotificationType::WorkflowCancelled => "workflow_cancelled",
         }
     }
 
@@ -71,6 +75,7 @@ impl NotificationType {
             NotificationType::RecallDecided => "Your recall was decided",
             NotificationType::WorkflowRecalled => "Workflow recalled",
             NotificationType::UploadFailed => "Upload failed",
+            NotificationType::WorkflowCancelled => "Workflow cancelled",
         }
     }
 
@@ -86,6 +91,9 @@ impl NotificationType {
             NotificationType::RecallDecided => "Your request to recall a workflow was approved or refused.",
             NotificationType::WorkflowRecalled => "A workflow you sign in was recalled before it finished.",
             NotificationType::UploadFailed => "A file you started uploading never arrived, so it was removed.",
+            NotificationType::WorkflowCancelled => {
+                "An administrator cancelled a workflow you started or sign in, before it finished."
+            }
         }
     }
 
@@ -104,7 +112,12 @@ impl NotificationType {
             // The signed copy follows straight after an approval, so that email says it.
             NotificationChannel::Email => matches!(
                 self,
-                SignatureRequested | WorkflowRejected | SignedCopyReady | RecallRequested | RecallDecided
+                SignatureRequested
+                    | WorkflowRejected
+                    | SignedCopyReady
+                    | RecallRequested
+                    | RecallDecided
+                    | WorkflowCancelled
             ),
             NotificationChannel::Telegram => matches!(self, SignatureRequested | RecallRequested | WorkflowRejected),
         }

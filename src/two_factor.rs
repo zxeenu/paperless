@@ -33,14 +33,15 @@ pub const RECOVERY_CODE_COUNT: usize = 10;
 /// What the authenticator app shows the account as.
 const ISSUER: &str = "Paperless";
 
-/// Permissions that change who can do what, or act as someone else. Anyone holding one in an
-/// organization needs two-factor there, whatever the organization chose.
-pub const PRIVILEGED: [PermissionName; 5] = [
+/// Permissions that change who can do what, act as someone else, or stop other people's work.
+/// Anyone holding one in an organization needs two-factor there, whatever the organization chose.
+pub const PRIVILEGED: [PermissionName; 6] = [
     PermissionName::ManageUsers,
     PermissionName::ManageAccess,
     PermissionName::ImpersonateUsers,
     PermissionName::ManageRoles,
     PermissionName::ManageOrganization,
+    PermissionName::CancelAnyWorkflow,
 ];
 
 /// Whether `user` must have two-factor on to carry on in `tenant_id` (or on the platform, without

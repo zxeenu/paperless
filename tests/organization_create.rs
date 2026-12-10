@@ -77,6 +77,7 @@ async fn the_development_setup_steps_fit_together(app: Application) -> laravel::
     for step in [
         "db:seed permissions",
         "platform:admin platform.admin@eggbase.net --name Platform --password password",
+        "platform:admin demo.platform@eggbase.net --name Demo --password password",
         "organization:create Eggbase --slug eggbase --domain platform.paperless.test --admin platform.admin@eggbase.net",
         "organization:create Acme --slug acme --domain acme.platform.paperless.test --admin platform.admin@eggbase.net",
         "user:create admin@eggbase.net --name Admin --tenant eggbase --password password",
@@ -87,7 +88,7 @@ async fn the_development_setup_steps_fit_together(app: Application) -> laravel::
         "demo:users --tenant eggbase --count 10",
         "demo:users --tenant acme --count 10",
         "settings:defaults",
-        "settings:set two_factor_exempt_emails demo.user@eggbase.net,demo.admin@eggbase.net",
+        "settings:set two_factor_exempt_emails demo.user@eggbase.net,demo.admin@eggbase.net,demo.platform@eggbase.net",
         "feature:enable registration",
         "feature:enable telegram",
         "feature:enable ops_telegram",
@@ -107,6 +108,7 @@ async fn the_development_setup_steps_fit_together(app: Application) -> laravel::
         ("user@eggbase.net", platform),
         ("demo.user@eggbase.net", platform),
         ("demo.admin@eggbase.net", platform),
+        ("demo.platform@eggbase.net", platform),
     ] {
         app.post("/login")
             .header("Host", host)
@@ -122,6 +124,11 @@ async fn the_development_setup_steps_fit_together(app: Application) -> laravel::
         .acting_as(&account("platform.admin@eggbase.net").await?)
         .await
         .assert_redirect_to("/settings/two-factor");
+    app.get("/platform/users")
+        .header("Host", platform)
+        .acting_as(&account("demo.platform@eggbase.net").await?)
+        .await
+        .assert_ok();
     app.get("/users")
         .header("Host", platform)
         .acting_as(&account("admin@eggbase.net").await?)

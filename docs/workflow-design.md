@@ -172,6 +172,8 @@ draft -> pending
            └─ permitted cancellation ------------------> cancelled
 ```
 
+As built, cancelling is an administrator's action (`workflows.cancel_any`), from `pending` or `recall_pending`, never on one's own workflow, whose creator recalls it instead; it closes a pending recall request as `cancelled` (see Workflows in `docs/features.md`).
+
 Participant removal/re-addition are typed, audited configuration actions; they do not erase prior decisions or independently create a terminal workflow state. A recall does not erase earlier approvals.
 
 ## 10. Document Workflow Eligibility

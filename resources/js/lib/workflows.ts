@@ -84,6 +84,7 @@ const ACTIVITY_LABELS: Record<string, string> = {
     "workflow.started": "started the workflow",
     "workflow.discarded": "discarded the draft",
     "workflow.recalled": "recalled the workflow",
+    "workflow.cancelled": "cancelled the workflow",
     "recall.requested": "asked to recall the workflow",
     "recall.approved": "approved the recall",
     "recall.refused": "refused the recall, so the workflow carries on",

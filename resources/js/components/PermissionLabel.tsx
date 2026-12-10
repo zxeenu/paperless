@@ -1,0 +1,78 @@
+import { Badge, Group, Stack, Text, Tooltip } from "@mantine/core";
+import { IconShieldLock } from "@tabler/icons-react";
+
+export const TWO_FACTOR_NOTE =
+    "Anyone holding this must sign in with two-factor (a code from an authenticator app), and is asked to set it up first.";
+
+/** Marks a permission whose holders must sign in with two-factor. */
+export function TwoFactorBadge() {
+    return (
+        <Tooltip label={TWO_FACTOR_NOTE} multiline w={260} withArrow>
+            <Badge
+                size="xs"
+                variant="light"
+                color="orange"
+                tt="none"
+                leftSection={<IconShieldLock size={10} />}
+            >
+                Two-factor
+            </Badge>
+        </Tooltip>
+    );
+}
+
+/** A permission's name, marked when holding it requires two-factor sign-in. */
+export function PermissionLabel({
+    permission,
+}: {
+    permission: { label: string; requires_two_factor: boolean };
+}) {
+    if (!permission.requires_two_factor) return permission.label;
+
+    return (
+        <Group gap={6} component="span" wrap="nowrap">
+            {permission.label}
+            <TwoFactorBadge />
+        </Group>
+    );
+}
+
+/**
+ * A permission as a badge in a list. A shield marks one whose holders must sign in with
+ * two-factor; hovering says what it allows, and why the shield is there.
+ */
+export function PermissionBadge({
+    permission,
+}: {
+    permission: { label: string; description: string; requires_two_factor: boolean };
+}) {
+    return (
+        <Tooltip
+            label={
+                <Stack gap={4}>
+                    <Text size="xs">{permission.description}</Text>
+                    {permission.requires_two_factor && (
+                        <Group gap={4} wrap="nowrap" align="flex-start">
+                            <IconShieldLock size={12} style={{ flexShrink: 0, marginTop: 2 }} />
+                            <Text size="xs">{TWO_FACTOR_NOTE}</Text>
+                        </Group>
+                    )}
+                </Stack>
+            }
+            multiline
+            w={280}
+            withArrow
+        >
+            <Badge
+                variant="light"
+                color={permission.requires_two_factor ? "orange" : "gray"}
+                tt="none"
+                leftSection={
+                    permission.requires_two_factor ? <IconShieldLock size={12} /> : undefined
+                }
+            >
+                {permission.label}
+            </Badge>
+        </Tooltip>
+    );
+}

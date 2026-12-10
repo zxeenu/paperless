@@ -63,8 +63,8 @@ async fn roles_and_grants_only_offer_and_accept_allowed_permissions(app: Applica
         .equals(
             "permissions",
             json!([
-                { "name": "roles.manage", "label": PermissionName::ManageRoles.label(), "description": PermissionName::ManageRoles.description() },
-                { "name": "users.manage_access", "label": PermissionName::ManageAccess.label(), "description": PermissionName::ManageAccess.description() },
+                { "name": "roles.manage", "label": PermissionName::ManageRoles.label(), "description": PermissionName::ManageRoles.description(), "requires_two_factor": true },
+                { "name": "users.manage_access", "label": PermissionName::ManageAccess.label(), "description": PermissionName::ManageAccess.description(), "requires_two_factor": true },
             ]),
         );
 

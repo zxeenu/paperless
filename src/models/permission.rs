@@ -36,6 +36,8 @@ pub enum PermissionName {
     DiscardAnyDraft,
     #[serde(rename = "workflows.decide_recalls")]
     DecideRecalls,
+    #[serde(rename = "workflows.cancel_any")]
+    CancelAnyWorkflow,
     #[serde(rename = "impersonation_logs.view")]
     ViewImpersonationLogs,
     #[serde(rename = "electronic_signatures.retry")]
@@ -49,7 +51,7 @@ pub enum PermissionName {
 }
 
 impl PermissionName {
-    pub const ALL: [PermissionName; 17] = [
+    pub const ALL: [PermissionName; 18] = [
         PermissionName::StartWorkflows,
         PermissionName::ViewUsers,
         PermissionName::ManageUsers,
@@ -67,6 +69,7 @@ impl PermissionName {
         PermissionName::ManageNotifications,
         PermissionName::ManageGroups,
         PermissionName::ShareFoldersWithOrganization,
+        PermissionName::CancelAnyWorkflow,
     ];
 
     pub fn label(self) -> &'static str {
@@ -83,6 +86,7 @@ impl PermissionName {
             PermissionName::ViewAnyWorkflow => "View all workflows",
             PermissionName::DiscardAnyDraft => "Discard any draft workflow",
             PermissionName::DecideRecalls => "Decide recall requests",
+            PermissionName::CancelAnyWorkflow => "Cancel any running workflow",
             PermissionName::ViewImpersonationLogs => "View impersonation logs",
             PermissionName::RetrySigning => "Retry signed copies",
             PermissionName::ManageNotifications => "Manage notifications",
@@ -112,6 +116,9 @@ impl PermissionName {
             }
             PermissionName::DecideRecalls => {
                 "Approve or refuse requests to recall a running workflow, where the organization requires approval."
+            }
+            PermissionName::CancelAnyWorkflow => {
+                "Stop any running workflow someone else started, with a reason its creator and signatories are told. Creators recall their own instead."
             }
             PermissionName::RetrySigning => {
                 "Make an approved workflow's signed copy again when it wasn't made, on any workflow."

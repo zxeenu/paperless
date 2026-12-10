@@ -36,5 +36,6 @@ pub mod telegram_account_codes;
 pub mod telegram_account_verifications;
 pub mod two_factor_challenge;
 pub mod users;
+pub mod workflow_cancellations;
 pub mod workflow_recalls;
 pub mod workflows;

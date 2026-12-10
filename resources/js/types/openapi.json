@@ -19953,6 +19953,144 @@
                 }
             }
         },
+        "/workflows/{document_workflow}/cancellation": {
+            "post": {
+                "operationId": "workflowCancellations.storeAction.handler",
+                "tags": ["StoreAction"],
+                "parameters": [
+                    {
+                        "name": "document_workflow",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CancellationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/workflows/{document_workflow}/decision": {
             "post": {
                 "operationId": "decisionAction.handler",
@@ -21571,6 +21709,10 @@
                     "withdraw_recall": {
                         "type": "boolean",
                         "description": "Withdraw the pending recall request: whoever asked for it."
+                    },
+                    "cancel": {
+                        "type": "boolean",
+                        "description": "Cancel it: `DocumentWorkflowPolicy::cancel`, while it's running or waiting on a recall."
                     }
                 },
                 "required": [
@@ -21579,9 +21721,26 @@
                     "retry_signing",
                     "recall",
                     "decide_recall",
-                    "withdraw_recall"
+                    "withdraw_recall",
+                    "cancel"
                 ],
                 "description": "What the viewer may do with the workflow, from the policies its actions are authorized by."
+            },
+            "ApprovalsCancellation": {
+                "type": "object",
+                "properties": {
+                    "cancelled_by": {
+                        "$ref": "#/components/schemas/ApprovalsUser"
+                    },
+                    "reason": {
+                        "type": ["string", "null"]
+                    },
+                    "cancelled_at": {
+                        "type": "string"
+                    }
+                },
+                "required": ["cancelled_by", "cancelled_at"],
+                "description": "Who cancelled the workflow, when and why."
             },
             "ApprovalsDocument": {
                 "type": "object",
@@ -21719,6 +21878,17 @@
                         ],
                         "description": "The recall request waiting for a decision, or the recall that ended the workflow."
                     },
+                    "cancellation": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ApprovalsCancellation"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "Once an administrator cancelled it."
+                    },
                     "can": {
                         "$ref": "#/components/schemas/ApprovalsAbilities"
                     }
@@ -21781,6 +21951,16 @@
                     }
                 },
                 "required": ["role_id"]
+            },
+            "CancellationRequest": {
+                "type": "object",
+                "properties": {
+                    "reason": {
+                        "type": "string",
+                        "description": "Why the workflow is being stopped. Its creator and signatories are told."
+                    }
+                },
+                "required": ["reason"]
             },
             "ConfigItem": {
                 "type": "object",
@@ -22790,6 +22970,7 @@
                             "workflows.view_any",
                             "workflows.discard_any_draft",
                             "workflows.decide_recalls",
+                            "workflows.cancel_any",
                             "impersonation_logs.view",
                             "electronic_signatures.retry",
                             "notifications.manage",
@@ -23457,6 +23638,11 @@
                         "type": "string",
                         "const": "upload_failed",
                         "description": "A file the person started uploading never arrived, so it was removed."
+                    },
+                    {
+                        "type": "string",
+                        "const": "workflow_cancelled",
+                        "description": "An administrator cancelled a workflow the person started or signs in."
                     }
                 ],
                 "description": "Everything Paperless notifies people about. Platform admins, organizations and members choose\nwhich of these go out, and where."
@@ -24088,6 +24274,7 @@
                     "workflows.view_any",
                     "workflows.discard_any_draft",
                     "workflows.decide_recalls",
+                    "workflows.cancel_any",
                     "impersonation_logs.view",
                     "electronic_signatures.retry",
                     "notifications.manage",
@@ -24107,9 +24294,13 @@
                     },
                     "description": {
                         "type": "string"
+                    },
+                    "requires_two_factor": {
+                        "type": "boolean",
+                        "description": "Whether holding it means signing in with two-factor (`two_factor::PRIVILEGED`)."
                     }
                 },
-                "required": ["name", "label", "description"],
+                "required": ["name", "label", "description", "requires_two_factor"],
                 "description": "A permission as forms offer it."
             },
             "PlacementDocument": {
@@ -24296,6 +24487,7 @@
                             "workflows.view_any",
                             "workflows.discard_any_draft",
                             "workflows.decide_recalls",
+                            "workflows.cancel_any",
                             "impersonation_logs.view",
                             "electronic_signatures.retry",
                             "notifications.manage",

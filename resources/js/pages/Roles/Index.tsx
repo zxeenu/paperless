@@ -30,6 +30,7 @@ import {
 import { type FormEvent, useState } from "react";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import PageHeader from "@/components/PageHeader";
+import { PermissionBadge, PermissionLabel } from "@/components/PermissionLabel";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["RolesPageProps"];
@@ -91,7 +92,7 @@ function RoleForm({
                             <Checkbox
                                 key={permission.name}
                                 value={permission.name}
-                                label={permission.label}
+                                label={<PermissionLabel permission={permission} />}
                                 description={permission.description}
                             />
                         ))}
@@ -160,9 +161,7 @@ function deleteRole(role: Role) {
 
 export default function RolesIndex(props: PageProps) {
     const [editing, setEditing] = useState<Role | "new" | null>(null);
-    const labels = new Map(
-        props.permissions.map((permission) => [permission.name, permission.label]),
-    );
+    const options = new Map(props.permissions.map((permission) => [permission.name, permission]));
 
     const sections: ActionSection<Role>[] = [
         {
@@ -292,16 +291,24 @@ export default function RolesIndex(props: PageProps) {
                                                     None
                                                 </Text>
                                             ) : (
-                                                role.permissions.map((name) => (
-                                                    <Badge
-                                                        key={name}
-                                                        variant="light"
-                                                        color="gray"
-                                                        tt="none"
-                                                    >
-                                                        {labels.get(name) ?? name}
-                                                    </Badge>
-                                                ))
+                                                role.permissions.map((name) => {
+                                                    const option = options.get(name);
+                                                    return option ? (
+                                                        <PermissionBadge
+                                                            key={name}
+                                                            permission={option}
+                                                        />
+                                                    ) : (
+                                                        <Badge
+                                                            key={name}
+                                                            variant="light"
+                                                            color="gray"
+                                                            tt="none"
+                                                        >
+                                                            {name}
+                                                        </Badge>
+                                                    );
+                                                })
                                             )}
                                         </Group>
                                     </Table.Td>

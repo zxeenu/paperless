@@ -27,6 +27,7 @@ import dayjs from "dayjs";
 import { type FormEvent, type ReactNode, useState } from "react";
 import AccessStatusBadge from "@/components/AccessStatusBadge";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import { TwoFactorBadge } from "@/components/PermissionLabel";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
@@ -150,6 +151,9 @@ function AssignRoleForm({ context, onDone }: { context: Context; onDone: () => v
 function GrantPermissionForm({ context, onDone }: { context: Context; onDone: () => void }) {
     const form = useForm({ permission: "", expires_at: null as string | null });
     const held = new Set(context.access.permissions.map((grant) => grant.permission));
+    const chosen = context.access.permission_options.find(
+        (option) => option.name === form.data.permission,
+    );
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -178,14 +182,21 @@ function GrantPermissionForm({ context, onDone }: { context: Context; onDone: ()
                     error={form.errors.permission}
                     nothingFoundMessage="They already have every permission directly."
                 />
-                {form.data.permission && (
-                    <Text size="xs" c="dimmed">
-                        {
-                            context.access.permission_options.find(
-                                (option) => option.name === form.data.permission,
-                            )?.description
-                        }
-                    </Text>
+                {chosen && (
+                    <Stack gap={4}>
+                        <Text size="xs" c="dimmed">
+                            {chosen.description}
+                        </Text>
+                        {chosen.requires_two_factor && (
+                            <Group gap={6} wrap="nowrap">
+                                <TwoFactorBadge />
+                                <Text size="xs" c="dimmed">
+                                    They'll have to set up two-factor sign-in before they can carry
+                                    on, if they haven't.
+                                </Text>
+                            </Group>
+                        )}
+                    </Stack>
                 )}
                 <ExpiryPicker
                     value={form.data.expires_at}
