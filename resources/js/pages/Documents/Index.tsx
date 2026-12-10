@@ -30,11 +30,11 @@ import {
     IconTrash,
     IconUpload,
 } from "@tabler/icons-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import DocumentId from "@/components/DocumentId";
 import DocumentProperties from "@/components/DocumentProperties";
-import DocumentUpload from "@/components/DocumentUpload";
+import DocumentUpload, { DocumentDropTarget } from "@/components/DocumentUpload";
 import ElectronicSignatureWorkflowBuilder, {
     type SignatureWorkflowDraft,
     type WorkflowBuilderValues,
@@ -42,6 +42,7 @@ import ElectronicSignatureWorkflowBuilder, {
 import WorkflowSummary from "@/components/WorkflowSummary";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { api } from "@/lib/api";
+import { UPLOAD_HASH, UPLOAD_OPEN_DELAY_MS } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import { describeMissingBoxes, discardWorkflow, startWorkflow } from "@/lib/workflows";
 import type { components } from "@/types/api";
@@ -266,6 +267,22 @@ export default function Documents(props: PageProps) {
     const isMobile = useMediaQuery("(max-width: 48em)");
     const { tenant_id: tenantId } = useSharedPageProps();
     const [uploadOpened, setUploadOpened] = useState(false);
+    // Files dropped on the page, listed in the drawer it opens.
+    const [droppedFiles, setDroppedFiles] = useState<File[]>([]);
+
+    // Read after mounting, since the server doesn't see the hash; cleared so a reload doesn't reopen
+    // it. Opened after a pause, so the page has appeared before the drawer slides in over it.
+    useEffect(() => {
+        if (window.location.hash !== UPLOAD_HASH) return;
+        window.history.replaceState(
+            window.history.state,
+            "",
+            window.location.pathname + window.location.search,
+        );
+        const timer = window.setTimeout(() => setUploadOpened(true), UPLOAD_OPEN_DELAY_MS);
+
+        return () => window.clearTimeout(timer);
+    }, []);
     const [filing, setFiling] = useState<Document | null>(null);
     const [inspecting, setInspecting] = useState<Document | null>(null);
     const [builder, setBuilder] = useState<{
@@ -274,9 +291,9 @@ export default function Documents(props: PageProps) {
         initial?: WorkflowBuilderValues;
     } | null>(null);
 
-    function handleUploaded() {
+    function closeUpload() {
         setUploadOpened(false);
-        router.reload();
+        setDroppedFiles([]);
     }
 
     async function openBuilder(document: Document) {
@@ -484,6 +501,14 @@ export default function Documents(props: PageProps) {
 
                 {tenantId && <DocumentUploadListener key={tenantId} tenantId={tenantId} />}
 
+                <DocumentDropTarget
+                    disabled={uploadOpened}
+                    onFiles={(files) => {
+                        setDroppedFiles(files);
+                        setUploadOpened(true);
+                    }}
+                />
+
                 {props.documents.length === 0 ? (
                     <Paper withBorder radius="sm">
                         <Stack align="center" justify="center" py="xl" px="md" gap="xs">
@@ -627,17 +652,25 @@ export default function Documents(props: PageProps) {
             <Drawer
                 opened={uploadOpened}
                 closeOnEscape
-                onClose={() => setUploadOpened(false)}
+                onClose={closeUpload}
                 position="right"
                 size="lg"
-                title={<Title order={4}>Upload document</Title>}
+                // Slower than the default, so closing after an upload doesn't feel abrupt.
+                transitionProps={{ duration: 450, timingFunction: "ease" }}
+                title={<Title order={4}>Upload documents</Title>}
             >
                 <Stack gap="lg">
                     <Text size="sm" c="dimmed">
-                        Select a document to upload.
+                        Add up to five PDFs by dropping them on the box or choosing them, check the
+                        list, then upload.
                     </Text>
 
-                    <DocumentUpload maxBytes={props.max_upload_bytes} onUploaded={handleUploaded} />
+                    <DocumentUpload
+                        maxBytes={props.max_upload_bytes}
+                        initialFiles={droppedFiles}
+                        onUploaded={() => router.reload()}
+                        onFinished={closeUpload}
+                    />
                 </Stack>
             </Drawer>
         </>

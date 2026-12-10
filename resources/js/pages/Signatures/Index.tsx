@@ -36,6 +36,7 @@ import {
 import { useEffect, useState } from "react";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import DocumentId from "@/components/DocumentId";
+import FileDropZone from "@/components/FileDropZone";
 import PageHeader from "@/components/PageHeader";
 import SignaturePad from "@/components/SignaturePad";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
@@ -348,34 +349,50 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
                     </Text>
                 </Box>
 
-                <Center
+                <FileDropZone
                     h={120}
-                    p="xs"
+                    disabled={state !== "idle"}
+                    onFiles={([file]) => void choose(file)}
+                    onRefuse={setError}
                     style={{
-                        border: "1px dashed var(--mantine-color-default-border)",
-                        borderRadius: "var(--mantine-radius-sm)",
                         // Signatures are usually dark ink on a transparent background.
                         background: saved ? "white" : undefined,
                     }}
                 >
-                    {state === "processing" ? (
-                        <Stack align="center" gap={4}>
-                            <Loader size="sm" />
-                            <Text size="xs" c="dimmed">
-                                Checking your signature…
-                            </Text>
-                        </Stack>
-                    ) : saved ? (
-                        <Image src={saved.url} alt="Your saved signature" h="100%" fit="contain" />
-                    ) : (
-                        <Stack align="center" gap={4}>
-                            <IconSignature size={28} stroke={1.5} color="gray" />
-                            <Text size="xs" c="dimmed">
-                                No signature saved
-                            </Text>
-                        </Stack>
+                    {(dragging) => (
+                        <Center h="100%" p="xs">
+                            {dragging ? (
+                                <Stack align="center" gap={4}>
+                                    <IconUpload size={28} stroke={1.5} />
+                                    <Text size="xs" c="dimmed">
+                                        Drop your PNG to save it
+                                    </Text>
+                                </Stack>
+                            ) : state === "processing" ? (
+                                <Stack align="center" gap={4}>
+                                    <Loader size="sm" />
+                                    <Text size="xs" c="dimmed">
+                                        Checking your signature…
+                                    </Text>
+                                </Stack>
+                            ) : saved ? (
+                                <Image
+                                    src={saved.url}
+                                    alt="Your saved signature"
+                                    h="100%"
+                                    fit="contain"
+                                />
+                            ) : (
+                                <Stack align="center" gap={4}>
+                                    <IconSignature size={28} stroke={1.5} color="gray" />
+                                    <Text size="xs" c="dimmed">
+                                        No signature saved
+                                    </Text>
+                                </Stack>
+                            )}
+                        </Center>
                     )}
-                </Center>
+                </FileDropZone>
 
                 {saved && (
                     <Text size="xs" c="dimmed">
@@ -417,8 +434,8 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
                 </Group>
 
                 <Text size="xs" c="dimmed">
-                    Draw your signature, or upload a PNG of up to 1 MB. A transparent background
-                    works best.
+                    Draw your signature, or drop or upload a PNG of up to 1 MB. A transparent
+                    background works best.
                 </Text>
             </Stack>
         </Paper>

@@ -1,7 +1,8 @@
-import { router, useForm } from "@inertiajs/react";
-import { Button, FileInput, Group, Image, Stack, Text } from "@mantine/core";
-import { IconPhoto } from "@tabler/icons-react";
-import type { FormEvent } from "react";
+import { router } from "@inertiajs/react";
+import { Button, FileButton, Group, Image, Stack, Text } from "@mantine/core";
+import { IconPhoto, IconUpload } from "@tabler/icons-react";
+import { useState } from "react";
+import FileDropZone from "@/components/FileDropZone";
 
 interface LogoFormProps {
     /** Where the current logo is served, if there is one. */
@@ -12,22 +13,27 @@ interface LogoFormProps {
     onDone?: () => void;
 }
 
+const ACCEPTED_TYPES = "image/png,image/jpeg,image/gif,image/webp,image/bmp";
+
 /** Shows an organization's logo and replaces or removes it. The server checks the file. */
 export default function LogoForm({ logoUrl, action, organizationName, onDone }: LogoFormProps) {
-    const { data, setData, post, processing, errors, reset } = useForm<{ logo: File | null }>({
-        logo: null,
-    });
+    const [uploading, setUploading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
-    function upload(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        post(action, {
-            forceFormData: true,
-            preserveScroll: true,
-            onSuccess: () => {
-                reset();
-                onDone?.();
+    function upload(logo: File) {
+        setError(null);
+        router.post(
+            action,
+            { logo },
+            {
+                forceFormData: true,
+                preserveScroll: true,
+                onStart: () => setUploading(true),
+                onFinish: () => setUploading(false),
+                onError: (errors) => setError(errors.logo ?? "The logo couldn't be uploaded."),
+                onSuccess: () => onDone?.(),
             },
-        });
+        );
     }
 
     function remove() {
@@ -35,45 +41,74 @@ export default function LogoForm({ logoUrl, action, organizationName, onDone }: 
     }
 
     return (
-        <form onSubmit={upload}>
-            <Stack gap="md">
-                {logoUrl ? (
-                    <Image
-                        src={logoUrl}
-                        alt={`${organizationName} logo`}
-                        h={64}
-                        w="auto"
-                        fit="contain"
-                    />
-                ) : (
-                    <Text size="sm" c="dimmed">
-                        No logo yet.
-                    </Text>
+        <Stack gap="md">
+            <FileDropZone
+                p="md"
+                disabled={uploading}
+                onFiles={([logo]) => upload(logo)}
+                onRefuse={setError}
+            >
+                {(dragging) => (
+                    <Stack align="center" gap="xs" ta="center">
+                        {dragging ? (
+                            <IconUpload size={32} stroke={1.5} />
+                        ) : logoUrl ? (
+                            <Image
+                                src={logoUrl}
+                                alt={`${organizationName} logo`}
+                                h={64}
+                                w="auto"
+                                fit="contain"
+                            />
+                        ) : (
+                            <IconPhoto size={32} stroke={1.5} color="gray" />
+                        )}
+
+                        <Text size="sm" fw={500}>
+                            {dragging
+                                ? "Drop to use it as the logo"
+                                : logoUrl
+                                  ? "Drag an image here to replace the logo"
+                                  : "Drag an image here to add a logo"}
+                        </Text>
+                        <Text size="xs" c="dimmed">
+                            A PNG, JPEG, GIF, WebP or BMP image of 1 MB or less.
+                        </Text>
+                    </Stack>
                 )}
+            </FileDropZone>
 
-                <FileInput
-                    label="New logo"
-                    description="A PNG, JPEG, GIF, WebP or BMP image of 1 MB or less."
-                    placeholder="Choose an image"
-                    accept="image/png,image/jpeg,image/gif,image/webp,image/bmp"
-                    leftSection={<IconPhoto size={16} />}
-                    clearable
-                    value={data.logo}
-                    onChange={(file) => setData("logo", file)}
-                    error={errors.logo}
-                />
+            {error && (
+                <Text size="sm" c="red">
+                    {error}
+                </Text>
+            )}
 
-                <Group justify="flex-end">
-                    {logoUrl && (
-                        <Button variant="subtle" color="red" size="sm" onClick={remove}>
-                            Remove logo
+            <Group justify="flex-end">
+                {logoUrl && (
+                    <Button
+                        variant="subtle"
+                        color="red"
+                        size="sm"
+                        onClick={remove}
+                        disabled={uploading}
+                    >
+                        Remove logo
+                    </Button>
+                )}
+                <FileButton onChange={(file) => file && upload(file)} accept={ACCEPTED_TYPES}>
+                    {(props) => (
+                        <Button
+                            {...props}
+                            size="sm"
+                            leftSection={<IconPhoto size={16} />}
+                            loading={uploading}
+                        >
+                            {logoUrl ? "Choose a new logo" : "Choose a logo"}
                         </Button>
                     )}
-                    <Button type="submit" size="sm" loading={processing} disabled={!data.logo}>
-                        Upload logo
-                    </Button>
-                </Group>
-            </Stack>
-        </form>
+                </FileButton>
+            </Group>
+        </Stack>
     );
 }

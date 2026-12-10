@@ -26,3 +26,9 @@ export async function openSignedDocument(workflowId: string) {
 
     window.open(data.url, "_blank", "noopener,noreferrer");
 }
+
+/** Links to the documents page with this hash open its upload drawer. */
+export const UPLOAD_HASH = "#upload";
+
+/** How long the documents page shows before a link with `UPLOAD_HASH` opens its drawer. */
+export const UPLOAD_OPEN_DELAY_MS = 400;

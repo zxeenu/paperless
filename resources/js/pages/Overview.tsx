@@ -30,6 +30,7 @@ import type { ReactNode } from "react";
 import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
 import { WorkflowStatusBadge } from "@/components/WorkflowBadges";
+import { UPLOAD_HASH } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import { describeActivity } from "@/lib/workflows";
 import type { components } from "@/types/api";
@@ -208,7 +209,7 @@ export default function Overview(props: PageProps) {
                 actions={
                     <Button
                         component={Link}
-                        href="/documents"
+                        href={`/documents${UPLOAD_HASH}`}
                         variant="default"
                         size="sm"
                         leftSection={<IconUpload size={16} stroke={1.5} />}
