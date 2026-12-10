@@ -1,7 +1,7 @@
 use crate::http::handlers::{dashboard, platform};
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
-use crate::models::User;
-use crate::tenancy::{is_platform_only, may_sign_in_at};
+use crate::models::{Tenant, TenantUser, User};
+use crate::tenancy::may_sign_in_at;
 use crate::two_factor;
 use laravel::auth::Auth;
 use laravel::hash::Password;
@@ -73,9 +73,17 @@ pub async fn handler(auth: Auth<User>, session: Session, login: ValidRequest<Log
 }
 
 /// Where someone goes once signed in: the page they were trying to reach, or else their home.
+/// A platform admin goes to the platform pages unless they're a member of the organization at
+/// this host (one can share the platform domain); its pages would refuse them.
 pub async fn home(user: &User, host: &str) -> laravel::Result<Redirect> {
-    if user.is_platform_admin() && is_platform_only(host).await? {
-        return Ok(Redirect::intended(platform::users::index_page::handler, ()));
+    if user.is_platform_admin() {
+        let member_here = match Tenant::for_host(host).await? {
+            Some(tenant) => TenantUser::is_member(tenant.id, user.id).await?,
+            None => false,
+        };
+        if !member_here {
+            return Ok(Redirect::intended(platform::users::index_page::handler, ()));
+        }
     }
 
     Ok(Redirect::intended(dashboard::dashboard_page::handler, ()))

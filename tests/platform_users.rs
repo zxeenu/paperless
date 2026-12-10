@@ -386,6 +386,31 @@ async fn signing_in_on_the_platform_domain_opens_the_user_list(app: Application)
 }
 
 #[laravel::test]
+async fn platform_admins_outside_the_organization_on_the_platform_domain_go_to_the_platform_pages(
+    app: Application,
+) -> laravel::Result<()> {
+    Tenant::factory()
+        .state(|tenant, _| tenant.domain(PLATFORM))
+        .create()
+        .await?;
+    let admin = User::factory().admin().create().await?;
+
+    let password = app
+        .post("/login")
+        .header("Host", PLATFORM)
+        .json(json!({ "email": admin.email, "password": "password" }))
+        .await;
+    app.post("/two-factor-challenge")
+        .header("Host", PLATFORM)
+        .with_cookies_from(&password)
+        .json(json!({ "code": two_factor_code(&admin, 0) }))
+        .await
+        .assert_redirect_to("/platform/users");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_tenant_on_the_platform_domain_keeps_its_own_pages(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory()
         .state(|tenant, _| tenant.domain(PLATFORM))

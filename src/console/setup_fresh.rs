@@ -94,6 +94,16 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
                 ADMIN,
             ],
             &[
+                "organization:create",
+                "Eggbase",
+                "--slug",
+                "eggbase",
+                "--domain",
+                &platform,
+                "--admin",
+                DEMO_PLATFORM_ADMIN,
+            ],
+            &[
                 "user:create",
                 USER,
                 "--name",
@@ -134,7 +144,7 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
     )
     .await?;
     console.success(format!(
-        "Development environment ready. Every account below signs in with `{DEV_PASSWORD}`:\n  {PLATFORM_ADMIN} (platform admin; sets up two-factor at first sign-in)\n  {ADMIN} (Eggbase's Admin; sets up two-factor at first sign-in)\n  {USER} (an Eggbase member; two-factor optional)\n  {DEMO_USER} (an Eggbase member; exempt from two-factor)\n  {DEMO_ADMIN} (Eggbase's Admin, filled in on the sign-in page; exempt from two-factor)\n  {DEMO_PLATFORM_ADMIN} (platform admin; exempt from two-factor)"
+        "Development environment ready. Every account below signs in with `{DEV_PASSWORD}`:\n  {PLATFORM_ADMIN} (platform admin; sets up two-factor at first sign-in)\n  {ADMIN} (Eggbase's Admin; sets up two-factor at first sign-in)\n  {USER} (an Eggbase member; two-factor optional)\n  {DEMO_USER} (an Eggbase member; exempt from two-factor)\n  {DEMO_ADMIN} (Eggbase's Admin, filled in on the sign-in page; exempt from two-factor)\n  {DEMO_PLATFORM_ADMIN} (platform admin and Eggbase's Admin; exempt from two-factor)"
     ));
 
     Ok(0)
