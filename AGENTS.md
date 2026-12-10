@@ -55,5 +55,7 @@ Load the relevant skill under `.agents/skills/` when working on these areas:
 - `auth-and-authorization` — Session/request authentication, auth pages, `#[policy]` structs, and permission checks.
 - `queues-and-workflows` — Queued jobs, durable workflows, events, listeners, and scheduled tasks.
 - `testing-laravel-rust-apps` — Writing feature tests, database/factory/seeder setup, faking subsystems, and testing jobs and scheduled code directly.
+- `writing-pages` — Adding a page end to end: the `_page` handler and props, the React component, and the layout — a signed-in page inside `AppLayout`, or a public page listed in `PagesForNoLayout` in `resources/js/app.tsx`.
+- `settings-and-notifications` — Adding a setting or notification that organizations (and members) can choose and the platform can set or lock: `ConfigKey` with platform rules, `PlatformConfigKey`, `NotificationType` and `notify`, and when a feature flag fits instead.
 - `inertia-frontend` — Building Inertia v3 + React + TypeScript pages, forms, shared props, and Vite Plus assets.
 - `updating-roadmap` — Moving finished `TODO.md` items into `docs/features.md`, recording every finished change in `CHANGELOG.md` (and in `resources/changelog/whats-new.md` when people will notice it), and keeping the roadmap and design docs current. Use it whenever a change is finished, or shrinks or adds roadmap work.
