@@ -1,56 +1,50 @@
 import { router } from "@inertiajs/react";
-import {
-    Badge,
-    Box,
-    Button,
-    Group,
-    JsonInput,
-    NumberInput,
-    Stack,
-    Switch,
-    Text,
-    TextInput,
-} from "@mantine/core";
+import { Badge, Box, Button, Group, Stack, Text } from "@mantine/core";
 import { useState } from "react";
-import type { components } from "@/types/api";
+import ConfigInput, {
+    type ConfigType,
+    draftOf,
+    TYPE_LABELS,
+    valueOf,
+} from "@/components/ConfigInput";
 
-type Config = components["schemas"]["ConfigItem"];
-
-const TYPE_LABELS: Record<Config["type"], string> = {
-    string: "Text",
-    bool: "On / off",
-    number: "Number",
-    object: "JSON object",
+/** A setting as a row shows it: a platform setting, or an organization's own. */
+export type ConfigRowItem = {
+    key: string;
+    label: string;
+    description: string;
+    type: ConfigType;
+    value: unknown;
+    default: unknown;
+    /** Whether a value was chosen at this level, so it can be reset. */
+    is_set: boolean;
 };
 
-/** What the input holds: objects are edited as JSON text until they're saved. */
-function initialDraft(config: Config): unknown {
-    return config.type === "object" ? JSON.stringify(config.value, null, 2) : config.value;
-}
-
-/** One setting, with an input that suits its type. It's saved under `basePath`. */
+/**
+ * One setting, with an input that suits its type. It's saved under `basePath`. With `locked`,
+ * set above this level, it's shown but can't be changed, and `locked` says why.
+ */
 export default function ConfigRow({
     config,
     basePath = "/organization/configs",
+    locked,
+    resetLabel = "Reset to default",
 }: {
-    config: Config;
+    config: ConfigRowItem;
     basePath?: string;
+    locked?: string;
+    resetLabel?: string;
 }) {
-    const [draft, setDraft] = useState<unknown>(() => initialDraft(config));
+    const [draft, setDraft] = useState<unknown>(() => draftOf(config.type, config.value));
     const [error, setError] = useState<string | undefined>();
     const [saving, setSaving] = useState(false);
     const path = `${basePath}/${encodeURIComponent(config.key)}`;
 
     function save() {
-        let value = draft;
-
-        if (config.type === "object") {
-            try {
-                value = JSON.parse(String(draft));
-            } catch {
-                setError("This isn't valid JSON.");
-                return;
-            }
+        const value = valueOf(config.type, draft);
+        if (value === undefined) {
+            setError("This isn't valid JSON.");
+            return;
         }
 
         router.put(
@@ -69,58 +63,16 @@ export default function ConfigRow({
     function reset() {
         router.delete(path, {
             preserveScroll: true,
-            onSuccess: () => {
-                setDraft(
-                    config.type === "object"
-                        ? JSON.stringify(config.default, null, 2)
-                        : config.default,
+            // What applies now comes from the page's reload.
+            onSuccess: (page) => {
+                const fresh = (page.props.configs as ConfigRowItem[] | undefined)?.find(
+                    (item) => item.key === config.key,
                 );
+                setDraft(draftOf(config.type, fresh?.value ?? config.default));
                 setError(undefined);
             },
         });
     }
-
-    const input = (() => {
-        switch (config.type) {
-            case "bool":
-                return (
-                    <Switch
-                        checked={Boolean(draft)}
-                        onChange={(event) => setDraft(event.currentTarget.checked)}
-                        label={draft ? "On" : "Off"}
-                        error={error}
-                    />
-                );
-            case "number":
-                return (
-                    <NumberInput
-                        value={typeof draft === "number" ? draft : ""}
-                        onChange={(value) => setDraft(typeof value === "number" ? value : null)}
-                        error={error}
-                        maw={200}
-                    />
-                );
-            case "object":
-                return (
-                    <JsonInput
-                        value={String(draft)}
-                        onChange={setDraft}
-                        formatOnBlur
-                        autosize
-                        minRows={3}
-                        error={error}
-                    />
-                );
-            default:
-                return (
-                    <TextInput
-                        value={String(draft ?? "")}
-                        onChange={(event) => setDraft(event.currentTarget.value)}
-                        error={error}
-                    />
-                );
-        }
-    })();
 
     return (
         <Stack gap="xs">
@@ -133,10 +85,16 @@ export default function ConfigRow({
                         <Badge size="xs" variant="light" color="gray" tt="none">
                             {TYPE_LABELS[config.type]}
                         </Badge>
-                        {config.is_set && (
-                            <Badge size="xs" variant="light" tt="none">
-                                Customized
+                        {locked ? (
+                            <Badge size="xs" variant="light" color="orange" tt="none">
+                                Set by the platform
                             </Badge>
+                        ) : (
+                            config.is_set && (
+                                <Badge size="xs" variant="light" tt="none">
+                                    Customized
+                                </Badge>
+                            )
                         )}
                     </Group>
                     <Text size="xs" c="dimmed">
@@ -148,18 +106,30 @@ export default function ConfigRow({
                 </Box>
             </Group>
 
-            {input}
+            <ConfigInput
+                type={config.type}
+                draft={draft}
+                onChange={setDraft}
+                error={error}
+                disabled={Boolean(locked)}
+            />
 
-            <Group justify="flex-end" gap="xs">
-                {config.is_set && (
-                    <Button variant="subtle" color="gray" size="xs" onClick={reset}>
-                        Reset to default
+            {locked ? (
+                <Text size="xs" c="dimmed">
+                    {locked}
+                </Text>
+            ) : (
+                <Group justify="flex-end" gap="xs">
+                    {config.is_set && (
+                        <Button variant="subtle" color="gray" size="xs" onClick={reset}>
+                            {resetLabel}
+                        </Button>
+                    )}
+                    <Button size="xs" loading={saving} onClick={save}>
+                        Save
                     </Button>
-                )}
-                <Button size="xs" loading={saving} onClick={save}>
-                    Save
-                </Button>
-            </Group>
+                </Group>
+            )}
         </Stack>
     );
 }

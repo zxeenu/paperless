@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Platform rules for every organization setting (`ConfigKey`), the same way notification settings work: a value for every organization (`platform_config_rules`, under Organization settings on `/platform/settings`) and for one organization (`tenant_config_rules`, a Settings drawer on `/platform/tenants`), each with "Organizations may change this". An open rule is a starting value; a locked one decides, and the organization's own `PUT`/`DELETE /organization/configs/{key}` answers `409`. An organization's choice under a lock is kept for when it's unlocked. The Organization page's `configs` are now `TenantConfigItem`s with `decided_by` and `organization_may_change` instead of `is_set`.
 - A "Local tools" group in the sidebar for platform admins in local development (`APP_ENV=local` only): Mailpit while it's the mailer (`MAILPIT_URL`), and the RustFS console (new `RUSTFS_CONSOLE_URL`, default `http://127.0.0.1:9003/rustfs/console/`). Each shows only once the browser finds it answering, and opens in a new tab. Shared as `local_tools`, empty everywhere else.
 - "Find where to sign in" (`GET`/`POST /find-organization`, platform domain only): someone enters their email and is sent one email (`SignInPagesEmail`) linking to the sign-in page of each organization they belong to. It signs nobody in. Same answer for every address; rate limited per IP and per address. Organizations can opt out with the new `login.hide_from_sign_in_emails` setting ("Leave out of sign-in emails"). This replaces the roadmap's plan of signing in on the platform domain and handing off to the organization.
 - Throttling on the routes that hand out presigned upload URLs, per user: documents 20 a minute and 200 an hour, signatures and logos 5 a minute and 20 an hour; past it, `429`.
@@ -23,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- `settings:defaults` no longer has `--tenants`: a stored organization value would now hide the platform's starting value, as organization notification rows always would. `setup:fresh:dev` runs it without.
 - Tests run on an in-memory SQLite database by default, instead of numbered copies of `storage/app/database.sqlite`. The framework let a test's copy go before its connection had closed, so the next test to take it sometimes failed to boot ("the SQLite database is locked by another connection's write"): 5 runs in 15 failed before, none in 15 after. The suite takes about 4 seconds instead of 2.3, since each test runs the migrations. `TEST_DATABASE_URL` still picks Postgres. The old copies (`storage/app/database_*.sqlite`) can be deleted.
 
 - The upload webhook (`POST /api/webhooks/rustfs`) queues a `FinishUpload` job per arrived file and answers `202 Accepted`, instead of downloading and checking each file inside the request and answering `200`. The job retries a slow or failing storage read (4 tries, backing off to 5 minutes), alerts ops when it gives up, and leaves the upload to `CheckStaleUploads`. Needs a queue worker running, as signatures and logos already do.
@@ -37,3 +39,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - The roadmap is split: `TODO.md` holds open work only; built features are described in `docs/features.md`, the workflow design in `docs/workflow-design.md`, and async workflow actions in `docs/workflow-actions.md` (formerly `WORKFLOW_JOBS.md`).
 - `Document::factory().for_tenant(..)` gives documents a storage key in their organization's folder, like real uploads.
+
+### Fixed
+
+- Text settings can be emptied, such as clearing the sign-in welcome message: `ConvertEmptyStringsToNull` now leaves the `value` field alone, so `""` is saved as empty text instead of arriving as `null` and being refused as "Must be text." This applies to organization settings, platform settings and the platform's rules.

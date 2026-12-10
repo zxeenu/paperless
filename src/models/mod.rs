@@ -46,7 +46,10 @@ pub use document_workflow_participant::{
 pub use document_workflow_recall::{DocumentWorkflowRecall, DocumentWorkflowRecallFactory, RecallStatus};
 pub use document_workflow_signing_attempt::{DocumentWorkflowSigningAttempt, SigningSource};
 pub use dynamic_platform_config::{DynamicPlatformConfig, PlatformConfigKey};
-pub use dynamic_tenant_config::{ConfigItem, ConfigKey, ConfigKeyDefinition, ConfigType, DynamicTenantConfig};
+pub use dynamic_tenant_config::{
+    ConfigItem, ConfigKey, ConfigKeyDefinition, ConfigLevel, ConfigRuleItem, ConfigType, DynamicTenantConfig,
+    PlatformConfigRule, ResolvedConfig, TenantConfigItem, TenantConfigRule,
+};
 pub use feature_change::FeatureChange;
 pub use folder::{Folder, FolderDocument, FolderFactory, FolderPolicy, FolderShare, FolderVisibility};
 pub use group::{Group, GroupFactory, GroupMember, GroupPolicy, GroupShareGrant};

@@ -628,6 +628,22 @@ export interface paths {
         patch: operations["permissionAssignments.updateAction.handler"];
         trace?: never;
     };
+    "/platform/config-rules/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["platform.configRules.updateAction.handler"];
+        post?: never;
+        delete: operations["platform.configRules.destroyAction.handler"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/platform/configs/{key}": {
         parameters: {
             query?: never;
@@ -834,6 +850,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["platform.tenants.updateAction.handler"];
+        trace?: never;
+    };
+    "/platform/tenants/{tenant}/config-rules/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["platform.tenantConfigRules.updateAction.handler"];
+        post?: never;
+        delete: operations["platform.tenantConfigRules.destroyAction.handler"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/platform/tenants/{tenant}/features/{feature}": {
@@ -2060,6 +2092,23 @@ export interface components {
             /** @description Whether a value was chosen, rather than the default used. */
             is_set: boolean;
         };
+        /** @description Which level decided the value of an organization setting. */
+        ConfigLevel: "organization" | "default" | "platform" | "platform_for_organization";
+        /** @description An organization setting as the platform's pages show it, with the platform's rule at one level. */
+        ConfigRuleItem: {
+            key: string;
+            label: string;
+            description: string;
+            type: components["schemas"]["ConfigType"];
+            default: unknown;
+            /**
+             * @description What applies where this level sets nothing: the default, or for one organization the
+             *     platform's rule for every organization.
+             */
+            inherited: components["schemas"]["RuleSetting"];
+            /** @description The rule set at this level, if any. */
+            rule?: components["schemas"]["RuleSetting"] | null;
+        };
         /**
          * @description What kind of value a setting holds.
          * @enum {string}
@@ -2765,8 +2814,11 @@ export interface components {
             stats: components["schemas"]["OrganizationStats"];
             /** @description The permissions this organization's roles and grants may use, set by platform admins. */
             allowed_permissions: components["schemas"]["PermissionOption"][];
-            /** @description Every setting the organization may change, with its current value. */
-            configs: components["schemas"]["ConfigItem"][];
+            /**
+             * @description Every setting the organization may change, with its current value.
+             *     Each setting's value, which level set it, and whether the organization may change it.
+             */
+            configs: components["schemas"]["TenantConfigItem"][];
             recall_approval: components["schemas"]["RecallApproval"];
         };
         OrganizationStats: {
@@ -3099,6 +3151,8 @@ export interface components {
             title: string;
             /** @description Every platform-wide setting, with its current value. */
             configs: components["schemas"]["ConfigItem"][];
+            /** @description Every organization setting, with the platform's rule for every organization. */
+            organization_configs: components["schemas"]["ConfigRuleItem"][];
         };
         /** @description A feature switched for this organization alone. */
         PlatformTenantFeature: {
@@ -3126,6 +3180,8 @@ export interface components {
             roles: components["schemas"]["PlatformTenantRole"][];
             /** @description The features switched per organization, with where this one stands. */
             features: components["schemas"]["PlatformTenantFeature"][];
+            /** @description Every organization setting, with the platform's rule for this organization. */
+            configs: components["schemas"]["ConfigRuleItem"][];
         };
         PlatformTenantRole: {
             /** Format: uuid */
@@ -3420,6 +3476,11 @@ export interface components {
              *     admins can.
              */
             can_protect: boolean;
+        };
+        /** @description A value the platform sets, and whether the organization may change it. */
+        RuleSetting: {
+            value: unknown;
+            overridable: boolean;
         };
         RustFsWebhookResponse: {
             status: string;
@@ -3718,6 +3779,19 @@ export interface components {
             /** @description The permissions the tenant is allowed, which can be granted directly. */
             permission_options: components["schemas"]["PermissionOption"][];
         };
+        /** @description An organization setting as its settings page shows it. */
+        TenantConfigItem: {
+            key: string;
+            label: string;
+            description: string;
+            type: components["schemas"]["ConfigType"];
+            /** @description The value that applies, from whichever level decided it. */
+            value: unknown;
+            default: unknown;
+            decided_by: components["schemas"]["ConfigLevel"];
+            /** @description Whether the organization may change it, or the platform has set it for them. */
+            organization_may_change: boolean;
+        };
         /** @description An organization, as lists and pickers show it. */
         TenantOption: {
             /** Format: uuid */
@@ -3728,6 +3802,11 @@ export interface components {
         /** @description A setting's new value: text, `true`/`false`, a number or an object, as the setting's type says. */
         UpdateConfigRequest: {
             value: unknown;
+        };
+        /** @description The value the platform sets, and whether the organization may change it. */
+        UpdateConfigRuleRequest: {
+            value: unknown;
+            overridable: boolean;
         };
         /** @description Whether to turn a feature on or off. */
         UpdateFeatureRequest: {
@@ -10164,6 +10243,234 @@ export interface operations {
             };
         };
     };
+    "platform.configRules.updateAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateConfigRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.configRules.destroyAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "platform.configs.updateAction.handler": {
         parameters: {
             query?: never;
@@ -12379,6 +12686,236 @@ export interface operations {
                 "application/json": components["schemas"]["UpdateTenantRequest"];
             };
         };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.tenantConfigRules.updateAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateConfigRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.tenantConfigRules.destroyAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description The request failed. */
             400: {

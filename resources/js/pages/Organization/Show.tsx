@@ -102,7 +102,18 @@ export default function OrganizationShow({
                     {configs.map((config, index) => (
                         <Stack key={config.key} gap="md">
                             {index > 0 && <Divider />}
-                            <ConfigRow config={config} />
+                            <ConfigRow
+                                config={{
+                                    ...config,
+                                    is_set: config.decided_by === "organization",
+                                }}
+                                locked={
+                                    config.organization_may_change
+                                        ? undefined
+                                        : "The platform has set this for your organization."
+                                }
+                                resetLabel="Reset"
+                            />
                         </Stack>
                     ))}
                 </Stack>

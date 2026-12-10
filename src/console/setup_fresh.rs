@@ -66,7 +66,7 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
             ],
             &["demo:users", "--tenant", "paperless", "--count", "10"],
             &["demo:users", "--tenant", "acme", "--count", "10"],
-            &["settings:defaults", "--tenants"],
+            &["settings:defaults"],
             &["feature:enable", "registration"],
             &["feature:enable", "telegram"],
             &["feature:enable", "ops_telegram"],

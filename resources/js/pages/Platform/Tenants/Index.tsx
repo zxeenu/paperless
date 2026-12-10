@@ -21,6 +21,7 @@ import {
 import { useDebouncedCallback } from "@mantine/hooks";
 import { modals } from "@mantine/modals";
 import {
+    IconAdjustments,
     IconBuilding,
     IconCopy,
     IconFlag,
@@ -34,6 +35,7 @@ import {
 } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import ConfigRuleRow from "@/components/ConfigRuleRow";
 import LogoForm from "@/components/LogoForm";
 import PageHeader from "@/components/PageHeader";
 import { formatDate } from "@/lib/format";
@@ -48,7 +50,7 @@ type TenantRole = Tenant["roles"][number];
 
 type Dialog =
     | { kind: "permissions" | "copy" | "details" | "logo"; tenant: Tenant }
-    | { kind: "roles" | "features"; tenantId: string }
+    | { kind: "roles" | "features" | "settings"; tenantId: string }
     | { kind: "new" }
     | null;
 
@@ -341,6 +343,32 @@ function setProtected(role: TenantRole, protect: boolean) {
     });
 }
 
+/** The platform's rules for this organization's settings, over its rules for every organization. */
+function SettingsList({ tenant }: { tenant: Tenant }) {
+    return (
+        <Stack gap="md">
+            <Text size="sm" c="dimmed">
+                A value set here applies to {tenant.name} only, in place of the{" "}
+                <Anchor component={Link} href="/platform/settings" size="sm">
+                    rule for every organization
+                </Anchor>
+                . Lock it to stop {tenant.name} changing it.
+            </Text>
+            {tenant.configs.map((config, index) => (
+                <Stack key={`${tenant.id}-${config.key}`} gap="md">
+                    {index > 0 && <Divider />}
+                    <ConfigRuleRow
+                        config={config}
+                        basePath={`/platform/tenants/${tenant.id}/config-rules`}
+                        scope={tenant.name}
+                        inheritedFrom="the rule for every organization"
+                    />
+                </Stack>
+            ))}
+        </Stack>
+    );
+}
+
 /** The features switched for this organization alone, each with its switch. */
 function FeaturesList({ tenant }: { tenant: Tenant }) {
     return (
@@ -469,6 +497,10 @@ export default function PlatformTenantsIndex(props: PageProps) {
         dialog?.kind === "features"
             ? props.tenants.find((tenant) => tenant.id === dialog.tenantId)
             : undefined;
+    const settingsTenant =
+        dialog?.kind === "settings"
+            ? props.tenants.find((tenant) => tenant.id === dialog.tenantId)
+            : undefined;
     const [search, setSearch] = useState(props.filters.search);
     const searchLater = useDebouncedCallback((term: string) => {
         router.get("/platform/tenants", term.trim() ? { search: term.trim() } : {}, {
@@ -514,6 +546,12 @@ export default function PlatformTenantsIndex(props: PageProps) {
                     icon: <IconFlag size={16} />,
                     hidden: (tenant) => tenant.features.length === 0,
                     run: (tenant) => setDialog({ kind: "features", tenantId: tenant.id }),
+                },
+                {
+                    key: "settings",
+                    label: "Settings",
+                    icon: <IconAdjustments size={16} />,
+                    run: (tenant) => setDialog({ kind: "settings", tenantId: tenant.id }),
                 },
                 {
                     key: "copy",
@@ -721,6 +759,16 @@ export default function PlatformTenantsIndex(props: PageProps) {
                 title={`${featuresTenant?.name ?? "Organization"} features`}
             >
                 {featuresTenant && <FeaturesList tenant={featuresTenant} />}
+            </Drawer>
+
+            <Drawer
+                opened={dialog?.kind === "settings"}
+                onClose={close}
+                position="right"
+                size="md"
+                title={`${settingsTenant?.name ?? "Organization"} settings`}
+            >
+                {settingsTenant && <SettingsList tenant={settingsTenant} />}
             </Drawer>
 
             <Modal

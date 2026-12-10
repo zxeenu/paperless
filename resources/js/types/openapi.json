@@ -6987,6 +6987,270 @@
                 }
             }
         },
+        "/platform/config-rules/{key}": {
+            "delete": {
+                "operationId": "platform.configRules.destroyAction.handler",
+                "tags": ["DestroyAction"],
+                "parameters": [
+                    {
+                        "name": "key",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "operationId": "platform.configRules.updateAction.handler",
+                "tags": ["UpdateAction"],
+                "parameters": [
+                    {
+                        "name": "key",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateConfigRuleRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/platform/configs/{key}": {
             "delete": {
                 "operationId": "platform.configs.destroyAction.handler",
@@ -9599,6 +9863,286 @@
                         "application/json": {
                             "schema": {
                                 "$ref": "#/components/schemas/UpdateTenantRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/tenants/{tenant}/config-rules/{key}": {
+            "delete": {
+                "operationId": "platform.tenantConfigRules.destroyAction.handler",
+                "tags": ["DestroyAction"],
+                "parameters": [
+                    {
+                        "name": "tenant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "key",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "operationId": "platform.tenantConfigRules.updateAction.handler",
+                "tags": ["UpdateAction"],
+                "parameters": [
+                    {
+                        "name": "tenant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "key",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateConfigRuleRequest"
                             }
                         }
                     }
@@ -20109,6 +20653,65 @@
                 "required": ["key", "label", "description", "type", "value", "default", "is_set"],
                 "description": "A setting as settings pages show it."
             },
+            "ConfigLevel": {
+                "oneOf": [
+                    {
+                        "type": "string",
+                        "enum": ["organization"]
+                    },
+                    {
+                        "type": "string",
+                        "const": "default",
+                        "description": "Nobody chose: the setting's default."
+                    },
+                    {
+                        "type": "string",
+                        "const": "platform",
+                        "description": "The platform, for every organization."
+                    },
+                    {
+                        "type": "string",
+                        "const": "platform_for_organization",
+                        "description": "The platform, for this organization alone."
+                    }
+                ],
+                "description": "Which level decided the value of an organization setting."
+            },
+            "ConfigRuleItem": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "$ref": "#/components/schemas/ConfigType"
+                    },
+                    "default": true,
+                    "inherited": {
+                        "$ref": "#/components/schemas/RuleSetting",
+                        "description": "What applies where this level sets nothing: the default, or for one organization the\nplatform's rule for every organization."
+                    },
+                    "rule": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/RuleSetting"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "The rule set at this level, if any."
+                    }
+                },
+                "required": ["key", "label", "description", "type", "default", "inherited"],
+                "description": "An organization setting as the platform's pages show it, with the platform's rule at one level."
+            },
             "ConfigType": {
                 "type": "string",
                 "enum": ["string", "bool", "number", "object"],
@@ -22019,9 +22622,9 @@
                     "configs": {
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/ConfigItem"
+                            "$ref": "#/components/schemas/TenantConfigItem"
                         },
-                        "description": "Every setting the organization may change, with its current value."
+                        "description": "Every setting the organization may change, with its current value.\nEach setting's value, which level set it, and whether the organization may change it."
                     },
                     "recall_approval": {
                         "$ref": "#/components/schemas/RecallApproval"
@@ -22842,9 +23445,16 @@
                             "$ref": "#/components/schemas/ConfigItem"
                         },
                         "description": "Every platform-wide setting, with its current value."
+                    },
+                    "organization_configs": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ConfigRuleItem"
+                        },
+                        "description": "Every organization setting, with the platform's rule for every organization."
                     }
                 },
-                "required": ["title", "configs"]
+                "required": ["title", "configs", "organization_configs"]
             },
             "PlatformTenantFeature": {
                 "type": "object",
@@ -22924,6 +23534,13 @@
                             "$ref": "#/components/schemas/PlatformTenantFeature"
                         },
                         "description": "The features switched per organization, with where this one stands."
+                    },
+                    "configs": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ConfigRuleItem"
+                        },
+                        "description": "Every organization setting, with the platform's rule for this organization."
                     }
                 },
                 "required": [
@@ -22935,7 +23552,8 @@
                     "has_documents",
                     "permissions",
                     "roles",
-                    "features"
+                    "features",
+                    "configs"
                 ]
             },
             "PlatformTenantRole": {
@@ -23697,6 +24315,17 @@
                     }
                 },
                 "required": ["title", "roles", "permissions", "can_delete", "can_protect"]
+            },
+            "RuleSetting": {
+                "type": "object",
+                "properties": {
+                    "value": true,
+                    "overridable": {
+                        "type": "boolean"
+                    }
+                },
+                "required": ["value", "overridable"],
+                "description": "A value the platform sets, and whether the organization may change it."
             },
             "RustFsWebhookResponse": {
                 "type": "object",
@@ -24532,6 +25161,45 @@
                 },
                 "required": ["held", "roles", "permissions", "role_options", "permission_options"]
             },
+            "TenantConfigItem": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "$ref": "#/components/schemas/ConfigType"
+                    },
+                    "value": {
+                        "description": "The value that applies, from whichever level decided it."
+                    },
+                    "default": true,
+                    "decided_by": {
+                        "$ref": "#/components/schemas/ConfigLevel"
+                    },
+                    "organization_may_change": {
+                        "type": "boolean",
+                        "description": "Whether the organization may change it, or the platform has set it for them."
+                    }
+                },
+                "required": [
+                    "key",
+                    "label",
+                    "description",
+                    "type",
+                    "value",
+                    "default",
+                    "decided_by",
+                    "organization_may_change"
+                ],
+                "description": "An organization setting as its settings page shows it."
+            },
             "TenantOption": {
                 "type": "object",
                 "properties": {
@@ -24556,6 +25224,17 @@
                 },
                 "required": ["value"],
                 "description": "A setting's new value: text, `true`/`false`, a number or an object, as the setting's type says."
+            },
+            "UpdateConfigRuleRequest": {
+                "type": "object",
+                "properties": {
+                    "value": true,
+                    "overridable": {
+                        "type": "boolean"
+                    }
+                },
+                "required": ["value", "overridable"],
+                "description": "The value the platform sets, and whether the organization may change it."
             },
             "UpdateFeatureRequest": {
                 "type": "object",

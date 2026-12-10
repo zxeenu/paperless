@@ -5,7 +5,7 @@ use laravel::routing::Params;
 use laravel::validation::{InvalidInput, ValidRequest};
 use route_macros::put;
 
-use super::config_key;
+use super::{config_key, ensure_organization_may_change};
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
 use crate::models::{ConfigKeyDefinition, DynamicTenantConfig, TenantPolicy, User};
@@ -24,7 +24,7 @@ pub struct UpdateConfigRequest {
     path = "/organization/configs/{key}",
     group = Web,
     body = UpdateConfigRequest,
-    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND, StatusCode::UNPROCESSABLE_ENTITY),
+    responses(StatusCode::FOUND, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND, StatusCode::CONFLICT, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(forbid_impersonation)
 )]
 pub async fn handler(
@@ -37,6 +37,7 @@ pub async fn handler(
 
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     let key = config_key(&name)?;
+    ensure_organization_may_change(tenant_id, key).await?;
 
     if let Err(message) = key.check(&request.value) {
         let mut errors = InvalidInput::new();

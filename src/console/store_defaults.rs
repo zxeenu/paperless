@@ -4,21 +4,17 @@ use laravel::db::sqlx::types::uuid;
 use laravel::model::create;
 
 use crate::models::{
-    ConfigKey, ConfigKeyDefinition, DynamicPlatformConfig, DynamicTenantConfig, NotificationType, PlatformConfigKey,
-    PlatformNotificationSetting, Rule, Tenant,
+    ConfigKeyDefinition, DynamicPlatformConfig, NotificationType, PlatformConfigKey, PlatformNotificationSetting, Rule,
 };
 
 /// Stores the built-in defaults as real values: each notification's default on each channel at
-/// the platform level, every platform setting and, with `--tenants`, every organization's settings.
+/// the platform level, and every platform setting.
 ///
-/// Only missing values are written unless `--force` is given. Organization and member
-/// notification settings are never written: a row there is a choice, and would stop later
-/// platform changes from reaching that organization or member.
+/// Only missing values are written unless `--force` is given. Organization and member settings,
+/// for notifications or anything else, are never written: a row there is a choice, and would stop
+/// later platform values from reaching that organization or member.
 #[command("settings:defaults")]
 async fn store_defaults(
-    /// Also store each organization's settings.
-    #[arg(long)]
-    tenants: bool,
     /// Put values that are already stored back to their defaults.
     #[arg(long)]
     force: bool,
@@ -33,21 +29,6 @@ async fn store_defaults(
     console.info(format!(
         "Platform settings: {written} stored, {reset} reset to the default."
     ));
-
-    if tenants {
-        let mut totals = (0, 0);
-        let all = Tenant::query().get().await?;
-        for tenant in &all {
-            let (written, reset) = tenant_configs(tenant.id, force).await?;
-            totals = (totals.0 + written, totals.1 + reset);
-        }
-        console.info(format!(
-            "Organization settings for {} organizations: {} stored, {} reset to the default.",
-            all.len(),
-            totals.0,
-            totals.1
-        ));
-    }
 
     if !force {
         console.info("Values that were already stored were left alone; pass --force to reset them.");
@@ -114,41 +95,6 @@ async fn platform_configs(force: bool) -> Result<(usize, usize)> {
         match existing {
             None => {
                 create!(DynamicPlatformConfig {
-                    key: key.name(),
-                    value: key.default_value(),
-                    updated_by_user_id: None::<uuid::Uuid>,
-                })
-                .await?;
-                written += 1;
-            }
-            Some(mut config) if force && config.value != key.default_value() => {
-                config
-                    .update()
-                    .value(key.default_value())
-                    .updated_by_user_id(None::<uuid::Uuid>)
-                    .await?;
-                reset += 1;
-            }
-            Some(_) => {}
-        }
-    }
-
-    Ok((written, reset))
-}
-
-async fn tenant_configs(tenant_id: uuid::Uuid, force: bool) -> Result<(usize, usize)> {
-    let (mut written, mut reset) = (0, 0);
-
-    for &key in ConfigKey::ALL {
-        let existing = DynamicTenantConfig::query()
-            .filter(DynamicTenantConfig::tenant_id.eq(tenant_id) & DynamicTenantConfig::key.eq(key.name()))
-            .first()
-            .await?;
-
-        match existing {
-            None => {
-                create!(DynamicTenantConfig {
-                    tenant_id: tenant_id,
                     key: key.name(),
                     value: key.default_value(),
                     updated_by_user_id: None::<uuid::Uuid>,

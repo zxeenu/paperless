@@ -12,6 +12,8 @@ use crate::features;
 use crate::http::handlers::platform::TenantOption;
 use crate::http::handlers::platform::features::{LastChange, latest_changes};
 use crate::http::handlers::roles::{PermissionOption, all_permission_options};
+use crate::models::dynamic_tenant_config::tenant_rule_items;
+use crate::models::{ConfigRuleItem, PlatformConfigRule, TenantConfigRule};
 use crate::models::{
     Document, FeatureChange, PermissionName, Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User,
     UserSignatureDocument,
@@ -54,6 +56,8 @@ pub struct PlatformTenantListItem {
     pub roles: Vec<PlatformTenantRole>,
     /// The features switched per organization, with where this one stands.
     pub features: Vec<PlatformTenantFeature>,
+    /// Every organization setting, with the platform's rule for this organization.
+    pub configs: Vec<ConfigRuleItem>,
 }
 
 /// A feature switched for this organization alone.
@@ -138,6 +142,11 @@ pub async fn handler(
     );
 
     let mut features_by_tenant = organization_features(&tenants).await?;
+    let platform_rules = PlatformConfigRule::all().await?;
+    let tenant_rules = TenantConfigRule::query()
+        .filter(TenantConfigRule::tenant_id.is_in(&tenant_ids))
+        .get()
+        .await?;
 
     let tenants = tenants
         .into_iter()
@@ -172,6 +181,14 @@ pub async fn handler(
                     })
                     .collect(),
                 features: features_by_tenant.remove(&tenant.id).unwrap_or_default(),
+                configs: tenant_rule_items(
+                    &platform_rules,
+                    &tenant_rules
+                        .iter()
+                        .filter(|rule| rule.tenant_id == tenant.id)
+                        .cloned()
+                        .collect::<Vec<_>>(),
+                ),
                 name: tenant.name,
                 slug: tenant.slug,
                 domain: tenant.domain,

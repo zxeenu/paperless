@@ -8,6 +8,7 @@ use crate::notifications::mailpit::MailpitTransport;
 use crate::routes;
 use laravel::config::mail::MailerConfig;
 use laravel::foundation::ApplicationBuilder;
+use laravel::http::middleware::ConvertEmptyStringsToNull;
 use laravel::{Application, inertia, model};
 use laravel_openapi::OpenApiServiceProvider;
 use laravel_openapi::schemars::JsonSchema;
@@ -85,6 +86,10 @@ pub fn configure() -> ApplicationBuilder {
                     .filter(|domain| !domain.is_empty()),
             );
             middleware.trust_hosts(hosts);
+
+            // A setting's `value` is checked against its type, and an empty text setting, such as
+            // no welcome message, is a real value rather than a missing one.
+            middleware.replace(ConvertEmptyStringsToNull::except(["value"]));
 
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests))

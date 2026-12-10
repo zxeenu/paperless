@@ -6,10 +6,9 @@ use route_macros::get;
 use serde::Serialize;
 
 use crate::http::handlers::roles::{PermissionOption, permission_options};
-use crate::models::dynamic_tenant_config::{ConfigItem, config_items};
 use crate::models::{
-    ConfigKey, Document, DocumentKind, DocumentWorkflow, DynamicTenantConfig, PermissionName, RecallApprovalPolicy,
-    RecallApprovalScope, Role, Tenant, TenantPolicy, TenantUser, User, WorkflowStatus,
+    Document, DocumentKind, DocumentWorkflow, DynamicTenantConfig, PermissionName, RecallApprovalPolicy,
+    RecallApprovalScope, Role, Tenant, TenantConfigItem, TenantPolicy, TenantUser, User, WorkflowStatus,
 };
 use crate::tenancy::current_tenant_id;
 
@@ -21,7 +20,8 @@ pub struct OrganizationPageProps {
     /// The permissions this organization's roles and grants may use, set by platform admins.
     pub allowed_permissions: Vec<PermissionOption>,
     /// Every setting the organization may change, with its current value.
-    pub configs: Vec<ConfigItem>,
+    /// Each setting's value, which level set it, and whether the organization may change it.
+    pub configs: Vec<TenantConfigItem>,
     pub recall_approval: RecallApproval,
 }
 
@@ -118,13 +118,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
             },
             stats,
             allowed_permissions: permission_options(tenant_id).await?,
-            configs: config_items::<ConfigKey>(
-                &DynamicTenantConfig::stored(tenant_id)
-                    .await?
-                    .into_iter()
-                    .map(|config| (config.key, config.value))
-                    .collect::<Vec<_>>(),
-            ),
+            configs: DynamicTenantConfig::items(tenant_id).await?,
             recall_approval: recall_approval(tenant_id).await?,
         },
     ))

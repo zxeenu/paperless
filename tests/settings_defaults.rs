@@ -1,5 +1,5 @@
 use app::models::{
-    ConfigKey, ConfigKeyDefinition, DynamicPlatformConfig, DynamicTenantConfig, NotificationChannel, NotificationType,
+    ConfigKeyDefinition, DynamicPlatformConfig, DynamicTenantConfig, NotificationChannel, NotificationType,
     PlatformConfigKey, PlatformNotificationSetting, Rule, Tenant, TenantNotificationSetting, User,
 };
 use laravel::testing::prelude::*;
@@ -7,7 +7,8 @@ use serde_json::json;
 
 #[laravel::test]
 async fn missing_defaults_are_stored_and_choices_kept(app: Application) -> laravel::Result<()> {
-    let tenant = Tenant::factory().create().await?;
+    // An organization, so it shows that none of its settings are written.
+    Tenant::factory().create().await?;
     let admin = User::factory().create().await?;
     let off = Rule {
         enabled: false,
@@ -53,15 +54,6 @@ async fn missing_defaults_are_stored_and_choices_kept(app: Application) -> larav
     assert_eq!(
         DynamicPlatformConfig::current(PlatformConfigKey::MaxPdfUploadMb).await?,
         json!(5)
-    );
-
-    app.command("settings:defaults --tenants").await.assert_successful();
-    assert_eq!(
-        DynamicTenantConfig::query()
-            .filter(DynamicTenantConfig::tenant_id.eq(tenant.id))
-            .count()
-            .await?,
-        ConfigKey::ALL.len() as u64
     );
 
     // --force puts everything back.

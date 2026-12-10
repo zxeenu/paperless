@@ -81,7 +81,7 @@ async fn the_development_setup_steps_fit_together(app: Application) -> laravel::
         "demo:admin demo@paperless.org --tenant paperless --password password",
         "demo:users --tenant paperless --count 10",
         "demo:users --tenant acme --count 10",
-        "settings:defaults --tenants",
+        "settings:defaults",
         "feature:enable registration",
         "feature:enable telegram",
         "feature:enable ops_telegram",

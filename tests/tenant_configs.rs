@@ -57,7 +57,7 @@ async fn managers_set_values_of_each_type(app: Application) -> laravel::Result<(
         .equals("configs.0.key", "login.welcome_message")
         .equals("configs.0.type", "string")
         .equals("configs.0.value", "Hello, Acme")
-        .equals("configs.0.is_set", true)
+        .equals("configs.0.decided_by", "organization")
         .equals("configs.2.value", 50);
 
     Ok(())
@@ -163,6 +163,34 @@ async fn settings_change_the_app(app: Application) -> laravel::Result<()> {
         .equals("show_folders", false)
         .equals("per_page", 5_u64)
         .has_count("documents", 5);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_welcome_message_can_be_emptied(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let manager = manager_of(&tenant).await?;
+    let put = |value: &str| {
+        app.put("/organization/configs/login.welcome_message")
+            .header("Host", &tenant.domain)
+            .acting_as(&manager)
+            .json(json!({ "value": value }))
+    };
+
+    put("Hello, Acme").await.assert_redirect();
+    put("").await.assert_redirect().assert_session_missing("errors");
+
+    assert_eq!(
+        DynamicTenantConfig::text(tenant.id, ConfigKey::LoginWelcomeMessage).await?,
+        ""
+    );
+    assert_eq!(
+        DynamicTenantConfig::resolved(tenant.id, ConfigKey::LoginWelcomeMessage)
+            .await?
+            .decided_by,
+        app::models::ConfigLevel::Organization
+    );
 
     Ok(())
 }

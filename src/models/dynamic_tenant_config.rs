@@ -196,15 +196,53 @@ pub struct DynamicTenantConfig {
 }
 
 impl DynamicTenantConfig {
-    /// The organization's value for `key`, or its default. A stored value of the wrong type, such
-    /// as one saved before the key's type changed, counts as unset.
+    /// The value of `key` that applies to the organization, from whichever level decided it.
     pub async fn current(tenant_id: uuid::Uuid, key: ConfigKey) -> laravel::Result<Value> {
-        let stored = DynamicTenantConfig::query()
+        Ok(Self::resolved(tenant_id, key).await?.value)
+    }
+
+    /// The value of `key` that applies to the organization, which level decided it, and whether
+    /// the organization may change it.
+    pub async fn resolved(tenant_id: uuid::Uuid, key: ConfigKey) -> laravel::Result<ResolvedConfig> {
+        let platform = PlatformConfigRule::query()
+            .filter(PlatformConfigRule::key.eq(key.name()))
+            .first()
+            .await?;
+        let for_organization = TenantConfigRule::query()
+            .filter(TenantConfigRule::tenant_id.eq(tenant_id) & TenantConfigRule::key.eq(key.name()))
+            .first()
+            .await?;
+        let own = DynamicTenantConfig::query()
             .filter(DynamicTenantConfig::tenant_id.eq(tenant_id) & DynamicTenantConfig::key.eq(key.name()))
             .first()
             .await?;
 
-        Ok(key.resolve(stored.map(|config| config.value)))
+        Ok(resolve_config(
+            key,
+            platform.map(PlatformConfigRule::rule),
+            for_organization.map(TenantConfigRule::rule),
+            own.map(|config| config.value),
+        ))
+    }
+
+    /// Every setting as the organization's settings page shows it.
+    pub async fn items(tenant_id: uuid::Uuid) -> laravel::Result<Vec<TenantConfigItem>> {
+        let mut items = Vec::new();
+        for &key in ConfigKey::ALL {
+            let resolved = Self::resolved(tenant_id, key).await?;
+            items.push(TenantConfigItem {
+                key: key.name().to_string(),
+                label: key.label().to_string(),
+                description: key.description().to_string(),
+                r#type: key.value_type(),
+                value: resolved.value,
+                default: key.default_value(),
+                decided_by: resolved.decided_by,
+                organization_may_change: resolved.organization_may_change,
+            });
+        }
+
+        Ok(items)
     }
 
     pub async fn text(tenant_id: uuid::Uuid, key: ConfigKey) -> laravel::Result<String> {
@@ -284,9 +322,367 @@ impl DynamicTenantConfig {
     }
 }
 
+/// Which level decided the value of an organization setting.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ConfigLevel {
+    /// Nobody chose: the setting's default.
+    Default,
+    /// The platform, for every organization.
+    Platform,
+    /// The platform, for this organization alone.
+    PlatformForOrganization,
+    Organization,
+}
+
+/// A platform rule: the value it sets, and whether the level below may change it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ConfigRule {
+    pub value: Value,
+    pub overridable: bool,
+}
+
+/// The value that applies, which level decided it, and whether the organization may change it.
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
+pub struct ResolvedConfig {
+    pub value: Value,
+    pub decided_by: ConfigLevel,
+    pub organization_may_change: bool,
+}
+
+/// The platform's rule for this organization if it set one, otherwise its rule for every
+/// organization, decides unless it lets the organization change the setting; then the
+/// organization's own choice wins, if it made one. Both platform rules are the platform's own
+/// choices, so the one for this organization replaces the one for all, locked or not. A value of
+/// the wrong type for the key, such as one saved before its type changed, counts as not chosen.
+/// An organization's choice under a locked rule is kept, just ignored, so it applies again once
+/// the rule is unlocked.
+pub fn resolve_config(
+    key: ConfigKey,
+    platform: Option<ConfigRule>,
+    for_organization: Option<ConfigRule>,
+    organization: Option<Value>,
+) -> ResolvedConfig {
+    let valid = |rule: &ConfigRule| key.check(&rule.value).is_ok();
+    let rule = match (for_organization.filter(valid), platform.filter(valid)) {
+        (Some(rule), _) => Some((ConfigLevel::PlatformForOrganization, rule)),
+        (None, Some(rule)) => Some((ConfigLevel::Platform, rule)),
+        (None, None) => None,
+    };
+
+    let mut resolved = match rule {
+        Some((level, rule)) => ResolvedConfig {
+            value: rule.value,
+            decided_by: level,
+            organization_may_change: rule.overridable,
+        },
+        None => ResolvedConfig {
+            value: key.default_value(),
+            decided_by: ConfigLevel::Default,
+            organization_may_change: true,
+        },
+    };
+
+    if resolved.organization_may_change
+        && let Some(value) = organization.filter(|value| key.check(value).is_ok())
+    {
+        resolved.value = value;
+        resolved.decided_by = ConfigLevel::Organization;
+    }
+
+    resolved
+}
+
+/// An organization setting as its settings page shows it.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct TenantConfigItem {
+    pub key: String,
+    pub label: String,
+    pub description: String,
+    pub r#type: ConfigType,
+    /// The value that applies, from whichever level decided it.
+    pub value: Value,
+    pub default: Value,
+    pub decided_by: ConfigLevel,
+    /// Whether the organization may change it, or the platform has set it for them.
+    pub organization_may_change: bool,
+}
+
+/// A value the platform sets, and whether the organization may change it.
+#[derive(Clone, Serialize, schemars::JsonSchema)]
+pub struct RuleSetting {
+    pub value: Value,
+    pub overridable: bool,
+}
+
+/// An organization setting as the platform's pages show it, with the platform's rule at one level.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct ConfigRuleItem {
+    pub key: String,
+    pub label: String,
+    pub description: String,
+    pub r#type: ConfigType,
+    pub default: Value,
+    /// What applies where this level sets nothing: the default, or for one organization the
+    /// platform's rule for every organization.
+    pub inherited: RuleSetting,
+    /// The rule set at this level, if any.
+    pub rule: Option<RuleSetting>,
+}
+
+/// A stored rule's setting for `key`, if it has one that's still valid for the key's type.
+fn rule_setting(key: ConfigKey, stored: impl IntoIterator<Item = (String, Value, bool)>) -> Option<RuleSetting> {
+    stored
+        .into_iter()
+        .find(|(name, value, _)| name == key.name() && key.check(value).is_ok())
+        .map(|(_, value, overridable)| RuleSetting { value, overridable })
+}
+
+fn rule_item(key: ConfigKey, inherited: RuleSetting, rule: Option<RuleSetting>) -> ConfigRuleItem {
+    ConfigRuleItem {
+        key: key.name().to_string(),
+        label: key.label().to_string(),
+        description: key.description().to_string(),
+        r#type: key.value_type(),
+        default: key.default_value(),
+        inherited,
+        rule,
+    }
+}
+
+fn default_setting(key: ConfigKey) -> RuleSetting {
+    RuleSetting {
+        value: key.default_value(),
+        overridable: true,
+    }
+}
+
+fn platform_settings(rules: &[PlatformConfigRule]) -> impl Iterator<Item = (String, Value, bool)> + '_ {
+    rules
+        .iter()
+        .map(|rule| (rule.key.clone(), rule.value.clone(), rule.overridable))
+}
+
+/// Every organization setting with the platform's rule for every organization.
+pub fn platform_rule_items(rules: &[PlatformConfigRule]) -> Vec<ConfigRuleItem> {
+    ConfigKey::ALL
+        .iter()
+        .map(|&key| rule_item(key, default_setting(key), rule_setting(key, platform_settings(rules))))
+        .collect()
+}
+
+/// Every organization setting with the platform's rule for one organization (`for_tenant`, its
+/// rows only), over its rule for every organization.
+pub fn tenant_rule_items(platform: &[PlatformConfigRule], for_tenant: &[TenantConfigRule]) -> Vec<ConfigRuleItem> {
+    ConfigKey::ALL
+        .iter()
+        .map(|&key| {
+            let inherited = rule_setting(key, platform_settings(platform)).unwrap_or_else(|| default_setting(key));
+            let rule = rule_setting(
+                key,
+                for_tenant
+                    .iter()
+                    .map(|rule| (rule.key.clone(), rule.value.clone(), rule.overridable)),
+            );
+
+            rule_item(key, inherited, rule)
+        })
+        .collect()
+}
+
+/// The platform's value for one [`ConfigKey`] in every organization, and whether organizations may
+/// change it.
+#[model]
+pub struct PlatformConfigRule {
+    pub id: uuid::Uuid,
+    /// A [`ConfigKey::name`].
+    pub key: String,
+    pub value: Value,
+    pub overridable: bool,
+    pub updated_by_user_id: Option<uuid::Uuid>,
+
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+impl PlatformConfigRule {
+    fn rule(self) -> ConfigRule {
+        ConfigRule {
+            value: self.value,
+            overridable: self.overridable,
+        }
+    }
+
+    /// Sets the rule for `key`; the caller has checked `value` with [`ConfigKeyDefinition::check`].
+    pub async fn set(key: ConfigKey, value: Value, overridable: bool, by_user_id: uuid::Uuid) -> laravel::Result<()> {
+        match PlatformConfigRule::query()
+            .filter(PlatformConfigRule::key.eq(key.name()))
+            .first()
+            .await?
+        {
+            Some(mut rule) => {
+                rule.update()
+                    .value(value)
+                    .overridable(overridable)
+                    .updated_by_user_id(Some(by_user_id))
+                    .await?;
+            }
+            None => {
+                create!(PlatformConfigRule {
+                    key: key.name(),
+                    value: value,
+                    overridable: overridable,
+                    updated_by_user_id: Some(by_user_id),
+                })
+                .await?;
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Takes the platform's rule for `key` away, so organizations choose again.
+    pub async fn reset(key: ConfigKey) -> laravel::Result<()> {
+        PlatformConfigRule::query()
+            .filter(PlatformConfigRule::key.eq(key.name()))
+            .delete()
+            .await?;
+
+        Ok(())
+    }
+}
+
+/// The platform's value for one [`ConfigKey`] in one organization, overriding its rule for every
+/// organization, and whether the organization may change it.
+#[tenant_owned]
+#[model]
+pub struct TenantConfigRule {
+    pub id: uuid::Uuid,
+    pub tenant_id: uuid::Uuid,
+    /// A [`ConfigKey::name`].
+    pub key: String,
+    pub value: Value,
+    pub overridable: bool,
+    pub updated_by_user_id: Option<uuid::Uuid>,
+
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub tenant: BelongsTo<Tenant>,
+}
+
+impl TenantConfigRule {
+    fn rule(self) -> ConfigRule {
+        ConfigRule {
+            value: self.value,
+            overridable: self.overridable,
+        }
+    }
+
+    /// Sets the rule for `key` in the organization; the caller has checked `value`.
+    pub async fn set(
+        tenant_id: uuid::Uuid,
+        key: ConfigKey,
+        value: Value,
+        overridable: bool,
+        by_user_id: uuid::Uuid,
+    ) -> laravel::Result<()> {
+        match TenantConfigRule::query()
+            .filter(TenantConfigRule::tenant_id.eq(tenant_id) & TenantConfigRule::key.eq(key.name()))
+            .first()
+            .await?
+        {
+            Some(mut rule) => {
+                rule.update()
+                    .value(value)
+                    .overridable(overridable)
+                    .updated_by_user_id(Some(by_user_id))
+                    .await?;
+            }
+            None => {
+                create!(TenantConfigRule {
+                    tenant_id: tenant_id,
+                    key: key.name(),
+                    value: value,
+                    overridable: overridable,
+                    updated_by_user_id: Some(by_user_id),
+                })
+                .await?;
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Takes the platform's rule for `key` in the organization away.
+    pub async fn reset(tenant_id: uuid::Uuid, key: ConfigKey) -> laravel::Result<()> {
+        TenantConfigRule::query()
+            .filter(TenantConfigRule::tenant_id.eq(tenant_id) & TenantConfigRule::key.eq(key.name()))
+            .delete()
+            .await?;
+
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn rule(value: Value, overridable: bool) -> Option<ConfigRule> {
+        Some(ConfigRule { value, overridable })
+    }
+
+    #[test]
+    fn the_lowest_level_allowed_to_choose_decides() {
+        let key = ConfigKey::HideFromSignInEmails;
+
+        let nobody = resolve_config(key, None, None, None);
+        assert_eq!((nobody.value, nobody.decided_by), (json!(false), ConfigLevel::Default));
+        assert!(nobody.organization_may_change);
+
+        // The organization's choice wins where every rule above lets it change the setting.
+        let own = resolve_config(key, rule(json!(true), true), None, Some(json!(false)));
+        assert_eq!((own.value, own.decided_by), (json!(false), ConfigLevel::Organization));
+
+        // A locked platform rule decides, whatever the organization chose.
+        let locked = resolve_config(key, rule(json!(true), false), None, Some(json!(false)));
+        assert_eq!((locked.value, locked.decided_by), (json!(true), ConfigLevel::Platform));
+        assert!(!locked.organization_may_change);
+
+        // The platform's rule for one organization replaces its rule for every organization,
+        // locked or not, and its own lock is what counts.
+        let for_one = resolve_config(
+            key,
+            rule(json!(true), false),
+            rule(json!(false), false),
+            Some(json!(true)),
+        );
+        assert_eq!(
+            (for_one.value, for_one.decided_by),
+            (json!(false), ConfigLevel::PlatformForOrganization)
+        );
+        assert!(!for_one.organization_may_change);
+
+        let unlocked_for_one = resolve_config(
+            key,
+            rule(json!(true), false),
+            rule(json!(false), true),
+            Some(json!(true)),
+        );
+        assert_eq!(
+            (unlocked_for_one.value, unlocked_for_one.decided_by),
+            (json!(true), ConfigLevel::Organization)
+        );
+
+        // A value of the wrong type counts as not chosen.
+        let wrong = resolve_config(key, rule(json!("yes"), false), None, Some(json!(true)));
+        assert_eq!(
+            (wrong.value, wrong.decided_by),
+            (json!(true), ConfigLevel::Organization)
+        );
+    }
 
     #[test]
     fn values_must_match_their_type() {
