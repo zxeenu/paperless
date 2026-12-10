@@ -24,6 +24,7 @@ import {
     IconPencil,
     IconSearch,
     IconShieldLock,
+    IconShieldOff,
     IconUserMinus,
     IconUserPlus,
     IconUserShare,
@@ -184,6 +185,17 @@ function sendPasswordReset(user: User) {
     });
 }
 
+function resetTwoFactor(user: User) {
+    modals.openConfirmModal({
+        title: `Reset ${user.name}'s two-factor sign-in?`,
+        children:
+            "Only do this once you're sure it's really them asking, outside Paperless. Two-factor sign-in is turned off for them and they're signed out everywhere; they get an email saying so, and set it up again when they next sign in where it's required.",
+        labels: { confirm: "Reset", cancel: "Cancel" },
+        confirmProps: { color: "red" },
+        onConfirm: () => router.delete(`/users/${user.id}/two-factor`, { preserveScroll: true }),
+    });
+}
+
 function removeMember(user: User) {
     modals.openConfirmModal({
         title: `Remove ${user.name} from the organization?`,
@@ -263,6 +275,21 @@ export default function UsersIndex(props: PageProps) {
                     disabled: (user) => (user.can.update ? false : SHARED_ACCOUNT),
                     run: (user) =>
                         createPasswordLink(`/users/${user.id}/password-reset-link`, user),
+                },
+                {
+                    key: "two-factor-reset",
+                    label: "Reset two-factor sign-in",
+                    icon: <IconShieldOff size={16} />,
+                    hidden: (user) => !user.two_factor,
+                    disabled: (user) =>
+                        user.is_you
+                            ? "Turn your own off under Settings"
+                            : user.platform_admin
+                              ? "A platform admin's is reset on the server"
+                              : user.can.update
+                                ? false
+                                : SHARED_ACCOUNT,
+                    run: resetTwoFactor,
                 },
             ],
         },

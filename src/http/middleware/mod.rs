@@ -6,6 +6,7 @@ pub mod ensure_rs_webhook_api_key;
 pub mod ensure_tenant_membership;
 pub mod ensure_tenant_ownership;
 pub mod ensure_trusted_external_domain;
+pub mod ensure_two_factor;
 pub mod ensure_user_enabled;
 pub mod ensure_version;
 pub mod forbid_impersonation;

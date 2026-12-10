@@ -14,6 +14,8 @@ mod setup;
 mod setup_fresh;
 mod store_defaults;
 mod telegram_setup;
+mod two_factor_reset;
+mod user_create;
 use laravel::schedule::{self, Schedule};
 
 /// Commands that drop data, refused in production even with `--force`: a live database is never

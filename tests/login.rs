@@ -5,7 +5,7 @@ use serde_json::json;
 const PLATFORM: &str = "platform.paperless.test";
 
 async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
+    let user = User::factory().without_two_factor().create().await?;
     TenantUser::factory()
         .for_tenant(tenant.id)
         .for_user(user.id)
@@ -51,7 +51,7 @@ async fn platform_admins_sign_in_at_the_platform_domain_and_where_they_are_membe
 ) -> laravel::Result<()> {
     let acme = Tenant::factory().create().await?;
     let globex = Tenant::factory().create().await?;
-    let admin = User::factory().admin().create().await?;
+    let admin = User::factory().admin().without_two_factor().create().await?;
     TenantUser::factory()
         .for_tenant(acme.id)
         .for_user(admin.id)

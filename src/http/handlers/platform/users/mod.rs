@@ -3,6 +3,7 @@ pub mod index_page;
 pub mod password_reset_link_store_action;
 pub mod password_reset_store_action;
 pub mod show_page;
+pub mod two_factor_destroy_action;
 pub mod update_action;
 
 use crate::config::domains::Domains;

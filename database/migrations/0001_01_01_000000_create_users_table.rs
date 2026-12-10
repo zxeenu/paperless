@@ -11,6 +11,14 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("password");
             table.remember_token();
 
+            // Two-factor sign-in: the authenticator secret (encrypted), set before it's
+            // confirmed; when it was confirmed with a first code; hashes of the unused
+            // recovery codes (encrypted); and the last time step accepted, so no code works twice.
+            table.text("two_factor_secret").nullable();
+            table.timestamp("two_factor_confirmed_at").nullable();
+            table.text("two_factor_recovery_codes").nullable();
+            table.big_integer("two_factor_last_step").nullable();
+
             // Platform admins disable sign-in for a user without deleting them.
             table.timestamp("disabled_at").nullable();
             table

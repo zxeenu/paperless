@@ -2,6 +2,7 @@ use crate::http::handlers::{dashboard, platform};
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::models::User;
 use crate::tenancy::{is_platform_only, may_sign_in_at};
+use crate::two_factor;
 use laravel::auth::Auth;
 use laravel::hash::Password;
 use laravel::prelude::*;
@@ -33,47 +34,47 @@ pub struct Login {
     responses(StatusCode::FOUND, StatusCode::UNPROCESSABLE_ENTITY, StatusCode::TOO_MANY_REQUESTS),
     body = Login,
 )]
-pub async fn handler(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Result<Redirect> {
+pub async fn handler(auth: Auth<User>, session: Session, login: ValidRequest<Login>) -> laravel::Result<Redirect> {
     let limit = Limit::per_minute(5);
     let key = format!("login:{}|{}", login.email.to_lowercase(), login.request().ip());
 
     rate_limit::check(&key, limit).await??;
 
-    if let Err(error) = auth
-        .attempt(&login.email, &login.password)
-        .remember(login.remember)
-        .await
-    {
-        rate_limit::hit(&key, limit).await?;
-        return Err(error);
-    }
+    // Checked without signing in, so someone with two-factor isn't signed in until their code.
+    let user = match auth.validate(&login.email, &login.password).await? {
+        // Same answer as a wrong password for an account in another organization, so this page
+        // doesn't reveal accounts elsewhere.
+        Some(user) if may_sign_in_at(&user, &login.request().host()).await? => user,
+        _ => {
+            rate_limit::hit(&key, limit).await?;
 
-    let Some(user) = auth.user().await? else {
-        laravel::abort!(StatusCode::UNAUTHORIZED);
+            let mut errors = InvalidInput::new();
+            errors.add("email", "These credentials do not match our records.");
+            return Err(errors.into());
+        }
     };
-
-    // Same answer as a wrong password, so this page doesn't reveal accounts in other
-    // organizations.
-    if !may_sign_in_at(&user, &login.request().host()).await? {
-        auth.logout().await?;
-        rate_limit::hit(&key, limit).await?;
-
-        let mut errors = InvalidInput::new();
-        errors.add("email", "These credentials do not match our records.");
-        return Err(errors.into());
-    }
 
     rate_limit::clear(&key).await?;
 
     if user.is_disabled() {
-        auth.logout().await?;
-
         let mut errors = InvalidInput::new();
         errors.add("email", "This account has been disabled.");
         return Err(errors.into());
     }
 
-    if user.is_platform_admin() && is_platform_only(&login.request().host()).await? {
+    if user.has_two_factor() {
+        two_factor::start_challenge(&session, &user, login.remember);
+        return Ok(Redirect::to("/two-factor-challenge"));
+    }
+
+    auth.login(&user).remember(login.remember).await?;
+
+    home(&user, &login.request().host()).await
+}
+
+/// Where someone goes once signed in: the page they were trying to reach, or else their home.
+pub async fn home(user: &User, host: &str) -> laravel::Result<Redirect> {
+    if user.is_platform_admin() && is_platform_only(host).await? {
         return Ok(Redirect::intended(platform::users::index_page::handler, ()));
     }
 

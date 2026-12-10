@@ -50,7 +50,9 @@ async fn people_change_their_name_but_not_their_email(app: Application) -> larav
 #[laravel::test]
 async fn people_change_their_password_with_their_current_one(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let ada = member_of(&tenant).await?;
+    let mut ada = member_of(&tenant).await?;
+    // Signing in below is about the password alone.
+    app::two_factor::turn_off(&mut ada).await?;
     let change = |body: serde_json::Value| {
         app.put("/settings/password")
             .header("Host", &tenant.domain)

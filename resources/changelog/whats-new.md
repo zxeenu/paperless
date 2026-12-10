@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Two-factor sign-in: under Settings → Security, add Paperless to an authenticator app on your phone, and signing in then asks for a code from it as well as your password. You get recovery codes for when your phone is lost. Platform admins and anyone who manages people, roles, access or the organization must have it, and an organization can require it of everyone. An administrator can reset it for someone who has lost both their phone and their codes.
 - The home page now says plainly who Paperless is for: approving PDFs inside your organization, with a self-hosted audit trail. It also lists what it isn't built for yet, such as signers from outside your organization.
 - Platform admins can now set any organization setting for every organization, or for one, and choose whether organizations may change it. A setting the platform has fixed shows as "Set by the platform" on your Organization page.
 - Don't know where to sign in? "Find its sign-in page" on the main sign-in page emails you a link to each of your organizations' sign-in pages. Organization admins can leave their organization out of these emails in its settings.

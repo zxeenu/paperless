@@ -62,6 +62,8 @@ pub struct UserListItem {
     /// Why the viewer can't impersonate this user, or `null` when they can. Only filled in when
     /// the viewer may impersonate at all.
     pub impersonation_refusal: Option<String>,
+    /// Whether signing in asks them for a code from an authenticator app.
+    pub two_factor: bool,
 }
 
 /// The organization's members, alphabetically.
@@ -129,6 +131,7 @@ pub async fn handler(viewer: Authenticated<User>, Query(filters): Query<UsersQue
                 is_you: user.id == viewer.id,
                 can,
                 impersonation_refusal,
+                two_factor: user.has_two_factor(),
                 platform_admin: user.role == UserRole::PlatformAdmin,
                 role: membership.role.clone(),
                 joined_at: membership.created_at.to_string(),

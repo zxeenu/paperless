@@ -18,6 +18,8 @@ pub struct SettingsPageProps {
     pub notifications: Vec<NotificationSettingItem>,
     /// Their Telegram connection, while people can connect Telegram.
     pub telegram: Option<TelegramSettings>,
+    /// Whether signing in asks for a code from their authenticator app.
+    pub two_factor_enabled: bool,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -88,6 +90,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
             },
             notifications,
             telegram,
+            two_factor_enabled: user.has_two_factor(),
         },
     ))
 }

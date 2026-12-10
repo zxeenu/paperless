@@ -1,7 +1,8 @@
-import { router, useForm } from "@inertiajs/react";
+import { Link, router, useForm } from "@inertiajs/react";
 import {
     Alert,
     Anchor,
+    Badge,
     Box,
     Button,
     Divider,
@@ -20,6 +21,7 @@ import {
     IconBrandTelegram,
     IconExternalLink,
     IconLock,
+    IconShieldCheck,
     IconUser,
 } from "@tabler/icons-react";
 import { type FormEvent, type ReactNode, useState } from "react";
@@ -306,7 +308,42 @@ function PasswordForm() {
     );
 }
 
-export default function SettingsIndex({ title, profile, notifications, telegram }: PageProps) {
+function TwoFactorCard({ enabled }: { enabled: boolean }) {
+    return (
+        <Paper withBorder radius="sm" p="md" mt="md">
+            <Group justify="space-between" wrap="nowrap">
+                <Box>
+                    <Group gap="xs">
+                        <Title order={4}>Two-factor sign-in</Title>
+                        <Badge color={enabled ? "green" : "gray"} variant="light">
+                            {enabled ? "On" : "Off"}
+                        </Badge>
+                    </Group>
+                    <Text size="xs" c="dimmed">
+                        Signing in asks for a code from an app on your phone as well as your
+                        password.
+                    </Text>
+                </Box>
+                <Button
+                    component={Link}
+                    href="/settings/two-factor"
+                    variant="light"
+                    leftSection={<IconShieldCheck size={16} />}
+                >
+                    {enabled ? "Manage" : "Set up"}
+                </Button>
+            </Group>
+        </Paper>
+    );
+}
+
+export default function SettingsIndex({
+    title,
+    profile,
+    notifications,
+    telegram,
+    two_factor_enabled,
+}: PageProps) {
     return (
         <Stack gap="lg">
             <PageHeader title={title} description="Manage your account." />
@@ -357,6 +394,7 @@ export default function SettingsIndex({ title, profile, notifications, telegram 
                 )}
 
                 <Tabs.Panel value="security">
+                    <TwoFactorCard enabled={two_factor_enabled} />
                     <PasswordForm />
                 </Tabs.Panel>
             </Tabs>

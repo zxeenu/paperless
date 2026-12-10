@@ -1,5 +1,6 @@
 use laravel::Enum;
 use laravel::auth::{Access, Authenticatable, RememberToken, policy};
+use laravel::crypt::Encrypted;
 use laravel::db::sqlx::types::uuid;
 use laravel::hash::PasswordHash;
 use laravel::mail::Address;
@@ -35,6 +36,18 @@ pub struct User {
     pub password: PasswordHash,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
+    /// The authenticator app's secret, in base32. Set when setup starts; only counts once
+    /// `two_factor_confirmed_at` is set.
+    #[serde(skip)]
+    pub two_factor_secret: Option<Encrypted<String>>,
+    /// When a first code confirmed the authenticator app, turning two-factor sign-in on.
+    pub two_factor_confirmed_at: Option<Timestamp>,
+    /// SHA-256 hashes of the recovery codes not yet used.
+    #[serde(skip)]
+    pub two_factor_recovery_codes: Option<Encrypted<Vec<String>>>,
+    /// The last authenticator time step accepted, so a code can't be used twice.
+    #[serde(skip)]
+    pub two_factor_last_step: Option<i64>,
     /// Set while a platform admin has blocked the user from signing in.
     pub disabled_at: Option<Timestamp>,
     pub disabled_by_user_id: Option<uuid::Uuid>,
@@ -68,6 +81,11 @@ impl User {
 
     pub fn is_customer(&self) -> bool {
         self.role == UserRole::Customer
+    }
+
+    /// Whether signing in asks for a code from their authenticator app.
+    pub fn has_two_factor(&self) -> bool {
+        self.two_factor_confirmed_at.is_some() && self.two_factor_secret.is_some()
     }
 
     pub fn is_disabled(&self) -> bool {
@@ -326,6 +344,17 @@ impl UserFactory {
             email: fake.unique().email(),
             email_verified_at: laravel::now(),
             password: "password",
+            two_factor_secret: crate::two_factor::new_secret(),
+            two_factor_confirmed_at: laravel::now(),
+        })
+    }
+
+    /// Someone who hasn't set up two-factor sign-in. Everyone else is made with it on, as anyone
+    /// with privileges must have it.
+    pub fn without_two_factor(self) -> Self {
+        self.state(|user, _| {
+            user.two_factor_secret(None::<String>)
+                .two_factor_confirmed_at(None::<Timestamp>)
         })
     }
 

@@ -36,7 +36,6 @@ One item per area, for what isn't covered elsewhere. Each links to its own secti
 - [ ] **Secrets and cryptography.**
     - [ ] Rotation for every secret, written down: `APP_KEY` (sessions and signed URLs), the RustFS webhook token (Documents and uploads), storage keys, mail and Telegram credentials, with which ones sign people out.
     - [ ] Secrets from files as well as variables (`*_FILE`, for Docker secrets) so a secrets manager can provide them; never logged or shown in page data.
-    - [ ] Two-factor recovery: recovery codes, and an admin-assisted reset that's recorded and tells the person.
     - [ ] If certificate-based signing arrives (PAdES), decide key custody first: per organization or platform, kept in an HSM or KMS rather than on disk, and how it's rotated and revoked.
     - [ ] Reproducible builds: pinned toolchains and base images (by digest), `Cargo.lock` and `package-lock.json` respected, and the same commit producing the same image.
 - [ ] **Object storage, set up and checked.** `setup` (`src/console/setup.rs`) only creates the bucket and its upload notification; nothing sets or checks the rest. Each of these is applied by `setup` through the S3 API, and checked by `storage:check` (below):

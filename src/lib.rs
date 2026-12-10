@@ -20,6 +20,7 @@ pub mod signing;
 pub mod telegram;
 pub mod tenancy;
 pub mod testing;
+pub mod two_factor;
 pub mod uploads;
 
 pub use app::{configure, create};

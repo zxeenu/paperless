@@ -1,0 +1,14 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ headline }}</h1>
+    <p>Hi {{ name }},</p>
+    <p>{{ message }}</p>
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}
+        If this wasn't you, change your password straight away and tell your organization's administrator: someone may have access to your account.
+    {% endcall %}
+{% endblock %}

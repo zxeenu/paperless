@@ -26,6 +26,9 @@ async fn demo_admin_command(
     /// runs.
     #[arg(long)]
     password: Option<String>,
+    /// Its name, for a new account.
+    #[arg(long, default_value = "Demo admin")]
+    name: String,
     console: &mut Console,
 ) -> laravel::Result<u8> {
     let Some(tenant) = organization(console, &tenant).await? else {
@@ -50,7 +53,7 @@ async fn demo_admin_command(
         return Ok(1);
     }
 
-    let demo = demo_admin(console, &tenant, &email).await?;
+    let demo = demo_admin(console, &tenant, &email, &name).await?;
     prefill_sign_in(console, &demo, password.as_deref()).await?;
 
     Ok(0)
@@ -93,12 +96,12 @@ async fn organization(console: &mut Console, slug: &str) -> laravel::Result<Opti
 }
 
 /// The demo account, created if it's missing, holding the organization's Admin role.
-async fn demo_admin(console: &mut Console, tenant: &Tenant, email: &str) -> laravel::Result<User> {
+async fn demo_admin(console: &mut Console, tenant: &Tenant, email: &str, name: &str) -> laravel::Result<User> {
     let user = match User::query().filter(User::email.eq(email)).first().await? {
         Some(user) => user,
         None => {
             let user = create!(User {
-                name: "Demo".to_string(),
+                name: name.to_string(),
                 email: email.to_string(),
                 email_verified_at: laravel::now().timestamp(),
                 role: UserRole::Customer,

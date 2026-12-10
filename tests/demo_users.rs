@@ -49,6 +49,16 @@ async fn the_demo_admin_signs_in_with_the_prefilled_password(app: Application) -
 
     // The organization's Admin, not a platform admin.
     assert!(!demo.is_platform_admin());
+
+    // Being prefilled doesn't exempt it from two-factor sign-in; the platform's list does.
+    app.get("/users")
+        .header("Host", PLATFORM)
+        .acting_as(&demo)
+        .await
+        .assert_redirect_to("/settings/two-factor");
+    app.command("settings:set two_factor_exempt_emails demo@paperless.org")
+        .await
+        .assert_successful();
     app.get("/users")
         .header("Host", PLATFORM)
         .acting_as(&demo)

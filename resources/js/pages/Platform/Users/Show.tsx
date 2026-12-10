@@ -20,6 +20,7 @@ import {
     IconBuilding,
     IconKey,
     IconLink,
+    IconShieldOff,
     IconShieldStar,
     IconUserMinus,
     IconUserShare,
@@ -113,6 +114,18 @@ function sendPasswordReset(user: User) {
                 {},
                 { preserveScroll: true, onSuccess: (page) => showPasswordLink(page.flash, user) },
             ),
+    });
+}
+
+function resetTwoFactor(user: User) {
+    modals.openConfirmModal({
+        title: `Reset ${user.name}'s two-factor sign-in?`,
+        children:
+            "Only do this once you're sure it's really them asking, outside Paperless. Two-factor sign-in is turned off for them and they're signed out everywhere; they get an email saying so, and set it up again when they next sign in where it's required.",
+        labels: { confirm: "Reset", cancel: "Cancel" },
+        confirmProps: { color: "red" },
+        onConfirm: () =>
+            router.delete(`/platform/users/${user.id}/two-factor`, { preserveScroll: true }),
     });
 }
 
@@ -288,6 +301,17 @@ export default function PlatformUserShow(props: PageProps) {
                         >
                             Send password reset
                         </Button>
+                        {user.two_factor && !user.is_you && !user.platform_admin && (
+                            <Button
+                                size="sm"
+                                variant="default"
+                                color="red"
+                                leftSection={<IconShieldOff size={16} />}
+                                onClick={() => resetTwoFactor(user)}
+                            >
+                                Reset two-factor
+                            </Button>
+                        )}
                     </Group>
                 }
             />

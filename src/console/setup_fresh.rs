@@ -5,13 +5,19 @@ use laravel::process::{OutputKind, Process};
 
 use crate::config::domains::Domains;
 
-const DEV_ADMIN_EMAIL: &str = "admin@paperless.org";
-const DEV_ADMIN_PASSWORD: &str = "password";
-const DEMO_ADMIN_EMAIL: &str = "demo@paperless.org";
-const DEMO_ADMIN_PASSWORD: &str = "password";
+/// Every development account's password.
+const DEV_PASSWORD: &str = "password";
+const PLATFORM_ADMIN: &str = "platform.admin@eggbase.net";
+const ADMIN: &str = "admin@eggbase.net";
+const USER: &str = "user@eggbase.net";
+const DEMO_USER: &str = "demo.user@eggbase.net";
+/// Filled in on the platform domain's sign-in page.
+const DEMO_ADMIN: &str = "demo.admin@eggbase.net";
 
-/// Migrate, provision, and seed a fresh development environment: sample organizations and users,
-/// the dev admin, the demo admin the sign-in page fills in, and the features worth having locally.
+/// Migrate, provision, and seed a fresh development environment: Eggbase on the platform domain
+/// and Acme beside it, an account for each kind of person (all with the password `password`),
+/// sample members, and the features worth having locally. Only the two demo accounts are exempt
+/// from two-factor sign-in, so the others go through setting it up and the code step.
 #[command("setup:fresh:dev")]
 async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
     if is_production() {
@@ -21,6 +27,7 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
 
     let platform = laravel::config().section::<Domains>().platform.clone();
     let acme = format!("acme.{platform}");
+    let exempt = [DEMO_USER, DEMO_ADMIN].join(", ");
     run_steps(
         console,
         &[
@@ -30,21 +37,21 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
             &["db:seed", "permissions"],
             &[
                 "platform:admin",
-                DEV_ADMIN_EMAIL,
+                PLATFORM_ADMIN,
                 "--name",
-                "Development admin",
+                "Platform admin",
                 "--password",
-                DEV_ADMIN_PASSWORD,
+                DEV_PASSWORD,
             ],
             &[
                 "organization:create",
-                "PAPERLESS",
+                "Eggbase",
                 "--slug",
-                "paperless",
+                "eggbase",
                 "--domain",
                 &platform,
                 "--admin",
-                DEV_ADMIN_EMAIL,
+                PLATFORM_ADMIN,
             ],
             &[
                 "organization:create",
@@ -54,19 +61,60 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
                 "--domain",
                 &acme,
                 "--admin",
-                DEV_ADMIN_EMAIL,
+                PLATFORM_ADMIN,
+            ],
+            &[
+                "user:create",
+                ADMIN,
+                "--name",
+                "Admin",
+                "--tenant",
+                "eggbase",
+                "--password",
+                DEV_PASSWORD,
+            ],
+            &[
+                "organization:create",
+                "Eggbase",
+                "--slug",
+                "eggbase",
+                "--domain",
+                &platform,
+                "--admin",
+                ADMIN,
+            ],
+            &[
+                "user:create",
+                USER,
+                "--name",
+                "User",
+                "--tenant",
+                "eggbase",
+                "--password",
+                DEV_PASSWORD,
+            ],
+            &[
+                "user:create",
+                DEMO_USER,
+                "--name",
+                "Demo user",
+                "--tenant",
+                "eggbase",
+                "--password",
+                DEV_PASSWORD,
             ],
             &[
                 "demo:admin",
-                DEMO_ADMIN_EMAIL,
+                DEMO_ADMIN,
                 "--tenant",
-                "paperless",
+                "eggbase",
                 "--password",
-                DEMO_ADMIN_PASSWORD,
+                DEV_PASSWORD,
             ],
-            &["demo:users", "--tenant", "paperless", "--count", "10"],
+            &["demo:users", "--tenant", "eggbase", "--count", "10"],
             &["demo:users", "--tenant", "acme", "--count", "10"],
             &["settings:defaults"],
+            &["settings:set", "two_factor_exempt_emails", &exempt],
             &["feature:enable", "registration"],
             &["feature:enable", "telegram"],
             &["feature:enable", "ops_telegram"],
@@ -76,7 +124,7 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
     )
     .await?;
     console.success(format!(
-        "Development environment ready. Sign in as {DEV_ADMIN_EMAIL} / {DEV_ADMIN_PASSWORD} (platform admin), or {DEMO_ADMIN_EMAIL} / {DEMO_ADMIN_PASSWORD} (PAPERLESS's Admin, filled in on the sign-in page)."
+        "Development environment ready. Every account below signs in with `{DEV_PASSWORD}`:\n  {PLATFORM_ADMIN} (platform admin; sets up two-factor at first sign-in)\n  {ADMIN} (Eggbase's Admin; sets up two-factor at first sign-in)\n  {USER} (an Eggbase member; two-factor optional)\n  {DEMO_USER} (an Eggbase member; exempt from two-factor)\n  {DEMO_ADMIN} (Eggbase's Admin, filled in on the sign-in page; exempt from two-factor)"
     ));
 
     Ok(0)

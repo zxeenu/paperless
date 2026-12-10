@@ -1,4 +1,5 @@
 use app::models::{PermissionName, Role, Tenant, TenantUser, User};
+use app::testing::two_factor_code;
 use laravel::auth::ResetPasswordEmail;
 use laravel::mail;
 use laravel::testing::prelude::*;
@@ -13,6 +14,11 @@ async fn member_of(tenant: &Tenant, user: User) -> laravel::Result<User> {
         .create()
         .await?;
 
+    Ok(user)
+}
+
+async fn without_two_factor(mut user: User) -> laravel::Result<User> {
+    app::two_factor::turn_off(&mut user).await?;
     Ok(user)
 }
 
@@ -309,7 +315,7 @@ async fn platform_admins_send_password_reset_links_to_the_users_organization(app
     let mail = mail::fake();
     let admin = User::factory().admin().create().await?;
     let tenant = Tenant::factory().create().await?;
-    let user = member_of(&tenant, User::factory().create().await?).await?;
+    let user = member_of(&tenant, User::factory().without_two_factor().create().await?).await?;
 
     let sent = app
         .post(format!("/platform/users/{}/password-reset", user.id))
@@ -368,7 +374,7 @@ async fn platform_admins_send_password_reset_links_to_the_users_organization(app
 
 #[laravel::test]
 async fn signing_in_on_the_platform_domain_opens_the_user_list(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().admin().create().await?;
+    let admin = User::factory().admin().without_two_factor().create().await?;
 
     app.post("/login")
         .header("Host", PLATFORM)
@@ -386,7 +392,7 @@ async fn a_tenant_on_the_platform_domain_keeps_its_own_pages(app: Application) -
         .create()
         .await?;
     let admin = member_of(&tenant, User::factory().admin().create().await?).await?;
-    let user = member_of(&tenant, named("Ada").await?).await?;
+    let user = member_of(&tenant, without_two_factor(named("Ada").await?).await?).await?;
 
     // Members sign in to their dashboard, and see the organization's pages.
     app.post("/login")
@@ -404,9 +410,16 @@ async fn a_tenant_on_the_platform_domain_keeps_its_own_pages(app: Application) -
         .equals("platform_url", serde_json::Value::Null);
 
     // Platform admins see the organization too, with the platform pages beside it.
-    app.post("/login")
+    let password = app
+        .post("/login")
         .header("Host", PLATFORM)
         .json(json!({ "email": admin.email, "password": "password" }))
+        .await;
+    password.assert_redirect_to("/two-factor-challenge");
+    app.post("/two-factor-challenge")
+        .header("Host", PLATFORM)
+        .with_cookies_from(&password)
+        .json(json!({ "code": two_factor_code(&admin, 0) }))
         .await
         .assert_redirect_to("/dashboard");
     app.get("/documents")

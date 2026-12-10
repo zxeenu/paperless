@@ -19,6 +19,8 @@ pub enum ConfigKey {
     DocumentsPerPage,
     #[serde(rename = "login.hide_from_sign_in_emails")]
     HideFromSignInEmails,
+    #[serde(rename = "security.require_two_factor")]
+    RequireTwoFactor,
 }
 
 /// What kind of value a setting holds.
@@ -125,6 +127,7 @@ impl ConfigKeyDefinition for ConfigKey {
         ConfigKey::ShowFolders,
         ConfigKey::DocumentsPerPage,
         ConfigKey::HideFromSignInEmails,
+        ConfigKey::RequireTwoFactor,
     ];
 
     fn name(self) -> &'static str {
@@ -133,6 +136,7 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::ShowFolders => "navigation.show_folders",
             ConfigKey::DocumentsPerPage => "documents.per_page",
             ConfigKey::HideFromSignInEmails => "login.hide_from_sign_in_emails",
+            ConfigKey::RequireTwoFactor => "security.require_two_factor",
         }
     }
 
@@ -142,6 +146,7 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::ShowFolders => ConfigType::Bool,
             ConfigKey::DocumentsPerPage => ConfigType::Number,
             ConfigKey::HideFromSignInEmails => ConfigType::Bool,
+            ConfigKey::RequireTwoFactor => ConfigType::Bool,
         }
     }
 
@@ -151,6 +156,7 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::ShowFolders => json!(true),
             ConfigKey::DocumentsPerPage => json!(25),
             ConfigKey::HideFromSignInEmails => json!(false),
+            ConfigKey::RequireTwoFactor => json!(false),
         }
     }
 
@@ -160,6 +166,7 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::ShowFolders => "Show Folders",
             ConfigKey::DocumentsPerPage => "Documents per page",
             ConfigKey::HideFromSignInEmails => "Leave out of sign-in emails",
+            ConfigKey::RequireTwoFactor => "Require two-factor sign-in for everyone",
         }
     }
 
@@ -172,6 +179,9 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::DocumentsPerPage => "How many documents the document lists show at once, from 5 to 100.",
             ConfigKey::HideFromSignInEmails => {
                 "People who don't know where to sign in can ask the platform to email them a link to each of their organizations' sign-in pages. Turn this on to leave this organization out, so its address is never sent that way. Members can still sign in at its own address."
+            }
+            ConfigKey::RequireTwoFactor => {
+                "Members who can manage people, roles, access or the organization always need a code from an authenticator app to sign in. Turn this on to require it of every member: anyone without it is asked to set it up before they can carry on."
             }
         }
     }

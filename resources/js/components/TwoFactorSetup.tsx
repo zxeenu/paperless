@@ -1,0 +1,166 @@
+import { useForm } from "@inertiajs/react";
+import {
+    Alert,
+    Anchor,
+    Button,
+    Code,
+    CopyButton,
+    Group,
+    Image,
+    Paper,
+    PasswordInput,
+    SimpleGrid,
+    Stack,
+    Text,
+    TextInput,
+    Title,
+} from "@mantine/core";
+import { IconAlertTriangle } from "@tabler/icons-react";
+import type { FormEvent, ReactNode } from "react";
+import type { components } from "@/types/api";
+
+/** The pieces of setting up two-factor sign-in, shared by the settings page and the page that
+ * asks for it before anything else. */
+
+type Setup = NonNullable<components["schemas"]["TwoFactorPageProps"]["setup"]>;
+
+const KEEP = { preserveScroll: true };
+
+export function Card({ title, children }: { title: string; children: ReactNode }) {
+    return (
+        <Paper withBorder radius="sm" p="md">
+            <Stack gap="md">
+                <Title order={4}>{title}</Title>
+                {children}
+            </Stack>
+        </Paper>
+    );
+}
+
+/** Asks for the current password before an action that changes how they sign in. */
+export function PasswordAction({
+    method,
+    url,
+    label,
+    color,
+}: {
+    method: "post" | "delete";
+    url: string;
+    label: string;
+    color?: string;
+}) {
+    const form = useForm({ current_password: "" });
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.submit(method, url, { ...KEEP, onFinish: () => form.reset() });
+    }
+
+    return (
+        <form onSubmit={submit}>
+            <Group align="flex-end">
+                <PasswordInput
+                    label="Your password"
+                    autoComplete="current-password"
+                    required
+                    value={form.data.current_password}
+                    onChange={(event) =>
+                        form.setData("current_password", event.currentTarget.value)
+                    }
+                    error={form.errors.current_password}
+                    style={{ flex: 1 }}
+                />
+                <Button type="submit" color={color} loading={form.processing}>
+                    {label}
+                </Button>
+            </Group>
+        </form>
+    );
+}
+
+export function SetupSteps({ setup }: { setup: Setup }) {
+    const form = useForm({ code: "" });
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.post("/settings/two-factor/confirmation", { ...KEEP, onError: () => form.reset() });
+    }
+
+    return (
+        <Card title="Add Paperless to your authenticator app">
+            <Text size="sm">
+                Scan this code with an authenticator app, such as Google Authenticator, Microsoft
+                Authenticator, 1Password or Bitwarden.
+            </Text>
+            <Image
+                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(setup.qr_svg)}`}
+                alt="QR code for your authenticator app"
+                w={200}
+                h={200}
+                bg="white"
+                radius="sm"
+            />
+            <Text size="sm">
+                Can't scan it? Enter this key instead:{" "}
+                <CopyButton value={setup.secret}>
+                    {({ copied, copy }) => (
+                        <Anchor component="button" type="button" onClick={copy}>
+                            <Code>{setup.secret}</Code> {copied ? "Copied" : "Copy"}
+                        </Anchor>
+                    )}
+                </CopyButton>
+            </Text>
+            <form onSubmit={submit}>
+                <Group align="flex-end">
+                    <TextInput
+                        label="The code your app shows"
+                        placeholder="123456"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={8}
+                        required
+                        value={form.data.code}
+                        onChange={(event) => form.setData("code", event.currentTarget.value)}
+                        error={form.errors.code}
+                        style={{ flex: 1 }}
+                    />
+                    <Button type="submit" loading={form.processing}>
+                        Turn on
+                    </Button>
+                </Group>
+            </form>
+        </Card>
+    );
+}
+
+export function RecoveryCodes({ codes }: { codes: string[] }) {
+    return (
+        <Alert
+            color="yellow"
+            icon={<IconAlertTriangle size={16} />}
+            title="Save your recovery codes now"
+        >
+            <Stack gap="sm">
+                <Text size="sm">
+                    If you lose your phone, each of these signs you in once instead of a code from
+                    your app. Keep them somewhere safe, like a password manager. They won't be shown
+                    again.
+                </Text>
+                <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
+                    {codes.map((code) => (
+                        <Code key={code}>{code}</Code>
+                    ))}
+                </SimpleGrid>
+                <Group>
+                    <CopyButton value={codes.join("\n")}>
+                        {({ copied, copy }) => (
+                            <Button size="xs" variant="light" onClick={copy}>
+                                {copied ? "Copied" : "Copy all"}
+                            </Button>
+                        )}
+                    </CopyButton>
+                </Group>
+            </Stack>
+        </Alert>
+    );
+}

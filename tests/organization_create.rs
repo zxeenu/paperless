@@ -73,15 +73,21 @@ async fn organizations_need_a_free_domain_and_a_known_admin(app: Application) ->
 /// The steps of `setup:fresh:dev` after migrating and provisioning storage, in its order.
 #[laravel::test]
 async fn the_development_setup_steps_fit_together(app: Application) -> laravel::Result<()> {
+    let platform = "platform.paperless.test";
     for step in [
         "db:seed permissions",
-        "platform:admin admin@paperless.org --name Dev --password password@123",
-        "organization:create PAPERLESS --slug paperless --domain platform.paperless.test --admin admin@paperless.org",
-        "organization:create Acme --slug acme --domain acme.platform.paperless.test --admin admin@paperless.org",
-        "demo:admin demo@paperless.org --tenant paperless --password password",
-        "demo:users --tenant paperless --count 10",
+        "platform:admin platform.admin@eggbase.net --name Platform --password password",
+        "organization:create Eggbase --slug eggbase --domain platform.paperless.test --admin platform.admin@eggbase.net",
+        "organization:create Acme --slug acme --domain acme.platform.paperless.test --admin platform.admin@eggbase.net",
+        "user:create admin@eggbase.net --name Admin --tenant eggbase --password password",
+        "organization:create Eggbase --slug eggbase --domain platform.paperless.test --admin admin@eggbase.net",
+        "user:create user@eggbase.net --name User --tenant eggbase --password password",
+        "user:create demo.user@eggbase.net --name Demo --tenant eggbase --password password",
+        "demo:admin demo.admin@eggbase.net --tenant eggbase --password password",
+        "demo:users --tenant eggbase --count 10",
         "demo:users --tenant acme --count 10",
         "settings:defaults",
+        "settings:set two_factor_exempt_emails demo.user@eggbase.net,demo.admin@eggbase.net",
         "feature:enable registration",
         "feature:enable telegram",
         "feature:enable ops_telegram",
@@ -91,25 +97,55 @@ async fn the_development_setup_steps_fit_together(app: Application) -> laravel::
         app.command(step).await.assert_successful();
     }
 
-    let demo = User::query()
-        .filter(User::email.eq("demo@paperless.org"))
-        .first_or_fail()
-        .await?;
+    let account = async |email: &str| User::query().filter(User::email.eq(email)).first_or_fail().await;
+
+    // Everyone signs in with the password; none has two-factor yet.
+    for (email, host) in [
+        ("platform.admin@eggbase.net", platform),
+        ("platform.admin@eggbase.net", "acme.platform.paperless.test"),
+        ("admin@eggbase.net", platform),
+        ("user@eggbase.net", platform),
+        ("demo.user@eggbase.net", platform),
+        ("demo.admin@eggbase.net", platform),
+    ] {
+        app.post("/login")
+            .header("Host", host)
+            .json(json!({ "email": email, "password": "password", "remember": false }))
+            .await
+            .assert_redirect()
+            .assert_authenticated_as(&account(email).await?);
+    }
+
+    // The admins are sent to set it up first; the member and the demo accounts carry on.
+    app.get("/platform/users")
+        .header("Host", platform)
+        .acting_as(&account("platform.admin@eggbase.net").await?)
+        .await
+        .assert_redirect_to("/settings/two-factor");
     app.get("/users")
-        .header("Host", "platform.paperless.test")
-        .acting_as(&demo)
+        .header("Host", platform)
+        .acting_as(&account("admin@eggbase.net").await?)
+        .await
+        .assert_redirect_to("/settings/two-factor");
+    app.get("/users")
+        .header("Host", platform)
+        .acting_as(&account("demo.admin@eggbase.net").await?)
         .await
         .assert_ok();
-    let admin = User::query()
-        .filter(User::email.eq("admin@paperless.org"))
-        .first_or_fail()
-        .await?;
-    app.post("/login")
-        .header("Host", "acme.platform.paperless.test")
-        .json(json!({ "email": "admin@paperless.org", "password": "password@123", "remember": false }))
+    for email in ["user@eggbase.net", "demo.user@eggbase.net"] {
+        app.get("/dashboard")
+            .header("Host", platform)
+            .acting_as(&account(email).await?)
+            .await
+            .assert_ok();
+    }
+
+    app.get("/login")
+        .header("Host", platform)
         .await
-        .assert_redirect()
-        .assert_authenticated_as(&admin);
+        .assert_inertia()
+        .equals("prefill_email", "demo.admin@eggbase.net")
+        .equals("prefill_password", "password");
 
     Ok(())
 }

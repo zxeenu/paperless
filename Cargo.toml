@@ -36,6 +36,8 @@ model-macros = { path = "crates/model-macros" }
 lopdf = "0.48.0"
 png = "0.18.1"
 flate2 = "1.1.11"
+totp-rs = { version = "6.0.0", features = ["otpauth", "gen_secret"] }
+qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
 
 # Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
 [profile.dev]

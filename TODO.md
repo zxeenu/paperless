@@ -20,18 +20,18 @@ This file is near-term work. The security and compliance backlog, and ideas for 
     - [ ] Before removing or disabling someone, show the running workflows they're a pending signatory in, and ask to replace them first (depends on changing signatories mid-flow, above).
     - [ ] An admin action to replace a departed or disabled signatory with another member, audited like any participant change.
     - [ ] An organization alert (see Organizations and platform) for workflows waiting on someone who can no longer sign, and the same on the workflow's approvals page for its creator.
-- [ ] **Two-factor sign-in.** A signature only proves someone was signed in to that account, so a stolen password is a forged signature. An authenticator app (TOTP) with recovery codes, and passkeys (WebAuthn) later.
-    - [ ] Set up and removed under Settings; recovery codes shown once and stored hashed; changes recorded in the user log.
-    - [ ] **Required for privileged roles.** Platform admins always need it. So does anyone holding a permission that changes access or acts as someone else (`users.manage`, `users.manage_access`, `users.impersonate`, `roles.manage`, `organization.manage`), in every organization where they hold it; the list lives in code beside `PermissionName`. Beyond that, an organization setting `security.require_two_factor` (`privileged`, the default, or `everyone`), which platform rules can set and lock (see the `settings-and-notifications` skill). Someone who needs it and hasn't set it up is sent to set it up after their password, and can't do anything else until they have. Granting a privileged role to someone without it says they'll be asked at their next sign-in.
-    - [ ] Signing in asks for the code after the password; rate limited like `/login`; the impersonation and registration handoffs keep working.
-    - [ ] **Recovery.** Ten single-use recovery codes, shown once, stored hashed, regenerated on request (which voids the old ones), with a warning when two are left. Losing the device and the codes: an organization admin (or a platform admin, for platform admins and members of organizations without one) resets the person's two-factor after checking who they are outside Paperless. The reset is recorded in the user log, emails the person, signs them out everywhere, and asks them to set it up again at next sign-in. Nobody can reset their own, and a platform admin's reset needs a second platform admin.
+- [ ] **Two-factor sign-in, what's left.** The authenticator app (TOTP), recovery codes, the requirement and resets work (see Users and accounts in `docs/features.md`). Still to do:
+    - [ ] Record setting up, turning off, resetting and recovery-code use in the user log, once there is one (Organizations and platform).
+    - [ ] Warn on the Settings page and at sign-in when two recovery codes or fewer are left.
+    - [ ] Granting a privileged role (`two_factor::PRIVILEGED`) to someone without two-factor says they'll be asked to set it up before they can carry on.
+    - [ ] Passkeys (WebAuthn) as a second kind of factor.
 
 ## Before a pilot
 
 What a first real organization needs before it relies on Paperless, ahead of broader features. Most of it is tracked in its own section; this is the gate.
 
 - [ ] **Threat model and data-flow diagram,** first, since it makes everything below concrete and gives an auditor something to review. In `docs/security.md`: the assets (documents, signatures, audit trail, accounts, secrets), who might attack and how (an outsider, a malicious member, a compromised admin, a hostile file, a careless operator), the trust boundaries (browser, app, queue worker, Postgres, RustFS, Reverb, Traefik, mail, Telegram), and every flow across them (sign-in, upload, webhook, signing, download, notifications, impersonation). Each threat names its control, or the roadmap item that adds it. A diagram of the same, kept next to it and updated when a flow changes.
-- [ ] Two-factor sign-in (Next up).
+- [ ] Two-factor sign-in: what's left (Next up).
 - [ ] Malware quarantine and sandboxed PDF processing (Documents and uploads).
 - [ ] **A rehearsed restore.** Encrypted, off-server backups of Postgres and the bucket, and a restore rehearsed end to end on a separate machine, timed, with the steps written down (see Backups in `docs/backlog.md`).
 - [ ] **Explicit audit and export behaviour:** what an organization can export about a workflow and its documents, in what format, and how someone outside Paperless checks it (an immutable audit export with a signed summary; see Audit evidence).

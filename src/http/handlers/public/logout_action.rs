@@ -1,4 +1,5 @@
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
+use crate::http::middleware::ensure_two_factor::ensure_two_factor;
 use crate::models::User;
 use laravel::auth::Auth;
 use laravel::prelude::*;
@@ -8,7 +9,7 @@ use route_macros::post;
 #[post(
     path = "/logout",
     group = Web,
-    without_middleware(ensure_tenant_membership),
+    without_middleware(ensure_tenant_membership, ensure_two_factor),
     responses(StatusCode::FOUND),
 )]
 pub async fn handler(auth: Auth<User>) -> laravel::Result<Redirect> {

@@ -139,3 +139,22 @@ pub fn pdf() -> Vec<u8> {
     document.save_to(&mut bytes).expect("writing to memory doesn't fail");
     bytes
 }
+
+/// The code `user`'s authenticator app shows `steps` time steps (of 30 seconds) from now, as
+/// tests enter it at the two-factor challenge.
+pub fn two_factor_code(user: &crate::models::User, steps: i64) -> String {
+    use totp_rs::{Builder, Secret};
+
+    let secret = user
+        .two_factor_secret
+        .as_deref()
+        .expect("the user has two-factor set up");
+    let totp = Builder::new()
+        .with_secret(Secret::try_from_base32(secret).expect("a base32 secret"))
+        .with_account_name(user.email.clone())
+        .build()
+        .expect("a valid secret");
+    let at = laravel::now().timestamp().as_second() + steps * 30;
+
+    totp.generate(at.max(0) as u64).to_string()
+}

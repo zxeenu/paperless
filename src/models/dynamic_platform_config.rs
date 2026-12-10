@@ -21,6 +21,8 @@ pub enum PlatformConfigKey {
     SignInPrefillPassword,
     #[serde(rename = "telegram_server_name")]
     TelegramServerName,
+    #[serde(rename = "two_factor_exempt_emails")]
+    TwoFactorExemptEmails,
 }
 
 /// The most a platform admin can allow a PDF to be, in MB.
@@ -34,6 +36,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
         PlatformConfigKey::SignInPrefillEmail,
         PlatformConfigKey::SignInPrefillPassword,
         PlatformConfigKey::TelegramServerName,
+        PlatformConfigKey::TwoFactorExemptEmails,
     ];
 
     fn name(self) -> &'static str {
@@ -44,6 +47,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::SignInPrefillEmail => "sign_in_prefill_email",
             PlatformConfigKey::SignInPrefillPassword => "sign_in_prefill_password",
             PlatformConfigKey::TelegramServerName => "telegram_server_name",
+            PlatformConfigKey::TwoFactorExemptEmails => "two_factor_exempt_emails",
         }
     }
 
@@ -55,6 +59,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::SignInPrefillEmail => "Prefilled sign-in email",
             PlatformConfigKey::SignInPrefillPassword => "Prefilled sign-in password",
             PlatformConfigKey::TelegramServerName => "Server name in Telegram",
+            PlatformConfigKey::TwoFactorExemptEmails => "Accounts exempt from two-factor sign-in",
         }
     }
 
@@ -78,6 +83,9 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::TelegramServerName => {
                 "How Telegram messages name this server while the “Server name in Telegram” feature is on, such as “staging”. Leave empty to use the platform domain."
             }
+            PlatformConfigKey::TwoFactorExemptEmails => {
+                "Email addresses, separated by commas, that never have to set up two-factor sign-in and can't: shared accounts, such as a demo account whose password is shown to anyone. Everyone listed signs in with their password alone, whatever their role, so list only accounts that guard nothing real."
+            }
         }
     }
 
@@ -88,7 +96,8 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::DemoUrl
             | PlatformConfigKey::SignInPrefillEmail
             | PlatformConfigKey::SignInPrefillPassword
-            | PlatformConfigKey::TelegramServerName => ConfigType::String,
+            | PlatformConfigKey::TelegramServerName
+            | PlatformConfigKey::TwoFactorExemptEmails => ConfigType::String,
         }
     }
 
@@ -99,7 +108,8 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::DemoUrl
             | PlatformConfigKey::SignInPrefillEmail
             | PlatformConfigKey::SignInPrefillPassword
-            | PlatformConfigKey::TelegramServerName => json!(""),
+            | PlatformConfigKey::TelegramServerName
+            | PlatformConfigKey::TwoFactorExemptEmails => json!(""),
         }
     }
 
@@ -121,9 +131,22 @@ impl ConfigKeyDefinition for PlatformConfigKey {
                 }
                 _ => Ok(()),
             },
+            PlatformConfigKey::TwoFactorExemptEmails => match value.as_str() {
+                Some(list) if !email_list(list).all(|email| looks_like_email(&email)) => {
+                    Err("Must be email addresses, separated by commas.")
+                }
+                _ => Ok(()),
+            },
             PlatformConfigKey::SignInPrefillPassword | PlatformConfigKey::TelegramServerName => Ok(()),
         }
     }
+}
+
+/// The addresses in a list separated by commas, spaces or new lines, lowercased.
+fn email_list(list: &str) -> impl Iterator<Item = String> + '_ {
+    list.split([',', ';', ' ', '\n', '\r', '\t'])
+        .filter(|email| !email.is_empty())
+        .map(str::to_lowercase)
 }
 
 /// An `http` or `https` address with a host and no spaces: enough to catch typos.
@@ -213,6 +236,16 @@ impl DynamicPlatformConfig {
     }
 
     /// The platform's value for a text setting, trimmed, or `None` when it's empty.
+    /// Whether `email` is in `two_factor_exempt_emails`.
+    pub async fn exempt_from_two_factor(email: &str) -> laravel::Result<bool> {
+        let list = Self::text(PlatformConfigKey::TwoFactorExemptEmails)
+            .await?
+            .unwrap_or_default();
+        let email = email.to_lowercase();
+
+        Ok(email_list(&list).any(|listed| listed == email))
+    }
+
     pub async fn text(key: PlatformConfigKey) -> laravel::Result<Option<String>> {
         Ok(Self::current(key)
             .await?

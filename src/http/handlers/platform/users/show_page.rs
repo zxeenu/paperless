@@ -28,6 +28,8 @@ pub struct PlatformUser {
     pub created_at: String,
     /// The signed-in admin's own account, which they can't disable, demote or impersonate.
     pub is_you: bool,
+    /// Whether signing in asks them for a code from an authenticator app.
+    pub two_factor: bool,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -82,6 +84,7 @@ pub async fn handler(admin: Authenticated<User>, Bound(user): Bound<User>) -> la
                 disabled_at: user.disabled_at.as_ref().map(ToString::to_string),
                 created_at: user.created_at.to_string(),
                 is_you: user.id == admin.id,
+                two_factor: user.has_two_factor(),
                 name: user.name,
                 email: user.email,
             },
