@@ -4,6 +4,7 @@
 pub mod electronic_signature;
 
 use laravel::db::{self, sqlx::types::uuid};
+use laravel::http::StatusCode;
 use laravel::model::{Relation as _, create};
 use serde_json::json;
 
@@ -54,13 +55,13 @@ async fn decide_in_transaction(
         .lock_for_update()
         .first()
         .await?
-        .ok_or_else(|| laravel::abort(404))?;
+        .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
 
     workflow.ensure_allows(WorkflowAction::Decide)?;
 
     let current_level = workflow
         .current_level
-        .ok_or_else(|| laravel::abort_with(409, "This workflow isn't waiting for decisions."))?;
+        .ok_or_else(|| laravel::abort_with(StatusCode::CONFLICT, "This workflow isn't waiting for decisions."))?;
 
     let level = DocumentWorkflowLevel::query()
         .filter(
@@ -70,7 +71,7 @@ async fn decide_in_transaction(
         )
         .first()
         .await?
-        .ok_or_else(|| laravel::abort_with(409, "This workflow isn't waiting for decisions."))?;
+        .ok_or_else(|| laravel::abort_with(StatusCode::CONFLICT, "This workflow isn't waiting for decisions."))?;
 
     let participant = DocumentWorkflowParticipant::query()
         .filter(
@@ -80,10 +81,15 @@ async fn decide_in_transaction(
         )
         .first()
         .await?
-        .ok_or_else(|| laravel::abort_with(403, "You aren't a signatory in this workflow's current level."))?;
+        .ok_or_else(|| {
+            laravel::abort_with(
+                StatusCode::FORBIDDEN,
+                "You aren't a signatory in this workflow's current level.",
+            )
+        })?;
 
     if participant.status != ParticipantStatus::Pending {
-        laravel::abort!(409, "You've already decided on this workflow.");
+        laravel::abort!(StatusCode::CONFLICT, "You've already decided on this workflow.");
     }
 
     // Each step is boxed so no single future grows large enough to overflow the stack.
@@ -116,7 +122,7 @@ async fn approve(
         .decided_name(Some(actor.name.clone()))
         .decided_email(Some(actor.email.clone()))
         .await?;
-    laravel::abort_if(updated == 0, 409)?;
+    laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
     audit(
         workflow,
@@ -147,7 +153,7 @@ async fn approve(
         .status(WorkflowLevelStatus::Approved)
         .completed_at(Some(laravel::now()))
         .await?;
-    laravel::abort_if(updated == 0, 409)?;
+    laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
     let next_level = DocumentWorkflowLevel::query()
         .filter(
@@ -172,10 +178,10 @@ async fn activate(workflow: &DocumentWorkflow, mut level: DocumentWorkflowLevel,
         .status(WorkflowLevelStatus::Active)
         .activated_at(Some(laravel::now()))
         .await?;
-    laravel::abort_if(updated == 0, 409)?;
+    laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
     let updated = workflow.versioned_update().current_level(Some(level.level)).await?;
-    laravel::abort_if(updated == 0, 409)?;
+    laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
     audit(
         workflow,
@@ -221,7 +227,7 @@ async fn complete(workflow: &DocumentWorkflow, actor: &User) -> laravel::Result<
         .current_level(None::<i16>)
         .completed_at(Some(laravel::now()))
         .await?;
-    laravel::abort_if(updated == 0, 409)?;
+    laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
     audit(
         workflow,
@@ -266,7 +272,7 @@ async fn reject(
         .decided_email(Some(actor.email.clone()))
         .rejection_reason(Some(reason.clone()))
         .await?;
-    laravel::abort_if(updated == 0, 409)?;
+    laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
     DocumentWorkflowLevel::query()
         .filter(
@@ -285,7 +291,7 @@ async fn reject(
         .status(WorkflowStatus::Rejected)
         .completed_at(Some(now))
         .await?;
-    laravel::abort_if(updated == 0, 409)?;
+    laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
     audit(
         workflow,

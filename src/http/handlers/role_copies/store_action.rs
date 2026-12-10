@@ -1,5 +1,6 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::model::create;
 use laravel::routing::Bound;
@@ -27,7 +28,7 @@ pub async fn handler(
     user.authorize(RolePolicy::manage, ()).await?;
 
     if role.deleted_at.is_some() {
-        laravel::abort!(404);
+        laravel::abort!(StatusCode::NOT_FOUND);
     }
 
     let allowed = TenantPermission::allowed(role.tenant_id).await?;

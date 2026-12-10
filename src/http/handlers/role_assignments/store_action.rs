@@ -1,5 +1,6 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
 use laravel::time::Timestamp;
@@ -39,10 +40,10 @@ pub async fn handler(
 ) -> laravel::Result<HttpResponse> {
     viewer.authorize(UserPolicy::manage_access, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
 
     if !TenantUser::is_member(tenant_id, user.id).await? {
-        laravel::abort!(404);
+        laravel::abort!(StatusCode::NOT_FOUND);
     }
 
     let role = assign_role(tenant_id, user.id, request.role_id, request.expires_at).await?;

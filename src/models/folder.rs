@@ -2,6 +2,7 @@ use laravel::Enum;
 use laravel::auth::{Access, Authorizable, policy};
 use laravel::db::Condition;
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use model_macros::tenant_owned;
@@ -55,7 +56,7 @@ impl Folder {
 
     /// Deleted folders are treated as if they didn't exist.
     pub fn ensure_exists(&self) -> laravel::Result<()> {
-        laravel::abort_if(self.deleted_at.is_some(), 404)
+        laravel::abort_if(self.deleted_at.is_some(), StatusCode::NOT_FOUND)
     }
 
     pub async fn soft_delete(&mut self, by_user_id: uuid::Uuid) -> laravel::Result<()> {

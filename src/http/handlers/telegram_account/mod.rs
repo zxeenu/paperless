@@ -5,13 +5,14 @@ pub mod store_action;
 
 use crate::config::telegram::Telegram;
 use crate::features;
+use laravel::http::StatusCode;
 
 /// The bot's username, while people can connect Telegram: the platform's `telegram` switch is on
 /// and the bot is configured. Refuses with `404` otherwise.
 pub(crate) async fn connectable_bot() -> laravel::Result<String> {
     match bot_to_connect().await? {
         Some(bot) => Ok(bot),
-        None => laravel::abort!(404),
+        None => laravel::abort!(StatusCode::NOT_FOUND),
     }
 }
 

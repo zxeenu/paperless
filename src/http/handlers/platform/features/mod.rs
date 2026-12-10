@@ -3,6 +3,7 @@
 pub mod features_page;
 pub mod update_action;
 
+use laravel::http::StatusCode;
 use std::collections::HashMap;
 
 use laravel::db::sqlx::types::uuid;
@@ -24,7 +25,7 @@ pub struct UpdateFeatureRequest {
 pub(crate) fn switchable_flag<S: laravel::feature::HasFeatures>(name: &str) -> laravel::Result<AnyFlag> {
     feature::find(name)
         .filter(|flag| flag.is_for::<S>() && !flag.is_rich())
-        .ok_or_else(|| laravel::abort(404))
+        .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))
 }
 
 /// The latest change to each flag in each scope (`None` for app-wide), from changes loaded newest

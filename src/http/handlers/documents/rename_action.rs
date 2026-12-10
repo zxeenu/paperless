@@ -1,6 +1,7 @@
 use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
 use laravel::http::Json;
+use laravel::http::StatusCode;
 use laravel::routing::Bound;
 use laravel::validation::{ValidRequest, Validate};
 use route_macros::patch;
@@ -43,13 +44,13 @@ pub async fn handler(
     document.ensure_is_document()?;
 
     if !document.is_uploaded_by(user.id) {
-        laravel::abort!(403, "Only the document's uploader can rename it.");
+        laravel::abort!(StatusCode::FORBIDDEN, "Only the document's uploader can rename it.");
     }
 
     let original_filename = request.original_filename.clone();
 
     if !document.rename(original_filename.clone()).await? {
-        laravel::abort!(409);
+        laravel::abort!(StatusCode::CONFLICT);
     }
 
     Ok(Json(RenameDocumentResponse {

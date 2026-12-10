@@ -4,6 +4,7 @@ pub mod inbox_page;
 pub mod recent_query;
 
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 use serde::Serialize;
 
 use crate::http::handlers::organization::Owner;
@@ -117,7 +118,7 @@ pub(crate) async fn ensure_channel_available(
         None => None,
     };
     if !available_channels(tenant.as_ref()).await?.contains(&channel) {
-        laravel::abort!(404);
+        laravel::abort!(StatusCode::NOT_FOUND);
     }
 
     Ok(())

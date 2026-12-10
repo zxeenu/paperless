@@ -7,6 +7,7 @@ pub mod audit_trail;
 pub mod stamp;
 
 use laravel::db::{self, sqlx::types::uuid};
+use laravel::http::StatusCode;
 use laravel::model::create;
 use laravel::storage;
 use laravel::str;
@@ -166,7 +167,7 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
             .signed_document_id(Some(signed.id))
             .signed_document_sha256(Some(signed_sha256.clone()))
             .await?;
-        laravel::abort_if(updated == 0, 409)?;
+        laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
         create!(DocumentWorkflowAuditLog {
             document_workflow_id: workflow.id,

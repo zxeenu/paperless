@@ -2,6 +2,7 @@ use laravel::Enum;
 use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
 use laravel::http::Json;
+use laravel::http::StatusCode;
 use laravel::routing::Bound;
 use laravel::validation::Valid;
 use route_macros::post;
@@ -63,7 +64,7 @@ pub async fn handler(
                 .unwrap_or_default();
 
             if reason.is_empty() {
-                laravel::abort!(422, "Give a reason for rejecting.");
+                laravel::abort!(StatusCode::UNPROCESSABLE_ENTITY, "Give a reason for rejecting.");
             }
 
             Decision::Reject { reason }

@@ -1,4 +1,5 @@
 use laravel::auth::{Authenticated, Authorizable};
+use laravel::http::StatusCode;
 use laravel::{http::Json, routing::Bound, storage, time::ToSpan};
 use route_macros::get;
 
@@ -21,7 +22,9 @@ pub async fn handler(
     let original = Document::find_or_fail(workflow.original_document_id).await?;
     user.authorize(DocumentPolicy::download, &original).await?;
 
-    let signed_document_id = workflow.signed_document_id.ok_or_else(|| laravel::abort(404))?;
+    let signed_document_id = workflow
+        .signed_document_id
+        .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     let signed = Document::find_or_fail(signed_document_id).await?;
 
     let url = storage::temporary_url(&signed.storage_key, 5.minutes()).await?;

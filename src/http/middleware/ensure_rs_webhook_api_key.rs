@@ -1,3 +1,4 @@
+use laravel::http::StatusCode;
 use laravel::{
     config::Section,
     http::{Next, Request, Response, middleware},
@@ -15,7 +16,7 @@ pub async fn ensure_rs_webhook_api_key(
     let authorization = request.header("authorization").unwrap_or_default();
 
     if authorization != format!("Bearer {}", config.webhook_token) {
-        laravel::abort!(401);
+        laravel::abort!(StatusCode::UNAUTHORIZED);
     }
 
     Ok(next.run(request).await)

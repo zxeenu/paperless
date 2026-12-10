@@ -1,5 +1,6 @@
 use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
 use laravel::validation::ValidRequest;
@@ -38,10 +39,10 @@ pub async fn handler(
     request: ValidRequest<PlatformImpersonationRequest>,
 ) -> laravel::Result<HttpResponse> {
     if target.id == admin.id {
-        laravel::abort!(409, "You can't impersonate yourself.");
+        laravel::abort!(StatusCode::CONFLICT, "You can't impersonate yourself.");
     }
     if target.is_disabled() {
-        laravel::abort!(409, "Enable this user before impersonating them.");
+        laravel::abort!(StatusCode::CONFLICT, "Enable this user before impersonating them.");
     }
 
     let tenant = membership_tenant(request.tenant_id, target.id).await?;

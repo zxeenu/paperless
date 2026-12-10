@@ -1,5 +1,6 @@
 use laravel::auth::{Authenticated, Authorizable, Passwords};
 use laravel::http::Request;
+use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
 use route_macros::post;
@@ -27,7 +28,7 @@ pub async fn handler(
 ) -> laravel::Result<HttpResponse> {
     viewer.authorize(UserPolicy::manage, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
     managed_member(&viewer, tenant_id, &user).await?;
     if let Some(problem) = reset_link_problem(&user) {
         return Ok(inertia.flash("message", Message::warning(problem)).back());

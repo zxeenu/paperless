@@ -1,3 +1,4 @@
+use laravel::http::StatusCode;
 use laravel::{
     db::{self, col, sqlx::types::uuid},
     http::{Json, Query},
@@ -37,7 +38,7 @@ pub async fn handler(
 ) -> laravel::Result<Json<EligibleSignatoriesResponse>> {
     let tenant_id = match current_tenant_id() {
         Some(id) => id,
-        None => laravel::abort!(500),
+        None => laravel::abort!(StatusCode::INTERNAL_SERVER_ERROR),
     };
 
     let search = params

@@ -2,6 +2,7 @@
 //! saved signature.
 
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 use serde::Serialize;
 
 use crate::http::handlers::signatures::saved::{SavedSignature, saved_signature};
@@ -70,7 +71,7 @@ pub async fn approve(_workflow: &DocumentWorkflow, participant: &DocumentWorkflo
         .order_by(UserSignatureDocument::created_at.desc())
         .first()
         .await?
-        .ok_or_else(|| laravel::abort_with(422, "Save your signature before signing."))?;
+        .ok_or_else(|| laravel::abort_with(StatusCode::UNPROCESSABLE_ENTITY, "Save your signature before signing."))?;
 
     let image = Document::find_or_fail(signature.document_id).await?;
 

@@ -2,6 +2,7 @@ use laravel::auth::Authenticated;
 use laravel::db;
 use laravel::db::sqlx::types::uuid;
 use laravel::feature::{self, AnyFlag, HasFeatures as _};
+use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
 use route_macros::delete;
@@ -33,7 +34,10 @@ pub async fn handler(
         .exists()
         .await?
     {
-        laravel::abort!(409, "Remove its members before deleting the organization.");
+        laravel::abort!(
+            StatusCode::CONFLICT,
+            "Remove its members before deleting the organization."
+        );
     }
     if Document::query()
         .filter(Document::tenant_id.eq(tenant.id))
@@ -45,7 +49,7 @@ pub async fn handler(
             .await?
     {
         laravel::abort!(
-            409,
+            StatusCode::CONFLICT,
             "The organization has documents or signatures, so it can't be deleted."
         );
     }

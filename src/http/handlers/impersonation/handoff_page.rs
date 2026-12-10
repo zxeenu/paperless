@@ -17,18 +17,21 @@ use crate::tenancy::current_tenant_id;
 )]
 pub async fn handler(auth: Auth<User>, session: Session, Params(token): Params<String>) -> laravel::Result<Redirect> {
     let Some(handoff) = redeem_handoff(&token).await? else {
-        laravel::abort!(404, "This impersonation link has expired or was already used.");
+        laravel::abort!(
+            StatusCode::NOT_FOUND,
+            "This impersonation link has expired or was already used."
+        );
     };
 
     if current_tenant_id() != Some(handoff.tenant_id)
         || !TenantUser::is_member(handoff.tenant_id, handoff.user_id).await?
     {
-        laravel::abort!(404);
+        laravel::abort!(StatusCode::NOT_FOUND);
     }
 
     let impersonator = User::find_or_fail(handoff.impersonator_id).await?;
     if !impersonator.is_platform_admin() || impersonator.is_disabled() {
-        laravel::abort!(403);
+        laravel::abort!(StatusCode::FORBIDDEN);
     }
 
     let target = User::find_or_fail(handoff.user_id).await?;

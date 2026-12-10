@@ -1,4 +1,5 @@
 use laravel::auth::Authenticated;
+use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use route_macros::post;
 
@@ -18,7 +19,7 @@ use crate::models::{TelegramAccount, TelegramConnection, User};
 pub async fn handler(user: Authenticated<User>, inertia: Inertia) -> laravel::Result<HttpResponse> {
     let bot = connectable_bot().await?;
     let Some(mut account) = TelegramAccount::for_user(user.id).await? else {
-        laravel::abort!(404);
+        laravel::abort!(StatusCode::NOT_FOUND);
     };
     if account.status() == TelegramConnection::Connected {
         return Ok(inertia.back());

@@ -16,6 +16,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- HTTP errors are raised with `StatusCode` constants (`StatusCode::CONFLICT`) instead of numbers, across every handler, model and job; `AGENTS.md` and the `writing-handlers` skill make it the rule.
+
 - Status changes on participants, levels and recalls only apply when the row is still in the status they expect, and answer `409` otherwise, rolling back the decision. A level that isn't active can no longer be completed by approving its last signature.
 
 - Migrations are folded into the ones that create their tables: the ten migrations that altered or backfilled earlier tables are gone, and the backfill of names on workflow history with them. **Every existing database must be rebuilt:** locally `migrate:fresh` then `setup:fresh:dev`; on the test deployment (production, which refuses `migrate:fresh`) drop the database volume and run `setup:fresh:prod`.

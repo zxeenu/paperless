@@ -2,6 +2,7 @@
 //! then completing the document or turning it away. Storage's webhook does it as soon as the file
 //! lands; [`crate::jobs::CheckStaleUploads`] catches the ones whose webhook never came.
 
+use laravel::http::StatusCode;
 use laravel::storage;
 use laravel::stream::StreamExt;
 use sha2::{Digest, Sha256};
@@ -24,7 +25,7 @@ pub async fn finish(document: Document) -> laravel::Result<()> {
     }
 
     let mut file = storage::read_stream(&document.storage_key).await?;
-    let size_bytes = i64::try_from(file.metadata.size).map_err(|_| laravel::abort(413))?;
+    let size_bytes = i64::try_from(file.metadata.size).map_err(|_| laravel::abort(StatusCode::PAYLOAD_TOO_LARGE))?;
 
     // The size declared when the upload started isn't binding on storage, so check it again.
     let is_document = document.kind == DocumentKind::Document;
@@ -184,7 +185,7 @@ pub async fn complete_upload(mut document: Document, size_bytes: i64, sha256: St
     }
 
     tracing::warn!(document_id = %document.id, "Gave up completing upload after repeated version conflicts");
-    laravel::abort!(409);
+    laravel::abort!(StatusCode::CONFLICT);
 }
 
 /// Soft-deletes an upload that hasn't finished. A rename can land in between, so it reloads and
@@ -201,5 +202,5 @@ async fn delete_unfinished(mut document: Document) -> laravel::Result<Option<Doc
         }
     }
 
-    laravel::abort!(409);
+    laravel::abort!(StatusCode::CONFLICT);
 }

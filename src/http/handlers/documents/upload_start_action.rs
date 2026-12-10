@@ -1,6 +1,7 @@
 use crate::models::{Document, DynamicPlatformConfig, User};
 use crate::tenancy::current_tenant_id;
 use laravel::auth::Auth;
+use laravel::http::StatusCode;
 use laravel::str;
 use laravel::{
     http::Json,
@@ -44,7 +45,7 @@ pub async fn handler(auth: Auth<User>, request: ValidRequest<UploadRequest>) -> 
         Some(user) => user,
         None => {
             tracing::warn!("User should exist for this route!");
-            laravel::abort!(500);
+            laravel::abort!(StatusCode::INTERNAL_SERVER_ERROR);
         }
     };
 
@@ -65,7 +66,7 @@ pub async fn handler(auth: Auth<User>, request: ValidRequest<UploadRequest>) -> 
     }
 
     let id = str::uuid();
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(404))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     let key = Document::storage_key_for(tenant_id, &id.to_string());
     tracing::debug!(key);
 

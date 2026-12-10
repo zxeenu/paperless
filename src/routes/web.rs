@@ -6,6 +6,7 @@ use crate::{
     },
     routes::register_tagged_routes,
 };
+use laravel::http::StatusCode;
 use laravel::{auth::Authenticate, prelude::*};
 
 pub fn routes(route: &mut Router) {
@@ -42,5 +43,5 @@ pub fn routes(route: &mut Router) {
         .get("/docs/api.json", laravel_openapi::docs_json)
         .middleware(ensure_not_production);
 
-    route.fallback(async || laravel::abort(404));
+    route.fallback(async || laravel::abort(StatusCode::NOT_FOUND));
 }

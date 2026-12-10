@@ -1,5 +1,6 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::Query;
+use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
@@ -58,7 +59,7 @@ pub async fn handler(
 ) -> laravel::Result<Page> {
     user.authorize(NotificationSettingPolicy::manage, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(404))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     let settings = NotificationSettings::load(Some(tenant_id), &[]).await?;
     let paginator = deliveries(narrowed(
         NotificationDelivery::query().filter(NotificationDelivery::tenant_id.eq(tenant_id)),

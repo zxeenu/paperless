@@ -1,6 +1,7 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::{self, sqlx::types::uuid};
 use laravel::http::Json;
+use laravel::http::StatusCode;
 use laravel::model::{Relation as _, create};
 use laravel::routing::Bound;
 use route_macros::post;
@@ -59,18 +60,18 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
         .lock_for_update()
         .first()
         .await?
-        .ok_or_else(|| laravel::abort(404))?;
+        .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
 
     workflow.ensure_allows(WorkflowAction::Start)?;
 
     if let Some(names) = signatories_without_boxes(&[workflow.id]).await?.remove(&workflow.id) {
-        laravel::abort!(422, "{}", describe_missing_boxes(&names));
+        laravel::abort!(StatusCode::UNPROCESSABLE_ENTITY, "{}", describe_missing_boxes(&names));
     }
 
     let document = Document::find_or_fail(workflow.original_document_id).await?;
 
     if document.upload_ended.is_none() || document.deleted_at.is_some() || document.deactivated_at.is_some() {
-        laravel::abort!(409, "The document is no longer available to sign.");
+        laravel::abort!(StatusCode::CONFLICT, "The document is no longer available to sign.");
     }
 
     let mut first_level = DocumentWorkflowLevel::query()
@@ -80,7 +81,12 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
         .order_by(DocumentWorkflowLevel::level.asc())
         .first()
         .await?
-        .ok_or_else(|| laravel::abort_with(422, "The workflow needs at least one approval level."))?;
+        .ok_or_else(|| {
+            laravel::abort_with(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "The workflow needs at least one approval level.",
+            )
+        })?;
 
     first_level
         .load(
@@ -91,7 +97,10 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
         .await?;
 
     if first_level.participants.is_empty() {
-        laravel::abort!(422, "The first approval level needs at least one signatory.");
+        laravel::abort!(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "The first approval level needs at least one signatory."
+        );
     }
 
     let now = laravel::now();
@@ -104,7 +113,7 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
         .started_at(Some(now.clone()))
         .original_document_sha256(document.sha256.clone())
         .await?;
-    laravel::abort_if(updated == 0, 409)?;
+    laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
     let updated = DocumentWorkflowLevel::query()
         .filter(
@@ -115,7 +124,7 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
         .status(WorkflowLevelStatus::Active)
         .activated_at(Some(now))
         .await?;
-    laravel::abort_if(updated == 0, 409)?;
+    laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
     create!(DocumentWorkflowAuditLog {
         document_workflow_id: workflow.id,

@@ -1,4 +1,5 @@
 use laravel::auth::{Authenticated, Authorizable};
+use laravel::http::StatusCode;
 use std::collections::HashSet;
 
 use laravel::db::{self, sqlx::types::uuid};
@@ -147,7 +148,7 @@ async fn replace_fields(
             .lock_for_update()
             .first()
             .await?
-            .ok_or_else(|| laravel::abort(404))?
+            .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?
             .ensure_allows(WorkflowAction::PlaceFields)?;
 
         // A draft has no decisions to preserve, so its boxes are replaced rather than soft-deleted.
@@ -181,5 +182,7 @@ async fn replace_fields(
 }
 
 fn fraction(value: f64) -> laravel::Result<Decimal> {
-    Ok(Decimal::try_from(value).map_err(|_| laravel::abort(422))?.round(7))
+    Ok(Decimal::try_from(value)
+        .map_err(|_| laravel::abort(StatusCode::UNPROCESSABLE_ENTITY))?
+        .round(7))
 }

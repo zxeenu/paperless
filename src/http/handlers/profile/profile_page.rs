@@ -1,5 +1,6 @@
 use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
@@ -71,7 +72,7 @@ pub struct MissingAbility {
 /// The signed-in user's details, and what they can do in this organization.
 #[get(path = "/profile", group = Web, props = ProfilePageProps)]
 pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
     let tenant = Tenant::find_or_fail(tenant_id).await?;
 
     let memberships = TenantUser::query()

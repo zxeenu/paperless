@@ -1,4 +1,5 @@
 use laravel::auth::Authenticated;
+use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Params;
 use route_macros::delete;
@@ -21,7 +22,7 @@ pub async fn handler(
     inertia: Inertia,
     Params((r#type, channel)): Params<(NotificationType, NotificationChannel)>,
 ) -> laravel::Result<HttpResponse> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(404))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     ensure_member_may_change(tenant_id, r#type, channel).await?;
 
     UserNotificationSetting::reset(tenant_id, user.id, r#type, channel).await?;

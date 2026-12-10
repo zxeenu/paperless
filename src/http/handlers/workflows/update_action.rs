@@ -1,4 +1,5 @@
 use laravel::auth::{Authenticated, Authorizable};
+use laravel::http::StatusCode;
 use std::collections::{HashMap, HashSet};
 
 use laravel::db::{self, sqlx::types::uuid};
@@ -155,7 +156,7 @@ async fn update_draft(workflow: &DocumentWorkflow, request: &SaveWorkflowRequest
             .max_level(request.levels.len() as i16)
             .await?;
 
-        laravel::abort_if(updated == 0, 409)?;
+        laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
         Ok(())
     })

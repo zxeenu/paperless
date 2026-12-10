@@ -18,7 +18,7 @@ pub async fn handler(
     session: Session,
 ) -> laravel::Result<HttpResponse> {
     let Some(impersonator_id) = session.pull::<uuid::Uuid>(IMPERSONATOR_SESSION_KEY) else {
-        laravel::abort!(409, "You aren't impersonating anyone.");
+        laravel::abort!(StatusCode::CONFLICT, "You aren't impersonating anyone.");
     };
 
     tracing::info!(%impersonator_id, user_id = %impersonated.id, "Impersonation stopped");

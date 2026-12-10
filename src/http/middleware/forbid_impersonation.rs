@@ -1,3 +1,4 @@
+use laravel::http::StatusCode;
 use laravel::http::{Next, Request, Response, middleware};
 
 use crate::impersonation::IMPERSONATOR_SESSION_KEY;
@@ -14,7 +15,7 @@ pub async fn forbid_impersonation(request: Request, next: Next) -> laravel::Resu
         .is_ok_and(|session| session.has(IMPERSONATOR_SESSION_KEY));
 
     if impersonating && !laravel::config().app.env.is_local() {
-        laravel::abort!(403, "This can't be done while impersonating.");
+        laravel::abort!(StatusCode::FORBIDDEN, "This can't be done while impersonating.");
     }
 
     Ok(next.run(request).await)

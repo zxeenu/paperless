@@ -18,6 +18,7 @@ pub mod tenants;
 pub mod users;
 
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 use serde::Serialize;
 
 use crate::models::{Tenant, TenantUser};
@@ -42,10 +43,12 @@ impl From<&Tenant> for TenantOption {
 
 /// The tenant, which the user must belong to.
 async fn membership_tenant(tenant_id: uuid::Uuid, user_id: uuid::Uuid) -> laravel::Result<Tenant> {
-    let tenant = Tenant::find(tenant_id).await?.ok_or_else(|| laravel::abort(404))?;
+    let tenant = Tenant::find(tenant_id)
+        .await?
+        .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
 
     if !TenantUser::is_member(tenant.id, user_id).await? {
-        laravel::abort!(404, "They aren't a member of that organization.");
+        laravel::abort!(StatusCode::NOT_FOUND, "They aren't a member of that organization.");
     }
 
     Ok(tenant)

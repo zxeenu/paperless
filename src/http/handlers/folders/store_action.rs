@@ -1,4 +1,5 @@
 use laravel::auth::Authenticated;
+use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::model::create;
 use laravel::validation::ValidRequest;
@@ -16,7 +17,7 @@ pub async fn handler(
     inertia: Inertia,
     request: ValidRequest<SaveFolderRequest>,
 ) -> laravel::Result<HttpResponse> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
 
     let folder = create!(Folder {
         tenant_id: tenant_id,

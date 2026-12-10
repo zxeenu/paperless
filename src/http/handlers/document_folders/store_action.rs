@@ -1,6 +1,7 @@
 use laravel::auth::Authenticated;
 use laravel::db;
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
 use laravel::validation::{InvalidInput, ValidRequest};
@@ -40,7 +41,7 @@ pub async fn handler(
         .exists()
         .await?;
     if !fileable {
-        laravel::abort!(403, "You can only file your own documents.");
+        laravel::abort!(StatusCode::FORBIDDEN, "You can only file your own documents.");
     }
 
     let folders = Folder::query()

@@ -7,6 +7,7 @@ use crate::{
     models::Document,
     uploads,
 };
+use laravel::http::StatusCode;
 use laravel::{
     config::Section,
     http::Json,
@@ -72,7 +73,7 @@ pub async fn handler(
         }
 
         let key = urlencoding::decode(&record.s3.object.key)
-            .map_err(|_| laravel::abort(400))?
+            .map_err(|_| laravel::abort(StatusCode::BAD_REQUEST))?
             .into_owned();
 
         if !key.starts_with("documents/") {

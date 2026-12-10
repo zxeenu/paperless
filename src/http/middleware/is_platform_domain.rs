@@ -1,3 +1,4 @@
+use laravel::http::StatusCode;
 use laravel::{
     config::Section,
     http::{Next, Request, Response, middleware},
@@ -10,7 +11,7 @@ pub async fn is_platform_domain(domains: Section<Domains>, request: Request, nex
     let host = request.host();
 
     if !host.eq_ignore_ascii_case(&domains.platform) {
-        laravel::abort!(404);
+        laravel::abort!(StatusCode::NOT_FOUND);
     }
 
     Ok(next.run(request).await)

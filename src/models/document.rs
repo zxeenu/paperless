@@ -1,6 +1,7 @@
 use laravel::Enum;
 use laravel::auth::{Access, policy};
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 use laravel::model::{BelongsTo, Draft, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
@@ -112,7 +113,7 @@ impl Document {
     /// Returns `false` when the stored version no longer matches.
     /// Signatures are personal; routes for documents treat them as if they didn't exist.
     pub fn ensure_is_document(&self) -> laravel::Result<()> {
-        laravel::abort_if(self.kind != DocumentKind::Document, 404)
+        laravel::abort_if(self.kind != DocumentKind::Document, StatusCode::NOT_FOUND)
     }
 
     /// Why `bytes` can't be taken as a document, if they can't. They must be a PDF that opens

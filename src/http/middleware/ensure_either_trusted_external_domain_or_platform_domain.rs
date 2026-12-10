@@ -1,3 +1,4 @@
+use laravel::http::StatusCode;
 use laravel::{
     config::Section,
     http::{Next, Request, Response, middleware},
@@ -18,7 +19,7 @@ pub async fn ensure_either_trusted_external_domain_or_platform_domain(
     let is_trusted_external_domain = trusted_domains.contains(&host);
 
     if !is_platform_domain && !is_trusted_external_domain {
-        laravel::abort!(404);
+        laravel::abort!(StatusCode::NOT_FOUND);
     }
 
     Ok(next.run(request).await)

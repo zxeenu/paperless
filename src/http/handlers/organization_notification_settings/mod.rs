@@ -5,6 +5,7 @@ pub mod destroy_action;
 pub mod update_action;
 
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 
 use crate::models::{NotificationChannel, NotificationSettings, NotificationType};
 
@@ -16,7 +17,10 @@ async fn ensure_organization_may_change(
 ) -> laravel::Result<()> {
     let settings = NotificationSettings::load(Some(tenant_id), &[]).await?;
     if !settings.organization_may_change(r#type, channel) {
-        laravel::abort!(409, "Platform admins decide this one for every organization.");
+        laravel::abort!(
+            StatusCode::CONFLICT,
+            "Platform admins decide this one for every organization."
+        );
     }
 
     Ok(())

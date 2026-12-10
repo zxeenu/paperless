@@ -1,5 +1,6 @@
 //! Middleware for optimistic concurrency checks on route-bound models.
 
+use laravel::http::StatusCode;
 use std::marker::PhantomData;
 
 use crate::models::Versioned;
@@ -74,7 +75,7 @@ where
                 "Model version is stale"
             );
 
-            laravel::abort!(409);
+            laravel::abort!(StatusCode::CONFLICT);
         }
 
         Ok(next.run(request).await)

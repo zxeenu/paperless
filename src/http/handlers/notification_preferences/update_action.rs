@@ -1,4 +1,5 @@
 use laravel::auth::Authenticated;
+use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Params;
 use laravel::validation::ValidRequest;
@@ -32,7 +33,7 @@ pub async fn handler(
     Params((r#type, channel)): Params<(NotificationType, NotificationChannel)>,
     request: ValidRequest<UpdateNotificationPreferenceRequest>,
 ) -> laravel::Result<HttpResponse> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(404))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     ensure_channel_available(Some(tenant_id), channel).await?;
     ensure_member_may_change(tenant_id, r#type, channel).await?;
 

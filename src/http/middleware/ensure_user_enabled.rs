@@ -1,4 +1,5 @@
 use laravel::auth::Auth;
+use laravel::http::StatusCode;
 use laravel::http::{Next, Request, Response, middleware};
 
 use crate::models::User;
@@ -10,7 +11,7 @@ pub async fn ensure_user_enabled(auth: Auth<User>, request: Request, next: Next)
         && user.is_disabled()
     {
         auth.logout().await?;
-        laravel::abort!(403, "This account has been disabled.");
+        laravel::abort!(StatusCode::FORBIDDEN, "This account has been disabled.");
     }
 
     Ok(next.run(request).await)

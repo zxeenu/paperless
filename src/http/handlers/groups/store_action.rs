@@ -1,5 +1,6 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db;
+use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::model::create;
 use laravel::validation::ValidRequest;
@@ -26,7 +27,7 @@ pub async fn handler(
 ) -> laravel::Result<HttpResponse> {
     user.authorize(GroupPolicy::manage, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
     request.ensure_valid(tenant_id, None).await?;
 
     let group = db::transaction(async |_| {

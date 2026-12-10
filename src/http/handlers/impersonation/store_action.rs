@@ -24,7 +24,7 @@ pub async fn handler(
 ) -> laravel::Result<Redirect> {
     actor.authorize(UserPolicy::impersonate, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
 
     let member = TenantUser::query()
         .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.eq(target.id))
@@ -32,14 +32,14 @@ pub async fn handler(
         .await?;
 
     if !member {
-        laravel::abort!(404);
+        laravel::abort!(StatusCode::NOT_FOUND);
     }
 
     if target.id == actor.id {
-        laravel::abort!(409, "You can't impersonate yourself.");
+        laravel::abort!(StatusCode::CONFLICT, "You can't impersonate yourself.");
     }
     if target.is_disabled() {
-        laravel::abort!(409, "This user is disabled.");
+        laravel::abort!(StatusCode::CONFLICT, "This user is disabled.");
     }
     actor.authorize(UserPolicy::impersonate_member, &target).await?;
 

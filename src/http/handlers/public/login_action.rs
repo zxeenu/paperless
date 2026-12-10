@@ -49,7 +49,7 @@ pub async fn handler(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::R
     }
 
     let Some(user) = auth.user().await? else {
-        laravel::abort!(401);
+        laravel::abort!(StatusCode::UNAUTHORIZED);
     };
 
     // Same answer as a wrong password, so this page doesn't reveal accounts in other

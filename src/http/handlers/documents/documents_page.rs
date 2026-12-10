@@ -4,6 +4,7 @@ use crate::models::{
     Folder, FolderDocument, User, WorkflowStatus,
 };
 use crate::tenancy::current_tenant_id;
+use laravel::http::StatusCode;
 
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
@@ -97,7 +98,7 @@ pub struct DocumentsPageProps {
     query = DocumentsQuery
 )]
 pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQuery>) -> laravel::Result<Page> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
 
     // Each member sees only what they uploaded; documents reach others through workflows.
     let paginator = Document::query()

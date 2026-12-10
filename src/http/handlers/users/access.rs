@@ -2,6 +2,7 @@
 //! the platform admin's user page.
 
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 use laravel::model::create;
 use laravel::time::Timestamp;
 use laravel::validation::InvalidInput;
@@ -196,7 +197,12 @@ pub async fn grant_permission(
         .filter(Permission::name.eq(name))
         .first()
         .await?
-        .ok_or_else(|| laravel::abort_with(500, "Permissions aren't seeded; run `db:seed permissions`."))?;
+        .ok_or_else(|| {
+            laravel::abort_with(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Permissions aren't seeded; run `db:seed permissions`.",
+            )
+        })?;
 
     let already = PermissionAssignment::query()
         .filter(
@@ -231,7 +237,7 @@ pub async fn update_role_assignment(
     by_user_id: uuid::Uuid,
 ) -> laravel::Result<()> {
     if assignment.deleted_at.is_some() {
-        laravel::abort!(404);
+        laravel::abort!(StatusCode::NOT_FOUND);
     }
     ensure_expiry_ahead(request.expires_at.as_ref(), assignment.expires_at.as_ref())?;
     // An expiry on the last holder is a lockout that just hasn't happened yet.
@@ -262,7 +268,7 @@ pub async fn update_permission_assignment(
     by_user_id: uuid::Uuid,
 ) -> laravel::Result<()> {
     if grant.deleted_at.is_some() {
-        laravel::abort!(404);
+        laravel::abort!(StatusCode::NOT_FOUND);
     }
     ensure_expiry_ahead(request.expires_at.as_ref(), grant.expires_at.as_ref())?;
 
@@ -285,7 +291,7 @@ pub async fn update_permission_assignment(
 
 pub async fn delete_role_assignment(assignment: &mut RoleAssignment, by_user_id: uuid::Uuid) -> laravel::Result<()> {
     if assignment.deleted_at.is_some() {
-        laravel::abort!(404);
+        laravel::abort!(StatusCode::NOT_FOUND);
     }
     if assignment.deactivated_at.is_none() {
         ensure_role_still_held(assignment).await?;
@@ -305,7 +311,7 @@ pub async fn delete_permission_assignment(
     by_user_id: uuid::Uuid,
 ) -> laravel::Result<()> {
     if grant.deleted_at.is_some() {
-        laravel::abort!(404);
+        laravel::abort!(StatusCode::NOT_FOUND);
     }
 
     grant

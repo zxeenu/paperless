@@ -1,6 +1,7 @@
 use laravel::Application;
 use laravel::config::Env;
 use laravel::foundation::ApplicationBuilder;
+use laravel::http::StatusCode;
 
 /// Create a fresh application for tests, reading `.env.testing` or `.env` with the overrides below.
 ///
@@ -98,7 +99,7 @@ pub async fn grant(
         .filter(Permission::name.eq(name))
         .first()
         .await?
-        .ok_or_else(|| laravel::abort_with(500, "Permissions are seeded for tests."))?;
+        .ok_or_else(|| laravel::abort_with(StatusCode::INTERNAL_SERVER_ERROR, "Permissions are seeded for tests."))?;
 
     PermissionAssignment::factory()
         .for_tenant(tenant_id)

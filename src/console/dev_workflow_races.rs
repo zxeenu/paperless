@@ -7,6 +7,7 @@
 
 use laravel::console::{Console, command};
 use laravel::db::{self, col, sqlx::types::uuid};
+use laravel::http::StatusCode;
 use laravel::str;
 
 use crate::http::handlers::workflow_recalls;
@@ -428,7 +429,7 @@ impl Fixture {
             )
             .first()
             .await?
-            .ok_or_else(|| laravel::abort(404))
+            .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))
     }
 
     async fn audit_count(&self, action: &str) -> laravel::Result<usize> {

@@ -1,5 +1,6 @@
 use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use laravel::routing::Bound;
 use laravel::storage;
@@ -96,7 +97,7 @@ pub async fn handler(user: Authenticated<User>, Bound(workflow): Bound<DocumentW
                 .map(|participant| (participant, level))
         })
         .max_by_key(|(_, level)| level.status == WorkflowLevelStatus::Active)
-        .ok_or_else(|| laravel::abort_with(403, "You aren't a signatory in this workflow."))?;
+        .ok_or_else(|| laravel::abort_with(StatusCode::FORBIDDEN, "You aren't a signatory in this workflow."))?;
 
     let document = Document::find_or_fail(workflow.original_document_id).await?;
     let requested_by = User::find_or_fail(workflow.created_by_user_id).await?;

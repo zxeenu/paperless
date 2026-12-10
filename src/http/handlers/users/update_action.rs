@@ -1,4 +1,5 @@
 use laravel::auth::{Authenticated, Authorizable};
+use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
 use laravel::validation::ValidRequest;
@@ -37,7 +38,7 @@ pub async fn handler(
 ) -> laravel::Result<HttpResponse> {
     viewer.authorize(UserPolicy::manage, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
     managed_member(&viewer, tenant_id, &user).await?;
 
     user.update()

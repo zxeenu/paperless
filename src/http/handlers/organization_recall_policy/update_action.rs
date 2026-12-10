@@ -1,5 +1,6 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::validation::Valid;
 use route_macros::put;
@@ -36,15 +37,21 @@ pub async fn handler(
 ) -> laravel::Result<HttpResponse> {
     user.authorize(TenantPolicy::manage, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(404))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
 
     for &user_id in &request.user_ids {
         if !TenantUser::is_member(tenant_id, user_id).await? {
-            laravel::abort!(422, "Everyone chosen must be a member of the organization.");
+            laravel::abort!(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "Everyone chosen must be a member of the organization."
+            );
         }
     }
     if request.scope == RecallApprovalScope::Selected && request.user_ids.is_empty() {
-        laravel::abort!(422, "Choose at least one member, or pick another option.");
+        laravel::abort!(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Choose at least one member, or pick another option."
+        );
     }
 
     RecallApprovalPolicy::set(tenant_id, request.scope, &request.user_ids, user.id).await?;

@@ -1,6 +1,7 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
 use laravel::http::Query;
+use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
@@ -70,7 +71,7 @@ pub async fn handler(
 ) -> laravel::Result<Page> {
     user.authorize(DocumentPolicy::view_any, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(404))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     let search = filters.search.trim();
 
     let paginator = Document::query()

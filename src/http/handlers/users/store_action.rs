@@ -1,4 +1,5 @@
 use laravel::auth::{Authenticated, Authorizable, Passwords};
+use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::model::create;
 use laravel::validation::{InvalidInput, ValidRequest};
@@ -38,7 +39,7 @@ pub async fn handler(
 ) -> laravel::Result<HttpResponse> {
     viewer.authorize(UserPolicy::manage, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
     let tenant = Tenant::find_or_fail(tenant_id).await?;
     let email = request.email.trim().to_string();
 

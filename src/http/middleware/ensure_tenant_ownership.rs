@@ -1,5 +1,6 @@
 //! Middleware for enforcing tenant ownership of route-bound models.
 
+use laravel::http::StatusCode;
 use std::marker::PhantomData;
 
 use crate::{models::TenantOwned, tenancy::current_tenant_id};
@@ -34,11 +35,11 @@ where
         let model = request.model::<T>(T::PARAMETER).await?;
 
         let Some(tenant_id) = current_tenant_id() else {
-            laravel::abort!(404);
+            laravel::abort!(StatusCode::NOT_FOUND);
         };
 
         if model.tenant_id() != tenant_id {
-            laravel::abort!(404);
+            laravel::abort!(StatusCode::NOT_FOUND);
         }
 
         Ok(next.run(request).await)

@@ -1,6 +1,7 @@
 use laravel::Enum;
 use laravel::auth::Authenticated;
 use laravel::http::Query;
+use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::{Deserialize, Serialize};
@@ -51,7 +52,7 @@ pub struct InboxPageProps {
 /// Telegram, or all of them.
 #[get(path = "/notifications", group = Web, props = InboxPageProps, query = InboxQuery)]
 pub async fn handler(user: Authenticated<User>, Query(filters): Query<InboxQuery>) -> laravel::Result<Page> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(404))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
 
     let received = NotificationDelivery::received(tenant_id, user.id);
     let listed = match filters.channel {

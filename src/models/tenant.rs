@@ -1,6 +1,7 @@
 use laravel::auth::{Access, policy};
 use laravel::db::{self, sqlx::types::uuid};
 use laravel::feature::{HasFeatures, ScopeKey};
+use laravel::http::StatusCode;
 use laravel::http::UploadedFile;
 use laravel::model::{BelongsTo, HasMany, model};
 use laravel::model::{Faker, IntoCreate, create, factory};
@@ -121,7 +122,10 @@ async fn retire_logo(logo_document_id: Option<uuid::Uuid>, by: &User) -> laravel
         .await?
         == 0
     {
-        laravel::abort!(409, "The logo changed while it was being replaced. Try again.");
+        laravel::abort!(
+            StatusCode::CONFLICT,
+            "The logo changed while it was being replaced. Try again."
+        );
     }
 
     Ok(())

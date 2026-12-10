@@ -1,6 +1,7 @@
 use laravel::Enum;
 use laravel::auth::{Access, policy};
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 use laravel::model::{BelongsTo, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -201,7 +202,7 @@ impl DocumentWorkflow {
 
         if !self.allows(action) {
             laravel::abort!(
-                409,
+                StatusCode::CONFLICT,
                 "This workflow is {}, so it can't {}.",
                 self.status.describe(),
                 action.describe()
@@ -215,7 +216,7 @@ impl DocumentWorkflow {
     /// check here and answer as if it were gone.
     pub fn ensure_exists(&self) -> laravel::Result<()> {
         if self.deleted_at.is_some() {
-            laravel::abort!(404, "This workflow was discarded.");
+            laravel::abort!(StatusCode::NOT_FOUND, "This workflow was discarded.");
         }
 
         Ok(())

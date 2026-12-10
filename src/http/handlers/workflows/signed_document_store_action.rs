@@ -1,4 +1,5 @@
 use laravel::auth::{Authenticated, Authorizable};
+use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
 use route_macros::post;
@@ -25,7 +26,7 @@ pub async fn handler(
 
     workflow.ensure_allows(WorkflowAction::MakeSignedCopy)?;
     if workflow.signed_document_id.is_some() {
-        laravel::abort!(409, "The signed copy has already been made.");
+        laravel::abort!(StatusCode::CONFLICT, "The signed copy has already been made.");
     }
 
     let message = match signing::attempt(workflow.id, Trigger::retry_by(user.id)).await {

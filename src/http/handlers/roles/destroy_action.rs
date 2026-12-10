@@ -1,4 +1,5 @@
 use laravel::auth::{Authenticated, Authorizable};
+use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
 use route_macros::delete;
@@ -24,7 +25,7 @@ pub async fn handler(
     user.authorize(RolePolicy::delete, ()).await?;
 
     if role.deleted_at.is_some() {
-        laravel::abort!(404);
+        laravel::abort!(StatusCode::NOT_FOUND);
     }
     role.ensure_unprotected()?;
 

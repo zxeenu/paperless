@@ -1,5 +1,6 @@
 use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Params;
 use laravel::validation::ValidRequest;
@@ -25,7 +26,9 @@ pub async fn handler(
     Params((tenant_id, name)): Params<(uuid::Uuid, String)>,
     request: ValidRequest<UpdateFeatureRequest>,
 ) -> laravel::Result<HttpResponse> {
-    let tenant = Tenant::find(tenant_id).await?.ok_or_else(|| laravel::abort(404))?;
+    let tenant = Tenant::find(tenant_id)
+        .await?
+        .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     let flag = switchable_flag::<Tenant>(&name)?;
     features::switch(flag, Some(&tenant), request.active, Some(admin.id)).await?;
 

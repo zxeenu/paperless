@@ -1,5 +1,6 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
@@ -39,7 +40,7 @@ pub struct RoleListItem {
 pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
     user.authorize(RolePolicy::manage, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
 
     let roles = Role::query()
         .filter(Role::tenant_id.eq(tenant_id) & Role::deleted_at.is_null())

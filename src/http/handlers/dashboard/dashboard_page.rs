@@ -1,5 +1,6 @@
 use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 use laravel::{
     http::middleware::Throttle,
     inertia::{self, Page},
@@ -74,7 +75,7 @@ pub struct RecentDocument {
 )]
 #[laravel::auth::page(home)]
 pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
 
     let waiting = participations(SignatureTab::Waiting, tenant_id, user.id).await?;
     let waiting_for_you = waiting.clone().count().await?;

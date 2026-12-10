@@ -1,5 +1,6 @@
 use laravel::auth::Authenticated;
 use laravel::http::Json;
+use laravel::http::StatusCode;
 use laravel::model::create;
 use laravel::storage;
 use laravel::str;
@@ -24,7 +25,7 @@ const UPLOAD_EXPIRES_IN_SECONDS: u64 = 300;
     middleware(forbid_impersonation)
 )]
 pub async fn handler(user: Authenticated<User>) -> laravel::Result<Json<UploadResponse>> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(404))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     let key = Document::storage_key_for(tenant_id, &format!("signatures/{}.png", str::uuid()));
 
     let upload = storage::temporary_upload_url(&key, 5.minutes()).await?;

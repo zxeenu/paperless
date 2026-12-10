@@ -8,6 +8,7 @@ pub mod update_action;
 pub mod users_page;
 
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 
 use laravel::auth::Authorizable;
 
@@ -16,7 +17,7 @@ use crate::models::{TenantUser, User, UserPolicy};
 /// The organization's member, whose account the viewer may change: `UserPolicy::update_member`.
 async fn managed_member(viewer: &User, tenant_id: uuid::Uuid, user: &User) -> laravel::Result<()> {
     if !TenantUser::is_member(tenant_id, user.id).await? {
-        laravel::abort!(404);
+        laravel::abort!(StatusCode::NOT_FOUND);
     }
 
     viewer.authorize(UserPolicy::update_member, user).await

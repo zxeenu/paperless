@@ -1,4 +1,5 @@
 use laravel::auth::{Authenticated, Authorizable};
+use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::validation::ValidRequest;
 use route_macros::post;
@@ -23,7 +24,7 @@ pub async fn handler(
 ) -> laravel::Result<HttpResponse> {
     user.authorize(TenantPolicy::manage, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(404))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     Tenant::find_or_fail(tenant_id)
         .await?
         .replace_logo(&request.logo, &user)

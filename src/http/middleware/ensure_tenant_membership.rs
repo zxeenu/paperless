@@ -1,6 +1,7 @@
 use crate::models::{tenant_user::TenantUser, user::User};
 use crate::tenancy::current_tenant_id;
 use laravel::auth::Auth;
+use laravel::http::StatusCode;
 use laravel::http::{Next, Request, Response, middleware};
 
 #[middleware]
@@ -9,7 +10,7 @@ pub async fn ensure_tenant_membership(auth: Auth<User>, request: Request, next: 
         Some(id) => id,
         None => {
             tracing::warn!("Tenant membership check failed: no tenant context");
-            laravel::abort!(404);
+            laravel::abort!(StatusCode::NOT_FOUND);
         }
     };
 
@@ -17,7 +18,7 @@ pub async fn ensure_tenant_membership(auth: Auth<User>, request: Request, next: 
         Some(user) => user,
         None => {
             tracing::warn!("Tenant membership check failed: unauthenticated user");
-            laravel::abort!(401);
+            laravel::abort!(StatusCode::UNAUTHORIZED);
         }
     };
 
@@ -45,7 +46,7 @@ pub async fn ensure_tenant_membership(auth: Auth<User>, request: Request, next: 
                 user_id = %user.id,
                 "User is not a member of this tenant"
             );
-            laravel::abort!(403);
+            laravel::abort!(StatusCode::FORBIDDEN);
         }
     }
 

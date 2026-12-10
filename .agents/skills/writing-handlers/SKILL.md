@@ -66,13 +66,14 @@ pub async fn handler(
 
 Read top-down: guards, authorization, work, response.
 
-1. **Tenant scoping.** Every route that binds a tenant-owned model adds `middleware(EnsureTenantOwnership::<Model>::new())`, which answers `404` for another tenant's record. Routes without a bound model get the tenant from `current_tenant_id().ok_or_else(|| laravel::abort(500))?` and filter by it.
-2. **Soft deletes.** A bound record that's soft-deleted is `404`: `folder.ensure_exists()?` or `if role.deleted_at.is_some() { laravel::abort!(404); }`. Documents check `document.ensure_is_document()?`.
+1. **Tenant scoping.** Every route that binds a tenant-owned model adds `middleware(EnsureTenantOwnership::<Model>::new())`, which answers `404` for another tenant's record. Routes without a bound model get the tenant from `current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?` and filter by it.
+2. **Soft deletes.** A bound record that's soft-deleted is `404`: `folder.ensure_exists()?` or `if role.deleted_at.is_some() { laravel::abort!(StatusCode::NOT_FOUND); }`. Documents check `document.ensure_is_document()?`.
 3. **Authorization.** Through the model's `#[policy]`, never inline checks: `user.authorize(FolderPolicy::manage, &folder).await?` (`403` with the policy's message). Permission-only abilities use `allow_with(user, PermissionName::…, "…")`. Send the same checks to the frontend as `can_*` flags computed with `user.can(...)`.
 4. **Validation.** Input structs are `#[laravel::input]`, `#[validate(authenticated)]`, `#[derive(schemars::JsonSchema)]`; take `ValidRequest<T>` (or `Valid<T>`) as the last argument. Checks that need the database build `InvalidInput`, `errors.add("field", "…")` and return `Err(errors.into())` (`422`, shown on the form field).
-5. **State conflicts** — the request is allowed but the record's state refuses it (protected role, workflow already started) — are `laravel::abort!(409, "…")`.
-6. **Writes** of more than one row go in `db::transaction(async |_| { … }).await?`. Versioned models change only through `versioned_update()`; routes that edit them add `LockModel::<Model>` and, when the client sends a version, `EnsureVersion::<Model>`.
-7. **Impersonation.** Actions that change access, roles, groups, sharing or other people's data add `middleware(forbid_impersonation)`.
+5. **State conflicts** — the request is allowed but the record's state refuses it (protected role, workflow already started) — are `laravel::abort!(StatusCode::CONFLICT, "…")`.
+6. **Status codes are `StatusCode` constants** (`laravel::http::StatusCode`, also in the prelude) wherever code raises an HTTP error: `abort`, `abort!`, `abort_if`, `abort_with`. Never a bare number: `laravel::abort_if(updated == 0, StatusCode::CONFLICT)?`, not `abort_if(updated == 0, 409)`. The route macro's `responses(...)` list and test assertions keep numbers.
+7. **Writes** of more than one row go in `db::transaction(async |_| { … }).await?`. Versioned models change only through `versioned_update()`; routes that edit them add `LockModel::<Model>` and, when the client sends a version, `EnsureVersion::<Model>`.
+8. **Impersonation.** Actions that change access, roles, groups, sharing or other people's data add `middleware(forbid_impersonation)`.
 
 ## 5. Responses
 

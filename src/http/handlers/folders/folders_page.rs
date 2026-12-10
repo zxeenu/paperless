@@ -1,5 +1,6 @@
 use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
@@ -31,7 +32,7 @@ pub struct FolderListItem {
 /// The folders the user can see: their own first, then those shared with them, by name.
 #[get(path = "/folders", group = Web, props = FoldersPageProps)]
 pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
 
     let mut folders = Folder::query()
         .filter(Folder::visible_to(tenant_id, user.id))

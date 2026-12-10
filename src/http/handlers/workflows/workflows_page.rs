@@ -1,6 +1,7 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::{self, col, sqlx::types::uuid};
 use laravel::http::Query;
+use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use laravel::model::Relation as _;
 use route_macros::get;
@@ -102,7 +103,7 @@ pub struct WorkflowStatusCounts {
 /// The workflows the user started or takes part in, newest first.
 #[get(path = "/workflows", group = Web, props = WorkflowsPageProps, query = WorkflowsQuery)]
 pub async fn handler(user: Authenticated<User>, Query(filters): Query<WorkflowsQuery>) -> laravel::Result<Page> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
     let participating = participating_workflow_ids(tenant_id, user.id).await?;
     let search = filters.search.trim();
 

@@ -1,4 +1,5 @@
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 use laravel::model::{BelongsTo, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use model_macros::tenant_owned;
@@ -51,10 +52,14 @@ impl Role {
     /// ones can't be protected (`409`), since nobody could be kept holding them.
     pub async fn set_protected(&mut self, protected: bool) -> laravel::Result<()> {
         if self.deleted_at.is_some() {
-            laravel::abort!(404);
+            laravel::abort!(StatusCode::NOT_FOUND);
         }
         if protected && self.deactivated_at.is_some() {
-            laravel::abort!(409, "The {} role is deactivated; reactivate it first.", self.name);
+            laravel::abort!(
+                StatusCode::CONFLICT,
+                "The {} role is deactivated; reactivate it first.",
+                self.name
+            );
         }
 
         self.update().protected(protected).await?;
@@ -66,7 +71,7 @@ impl Role {
     pub fn ensure_unprotected(&self) -> laravel::Result<()> {
         if self.protected {
             laravel::abort!(
-                409,
+                StatusCode::CONFLICT,
                 "The {} role is protected, so it can't be changed or deleted.",
                 self.name
             );
@@ -103,7 +108,7 @@ impl Role {
 
         if !still_held {
             laravel::abort!(
-                409,
+                StatusCode::CONFLICT,
                 "They're the last person holding the {} role. Give it to someone else first, so the organization isn't locked out.",
                 self.name
             );

@@ -1,6 +1,7 @@
 use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
 use laravel::http::Json;
+use laravel::http::StatusCode;
 use laravel::validation::{ValidRequest, Validate};
 use route_macros::post;
 use serde::{Deserialize, Serialize};
@@ -26,7 +27,7 @@ pub async fn handler(
     user: Authenticated<User>,
     request: ValidRequest<MarkReadRequest>,
 ) -> laravel::Result<Json<MarkReadResponse>> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(404))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
 
     NotificationDelivery::mark_read(tenant_id, user.id, request.id).await?;
 

@@ -1,5 +1,6 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::{self, sqlx::types::uuid};
+use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::model::create;
 use laravel::routing::Bound;
@@ -47,7 +48,7 @@ pub(crate) async fn discard(workflow_id: uuid::Uuid, actor: &User) -> laravel::R
             .lock_for_update()
             .first()
             .await?
-            .ok_or_else(|| laravel::abort(404))?;
+            .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
 
         workflow.ensure_allows(WorkflowAction::Discard)?;
 
@@ -56,7 +57,7 @@ pub(crate) async fn discard(workflow_id: uuid::Uuid, actor: &User) -> laravel::R
             .deleted_at(Some(laravel::now()))
             .deleted_by_user_id(Some(actor.id))
             .await?;
-        laravel::abort_if(updated == 0, 409)?;
+        laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
         create!(DocumentWorkflowAuditLog {
             document_workflow_id: workflow.id,

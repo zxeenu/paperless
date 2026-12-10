@@ -2,6 +2,7 @@ use laravel::Enum;
 use laravel::auth::Authenticated;
 use laravel::db::{self, sqlx::types::uuid};
 use laravel::http::Query;
+use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use laravel::model::Relation as _;
 use route_macros::get;
@@ -102,7 +103,7 @@ pub struct SignatureRequestUser {
 /// The workflows the signed-in user signs in, split by where they stand.
 #[get(path = "/signatures", group = Web, props = SignaturesPageProps, query = SignaturesQuery)]
 pub async fn handler(user: Authenticated<User>, Query(query): Query<SignaturesQuery>) -> laravel::Result<Page> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(500))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
 
     let paginator = with_request_details(participations(query.tab, tenant_id, user.id).await?)
         .order_by(DocumentWorkflowParticipant::updated_at.desc())

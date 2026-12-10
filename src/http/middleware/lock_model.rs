@@ -1,3 +1,4 @@
+use laravel::http::StatusCode;
 use std::{marker::PhantomData, time::Duration};
 
 use crate::models::Lockable;
@@ -95,7 +96,7 @@ where
                 "Model is already locked"
             );
 
-            laravel::abort!(409);
+            laravel::abort!(StatusCode::CONFLICT);
         };
 
         Ok(response)

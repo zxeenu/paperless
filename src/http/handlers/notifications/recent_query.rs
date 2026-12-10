@@ -1,5 +1,6 @@
 use laravel::auth::Authenticated;
 use laravel::http::Json;
+use laravel::http::StatusCode;
 use route_macros::get;
 use serde::Serialize;
 
@@ -16,7 +17,7 @@ pub struct RecentNotifications {
 /// The latest few inbox notifications, for the bell's menu.
 #[get(path = "/notifications/recent", group = Web, responses(200))]
 pub async fn handler(user: Authenticated<User>) -> laravel::Result<Json<RecentNotifications>> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(404))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
 
     let notifications = NotificationDelivery::inbox(tenant_id, user.id)
         .order_by(NotificationDelivery::created_at.desc())

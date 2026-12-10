@@ -1,6 +1,7 @@
 use laravel::auth::{Auth, Authorizable};
 use laravel::db::{self, sqlx::types::uuid};
 use laravel::http::Json;
+use laravel::http::StatusCode;
 use laravel::model::create;
 use laravel::routing::Bound;
 use laravel::validation::ValidRequest;
@@ -34,13 +35,13 @@ pub async fn handler(
     request: ValidRequest<SaveWorkflowRequest>,
 ) -> laravel::Result<Json<CreateWorkflowResponse>> {
     let Some(user) = auth.user().await? else {
-        laravel::abort!(401);
+        laravel::abort!(StatusCode::UNAUTHORIZED);
     };
 
     document.ensure_is_document()?;
 
     user.authorize(DocumentPolicy::start_workflow, &document).await?;
-    laravel::abort_if(document.upload_ended.is_none(), 409)?;
+    laravel::abort_if(document.upload_ended.is_none(), StatusCode::CONFLICT)?;
     ensure_signatories_are_members(document.tenant_id, &request.levels).await?;
 
     let workflow = create(&document, &user, &request).await?;
@@ -53,12 +54,12 @@ pub(crate) async fn create(
     user: &User,
     request: &SaveWorkflowRequest,
 ) -> laravel::Result<DocumentWorkflow> {
-    laravel::abort_if(has_blocking_workflow(document).await?, 409)?;
+    laravel::abort_if(has_blocking_workflow(document).await?, StatusCode::CONFLICT)?;
 
     // The request lock already stops two creates for one document; the unique index catches
     // whatever gets past it.
     match create_draft(document, user, request).await {
-        Err(error) if db::is_unique_violation(&error) => laravel::abort!(409),
+        Err(error) if db::is_unique_violation(&error) => laravel::abort!(StatusCode::CONFLICT),
         result => result,
     }
 }

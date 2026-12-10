@@ -11,6 +11,7 @@ pub mod store_action;
 pub mod update_action;
 
 use laravel::db::{self, sqlx::types::uuid};
+use laravel::http::StatusCode;
 use laravel::model::create;
 use serde_json::json;
 
@@ -95,7 +96,7 @@ async fn request_in_transaction(
         .status(WorkflowStatus::RecallPending)
         .recall_policy(RecallPolicy::Approval)
         .await?;
-    laravel::abort_if(updated == 0, 409)?;
+    laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
     audit(
         &workflow,
@@ -141,7 +142,7 @@ async fn decide_in_transaction(
 
     if recall.requested_by_user_id == actor.id {
         laravel::abort!(
-            403,
+            StatusCode::FORBIDDEN,
             "You can't decide your own recall request. You can withdraw it instead."
         );
     }
@@ -161,7 +162,7 @@ async fn decide_in_transaction(
         .review_comment(comment.clone())
         .completed_at(Some(now))
         .await?;
-    laravel::abort_if(updated == 0, 409)?;
+    laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
     let requester = User::find_or_fail(recall.requested_by_user_id).await?;
     let reason = recall.reason.clone().unwrap_or_default();
@@ -208,7 +209,10 @@ pub async fn withdraw(recall_id: uuid::Uuid, actor: &User) -> laravel::Result<()
         let (workflow, recall) = locked_with_pending(recall_id).await?;
 
         if recall.requested_by_user_id != actor.id {
-            laravel::abort!(403, "Only whoever asked for the recall can withdraw it.");
+            laravel::abort!(
+                StatusCode::FORBIDDEN,
+                "Only whoever asked for the recall can withdraw it."
+            );
         }
 
         let updated = DocumentWorkflowRecall::query()
@@ -217,7 +221,7 @@ pub async fn withdraw(recall_id: uuid::Uuid, actor: &User) -> laravel::Result<()
             .status(RecallStatus::Cancelled)
             .completed_at(Some(laravel::now()))
             .await?;
-        laravel::abort_if(updated == 0, 409)?;
+        laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
         restore(&workflow).await?;
         audit(&workflow, actor, "recall.withdrawn", &recall, json!({})).await
@@ -231,7 +235,7 @@ async fn locked(workflow_id: uuid::Uuid) -> laravel::Result<DocumentWorkflow> {
         .lock_for_update()
         .first()
         .await?
-        .ok_or_else(|| laravel::abort(404))
+        .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))
 }
 
 /// The recall's workflow, locked, and the recall read again under that lock, so it's still
@@ -245,7 +249,7 @@ async fn locked_with_pending(recall_id: uuid::Uuid) -> laravel::Result<(Document
 
     let recall = DocumentWorkflowRecall::find_or_fail(recall_id).await?;
     if recall.status != RecallStatus::Pending {
-        laravel::abort!(409, "This recall request was already settled.");
+        laravel::abort!(StatusCode::CONFLICT, "This recall request was already settled.");
     }
 
     Ok((workflow, recall))
@@ -282,7 +286,7 @@ async fn recall_workflow(
         .recalled_by_user_id(Some(recalled_by))
         .completed_at(Some(now))
         .await?;
-    laravel::abort_if(updated == 0, 409)?;
+    laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
     Ok(())
 }
@@ -296,7 +300,7 @@ async fn restore(workflow: &DocumentWorkflow) -> laravel::Result<()> {
         .previous_workflow_status(None::<WorkflowStatus>)
         .previous_current_level(None::<i16>)
         .await?;
-    laravel::abort_if(updated == 0, 409)?;
+    laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
     Ok(())
 }

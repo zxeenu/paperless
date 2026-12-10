@@ -1,4 +1,5 @@
 use laravel::auth::Authenticated;
+use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::validation::{InvalidInput, ValidRequest};
 use route_macros::post;
@@ -32,7 +33,7 @@ pub async fn handler(
 ) -> laravel::Result<HttpResponse> {
     connectable_bot().await?;
     let Some(account) = TelegramAccount::for_user(user.id).await? else {
-        laravel::abort!(404);
+        laravel::abort!(StatusCode::NOT_FOUND);
     };
 
     let code: String = request.code.chars().filter(char::is_ascii_digit).collect();

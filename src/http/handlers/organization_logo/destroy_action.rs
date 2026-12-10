@@ -1,4 +1,5 @@
 use laravel::auth::{Authenticated, Authorizable};
+use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use route_macros::delete;
 
@@ -17,7 +18,7 @@ use crate::tenancy::current_tenant_id;
 pub async fn handler(user: Authenticated<User>, inertia: Inertia) -> laravel::Result<HttpResponse> {
     user.authorize(TenantPolicy::manage, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(404))?;
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     Tenant::find_or_fail(tenant_id).await?.remove_logo(&user).await?;
 
     Ok(inertia.flash("message", Message::info("The logo was removed.")).back())
