@@ -5,7 +5,7 @@ description: Keeps TODO.md, docs/ and the changelogs in step when work lands —
 
 # Updating the Roadmap
 
-`TODO.md` lists open work only. Finished work is described in `docs/features.md`, never left ticked in the roadmap. The workflow design lives in `docs/workflow-design.md` ("design §N" in the roadmap) and the async-actions plan in `docs/workflow-actions.md`.
+`TODO.md` lists near-term open work only. The security and compliance backlog and ideas for someday are in `docs/backlog.md`; an item moves into `TODO.md` when it's next, and a finished backlog item is deleted from there the same way. Finished work is described in `docs/features.md`, never left ticked in the roadmap. The workflow design lives in `docs/workflow-design.md` ("design §N" in the roadmap) and the async-actions plan in `docs/workflow-actions.md`.
 
 Every finished change is also recorded in two changelogs, each for its own readers:
 
@@ -31,7 +31,7 @@ Describe the finished part in `docs/features.md` as above, and rewrite the `TODO
 
 ## 4. New or obsolete work
 
-- Work the change revealed but didn't do: add it to `TODO.md` under the right section, as a short imperative item that says what's missing and, where useful, which file or design section it concerns.
+- Work the change revealed but didn't do: add it to `TODO.md` under the right section (or to `docs/backlog.md` if it isn't near-term), as a short imperative item that says what's missing and, where useful, which file or design section it concerns.
 - An item that no longer applies: delete it, and if the reason is a decision rather than a feature, record it under "Decisions" in `docs/workflow-design.md`.
 - Don't duplicate: merge an item into an existing one that covers the same work.
 
