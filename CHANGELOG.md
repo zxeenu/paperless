@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The landing page and README lead with what Paperless is for: replacing enterprise e-sign tooling for internal PDF approvals, with organizational workflows, accountability and a self-hosted audit trail. Both add a "Who it's for" section listing what it fits and what it isn't built for yet (outside signers, certificate-based and advanced or qualified signatures, a public signing network), since internal approvals are the only flow supported. The landing page's title and description say the same.
 - `settings:defaults` no longer has `--tenants`: a stored organization value would now hide the platform's starting value, as organization notification rows always would. `setup:fresh:dev` runs it without.
 - Tests run on an in-memory SQLite database by default, instead of numbered copies of `storage/app/database.sqlite`. The framework let a test's copy go before its connection had closed, so the next test to take it sometimes failed to boot ("the SQLite database is locked by another connection's write"): 5 runs in 15 failed before, none in 15 after. The suite takes about 4 seconds instead of 2.3, since each test runs the migrations. `TEST_DATABASE_URL` still picks Postgres. The old copies (`storage/app/database_*.sqlite`) can be deleted.
 

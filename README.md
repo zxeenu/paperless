@@ -5,22 +5,33 @@
 <h1 align="center">Paperless</h1>
 
 <p align="center">
-    A self-hosted document management and approval platform.
+    Self-hosted internal PDF approvals.
 </p>
 
 <p align="center">
-    <em>Manage documents. Coordinate approvals. Maintain accountability.</em>
+    <em>Organizational workflows. Accountability. An audit trail you host.</em>
 </p>
 
 ---
 
 ## About Paperless
 
-Paperless is a self-hosted document management and workflow platform designed to simplify how organisations handle documents that require review, approval, and signatures.
+**Paperless replaces expensive enterprise e-sign tooling for internal PDF approvals**, for when you need organizational workflows, accountability and a self-hosted audit trail more than a public signing network.
 
-It provides a centralised place to upload, organise, distribute, and manage documents throughout their lifecycle. Rather than relying on email attachments and disconnected approval processes, Paperless aims to make document workflows structured, traceable, and auditable.
+A PDF is uploaded, sent through ordered levels of approvers from the same organization, and comes back as a signed copy with its audit trail attached. Everything runs on your own servers, and each organization's documents, members and workflows are kept separate.
 
-Built with a multi-tenant architecture, Paperless is designed to support multiple organisations while keeping their documents, users, and workflows isolated.
+### Who it's for
+
+That internal flow is the only one Paperless supports today.
+
+| A good fit | Not built for, yet |
+| --- | --- |
+| Internal PDF approvals: policies, purchases, payments, sign-offs | Sending documents to people outside your organization to sign |
+| Ordered approval levels, with every decision on record | Certificate-based digital signatures that PDF readers verify |
+| Accountability inside the organization: roles, permissions, who signed when | Advanced or qualified electronic signatures (eIDAS) |
+| An audit trail you host yourself, attached to every signed copy | A public signing network or signer identity checks |
+
+See [Signature type](#signature-type) for what a Paperless signature does and doesn't prove.
 
 ### Core Features
 
@@ -28,7 +39,7 @@ Built with a multi-tenant architecture, Paperless is designed to support multipl
 - **Multi-tenancy** — Separate organisations, memberships, and document ownership within a shared application.
 - **Approval Workflows** — Define sequential approval processes with multiple levels of review.
 - **Signature Placement** — Specify where signatures and other document annotations should appear.
-- **Document Versioning** — Maintain document copies and preserve their history.
+- **Document Versioning** — The original is kept as uploaded, and each workflow's signed copy beside it. Planned: new versions of an approved document, linked to the one they replace.
 - **Audit Trail** — Track document activity and approval decisions.
 - **Document Integrity** — Use cryptographic hashes to verify document integrity.
 - **Real-time Updates** — Receive notifications when document operations and workflows progress.

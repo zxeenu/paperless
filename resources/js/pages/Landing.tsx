@@ -38,6 +38,7 @@ import {
     IconSignature,
     IconUserShare,
     IconUsers,
+    IconX,
 } from "@tabler/icons-react";
 import { type CSSProperties, type MouseEvent, useState } from "react";
 import { flushSync } from "react-dom";
@@ -238,6 +239,22 @@ const features = [
         description:
             "In the app and by email. Each organization decides which notifications are required, and members choose the rest.",
     },
+];
+
+/** What Paperless is for: approvals among an organization's own members. */
+const fitFor = [
+    "Internal PDF approvals: policies, purchases, payments, sign-offs",
+    "Ordered approval levels, with every decision on record",
+    "Accountability inside your organization: roles, permissions, who signed when",
+    "An audit trail you host yourself, attached to every signed copy",
+];
+
+/** What it doesn't do today, so nobody adopts it for the wrong job. */
+const notFor = [
+    "Sending documents to people outside your organization to sign",
+    "Certificate-based digital signatures that PDF readers verify",
+    "Advanced or qualified electronic signatures (eIDAS)",
+    "A public signing network or signer identity checks",
 ];
 
 const trustPoints: { icon: typeof IconFileText; title: string; description: string }[] = [
@@ -578,10 +595,10 @@ export default function Landing({
 
     return (
         <>
-            <Head title="Document approvals and electronic signatures">
+            <Head title="Self-hosted internal PDF approvals">
                 <meta
                     name="description"
-                    content="Paperless routes documents through the approvals they need, in order, and produces a signed copy with a complete audit trail."
+                    content="Paperless replaces expensive enterprise e-sign tooling for internal PDF approvals: organizational workflows, accountability, and a self-hosted audit trail, without a public signing network."
                 />
             </Head>
 
@@ -661,7 +678,7 @@ export default function Landing({
                                     <Box w={7} h={7} bg="#78a96a" style={{ borderRadius: 99 }} />
                                 }
                             >
-                                APPROVALS AND E-SIGNATURES
+                                SELF-HOSTED INTERNAL PDF APPROVALS
                             </Badge>
                             <Title
                                 order={1}
@@ -696,9 +713,10 @@ export default function Landing({
                                 mt="xl"
                                 maw={470}
                             >
-                                Paperless takes each document through the approvals it needs, in the
-                                right order, and delivers a signed copy with a complete audit trail.
-                                Everyone knows whose turn it is, and every decision is on record.
+                                Paperless replaces expensive enterprise e-sign tooling for internal
+                                PDF approvals, when you need organizational workflows,
+                                accountability and a self-hosted audit trail more than a public
+                                signing network.
                             </Text>
                             <Group mt={32} gap="sm">
                                 {registrationOpen ? (
@@ -795,6 +813,90 @@ export default function Landing({
                         </Group>
                     </Container>
                 </Box>
+
+                <Container size="xl" pt={{ base: 76, md: 112 }} id="fit">
+                    <Grid align="start">
+                        <Grid.Col span={{ base: 12, md: 5 }}>
+                            <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
+                                WHO IT'S FOR
+                            </Text>
+                            <Title
+                                order={2}
+                                c={ink}
+                                fz="clamp(2.2rem, 4vw, 3.7rem)"
+                                lh={1.08}
+                                mt="md"
+                                style={{ letterSpacing: "-.065em" }}
+                            >
+                                Approvals inside your organization.
+                            </Title>
+                            <Text c={muted} lh={1.7} mt="lg" maw={470}>
+                                Enterprise e-sign tools are priced for contracts sent to strangers.
+                                Most approvals never leave the building: a policy, a purchase, a
+                                payment, signed off by the people who work there. Paperless is built
+                                for exactly that, and runs on your own servers.
+                            </Text>
+                        </Grid.Col>
+                        <Grid.Col span={{ base: 12, md: 7 }}>
+                            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xl">
+                                <Box>
+                                    <Text fw={700} c={ink} mb="sm">
+                                        A good fit when you need
+                                    </Text>
+                                    <Stack gap="sm">
+                                        {fitFor.map((point) => (
+                                            <Group
+                                                key={point}
+                                                gap="sm"
+                                                wrap="nowrap"
+                                                align="flex-start"
+                                            >
+                                                <ThemeIcon
+                                                    size={22}
+                                                    radius="xl"
+                                                    color="green"
+                                                    variant="light"
+                                                >
+                                                    <IconCheck size={13} />
+                                                </ThemeIcon>
+                                                <Text size="sm" c={muted} lh={1.6}>
+                                                    {point}
+                                                </Text>
+                                            </Group>
+                                        ))}
+                                    </Stack>
+                                </Box>
+                                <Box>
+                                    <Text fw={700} c={ink} mb="sm">
+                                        Not built for, yet
+                                    </Text>
+                                    <Stack gap="sm">
+                                        {notFor.map((point) => (
+                                            <Group
+                                                key={point}
+                                                gap="sm"
+                                                wrap="nowrap"
+                                                align="flex-start"
+                                            >
+                                                <ThemeIcon
+                                                    size={22}
+                                                    radius="xl"
+                                                    color="gray"
+                                                    variant="light"
+                                                >
+                                                    <IconX size={13} />
+                                                </ThemeIcon>
+                                                <Text size="sm" c={muted} lh={1.6}>
+                                                    {point}
+                                                </Text>
+                                            </Group>
+                                        ))}
+                                    </Stack>
+                                </Box>
+                            </SimpleGrid>
+                        </Grid.Col>
+                    </Grid>
+                </Container>
 
                 <Container size="xl" py={{ base: 76, md: 112 }} id="platform">
                     <Grid my="xl" mb={50} align="end">
