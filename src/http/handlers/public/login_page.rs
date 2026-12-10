@@ -25,6 +25,9 @@ pub struct LoginPageProps {
     pub registration_open: bool,
     /// The landing page on the platform domain, where "Home" leads from any domain.
     pub home_url: String,
+    /// Whether to offer "Find its sign-in page": on the platform domain, even where an
+    /// organization shares it, since people from other organizations land there too.
+    pub find_organization: bool,
     /// The platform's prefilled account, while the `sign_in_prefill` feature is on. Only on the
     /// platform domain: the account belongs to no organization, so it can't sign in on theirs.
     pub prefill_email: Option<String>,
@@ -59,6 +62,7 @@ pub async fn handler(domains: Section<Domains>, request: Request) -> laravel::Re
             contact_email: DynamicPlatformConfig::contact_email().await?,
             registration_open: registration_open(&request.host()).await?,
             home_url: url_on(&request.url(), &domains.platform, "/"),
+            find_organization: on_platform,
             prefill_email,
             prefill_password,
         },

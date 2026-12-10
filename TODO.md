@@ -109,15 +109,6 @@ Nothing that was committed should lose its message because a send failed. Every 
 
 ## Sign-in
 
-Two separate features, both set by platform admins per organization: whether its members can find it from a shared sign-in page, and which email domains its members must use. An organization may use either, both or neither; neither feature reads the other's setting.
-
-- [ ] **Organization discovery from the platform's sign-in page.** People who don't know their organization's URL sign in on the platform domain and are sent on to their organization. Today the platform domain signs in platform admins only (`tenancy::may_sign_in_at`), and everyone else must start at their organization's own URL.
-    - [ ] A per-organization switch for discovery (a `Tenant`-scoped feature flag, switched from the Organizations page's Features drawer). Organizations without it keep sign-in on their own URL only; their admins see that URL on `/organization`.
-    - [ ] Never reveal membership before authentication: the shared page gives the same answer for unknown emails, wrong passwords and organizations without discovery, and is rate limited like `/login`.
-    - [ ] After sign-in, list the person's organizations that allow discovery. One goes straight there; several ask which. Carry the sign-in to the chosen domain with the single-use handoff link that registration and impersonation use (`registration::issue_handoff`), since the session cookie doesn't cross hosts.
-    - [ ] Redirect only to an organization's stored domain (`Tenant::for_host` / `tenants.domain`), never to a host built from the email or the request.
-    - [ ] Platform admins keep signing in on the platform domain as today, with their organizations offered alongside the platform.
-    - [ ] Decide: the password is entered on the shared page (above), or the shared page only takes an email and sends a short-lived link that lets the person choose an organization, so passwords are entered only on an organization's own domain.
 - [ ] **Required email domains per organization.** A platform-admin setting listing the email domains an organization's members must use (for example `acme.com`), or none for any address. Platform admins are exempt.
     - [ ] Enforce it wherever someone joins or changes email: adding members (`users.manage`), adding to an organization on the platform, the first admin when creating one, and editing a member's email (on the organization's Users page and the platform's All users page).
     - [ ] Existing members whose email is outside the domains stay members, but can't sign in until an admin changes their email to match. Their sign-in fails after the password is checked, with a message to contact their organization's admin, so it reveals nothing to anyone without the password. Turning the rule on or adding domains isn't refused because of them.

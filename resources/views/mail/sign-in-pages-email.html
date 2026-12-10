@@ -1,0 +1,20 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Where to sign in</h1>
+    <p>Hi {{ name }}, here's where you sign in to {% if pages|length == 1 %}your organization{% else %}each of your organizations{% endif %} on Paperless:</p>
+
+    {% for page in pages %}
+        <p style="margin-bottom: 4px;"><strong>{{ page.name }}</strong></p>
+        {{ mail.button("Sign in to " ~ page.name, page.url) }}
+    {% endfor %}
+
+    <p>Bookmark the page you use, so you can go straight there next time.</p>
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}
+        Someone asked for this list on the Paperless sign-in page. If it wasn't you, you can ignore this email: it only says where to sign in, and doesn't sign anyone in.
+    {% endcall %}
+{% endblock %}

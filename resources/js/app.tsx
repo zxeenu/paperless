@@ -19,7 +19,14 @@ import AppLayout from "./layouts/AppLayout";
 
 type SharedPageProps = components["schemas"]["SharedPageProps"];
 
-const PagesForNoLayout = ["Login", "ForgotPassword", "ResetPassword", "Error", "Landing"];
+const PagesForNoLayout = [
+    "Login",
+    "ForgotPassword",
+    "ResetPassword",
+    "Error",
+    "Landing",
+    "FindOrganization",
+];
 // Sign-up pages bring their own layout.
 const isWithoutLayout = (page: string) =>
     PagesForNoLayout.includes(page) || page.startsWith("Registration/");

@@ -17,6 +17,8 @@ pub enum ConfigKey {
     ShowFolders,
     #[serde(rename = "documents.per_page")]
     DocumentsPerPage,
+    #[serde(rename = "login.hide_from_sign_in_emails")]
+    HideFromSignInEmails,
 }
 
 /// What kind of value a setting holds.
@@ -122,6 +124,7 @@ impl ConfigKeyDefinition for ConfigKey {
         ConfigKey::LoginWelcomeMessage,
         ConfigKey::ShowFolders,
         ConfigKey::DocumentsPerPage,
+        ConfigKey::HideFromSignInEmails,
     ];
 
     fn name(self) -> &'static str {
@@ -129,6 +132,7 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::LoginWelcomeMessage => "login.welcome_message",
             ConfigKey::ShowFolders => "navigation.show_folders",
             ConfigKey::DocumentsPerPage => "documents.per_page",
+            ConfigKey::HideFromSignInEmails => "login.hide_from_sign_in_emails",
         }
     }
 
@@ -137,6 +141,7 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::LoginWelcomeMessage => ConfigType::String,
             ConfigKey::ShowFolders => ConfigType::Bool,
             ConfigKey::DocumentsPerPage => ConfigType::Number,
+            ConfigKey::HideFromSignInEmails => ConfigType::Bool,
         }
     }
 
@@ -145,6 +150,7 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::LoginWelcomeMessage => json!(""),
             ConfigKey::ShowFolders => json!(true),
             ConfigKey::DocumentsPerPage => json!(25),
+            ConfigKey::HideFromSignInEmails => json!(false),
         }
     }
 
@@ -153,6 +159,7 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::LoginWelcomeMessage => "Sign-in welcome message",
             ConfigKey::ShowFolders => "Show Folders",
             ConfigKey::DocumentsPerPage => "Documents per page",
+            ConfigKey::HideFromSignInEmails => "Leave out of sign-in emails",
         }
     }
 
@@ -163,6 +170,9 @@ impl ConfigKeyDefinition for ConfigKey {
             }
             ConfigKey::ShowFolders => "Whether the sidebar offers the Folders page.",
             ConfigKey::DocumentsPerPage => "How many documents the document lists show at once, from 5 to 100.",
+            ConfigKey::HideFromSignInEmails => {
+                "People who don't know where to sign in can ask the platform to email them a link to each of their organizations' sign-in pages. Turn this on to leave this organization out, so its address is never sent that way. Members can still sign in at its own address."
+            }
         }
     }
 }

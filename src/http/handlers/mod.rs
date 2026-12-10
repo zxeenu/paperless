@@ -26,6 +26,7 @@ pub mod roles;
 pub mod settings;
 pub mod settings_password;
 pub mod settings_profile;
+pub mod sign_in_links;
 pub mod signatures;
 pub mod telegram_account;
 pub mod telegram_account_codes;

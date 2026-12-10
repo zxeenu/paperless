@@ -29,6 +29,7 @@ export default function Login({
     welcome_message,
     contact_email,
     registration_open,
+    find_organization,
     home_url: homeUrl,
     prefill_email,
     prefill_password,
@@ -142,6 +143,15 @@ export default function Login({
                             </Stack>
                         </form>
                     </Paper>
+
+                    {find_organization && (
+                        <Text c="dimmed" size="sm" ta="center">
+                            Signing in to your organization?{" "}
+                            <Anchor component={Link} href="/find-organization" size="sm" fw={600}>
+                                Find its sign-in page
+                            </Anchor>
+                        </Text>
+                    )}
 
                     {registration_open && (
                         <Text c="dimmed" size="sm" ta="center">
