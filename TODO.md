@@ -95,14 +95,7 @@ Nothing that was committed should lose its message because a send failed. Every 
 
 ## Data integrity
 
-- [ ] **Fold the migrations into their tables, before going live.** Nothing is deployed for real yet, so columns, indexes and triggers added later belong in the migration that creates their table, and backfills like the one in `2026_12_10_190000_record_names_on_workflow_history.rs` can go. Ten migrations only alter or patch earlier ones: `add_kind_to_documents`, `add_impersonator_id_to_document_workflow_audit_logs`, `add_disabled_at_to_users`, `add_version_to_document_workflows`, `require_version_increments`, `add_logo_document_id_to_tenants`, `add_protected_to_roles`, `enforce_one_ongoing_workflow_per_document`, `add_upload_check_attempts_to_documents`, `record_names_on_workflow_history`.
-    - [ ] `tenants.logo_document_id` references `documents`, which is created after `tenants`: keep that foreign key in its own migration, or add it in the `documents` migration.
-    - [ ] Add the `CHECK` constraints below in the same pass.
-    - [ ] Every existing database needs rebuilding afterwards, since recorded migrations will no longer match: locally `migrate:fresh` then `setup:fresh:dev`. The test deployment refuses `migrate:fresh` (production), so drop its database volume and run `setup:fresh:prod`, which only runs `migrate --force`. `tests/` must pass on the result.
-    - [ ] From going live, migrations are forward-only again, as the `database-and-models` skill says.
 - [ ] **State changes guard themselves in the database.** Decisions are safe today only because every writer locks the workflow row first (`approval::decide_in_transaction`); the participant and level updates are unconditional (`WHERE id = ?`). Make each one a compare-and-swap on the status it expects (`WHERE status = 'pending'` for the participant, `'active'` for the level being completed, `'pending'` for the one being activated) and abort with `409` when it changes no row, as `versioned_update` already does for the workflow. Then a missed lock in future code fails instead of double-advancing. Same for recalls.
-- [ ] `CHECK` constraints: `max_level > 0`, `current_level` between 1 and `max_level`, `level > 0`, `page > 0`, field coordinates in range (design §3, §4, §6).
-- [ ] At most one active level per workflow: a partial unique index on `document_workflow_levels (document_workflow_id) WHERE status = 'active' AND deleted_at IS NULL`.
 - [ ] Decide whether status transitions (workflow, level, participant) are enforced by a database trigger, like `require_version_increments`, or left to the conditional updates above.
 
 ## Access control

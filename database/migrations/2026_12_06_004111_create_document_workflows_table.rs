@@ -1,9 +1,13 @@
-use laravel::db::AnyTransaction;
+use laravel::db::{AnyTransaction, col};
+
+use crate::models::require_version_increments;
 
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("document_workflows", |table| {
             table.uuid("id").primary();
+            // Workflows are edited and decided on concurrently, so writes compare-and-swap on it.
+            table.big_integer("version").default(1);
 
             table.uuid("original_document_id");
             table.string("original_document_sha256").nullable();
@@ -70,6 +74,29 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.index(["original_document_id", "status"]);
             table.index(["created_by_user_id", "status"]);
             table.index(["tenant_id", "status"]);
+
+            table.check("document_workflows_max_level_check", col("max_level").gt(0));
+            table.check(
+                "document_workflows_current_level_check",
+                col("current_level").is_null() | col("current_level").between(1, col("max_level")),
+            );
+            table.check(
+                "document_workflows_previous_current_level_check",
+                col("previous_current_level").is_null() | col("previous_current_level").between(1, col("max_level")),
+            );
         })
-        .await
+        .await?;
+
+    // The app checks before writing, but only the database can make a duplicate impossible: a
+    // document has at most one workflow that is ongoing or approved. Discarded drafts don't
+    // count. A partial index, so PostgreSQL (the app) and SQLite (the tests) only.
+    tx.query(
+        "CREATE UNIQUE INDEX document_workflows_one_ongoing_per_document
+        ON document_workflows (original_document_id)
+        WHERE deleted_at IS NULL AND status IN ('draft', 'pending', 'recall_pending', 'approved')",
+    )
+    .statement()
+    .await?;
+
+    require_version_increments(tx, "document_workflows").await
 }

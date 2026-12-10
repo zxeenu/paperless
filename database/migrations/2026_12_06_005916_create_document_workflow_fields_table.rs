@@ -1,4 +1,4 @@
-use laravel::db::AnyTransaction;
+use laravel::db::{AnyTransaction, col};
 
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
@@ -38,6 +38,16 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
                 .name("document_workflow_fields_participant_tenant_foreign");
 
             table.index(["document_workflow_participant_id"]);
+
+            // Positions and sizes are fractions of the page; whether a box fits on the page is
+            // checked by the app, which allows for rounding at the edge.
+            table.check("document_workflow_fields_page_check", col("page").gt(0));
+            for column in ["x", "y", "width", "height"] {
+                table.check(
+                    format!("document_workflow_fields_{column}_check"),
+                    col(column).between(0, 1),
+                );
+            }
         })
         .await
 }

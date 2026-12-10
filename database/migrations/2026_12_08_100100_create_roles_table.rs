@@ -9,6 +9,10 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("name");
             table.string("description").nullable();
 
+            // Roles that must always exist unchanged, so an organization can't lock itself out:
+            // today each organization's Admin role.
+            table.boolean("protected").default(false);
+
             table.timestamp("deactivated_at").nullable();
             table
                 .foreign_uuid("deactivated_by_user_id")

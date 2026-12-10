@@ -12,8 +12,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Organization checks when making a signed copy: `TenantOwned::ensure_belongs_to` refuses a record of another organization, and `Document::ensure_stored_in_its_folder` refuses a file outside its organization's storage folder. A mismatch stops the copy and is kept and alerted as a failed attempt.
 - `migrate:fresh` is refused when `APP_ENV` is `production`, even with `--force`.
 - Tests that an approved document refuses a new workflow (in the handler and the database) and that a rejected or recalled one allows it.
+- Database constraints on workflows: at most one active level per workflow (`document_workflow_levels_one_active`), and `CHECK`s on `max_level`, `current_level`, `previous_current_level`, `level`, a field's `page`, and its position and size.
 
 ### Changed
+
+- Migrations are folded into the ones that create their tables: the ten migrations that altered or backfilled earlier tables are gone, and the backfill of names on workflow history with them. **Every existing database must be rebuilt:** locally `migrate:fresh` then `setup:fresh:dev`; on the test deployment (production, which refuses `migrate:fresh`) drop the database volume and run `setup:fresh:prod`.
 
 - The roadmap is split: `TODO.md` holds open work only; built features are described in `docs/features.md`, the workflow design in `docs/workflow-design.md`, and async workflow actions in `docs/workflow-actions.md` (formerly `WORKFLOW_JOBS.md`).
 - `Document::factory().for_tenant(..)` gives documents a storage key in their organization's folder, like real uploads.

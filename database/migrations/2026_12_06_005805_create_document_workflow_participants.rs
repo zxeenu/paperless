@@ -19,6 +19,10 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.timestamp("decision_at").nullable();
             table.text("rejection_reason").nullable();
 
+            // Who decided, as they were called then: names and emails can change later.
+            table.string("decided_name").nullable();
+            table.string("decided_email").nullable();
+
             table.timestamp("deleted_at").nullable();
 
             table

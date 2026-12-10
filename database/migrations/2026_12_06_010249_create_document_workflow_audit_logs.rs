@@ -15,6 +15,23 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
                 .nullable()
                 .references("users")
                 .restrict_on_delete();
+            // The real user behind an action taken while impersonating; `user_id` stays the one
+            // acted as.
+            table
+                .foreign_uuid("impersonator_id")
+                .nullable()
+                .references("users")
+                .restrict_on_delete();
+
+            // Who did it and for which organization, as they were called then: names, emails and
+            // organizations can be renamed later, but a workflow's history and signed copies must
+            // not change.
+            table.string("actor_name").nullable();
+            table.string("actor_email").nullable();
+            table.string("impersonator_name").nullable();
+            table.string("impersonator_email").nullable();
+            table.string("tenant_name").nullable();
+            table.string("tenant_domain").nullable();
 
             table.string("action");
 
@@ -33,6 +50,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
             table.index(["document_workflow_id", "created_at"]);
             table.index(["user_id", "created_at"]);
+            table.index(["impersonator_id", "created_at"]);
             table.index(["action"]);
             table.index(["subject_type", "subject_id"]);
         })

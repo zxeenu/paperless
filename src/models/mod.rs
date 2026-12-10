@@ -71,4 +71,4 @@ pub use tenant_permission::{TenantPermission, TenantPermissionFactory};
 pub use tenant_user::{TenantUser, TenantUserFactory};
 pub use user::{ActiveGrant, User, UserFactory, UserPolicy, UserRole};
 pub use user_signature_document::{UserSignatureDocument, UserSignatureDocumentFactory};
-pub use versioned::Versioned;
+pub use versioned::{Versioned, require_version_increments};

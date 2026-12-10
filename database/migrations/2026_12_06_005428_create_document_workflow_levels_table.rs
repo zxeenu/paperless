@@ -1,4 +1,4 @@
-use laravel::db::AnyTransaction;
+use laravel::db::{AnyTransaction, col};
 
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
@@ -34,6 +34,23 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
             table.index(["document_workflow_id", "level"]);
             table.index(["document_workflow_id", "status"]);
+
+            table.check("document_workflow_levels_level_check", col("level").gt(0));
         })
-        .await
+        .await?;
+
+    // A workflow's levels have distinct numbers, and at most one is active at a time; removed
+    // levels don't count. Partial indexes, so PostgreSQL (the app) and SQLite (the tests) only.
+    for sql in [
+        "CREATE UNIQUE INDEX document_workflow_levels_unique_level
+        ON document_workflow_levels (document_workflow_id, level)
+        WHERE deleted_at IS NULL",
+        "CREATE UNIQUE INDEX document_workflow_levels_one_active
+        ON document_workflow_levels (document_workflow_id)
+        WHERE status = 'active' AND deleted_at IS NULL",
+    ] {
+        tx.query(sql).statement().await?;
+    }
+
+    Ok(())
 }

@@ -10,6 +10,15 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.timestamp("email_verified_at").nullable();
             table.string("password");
             table.remember_token();
+
+            // Platform admins disable sign-in for a user without deleting them.
+            table.timestamp("disabled_at").nullable();
+            table
+                .foreign_uuid("disabled_by_user_id")
+                .nullable()
+                .references("users")
+                .restrict_on_delete();
+
             table.timestamps();
         })
         .await?;

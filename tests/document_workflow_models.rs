@@ -343,3 +343,60 @@ fn assert_foreign_key_violation<T>(result: laravel::Result<T>) {
         "expected a foreign key violation, got: {error}"
     );
 }
+
+#[laravel::test]
+async fn a_workflow_has_at_most_one_active_level(_app: Application) -> laravel::Result<()> {
+    let workflow = DocumentWorkflow::factory()
+        .started()
+        .state(|workflow, _| workflow.max_level(2i16))
+        .create()
+        .await?;
+    let level = |number: i16| {
+        DocumentWorkflowLevel::factory()
+            .for_(DocumentWorkflowLevel::document_workflow, &workflow)
+            .level(number)
+    };
+
+    level(1).active().create().await?;
+    level(2).create().await?;
+
+    let error = level(3).active().create().await.expect_err("a second active level");
+    assert!(laravel::db::is_unique_violation(&error));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_database_refuses_impossible_levels_and_positions(_app: Application) -> laravel::Result<()> {
+    let refused = |result: laravel::Result<_>| {
+        let error = result.map(|_: ()| ()).expect_err("a value the database should refuse");
+        assert!(laravel::db::is_check_violation(&error), "{error}");
+    };
+
+    refused(
+        DocumentWorkflow::factory()
+            .state(|workflow, _| workflow.max_level(0i16))
+            .create()
+            .await
+            .map(drop),
+    );
+    refused(
+        DocumentWorkflow::factory()
+            .started()
+            .state(|workflow, _| workflow.current_level(Some(2i16)))
+            .create()
+            .await
+            .map(drop),
+    );
+    refused(DocumentWorkflowLevel::factory().level(0).create().await.map(drop));
+    refused(DocumentWorkflowField::factory().on_page(0).create().await.map(drop));
+    refused(
+        DocumentWorkflowField::factory()
+            .state(|field, _| field.x("1.5".parse::<Decimal>().unwrap()))
+            .create()
+            .await
+            .map(drop),
+    );
+
+    Ok(())
+}
