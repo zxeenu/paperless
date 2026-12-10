@@ -30,7 +30,7 @@ async fn create_incomplete_document(app: &Application) -> laravel::Result<Docume
         }))
         .await;
 
-    response.assert_ok();
+    response.assert_created();
 
     let document = Document::query()
         .filter(Document::original_filename.eq(&filename))

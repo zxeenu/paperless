@@ -73,7 +73,7 @@ async fn pending_document(
         json!({ "original_filename": filename, "content_type": "application/pdf", "size_bytes": size_bytes }),
     )
     .await;
-    response.assert_ok();
+    response.assert_created();
     let key = response.json()["key"].as_str().expect("a storage key").to_string();
 
     Ok(Document::query()
@@ -132,14 +132,14 @@ async fn uploads_must_be_pdfs_within_the_platforms_limit(app: Application) -> la
         .assert_invalid(&["size_bytes"]);
 
     // 25 MB unless platform admins choose otherwise.
-    upload("big.PDF", "application/pdf", 25 * MB).await.assert_ok();
+    upload("big.PDF", "application/pdf", 25 * MB).await.assert_created();
     upload("bigger.pdf", "application/pdf", 25 * MB + 1)
         .await
         .assert_status(422)
         .assert_invalid(&["size_bytes"]);
 
     DynamicPlatformConfig::set(PlatformConfigKey::MaxPdfUploadMb, json!(2), user.id).await?;
-    upload("small.pdf", "application/pdf", 2 * MB).await.assert_ok();
+    upload("small.pdf", "application/pdf", 2 * MB).await.assert_created();
     upload("big.pdf", "application/pdf", 2 * MB + 1)
         .await
         .assert_status(422)
@@ -229,6 +229,25 @@ async fn files_over_the_limit_are_refused_even_if_declared_smaller(app: Applicat
     broadcasts.assert_broadcasted_where::<UserNotified>(|event| {
         event.payload["message"] == "contract.pdf is larger than 1 MB, so it wasn't uploaded."
     });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn starting_uploads_is_throttled_per_user(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3")?;
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let other = member_of(&tenant).await?;
+    let body = || json!({ "original_filename": "contract.pdf", "content_type": "application/pdf", "size_bytes": MB });
+
+    for _ in 0..20 {
+        start_upload(&app, &tenant, &user, body()).await.assert_created();
+    }
+    start_upload(&app, &tenant, &user, body()).await.assert_status(429);
+
+    // The limit is each user's own.
+    start_upload(&app, &tenant, &other, body()).await.assert_created();
 
     Ok(())
 }

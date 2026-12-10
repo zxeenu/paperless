@@ -247,3 +247,24 @@ async fn a_signature_cannot_be_uploaded_while_impersonating(app: Application) ->
 
     Ok(())
 }
+
+#[laravel::test]
+async fn starting_signature_uploads_is_throttled(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3").unwrap();
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let start = || {
+        app.post("/signatures/upload/start")
+            .header("Host", &tenant.domain)
+            .header("Accept", "application/json")
+            .acting_as(&user)
+            .json(json!({}))
+    };
+
+    for _ in 0..5 {
+        start().await.assert_ok();
+    }
+    start().await.assert_status(429);
+
+    Ok(())
+}

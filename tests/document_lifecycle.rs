@@ -50,7 +50,7 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
         }))
         .await;
 
-    upload_response.assert_ok();
+    upload_response.assert_created();
 
     // Verify the document was created as incomplete and belongs to tenant A.
     let document = Document::query()

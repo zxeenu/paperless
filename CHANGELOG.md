@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Throttling on the routes that hand out presigned upload URLs, per user: documents 20 a minute and 200 an hour, signatures 5 a minute and 20 an hour; past it, `429`.
 - The signed PDF's audit trail names the organization and its domain, as the audit log recorded them, so renaming the organization later doesn't change a copy made again.
 - Organization checks when making a signed copy: `TenantOwned::ensure_belongs_to` refuses a record of another organization, and `Document::ensure_stored_in_its_folder` refuses a file outside its organization's storage folder. A mismatch stops the copy and is kept and alerted as a failed attempt.
 - `migrate:fresh` is refused when `APP_ENV` is `production`, even with `--force`.
@@ -16,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- `POST /documents/upload/start` answers `201 Created`, since it creates the document's record, instead of `200`. The route macro now reads `(StatusCode, Json<T>)` handlers, and puts a handler's JSON body only on its success statuses: error statuses listed in `responses(...)` used to be documented with the success body, and now show the error body.
 - HTTP errors are raised with `StatusCode` constants (`StatusCode::CONFLICT`) instead of numbers, across every handler, model and job; `AGENTS.md` and the `writing-handlers` skill make it the rule.
 
 - Status changes on participants, levels and recalls only apply when the row is still in the status they expect, and answer `409` otherwise, rolling back the decision. A level that isn't active can no longer be completed by approving its last signature.

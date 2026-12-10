@@ -196,7 +196,13 @@ fn json_response_type(output: &syn::ReturnType) -> Option<&Type> {
         }
     })?;
 
-    let Type::Path(response) = result_type else {
+    // `(StatusCode, Json<T>)` answers with a status of its own, such as `201 Created`.
+    let response_type = match result_type {
+        Type::Tuple(tuple) if tuple.elems.len() == 2 => tuple.elems.last()?,
+        other => other,
+    };
+
+    let Type::Path(response) = response_type else {
         return None;
     };
 
@@ -273,14 +279,18 @@ fn route(method: &str, args: TokenStream, input: TokenStream) -> TokenStream {
         _ => None,
     });
 
-    // Register typed JSON response schemas.
+    // Register typed JSON response schemas, for the success statuses only: errors have their own.
     let response_registration = match json_response_type(&handler.sig.output) {
         Some(response_type) => {
-            let registrations = args.responses.iter().map(|status| {
-                quote! {
-                    let operation = operation.response::<#response_type>(#status);
-                }
-            });
+            let registrations = args
+                .responses
+                .iter()
+                .filter(|status| (200..300).contains(*status))
+                .map(|status| {
+                    quote! {
+                        let operation = operation.response::<#response_type>(#status);
+                    }
+                });
 
             quote! {
                 #(#registrations)*

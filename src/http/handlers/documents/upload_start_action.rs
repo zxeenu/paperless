@@ -2,6 +2,8 @@ use crate::models::{Document, DynamicPlatformConfig, User};
 use crate::tenancy::current_tenant_id;
 use laravel::auth::Auth;
 use laravel::http::StatusCode;
+use laravel::http::middleware::Throttle;
+use laravel::rate_limit::Limit;
 use laravel::str;
 use laravel::{
     http::Json,
@@ -38,9 +40,14 @@ pub struct UploadResponse {
     path = "/documents/upload/start",
     group = Web,
     body = UploadRequest,
-    responses(200, 422),
+    responses(201, 422),
+    // Each call hands out a storage URL, so a runaway script can't fill storage.
+    middleware(Throttle::per_minute(20).and(Limit::per_hour(200)).bucket("document-uploads")),
 )]
-pub async fn handler(auth: Auth<User>, request: ValidRequest<UploadRequest>) -> laravel::Result<Json<UploadResponse>> {
+pub async fn handler(
+    auth: Auth<User>,
+    request: ValidRequest<UploadRequest>,
+) -> laravel::Result<(StatusCode, Json<UploadResponse>)> {
     let user = match auth.user().await? {
         Some(user) => user,
         None => {
@@ -98,11 +105,15 @@ pub async fn handler(auth: Auth<User>, request: ValidRequest<UploadRequest>) -> 
 
     headers.insert("content-type".to_string(), request.content_type.clone());
 
-    Ok(Json(UploadResponse {
-        key: document.storage_key,
-        url: upload.url,
-        method: upload.method.to_string(),
-        headers,
-        expires_in,
-    }))
+    // Created: the document's record exists, waiting for its file.
+    Ok((
+        StatusCode::CREATED,
+        Json(UploadResponse {
+            key: document.storage_key,
+            url: upload.url,
+            method: upload.method.to_string(),
+            headers,
+            expires_in,
+        }),
+    ))
 }

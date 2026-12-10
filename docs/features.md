@@ -95,6 +95,7 @@ A reference for how each finished feature works: its routes, permissions, models
 ## Documents and uploads
 
 - **Upload** via presigned URLs, the RustFS webhook, and a `DocumentUploaded` broadcast. The tenant-scoped document list shows per-status workflow counts.
+    - **Throttled:** handing out presigned upload URLs is limited per user, each route with its own counter: `POST /documents/upload/start` (which answers `201 Created`, having made the document's record) to 20 a minute and 200 an hour (`document-uploads`), `POST /signatures/upload/start` to 5 a minute and 20 an hour (`signature-uploads`). Past it, `429` with `Retry-After`. Tested in `tests/document_upload_checks.rs` and `tests/signature_upload.rs`.
 - **PDF validation:**
     - The limit is the platform setting `max_pdf_upload_mb` (default 25, 1–1024), sent to the upload form.
     - Starting an upload refuses (`422`) anything but a `.pdf` of `application/pdf`, empty files, and files over the limit, by their declared size. The browser checks the same first.

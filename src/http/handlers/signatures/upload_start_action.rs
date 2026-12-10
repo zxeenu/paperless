@@ -1,7 +1,9 @@
 use laravel::auth::Authenticated;
 use laravel::http::Json;
 use laravel::http::StatusCode;
+use laravel::http::middleware::Throttle;
 use laravel::model::create;
+use laravel::rate_limit::Limit;
 use laravel::storage;
 use laravel::str;
 use laravel::time::{Timestamp, ToSpan};
@@ -22,7 +24,9 @@ const UPLOAD_EXPIRES_IN_SECONDS: u64 = 300;
     path = "/signatures/upload/start",
     group = Web,
     responses(200, 403),
-    middleware(forbid_impersonation)
+    middleware(forbid_impersonation),
+    // Each call hands out a storage URL, and people rarely change their signature.
+    middleware(Throttle::per_minute(5).and(Limit::per_hour(20)).bucket("signature-uploads")),
 )]
 pub async fn handler(user: Authenticated<User>) -> laravel::Result<Json<UploadResponse>> {
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
