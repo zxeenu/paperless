@@ -56,3 +56,4 @@ Load the relevant skill under `.agents/skills/` when working on these areas:
 - `queues-and-workflows` — Queued jobs, durable workflows, events, listeners, and scheduled tasks.
 - `testing-laravel-rust-apps` — Writing feature tests, database/factory/seeder setup, faking subsystems, and testing jobs and scheduled code directly.
 - `inertia-frontend` — Building Inertia v3 + React + TypeScript pages, forms, shared props, and Vite Plus assets.
+- `updating-roadmap` — Moving finished `TODO.md` items into `docs/features.md` and keeping the roadmap and design docs current. Use it whenever a change finishes, shrinks or adds roadmap work.

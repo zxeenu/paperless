@@ -1,6 +1,55 @@
-# Workflow Actions as Jobs
+# Workflow Actions
 
-## Goal
+How workflow actions should run as jobs, report their progress, and keep every viewer's page current. Most of this is still design: what's built and what's left is tracked under "Async workflow actions" in [`TODO.md`](../TODO.md). The schema and lifecycle are in [`workflow-design.md`](workflow-design.md).
+
+## Async actions, processing state, and real-time updates
+
+Workflow actions are job types that can run inline (`dispatch_sync`) or on the queue. The domain function and its transaction remain the authority; jobs, Redis flags, and websocket events are delivery and UI mechanisms only.
+
+### Execution model
+
+- Each action is a job that calls a shared domain function with an `ActionContext` (tenant, actor, `source`: http or queue). HTTP and queue paths never duplicate workflow logic.
+- Sync dispatch: a failed transaction changes nothing (no state change, no audit row), so the user can safely retry the same action.
+- Queued dispatch is used for deferred work: notifications, `GenerateSignedDocument`, event publishing.
+- Retry policy is per job. Domain errors (`NotAnActiveParticipant`, `AlreadyDecided`, stale state) are terminal and never retried. Infrastructure errors (deadlock, connection drop, lock contention) are retried. Notification/PDF jobs retry with backoff.
+- Queued side effects are dispatched after commit. Any deferred work that must eventually happen (e.g. signed PDF after final approval) is also recorded durably in the same transaction (status column or outbox row) so a lost dispatch is visible and re-runnable.
+- `GenerateSignedDocument` is a no-op if the signed output already exists, so a double trigger or retry cannot generate it twice.
+- A commit can succeed while the response is lost. Retrying then hits `AlreadyDecided`; show a clear "already applied" message rather than a generic error. Client-generated action IDs (below) can later make replays return the original result.
+
+### HTTP vs websocket responsibilities
+
+- HTTP carries acceptance and immediate rejection: 422 validation, 409 stale version/contention, authorization failures. Inertia forms depend on this.
+- The websocket carries outcomes of accepted actions and live updates for other viewers.
+- Broadcasts are hints, not the source of truth. A page refresh or reconnect refetch must always rebuild the correct state from the server.
+
+### Processing state (Redis)
+
+- On acceptance, before dispatching the job, set `processing:{tenant_id}:{workflow_id}:{action}` with a TTL slightly longer than the job timeout, then broadcast the pending state.
+- Clear the key when the job finishes, on success and on final failure, ideally in job middleware. The TTL is only the safety net for jobs that die without cleaning up.
+- Page props and list queries read the key, so refreshes and late joiners render the correct pending state without needing the original broadcast.
+- Redis is advisory only. Eligibility is always decided by the database guards, never by the flag.
+- TTL expiry means "unknown", not "failed". A failed job writes an explicit failure marker (short-lived key or status column) so the UI shows "failed, retry" rather than silently resetting.
+
+### Client behaviour
+
+- The invoker enters an optimistic pending entry keyed by workflow and action, with a start time and expiry, stored in `sessionStorage` so it survives refresh.
+- The entry is cleared by whichever comes first: a matching websocket event (success or failure), a refetch showing the state has changed, or expiry.
+- Expiry triggers a refetch and lets the server's answer decide the display; it never silently reverts to idle. If the work is still incomplete, restart the timer or show "taking longer than expected, refresh or retry".
+- Other viewers do not hold local pending entries; they render pending state from page props and broadcast events.
+
+### Events
+
+- Finished and failed events go to the whole workflow channel, not only to the invoker, so every viewer leaves the pending state. The invoker is just another subscriber with a local optimistic entry.
+- Order on completion: clear the Redis key, then broadcast, so a client that refetches on the event cannot read a stale flag.
+- Broadcast outcomes only after the transaction commits; a rolled-back action must never announce anything.
+- Events carry a version or timestamp (reuse the model `version`), and clients ignore a stale event (e.g. a late "pending" after "finished").
+- Events carry a client-generated action ID where one was supplied, to correlate them with the originating request.
+- Channels are private and scoped to tenant (or workflow) membership; keys and channel names are tenant-scoped.
+- A reconnect triggers a refetch of the affected item or list.
+
+## Actions as jobs
+
+### Goal
 
 Represent workflow actions as job-style application use cases that can be invoked in two ways:
 
@@ -25,7 +74,7 @@ Queue worker
   -> retry/success/failure
 ```
 
-## Example
+### Example
 
 ```rust
 let result = ApproveWorkflow {
@@ -118,7 +167,7 @@ impl ApproveWorkflow {
 }
 ```
 
-## HTTP adapter
+### HTTP adapter
 
 Keep route handlers thin:
 
@@ -149,7 +198,7 @@ pub async fn handler(
 
 Route middleware may provide early feedback, but the job is the authoritative execution boundary. It must re-check tenant scope and eligibility because requests and queued executions have different lifetimes and synchronous dispatch must still enforce the same rules as queued dispatch.
 
-## Available actions
+### Available actions
 
 - `StartWorkflow`
 - `ApproveWorkflow`
@@ -165,7 +214,7 @@ Route middleware may provide early feedback, but the job is the authoritative ex
 
 Feature-specific jobs should remain close to their workflow slice rather than becoming a large generic workflow job system.
 
-## Job middleware
+### Job middleware
 
 Use the existing queue/job middleware path for both sync and async dispatch. Candidate middleware includes:
 
@@ -180,7 +229,7 @@ Use the existing queue/job middleware path for both sync and async dispatch. Can
 
 Authoritative transaction guards belong in the job implementation or domain operation, not only in middleware. Middleware is useful for short-circuiting invalid jobs, but the transaction must re-load locked records and re-evaluate eligibility.
 
-## Domain operation boundary
+### Domain operation boundary
 
 It can be useful to keep a result-returning domain operation beneath the job:
 
@@ -218,7 +267,7 @@ impl ApproveWorkflow {
 
 This separation keeps HTTP and queue code as adapters instead of duplicating workflow behavior.
 
-## Idempotency
+### Idempotency
 
 Jobs must be safe under retries and repeated dispatch.
 
@@ -230,7 +279,7 @@ Jobs must be safe under retries and repeated dispatch.
 
 A unique `(workflow_id, participant_id, action, idempotency_key)` decision key is one option. Another is a separate command/outbox table, which is useful for workflows with multiple side effects.
 
-## Transaction boundaries
+### Transaction boundaries
 
 For synchronous user actions:
 
@@ -245,7 +294,7 @@ For synchronous user actions:
 
 For queued user or system actions, use the same sequence. External side effects should not be inside the database transaction unless they are themselves required and transactional.
 
-## Notifications and generated documents
+### Notifications and generated documents
 
 Do not place notification delivery or PDF generation inside the state-transition transaction.
 
@@ -258,7 +307,7 @@ Use separate jobs such as:
 
 Dispatch these after commit, preferably with an outbox or durable queue. They should be independently idempotent.
 
-## Concurrency tests
+### Concurrency tests
 
 Add tests for:
 

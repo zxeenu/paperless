@@ -91,4 +91,4 @@ Each handler gets a one- or two-sentence `///` comment saying what the route doe
 2. A page needs its component at `resources/js/pages/<Resource>/<Name>.tsx`, or `.component(...)` assertions fail.
 3. Feature tests in `tests/<resource>.rs` (see `testing-laravel-rust-apps`): send requests with `.header("Host", &tenant.domain).acting_as(&user)`, and cover the happy path with its database state, `403` without the permission or ownership, `404` from another tenant and for soft-deleted records, and `422` on the offending field. Grant permissions with `app::testing::grant`.
 4. `cargo fmt`, `cargo clippy --all-targets`, `cargo test`, `npm run check`.
-5. Note the route in `TODO.md` when it completes a roadmap item.
+5. If it finishes or shrinks a roadmap item, follow `updating-roadmap`: describe the feature, with its route, in `docs/features.md` and remove it from `TODO.md`.
