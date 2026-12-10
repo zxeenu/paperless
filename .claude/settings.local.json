@@ -1,5 +1,11 @@
 {
     "permissions": {
-        "deny": ["Read(./.env)", "Edit(./.env)"]
+        "deny": [
+            "Read(./.env)",
+            "Edit(./.env)",
+            "Bash(git push *)",
+            "Bash(gh pr create *)",
+            "Bash(gh pr merge *)"
+        ]
     }
 }
