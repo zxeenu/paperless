@@ -27,6 +27,7 @@ pub mod tenant;
 pub mod tenant_owned;
 pub mod tenant_permission;
 pub mod tenant_user;
+pub mod tenant_user_removal;
 pub mod user;
 pub mod user_signature_document;
 mod versioned;
@@ -41,7 +42,7 @@ pub use document_workflow_comment::{DocumentWorkflowComment, DocumentWorkflowCom
 pub use document_workflow_field::{DocumentWorkflowField, DocumentWorkflowFieldFactory, WorkflowFieldType};
 pub use document_workflow_level::{DocumentWorkflowLevel, DocumentWorkflowLevelFactory, WorkflowLevelStatus};
 pub use document_workflow_participant::{
-    DocumentWorkflowParticipant, DocumentWorkflowParticipantFactory, IdentityConfirmation, ParticipantStatus,
+    CantSign, DocumentWorkflowParticipant, DocumentWorkflowParticipantFactory, IdentityConfirmation, ParticipantStatus,
 };
 pub use document_workflow_recall::{DocumentWorkflowRecall, DocumentWorkflowRecallFactory, RecallStatus};
 pub use document_workflow_signing_attempt::{DocumentWorkflowSigningAttempt, SigningSource};
@@ -72,6 +73,7 @@ pub use tenant::{Tenant, TenantFactory, TenantPolicy};
 pub use tenant_owned::TenantOwned;
 pub use tenant_permission::{TenantPermission, TenantPermissionFactory};
 pub use tenant_user::{TenantUser, TenantUserFactory};
+pub use tenant_user_removal::{TenantUserRemoval, TenantUserRemovalFactory};
 pub use user::{ActiveGrant, User, UserFactory, UserPolicy, UserRole};
 pub use user_signature_document::{UserSignatureDocument, UserSignatureDocumentFactory};
 pub use versioned::{Versioned, require_version_increments};

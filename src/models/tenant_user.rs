@@ -3,7 +3,8 @@ use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
 use crate::models::{
-    FolderShare, GroupMember, GroupShareGrant, PermissionAssignment, Role, RoleAssignment, Tenant, User,
+    FolderShare, GroupMember, GroupShareGrant, PermissionAssignment, Role, RoleAssignment, Tenant, TenantUserRemoval,
+    User,
 };
 
 #[model]
@@ -30,15 +31,21 @@ impl TenantUser {
             .await
     }
 
-    /// Removes the user from the organization. Their roles and direct grants there are
-    /// deactivated by `by_user_id`, not deleted, so they come back switched off if the user is
-    /// added again. They leave its groups, lose their grants to share with them, and folders
+    /// Removes the user from the organization, recording it as a `TenantUserRemoval`. Their roles
+    /// and direct grants there are deactivated by `by_user_id`, not deleted: reactivating them
+    /// switches those back on, while adding them again by email brings them back switched off. They leave its groups, lose their grants to share with them, and folders
     /// shared with them personally stop being. Refused (`409`) when they're the last holder of a
     /// protected role.
     pub async fn remove(tenant_id: uuid::Uuid, user_id: uuid::Uuid, by_user_id: uuid::Uuid) -> laravel::Result<()> {
         Role::ensure_not_last_protected_holder(tenant_id, user_id).await?;
 
         let now = laravel::now().timestamp();
+        let role = TenantUser::query()
+            .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.eq(user_id))
+            .pluck(TenantUser::role)
+            .await?
+            .pop()
+            .unwrap_or_else(|| "member".to_string());
         db::transaction(async |_| {
             RoleAssignment::query()
                 .filter(
@@ -75,6 +82,49 @@ impl TenantUser {
             TenantUser::query()
                 .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.eq(user_id))
                 .delete()
+                .await?;
+            create!(TenantUserRemoval {
+                tenant_id: tenant_id,
+                user_id: user_id,
+                role: role.clone(),
+                removed_at: now,
+                removed_by_user_id: Some(by_user_id),
+            })
+            .await?;
+
+            Ok(())
+        })
+        .await
+    }
+
+    /// Lets a former member back in with the role they had, switching their roles and direct
+    /// grants here back on as the removal left them. Groups, share grants and folder shares were
+    /// deleted by the removal and don't come back.
+    pub async fn reactivate(removal: &TenantUserRemoval, by_user_id: uuid::Uuid) -> laravel::Result<()> {
+        db::transaction(async |_| {
+            create!(TenantUser {
+                tenant_id: removal.tenant_id,
+                user_id: removal.user_id,
+                role: removal.role.clone(),
+            })
+            .await?;
+            removal
+                .roles_taken()
+                .update()
+                .deactivated_at(None::<Timestamp>)
+                .deactivated_by_user_id(None::<uuid::Uuid>)
+                .await?;
+            removal
+                .grants_taken()
+                .update()
+                .deactivated_at(None::<Timestamp>)
+                .deactivated_by_user_id(None::<uuid::Uuid>)
+                .await?;
+            TenantUserRemoval::query()
+                .filter(TenantUserRemoval::id.eq(removal.id))
+                .update()
+                .reactivated_at(Some(laravel::now().timestamp()))
+                .reactivated_by_user_id(Some(by_user_id))
                 .await?;
 
             Ok(())

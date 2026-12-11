@@ -17786,6 +17786,134 @@
                 }
             }
         },
+        "/users/removed": {
+            "get": {
+                "operationId": "removedUsersPage.handler",
+                "tags": ["RemovedUsersPage"],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RemovedUsersPageProps"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/users/{user}": {
             "patch": {
                 "operationId": "users.updateAction.handler",
@@ -18204,6 +18332,141 @@
                         }
                     }
                 ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RemoveMemberRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "membershipStoreAction.handler",
+                "tags": ["MembershipStoreAction"],
+                "parameters": [
+                    {
+                        "name": "user",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
                 "responses": {
                     "400": {
                         "description": "The request failed.",
@@ -18461,6 +18724,144 @@
                     }
                 ],
                 "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/users/{user}/pending-signatures": {
+            "get": {
+                "operationId": "pendingSignaturesQuery.handler",
+                "tags": ["PendingSignaturesQuery"],
+                "parameters": [
+                    {
+                        "name": "user",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PendingSignaturesResponse"
+                                }
+                            }
+                        }
+                    },
                     "400": {
                         "description": "The request failed.",
                         "content": {
@@ -22323,6 +22724,12 @@
                         "type": ["string", "null"],
                         "description": "When making the signed copy last failed for good; `None` while it's still being made, or\nonce it's made."
                     },
+                    "retry_signing_in": {
+                        "type": ["integer", "null"],
+                        "format": "uint64",
+                        "minimum": 0,
+                        "description": "Seconds, by the server's clock, until retrying the signed copy makes sense: for a minute\nafter approval it's probably still being made. `None` once it may be retried, or when\nthere's nothing to retry."
+                    },
                     "recall": {
                         "anyOf": [
                             {
@@ -22401,6 +22808,17 @@
                         "type": "integer",
                         "format": "uint64",
                         "minimum": 0
+                    },
+                    "cant_sign": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/CantSign"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "Why they can't sign any more, while they're still to decide."
                     }
                 },
                 "required": ["participant_id", "user_id", "name", "email", "status", "box_count"]
@@ -22428,6 +22846,21 @@
                     }
                 },
                 "required": ["reason"]
+            },
+            "CantSign": {
+                "oneOf": [
+                    {
+                        "type": "string",
+                        "const": "not_member",
+                        "description": "They were removed from the organization."
+                    },
+                    {
+                        "type": "string",
+                        "const": "disabled",
+                        "description": "Their account was disabled."
+                    }
+                ],
+                "description": "Why a signatory still in a workflow can't sign it any more."
             },
             "ConfigAcrossOrganizations": {
                 "type": "object",
@@ -24168,6 +24601,44 @@
                 "required": ["value", "label"],
                 "description": "A notification type, for the lists' filters."
             },
+            "OrganizationAlert": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string",
+                        "description": "Which problem it is, such as `stranded_workflows`."
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "links": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OrganizationAlertLink"
+                        },
+                        "description": "Where to fix it, one for each thing affected."
+                    }
+                },
+                "required": ["key", "title", "description", "links"]
+            },
+            "OrganizationAlertLink": {
+                "type": "object",
+                "properties": {
+                    "label": {
+                        "type": "string"
+                    },
+                    "detail": {
+                        "type": "string"
+                    },
+                    "href": {
+                        "type": "string"
+                    }
+                },
+                "required": ["label", "detail", "href"]
+            },
             "OrganizationConfigState": {
                 "type": "object",
                 "properties": {
@@ -24503,6 +24974,13 @@
                     "organization": {
                         "$ref": "#/components/schemas/OrganizationDetails"
                     },
+                    "alerts": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OrganizationAlert"
+                        },
+                        "description": "Problems the viewer may fix."
+                    },
                     "stats": {
                         "$ref": "#/components/schemas/OrganizationStats"
                     },
@@ -24527,6 +25005,7 @@
                 "required": [
                     "title",
                     "organization",
+                    "alerts",
                     "stats",
                     "allowed_permissions",
                     "configs",
@@ -24766,6 +25245,54 @@
             "ParticipantStatus": {
                 "type": "string",
                 "enum": ["pending", "approved", "rejected"]
+            },
+            "PendingSignature": {
+                "type": "object",
+                "properties": {
+                    "participant_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "workflow_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "workflow_name": {
+                        "type": "string"
+                    },
+                    "level_name": {
+                        "type": "string"
+                    },
+                    "active": {
+                        "type": "boolean",
+                        "description": "Whether it's their turn now, rather than in a later level."
+                    },
+                    "can_replace": {
+                        "type": "boolean",
+                        "description": "Whether the viewer may put someone else in their place:\n`DocumentWorkflowPolicy::change_signatories`, while no recall is waiting."
+                    }
+                },
+                "required": [
+                    "participant_id",
+                    "workflow_id",
+                    "workflow_name",
+                    "level_name",
+                    "active",
+                    "can_replace"
+                ],
+                "description": "A running workflow the member still has to sign."
+            },
+            "PendingSignaturesResponse": {
+                "type": "object",
+                "properties": {
+                    "signatures": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PendingSignature"
+                        }
+                    }
+                },
+                "required": ["signatures"]
             },
             "PermissionAssignmentItem": {
                 "type": "object",
@@ -25207,9 +25734,15 @@
                     },
                     "access": {
                         "$ref": "#/components/schemas/TenantAccess"
+                    },
+                    "pending_signatures": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0,
+                        "description": "Running workflows here they still have to sign, which wait on them if they're removed or\ndisabled."
                     }
                 },
-                "required": ["id", "tenant", "joined_at", "access"]
+                "required": ["id", "tenant", "joined_at", "access", "pending_signatures"]
             },
             "PlatformNotificationsPageProps": {
                 "type": "object",
@@ -25966,6 +26499,18 @@
                 },
                 "required": ["email"]
             },
+            "RemoveMemberRequest": {
+                "type": "object",
+                "properties": {
+                    "replacements": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SignatoryReplacement"
+                        },
+                        "description": "Who signs in their place in running workflows they still have to sign. Workflows left out\nkeep waiting on them until someone changes their signatories."
+                    }
+                }
+            },
             "RemoveSignatoryRequest": {
                 "type": "object",
                 "properties": {
@@ -25975,6 +26520,72 @@
                     }
                 },
                 "required": ["reason"]
+            },
+            "RemovedUser": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "removed_at": {
+                        "type": "string"
+                    },
+                    "removed_by": {
+                        "type": ["string", "null"],
+                        "description": "Who removed them; `None` once that account is gone."
+                    },
+                    "disabled": {
+                        "type": "boolean",
+                        "description": "Their account is disabled, so they couldn't sign in even if let back in."
+                    },
+                    "roles_to_restore": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0,
+                        "description": "Roles and direct grants the removal switched off, which reactivating switches back on."
+                    },
+                    "grants_to_restore": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "email",
+                    "removed_at",
+                    "disabled",
+                    "roles_to_restore",
+                    "grants_to_restore"
+                ],
+                "description": "Someone removed from the organization who isn't a member again."
+            },
+            "RemovedUsersPageProps": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "users": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RemovedUser"
+                        }
+                    },
+                    "can_reactivate": {
+                        "type": "boolean",
+                        "description": "Whether the viewer may let them back in: `UserPolicy::manage`."
+                    }
+                },
+                "required": ["title", "users", "can_reactivate"]
             },
             "RenameDocumentRequest": {
                 "type": "object",
@@ -26662,6 +27273,22 @@
                     "reverb_port",
                     "reverb_scheme"
                 ]
+            },
+            "SignatoryReplacement": {
+                "type": "object",
+                "properties": {
+                    "participant_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Their place in the workflow, from `GET /users/{user}/pending-signatures`."
+                    },
+                    "user_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The member who signs instead."
+                    }
+                },
+                "required": ["participant_id", "user_id"]
             },
             "SignaturePlacementPageProps": {
                 "type": "object",

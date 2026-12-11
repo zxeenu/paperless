@@ -5,9 +5,10 @@ use laravel::time::Timestamp;
 use laravel::validation::{InvalidInput, ValidRequest};
 use route_macros::patch;
 
+use crate::events::workflows::WorkflowChanged;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
-use crate::models::{User, UserRole};
+use crate::models::{TenantUser, User, UserRole};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -62,6 +63,7 @@ pub async fn handler(
         (true, Some(disabled_at)) => (Some(disabled_at), user.disabled_by_user_id),
     };
 
+    let disabling_changed = user.disabled_at.is_some() != request.disabled;
     user.update()
         .name(request.name.trim().to_string())
         .email(request.email.clone())
@@ -73,6 +75,16 @@ pub async fn handler(
         .disabled_at(disabled_at)
         .disabled_by_user_id(disabled_by_user_id)
         .await?;
+
+    if disabling_changed {
+        let tenant_ids = TenantUser::query()
+            .filter(TenantUser::user_id.eq(user.id))
+            .pluck(TenantUser::tenant_id)
+            .await?;
+        for tenant_id in tenant_ids {
+            WorkflowChanged::announce_for_signatory(tenant_id, user.id).await;
+        }
+    }
 
     Ok(inertia
         .flash("message", Message::info(format!("{} was saved.", user.name)))

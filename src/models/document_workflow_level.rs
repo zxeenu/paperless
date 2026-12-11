@@ -46,6 +46,13 @@ pub struct DocumentWorkflowLevel {
     pub participants: HasMany<DocumentWorkflowParticipant>,
 }
 
+impl DocumentWorkflowLevel {
+    /// Its name, or "Level N" when it has none.
+    pub fn display_name(&self) -> String {
+        self.name.clone().unwrap_or_else(|| format!("Level {}", self.level))
+    }
+}
+
 impl Hooks for DocumentWorkflowLevel {
     async fn creating(level: &mut Draft<Self>) -> laravel::Result<()> {
         if level.get(DocumentWorkflowLevel::tenant_id).is_none()

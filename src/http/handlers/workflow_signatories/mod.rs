@@ -76,7 +76,7 @@ async fn add_in_transaction(
     )
     .await?;
 
-    let level_name = level_name(&level);
+    let level_name = level.display_name();
     let told = if level.status == WorkflowLevelStatus::Active {
         Notification {
             r#type: NotificationType::SignatureRequested,
@@ -110,6 +110,38 @@ async fn add_in_transaction(
         ),
     )
     .await
+}
+
+/// Puts `user_id` in the place of a signatory who hasn't decided, in the same level: they're
+/// added, and the signatory removed with `reason`, at once. Each is told, as for adding and
+/// removing.
+pub async fn replace(
+    workflow_id: uuid::Uuid,
+    actor: &User,
+    participant_id: uuid::Uuid,
+    user_id: uuid::Uuid,
+    reason: String,
+) -> laravel::Result<()> {
+    let participant = DocumentWorkflowParticipant::query()
+        .filter(DocumentWorkflowParticipant::id.eq(participant_id))
+        .with(DocumentWorkflowParticipant::document_workflow_level)
+        .first()
+        .await?
+        .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
+    let level = participant.document_workflow_level.level;
+
+    db::transaction(async |_| {
+        Box::pin(add_in_transaction(workflow_id, actor, level, user_id)).await?;
+        Box::pin(remove_in_transaction(
+            workflow_id,
+            actor,
+            participant_id,
+            reason.clone(),
+        ))
+        .await
+    })
+    .await
+    .map(|_| ())
 }
 
 /// Removes a signatory who hasn't decided, with a reason they're told. When everyone else in
@@ -181,7 +213,7 @@ async fn remove_in_transaction(
             format!(
                 "{} is the only signatory in {}. Add someone to it first.",
                 user.name,
-                level_name(&level)
+                level.display_name()
             )
         );
     }
@@ -242,7 +274,7 @@ async fn remove_in_transaction(
             actor.name,
             user.name,
             workflow.name,
-            level_name(&level)
+            level.display_name()
         ),
     )
     .await?;
@@ -304,8 +336,4 @@ async fn tell_creator(
         },
     )
     .await
-}
-
-fn level_name(level: &DocumentWorkflowLevel) -> String {
-    level.name.clone().unwrap_or_else(|| format!("Level {}", level.level))
 }

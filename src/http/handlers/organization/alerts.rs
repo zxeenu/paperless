@@ -1,0 +1,81 @@
+//! Organization alerts: problems an organization's admins must fix. Each is worked out from the
+//! current state every time rather than stored, so it clears itself once fixed, and each is shown
+//! only to those holding the permission its fix needs.
+
+use std::collections::BTreeMap;
+
+use laravel::db::sqlx::types::uuid;
+use serde::Serialize;
+
+use crate::models::{DocumentWorkflowParticipant, PermissionName, User};
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct OrganizationAlert {
+    /// Which problem it is, such as `stranded_workflows`.
+    pub key: String,
+    pub title: String,
+    pub description: String,
+    /// Where to fix it, one for each thing affected.
+    pub links: Vec<OrganizationAlertLink>,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct OrganizationAlertLink {
+    pub label: String,
+    pub detail: String,
+    pub href: String,
+}
+
+/// The organization's alerts that `viewer` may fix.
+pub async fn organization_alerts(tenant_id: uuid::Uuid, viewer: &User) -> laravel::Result<Vec<OrganizationAlert>> {
+    let mut alerts = Vec::new();
+
+    if viewer
+        .has_permission(tenant_id, PermissionName::ChangeOngoingSignatories)
+        .await?
+        && let Some(alert) = stranded_workflows(tenant_id).await?
+    {
+        alerts.push(alert);
+    }
+
+    Ok(alerts)
+}
+
+/// Running workflows whose active level waits on someone who can't sign any more.
+async fn stranded_workflows(tenant_id: uuid::Uuid) -> laravel::Result<Option<OrganizationAlert>> {
+    let mut workflows: BTreeMap<uuid::Uuid, (String, String, Vec<String>)> = BTreeMap::new();
+    for (participant, reason) in DocumentWorkflowParticipant::stranded(tenant_id).await? {
+        let level = &*participant.document_workflow_level;
+        let workflow = &*level.document_workflow;
+        workflows
+            .entry(workflow.id)
+            .or_insert_with(|| (workflow.name.clone(), level.display_name(), Vec::new()))
+            .2
+            .push(format!("{} ({})", participant.user.name, reason.describe()));
+    }
+    if workflows.is_empty() {
+        return Ok(None);
+    }
+
+    let mut links: Vec<OrganizationAlertLink> = workflows
+        .into_iter()
+        .map(|(id, (name, level, people))| OrganizationAlertLink {
+            label: name,
+            detail: format!("{level}: {}", people.join(", ")),
+            href: format!("/workflows/{id}/approvals"),
+        })
+        .collect();
+    links.sort_by(|a, b| a.label.cmp(&b.label));
+
+    let count = links.len();
+    Ok(Some(OrganizationAlert {
+        key: "stranded_workflows".to_string(),
+        title: if count == 1 {
+            "A workflow is waiting on someone who can't sign".to_string()
+        } else {
+            format!("{count} workflows are waiting on people who can't sign")
+        },
+        description: "They were removed from the organization or their account was disabled, so these workflows can't move on. Add someone in their place, or remove them, from each workflow's approvals page.".to_string(),
+        links,
+    }))
+}

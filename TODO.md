@@ -8,10 +8,6 @@ This file is near-term work. The security and compliance backlog, and ideas for 
 
 ## Next up
 
-- [ ] Add removing a signatory (`DELETE /workflows/{id}/signatories/{participant}`) racing an approval to `laravel dev:workflow-races`.
-- [ ] **Workflows don't get stuck when a signatory leaves.** Removing someone from an organization (`TenantUser::remove`) takes away their roles, grants, groups and shares, but not their place as a signatory: if they're in a running workflow's active level, they can't sign any more and nothing can move it on. Disabling an account does the same.
-    - [ ] Before removing or disabling someone, show the running workflows they're a pending signatory in, and offer to replace them there (removing and adding signatories works from the approvals page, for holders of `workflows.ongoing.change_signatories`).
-    - [ ] An organization alert (see Organizations and platform) for workflows waiting on someone who can no longer sign, and the same on the workflow's approvals page for its creator.
 - [ ] **Two-factor sign-in, what's left.** The authenticator app (TOTP), recovery codes, the requirement and resets work (see Users and accounts in `docs/features.md`). Still to do:
     - [ ] Record setting up, turning off, resetting and recovery-code use in the user log, once there is one (Organizations and platform).
     - [ ] Warn on the Settings page and at sign-in when two recovery codes or fewer are left.
@@ -43,7 +39,7 @@ What a first real organization needs before it relies on Paperless, ahead of bro
     - [ ] With every dev process freshly started, approve from another browser and confirm the approvals page, review page and workflows list update; check the `WorkflowChanged` frame in the browser's WebSocket traffic and in Reverb's `--debug` output.
     - [ ] Suspected cause: when Reverb and the web server restart together (the dev scripts restart both on any `src/` change), the browser's reconnect asks to rejoin `tenants.{tenant}.workflows` before the server is up, the request fails and isn't retried. If so, rejoin private channels after a failed subscription (or on reconnect), which would cover the documents list too.
 - [ ] **Record where each decision came from.** Workflow audit entries keep the IP address and browser (`ip_address`, `user_agent`), as impersonation logs already do, shown on the approvals page and in the signed PDF's audit trail. Add the columns to the audit-log create migration (not live yet).
-- [ ] More races in `laravel dev:workflow-races`: a recall approved while it's withdrawn, a signed-copy retry while the queued one runs, box placement while the draft starts, and a draft edit while it starts. (Covered now: duplicate and simultaneous approvals, approval and rejection, approval and recall, two recalls, two starts, two creates, discard and start.)
+- [ ] More races in `laravel dev:workflow-races`: a recall approved while it's withdrawn, a signed-copy retry while the queued one runs, box placement while the draft starts, and a draft edit while it starts. (Covered now: duplicate and simultaneous approvals, approval and rejection, approval and recall, two recalls, two starts, two creates, discard and start, removing a signatory while they or another approve, and removing both of a level's signatories.)
 - [ ] Workflow comments (design §7): owners and eligible participants, separate from rejection reasons, with a notification type.
 - [ ] Text boxes record what a signatory typed. They're placed but stay empty: needs a separate model for completed field values, keeping placements as definitions (design §13.6, §15).
 - [ ] Document deactivation (tenant) and deletion (platform), including what happens to an ongoing workflow (design §2).
@@ -173,8 +169,9 @@ Nothing that was committed should lose its message because a send failed. Every 
 
 - [ ] **Export and delete a person's data** (GDPR). A member, or an admin for them, downloads everything Paperless holds about them (account, memberships, uploads, signatures, decisions, notifications, logs). Deleting an account anonymizes it rather than erasing history: their name and email in audit entries, participations and the user log are replaced, signed copies stay as they were signed, and their own uploads follow the organization's retention rules.
 - [ ] **Time zones.** Everything is stored in UTC and the signed PDF's audit trail stays in UTC, but people should read times in theirs: an organization default and a personal choice in Settings, used across the app and in emails, with the zone named where it matters.
-- [ ] **Organization alerts.** Problems an organization's admins must fix, worked out from the current state each time rather than stored, so each one clears itself once fixed. Shown on `/organization` and in the app's announcement banner (see Deployment and operations) for members holding the permission the fix needs (`users.manage` for member problems).
-    - [ ] First alert: members whose email breaks the required email domains (see Sign-in).
+- [ ] **Organization alerts, what's left.** They're worked out on each load and shown on `/organization` to those who can fix them (see Organization administration in `docs/features.md`); the first is workflows waiting on someone who can't sign. Still to do:
+    - [ ] Show them in the app's announcement banner too (see Deployment and operations), so admins see them without opening `/organization`.
+    - [ ] Members whose email breaks the required email domains (see Sign-in), for `users.manage`.
     - [ ] Decide whether the alerts also reach those admins as a notification (in-app, email, Telegram) when one first appears, through `notifications::notify` and its usual settings.
 - [ ] **User logs.** An append-only `user_logs` table recording every change to a person's account, like the workflow audit log does for workflows: who changed it (and the impersonator, if any), in which organization, what changed (field, old and new value), and when, with names kept as they were.
     - [ ] Record: name and email changes (Settings, the organization's Users page, the platform's All users page), password changes and resets (that it happened, never the value), disabling and re-enabling sign-in, platform admin granted or removed, joining and leaving an organization, and connecting or disconnecting Telegram.

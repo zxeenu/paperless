@@ -23,7 +23,7 @@ import {
     IconPencilCheck,
     IconRefresh,
 } from "@tabler/icons-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import ApprovalTimeline from "@/components/ApprovalTimeline";
 import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
@@ -163,15 +163,53 @@ function DocumentRow({
     );
 }
 
-function RetrySigningButton({ workflowId }: { workflowId: string }) {
+type Workflow = PageProps["workflow"];
+
+// Module state rather than React state: Inertia remounts the page after an action, and a manual
+// refresh should forget it.
+const lastStatus = new Map<string, Workflow["status"]>();
+const preparing = new Set<string>();
+
+/**
+ * Whether the signed copy is probably still being made: for the seconds the server says are
+ * left after approval (counted from when they arrived, so this computer's clock doesn't matter),
+ * and for as long as it takes when this page saw it approved. Making it, or giving up on it, sends a live
+ * update that ends this.
+ */
+function useSignedCopyBeingMade(workflow: Workflow) {
+    const previous = lastStatus.get(workflow.id);
+    lastStatus.set(workflow.id, workflow.status);
+
+    if (previous && previous !== "approved" && workflow.status === "approved") {
+        preparing.add(workflow.id);
+    }
+    if (workflow.signed_document || workflow.signing_failed_at) {
+        preparing.delete(workflow.id);
+    }
+
+    const seconds = workflow.retry_signing_in ?? 0;
+    const [waitingFor, setWaitingFor] = useState(seconds);
+    useEffect(() => {
+        setWaitingFor(seconds);
+        if (seconds <= 0) return;
+
+        const timer = setTimeout(() => setWaitingFor(0), seconds * 1000);
+        return () => clearTimeout(timer);
+    }, [seconds]);
+
+    return preparing.has(workflow.id) || waitingFor > 0;
+}
+
+function RetrySigningButton({ workflowId, waiting }: { workflowId: string; waiting: boolean }) {
     const [retrying, setRetrying] = useState(false);
 
-    return (
+    const button = (
         <Button
             size="xs"
             variant="light"
             leftSection={<IconRefresh size={14} />}
             loading={retrying}
+            disabled={waiting}
             onClick={() =>
                 router.post(
                     `/workflows/${workflowId}/signed-document`,
@@ -187,10 +225,19 @@ function RetrySigningButton({ workflowId }: { workflowId: string }) {
             Retry
         </Button>
     );
+
+    return waiting ? (
+        <Tooltip label="It's being made now. If it can't be, you can retry once it says so.">
+            <span>{button}</span>
+        </Tooltip>
+    ) : (
+        button
+    );
 }
 
 /** Once approved: the original the signatories approved, and the copy with their signatures. */
 function ApprovedDocuments({ workflow }: Pick<PageProps, "workflow">) {
+    const beingMade = useSignedCopyBeingMade(workflow);
     if (workflow.status !== "approved") return null;
 
     const original = workflow.document;
@@ -226,7 +273,10 @@ function ApprovedDocuments({ workflow }: Pick<PageProps, "workflow">) {
                                   </Button>
                               )
                             : workflow.can.retry_signing && (
-                                  <RetrySigningButton workflowId={workflow.id} />
+                                  <RetrySigningButton
+                                      workflowId={workflow.id}
+                                      waiting={beingMade}
+                                  />
                               )
                     }
                 />

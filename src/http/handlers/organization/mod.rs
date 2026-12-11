@@ -1,3 +1,4 @@
+pub mod alerts;
 pub mod documents_page;
 pub mod impersonation_logs_page;
 pub mod notifications_page;

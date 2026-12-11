@@ -1,6 +1,6 @@
 use app::models::{
     AuditActorType, Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, ParticipantStatus, Tenant, TenantUser, User, WorkflowLevelStatus,
+    DocumentWorkflowParticipant, ParticipantStatus, Tenant, TenantUser, User, WorkflowLevelStatus, WorkflowStatus,
 };
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -130,6 +130,45 @@ async fn another_organizations_approvals_are_not_found(app: Application) -> lara
         .acting_as(&viewer)
         .await
         .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn retrying_the_signed_copy_waits_a_minute_after_approval(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let owner = member_of(&tenant, "Ada").await?;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let workflow = DocumentWorkflow::factory()
+        .for_(DocumentWorkflow::original_document, &document)
+        .for_(DocumentWorkflow::created_by_user, &owner)
+        .state(|workflow, _| {
+            workflow
+                .status(WorkflowStatus::Approved)
+                .started_at(Some(laravel::now().minus(5.minutes())))
+                .completed_at(Some(laravel::now().minus(20.seconds())))
+        })
+        .create()
+        .await?;
+
+    let retry_in = || async {
+        app.get(format!("/workflows/{}/approvals", workflow.id))
+            .header("Host", &tenant.domain)
+            .acting_as(&owner)
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .prop("workflow.retry_signing_in")
+            .cloned()
+            .unwrap_or_default()
+    };
+
+    // Counted by the server's clock, so the browser's can't shorten or stretch it.
+    let left = retry_in().await.as_u64().expect("seconds left");
+    assert!((39..=40).contains(&left), "{left} seconds left");
+
+    app.travel(41.seconds());
+    assert!(retry_in().await.is_null());
 
     Ok(())
 }

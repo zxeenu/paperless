@@ -1,8 +1,11 @@
 pub mod access;
 pub mod access_page;
 pub mod membership_destroy_action;
+pub mod membership_store_action;
 pub mod password_reset_link_store_action;
 pub mod password_reset_store_action;
+pub mod pending_signatures_query;
+pub mod removed_users_page;
 pub mod store_action;
 pub mod two_factor_destroy_action;
 pub mod update_action;

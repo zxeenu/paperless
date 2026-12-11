@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use crate::http::handlers::platform::TenantOption;
 use crate::http::handlers::users::access::{TenantAccess, tenant_access};
-use crate::models::{Tenant, TenantUser, User};
+use crate::models::{DocumentWorkflowParticipant, Tenant, TenantUser, User};
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct PlatformUserPageProps {
@@ -38,6 +38,9 @@ pub struct PlatformMembership {
     pub tenant: TenantOption,
     pub joined_at: String,
     pub access: TenantAccess,
+    /// Running workflows here they still have to sign, which wait on them if they're removed or
+    /// disabled.
+    pub pending_signatures: u64,
 }
 
 /// One user across the platform: their details, organizations, and access in each.
@@ -56,6 +59,9 @@ pub async fn handler(admin: Authenticated<User>, Bound(user): Bound<User>) -> la
             tenant: TenantOption::from(&*membership.tenant),
             joined_at: membership.created_at.to_string(),
             access: tenant_access(membership.tenant_id, &user).await?,
+            pending_signatures: DocumentWorkflowParticipant::awaiting(membership.tenant_id, user.id)
+                .await?
+                .len() as u64,
         });
     }
     items.sort_by(|a, b| a.tenant.name.cmp(&b.tenant.name));

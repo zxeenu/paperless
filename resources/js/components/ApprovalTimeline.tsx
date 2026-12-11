@@ -212,6 +212,23 @@ function ApproverRow({
                     </Box>
                 </Group>
                 <Group gap={6} wrap="nowrap" style={{ flexShrink: 0 }}>
+                    {waiting && approver.cant_sign && (
+                        <Tooltip
+                            multiline
+                            w={260}
+                            label={`${approver.name} ${
+                                approver.cant_sign === "not_member"
+                                    ? "was removed from the organization"
+                                    : "had their account disabled"
+                            }, so they can't sign. The workflow waits on them until someone adds a signatory in their place, or removes them.`}
+                        >
+                            <Badge size="sm" variant="light" color="red">
+                                {approver.cant_sign === "not_member"
+                                    ? "Can't sign: removed"
+                                    : "Can't sign: disabled"}
+                            </Badge>
+                        </Tooltip>
+                    )}
                     {!compact && waiting && approver.box_count === 0 && (
                         <Badge size="sm" variant="light" color="orange">
                             Needs signature boxes

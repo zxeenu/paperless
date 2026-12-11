@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
 use laravel::inertia::{self, Page};
@@ -9,10 +11,10 @@ use serde::Serialize;
 use super::fields_update_action::may_place_new_boxes;
 use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::{
-    Document, DocumentPolicy, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, DocumentWorkflowPolicy, DocumentWorkflowRecall, DocumentWorkflowSigningAttempt,
-    IdentityConfirmation, ParticipantStatus, RecallStatus, User, WorkflowAction, WorkflowLevelStatus, WorkflowStatus,
-    WorkflowType,
+    CantSign, Document, DocumentPolicy, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
+    DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowPolicy, DocumentWorkflowRecall,
+    DocumentWorkflowSigningAttempt, IdentityConfirmation, ParticipantStatus, RecallStatus, User, WorkflowAction,
+    WorkflowLevelStatus, WorkflowStatus, WorkflowType,
 };
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -41,6 +43,10 @@ pub struct ApprovalsWorkflow {
     /// When making the signed copy last failed for good; `None` while it's still being made, or
     /// once it's made.
     pub signing_failed_at: Option<String>,
+    /// Seconds, by the server's clock, until retrying the signed copy makes sense: for a minute
+    /// after approval it's probably still being made. `None` once it may be retried, or when
+    /// there's nothing to retry.
+    pub retry_signing_in: Option<u64>,
     /// The recall request waiting for a decision, or the recall that ended the workflow.
     pub recall: Option<ApprovalsRecall>,
     /// Once an administrator cancelled it.
@@ -145,6 +151,8 @@ pub struct Approver {
     /// How they confirmed it was them when they decided, if they did.
     pub identity_confirmed_with: Option<IdentityConfirmation>,
     pub box_count: u64,
+    /// Why they can't sign any more, while they're still to decide.
+    pub cant_sign: Option<CantSign>,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -160,6 +168,9 @@ pub struct ApprovalHistoryEntry {
     pub details: Vec<String>,
     pub created_at: String,
 }
+
+/// How long a signed copy usually takes after approval, before retrying it makes sense.
+const USUAL_SIGNING_SECONDS: i64 = 60;
 
 /// Where a workflow's approvals stand: each level, who approves in it, and what they decided.
 #[get(
@@ -232,6 +243,16 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
         }),
         _ => None,
     };
+    let signing_failed_at = DocumentWorkflowSigningAttempt::gave_up_at(&workflow).await?;
+    let retry_signing_in = match (&workflow.completed_at, &signed_document, &signing_failed_at) {
+        (Some(approved_at), None, None) if workflow.status == WorkflowStatus::Approved => {
+            let waited = laravel::now().timestamp().as_second() - approved_at.as_second();
+            u64::try_from(USUAL_SIGNING_SECONDS - waited)
+                .ok()
+                .filter(|left| *left > 0)
+        }
+        _ => None,
+    };
     let pending_request = recall.as_ref().filter(|recall| recall.status == RecallStatus::Pending);
 
     let can = ApprovalsAbilities {
@@ -292,9 +313,8 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
                 started_at: workflow.started_at.as_ref().map(ToString::to_string),
                 completed_at: workflow.completed_at.as_ref().map(ToString::to_string),
                 signed_document,
-                signing_failed_at: DocumentWorkflowSigningAttempt::gave_up_at(&workflow)
-                    .await?
-                    .map(|at| at.to_string()),
+                signing_failed_at: signing_failed_at.map(|at| at.to_string()),
+                retry_signing_in,
                 recall,
                 cancellation,
                 can,
@@ -367,14 +387,25 @@ pub async fn approval_levels(workflow_id: uuid::Uuid) -> laravel::Result<Vec<App
         .get()
         .await?;
 
-    Ok(levels.iter().map(approval_level).collect())
+    let undecided: Vec<&User> = levels
+        .iter()
+        .flat_map(|level| level.participants.iter())
+        .filter(|participant| participant.status == ParticipantStatus::Pending)
+        .map(|participant| &*participant.user)
+        .collect();
+    let cant_sign = match levels.first() {
+        Some(level) => DocumentWorkflowParticipant::cant_sign(level.tenant_id, &undecided).await?,
+        None => HashMap::new(),
+    };
+
+    Ok(levels.iter().map(|level| approval_level(level, &cant_sign)).collect())
 }
 
-fn approval_level(level: &DocumentWorkflowLevel) -> ApprovalLevel {
+fn approval_level(level: &DocumentWorkflowLevel, cant_sign: &HashMap<uuid::Uuid, CantSign>) -> ApprovalLevel {
     ApprovalLevel {
         id: level.id,
         level: level.level,
-        name: level.name.clone().unwrap_or_else(|| format!("Level {}", level.level)),
+        name: level.display_name(),
         status: level.status,
         activated_at: level.activated_at.as_ref().map(ToString::to_string),
         completed_at: level.completed_at.as_ref().map(ToString::to_string),
@@ -393,6 +424,9 @@ fn approval_level(level: &DocumentWorkflowLevel) -> ApprovalLevel {
                     rejection_reason: participant.rejection_reason.clone(),
                     identity_confirmed_with: participant.identity_confirmed_with,
                     box_count: participant.fields.len() as u64,
+                    cant_sign: (participant.status == ParticipantStatus::Pending)
+                        .then(|| cant_sign.get(&participant.user_id).copied())
+                        .flatten(),
                 }
             })
             .collect(),

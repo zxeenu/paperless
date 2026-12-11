@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The Users page has a Removed tab listing people removed from your organization. Reactivate someone to let them back in with the roles and permissions they had; groups and shared folders need adding again.
+
+- Removing someone from the organization now shows the running workflows they still have to sign, and lets you choose who signs in their place in each. Any you leave keep waiting on them. Signatories who were removed or whose account was disabled are marked "Can't sign" on the approvals page, and the Organization page warns about workflows stuck waiting on them, with a link to each.
+
 - Workflows update as they happen: when someone approves, rejects, recalls, cancels or changes signatories, the workflows list, approvals page and review page show it without reloading, and each workflow's menu offers what you can do now.
 
 - A workflow's approvals page shows its ID under the title, with a button to copy it, so you can send it to an admin when something goes wrong. Pasting a workflow or document ID into the workflows search finds it.

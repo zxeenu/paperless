@@ -362,3 +362,141 @@ async fn managers_are_told_a_disabled_member_needs_enabling_before_a_reset(app: 
 
     Ok(())
 }
+
+#[laravel::test]
+async fn removed_members_are_listed_and_can_be_let_back_in(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let manager = user_manager(&tenant).await?;
+    let member = member_of(&tenant, User::factory().create().await?).await?;
+    let kept = Role::factory().for_tenant(tenant.id).create().await?;
+    kept.ensure_assigned(member.id).await?;
+    let lapsed = Role::factory().for_tenant(tenant.id).create().await?;
+    lapsed.ensure_assigned(member.id).await?;
+    RoleAssignment::query()
+        .filter(RoleAssignment::user_id.eq(member.id) & RoleAssignment::role_id.eq(lapsed.id))
+        .update()
+        .deactivated_at(Some(laravel::now().timestamp()))
+        .deactivated_by_user_id(Some(manager.id))
+        .await?;
+    grant(tenant.id, &member, PermissionName::StartWorkflows).await?;
+
+    request(
+        &app,
+        "DELETE",
+        format!("/users/{}/membership", member.id),
+        &tenant,
+        &manager,
+    )
+    .await
+    .assert_redirect();
+
+    request(&app, "GET", "/users/removed".into(), &tenant, &manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Users/Removed")
+        .has_count("users", 1)
+        .equals("users.0.id", member.id.to_string())
+        .equals("users.0.removed_by", manager.name.clone())
+        .equals("users.0.roles_to_restore", 1_u64)
+        .equals("users.0.grants_to_restore", 1_u64)
+        .equals("can_reactivate", true);
+
+    request(
+        &app,
+        "POST",
+        format!("/users/{}/membership", member.id),
+        &tenant,
+        &manager,
+    )
+    .await
+    .assert_redirect();
+
+    assert!(TenantUser::is_member(tenant.id, member.id).await?);
+    let active_roles = RoleAssignment::query()
+        .filter(RoleAssignment::user_id.eq(member.id) & RoleAssignment::deactivated_at.is_null())
+        .pluck(RoleAssignment::role_id)
+        .await?;
+    // Only what the removal switched off comes back.
+    assert_eq!(active_roles, [kept.id]);
+    let active_grants = PermissionAssignment::query()
+        .filter(PermissionAssignment::user_id.eq(member.id) & PermissionAssignment::deactivated_at.is_null())
+        .count()
+        .await?;
+    assert_eq!(active_grants, 1);
+
+    request(&app, "GET", "/users/removed".into(), &tenant, &manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("users", 0);
+    request(
+        &app,
+        "POST",
+        format!("/users/{}/membership", member.id),
+        &tenant,
+        &manager,
+    )
+    .await
+    .assert_status(409);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_former_members_are_reactivated_and_only_by_managers(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let manager = user_manager(&tenant).await?;
+    let viewer = member_of(&tenant, User::factory().create().await?).await?;
+    grant(tenant.id, &viewer, PermissionName::ViewUsers).await?;
+    let stranger = User::factory().create().await?;
+    let former = member_of(&tenant, User::factory().create().await?).await?;
+    request(
+        &app,
+        "DELETE",
+        format!("/users/{}/membership", former.id),
+        &tenant,
+        &manager,
+    )
+    .await
+    .assert_redirect();
+
+    // Someone never in the organization is added by email, not let back in.
+    request(
+        &app,
+        "POST",
+        format!("/users/{}/membership", stranger.id),
+        &tenant,
+        &manager,
+    )
+    .await
+    .assert_status(404);
+
+    request(&app, "GET", "/users/removed".into(), &tenant, &viewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("can_reactivate", false);
+    request(
+        &app,
+        "POST",
+        format!("/users/{}/membership", former.id),
+        &tenant,
+        &viewer,
+    )
+    .await
+    .assert_forbidden();
+
+    // Added again by email, they're a member, not a former one.
+    request(&app, "POST", "/users".into(), &tenant, &manager)
+        .json(json!({ "name": former.name, "email": former.email }))
+        .await
+        .assert_redirect();
+    request(&app, "GET", "/users/removed".into(), &tenant, &manager)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("users", 0);
+
+    Ok(())
+}

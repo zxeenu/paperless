@@ -34,6 +34,8 @@ import { type FormEvent, useState } from "react";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import PageHeader from "@/components/PageHeader";
 import { createPasswordLink, PasswordLink, showPasswordLink } from "@/components/PasswordLink";
+import RemoveMemberModal from "@/components/RemoveMemberModal";
+import UsersTabs from "@/components/UsersTabs";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
@@ -196,17 +198,6 @@ function resetTwoFactor(user: User) {
     });
 }
 
-function removeMember(user: User) {
-    modals.openConfirmModal({
-        title: `Remove ${user.name} from the organization?`,
-        children:
-            "They lose access straight away, and their roles and permissions here are deactivated. Their account and any other organizations they belong to are untouched.",
-        labels: { confirm: "Remove", cancel: "Cancel" },
-        confirmProps: { color: "red" },
-        onConfirm: () => router.delete(`/users/${user.id}/membership`, { preserveScroll: true }),
-    });
-}
-
 function RoleBadges({ user }: { user: User }) {
     return (
         <Group gap={4}>
@@ -250,6 +241,7 @@ export default function UsersIndex(props: PageProps) {
     const { filters } = props;
     const [search, setSearch] = useState(filters.search);
     const [editing, setEditing] = useState<User | "new" | null>(null);
+    const [removing, setRemoving] = useState<User | null>(null);
 
     const sections: ActionSection<User>[] = [
         {
@@ -317,7 +309,7 @@ export default function UsersIndex(props: PageProps) {
                             : user.platform_admin
                               ? "Platform admins are removed on the platform"
                               : false,
-                    run: removeMember,
+                    run: setRemoving,
                 },
             ],
         },
@@ -356,7 +348,8 @@ export default function UsersIndex(props: PageProps) {
                 }
             />
 
-            <Group justify="flex-end">
+            <Group justify="space-between" align="flex-end">
+                <UsersTabs current="members" />
                 <TextInput
                     placeholder="Search by name or email"
                     leftSection={<IconSearch size={16} />}
@@ -489,6 +482,8 @@ export default function UsersIndex(props: PageProps) {
                     />
                 )}
             </Modal>
+
+            <RemoveMemberModal member={removing} onClose={() => setRemoving(null)} />
         </Stack>
     );
 }

@@ -5,6 +5,7 @@ use laravel::model::create;
 use laravel::validation::{InvalidInput, ValidRequest};
 use route_macros::post;
 
+use crate::events::workflows::WorkflowChanged;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::http::password_resets::{PASSWORD_RESET_LINK, send_reset_link};
 use crate::messages::Message;
@@ -86,6 +87,7 @@ pub async fn handler(
         role: "member",
     })
     .await?;
+    WorkflowChanged::announce_for_signatory(tenant_id, user.id).await;
 
     // The modal shows the link too, for when the email is slow to arrive, or goes to a log locally.
     if let Some(link) = reset_link {

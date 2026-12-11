@@ -2,6 +2,7 @@ import { Box, Divider, Group, Paper, SimpleGrid, Stack, Text, Title } from "@man
 import type { ReactNode } from "react";
 import ConfigRow from "@/components/ConfigRow";
 import LogoForm from "@/components/LogoForm";
+import OrganizationAlerts from "@/components/OrganizationAlerts";
 import PageHeader from "@/components/PageHeader";
 import { PermissionBadge } from "@/components/PermissionLabel";
 import RecallApprovalForm from "@/components/RecallApprovalForm";
@@ -63,6 +64,7 @@ function Figure({ label, value }: { label: string; value: number }) {
 export default function OrganizationShow({
     title,
     organization,
+    alerts,
     stats,
     allowed_permissions,
     configs,
@@ -71,6 +73,8 @@ export default function OrganizationShow({
     return (
         <Stack gap="lg">
             <PageHeader title={title} description={`How ${organization.name} is set up.`} />
+
+            <OrganizationAlerts alerts={alerts} />
 
             <SimpleGrid cols={{ base: 2, sm: 3, lg: 5 }}>
                 <Figure label="Members" value={stats.members} />

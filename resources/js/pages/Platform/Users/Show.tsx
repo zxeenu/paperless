@@ -1,5 +1,6 @@
 import { Link, router, useForm } from "@inertiajs/react";
 import {
+    Alert,
     Anchor,
     Badge,
     Button,
@@ -36,7 +37,13 @@ type PageProps = components["schemas"]["PlatformUserPageProps"];
 type User = PageProps["user"];
 type Membership = PageProps["memberships"][number];
 
-function DetailsForm({ user }: { user: User }) {
+function waitingOn(count: number) {
+    return count === 1 ? "1 running workflow" : `${count} running workflows`;
+}
+
+function DetailsForm({ user, memberships }: { user: User; memberships: Membership[] }) {
+    const waiting = memberships.filter((membership) => membership.pending_signatures > 0);
+
     const form = useForm({
         name: user.name,
         email: user.email,
@@ -92,6 +99,23 @@ function DetailsForm({ user }: { user: User }) {
                         onChange={(event) => form.setData("disabled", event.currentTarget.checked)}
                         error={form.errors.disabled}
                     />
+                    {form.data.disabled && !user.disabled_at && waiting.length > 0 && (
+                        <Alert color="orange" title={`${user.name} still has to sign`}>
+                            <Stack gap={4}>
+                                {waiting.map((membership) => (
+                                    <Text key={membership.id} size="sm">
+                                        {waitingOn(membership.pending_signatures)} in{" "}
+                                        {membership.tenant.name}
+                                    </Text>
+                                ))}
+                                <Text size="sm">
+                                    Once disabled, these wait on them until someone in the
+                                    organization changes their signatories. Each organization sees
+                                    them as an alert.
+                                </Text>
+                            </Stack>
+                        </Alert>
+                    )}
                     <Group justify="flex-end">
                         <Button type="submit" loading={form.processing} disabled={!form.isDirty}>
                             Save details
@@ -145,8 +169,22 @@ function impersonate(user: User, membership: Membership) {
 function removeMembership(user: User, membership: Membership) {
     modals.openConfirmModal({
         title: `Remove ${user.name} from ${membership.tenant.name}?`,
-        children:
-            "They won't be able to open the organization's pages. Their roles there are kept, in case they're added back.",
+        children: (
+            <Stack gap="sm">
+                <Text size="sm">
+                    They won't be able to open the organization's pages. Their roles there are kept,
+                    in case they're added back.
+                </Text>
+                {membership.pending_signatures > 0 && (
+                    <Alert color="orange">
+                        They still have to sign {waitingOn(membership.pending_signatures)} there,
+                        which will wait on them until someone in the organization changes their
+                        signatories. Removing them from its Users page lets its admins choose
+                        replacements first.
+                    </Alert>
+                )}
+            </Stack>
+        ),
         labels: { confirm: "Remove", cancel: "Cancel" },
         confirmProps: { color: "red" },
         onConfirm: () =>
@@ -329,7 +367,11 @@ export default function PlatformUserShow(props: PageProps) {
                 )}
             </Group>
 
-            <DetailsForm key={`${user.id}-${user.email}-${user.disabled_at}`} user={user} />
+            <DetailsForm
+                key={`${user.id}-${user.email}-${user.disabled_at}`}
+                user={user}
+                memberships={props.memberships}
+            />
 
             <Title order={3}>Organizations</Title>
 

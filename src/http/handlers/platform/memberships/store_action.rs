@@ -6,6 +6,7 @@ use laravel::routing::Bound;
 use laravel::validation::{InvalidInput, ValidRequest};
 use route_macros::post;
 
+use crate::events::workflows::WorkflowChanged;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
 use crate::models::{Tenant, TenantUser, User};
@@ -49,6 +50,7 @@ pub async fn handler(
         role: "member",
     })
     .await?;
+    WorkflowChanged::announce_for_signatory(tenant.id, user.id).await;
 
     Ok(inertia
         .flash(

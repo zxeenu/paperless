@@ -5,6 +5,7 @@ use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
 
+use super::alerts::{OrganizationAlert, organization_alerts};
 use crate::http::handlers::roles::{PermissionOption, permission_options};
 use crate::models::{
     Document, DocumentKind, DocumentWorkflow, DynamicTenantConfig, PermissionName, RecallApprovalPolicy,
@@ -16,6 +17,8 @@ use crate::tenancy::current_tenant_id;
 pub struct OrganizationPageProps {
     pub title: String,
     pub organization: OrganizationDetails,
+    /// Problems the viewer may fix.
+    pub alerts: Vec<OrganizationAlert>,
     pub stats: OrganizationStats,
     /// The permissions this organization's roles and grants may use, set by platform admins.
     pub allowed_permissions: Vec<PermissionOption>,
@@ -116,6 +119,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
                 slug: tenant.slug,
                 domain: tenant.domain,
             },
+            alerts: organization_alerts(tenant_id, &user).await?,
             stats,
             allowed_permissions: permission_options(tenant_id).await?,
             configs: DynamicTenantConfig::items(tenant_id).await?,

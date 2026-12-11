@@ -550,3 +550,236 @@ async fn every_decision_is_announced_live(app: Application) -> laravel::Result<(
 
     Ok(())
 }
+
+fn remove_member(app: &Application, running: &Running, by: &User, member: &User, body: Value) -> TestRequest {
+    app.delete(format!("/users/{}/membership", member.id))
+        .header("Host", &running.tenant.domain)
+        .acting_as(by)
+        .json(body)
+}
+
+#[laravel::test]
+async fn removing_a_member_lists_the_workflows_they_still_have_to_sign(app: Application) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+    grant(running.tenant.id, &running.admin, PermissionName::ManageUsers).await?;
+    let manager = member_of(&running.tenant, "Max Manager").await?;
+    grant(running.tenant.id, &manager, PermissionName::ManageUsers).await?;
+    let second = participant(&running, &running.second).await?;
+
+    let pending = |by: &User, member: &User| {
+        app.get(format!("/users/{}/pending-signatures", member.id))
+            .header("Host", &running.tenant.domain)
+            .header("Accept", "application/json")
+            .acting_as(by)
+    };
+
+    pending(&running.admin, &running.second)
+        .await
+        .assert_ok()
+        .assert_json_path("signatures.0.participant_id", second.id.to_string())
+        .assert_json_path("signatures.0.workflow_name", "Lease")
+        .assert_json_path("signatures.0.level_name", "Level 1")
+        .assert_json_path("signatures.0.active", true)
+        .assert_json_path("signatures.0.can_replace", true);
+    // A later level counts too, and replacing needs the permission to change signatories.
+    pending(&manager, &running.last)
+        .await
+        .assert_ok()
+        .assert_json_path("signatures.0.active", false)
+        .assert_json_path("signatures.0.can_replace", false);
+    pending(&running.owner, &running.second).await.assert_forbidden();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn removing_a_member_puts_the_chosen_replacement_in_their_place(app: Application) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+    grant(running.tenant.id, &running.admin, PermissionName::ManageUsers).await?;
+    let newcomer = member_of(&running.tenant, "Nia New").await?;
+    let second = participant(&running, &running.second).await?;
+
+    remove_member(
+        &app,
+        &running,
+        &running.admin,
+        &running.second,
+        json!({ "replacements": [{ "participant_id": second.id, "user_id": newcomer.id }] }),
+    )
+    .await
+    .assert_redirect();
+
+    assert!(!TenantUser::is_member(running.tenant.id, running.second.id).await?);
+    assert!(
+        DocumentWorkflowParticipant::find_or_fail(second.id)
+            .await?
+            .deleted_at
+            .is_some()
+    );
+    let replacement = participant(&running, &newcomer).await?;
+    assert_eq!(
+        replacement.document_workflow_level_id,
+        second.document_workflow_level_id
+    );
+    assert_eq!(replacement.status, ParticipantStatus::Pending);
+    assert_eq!(
+        details(&running, "signatory.removed").await?[2],
+        "Reason: Sam Second was removed from the organization."
+    );
+    assert!(notified(&newcomer, NotificationType::SignatureRequested).await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn replacing_needs_the_permission_to_change_signatories(app: Application) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+    let manager = member_of(&running.tenant, "Max Manager").await?;
+    grant(running.tenant.id, &manager, PermissionName::ManageUsers).await?;
+    let newcomer = member_of(&running.tenant, "Nia New").await?;
+    let second = participant(&running, &running.second).await?;
+
+    remove_member(
+        &app,
+        &running,
+        &manager,
+        &running.second,
+        json!({ "replacements": [{ "participant_id": second.id, "user_id": newcomer.id }] }),
+    )
+    .await
+    .assert_forbidden();
+
+    assert!(TenantUser::is_member(running.tenant.id, running.second.id).await?);
+    assert!(
+        DocumentWorkflowParticipant::find_or_fail(second.id)
+            .await?
+            .deleted_at
+            .is_none()
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_workflow_waiting_on_someone_who_cant_sign_is_flagged(app: Application) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+    grant(running.tenant.id, &running.admin, PermissionName::ManageUsers).await?;
+    grant(running.tenant.id, &running.admin, PermissionName::ManageOrganization).await?;
+    let organizer = member_of(&running.tenant, "Ora Organizer").await?;
+    grant(running.tenant.id, &organizer, PermissionName::ManageOrganization).await?;
+
+    let organization = |by: &User| {
+        app.get("/organization")
+            .header("Host", &running.tenant.domain)
+            .acting_as(by)
+    };
+    organization(&running.admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("alerts", 0);
+
+    // Removed with no replacement, Sam stays in level 1, which can't finish without them.
+    remove_member(&app, &running, &running.admin, &running.second, json!({}))
+        .await
+        .assert_redirect();
+    // Lee, disabled, waits in level 2, which hasn't started, so it isn't stuck yet.
+    running.last.clone().update().disabled_at(Some(laravel::now())).await?;
+
+    app.get(format!("/workflows/{}/approvals", running.workflow.id))
+        .header("Host", &running.tenant.domain)
+        .acting_as(&running.owner)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("levels.0.approvers.0.cant_sign", Value::Null)
+        .equals("levels.0.approvers.1.cant_sign", "not_member")
+        .equals("levels.1.approvers.0.cant_sign", "disabled");
+
+    organization(&running.admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("alerts", 1)
+        .equals("alerts.0.key", "stranded_workflows")
+        .equals("alerts.0.links.0.label", "Lease")
+        .equals(
+            "alerts.0.links.0.detail",
+            "Level 1: Sam Second (removed from the organization)",
+        )
+        .equals(
+            "alerts.0.links.0.href",
+            format!("/workflows/{}/approvals", running.workflow.id),
+        );
+    // Only those who could fix it see it.
+    organization(&organizer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("alerts", 0);
+
+    // Removing them from the workflow clears it.
+    let second = participant(&running, &running.second).await?;
+    remove(&app, &running, &running.admin, second.id)
+        .await
+        .assert_redirect();
+    organization(&running.admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("alerts", 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn platform_admins_see_how_many_workflows_wait_on_someone(app: Application) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+    let platform_admin = User::factory().admin().create().await?;
+
+    app.get(format!("/platform/users/{}", running.second.id))
+        .header("Host", "platform.paperless.test")
+        .acting_as(&platform_admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("memberships.0.pending_signatures", 1_u64);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn whether_a_signatory_can_sign_is_announced_live(app: Application) -> laravel::Result<()> {
+    let broadcasts = laravel::broadcast::fake();
+    let running = running_workflow().await?;
+    grant(running.tenant.id, &running.admin, PermissionName::ManageUsers).await?;
+    let platform_admin = User::factory().admin().create().await?;
+    let announced = || {
+        broadcasts
+            .broadcast_named("WorkflowChanged")
+            .iter()
+            .filter(|record| record.payload["workflow_id"] == running.workflow.id.to_string())
+            .count()
+    };
+
+    // No replacement writes no audit entry, so the removal itself must be announced.
+    remove_member(&app, &running, &running.admin, &running.second, json!({}))
+        .await
+        .assert_redirect();
+    assert_eq!(announced(), 1);
+
+    app.patch(format!("/platform/users/{}", running.last.id))
+        .header("Host", "platform.paperless.test")
+        .acting_as(&platform_admin)
+        .json(json!({
+            "name": running.last.name,
+            "email": running.last.email,
+            "platform_admin": false,
+            "disabled": true,
+        }))
+        .await
+        .assert_redirect();
+    assert_eq!(announced(), 2);
+
+    Ok(())
+}

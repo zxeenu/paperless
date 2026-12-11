@@ -1,11 +1,16 @@
+use std::collections::HashMap;
+
 use laravel::Enum;
 use laravel::db::sqlx::types::uuid;
-use laravel::model::{BelongsTo, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Draft, Faker, HasMany, Hooks, IntoCreate, Relation as _, create, factory, model};
 use laravel::time::Timestamp;
 use model_macros::tenant_owned;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{DocumentWorkflowField, DocumentWorkflowLevel, User, UserSignatureDocument};
+use crate::models::{
+    DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, TenantUser, User, UserSignatureDocument,
+    WorkflowLevelStatus, WorkflowStatus,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -31,6 +36,25 @@ impl IdentityConfirmation {
         match self {
             Self::TwoFactor => "a two-factor code",
             Self::Password => "their password",
+        }
+    }
+}
+
+/// Why a signatory still in a workflow can't sign it any more.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CantSign {
+    /// They were removed from the organization.
+    NotMember,
+    /// Their account was disabled.
+    Disabled,
+}
+
+impl CantSign {
+    pub fn describe(self) -> &'static str {
+        match self {
+            Self::NotMember => "removed from the organization",
+            Self::Disabled => "account disabled",
         }
     }
 }
@@ -85,6 +109,98 @@ impl DocumentWorkflowParticipant {
             _ => (self.user.name.clone(), self.user.email.clone()),
         }
     }
+
+    /// Why each of `users` can't sign in the organization any more, by user id. Those who still
+    /// can are left out.
+    pub async fn cant_sign(tenant_id: uuid::Uuid, users: &[&User]) -> laravel::Result<HashMap<uuid::Uuid, CantSign>> {
+        let user_ids: Vec<uuid::Uuid> = users.iter().map(|user| user.id).collect();
+        let members = TenantUser::query()
+            .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.is_in(&user_ids))
+            .pluck(TenantUser::user_id)
+            .await?;
+
+        Ok(users
+            .iter()
+            .filter_map(|user| {
+                let reason = if !members.contains(&user.id) {
+                    CantSign::NotMember
+                } else if user.is_disabled() {
+                    CantSign::Disabled
+                } else {
+                    return None;
+                };
+                Some((user.id, reason))
+            })
+            .collect())
+    }
+
+    /// Where `user_id` still has to sign in the organization's running workflows: their undecided
+    /// places in levels that haven't finished, with the level and its workflow loaded.
+    pub async fn awaiting(tenant_id: uuid::Uuid, user_id: uuid::Uuid) -> laravel::Result<Vec<Self>> {
+        let level_ids = running_levels(tenant_id, &[WorkflowLevelStatus::Active, WorkflowLevelStatus::Pending]).await?;
+
+        Self::query()
+            .filter(
+                Self::document_workflow_level_id.is_in(&level_ids)
+                    & Self::user_id.eq(user_id)
+                    & Self::status.eq(ParticipantStatus::Pending)
+                    & Self::deleted_at.is_null(),
+            )
+            .with(Self::document_workflow_level.with(DocumentWorkflowLevel::document_workflow))
+            .get()
+            .await
+    }
+
+    /// Undecided signatories in the active level of the organization's running workflows who
+    /// can't sign any more, so each such workflow waits until someone changes its signatories.
+    /// With the user, level and workflow loaded.
+    pub async fn stranded(tenant_id: uuid::Uuid) -> laravel::Result<Vec<(Self, CantSign)>> {
+        let level_ids = running_levels(tenant_id, &[WorkflowLevelStatus::Active]).await?;
+        let waiting = Self::query()
+            .filter(
+                Self::document_workflow_level_id.is_in(&level_ids)
+                    & Self::status.eq(ParticipantStatus::Pending)
+                    & Self::deleted_at.is_null(),
+            )
+            .with((
+                Self::user,
+                Self::document_workflow_level.with(DocumentWorkflowLevel::document_workflow),
+            ))
+            .get()
+            .await?;
+
+        let users: Vec<&User> = waiting.iter().map(|participant| &*participant.user).collect();
+        let cant_sign = Self::cant_sign(tenant_id, &users).await?;
+
+        Ok(waiting
+            .into_iter()
+            .filter_map(|participant| {
+                let reason = *cant_sign.get(&participant.user_id)?;
+                Some((participant, reason))
+            })
+            .collect())
+    }
+}
+
+/// The levels, in one of `statuses`, of the organization's running workflows.
+async fn running_levels(tenant_id: uuid::Uuid, statuses: &[WorkflowLevelStatus]) -> laravel::Result<Vec<uuid::Uuid>> {
+    let workflow_ids = DocumentWorkflow::query()
+        .filter(
+            DocumentWorkflow::tenant_id.eq(tenant_id)
+                & DocumentWorkflow::deleted_at.is_null()
+                & DocumentWorkflow::status.is_in([WorkflowStatus::Pending, WorkflowStatus::RecallPending]),
+        )
+        .pluck(DocumentWorkflow::id)
+        .await?;
+
+    DocumentWorkflowLevel::query()
+        .filter(
+            DocumentWorkflowLevel::document_workflow_id.is_in(&workflow_ids)
+                & DocumentWorkflowLevel::status.is_in(statuses.iter().copied())
+                & DocumentWorkflowLevel::deleted_at.is_null(),
+        )
+        .pluck(DocumentWorkflowLevel::id)
+        .await
 }
 
 impl Hooks for DocumentWorkflowParticipant {

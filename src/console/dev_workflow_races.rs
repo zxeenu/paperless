@@ -10,10 +10,10 @@ use laravel::db::{self, col, sqlx::types::uuid};
 use laravel::http::StatusCode;
 use laravel::str;
 
-use crate::http::handlers::workflow_recalls;
 use crate::http::handlers::workflows::approval::{self, Decision};
 use crate::http::handlers::workflows::draft::{SaveWorkflowLevel, SaveWorkflowRequest};
 use crate::http::handlers::workflows::{create_action, destroy_action, start_action};
+use crate::http::handlers::{workflow_recalls, workflow_signatories};
 use crate::models::{
     Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
     DocumentWorkflowParticipant, ParticipantStatus, Tenant, TenantUser, User, UserSignatureDocument, WorkflowStatus,
@@ -84,10 +84,13 @@ enum Race {
     DiscardAndStart,
     RecallAndApproval,
     TwoRecalls,
+    RemovalAndOtherApproval,
+    RemovalAndOwnApproval,
+    TwoRemovals,
 }
 
 impl Race {
-    const ALL: [Race; 8] = [
+    const ALL: [Race; 11] = [
         Race::LastTwoApprovals,
         Race::SameApprovalTwice,
         Race::ApprovalAndRejection,
@@ -96,6 +99,9 @@ impl Race {
         Race::DiscardAndStart,
         Race::RecallAndApproval,
         Race::TwoRecalls,
+        Race::RemovalAndOtherApproval,
+        Race::RemovalAndOwnApproval,
+        Race::TwoRemovals,
     ];
 
     fn name(self) -> &'static str {
@@ -108,6 +114,9 @@ impl Race {
             Race::DiscardAndStart => "Discarding and starting a draft at once",
             Race::RecallAndApproval => "A recall and an approval at once",
             Race::TwoRecalls => "Two recalls at once",
+            Race::RemovalAndOtherApproval => "Removing a signatory while the level's other one approves",
+            Race::RemovalAndOwnApproval => "Removing a signatory while they approve",
+            Race::TwoRemovals => "Removing both signatories of a level at once",
         }
     }
 
@@ -122,6 +131,9 @@ impl Race {
             Race::DiscardAndStart => Box::pin(discard_and_start(fixture)).await,
             Race::RecallAndApproval => Box::pin(recall_and_approval(fixture)).await,
             Race::TwoRecalls => Box::pin(two_recalls(fixture)).await,
+            Race::RemovalAndOtherApproval => Box::pin(removal_and_other_approval(fixture)).await,
+            Race::RemovalAndOwnApproval => Box::pin(removal_and_own_approval(fixture)).await,
+            Race::TwoRemovals => Box::pin(two_removals(fixture)).await,
         }
     }
 }
@@ -314,6 +326,71 @@ async fn two_recalls(fixture: &Fixture) -> laravel::Result<Option<String>> {
         .then(|| format!("{succeeded} of 2 recalls succeeded and {recorded} were recorded; expected 1 and 1")))
 }
 
+async fn removal_and_other_approval(fixture: &Fixture) -> laravel::Result<Option<String>> {
+    fixture.go_live().await?;
+    let removed = fixture.participant(&fixture.second).await?;
+
+    let (removal, approval) = tokio::join!(
+        fixture.remove(&removed),
+        approval::decide(fixture.workflow_id, &fixture.first, Decision::Approve),
+    );
+    if let Err(error) = removal.and(approval) {
+        return Ok(Some(format!("a call failed: {error}")));
+    }
+
+    // Whichever came first, the level is finished once both are in, and moves on exactly once.
+    let workflow = DocumentWorkflow::find_or_fail(fixture.workflow_id).await?;
+    let activations = fixture.audit_count("level.activated").await?;
+
+    Ok((workflow.current_level != Some(2) || activations != 1).then(|| {
+        format!(
+            "level {:?} is current after {activations} activations; expected level 2 after 1",
+            workflow.current_level
+        )
+    }))
+}
+
+async fn removal_and_own_approval(fixture: &Fixture) -> laravel::Result<Option<String>> {
+    fixture.go_live().await?;
+    let participant = fixture.participant(&fixture.first).await?;
+
+    let (removal, approval) = tokio::join!(
+        fixture.remove(&participant),
+        approval::decide(fixture.workflow_id, &fixture.first, Decision::Approve),
+    );
+
+    // Exactly one wins: an approval keeps them in, a removal leaves them undecided and gone.
+    let participant = DocumentWorkflowParticipant::find_or_fail(participant.id).await?;
+    let gone = participant.deleted_at.is_some();
+    let consistent = removal.is_ok() != approval.is_ok()
+        && gone == removal.is_ok()
+        && (participant.status == ParticipantStatus::Approved) == approval.is_ok();
+
+    Ok((!consistent).then(|| {
+        format!(
+            "removal {} and approval {}, leaving them {:?} and {}removed",
+            if removal.is_ok() { "succeeded" } else { "failed" },
+            if approval.is_ok() { "succeeded" } else { "failed" },
+            participant.status,
+            if gone { "" } else { "not " }
+        )
+    }))
+}
+
+async fn two_removals(fixture: &Fixture) -> laravel::Result<Option<String>> {
+    fixture.go_live().await?;
+    let first = fixture.participant(&fixture.first).await?;
+    let second = fixture.participant(&fixture.second).await?;
+
+    let (once, twice) = tokio::join!(fixture.remove(&first), fixture.remove(&second));
+    let succeeded = usize::from(once.is_ok()) + usize::from(twice.is_ok());
+    let recorded = fixture.audit_count("signatory.removed").await?;
+
+    // A level never loses its last signatory.
+    Ok((succeeded != 1 || recorded != 1)
+        .then(|| format!("{succeeded} of 2 removals succeeded and {recorded} were recorded; expected 1 and 1")))
+}
+
 /// A draft workflow in its own organization: `first` and `second` sign in level 1, `last` in
 /// level 2, and everyone has a saved signature.
 #[derive(Clone)]
@@ -430,6 +507,10 @@ impl Fixture {
             .first()
             .await?
             .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))
+    }
+
+    async fn remove(&self, participant: &DocumentWorkflowParticipant) -> laravel::Result<()> {
+        workflow_signatories::remove(self.workflow_id, &self.owner, participant.id, "Racing.".to_string()).await
     }
 
     async fn audit_count(&self, action: &str) -> laravel::Result<usize> {
