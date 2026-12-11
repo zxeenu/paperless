@@ -4070,6 +4070,12 @@ export interface components {
         SettingsProfile: {
             name: string;
             email: string;
+            /** @description The timezone they chose to read times in; `None` follows the organization's. */
+            timezone?: string | null;
+            /** @description The organization's timezone, which theirs follows when unset. `None` outside one. */
+            organization_timezone?: string | null;
+            /** @description Every timezone they may choose, by IANA name. */
+            timezones: string[];
         };
         SharedPageProps: {
             name: string;
@@ -4089,6 +4095,13 @@ export interface components {
             /** @description The organization's name and logo, for the header; set with `tenant_id`. */
             organization_name?: string | null;
             organization_logo_url?: string | null;
+            /** @description The organization's timezone, which date boxes may print in; set with `tenant_id`. */
+            organization_timezone?: string | null;
+            /**
+             * @description The IANA timezone the signed-in person reads times in: their own choice, else the
+             *     organization's, else UTC.
+             */
+            timezone?: string | null;
             /** @description The real user's name, while they act as `user_id`. */
             impersonator_name?: string | null;
             /** @description Whether to offer the Users page; mirrors `UserPolicy::view_any`. */
@@ -4442,6 +4455,8 @@ export interface components {
         };
         UpdateProfileRequest: {
             name: string;
+            /** @description The timezone they read times in, by IANA name; `null` follows the organization's. */
+            timezone?: string | null;
         };
         UpdateRecallPolicyRequest: {
             /** @description Whose recalls wait for someone allowed to decide recall requests. */
@@ -4636,8 +4651,7 @@ export interface components {
             /** @description What happened to the workflow, newest first. */
             history: components["schemas"]["ApprovalHistoryEntry"][];
         };
-        /** @enum {string} */
-        WorkflowFieldType: "signature" | "initials" | "date" | "text";
+        WorkflowFieldType: ("signature" | "initials" | "text") | "date" | "date_utc";
         WorkflowLevelResponse: {
             /** Format: uuid */
             id: string;

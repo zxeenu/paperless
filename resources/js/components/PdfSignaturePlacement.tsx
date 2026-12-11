@@ -47,6 +47,7 @@ import {
     Transformer,
 } from "react-konva";
 import { ActionMenuItems, type ActionSection } from "@/components/ActionMenu";
+import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { documentFileUrl } from "@/lib/documents";
 import type { components } from "@/types/api";
 
@@ -88,20 +89,17 @@ interface PdfSignaturePlacementProps {
 
 export type BoxType = components["schemas"]["WorkflowFieldType"];
 
-/** The kinds of box a creator places; initials boxes are signature boxes too. */
-const BOX_TYPES: { value: BoxType; label: string; noun: string }[] = [
-    { value: "signature", label: "Signature", noun: "signature box" },
-    { value: "date", label: "Date signed", noun: "date box" },
-    { value: "text", label: "Text", noun: "text box" },
-];
-
-const boxType = (type: BoxType) =>
-    BOX_TYPES.find((option) => option.value === type) ?? BOX_TYPES[0];
-
-/** What a placed box says it is, under its signatory's name. */
-function boxCaption(field: SignatureField) {
-    if (field.type !== "text") return boxType(field.type).label;
-    return field.required ? "Text" : "Text (optional)";
+/**
+ * The kinds of box a creator places; initials boxes are signature boxes too. A date box prints
+ * the day it's signed in the organization's timezone, or in UTC.
+ */
+function boxTypes(organizationZone: string): { value: BoxType; label: string; noun: string }[] {
+    return [
+        { value: "signature", label: "Signature", noun: "signature box" },
+        { value: "date", label: `Date signed (${organizationZone})`, noun: "date box" },
+        { value: "date_utc", label: "Date signed (UTC)", noun: "UTC date box" },
+        { value: "text", label: "Text", noun: "text box" },
+    ];
 }
 
 type PageDimensions = {
@@ -184,6 +182,15 @@ export default function PdfSignaturePlacement({
     const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
     const [newBoxSize, setNewBoxSize] = useState<BoxSizeName>("medium");
     const [newBoxType, setNewBoxType] = useState<BoxType>("signature");
+    const { organization_timezone: organizationZone } = useSharedPageProps();
+    const BOX_TYPES = boxTypes(organizationZone ?? "UTC");
+    const boxType = (type: BoxType) =>
+        BOX_TYPES.find((option) => option.value === type) ?? BOX_TYPES[0];
+    /** What a placed box says it is, under its signatory's name. */
+    const boxCaption = (field: SignatureField) => {
+        if (field.type !== "text") return boxType(field.type).label;
+        return field.required ? "Text" : "Text (optional)";
+    };
     // Choosing someone else starts again with a signature box, the one everybody needs.
     const [newBoxTypeFor, setNewBoxTypeFor] = useState(selectedSignatory);
     if (newBoxTypeFor !== selectedSignatory) {

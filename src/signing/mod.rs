@@ -145,6 +145,7 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
     }
 
     let signatures = recorded_signatures(&workflow).await?;
+    let clock = &Clock::of(&Tenant::find_or_fail(workflow.tenant_id).await?);
     let stamps: Vec<Stamp> = signatures
         .iter()
         .enumerate()
@@ -152,7 +153,7 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
             signed
                 .fields
                 .iter()
-                .filter_map(move |field| stamp_for(field, index, signed))
+                .filter_map(move |field| stamp_for(field, index, signed, clock))
         })
         .collect();
     let images: Vec<Vec<u8>> = signatures.into_iter().map(|signed| signed.image).collect();
@@ -510,6 +511,16 @@ impl Clock {
         Some(zoned.strftime("%Y-%m-%d %H:%M:%S %:z").to_string())
     }
 
+    /// The calendar day of `timestamp` in the organization's timezone, with the zone, such as
+    /// `2026-12-13 +05`, or `2026-12-12 UTC` for an organization on UTC.
+    fn day(&self, timestamp: &Timestamp) -> String {
+        self.timezone
+            .as_deref()
+            .and_then(|timezone| timestamp.in_tz(timezone).ok())
+            .map(|zoned| zoned.strftime("%Y-%m-%d %Z").to_string())
+            .unwrap_or_else(|| format!("{} UTC", utc_day(timestamp)))
+    }
+
     /// `timestamp` in UTC, then in the organization's timezone.
     fn both(&self, timestamp: &Timestamp) -> String {
         match (self.local(timestamp), &self.timezone) {
@@ -625,13 +636,15 @@ async fn recorded_signatures(workflow: &DocumentWorkflow) -> laravel::Result<Vec
     Ok(signatures)
 }
 
-/// Signature and initials boxes get the signature image, date boxes the day they signed, and text
-/// boxes what they typed; an optional one left empty stays empty.
+/// Signature and initials boxes get the signature image, date boxes the day they signed (in the
+/// organization's timezone, or in UTC for a UTC date box), and text boxes what they typed; an
+/// optional one left empty stays empty.
 /// `image` is the index of the signatory's image among those sent with the stamps.
-fn stamp_for(field: &DocumentWorkflowField, image: usize, signed: &RecordedSignature) -> Option<Stamp> {
+fn stamp_for(field: &DocumentWorkflowField, image: usize, signed: &RecordedSignature, clock: &Clock) -> Option<Stamp> {
     let content = match field.r#type {
         WorkflowFieldType::Signature | WorkflowFieldType::Initials => StampContent::Image(image),
-        WorkflowFieldType::Date => StampContent::Text(signed_on(signed.signed_at.as_ref()?)),
+        WorkflowFieldType::Date => StampContent::Text(clock.day(signed.signed_at.as_ref()?)),
+        WorkflowFieldType::DateUtc => StampContent::Text(format!("{} UTC", utc_day(signed.signed_at.as_ref()?))),
         WorkflowFieldType::Text => StampContent::Text(signed.texts.get(&field.id)?.clone()),
     };
 
@@ -646,8 +659,8 @@ fn stamp_for(field: &DocumentWorkflowField, image: usize, signed: &RecordedSigna
     })
 }
 
-/// The calendar day of `timestamp`, as `YYYY-MM-DD`.
-fn signed_on(timestamp: &Timestamp) -> String {
+/// The calendar day of `timestamp` in UTC, as `YYYY-MM-DD`.
+fn utc_day(timestamp: &Timestamp) -> String {
     timestamp.to_string().chars().take(10).collect()
 }
 

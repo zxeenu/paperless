@@ -406,10 +406,10 @@ function BoxPreview({
             </Text>
         );
     }
-    if (field.type === "date") {
+    if (field.type === "date" || field.type === "date_utc") {
         return (
             <Text size="xs" c="blue" fw={500}>
-                Date signed
+                {field.type === "date_utc" ? "Date signed (UTC)" : "Date signed"}
             </Text>
         );
     }

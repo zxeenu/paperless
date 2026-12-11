@@ -163,7 +163,8 @@ async fn approved_workflows_get_a_signed_copy(_app: Application) -> laravel::Res
     let page = pdf.get_pages()[&1];
     assert_eq!(pdf.get_page_images(page).unwrap().len(), 1);
     let today = laravel::now().to_string().chars().take(10).collect::<String>();
-    assert!(fonts::page_text(&pdf, page).contains(&format!("{today}\n")));
+    // The organization is on UTC, so its date box says so.
+    assert!(fonts::page_text(&pdf, page).contains(&format!("{today} UTC\n")));
 
     // An audit trail follows the document's own page.
     let pages = pdf.get_pages();
@@ -396,6 +397,43 @@ async fn text_boxes_print_what_was_typed(_app: Application) -> laravel::Result<(
     let thaana: String = "ޢަލީ".chars().rev().collect();
     assert!(page.contains("PO-2291"), "{page}");
     assert!(page.contains(&thaana), "{page}");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn date_boxes_print_the_day_in_the_organizations_timezone_or_in_utc(_app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3")?;
+    let approved = approved_workflow().await?;
+    let mut tenant = approved.tenant.clone();
+    tenant.update().timezone("Indian/Maldives").await?;
+    let participant = DocumentWorkflowParticipant::query()
+        .filter(DocumentWorkflowParticipant::user_id.eq(approved.signatory.id))
+        .first_or_fail()
+        .await?;
+    // 22:00 UTC on the 12th is 03:00 on the 13th in the Maldives.
+    DocumentWorkflowParticipant::query()
+        .filter(DocumentWorkflowParticipant::id.eq(participant.id))
+        .update()
+        .decision_at(Some(
+            "2026-12-12T22:00:00Z".parse::<laravel::time::Timestamp>().unwrap(),
+        ))
+        .await?;
+    DocumentWorkflowField::factory()
+        .for_(DocumentWorkflowField::document_workflow_participant, &participant)
+        .state(|field, _| field.r#type(WorkflowFieldType::DateUtc))
+        .create()
+        .await?;
+
+    signing::sign(approved.workflow.id).await?;
+
+    let workflow = DocumentWorkflow::find_or_fail(approved.workflow.id).await?;
+    let signed = Document::find_or_fail(workflow.signed_document_id.expect("the signed copy was made")).await?;
+    let pdf = lopdf::Document::load_mem(&storage::get(&signed.storage_key).await?).unwrap();
+    let page = fonts::page_text(&pdf, pdf.get_pages()[&1]);
+
+    assert!(page.contains("2026-12-13 +05\n"), "{page}");
+    assert!(page.contains("2026-12-12 UTC\n"), "{page}");
 
     Ok(())
 }

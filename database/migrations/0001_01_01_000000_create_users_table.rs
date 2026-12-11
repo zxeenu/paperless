@@ -7,6 +7,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("name");
             table.string("email").unique();
             table.string("role").default("customer");
+            // An IANA timezone they chose to read times in; the organization's when unset.
+            table.string("timezone").nullable();
             table.timestamp("email_verified_at").nullable();
             table.string("password");
             table.remember_token();

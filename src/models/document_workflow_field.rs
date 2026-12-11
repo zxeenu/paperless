@@ -13,7 +13,10 @@ use crate::models::{DocumentWorkflowParticipant, User};
 pub enum WorkflowFieldType {
     Signature,
     Initials,
+    /// The day it's signed, in the organization's timezone.
     Date,
+    /// The day it's signed, in UTC.
+    DateUtc,
     Text,
 }
 

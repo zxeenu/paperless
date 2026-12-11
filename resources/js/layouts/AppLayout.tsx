@@ -43,9 +43,11 @@ import ImpersonationBanner, {
     useImpersonating,
 } from "@/components/ImpersonationBanner";
 import NotificationBell from "@/components/NotificationBell";
+import TimeZoneNotice from "@/components/TimeZoneNotice";
 import UserMenu from "@/components/UserMenu";
 import UserNotifications from "@/components/UserNotifications";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
+import { setDisplayTimeZone } from "@/lib/format";
 import { isServerMessage, showServerMessage } from "@/lib/messages";
 
 interface AppLayoutProps {
@@ -270,7 +272,10 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         local_tools: localTools,
         organization_name: organizationName,
         organization_logo_url: organizationLogoUrl,
+        timezone,
     } = useSharedPageProps();
+    // Before the page renders, so every time on it is shown in the person's timezone.
+    setDisplayTimeZone(timezone);
 
     // Actions that redirect back flash a `message` for the user.
     useEffect(() => {
@@ -497,7 +502,10 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                     </AppShell.Section>
                 </AppShell.Navbar>
 
-                <AppShell.Main>{children}</AppShell.Main>
+                <AppShell.Main>
+                    <TimeZoneNotice />
+                    {children}
+                </AppShell.Main>
             </AppShell>
         </>
     );

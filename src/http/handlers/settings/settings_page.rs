@@ -29,6 +29,12 @@ pub struct SettingsPageProps {
 pub struct SettingsProfile {
     pub name: String,
     pub email: String,
+    /// The timezone they chose to read times in; `None` follows the organization's.
+    pub timezone: Option<String>,
+    /// The organization's timezone, which theirs follows when unset. `None` outside one.
+    pub organization_timezone: Option<String>,
+    /// Every timezone they may choose, by IANA name.
+    pub timezones: Vec<String>,
 }
 
 /// Where the person's Telegram connection stands.
@@ -90,6 +96,9 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
             profile: SettingsProfile {
                 name: user.name.clone(),
                 email: user.email.clone(),
+                timezone: user.timezone.clone(),
+                organization_timezone: tenant.as_ref().map(|tenant| tenant.timezone.clone()),
+                timezones: Tenant::timezones(),
             },
             notifications,
             telegram,

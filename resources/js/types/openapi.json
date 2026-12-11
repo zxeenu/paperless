@@ -27920,9 +27920,24 @@
                     },
                     "email": {
                         "type": "string"
+                    },
+                    "timezone": {
+                        "type": ["string", "null"],
+                        "description": "The timezone they chose to read times in; `None` follows the organization's."
+                    },
+                    "organization_timezone": {
+                        "type": ["string", "null"],
+                        "description": "The organization's timezone, which theirs follows when unset. `None` outside one."
+                    },
+                    "timezones": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Every timezone they may choose, by IANA name."
                     }
                 },
-                "required": ["name", "email"]
+                "required": ["name", "email", "timezones"]
             },
             "SharedPageProps": {
                 "type": "object",
@@ -27954,6 +27969,14 @@
                         "type": ["string", "null"]
                     },
                     "organization_logo_url": {
+                        "type": ["string", "null"]
+                    },
+                    "organization_timezone": {
+                        "description": "The organization's timezone, which date boxes may print in; set with `tenant_id`.",
+                        "type": ["string", "null"]
+                    },
+                    "timezone": {
+                        "description": "The IANA timezone the signed-in person reads times in: their own choice, else the\norganization's, else UTC.",
                         "type": ["string", "null"]
                     },
                     "impersonator_name": {
@@ -28886,6 +28909,10 @@
                 "properties": {
                     "name": {
                         "type": "string"
+                    },
+                    "timezone": {
+                        "type": ["string", "null"],
+                        "description": "The timezone they read times in, by IANA name; `null` follows the organization's."
                     }
                 },
                 "required": ["name"]
@@ -29384,8 +29411,22 @@
                 "required": ["title", "workflow", "levels", "history"]
             },
             "WorkflowFieldType": {
-                "type": "string",
-                "enum": ["signature", "initials", "date", "text"]
+                "oneOf": [
+                    {
+                        "type": "string",
+                        "enum": ["signature", "initials", "text"]
+                    },
+                    {
+                        "type": "string",
+                        "const": "date",
+                        "description": "The day it's signed, in the organization's timezone."
+                    },
+                    {
+                        "type": "string",
+                        "const": "date_utc",
+                        "description": "The day it's signed, in UTC."
+                    }
+                ]
             },
             "WorkflowLevelResponse": {
                 "type": "object",

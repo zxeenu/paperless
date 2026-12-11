@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::models::permission::allow_with;
 use crate::models::{
     Document, DocumentWorkflow, DocumentWorkflowComment, DocumentWorkflowParticipant, DocumentWorkflowRecall,
-    PermissionAssignment, PermissionName, RoleAssignment, RolePermission, TenantPermission, TenantUser,
+    PermissionAssignment, PermissionName, RoleAssignment, RolePermission, Tenant, TenantPermission, TenantUser,
     UserSignatureDocument,
 };
 use crate::tenancy::current_tenant_id;
@@ -51,6 +51,9 @@ pub struct User {
     /// Set while a platform admin has blocked the user from signing in.
     pub disabled_at: Option<Timestamp>,
     pub disabled_by_user_id: Option<uuid::Uuid>,
+    /// An IANA timezone they chose to read times in, such as `Europe/London`. `None` follows the
+    /// organization's.
+    pub timezone: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -90,6 +93,15 @@ impl User {
 
     pub fn is_disabled(&self) -> bool {
         self.disabled_at.is_some()
+    }
+
+    /// The timezone they read times in: their own choice, else the organization's they're in,
+    /// else UTC.
+    pub fn reads_times_in(&self, tenant: Option<&Tenant>) -> String {
+        self.timezone
+            .clone()
+            .or_else(|| tenant.map(|tenant| tenant.timezone.clone()))
+            .unwrap_or_else(|| "UTC".to_string())
     }
 
     /// Whether an organization's admins may change the user's name, email and password: only

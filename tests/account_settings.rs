@@ -96,3 +96,49 @@ async fn people_change_their_password_with_their_current_one(app: Application) -
 
     Ok(())
 }
+
+#[laravel::test]
+async fn people_read_times_in_their_own_timezone_or_their_organizations(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let mut organization = tenant.clone();
+    organization.update().timezone("Indian/Maldives").await?;
+    let ada = member_of(&tenant).await?;
+    // Signed in as they're saved now, as a real session would load them.
+    let settings = |user: &User| app.get("/settings").header("Host", &tenant.domain).acting_as(user);
+    let save = |timezone: serde_json::Value| {
+        app.patch("/settings/profile")
+            .header("Host", &tenant.domain)
+            .acting_as(&ada)
+            .json(json!({ "name": "Ada", "timezone": timezone }))
+    };
+
+    // Unset: the organization's.
+    settings(&User::find_or_fail(ada.id).await?)
+        .await
+        .assert_inertia()
+        .equals("timezone", "Indian/Maldives")
+        .equals("organization_timezone", "Indian/Maldives")
+        .equals("profile.organization_timezone", "Indian/Maldives");
+
+    save(json!("Mars/Olympus_Mons")).await.assert_invalid(&["timezone"]);
+    save(json!("Europe/London")).await.assert_redirect();
+    assert_eq!(
+        User::find_or_fail(ada.id).await?.timezone.as_deref(),
+        Some("Europe/London")
+    );
+    settings(&User::find_or_fail(ada.id).await?)
+        .await
+        .assert_inertia()
+        .equals("timezone", "Europe/London")
+        .equals("profile.timezone", "Europe/London");
+
+    // Back to following the organization.
+    save(json!(null)).await.assert_redirect();
+    assert_eq!(User::find_or_fail(ada.id).await?.timezone, None);
+    settings(&User::find_or_fail(ada.id).await?)
+        .await
+        .assert_inertia()
+        .equals("timezone", "Indian/Maldives");
+
+    Ok(())
+}

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Times in Paperless now show in your organization's timezone, or one you choose in Settings, with a note when it isn't your device's. Date boxes can print the signing date in your organization's timezone or in UTC, and say which.
 - Place text and date boxes as well as signature boxes. Signatories type into their text boxes when they sign, and the signed PDF shows what they typed, in any script.
 - Choose your organization's timezone on the Organization page. Signed PDFs then show each time in your timezone as well as in UTC.
 - Signed PDFs now print names, reasons and comments written in Dhivehi, Greek and Cyrillic exactly as typed, instead of question marks.

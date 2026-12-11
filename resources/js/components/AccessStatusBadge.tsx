@@ -6,11 +6,10 @@ import {
     IconClockOff,
     IconLockOff,
 } from "@tabler/icons-react";
+import { formatDay } from "@/lib/format";
 import type { components } from "@/types/api";
 
 type GrantStatus = components["schemas"]["GrantStatus"];
-
-const dateOnly = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
 /** Where a role assignment or direct grant stands, including when an active one lapses. */
 export default function AccessStatusBadge({
@@ -47,7 +46,7 @@ export default function AccessStatusBadge({
     if (expiresAt) {
         return (
             <Badge color="yellow" variant="light" leftSection={<IconClockHour4 size={12} />}>
-                Until {dateOnly.format(new Date(expiresAt))}
+                Until {formatDay(expiresAt)}
             </Badge>
         );
     }

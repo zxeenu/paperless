@@ -26,6 +26,11 @@ pub struct SharedPageProps {
     /// The organization's name and logo, for the header; set with `tenant_id`.
     pub organization_name: Option<String>,
     pub organization_logo_url: Option<String>,
+    /// The organization's timezone, which date boxes may print in; set with `tenant_id`.
+    pub organization_timezone: Option<String>,
+    /// The IANA timezone the signed-in person reads times in: their own choice, else the
+    /// organization's, else UTC.
+    pub timezone: Option<String>,
     /// The real user's name, while they act as `user_id`.
     pub impersonator_name: Option<String>,
     /// Whether to offer the Users page; mirrors `UserPolicy::view_any`.
@@ -149,6 +154,8 @@ impl inertia::Middleware for HandleInertiaRequests {
             tenant_id => tenant_id,
             organization_name => tenant.as_ref().map(|tenant| tenant.name.clone()),
             organization_logo_url => tenant.as_ref().and_then(Tenant::logo_url),
+            organization_timezone => tenant.as_ref().map(|tenant| tenant.timezone.clone()),
+            timezone => user.as_ref().map(|user| user.reads_times_in(tenant.as_ref())),
             impersonator_name => impersonator_name,
             can_view_users => held.contains(&PermissionName::ViewUsers),
             can_manage_roles => held.contains(&PermissionName::ManageRoles),

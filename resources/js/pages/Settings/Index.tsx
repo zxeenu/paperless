@@ -9,6 +9,7 @@ import {
     Group,
     Paper,
     PasswordInput,
+    Select,
     Stack,
     Tabs,
     Text,
@@ -223,7 +224,11 @@ function Section({
 }
 
 function ProfileForm({ profile }: { profile: PageProps["profile"] }) {
-    const form = useForm({ name: profile.name });
+    const form = useForm({ name: profile.name, timezone: profile.timezone ?? null });
+    // Empty follows the organization's timezone.
+    const following = profile.organization_timezone
+        ? `The organization's (${profile.organization_timezone})`
+        : "UTC";
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -246,6 +251,17 @@ function ProfileForm({ profile }: { profile: PageProps["profile"] }) {
                     value={profile.email}
                     readOnly
                     disabled
+                />
+                <Select
+                    label="Timezone"
+                    description="The times you see in Paperless are in this timezone. Signed PDFs use the organization's."
+                    data={[{ value: "", label: following }, ...profile.timezones]}
+                    value={form.data.timezone ?? ""}
+                    onChange={(value) => form.setData("timezone", value ? value : null)}
+                    searchable
+                    allowDeselect={false}
+                    nothingFoundMessage="No timezone by that name"
+                    error={form.errors.timezone}
                 />
                 <Group justify="flex-end">
                     <Button type="submit" loading={form.processing} disabled={!form.isDirty}>

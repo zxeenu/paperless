@@ -23,11 +23,13 @@ import {
     IconTrash,
 } from "@tabler/icons-react";
 import dayjs from "dayjs";
+import timezonePlugin from "dayjs/plugin/timezone";
+import utc from "dayjs/plugin/utc";
 import { type FormEvent, type ReactNode, useState } from "react";
 import AccessStatusBadge from "@/components/AccessStatusBadge";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import { PermissionBadge, TwoFactorBadge } from "@/components/PermissionLabel";
-import { formatDate } from "@/lib/format";
+import { formatDate, getDisplayTimeZone } from "@/lib/format";
 import type { components } from "@/types/api";
 
 type TenantAccess = components["schemas"]["TenantAccess"];
@@ -60,13 +62,19 @@ type Grant = {
 
 const PICKER_FORMAT = "YYYY-MM-DD HH:mm:ss";
 
-/** The picker works in local "YYYY-MM-DD HH:mm:ss"; the server takes RFC 3339. */
+dayjs.extend(utc);
+dayjs.extend(timezonePlugin);
+
+/**
+ * The picker works in "YYYY-MM-DD HH:mm:ss" read in the person's timezone, as every time in the
+ * app is; the server takes RFC 3339.
+ */
 function toServerTime(value: string | null): string | null {
-    return value ? dayjs(value).toISOString() : null;
+    return value ? dayjs.tz(value, PICKER_FORMAT, getDisplayTimeZone()).toISOString() : null;
 }
 
 function toPickerTime(value: string | null | undefined): string | null {
-    return value ? dayjs(value).format(PICKER_FORMAT) : null;
+    return value ? dayjs(value).tz(getDisplayTimeZone()).format(PICKER_FORMAT) : null;
 }
 
 function ExpiryPicker({
@@ -81,7 +89,7 @@ function ExpiryPicker({
     return (
         <DateTimePicker
             label="Expires"
-            description="Leave empty to keep it until it's deactivated."
+            description={`In ${getDisplayTimeZone()} time. Leave empty to keep it until it's deactivated.`}
             placeholder="Never"
             clearable
             minDate={new Date()}
