@@ -8,18 +8,17 @@ This file is near-term work. The security and compliance backlog, and ideas for 
 
 ## Next up
 
-- [ ] **The threat model** (the first item under Before a pilot): the rest of that list builds on it.
+- [ ] **Malware quarantine and sandboxed PDF processing** (the next item under Before a pilot; see Scan uploads for malware and Parse PDFs in a sandbox under Documents and uploads).
 
 ## Before a pilot
 
 What a first real organization needs before it relies on Paperless, ahead of broader features. Most of it is tracked in its own section; this is the gate.
 
-- [ ] **Threat model and data-flow diagram,** first, since it makes everything below concrete and gives an auditor something to review. In `docs/security.md`: the assets (documents, signatures, audit trail, accounts, secrets), who might attack and how (an outsider, a malicious member, a compromised admin, a hostile file, a careless operator), the trust boundaries (browser, app, queue worker, Postgres, RustFS, Reverb, Traefik, mail, Telegram), and every flow across them (sign-in, upload, webhook, signing, download, notifications, impersonation). Each threat names its control, or the roadmap item that adds it. A diagram of the same, kept next to it and updated when a flow changes.
 - [ ] Malware quarantine and sandboxed PDF processing (Documents and uploads).
 - [ ] **A rehearsed restore.** Encrypted, off-server backups of Postgres and the bucket, and a restore rehearsed end to end on a separate machine, timed, with the steps written down (see Backups in `docs/backlog.md`).
 - [ ] **Explicit audit and export behaviour:** what an organization can export about a workflow and its documents, in what format, and how someone outside Paperless checks it (an immutable audit export with a signed summary; see Audit evidence).
 - [ ] **Clear electronic-signature limits,** written for the organization: what a Paperless signature proves and what it doesn't, that it's an electronic signature (a record of an authenticated person's decision, with an audit trail and a hashed copy) and not a certificate-based digital signature (PAdES, in `docs/backlog.md`), and where that difference matters legally.
-- [ ] **An independent security review** of the app and a deployment, after the threat model, with findings tracked here and the fixes released before the pilot starts.
+- [ ] **An independent security review** of the app and a deployment, starting from the threat model (`docs/security.md`), with findings tracked here and the fixes released before the pilot starts.
 
 ## Workflows
 
@@ -62,6 +61,7 @@ What a first real organization needs before it relies on Paperless, ahead of bro
     - [ ] Keep clamd's limits (`StreamMaxLength`, `MaxScanSize`, `MaxFileSize`) above the platform's `max_pdf_upload_mb`, and treat a "limit exceeded" answer as `failed`, not clean.
     - [ ] Document it for operators: what's scanned, that nothing leaves their servers, signature updates (freshclam's schedule, and what happens when it can't reach the mirrors), memory, and what users see while the scanner is down.
     - [ ] Tests, with a fake scanner: a clean file becomes available only after its scan; the EICAR test string is refused and the uploader told; a scanner error leaves the document quarantined and retries; a file whose bytes changed after the scan can't be signed.
+- [ ] **Signature images in the sandbox too:** they're decoded and stamped onto signed copies, so the sandbox below covers image decoding (size and pixel limits) as well as PDFs.
 - [ ] **Parse PDFs in a sandbox.** Malware scanning doesn't stop parser bugs or resource exhaustion: `Document::pdf_refusal` and signing parse untrusted PDFs with lopdf inside the queue worker, so a crafted file can crash it, exhaust its memory, or exploit lopdf. Parse in a separate process with limits on memory, CPU time and output (a small helper binary run by the job, or its own container), and treat a parse that's killed or times out as "is damaged and can't be opened".
 - [ ] **Harden the RustFS webhook secret.** RustFS already sends it (`Authorization: Bearer …`, `RUSTFS_WEBHOOK_TOKEN`), and it stays the only thing that authenticates the sender; no second, app-specific webhook secret.
     - [ ] `ensure_rs_webhook_api_key` compares it with `!=`; compare in constant time instead (the `subtle` crate, or `ring::constant_time`), so response timing can't reveal how much of a guess was right.
@@ -143,6 +143,7 @@ Nothing that was committed should lose its message because a send failed. Every 
 
 ## Access control
 
+- [ ] **End websocket subscriptions when access ends.** Channel auth (`src/routes/channels.rs`) checks membership only when someone subscribes; removing a member or disabling an account leaves an open subscription running until it reconnects (ids only, so it reveals that something changed, not what). Disconnect them through Reverb when access ends, and check (with a test) that the broadcasting auth route refuses a disabled account.
 - [ ] Rename a document through a policy: `documents/rename_action.rs` is the last handler checking `Document::is_uploaded_by` directly.
 - [ ] Department-head access to workflows and documents: define who counts as a department head, then widen the policies (`src/models/document_workflow.rs` notes where).
 - [ ] Use the organization checks (`ensure_belongs_to`, `ensure_stored_in_its_folder`) wherever code follows ids outside a request, as the signed copy does.
@@ -187,6 +188,7 @@ The full design is in [`docs/workflow-actions.md`](docs/workflow-actions.md). Si
 
 ## Deployment and operations
 
+- [ ] **Keep the Telegram bot token out of logs.** It's part of every request URL (`https://api.telegram.org/bot{token}/…`, `src/telegram.rs`, `telegram_setup`), so an HTTP error that includes the URL writes it to the logs. Redact it from errors before they're logged or returned, with a test that a failed call's error doesn't contain the token.
 - [ ] **Security headers.** Neither the app nor the Traefik config sets Content-Security-Policy, `Strict-Transport-Security`, `X-Frame-Options` / `frame-ancestors`, `X-Content-Type-Options` or `Referrer-Policy`; check what the framework sets itself first. Without `frame-ancestors`, the sign page could be framed by another site to trick someone into clicking (clickjacking). A CSP that allows the app's own scripts, the storage domain for uploads and PDFs, and the Reverb socket.
 - [ ] **Semantic versioning.** Releases are numbered `MAJOR.MINOR.PATCH`: a patch for fixes, a minor version for new features, a major one for changes people must act on (a removed feature, a changed sign-in, a migration that needs work). Today releases are dated tags (`deploy-2026-12-09`) and `Cargo.toml` stays at `0.1.0`.
     - [ ] `Cargo.toml`'s `version` is the app's version; a release bumps it and tags the commit `v1.4.0`. `publish.yml` builds from `v*` tags (images tagged `1.4.0`, `1.4` and `latest`), and `deploy.sh` takes a version instead of a date. Decide whether to keep `deploy-*` tags working during the switch.

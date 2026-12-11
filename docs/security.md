@@ -1,0 +1,172 @@
+# Threat model
+
+What Paperless protects, from whom, where the trust boundaries are, and for each threat the control that handles it today or the roadmap item that will. Keep this file current: when a flow changes, update its section and the diagram in the same change. A control named here is one the code has now; anything still to do links to `TODO.md` or `docs/backlog.md`.
+
+## Contents
+
+- [Assets](#assets)
+- [Who might attack](#who-might-attack)
+- [Components and trust boundaries](#components-and-trust-boundaries)
+- [Data flows](#data-flows)
+- [Threats and controls](#threats-and-controls)
+- [Accepted risks](#accepted-risks)
+- [Gaps found writing this](#gaps-found-writing-this)
+
+## Assets
+
+| Asset                                                                     | Why it matters                                                                                       | Where it lives                                                                         |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Documents and signed copies                                               | The organization's confidential files, and the signed copy is the evidence of an approval            | RustFS bucket, keyed by id (`Document::storage_key_for`), SHA-256 in `documents`       |
+| Signature images                                                          | Stamped onto signed copies; a stolen one could be pasted elsewhere                                   | RustFS under `signatures/`                                                             |
+| The workflow audit trail                                                  | What makes a signed copy trustworthy: who decided, when, after confirming who they were              | `document_workflow_audit_logs`, and the audit-trail pages inside the signed copy       |
+| Accounts and sessions                                                     | Whoever holds one acts as that person, including approving                                           | `users` (password hash, encrypted two-factor secret and recovery codes), session store |
+| Access grants                                                             | Roles and direct permissions decide everything else                                                  | `role_assignments`, `permission_assignments`, `roles`                                  |
+| Logs about people                                                         | User logs and impersonation logs show who changed what; they're also personal data                   | `user_logs`, `impersonation_logs`                                                      |
+| Secrets                                                                   | Any of them opens a boundary                                                                         | `.env` on the server: `APP_KEY`, database password, RustFS keys and webhook token, mail credentials, Telegram bot token, Cloudflare DNS token |
+
+## Who might attack
+
+- **An outsider** with no account: guesses passwords, abuses public routes (sign-in, registration, forgotten password, find my organization), sends forged webhooks, or gets hold of a link.
+- **A malicious member:** signed in legitimately, tries to see or change what isn't theirs, in their organization or another (tenant isolation), or to approve for someone else.
+- **A compromised admin:** an organization admin or platform admin whose account someone else holds. The most powerful accounts, so the ones that need two-factor and leave the most trace.
+- **A hostile file:** a PDF or image built to exploit a parser, exhaust memory, or carry malware to the people who download it.
+- **A careless operator:** whoever runs the server; leaks a secret, exposes a port, skips a backup, or restores the wrong thing.
+
+## Components and trust boundaries
+
+```mermaid
+flowchart LR
+    subgraph Internet
+        browser([Browser])
+        tg([Telegram API])
+        mailsrv([Mail provider])
+    end
+
+    subgraph Server["Server (Docker network)"]
+        traefik[Traefik<br/>TLS, :80 :443]
+        app[App<br/>web routes]
+        queue[Queue worker]
+        sched[Scheduler]
+        reverb[Reverb<br/>websockets]
+        pg[(Postgres)]
+        rustfs[(RustFS<br/>bucket)]
+    end
+
+    browser -- "HTTPS: pages, actions, JSON" --> traefik
+    browser -- "WSS ws.domain" --> traefik
+    browser -- "HTTPS s3.domain: presigned PUT / GET" --> traefik
+    traefik --> app
+    traefik --> reverb
+    traefik --> rustfs
+    rustfs -- "upload webhook, bearer token" --> app
+    app --> pg
+    queue --> pg
+    sched --> pg
+    app -- "presign, read" --> rustfs
+    queue -- "read, write signed copy" --> rustfs
+    app -- "broadcast" --> reverb
+    queue -- "broadcast" --> reverb
+    queue -- "send" --> mailsrv
+    queue -- "send, getUpdates" --> tg
+    app -- "getUpdates (linking)" --> tg
+```
+
+The boundaries, outermost first:
+
+1. **Browser ↔ Traefik.** Everything from the internet is untrusted. Only Traefik publishes ports (80, 443); TLS from Let's Encrypt through a Cloudflare DNS challenge.
+2. **Traefik ↔ app, Reverb, RustFS.** Traefik routes by host: `ws.<domain>` to Reverb, `s3.<domain>` to RustFS, anything else to the app, which decides from the host which organization it's serving (`identify_tenant`) or whether it's the platform (`is_platform_domain`). RustFS's console is published on `127.0.0.1:9001` only, for an SSH tunnel.
+3. **App ↔ Postgres and RustFS.** On the private Docker network; Postgres has no published port. The app trusts both completely.
+4. **RustFS → app.** The upload webhook comes back in over the private network to `POST /webhooks/rustfs`, accepted only with the shared bearer token (`ensure_rs_webhook_api_key`).
+5. **App and worker → Telegram and mail.** Outbound only. Telegram linking reads the bot's updates (`getUpdates`) rather than receiving a webhook, so Telegram never calls in.
+6. **Organization ↔ organization.** Not a network boundary but the most important logical one: every organization shares one database and one bucket.
+
+## Data flows
+
+Each flow lists the boundaries it crosses and what checks it there.
+
+- **Sign-in.** `POST /login` checks the password without signing in (throttled, 5 a minute); with two-factor on, the person waits in the session for 10 minutes and finishes at `POST /two-factor-challenge` (code or recovery code, 5 tries a minute per person, single-use codes). Disabled accounts are refused at both steps. Every signed-in request then passes `Authenticate`, `ensure_user_enabled`, `ensure_two_factor`, `log_impersonation` and `ensure_tenant_membership` (or `ensure_platform_admin` on the platform).
+- **Finding an organization and registering.** Sign-in links (`sign_in_links/store_action.rs`) are throttled per IP and per email and say the same thing whether or not the email exists. Registration (`registration/`) verifies the email with a code, throttled per email, and only while the platform allows registration (`ensure_registration_open`).
+- **Password reset.** Throttled per IP; framework reset tokens, 60 minutes, single-use. Admin-sent resets are recorded in the user log.
+- **Upload.** `upload_start_action` (throttled per person, 20 a minute and 200 an hour) creates the document and returns a 5-minute presigned `PUT` to an id-based key; the browser sends the file straight to RustFS; RustFS's webhook (or `CheckStaleUploads` if it never comes) runs `uploads::finish`, which re-checks the size against the platform limit, hashes it, and refuses anything that isn't a parseable, unencrypted PDF before the document is usable.
+- **Viewing and downloading.** `download_link_query` checks tenant ownership, `DocumentPolicy::download` and that the upload finished, then returns a 5-minute presigned `GET`. The signed copy and signature images work the same way.
+- **Approving.** `decision_action` checks tenant ownership, refuses impersonation (`forbid_impersonation`), locks the workflow (`LockModel`), checks the person is a current participant at the active level, and asks them to confirm who they are (their authenticator code, or their password without two-factor; 5 tries a minute). Each decision writes an audit entry.
+- **Signing.** The queue's `signing::sign` refuses to stamp if the original's SHA-256 no longer matches what the workflow started with, refuses signatories from another organization, stamps the signatures, appends the audit trail, hashes the result and stores it once. A failure retries, then gives up loudly (ops alert, audit entry).
+- **Live updates.** Private channels on Reverb: `users.{user}` for that person only, `tenants.{tenant}.documents` and `.workflows` for the organization's members (`src/routes/channels.rs`). Only ids go out; pages reload what each viewer may see through the normal routes.
+- **Notifications.** Email and Telegram from the queue. Telegram is linked by the person pressing Start on the bot and entering a one-time code the bot sends, matched to the username they gave.
+- **Impersonation.** Needs `users.impersonate`; nobody may impersonate someone holding a permission they don't, or a platform admin unless they are one. A platform admin crossing into an organization goes through a single-use handoff link. Every request while impersonating is logged (`log_impersonation`), access-changing actions and approving are refused (`forbid_impersonation`), and anything written records the impersonator (`current_impersonator_id`, user log).
+
+## Threats and controls
+
+Grouped by attacker. **Control** is in the code today; **Gap** points at the work that closes it.
+
+### An outsider
+
+| Threat                                            | Control or gap                                                                                                                                                                                                 |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Password guessing and credential stuffing         | **Control:** 5 a minute on sign-in, two-factor required for platform admins and privileged permissions (`two_factor::PRIVILEGED`) and optionally for everyone. **Gap:** per-account backoff and new-location alerts (Application security, `docs/backlog.md`). |
+| Guessing the two-factor code                       | **Control:** 5 tries a minute per person, each code used once, the challenge expires after 10 minutes.                                                                                                        |
+| Finding out who has an account                     | **Control:** sign-in links and forgotten password answer the same either way.                                                                                                                                 |
+| Flooding public routes or the mail queue           | **Control:** per-IP and per-email throttles on sign-in links, reset, registration codes. **Gap:** nothing at the edge (Traefik rate limits); see Deployment and operations.                                     |
+| Forged upload webhook                              | **Control:** bearer token on a route only reachable inside the network in production; the webhook only names a key, and `uploads::finish` re-reads and checks the file itself. **Gap:** constant-time comparison (Documents and uploads). |
+| A leaked presigned link                            | **Control:** 5 minutes, one object, keys are random ids. **Gap:** shorter lives and rechecking at use (Download security).                                                                                     |
+| CSRF                                               | **Control:** the framework's `PreventRequestForgery` on every web route.                                                                                                                                       |
+| XSS, clickjacking, downgrade                       | **Control:** React and minijinja escape output. **Gap:** no CSP, HSTS or frame headers yet (Security headers, Deployment and operations).                                                                      |
+| Reaching internal services                         | **Control:** only Traefik publishes ports; Postgres has none; RustFS's console is on localhost; `/docs/api` is off in production (`ensure_not_production`).                                                    |
+
+### A malicious member
+
+| Threat                                                     | Control or gap                                                                                                                                                                                       |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reading another organization's records                     | **Control:** routes bind tenant-owned models through `EnsureTenantOwnership` (`404`), others filter by `current_tenant_id`; membership is checked on every request; channel auth checks membership. |
+| Reading another member's documents in their organization   | **Control:** `DocumentPolicy` (owner, shares, folders, `documents.view_any`), checked before every link is made.                                                                                    |
+| Approving for someone else, or out of turn                  | **Control:** only current participants at the active level; identity confirmed at the moment of deciding; `LockModel` and the decision races in `dev:workflow-races`.                              |
+| Swapping the document after approvals started              | **Control:** the original's hash is kept when the workflow starts and checked again before signing.                                                                                                |
+| Giving themselves more access                              | **Control:** every grant goes through `UserPolicy::manage_access` or role policies; protected roles; nobody removes the last holder of a protected role; changes are in the user log.              |
+| Impersonating to gain permissions                           | **Control:** refused when the target holds anything the impersonator doesn't (`impersonation_refusal`).                                                                                             |
+| Keeping access after removal                                | **Control:** membership is checked on every request, so removal ends it at the next one. **Gap:** an open websocket keeps its subscription until it reconnects (see below).                        |
+| Messing with names shown to others                          | **Gap:** document names aren't normalized (bidi overrides, control characters); see Normalize document names.                                                                                       |
+
+### A compromised admin
+
+| Threat                                              | Control or gap                                                                                                                                                                          |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Taking over an admin account                        | **Control:** two-factor required for every privileged permission and every platform admin; a reset of a platform admin's two-factor only happens on the server.                        |
+| Quietly granting access or changing accounts        | **Control:** the user log records every change with who made it and any impersonator; two-factor changes email the person. **Gap:** a password change or reset done by someone else doesn't email them; see Sign-in history and alerts (Identity assurance).                                         |
+| Impersonating to approve                            | **Control:** approving is refused while impersonating; every impersonated request is logged. **Gap:** a reason and time limit, and telling the person afterwards (Identity assurance). |
+| Rewriting the audit trail                           | **Control:** no route edits or deletes audit entries, and the signed copy carries its own trail and hash. **Gap:** a database trigger refusing `UPDATE`/`DELETE` (Audit evidence).     |
+| Seeing every session, or ending none               | **Gap:** sessions you can see and end, idle and absolute timeouts (Identity assurance).                                                                                                 |
+
+### A hostile file
+
+| Threat                                         | Control or gap                                                                                                                                                                  |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A huge file                                    | **Control:** the size is checked again after upload against the platform limit, before reading it into memory.                                                                  |
+| Not a PDF, or an encrypted one                 | **Control:** `Document::pdf_refusal` refuses it, and the document never becomes usable.                                                                                          |
+| Malware passed on to whoever downloads it      | **Gap:** ClamAV scanning and quarantine (Documents and uploads, Before a pilot).                                                                                                 |
+| A parser exploit or decompression bomb         | **Gap:** parsing in a sandbox with time and memory limits (Parse PDFs in a sandbox), signature images included (see below).                                                      |
+| Served with a dangerous content type           | **Gap:** response headers chosen by us on presigned `GET`s (Download security).                                                                                                  |
+
+### A careless operator
+
+| Threat                                       | Control or gap                                                                                                                                                       |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A secret leaks                               | **Control:** secrets only in `.env`, required at boot. **Gap:** rotation written down, `*_FILE` secrets (Secrets and cryptography); the Telegram token in logs (below). |
+| A port or bucket left open                   | **Control:** the production compose publishes only Traefik. **Gap:** `storage:check` for bucket policy, public access and CORS (Object storage).                        |
+| Losing the data                              | **Gap:** encrypted off-server backups and a rehearsed restore (Before a pilot).                                                                                       |
+| Wrong time on the server                     | **Control:** timestamps come from the server, stored in UTC. **Gap:** NTP and clock authority written down (Audit evidence).                                         |
+| A vulnerable dependency or image             | **Gap:** `cargo audit`, `cargo deny`, `npm audit` and an image scan in CI (Application security).                                                                     |
+
+## Accepted risks
+
+- **Presigned links are bearer tokens.** Anyone with a link can fetch that one file until it expires; the roadmap shortens it rather than removing it.
+- **One database and one bucket for every organization.** Isolation is in the application (tenant ownership, policies, membership), tested route by route, not in separate stores.
+- **Live updates carry ids only,** so a subscription that outlives someone's access tells them that something changed, never what.
+- **Electronic, not digital, signatures.** A signed copy proves an authenticated person's decision through its audit trail and hash, not through a certificate (Clear electronic-signature limits, Before a pilot).
+
+## Gaps found writing this
+
+Added to `TODO.md`:
+
+- **Websocket subscriptions outlive access** (Access control). Channel auth checks membership when someone subscribes, but removing or disabling them doesn't end a subscription already open; and it isn't checked that a disabled account is refused at the broadcasting auth route.
+- **The Telegram bot token is in request URLs** (Deployment and operations): `https://api.telegram.org/bot{token}/…`, so an HTTP error that includes the URL can write it to the logs.
+- **Signature images aren't in the sandbox plan** (Documents and uploads): the sandbox item covers PDFs, but signature images are decoded and stamped too.
