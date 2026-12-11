@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Signature and logo images can be at most 4000 pixels wide or tall and 4 megapixels in all. The upload forms say so, and turn away a larger image before it's uploaded. Uploaded images are also checked more thoroughly, and if one is refused, the message tells you why.
 - A workflow's history now shows where each person acted from (their IP address, with their browser on hover), and so does the signed copy's audit trail.
 
 - Every file you upload is now checked for viruses before anyone can use it; you'll see "Checking for viruses…" for a moment. A file with a virus is refused, and you're told what was found. Administrators see recent ones on the Organization page.

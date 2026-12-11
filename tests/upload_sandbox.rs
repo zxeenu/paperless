@@ -1,0 +1,131 @@
+//! The upload sandbox with its real child process: this package's own binary, which cargo builds
+//! for these tests.
+
+use std::os::unix::fs::PermissionsExt;
+use std::time::Duration;
+
+use app::sandbox::{DAMAGED, Inspector, Kind};
+use app::testing::{pdf, png};
+use laravel::testing::prelude::*;
+
+const MB: u64 = 1024 * 1024;
+
+fn sandbox() -> Inspector {
+    Inspector::process(env!("CARGO_BIN_EXE_paperless"), 512 * MB, Duration::from_secs(20))
+}
+
+/// A PNG whose header claims `width` × `height`, with a valid checksum, but no such pixels.
+fn claimed(width: u32, height: u32) -> Vec<u8> {
+    let mut bytes = png(1, 1);
+    bytes[16..20].copy_from_slice(&width.to_be_bytes());
+    bytes[20..24].copy_from_slice(&height.to_be_bytes());
+    let mut crc = flate2::Crc::new();
+    crc.update(&bytes[12..29]);
+    bytes[29..33].copy_from_slice(&crc.sum().to_be_bytes());
+    bytes
+}
+
+/// A program standing in for the child, from a shell script.
+fn stand_in(name: &str, script: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("paperless-sandbox-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join(name);
+    std::fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    path
+}
+
+#[laravel::test]
+async fn the_child_checks_each_kind_of_file(_app: Application) -> laravel::Result<()> {
+    let sandbox = sandbox();
+
+    assert_eq!(sandbox.inspect(Kind::Pdf, &pdf()).await?, None);
+    assert_eq!(
+        sandbox.inspect(Kind::Pdf, b"hello").await?.as_deref(),
+        Some("isn't a PDF")
+    );
+
+    assert_eq!(sandbox.inspect(Kind::Signature, &png(600, 200)).await?, None);
+    let refused = sandbox.inspect(Kind::Signature, &claimed(30_000, 30_000)).await?;
+    assert!(refused.is_some_and(|reason| reason.contains("30000 × 30000")));
+
+    assert_eq!(sandbox.inspect(Kind::Logo, &png(300, 100)).await?, None);
+    assert!(sandbox.inspect(Kind::Logo, b"GIF89a broken").await?.is_some());
+    let refused = sandbox.inspect(Kind::Logo, &claimed(30_000, 30_000)).await?;
+    assert!(refused.is_some_and(|reason| reason.contains("4000 pixels")));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_child_that_hangs_crashes_or_talks_nonsense_refuses_the_file(_app: Application) -> laravel::Result<()> {
+    let limited =
+        |script: &str, name: &str| Inspector::process(stand_in(name, script), 512 * MB, Duration::from_secs(1));
+
+    let started = std::time::Instant::now();
+    let hangs = limited("sleep 30", "hangs").inspect(Kind::Pdf, &pdf()).await?;
+    assert_eq!(hangs.as_deref(), Some(DAMAGED));
+    assert!(
+        started.elapsed() < Duration::from_secs(10),
+        "it was killed, not waited for"
+    );
+
+    let crashes = limited("kill -SEGV $$", "crashes").inspect(Kind::Pdf, &pdf()).await?;
+    assert_eq!(crashes.as_deref(), Some(DAMAGED));
+
+    let nonsense = limited("echo 'all good'", "nonsense")
+        .inspect(Kind::Pdf, &pdf())
+        .await?;
+    assert_eq!(nonsense.as_deref(), Some(DAMAGED));
+
+    // A clean-looking answer with a failing exit doesn't count either.
+    let failing = limited("echo '{\"refusal\":null}'; exit 3", "failing")
+        .inspect(Kind::Pdf, &pdf())
+        .await?;
+    assert_eq!(failing.as_deref(), Some(DAMAGED));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_sandbox_that_cant_start_is_an_error_to_retry(_app: Application) -> laravel::Result<()> {
+    let missing = Inspector::process("/nonexistent/paperless", 512 * MB, Duration::from_secs(1));
+
+    assert!(missing.inspect(Kind::Pdf, &pdf()).await.is_err());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_child_gets_no_environment(_app: Application) -> laravel::Result<()> {
+    // Prints a refusal only if it can see a variable the parent has.
+    // SAFETY: set before any child starts, and read only by it.
+    unsafe { std::env::set_var("PAPERLESS_SANDBOX_SECRET", "leaked") };
+    let snoop = stand_in(
+        "snoop",
+        r#"if [ -n "$PAPERLESS_SANDBOX_SECRET" ]; then echo '{"refusal":"saw a secret"}'; else echo '{"refusal":null}'; fi"#,
+    );
+
+    let answer = Inspector::process(snoop, 512 * MB, Duration::from_secs(5))
+        .inspect(Kind::Pdf, &pdf())
+        .await?;
+    assert_eq!(answer, None);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_child_runs_within_its_limits(_app: Application) -> laravel::Result<()> {
+    // Answers with its own limits: memory in KiB, CPU seconds, file size and open files.
+    let reporter = stand_in(
+        "limits",
+        r#"echo "{\"refusal\":\"$(ulimit -v) $(ulimit -t) $(ulimit -f) $(ulimit -n)\"}""#,
+    );
+
+    let limits = Inspector::process(reporter, 512 * MB, Duration::from_secs(7))
+        .inspect(Kind::Pdf, &pdf())
+        .await?;
+    assert_eq!(limits.as_deref(), Some("524288 7 0 16"));
+
+    Ok(())
+}

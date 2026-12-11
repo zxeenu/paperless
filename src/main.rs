@@ -5,8 +5,13 @@ use std::process::ExitCode;
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() -> ExitCode {
-    let app = app::configure().create();
+    // The upload sandbox's child process checks one file and exits, without the app.
     let args: Vec<String> = std::env::args().collect();
+    if let Some(code) = app::sandbox::run_child(&args) {
+        return code;
+    }
+
+    let app = app::configure().create();
     if let Some(command) = app::refused_in_production(app.config(), &args) {
         eprintln!("`{command}` drops every table, so it never runs in production.");
         return ExitCode::FAILURE;

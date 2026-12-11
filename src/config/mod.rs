@@ -5,6 +5,7 @@ pub mod domains;
 pub mod mailpit;
 pub mod reverb_client;
 pub mod rustfs;
+pub mod sandbox;
 pub mod services;
 pub mod telegram;
 pub mod trusted_external_domains;

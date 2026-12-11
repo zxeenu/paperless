@@ -7,12 +7,8 @@ use laravel::testing::prelude::*;
 use laravel::{broadcast, storage};
 use serde_json::json;
 
-/// The PNG signature and an `IHDR` chunk header: all the listener looks at.
 fn png_bytes() -> Vec<u8> {
-    let mut bytes = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13];
-    bytes.extend_from_slice(b"IHDR");
-    bytes.extend_from_slice(&[0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89]);
-    bytes
+    app::testing::png(2, 1)
 }
 
 async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
@@ -272,6 +268,30 @@ async fn starting_signature_uploads_is_throttled(app: Application) -> laravel::R
         start().await.assert_created();
     }
     start().await.assert_status(429);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_signature_larger_than_the_resolution_limit_is_thrown_away(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("s3").unwrap();
+    let broadcasts = broadcast::fake();
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+
+    let document = start_upload(&app, &tenant, &user).await?;
+    storage::put(&document.storage_key, app::testing::png(4001, 10)).await?;
+
+    notify_uploaded(&app, &document.storage_key).await;
+
+    assert!(linked_signatures(&user).await?.is_empty());
+    disk.assert_missing(&document.storage_key).await;
+    broadcasts.assert_broadcasted_where::<SignatureProcessed>(|event| {
+        event.payload["saved"] == false
+            && event.payload["reason"].as_str().is_some_and(|reason| {
+                reason.contains("4001 × 10 pixels") && reason.contains("4000 pixels wide or tall")
+            })
+    });
 
     Ok(())
 }

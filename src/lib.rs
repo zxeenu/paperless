@@ -16,6 +16,7 @@ pub mod ops;
 pub mod origin;
 pub mod registration;
 pub mod routes;
+pub mod sandbox;
 #[path = "../database/seeders/mod.rs"]
 pub mod seeders;
 pub mod signing;

@@ -11,12 +11,8 @@ use serde_json::{Value, json};
 
 const PLATFORM: &str = "platform.paperless.test";
 
-/// The PNG signature and an `IHDR` chunk header: all the check looks at.
 fn png_bytes() -> Vec<u8> {
-    let mut bytes = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13];
-    bytes.extend_from_slice(b"IHDR");
-    bytes.extend_from_slice(&[0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89]);
-    bytes
+    app::testing::png(2, 1)
 }
 
 fn png() -> Value {
@@ -445,6 +441,30 @@ async fn only_platform_admins_use_the_platform_logo_routes(app: Application) -> 
         .assert_forbidden();
 
     assert_eq!(Tenant::find_or_fail(tenant.id).await?.logo_document_id, None);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_logo_larger_than_the_resolution_limit_is_thrown_away(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("s3")?;
+    let broadcasts = broadcast::fake();
+    let tenant = Tenant::factory().create().await?;
+    let manager = logo_manager(&tenant).await?;
+
+    // Within 4000 on each side, but 9 megapixels.
+    let response = start(&app, &tenant, &manager, png()).await;
+    let logo = pending_logo(&response).await?;
+    arrive(&app, &logo, app::testing::png(3000, 3000)).await?;
+
+    assert_eq!(Tenant::find_or_fail(tenant.id).await?.logo_document_id, None);
+    disk.assert_missing(&logo.storage_key).await;
+    broadcasts.assert_broadcasted_where::<LogoProcessed>(|event| {
+        event.payload["saved"] == false
+            && event.payload["reason"]
+                .as_str()
+                .is_some_and(|reason| reason.contains("3000 × 3000 pixels") && reason.contains("4 megapixels"))
+    });
 
     Ok(())
 }

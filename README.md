@@ -591,6 +591,14 @@ Every upload (documents, signatures and logos) is scanned by ClamAV before anyon
 - **Size limits:** clamd answers "size limit exceeded" for files past its `StreamMaxLength`, which counts as a failed scan, not a clean one. If you raise the platform's maximum upload size, raise clamd's `StreamMaxLength`, `MaxScanSize` and `MaxFileSize` above it (mount your own `clamd.conf` at `/etc/clamav/clamd.conf`).
 - **Signature updates:** freshclam needs to reach ClamAV's mirrors (`database.clamav.net`, HTTPS). If it can't, clamd keeps scanning with the signatures it has.
 
+### Upload sandbox
+
+Uploaded PDFs, signatures and logos are opened in a separate process, never in the queue worker itself: the app runs its own binary as `paperless sandbox:inspect`, with no environment (so no secrets) and limits on memory and CPU time. A crafted file that crashes the parser, uses too much memory or takes too long is refused as damaged, and the worker carries on.
+
+- `UPLOAD_SANDBOX_MEMORY_MB` (default 1024, at least 256): the most memory one check may use. Raise it if large, legitimate PDFs are refused as damaged.
+- `UPLOAD_SANDBOX_SECONDS` (default 30): the most CPU time, and the longest wall-clock time, one check may take.
+- Nothing else to deploy: the child is the same binary, so the Docker image needs no changes.
+
 ### Telegram ops group
 
 Paperless can report to a Telegram group: a daily heartbeat (sent through the queue, so its arrival shows the scheduler, queue worker and database all work) and alerts within five minutes of failed jobs or a stuck queue, at most one an hour per problem. Every message starts with the app name and `APP_ENV`, so one group can serve production and test servers alike. It can't tell you the whole server is down; for that, point an outside check such as UptimeRobot at `https://DOMAIN/up`.

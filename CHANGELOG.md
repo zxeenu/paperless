@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- An upload sandbox (`src/sandbox.rs`): PDFs, signatures and logos are checked by `paperless sandbox:inspect` in a child process with no environment and `setrlimit` caps on memory, CPU, file writes and open files (`UPLOAD_SANDBOX_MEMORY_MB`, `UPLOAD_SANDBOX_SECONDS`). A child that fails in any way refuses the file as damaged. Signatures and logos are now fully decoded (the `image` crate for logos) and refused above 4000 pixels on a side or 4 million pixels; the signature and logo forms state the limit and check it in the browser first (`resources/js/lib/images.ts`), and drawn signatures are exported within it.
 - Workflow audit entries keep where a person acted from (`ip_address`, `user_agent`; the audit-log create migration changed, so reset the database with `migrate:fresh`), shown on the approvals page and in the signed PDF's audit trail.
 - `RUSTFS_WEBHOOK_TOKEN_PREVIOUS`, accepted alongside `RUSTFS_WEBHOOK_TOKEN` while rotating the webhook token without downtime (steps in the README).
 - The ops heartbeat gives the server's time and timezone.
@@ -43,6 +44,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Uploaded documents are inspected in the sandbox after the ClamAV scan comes back clean (`uploads::finish_scan`), not before it, matching signatures and logos: every upload is now size-checked, scanned, inspected, then usable, all on the queue.
 - Outside local development, the app refuses to start when `RUSTFS_WEBHOOK_TOKEN` (or `RUSTFS_WEBHOOK_TOKEN_PREVIOUS`) is shorter than 32 characters or the `.env.example` value. Check the production token before deploying; generate one with `openssl rand -hex 32`.
 - Live workflow updates: each committed audit entry broadcasts `WorkflowChanged` on the new private channel `tenants.{tenant}.workflows` (members only); `/workflows` refreshes just that row from the new `GET /workflows/{id}/list-item`, and the approvals and review pages reload when their workflow changes. Needs the queue worker and Reverb running, like the documents list.
 

@@ -1,6 +1,7 @@
 import { Box, Button, Group, Modal, Stack, Text } from "@mantine/core";
 import { IconArrowBackUp, IconEraser } from "@tabler/icons-react";
 import { type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
+import { MAX_IMAGE_PIXELS, MAX_IMAGE_SIDE } from "@/lib/images";
 
 type Point = { x: number; y: number };
 type Stroke = Point[];
@@ -57,13 +58,22 @@ function exportSignature(strokes: Stroke[]): Promise<File> {
     const right = Math.max(...points.map((point) => point.x)) + EXPORT_MARGIN;
     const bottom = Math.max(...points.map((point) => point.y)) + EXPORT_MARGIN;
 
+    // Sharp, but within what the server accepts, however large the pad was drawn on.
+    const [width, height] = [right - left, bottom - top];
+    const scale = Math.min(
+        EXPORT_SCALE,
+        (MAX_IMAGE_SIDE - 1) / width,
+        (MAX_IMAGE_SIDE - 1) / height,
+        Math.sqrt(MAX_IMAGE_PIXELS / (width * height)) * 0.99,
+    );
+
     const canvas = document.createElement("canvas");
-    canvas.width = Math.ceil((right - left) * EXPORT_SCALE);
-    canvas.height = Math.ceil((bottom - top) * EXPORT_SCALE);
+    canvas.width = Math.ceil(width * scale);
+    canvas.height = Math.ceil(height * scale);
 
     const context = canvas.getContext("2d");
     if (!context) return Promise.reject(new Error("Your browser can't save drawings."));
-    context.scale(EXPORT_SCALE, EXPORT_SCALE);
+    context.scale(scale, scale);
     context.translate(-left, -top);
     drawStrokes(context, strokes);
 

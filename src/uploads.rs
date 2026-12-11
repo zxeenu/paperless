@@ -1,5 +1,6 @@
-//! Finishing uploads that went straight to storage through a presigned URL: checking the file,
-//! scanning it for malware, then completing the document or turning it away. Storage's webhook
+//! Finishing uploads that went straight to storage through a presigned URL: checking its size,
+//! scanning it for malware, inspecting it in the sandbox, then completing the document or turning
+//! it away. All of it runs on the queue. Storage's webhook
 //! does it as soon as the file lands; [`crate::jobs::CheckStaleUploads`] catches the ones whose
 //! webhook never came, and scans that never finished.
 
@@ -19,13 +20,17 @@ use crate::malware::{Scan, Scanner, Verdict};
 use crate::messages::Message;
 use crate::models::{Document, DocumentKind, DynamicPlatformConfig, NotificationType, ScanStatus, UserLog};
 use crate::notifications::{Notification, notify};
+use crate::sandbox::{Inspector, Kind};
 use serde_json::json;
+
+/// Why a file whose bytes no longer match its hash is refused.
+const CHANGED: &str = "changed while it was being checked";
 
 /// How many times to retry a write when the document keeps changing underneath us.
 const WRITE_ATTEMPTS: usize = 3;
 
-/// Checks a document's stored file and hands it to the malware scanner, or refuses the file when
-/// it can't be a document. Does nothing to uploads that are already settled or being scanned.
+/// Checks a stored file's size, records its hash, and hands it to the malware scanner, or refuses
+/// a document over the size limit. Does nothing to uploads that are already settled or being scanned.
 pub async fn finish(document: Document) -> laravel::Result<()> {
     if document.upload_ended.is_some()
         || document.deleted_at.is_some()
@@ -45,27 +50,11 @@ pub async fn finish(document: Document) -> laravel::Result<()> {
         return refuse(document, format!("is larger than {} MB", max_bytes / 1024 / 1024)).await;
     }
 
-    // Documents are kept in memory as they stream in, to check they're PDFs; they're no larger
-    // than the limit.
     let mut hasher = Sha256::new();
-    let mut bytes = Vec::new();
     while let Some(chunk) = file.stream.next().await {
-        let chunk = chunk?;
-        hasher.update(&chunk);
-        if is_document {
-            bytes.extend_from_slice(&chunk);
-        }
+        hasher.update(&chunk?);
     }
-
-    if is_document && let Some(reason) = Document::pdf_refusal(&bytes) {
-        return refuse(document, reason.to_string()).await;
-    }
-
-    let sha256 = hasher
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect::<String>();
+    let sha256 = hex(hasher);
     tracing::debug!(
         key = document.storage_key,
         size_bytes,
@@ -84,6 +73,9 @@ pub async fn finish(document: Document) -> laravel::Result<()> {
     // for one, unusable, and the scan job tells ops why.
     let scanner = laravel::resolve::<Scanner>().await?;
     if !scanner.is_configured() && !laravel::config().app.env.is_production() {
+        if let Some(reason) = inspection_refusal(&document, &sha256).await? {
+            return refuse(document, reason).await;
+        }
         if !complete_upload(document, size_bytes, sha256).await? {
             tracing::info!(key, "Document already completed");
             return Ok(());
@@ -102,11 +94,17 @@ pub async fn finish(document: Document) -> laravel::Result<()> {
     Ok(())
 }
 
-/// Completes a scanned upload once the scanner found it clean, if the bytes it scanned are the
-/// ones checked on arrival. A file that changed in between is refused.
+/// Completes a scanned upload once the scanner found it clean and the sandbox found it's a PDF,
+/// if the bytes they saw are the ones hashed on arrival. A file that changed in between is
+/// refused.
 pub async fn finish_scan(document: Document, scan: Scan) -> laravel::Result<()> {
     if document.sha256.as_deref() != Some(scan.sha256.as_str()) {
-        return refuse(document, "changed while it was being checked".to_string()).await;
+        return refuse(document, CHANGED.to_string()).await;
+    }
+    if scan.verdict == Verdict::Clean
+        && let Some(reason) = inspection_refusal(&document, &scan.sha256).await?
+    {
+        return refuse(document, reason).await;
     }
 
     let (document_id, tenant_id, kind, key) = (
@@ -132,6 +130,28 @@ pub async fn finish_scan(document: Document, scan: Scan) -> laravel::Result<()> 
         }
         Verdict::Infected(name) => quarantine(document, name).await,
     }
+}
+
+/// Why a clean document can't be one, from the sandbox; signatures and logos are inspected by
+/// their own listeners once they're announced. The file is read again, and refused if it isn't
+/// the one hashed on arrival.
+async fn inspection_refusal(document: &Document, sha256: &str) -> laravel::Result<Option<String>> {
+    if document.kind != DocumentKind::Document {
+        return Ok(None);
+    }
+
+    let bytes = storage::get(&document.storage_key).await?;
+    let mut hasher = Sha256::new();
+    hasher.update(&bytes);
+    if hex(hasher) != sha256 {
+        return Ok(Some(CHANGED.to_string()));
+    }
+
+    laravel::resolve::<Inspector>().await?.inspect(Kind::Pdf, &bytes).await
+}
+
+fn hex(hasher: Sha256) -> String {
+    hasher.finalize().iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// The scanner couldn't answer after every retry: the upload stays hidden, marked `failed`, and the

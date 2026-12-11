@@ -310,6 +310,10 @@ fn embed_png(document: &mut lopdf::Document, png: &[u8]) -> laravel::Result<Embe
     let mut decoder = png::Decoder::new(Cursor::new(png));
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut reader = decoder.read_info().map_err(image_error)?;
+    // Checked on upload too; here it guards signatures saved before that check existed.
+    if let Some(problem) = crate::sandbox::image_size_problem(reader.info().width, reader.info().height) {
+        return Err(laravel::Error::msg(format!("The signature image {problem}.")));
+    }
     let mut pixels = vec![0; reader.output_buffer_size().unwrap_or_default()];
     let info = reader.next_frame(&mut pixels).map_err(image_error)?;
     pixels.truncate(info.buffer_size());

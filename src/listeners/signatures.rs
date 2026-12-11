@@ -6,6 +6,7 @@ use laravel::storage;
 use crate::events::signatures::{SignatureProcessed, SignatureUploaded};
 use crate::messages::Message;
 use crate::models::{Document, DocumentKind, UserSignatureDocument};
+use crate::sandbox::{Inspector, Kind};
 
 pub const MAX_SIGNATURE_BYTES: i64 = 1024 * 1024;
 
@@ -35,7 +36,7 @@ pub async fn link_uploaded_signature(event: Event<SignatureUploaded>) -> laravel
         return Ok(());
     }
 
-    if !is_small_png(&document).await? {
+    if let Some(reason) = refusal(&document).await? {
         // Changed since it was loaded: fail, so the retry looks at it again.
         if document.versioned_update().deleted_at(Some(laravel::now())).await? == 0 {
             return Err(laravel::Error::msg("The signature changed while it was being checked."));
@@ -43,8 +44,7 @@ pub async fn link_uploaded_signature(event: Event<SignatureUploaded>) -> laravel
 
         storage::delete(&document.storage_key).await?;
 
-        let reason = "Signatures must be PNG images of 1 MB or less.";
-        Message::error(reason)
+        Message::error(&reason)
             .title("Signature not saved")
             .send_to(user_id)
             .await?;
@@ -52,7 +52,7 @@ pub async fn link_uploaded_signature(event: Event<SignatureUploaded>) -> laravel
         return SignatureProcessed {
             user_id,
             saved: false,
-            reason: Some(reason.to_string()),
+            reason: Some(reason),
         }
         .dispatch()
         .await;
@@ -90,14 +90,25 @@ pub async fn link_uploaded_signature(event: Event<SignatureUploaded>) -> laravel
     .await
 }
 
-async fn is_small_png(document: &Document) -> laravel::Result<bool> {
+/// Why the uploaded file can't be a signature, if it can't: it must be a PNG of 1 MB or less,
+/// and decode, within the size limits, in the upload sandbox.
+async fn refusal(document: &Document) -> laravel::Result<Option<String>> {
+    const NOT_A_SMALL_PNG: &str = "Signatures must be PNG images of 1 MB or less.";
     if document.size_bytes.is_none_or(|size| size > MAX_SIGNATURE_BYTES) {
-        return Ok(false);
+        return Ok(Some(NOT_A_SMALL_PNG.to_string()));
     }
 
     let bytes = storage::get(&document.storage_key).await?;
+    if bytes.len() as i64 > MAX_SIGNATURE_BYTES
+        || !bytes.starts_with(&PNG_MAGIC)
+        || bytes.get(12..16) != Some(b"IHDR".as_slice())
+    {
+        return Ok(Some(NOT_A_SMALL_PNG.to_string()));
+    }
 
-    Ok(bytes.len() as i64 <= MAX_SIGNATURE_BYTES
-        && bytes.starts_with(&PNG_MAGIC)
-        && bytes.get(12..16) == Some(b"IHDR".as_slice()))
+    let inspector = laravel::resolve::<Inspector>().await?;
+    Ok(inspector
+        .inspect(Kind::Signature, &bytes)
+        .await?
+        .map(|reason| format!("The signature {reason}.")))
 }

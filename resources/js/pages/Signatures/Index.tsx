@@ -44,6 +44,7 @@ import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { api } from "@/lib/api";
 import { openDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
+import { checkImageSize, IMAGE_SIZE_LIMIT } from "@/lib/images";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["SignaturesPageProps"];
@@ -252,6 +253,7 @@ async function uploadSignature(file: File) {
     if (file.size > MAX_SIGNATURE_BYTES) {
         throw new Error("Your signature must be 1 MB or smaller.");
     }
+    await checkImageSize(file, "Your signature");
 
     const { data: upload, error } = await api.POST("/signatures/upload/start", {
         headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
@@ -450,8 +452,8 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
                 </Group>
 
                 <Text size="xs" c="dimmed">
-                    Draw your signature, or drop or upload a PNG of up to 1 MB. A transparent
-                    background works best.
+                    Draw your signature, or drop or upload a PNG of up to 1 MB, {IMAGE_SIZE_LIMIT}.
+                    A transparent background works best.
                 </Text>
             </Stack>
         </Paper>

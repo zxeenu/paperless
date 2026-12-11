@@ -8,13 +8,12 @@ This file is near-term work. The security and compliance backlog, and ideas for 
 
 ## Next up
 
-- [ ] **Sandboxed PDF and image processing** (the next item under Before a pilot; see Parse PDFs in a sandbox under Documents and uploads). Malware scanning is done.
+- [ ] **A rehearsed restore** (the next item under Before a pilot). Malware scanning and the upload sandbox are done.
 
 ## Before a pilot
 
 What a first real organization needs before it relies on Paperless, ahead of broader features. Most of it is tracked in its own section; this is the gate.
 
-- [ ] Sandboxed PDF and image processing (Documents and uploads).
 - [ ] **A rehearsed restore.** Encrypted, off-server backups of Postgres and the bucket, and a restore rehearsed end to end on a separate machine, timed, with the steps written down (see Backups in `docs/backlog.md`).
 - [ ] **Explicit audit and export behaviour:** what an organization can export about a workflow and its documents, in what format, and how someone outside Paperless checks it (an immutable audit export with a signed summary; see Audit evidence).
 - [ ] **Clear electronic-signature limits,** written for the organization: what a Paperless signature proves and what it doesn't, that it's an electronic signature (a record of an authenticated person's decision, with an audit trail and a hashed copy) and not a certificate-based digital signature (PAdES, in `docs/backlog.md`), and where that difference matters legally.
@@ -50,8 +49,7 @@ What a first real organization needs before it relies on Paperless, ahead of bro
     - [ ] Keys stay generated from ids only (`Document::storage_key_for` with a UUID, plus `signed/`, `signatures/` or `logos/` and a fixed extension), never from a filename or anything a person typed. Make `storage_key_for` refuse a name outside `[a-z0-9/._-]`.
     - [ ] The upload webhook decodes each event's key exactly once and matches it to `documents.storage_key` exactly (`FinishUpload`); no trimming, case-folding, path normalizing or other "fixing" before the lookup, which could turn two keys into one. S3 event keys encode a space as `+`, which `urlencoding::decode` leaves alone; harmless while keys have no spaces, so keep it that way rather than handle it.
     - [ ] Tests: a key with a percent-encoded character finds its document; a key differing only by a trailing slash, case or `./` finds nothing; `storage_key_for` refuses a name with a space or `..`.
-- [ ] **Signature images in the sandbox too:** they're decoded and stamped onto signed copies, so the sandbox below covers image decoding (size and pixel limits) as well as PDFs.
-- [ ] **Parse PDFs in a sandbox.** Malware scanning doesn't stop parser bugs or resource exhaustion: `Document::pdf_refusal` and signing parse untrusted PDFs with lopdf inside the queue worker, so a crafted file can crash it, exhaust its memory, or exploit lopdf. Parse in a separate process with limits on memory, CPU time and output (a small helper binary run by the job, or its own container), and treat a parse that's killed or times out as "is damaged and can't be opened".
+- [ ] **Sign in the sandbox too.** Uploads are checked in the sandbox (`src/sandbox.rs`), but signing (`signing::sign`) still parses the original PDF and decodes the signature PNG inside the queue worker. Both passed the sandboxed check first, so only a parser bug that the check didn't trigger is left; run signing as its own sandboxed command if that's worth closing.
 - [ ] **Decide: an HMAC tag on each upload** (optional, extra to the webhook secret, not instead of it). At upload start Paperless signs the upload's claims (tenant, document id, storage key, expiry) with its own key, kept server-side and separate from the webhook secret (`UPLOAD_SIGNING_KEY`), and the presigned `PUT` requires it as object metadata (`x-amz-meta-paperless-tag`). `FinishUpload` reads the object's metadata and refuses an object whose tag is missing or doesn't match its document, before reading the file.
     - What it adds: proof that an object in `documents/` is one Paperless authorized, with these claims. The key-to-record lookup already gives most of that (an object with no matching `pending` document is ignored), so it's worth it only if something else can write to the bucket.
     - What it doesn't do: the tag is visible, so it's evidence, not a secret. It doesn't authenticate the webhook, and it doesn't prove the contents. The file checks and Paperless's own SHA-256 stay. A tag over the claims doesn't stop the body being replaced while the presigned URL is still valid; binding a digest would, but the browser would have to hash the file before asking for the URL.

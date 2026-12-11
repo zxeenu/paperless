@@ -65,6 +65,8 @@ x-app: &app
 
         # Every upload is scanned before anyone can use it; uploads wait while clamd is down.
         CLAMAV_ADDRESS: clamav:3310
+        UPLOAD_SANDBOX_MEMORY_MB: ${UPLOAD_SANDBOX_MEMORY_MB:-1024}
+        UPLOAD_SANDBOX_SECONDS: ${UPLOAD_SANDBOX_SECONDS:-30}
         QUARANTINE_RETENTION_DAYS: ${QUARANTINE_RETENTION_DAYS:-30}
 
         MAIL_MAILER: resend

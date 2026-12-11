@@ -37,6 +37,8 @@ pub fn configure() -> ApplicationBuilder {
             ("RUSTFS_WEBHOOK_TOKEN", "paperless-test-webhook-token"),
             // No scanner unless a test swaps one in, rather than reaching the clamd in `.env`.
             ("CLAMAV_ADDRESS", ""),
+            // Checks run in the test process; `tests/upload_sandbox.rs` runs the real child.
+            ("UPLOAD_SANDBOX", "off"),
             ("AWS_BUCKET", "paperless-test"),
             // No credentials, as on CI: a test that touches storage must fake it, rather than
             // pass here by reaching the RustFS in `.env`.
@@ -115,6 +117,20 @@ pub async fn grant(
         .await?;
 
     Ok(())
+}
+
+/// A transparent RGBA PNG of `width` × `height` pixels.
+pub fn png(width: u32, height: u32) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    let mut encoder = png::Encoder::new(&mut bytes, width, height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder.write_header().expect("the header is written");
+    writer
+        .write_image_data(&vec![0; (width * height * 4) as usize])
+        .expect("the pixels are written");
+    drop(writer);
+    bytes
 }
 
 /// A one-page, A4 PDF.

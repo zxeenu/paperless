@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import FileDropZone from "@/components/FileDropZone";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { api } from "@/lib/api";
+import { checkImageSize, IMAGE_SIZE_LIMIT } from "@/lib/images";
 
 interface LogoFormProps {
     /** Where the current logo is served, if there is one. */
@@ -34,6 +35,7 @@ async function uploadLogo(file: File, tenantId: string | undefined) {
     }
     if (file.size === 0) throw new Error("The image is empty.");
     if (file.size > MAX_LOGO_BYTES) throw new Error("Logos can be at most 1 MB.");
+    await checkImageSize(file, "The logo");
 
     const body = { content_type: file.type, size_bytes: file.size };
     const { data: upload, error } = tenantId
@@ -170,7 +172,7 @@ export default function LogoForm({ logoUrl, tenantId, organizationName, onDone }
                                       : "Drag an image here to add a logo"}
                         </Text>
                         <Text size="xs" c="dimmed">
-                            A PNG, JPEG, GIF, WebP or BMP image of 1 MB or less.
+                            A PNG, JPEG, GIF, WebP or BMP image of 1 MB or less, {IMAGE_SIZE_LIMIT}.
                         </Text>
                     </Stack>
                 )}
