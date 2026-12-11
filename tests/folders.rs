@@ -245,8 +245,9 @@ async fn sharing_with_people_shows_them_the_folder_and_its_documents(app: Applic
     let folder = folder_of(&tenant, &owner).await?;
     let document = document_of(&tenant, &owner).await?;
     file(&folder, &document).await?;
+    storage::put(&document.storage_key, app::testing::pdf()).await?;
 
-    let download = format!("/documents/{}/download-link", document.id);
+    let download = format!("/documents/{}/file", document.id);
     request(&app, "GET", download.clone(), &tenant, &colleague)
         .await
         .assert_forbidden();

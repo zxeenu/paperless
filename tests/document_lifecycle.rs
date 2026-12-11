@@ -2,7 +2,7 @@ use app::{
     config::{domains::Domains, rustfs::RustFs},
     models::{User, document::Document, tenant::Tenant, tenant_user::TenantUser},
 };
-use laravel::{storage, testing::prelude::*, time::ToSpan};
+use laravel::{storage, testing::prelude::*};
 
 #[laravel::test]
 async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Application) -> laravel::Result<()> {
@@ -140,31 +140,16 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
 
     assert_eq!(replayed_document.upload_ended, Some(completed_at));
 
-    // Generate the expected URL using the configured default disk.
-    let expected_url = storage::temporary_url(&document.storage_key, 5.minutes()).await?;
-
-    let expected_path = expected_url
-        .split_once("://")
-        .and_then(|(_, remainder)| remainder.find('/').map(|index| &remainder[index..]))
-        .and_then(|path| path.split('?').next())
-        .expect("Temporary URL should contain a storage path")
-        .to_string();
-
-    // Tenant A can obtain a download URL.
-    let download_response = app
-        .get(format!("/documents/{}/download-link", document.id))
+    // Tenant A can download it.
+    app.get(format!("/documents/{}/file?download=true", document.id))
         .header("Host", &tenant_a.domain)
         .acting_as(&user)
-        .await;
-
-    download_response
+        .await
         .assert_ok()
-        .assert_json_path_where("url", |url: String| {
-            url.contains(&expected_path) && url.contains("?expires=") && url.ends_with("&operation=download")
-        });
+        .assert_header_contains("content-disposition", "attachment");
 
     // Tenant B cannot access tenant A's document.
-    app.get(format!("/documents/{}/download-link", document.id))
+    app.get(format!("/documents/{}/file", document.id))
         .header("Host", &tenant_b.domain)
         .acting_as(&user)
         .await

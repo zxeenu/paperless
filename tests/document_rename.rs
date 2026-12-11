@@ -150,3 +150,27 @@ async fn locked_documents_cannot_be_renamed(app: Application) -> laravel::Result
 
     Ok(())
 }
+
+#[laravel::test]
+async fn names_are_cleaned_when_renamed(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
+
+    // A right-to-left override, a path, extra spaces and no extension.
+    app.patch(format!("/documents/{}", document.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .json(json!({ "original_filename": "  reports/Q3\u{202E}  final ", "version": 1 }))
+        .await
+        .assert_ok()
+        .assert_json(json!({ "original_filename": "reports-Q3 final.pdf", "version": 2 }));
+
+    assert_eq!(reload(&document).await?.original_filename, "reports-Q3 final.pdf");
+
+    Ok(())
+}

@@ -164,7 +164,7 @@ async fn nothing_of_another_organization_is_reachable_by_id(app: Application) ->
             format!("/documents/{}", w.document.id),
             json!({ "original_filename": "taken.pdf", "version": w.document.version }),
         ),
-        ("GET", format!("/documents/{}/download-link", w.document.id), json!({})),
+        ("GET", format!("/documents/{}/file", w.document.id), json!({})),
         (
             "POST",
             format!("/documents/{}/workflows", w.document.id),
@@ -203,7 +203,7 @@ async fn nothing_of_another_organization_is_reachable_by_id(app: Application) ->
         ),
         (
             "GET",
-            format!("/workflows/{}/signed-document/download-link", w.approved.id),
+            format!("/workflows/{}/signed-document/file", w.approved.id),
             json!({}),
         ),
         (

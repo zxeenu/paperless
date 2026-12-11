@@ -32,7 +32,7 @@ import { CancelButton, CancellationNotice } from "@/components/WorkflowCancellat
 import WorkflowChanges from "@/components/WorkflowChanges";
 import { RecallButton, RecallNotice } from "@/components/WorkflowRecall";
 import { AddSignatoryModal, RemoveSignatoryModal } from "@/components/WorkflowSignatoryChanges";
-import { openDocument, openSignedDocument } from "@/lib/documents";
+import { downloadDocument, downloadSignedDocument } from "@/lib/documents";
 import { formatBytes, formatDate } from "@/lib/format";
 import { describeActivity } from "@/lib/workflows";
 import type { components } from "@/types/api";
@@ -281,7 +281,7 @@ function ApprovedDocuments({ workflow }: Pick<PageProps, "workflow">) {
                                       size="xs"
                                       color="teal"
                                       leftSection={<IconDownload size={14} />}
-                                      onClick={() => openSignedDocument(workflow.id)}
+                                      onClick={() => downloadSignedDocument(workflow.id)}
                                   >
                                       Download signed PDF
                                   </Button>
@@ -308,7 +308,7 @@ function ApprovedDocuments({ workflow }: Pick<PageProps, "workflow">) {
                                 size="xs"
                                 variant="default"
                                 leftSection={<IconDownload size={14} />}
-                                onClick={() => openDocument(original.id)}
+                                onClick={() => downloadDocument(original.id)}
                             >
                                 Download original
                             </Button>

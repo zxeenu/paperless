@@ -43,7 +43,7 @@ import {
     Transformer,
 } from "react-konva";
 import { ActionMenuItems, type ActionSection } from "@/components/ActionMenu";
-import { api } from "@/lib/api";
+import { documentFileUrl } from "@/lib/documents";
 
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -174,38 +174,10 @@ export default function PdfSignaturePlacement({
     const pageGutter = narrow ? 4 : 32;
     const tapVerb = touch ? "Tap" : "Click";
 
-    const downloadLinkQuery = useQuery({
-        queryKey: ["document-download-link", documentId],
-        queryFn: async ({ signal }) => {
-            const { data, error } = await api.GET("/documents/{document}/download-link", {
-                params: {
-                    path: {
-                        document: String(documentId),
-                    },
-                },
-                signal,
-            });
-
-            if (error || typeof data?.url !== "string" || data.url.length === 0) {
-                throw new Error("Unable to retrieve the document download link.");
-            }
-
-            return data.url;
-        },
-        staleTime: 4 * 60 * 1000,
-        retry: 1,
-    });
-
     const pdfQuery = useQuery({
         queryKey: ["document-pdf", documentId],
         queryFn: async ({ signal }) => {
-            const url = downloadLinkQuery.data;
-
-            if (!url) {
-                throw new Error("The document download link is unavailable.");
-            }
-
-            const response = await fetch(url, { signal });
+            const response = await fetch(documentFileUrl(String(documentId)), { signal });
 
             if (!response.ok) {
                 throw new Error("Unable to download the PDF.");
@@ -213,12 +185,11 @@ export default function PdfSignaturePlacement({
 
             return response.arrayBuffer();
         },
-        enabled: downloadLinkQuery.isSuccess,
         staleTime: Infinity,
         retry: 1,
     });
 
-    const preparationError = downloadLinkQuery.error ?? pdfQuery.error;
+    const preparationError = pdfQuery.error;
 
     const error =
         renderError ??

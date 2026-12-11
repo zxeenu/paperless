@@ -147,7 +147,7 @@ pub async fn organize_storage(dry_run: bool) -> laravel::Result<Organized> {
             .storage_key
             .strip_prefix("documents/")
             .unwrap_or(&document.storage_key);
-        let key = Document::storage_key_for(document.tenant_id, name);
+        let key = Document::storage_key_for(document.tenant_id, name)?;
 
         let source_exists = storage::exists(&document.storage_key).await?;
         if !source_exists && !storage::exists(&key).await? {

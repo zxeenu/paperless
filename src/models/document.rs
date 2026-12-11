@@ -124,8 +124,23 @@ impl Hooks for Document {
 impl Document {
     /// Where a file of the organization's is stored: `name` in its own folder under `documents/`.
     /// Storage tells the webhook about everything under `documents/`.
-    pub fn storage_key_for(tenant_id: uuid::Uuid, name: &str) -> String {
-        format!("{}{name}", Self::storage_folder(tenant_id))
+    ///
+    /// Keys are built from ids and fixed words only, never from anything a person typed, so
+    /// `name` is refused unless it's lowercase letters, digits, `/`, `.`, `_` and `-`, with no
+    /// empty, `.` or `..` part. The webhook matches keys exactly; keeping them this plain means no
+    /// two can look alike or be read differently by storage.
+    pub fn storage_key_for(tenant_id: uuid::Uuid, name: &str) -> laravel::Result<String> {
+        let allowed = |character: char| matches!(character, 'a'..='z' | '0'..='9' | '/' | '.' | '_' | '-');
+        let parts_are_plain = name
+            .split('/')
+            .all(|part| !part.is_empty() && part != "." && part != "..");
+        if !name.chars().all(allowed) || !parts_are_plain {
+            return Err(laravel::Error::msg(format!(
+                "Refusing an unsafe storage key name: {name:?}"
+            )));
+        }
+
+        Ok(format!("{}{name}", Self::storage_folder(tenant_id)))
     }
 
     /// Where an infected file is kept until it's deleted: outside `documents/`, so storage never
@@ -240,6 +255,22 @@ impl DocumentPolicy {
         ))
     }
 
+    /// Who opened or downloaded the document and its signed copies: its uploader, and anyone who
+    /// may see every document in its tenant.
+    pub async fn view_downloads(user: &User, document: &Document) -> laravel::Result<Access> {
+        if document.is_uploaded_by(user.id)
+            || user
+                .has_permission(document.tenant_id, PermissionName::ViewAnyDocument)
+                .await?
+        {
+            return Ok(Access::allow());
+        }
+
+        Ok(Access::deny(
+            "Only the document's uploader, or someone allowed to see every document, can see who downloaded it.",
+        ))
+    }
+
     /// The uploader may start a workflow on their own document; anyone holding
     /// `workflows.start` in the document's tenant may start one on any document there.
     pub async fn start_workflow(user: &User, document: &Document) -> laravel::Result<Access> {
@@ -276,9 +307,9 @@ impl DocumentFactory {
 
     pub fn for_tenant(self, tenant_id: uuid::Uuid) -> Self {
         self.state(move |document, fake| {
-            document
-                .tenant_id(tenant_id)
-                .storage_key(Document::storage_key_for(tenant_id, &fake.uuid().to_string()))
+            document.tenant_id(tenant_id).storage_key(
+                Document::storage_key_for(tenant_id, &fake.uuid().to_string()).expect("a uuid is a safe key name"),
+            )
         })
     }
 

@@ -1,4 +1,5 @@
 pub mod dashboard;
+pub mod document_files;
 pub mod document_folders;
 pub mod documents;
 pub mod folder_documents;
@@ -31,6 +32,7 @@ pub mod settings_two_factor_confirmations;
 pub mod settings_two_factor_recovery_codes;
 pub mod sign_in_links;
 pub mod signatures;
+pub mod signed_document_files;
 pub mod telegram_account;
 pub mod telegram_account_codes;
 pub mod telegram_account_verifications;

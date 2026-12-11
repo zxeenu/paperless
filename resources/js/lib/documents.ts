@@ -1,30 +1,31 @@
-import { api } from "@/lib/api";
-
-/** Opens the document's PDF in a new tab, through a short-lived download link. */
-export async function openDocument(documentId: string) {
-    const { data, error } = await api.GET("/documents/{document}/download-link", {
-        params: { path: { document: documentId } },
-    });
-
-    if (error || !data) {
-        throw new Error("The download link could not be generated.");
-    }
-
-    window.open(data.url, "_blank", "noopener,noreferrer");
+/** Saves a file the app serves as an attachment, without leaving the page. */
+function save(url: string) {
+    const link = document.createElement("a");
+    link.href = url;
+    link.rel = "noopener";
+    document.body.append(link);
+    link.click();
+    link.remove();
 }
 
-/** Opens an approved workflow's signed copy in a new tab, through a short-lived download link. */
-export async function openSignedDocument(workflowId: string) {
-    const { data, error } = await api.GET(
-        "/workflows/{document_workflow}/signed-document/download-link",
-        { params: { path: { document_workflow: workflowId } } },
-    );
+/** The document's PDF, served by the app, which checks access and logs each request. */
+export function documentFileUrl(documentId: string, download = false) {
+    return `/documents/${documentId}/file${download ? "?download=true" : ""}`;
+}
 
-    if (error || !data) {
-        throw new Error("The download link could not be generated.");
-    }
+/** Opens the document's PDF in a new tab. */
+export function openDocument(documentId: string) {
+    window.open(documentFileUrl(documentId), "_blank", "noopener,noreferrer");
+}
 
-    window.open(data.url, "_blank", "noopener,noreferrer");
+/** Saves the document's PDF under its name. */
+export function downloadDocument(documentId: string) {
+    save(documentFileUrl(documentId, true));
+}
+
+/** Saves an approved workflow's signed copy under its name. */
+export function downloadSignedDocument(workflowId: string) {
+    save(`/workflows/${workflowId}/signed-document/file?download=true`);
 }
 
 /** Links to the documents page with this hash open its upload drawer. */

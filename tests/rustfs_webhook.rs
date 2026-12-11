@@ -209,3 +209,91 @@ async fn rustfs_webhook_queues_each_arrived_upload_to_be_finished(app: Applicati
 
     Ok(())
 }
+
+#[laravel::test]
+async fn webhook_keys_are_decoded_once_and_matched_exactly(app: Application) -> laravel::Result<()> {
+    let document = create_incomplete_document(&app).await?;
+    let queue = queue::fake();
+
+    let config = laravel::config();
+    let domains = config.section::<Domains>();
+    let rustfs = config.section::<RustFs>();
+
+    let created = |key: String| {
+        serde_json::json!({
+            "eventName": "s3:ObjectCreated:Put",
+            "s3": { "bucket": { "name": rustfs.bucket }, "object": { "key": key } },
+        })
+    };
+    // Every character percent-encoded, as storage may send it, decodes to the key itself; a key
+    // encoded twice decodes once, to something else.
+    let every_character: String = document
+        .storage_key
+        .bytes()
+        .map(|byte| format!("%{byte:02X}"))
+        .collect();
+    let twice = document.storage_key.replace('-', "%252D");
+
+    app.post("/api/webhooks/rustfs")
+        .header("Host", &domains.platform)
+        .header("Authorization", format!("Bearer {}", rustfs.webhook_token))
+        .json(serde_json::json!({ "Records": [created(every_character), created(twice.clone())] }))
+        .await
+        .assert_accepted();
+
+    queue.assert_pushed_where::<FinishUpload>(|job| job.key == document.storage_key);
+    queue.assert_pushed_where::<FinishUpload>(|job| job.key == twice.replace("%252D", "%2D"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn keys_that_only_look_alike_finish_nothing(app: Application) -> laravel::Result<()> {
+    let document = create_incomplete_document(&app).await?;
+    let (folder, name) = document.storage_key.rsplit_once('/').expect("the key has a folder");
+
+    for look_alike in [
+        format!("{}/", document.storage_key),
+        document.storage_key.to_uppercase(),
+        format!("{folder}/./{name}"),
+        format!("{folder}//{name}"),
+        format!(" {}", document.storage_key),
+        document.storage_key.replace('-', "%2D"),
+    ] {
+        storage::put(&look_alike, app::testing::pdf()).await?;
+        app.job(FinishUpload { key: look_alike }).await.assert_succeeded();
+    }
+
+    assert!(Document::find_or_fail(document.id).await?.upload_ended.is_none());
+
+    Ok(())
+}
+
+#[test]
+fn storage_keys_are_built_only_from_plain_names() {
+    let tenant = str::uuid();
+
+    assert_eq!(
+        Document::storage_key_for(tenant, "signed/0b7c.pdf").unwrap(),
+        format!("documents/{tenant}/signed/0b7c.pdf")
+    );
+    for unsafe_name in [
+        "my contract.pdf",
+        "../other-tenant/file.pdf",
+        "signed/../x.pdf",
+        "./x.pdf",
+        "a//b.pdf",
+        "/x.pdf",
+        "x/",
+        "",
+        "Contract.pdf",
+        "café.pdf",
+        "x%2F.pdf",
+        "x+y.pdf",
+    ] {
+        assert!(
+            Document::storage_key_for(tenant, unsafe_name).is_err(),
+            "{unsafe_name:?} should be refused"
+        );
+    }
+}

@@ -30,7 +30,7 @@ import OwnerCell from "@/components/OwnerCell";
 import PageHeader from "@/components/PageHeader";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
 import WorkflowProgress from "@/components/WorkflowProgress";
-import { openDocument, openSignedDocument } from "@/lib/documents";
+import { downloadDocument, downloadSignedDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import { discardWorkflow, WORKFLOW_STATUSES, type WorkflowStatus } from "@/lib/workflows";
 import type { components } from "@/types/api";
@@ -90,7 +90,7 @@ export default function OrganizationWorkflows(props: PageProps) {
                     label: "Download signed PDF",
                     icon: <IconFileCertificate size={16} />,
                     color: "teal",
-                    run: (workflow) => openSignedDocument(workflow.id),
+                    run: (workflow) => downloadSignedDocument(workflow.id),
                 },
             ],
         },
@@ -107,7 +107,7 @@ export default function OrganizationWorkflows(props: PageProps) {
                     label: "Download document",
                     icon: <IconDownload size={16} />,
                     hidden: (workflow) => !workflow.can.download,
-                    run: (workflow) => openDocument(workflow.document.id),
+                    run: (workflow) => downloadDocument(workflow.document.id),
                 },
             ],
         },

@@ -4,13 +4,13 @@ use app::models::{
     DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant, Lockable, User,
     WorkflowStatus, document::Document, tenant::Tenant, tenant_user::TenantUser,
 };
-use laravel::{storage, str, testing::prelude::*, time::ToSpan};
+use laravel::{storage, str, testing::prelude::*};
 
 #[laravel::test]
 async fn guests_cannot_download_documents(app: Application) {
     let document_id = str::uuid();
 
-    app.get(format!("/documents/{document_id}/download-link"))
+    app.get(format!("/documents/{document_id}/file"))
         .await
         .assert_redirect();
 }
@@ -20,7 +20,7 @@ async fn authenticated_users_without_tenant_context_cannot_download_documents(ap
     let user = User::factory().create().await?;
     let document_id = str::uuid();
 
-    app.get(format!("/documents/{document_id}/download-link"))
+    app.get(format!("/documents/{document_id}/file"))
         .header("Host", "unknown-tenant.test")
         .acting_as(&user)
         .await
@@ -56,7 +56,7 @@ async fn tenant_members_cannot_download_nonexistent_documents(app: Application) 
 
     let document_id = str::uuid();
 
-    app.get(format!("/documents/{document_id}/download-link"))
+    app.get(format!("/documents/{document_id}/file"))
         .header("Host", &tenant.domain)
         .acting_as(&user)
         .await
@@ -76,7 +76,7 @@ async fn invalid_document_ids_return_not_found(app: Application) -> laravel::Res
         .create()
         .await?;
 
-    app.get("/documents/not-a-uuid/download-link")
+    app.get("/documents/not-a-uuid/file")
         .header("Host", &tenant.domain)
         .acting_as(&user)
         .await
@@ -100,7 +100,7 @@ async fn tenant_members_cannot_download_documents_owned_by_another_tenant(app: A
 
     let document = Document::factory().for_tenant(tenant_a.id).create().await?;
 
-    app.get(format!("/documents/{}/download-link", document.id))
+    app.get(format!("/documents/{}/file", document.id))
         .header("Host", &tenant_b.domain)
         .acting_as(&user)
         .await
@@ -127,7 +127,7 @@ async fn incomplete_documents_cannot_be_downloaded(app: Application) -> laravel:
         .create()
         .await?;
 
-    app.get(format!("/documents/{}/download-link", document.id))
+    app.get(format!("/documents/{}/file", document.id))
         .header("Host", &tenant.domain)
         .acting_as(&user)
         .await
@@ -326,62 +326,16 @@ async fn tenant_members_can_download_completed_documents(app: Application) -> la
         .create()
         .await?;
 
-    let expected_url = storage::temporary_url(&document.storage_key, 5.minutes()).await?;
+    storage::put(&document.storage_key, app::testing::pdf()).await?;
 
-    let expected_path = expected_url
-        .split_once("://")
-        .and_then(|(_, remainder)| remainder.find('/').map(|index| &remainder[index..]))
-        .and_then(|path| path.split('?').next())
-        .expect("Temporary URL should contain a storage path")
-        .to_string();
-
-    app.get(format!("/documents/{}/download-link", document.id))
+    app.get(format!("/documents/{}/file", document.id))
         .header("Host", &tenant.domain)
         .acting_as(&user)
         .await
         .assert_ok()
-        .assert_json_path_where("url", |url: String| {
-            url.contains(&expected_path) && url.contains("?expires=") && url.ends_with("&operation=download")
-        });
-
-    // The middleware should release the lock after a successful request too.
-    let lock = document.lock(Duration::from_secs(60))?;
-
-    assert!(lock.acquire().await?);
-    lock.release().await?;
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn documents_cannot_be_downloaded_while_locked(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
-    let tenant = Tenant::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    let document = Document::factory()
-        .for_tenant(tenant.id)
-        .uploaded_by(user.id)
-        .create()
-        .await?;
-
-    // Simulate another request holding the document lock.
-    let lock = document.lock(Duration::from_secs(600))?;
-
-    assert!(lock.acquire().await?);
-
-    app.get(format!("/documents/{}/download-link", document.id))
-        .header("Host", &tenant.domain)
-        .acting_as(&user)
-        .await
-        .assert_status(409);
-
-    lock.release().await?;
+        .assert_header("content-type", "application/pdf")
+        .assert_header_contains("content-disposition", "inline")
+        .assert_header_contains("content-disposition", &document.original_filename);
 
     Ok(())
 }
@@ -408,7 +362,7 @@ async fn users_cannot_access_documents_owned_by_another_active_tenant(app: Appli
     let document = Document::factory().for_tenant(tenant_a.id).create().await?;
 
     // The user belongs to both tenants, but is currently accessing tenant B.
-    app.get(format!("/documents/{}/download-link", document.id))
+    app.get(format!("/documents/{}/file", document.id))
         .header("Host", &tenant_b.domain)
         .acting_as(&user)
         .await
@@ -432,7 +386,7 @@ async fn tenant_ownership_rejection_releases_the_document_lock(app: Application)
 
     let document = Document::factory().for_tenant(tenant_a.id).create().await?;
 
-    app.get(format!("/documents/{}/download-link", document.id))
+    app.get(format!("/documents/{}/file", document.id))
         .header("Host", &tenant_b.domain)
         .acting_as(&user)
         .await
@@ -465,7 +419,7 @@ async fn ownership_is_checked_before_document_completion(app: Application) -> la
         .create()
         .await?;
 
-    app.get(format!("/documents/{}/download-link", document.id))
+    app.get(format!("/documents/{}/file", document.id))
         .header("Host", &tenant_b.domain)
         .acting_as(&user)
         .await

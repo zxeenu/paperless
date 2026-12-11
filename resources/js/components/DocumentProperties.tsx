@@ -11,6 +11,7 @@ import {
     Stack,
     Text,
     Title,
+    Tooltip,
 } from "@mantine/core";
 import { IconFolder } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
@@ -117,6 +118,58 @@ export default function DocumentProperties({ documentId }: { documentId: string 
                     </Group>
                 ))}
             </Stack>
+
+            {data.downloads && (
+                <>
+                    <Divider />
+
+                    <Stack gap="sm">
+                        <Group justify="space-between">
+                            <Title order={5}>Downloads</Title>
+                            <Text size="sm" c="dimmed">
+                                Latest {data.downloads.length}
+                            </Text>
+                        </Group>
+                        {data.downloads.length === 0 ? (
+                            <Text size="sm" c="dimmed">
+                                Nobody has opened or downloaded it yet.
+                            </Text>
+                        ) : (
+                            data.downloads.map((download) => (
+                                <Box key={download.id}>
+                                    <Group justify="space-between" wrap="nowrap">
+                                        <Text size="sm" truncate>
+                                            {download.user_name ?? "Someone since removed"}{" "}
+                                            {download.action}{" "}
+                                            {download.signed_copy ? "the signed copy" : "it"}
+                                        </Text>
+                                        {download.signed_copy && (
+                                            <Badge variant="light" color="teal" tt="none">
+                                                Signed
+                                            </Badge>
+                                        )}
+                                    </Group>
+                                    <Text size="xs" c="dimmed">
+                                        {formatDate(download.created_at)}
+                                        {download.ip_address && (
+                                            <Tooltip
+                                                label={download.user_agent ?? "Unknown browser"}
+                                                multiline
+                                                maw={320}
+                                                withArrow
+                                            >
+                                                <span> · from {download.ip_address}</span>
+                                            </Tooltip>
+                                        )}
+                                        {download.impersonator_name &&
+                                            ` · by ${download.impersonator_name}, impersonating`}
+                                    </Text>
+                                </Box>
+                            ))
+                        )}
+                    </Stack>
+                </>
+            )}
 
             <Divider />
 

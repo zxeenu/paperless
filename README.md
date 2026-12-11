@@ -189,14 +189,16 @@ Paperless extends Laravel for Rust with two small procedural macro crates in `cr
 Handlers are declared with `#[get]`, `#[post]`, `#[put]`, `#[patch]`, `#[delete]`, `#[head]`, or `#[options]`:
 
 ```rust
-#[get(
-    path = "/documents/{document}/download-link",
+#[patch(
+    path = "/documents/{document}",
     group = Web,
-    responses(200),
+    body = RenameDocumentRequest,
+    responses(StatusCode::OK),
     middleware(EnsureTenantOwnership::<Document>::new()),
-    middleware(LockModel::<Document>::new().ttl(Duration::from_secs(600)))
+    middleware(LockModel::<Document>::new()),
+    middleware(EnsureVersion::<Document>::new())
 )]
-pub async fn handler(Bound(document): Bound<Document>) -> laravel::Result<Json<DownloadLinkResponse>> {
+pub async fn handler(Bound(document): Bound<Document>, request: ValidRequest<RenameDocumentRequest>) -> laravel::Result<Json<RenameDocumentResponse>> {
     // ...
 }
 ```

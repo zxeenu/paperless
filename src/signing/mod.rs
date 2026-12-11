@@ -141,7 +141,7 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
     let mut signed_pdf = Vec::new();
     document.save_to(&mut signed_pdf)?;
     let signed_sha256 = sha256(&signed_pdf);
-    let key = Document::storage_key_for(workflow.tenant_id, &format!("signed/{}.pdf", str::uuid()));
+    let key = Document::storage_key_for(workflow.tenant_id, &format!("signed/{}.pdf", str::uuid()))?;
     storage::put(&key, signed_pdf.clone()).await?;
 
     let stored = db::transaction(async |_| {

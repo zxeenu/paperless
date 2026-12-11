@@ -42,7 +42,7 @@ import SignaturePad from "@/components/SignaturePad";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { api } from "@/lib/api";
-import { openDocument } from "@/lib/documents";
+import { downloadDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import { checkImageSize, IMAGE_SIZE_LIMIT } from "@/lib/images";
 import type { components } from "@/types/api";
@@ -160,7 +160,7 @@ const requestActions: ActionSection<SignatureRequest>[] = [
                 key: "download",
                 label: "Download PDF",
                 icon: <IconDownload size={16} />,
-                run: (request) => openDocument(request.document.id),
+                run: (request) => downloadDocument(request.document.id),
             },
         ],
     },

@@ -11,7 +11,6 @@ pub(crate) mod readiness;
 pub mod review_page;
 pub mod show_query;
 pub mod signature_placement_page;
-pub mod signed_document_link_query;
 pub mod signed_document_store_action;
 pub mod start_action;
 pub mod update_action;

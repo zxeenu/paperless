@@ -1,4 +1,5 @@
 pub mod document;
+pub mod document_download;
 pub mod document_workflow;
 pub mod document_workflow_audit_log;
 pub mod document_workflow_comment;
@@ -34,6 +35,7 @@ pub mod user_signature_document;
 mod versioned;
 
 pub use document::{Document, DocumentFactory, DocumentKind, DocumentPolicy, ScanStatus};
+pub use document_download::{DocumentDownload, DownloadAction};
 pub use document_workflow::{
     DocumentWorkflow, DocumentWorkflowFactory, DocumentWorkflowPolicy, RecallPolicy, WorkflowAction, WorkflowStatus,
     WorkflowType,

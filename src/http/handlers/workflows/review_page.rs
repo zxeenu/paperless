@@ -4,8 +4,6 @@ use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use laravel::routing::Bound;
 use laravel::session::Session;
-use laravel::storage;
-use laravel::time::ToSpan;
 use route_macros::get;
 use serde::Serialize;
 
@@ -140,7 +138,7 @@ pub async fn handler(
             },
             document: ReviewDocument {
                 id: document.id,
-                url: storage::temporary_url(&document.storage_key, 30.minutes()).await?,
+                url: format!("/documents/{}/file", document.id),
                 original_filename: document.original_filename,
             },
             participation: ReviewParticipation {

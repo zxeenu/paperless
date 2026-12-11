@@ -8,7 +8,8 @@ use serde::Serialize;
 use super::documents_page::{DocumentWorkflowCounts, workflow_counts_by_document};
 use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::{
-    Document, DocumentPolicy, DocumentWorkflow, DocumentWorkflowPolicy, Folder, FolderDocument, User, WorkflowStatus,
+    Document, DocumentDownload, DocumentPolicy, DocumentWorkflow, DocumentWorkflowPolicy, Folder, FolderDocument, User,
+    WorkflowStatus,
 };
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -27,6 +28,26 @@ pub struct DocumentProperties {
     pub workflows: Vec<DocumentWorkflowSummary>,
     /// The folders it's in that the viewer can see.
     pub folders: Vec<DocumentFolderSummary>,
+    /// Who opened or downloaded it or its signed copies, newest first and at most
+    /// [`MAX_DOWNLOADS_SHOWN`]; `None` when the viewer may not see that.
+    pub downloads: Option<Vec<DocumentDownloadEntry>>,
+}
+
+/// The most download log entries the properties show.
+const MAX_DOWNLOADS_SHOWN: u64 = 50;
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct DocumentDownloadEntry {
+    pub id: uuid::Uuid,
+    pub user_name: Option<String>,
+    pub impersonator_name: Option<String>,
+    pub action: String,
+    /// Whether it was a signed copy rather than the original.
+    pub signed_copy: bool,
+    pub filename: String,
+    pub ip_address: Option<String>,
+    pub user_agent: Option<String>,
+    pub created_at: String,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -101,7 +122,35 @@ pub async fn handler(
         })
         .collect();
 
+    let downloads = if user.can(DocumentPolicy::view_downloads, &document).await? {
+        let entries = DocumentDownload::query()
+            .filter(DocumentDownload::original_document_id.eq(document.id))
+            .order_by(DocumentDownload::created_at.desc())
+            .limit(MAX_DOWNLOADS_SHOWN)
+            .get()
+            .await?;
+        Some(
+            entries
+                .into_iter()
+                .map(|entry| DocumentDownloadEntry {
+                    signed_copy: entry.is_signed_copy(),
+                    id: entry.id,
+                    user_name: entry.user_name,
+                    impersonator_name: entry.impersonator_name,
+                    action: entry.action,
+                    filename: entry.filename,
+                    ip_address: entry.ip_address,
+                    user_agent: entry.user_agent,
+                    created_at: entry.created_at.to_string(),
+                })
+                .collect(),
+        )
+    } else {
+        None
+    };
+
     Ok(Json(DocumentProperties {
+        downloads,
         workflow_counts: workflow_counts_by_document(document.tenant_id, &[document.id])
             .await?
             .remove(&document.id)

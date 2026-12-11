@@ -56,7 +56,7 @@ impl Tenant {
     /// (`listeners::logos`).
     pub async fn start_logo(&self, content_type: &str, by: &User) -> laravel::Result<Document> {
         let extension = content_type.strip_prefix("image/").unwrap_or("png");
-        let key = Document::storage_key_for(self.id, &format!("logos/{}.{extension}", str::uuid()));
+        let key = Document::storage_key_for(self.id, &format!("logos/{}.{extension}", str::uuid()))?;
 
         create!(Document {
             tenant_id: self.id,

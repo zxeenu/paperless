@@ -1,6 +1,7 @@
 mod app;
 pub mod config;
 mod console;
+pub mod downloads;
 pub mod events;
 pub mod features;
 pub mod http;
@@ -23,6 +24,7 @@ pub mod signing;
 pub mod telegram;
 pub mod tenancy;
 pub mod testing;
+pub mod text;
 pub mod two_factor;
 pub mod uploads;
 

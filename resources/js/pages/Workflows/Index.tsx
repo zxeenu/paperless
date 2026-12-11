@@ -36,7 +36,7 @@ import WorkflowChanges from "@/components/WorkflowChanges";
 import WorkflowProgress from "@/components/WorkflowProgress";
 import WorkflowProperties from "@/components/WorkflowProperties";
 import { api } from "@/lib/api";
-import { openDocument, openSignedDocument } from "@/lib/documents";
+import { downloadDocument, downloadSignedDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import {
     discardWorkflow,
@@ -71,7 +71,7 @@ function workflowActions(inspect: (workflow: Workflow) => void): ActionSection<W
                     label: "Download signed PDF",
                     icon: <IconFileCertificate size={16} />,
                     color: "teal",
-                    run: (workflow) => openSignedDocument(workflow.id),
+                    run: (workflow) => downloadSignedDocument(workflow.id),
                 },
             ],
         },
@@ -150,7 +150,7 @@ function workflowActions(inspect: (workflow: Workflow) => void): ActionSection<W
                     label: "Download document",
                     icon: <IconDownload size={16} />,
                     hidden: (workflow) => !workflow.can.download,
-                    run: (workflow) => openDocument(workflow.document.id),
+                    run: (workflow) => downloadDocument(workflow.document.id),
                 },
             ],
         },

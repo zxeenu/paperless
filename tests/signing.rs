@@ -1,8 +1,8 @@
 use app::models::{
-    Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, DocumentWorkflowSigningAttempt, IdentityConfirmation, NotificationDelivery,
-    NotificationType, PermissionName, SigningSource, Tenant, TenantUser, User, UserSignatureDocument,
-    WorkflowFieldType, WorkflowStatus,
+    Document, DocumentDownload, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
+    DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowSigningAttempt, IdentityConfirmation,
+    NotificationDelivery, NotificationType, PermissionName, SigningSource, Tenant, TenantUser, User,
+    UserSignatureDocument, WorkflowFieldType, WorkflowStatus,
 };
 use app::signing::{self, Trigger};
 use app::testing::{grant, pdf};
@@ -254,7 +254,7 @@ async fn a_file_outside_its_organizations_folder_is_not_signed(_app: Application
     let _disk = storage::fake("s3")?;
     let approved = approved_workflow().await?;
     let other = Tenant::factory().create().await?;
-    let key = Document::storage_key_for(other.id, "contract.pdf");
+    let key = Document::storage_key_for(other.id, "contract.pdf")?;
     storage::put(&key, approved.original_bytes.clone()).await?;
     approved.original.versioned_update().storage_key(key).await?;
 
@@ -345,12 +345,9 @@ async fn people_who_may_download_the_original_download_the_signed_copy(app: Appl
     let approved = approved_workflow().await?;
     let outsider = member_of(&approved.tenant).await?;
     let link = |user: &User| {
-        app.get(format!(
-            "/workflows/{}/signed-document/download-link",
-            approved.workflow.id
-        ))
-        .header("Host", &approved.tenant.domain)
-        .acting_as(user)
+        app.get(format!("/workflows/{}/signed-document/file", approved.workflow.id))
+            .header("Host", &approved.tenant.domain)
+            .acting_as(user)
     };
 
     // Not made yet.
@@ -366,8 +363,20 @@ async fn people_who_may_download_the_original_download_the_signed_copy(app: Appl
     link(&approved.signatory)
         .await
         .assert_ok()
-        .assert_json_path_where("url", |url: String| url.contains(&signed.storage_key));
+        .assert_header("content-type", "application/pdf")
+        .assert_header_contains("content-disposition", &signed.original_filename);
     link(&outsider).await.assert_forbidden();
+
+    // Logged against the original, as its signed copy.
+    let logged = DocumentDownload::query()
+        .filter(DocumentDownload::original_document_id.eq(approved.workflow.original_document_id))
+        .get()
+        .await?;
+    assert_eq!(logged.len(), 1);
+    assert_eq!(logged[0].document_id, signed.id);
+    assert_eq!(logged[0].document_workflow_id, Some(approved.workflow.id));
+    assert!(logged[0].is_signed_copy());
+    assert_eq!(logged[0].filename, signed.original_filename);
 
     // The workflows list offers the signed copy.
     app.get("/workflows")

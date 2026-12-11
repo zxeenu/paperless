@@ -251,3 +251,50 @@ async fn starting_uploads_is_throttled_per_user(app: Application) -> laravel::Re
 
     Ok(())
 }
+
+#[laravel::test]
+async fn uploaded_names_are_cleaned_and_never_used_for_the_storage_key(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3")?;
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+
+    // Shown as "invoicefdp.exe" in a right-to-left aware viewer, but a PDF.
+    let response = start_upload(
+        &app,
+        &tenant,
+        &user,
+        json!({ "original_filename": "../invoice\u{202E}fdp.exe .PDF", "content_type": "application/pdf", "size_bytes": MB }),
+    )
+    .await;
+    response.assert_created();
+
+    let key = response.json()["key"].as_str().expect("a key").to_string();
+    let document = Document::query()
+        .filter(Document::storage_key.eq(&key))
+        .first()
+        .await?
+        .expect("the upload's document");
+    assert_eq!(document.original_filename, "-invoicefdp.exe.pdf");
+    assert!(!key.contains("invoice"));
+
+    // Something invisible after the extension doesn't hide a PDF, and doesn't make one either.
+    start_upload(
+        &app,
+        &tenant,
+        &user,
+        json!({ "original_filename": "scan.pdf\u{200B}", "content_type": "application/pdf", "size_bytes": MB }),
+    )
+    .await
+    .assert_created();
+    start_upload(
+        &app,
+        &tenant,
+        &user,
+        json!({ "original_filename": "scan.pdf.exe", "content_type": "application/pdf", "size_bytes": MB }),
+    )
+    .await
+    .assert_status(422)
+    .assert_invalid(&["original_filename"]);
+
+    Ok(())
+}

@@ -1076,10 +1076,10 @@
                 }
             }
         },
-        "/documents/{document}/download-link": {
+        "/documents/{document}/file": {
             "get": {
-                "operationId": "downloadLinkQuery.handler",
-                "tags": ["DownloadLinkQuery"],
+                "operationId": "documentFiles.showAction.handler",
+                "tags": ["ShowAction"],
                 "parameters": [
                     {
                         "name": "document",
@@ -1088,19 +1088,17 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "download",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
                     }
                 ],
                 "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/DownloadLinkResponse"
-                                }
-                            }
-                        }
-                    },
                     "400": {
                         "description": "The request failed.",
                         "content": {
@@ -22186,10 +22184,10 @@
                 }
             }
         },
-        "/workflows/{document_workflow}/signed-document/download-link": {
+        "/workflows/{document_workflow}/signed-document/file": {
             "get": {
-                "operationId": "signedDocumentLinkQuery.handler",
-                "tags": ["SignedDocumentLinkQuery"],
+                "operationId": "signedDocumentFiles.showAction.handler",
+                "tags": ["ShowAction"],
                 "parameters": [
                     {
                         "name": "document_workflow",
@@ -22198,19 +22196,17 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "download",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
                     }
                 ],
                 "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/DownloadLinkResponse"
-                                }
-                            }
-                        }
-                    },
                     "400": {
                         "description": "The request failed.",
                         "content": {
@@ -23445,6 +23441,41 @@
                     }
                 ]
             },
+            "DocumentDownloadEntry": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "user_name": {
+                        "type": ["string", "null"]
+                    },
+                    "impersonator_name": {
+                        "type": ["string", "null"]
+                    },
+                    "action": {
+                        "type": "string"
+                    },
+                    "signed_copy": {
+                        "type": "boolean",
+                        "description": "Whether it was a signed copy rather than the original."
+                    },
+                    "filename": {
+                        "type": "string"
+                    },
+                    "ip_address": {
+                        "type": ["string", "null"]
+                    },
+                    "user_agent": {
+                        "type": ["string", "null"]
+                    },
+                    "created_at": {
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "action", "signed_copy", "filename", "created_at"]
+            },
             "DocumentFolderSummary": {
                 "type": "object",
                 "properties": {
@@ -23617,6 +23648,13 @@
                             "$ref": "#/components/schemas/DocumentFolderSummary"
                         },
                         "description": "The folders it's in that the viewer can see."
+                    },
+                    "downloads": {
+                        "type": ["array", "null"],
+                        "items": {
+                            "$ref": "#/components/schemas/DocumentDownloadEntry"
+                        },
+                        "description": "Who opened or downloaded it or its signed copies, newest first and at most\n[`MAX_DOWNLOADS_SHOWN`]; `None` when the viewer may not see that."
                     }
                 },
                 "required": [
@@ -23756,15 +23794,6 @@
                     "max_upload_bytes",
                     "folders"
                 ]
-            },
-            "DownloadLinkResponse": {
-                "type": "object",
-                "properties": {
-                    "url": {
-                        "type": "string"
-                    }
-                },
-                "required": ["url"]
             },
             "ElectronicSignatureReview": {
                 "type": "object",

@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `GET /documents/{document}/file` and `GET /workflows/{document_workflow}/signed-document/file` (`?download=true` to save): documents and signed copies go out under their own names, with access checked on every request: up to 25 MB streamed through the app, larger ones as a redirect to a storage link signed for 60 seconds with the same headers (`downloads::serve`, `downloads::Links`). Each open or download is logged in the new `document_downloads` table (`DocumentDownload`) and listed in the document's properties for its uploader and holders of `documents.view_any`; run `migrate:fresh`.
+- `text::clean_line` and `text::clean_pdf_filename`: document names are cleaned on upload and rename (NFC, no control or bidi/zero-width characters, no path separators, whitespace collapsed, at most 255 characters, always `.pdf`, `document.pdf` when empty).
 - An upload sandbox (`src/sandbox.rs`): PDFs, signatures and logos are checked by `paperless sandbox:inspect` in a child process with no environment and `setrlimit` caps on memory, CPU, file writes and open files (`UPLOAD_SANDBOX_MEMORY_MB`, `UPLOAD_SANDBOX_SECONDS`). A child that fails in any way refuses the file as damaged. Signatures and logos are now fully decoded (the `image` crate for logos) and refused above 4000 pixels on a side or 4 million pixels; the signature and logo forms state the limit and check it in the browser first (`resources/js/lib/images.ts`), and drawn signatures are exported within it.
 - Workflow audit entries keep where a person acted from (`ip_address`, `user_agent`; the audit-log create migration changed, so reset the database with `migrate:fresh`), shown on the approvals page and in the signed PDF's audit trail.
 - `RUSTFS_WEBHOOK_TOKEN_PREVIOUS`, accepted alongside `RUSTFS_WEBHOOK_TOKEN` while rotating the webhook token without downtime (steps in the README).
@@ -44,6 +46,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- `Document::storage_key_for` returns a `Result` and refuses names outside `[a-z0-9/._-]` or with empty, `.` or `..` parts; tests pin the webhook's exact, decode-once key matching.
 - Uploaded documents are inspected in the sandbox after the ClamAV scan comes back clean (`uploads::finish_scan`), not before it, matching signatures and logos: every upload is now size-checked, scanned, inspected, then usable, all on the queue.
 - Outside local development, the app refuses to start when `RUSTFS_WEBHOOK_TOKEN` (or `RUSTFS_WEBHOOK_TOKEN_PREVIOUS`) is shorter than 32 characters or the `.env.example` value. Check the production token before deploying; generate one with `openssl rand -hex 32`.
 - Live workflow updates: each committed audit entry broadcasts `WorkflowChanged` on the new private channel `tenants.{tenant}.workflows` (members only); `/workflows` refreshes just that row from the new `GET /workflows/{id}/list-item`, and the approvals and review pages reload when their workflow changes. Needs the queue worker and Reverb running, like the documents list.
@@ -78,3 +81,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - A platform admin who isn't a member of the organization sharing the platform domain is sent to the platform pages after signing in, instead of that organization's dashboard, which refused them with `403`.
 - Text settings can be emptied, such as clearing the sign-in welcome message: `ConvertEmptyStringsToNull` now leaves the `value` field alone, so `""` is saved as empty text instead of arriving as `null` and being refused as "Must be text." This applies to organization settings, platform settings and the platform's rules.
+
+### Removed
+
+- `GET /documents/{document}/download-link` and `GET /workflows/{document_workflow}/signed-document/download-link`, replaced by the `/file` routes; the review page's preview no longer carries a 30-minute storage link.

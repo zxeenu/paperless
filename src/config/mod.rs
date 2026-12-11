@@ -3,6 +3,7 @@ mod cors;
 mod database;
 pub mod domains;
 pub mod mailpit;
+pub mod object_storage;
 pub mod reverb_client;
 pub mod rustfs;
 pub mod sandbox;

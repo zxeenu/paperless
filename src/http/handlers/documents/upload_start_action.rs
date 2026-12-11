@@ -1,5 +1,6 @@
 use crate::models::{Document, DynamicPlatformConfig, User};
 use crate::tenancy::current_tenant_id;
+use crate::text;
 use laravel::auth::Auth;
 use laravel::http::StatusCode;
 use laravel::http::middleware::Throttle;
@@ -58,7 +59,7 @@ pub async fn handler(
 
     let mut errors = InvalidInput::new();
     let max_bytes = DynamicPlatformConfig::max_pdf_upload_bytes().await?;
-    if request.content_type != "application/pdf" || !request.original_filename.to_lowercase().ends_with(".pdf") {
+    if request.content_type != "application/pdf" || !text::names_a_pdf(&request.original_filename) {
         errors.add("original_filename", "Only PDF files can be uploaded.");
     } else if request.size_bytes <= 0 {
         errors.add("size_bytes", "The file is empty.");
@@ -74,7 +75,7 @@ pub async fn handler(
 
     let id = str::uuid();
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
-    let key = Document::storage_key_for(tenant_id, &id.to_string());
+    let key = Document::storage_key_for(tenant_id, &id.to_string())?;
     tracing::debug!(key);
 
     let expires_in = 300;
@@ -84,7 +85,7 @@ pub async fn handler(
     let document = create!(Document {
         created_by_user_id: Some(user.id),
         storage_key: key.clone(),
-        original_filename: request.original_filename.clone(),
+        original_filename: text::clean_pdf_filename(&request.original_filename),
         content_type: request.content_type.clone(),
         size_bytes: None::<i64>,
         sha256: None::<String>,

@@ -21,7 +21,7 @@ import DocumentId from "@/components/DocumentId";
 import OwnerCell from "@/components/OwnerCell";
 import PageHeader from "@/components/PageHeader";
 import WorkflowSummary from "@/components/WorkflowSummary";
-import { openDocument } from "@/lib/documents";
+import { downloadDocument } from "@/lib/documents";
 import { formatBytes, formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
@@ -52,7 +52,7 @@ function DownloadButton({ document, allowed }: { document: Document; allowed: bo
             <ActionIcon
                 variant="subtle"
                 color="gray"
-                onClick={() => openDocument(document.id)}
+                onClick={() => downloadDocument(document.id)}
                 aria-label={`Download ${document.original_filename}`}
             >
                 <IconDownload size={16} />

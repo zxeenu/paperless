@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Downloaded documents and signed copies are now named after the document instead of a random code.
+- A document's details show who opened or downloaded it and its signed copies, to the person who uploaded it and to those who can see every document.
+- Document names are tidied when you upload or rename them: invisible characters, slashes and extra spaces are removed, very long names are shortened, and every name ends in .pdf.
 - Signature and logo images can be at most 4000 pixels wide or tall and 4 megapixels in all. The upload forms say so, and turn away a larger image before it's uploaded. Uploaded images are also checked more thoroughly, and if one is refused, the message tells you why.
 - A workflow's history now shows where each person acted from (their IP address, with their browser on hover), and so does the signed copy's audit trail.
 

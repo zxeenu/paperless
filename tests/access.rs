@@ -85,8 +85,9 @@ async fn approvals_are_for_the_workflows_creator_and_signatories(app: Applicatio
 async fn downloads_are_for_people_involved_with_the_document(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("s3").unwrap();
     let setup = setup().await?;
+    storage::put(&setup.document.storage_key, app::testing::pdf()).await?;
     let download = |user: &User| {
-        app.get(format!("/documents/{}/download-link", setup.document.id))
+        app.get(format!("/documents/{}/file", setup.document.id))
             .header("Host", &setup.tenant.domain)
             .acting_as(user)
     };

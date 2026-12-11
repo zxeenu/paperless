@@ -132,14 +132,14 @@ export interface paths {
         patch: operations["renameAction.handler"];
         trace?: never;
     };
-    "/documents/{document}/download-link": {
+    "/documents/{document}/file": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["downloadLinkQuery.handler"];
+        get: operations["documentFiles.showAction.handler"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1972,14 +1972,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workflows/{document_workflow}/signed-document/download-link": {
+    "/workflows/{document_workflow}/signed-document/file": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["signedDocumentLinkQuery.handler"];
+        get: operations["signedDocumentFiles.showAction.handler"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2460,6 +2460,19 @@ export interface components {
             message: components["schemas"]["Message"];
         };
         DeliveryStatus: "sent" | "skipped";
+        DocumentDownloadEntry: {
+            /** Format: uuid */
+            id: string;
+            user_name?: string | null;
+            impersonator_name?: string | null;
+            action: string;
+            /** @description Whether it was a signed copy rather than the original. */
+            signed_copy: boolean;
+            filename: string;
+            ip_address?: string | null;
+            user_agent?: string | null;
+            created_at: string;
+        };
         DocumentFolderSummary: {
             /** Format: uuid */
             id: string;
@@ -2527,6 +2540,11 @@ export interface components {
             workflows: components["schemas"]["DocumentWorkflowSummary"][];
             /** @description The folders it's in that the viewer can see. */
             folders: components["schemas"]["DocumentFolderSummary"][];
+            /**
+             * @description Who opened or downloaded it or its signed copies, newest first and at most
+             *     [`MAX_DOWNLOADS_SHOWN`]; `None` when the viewer may not see that.
+             */
+            downloads?: components["schemas"]["DocumentDownloadEntry"][] | null;
         };
         DocumentWorkflowCounts: {
             /** Format: uint64 */
@@ -2571,9 +2589,6 @@ export interface components {
             max_upload_bytes: number;
             /** @description The viewer's own folders, by name. */
             folders: components["schemas"]["FolderOption"][];
-        };
-        DownloadLinkResponse: {
-            url: string;
         };
         /** @description What a signatory reviews before signing. */
         ElectronicSignatureReview: {
@@ -5662,9 +5677,11 @@ export interface operations {
             };
         };
     };
-    "downloadLinkQuery.handler": {
+    "documentFiles.showAction.handler": {
         parameters: {
-            query?: never;
+            query?: {
+                download?: boolean;
+            };
             header?: never;
             path: {
                 document: string;
@@ -5673,14 +5690,6 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DownloadLinkResponse"];
-                };
-            };
             /** @description The request failed. */
             400: {
                 headers: {
@@ -23913,9 +23922,11 @@ export interface operations {
             };
         };
     };
-    "signedDocumentLinkQuery.handler": {
+    "signedDocumentFiles.showAction.handler": {
         parameters: {
-            query?: never;
+            query?: {
+                download?: boolean;
+            };
             header?: never;
             path: {
                 document_workflow: string;
@@ -23924,14 +23935,6 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DownloadLinkResponse"];
-                };
-            };
             /** @description The request failed. */
             400: {
                 headers: {

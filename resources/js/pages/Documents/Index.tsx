@@ -43,7 +43,7 @@ import ElectronicSignatureWorkflowBuilder, {
 import WorkflowSummary from "@/components/WorkflowSummary";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { api } from "@/lib/api";
-import { UPLOAD_HASH, UPLOAD_OPEN_DELAY_MS } from "@/lib/documents";
+import { downloadDocument, UPLOAD_HASH, UPLOAD_OPEN_DELAY_MS } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import { describeMissingBoxes, discardWorkflow, startWorkflow } from "@/lib/workflows";
 import type { components } from "@/types/api";
@@ -112,18 +112,6 @@ function workflowBlockedReason(document: Document): string | false {
     }
 
     return false;
-}
-
-async function downloadDocument(document: Document) {
-    const { data, error } = await api.GET("/documents/{document}/download-link", {
-        params: { path: { document: document.id.toString() } },
-    });
-
-    if (error || !data) {
-        throw new Error("The download link could not be generated.");
-    }
-
-    window.open(data.url, "_blank", "noopener,noreferrer");
 }
 
 /** Files the document in some of the user's folders. Taking it out is done from the folder. */
@@ -391,7 +379,7 @@ export default function Documents(props: PageProps) {
                     icon: <IconDownload size={16} />,
                     disabled: (document) =>
                         !document.upload_ended && "Available once the upload has finished.",
-                    run: downloadDocument,
+                    run: (document) => downloadDocument(document.id.toString()),
                 },
                 {
                     key: "add-to-folder",

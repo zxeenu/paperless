@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::http::middleware::{EnsureTenantOwnership, EnsureVersion, LockModel};
 use crate::models::Document;
 use crate::models::User;
+use crate::text;
 
 #[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
 #[validate(authenticated)]
@@ -47,7 +48,7 @@ pub async fn handler(
         laravel::abort!(StatusCode::FORBIDDEN, "Only the document's uploader can rename it.");
     }
 
-    let original_filename = request.original_filename.clone();
+    let original_filename = text::clean_pdf_filename(&request.original_filename);
 
     if !document.rename(original_filename.clone()).await? {
         laravel::abort!(StatusCode::CONFLICT);
