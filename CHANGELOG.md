@@ -1,6 +1,6 @@
 # Changelog
 
-Every change to Paperless, for developers and operators. What people using the app will notice is in [`resources/changelog/whats-new.md`](resources/changelog/whats-new.md), shown on its "What's new" page.
+Every change to Paperless, for developers and operators. What people using the app will notice is in [`resources/changelog/whats-new.md`](resources/changelog/whats-new.md), which the app will show on a "What's new" page.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [semantic versioning](https://semver.org/). Changes before this file are in the git history.
 

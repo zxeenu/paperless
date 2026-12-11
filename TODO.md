@@ -8,7 +8,7 @@ This file is near-term work. The security and compliance backlog, and ideas for 
 
 ## Next up
 
-- [ ] **A rehearsed restore** (the next item under Before a pilot). Malware scanning and the sandbox, signing included, are done.
+- [ ] **A rehearsed restore** (the next item under Before a pilot), which every deployment option relies on. Then the rest of Before a pilot, then Deployment options.
 
 ## Before a pilot
 
@@ -18,6 +18,50 @@ What a first real organization needs before it relies on Paperless, ahead of bro
 - [ ] **Explicit audit and export behaviour:** what an organization can export about a workflow and its documents, in what format, and how someone outside Paperless checks it (an immutable audit export with a signed summary; see Audit evidence).
 - [ ] **Clear electronic-signature limits,** written for the organization: what a Paperless signature proves and what it doesn't, that it's an electronic signature (a record of an authenticated person's decision, with an audit trail and a hashed copy) and not a certificate-based digital signature (PAdES, in `docs/backlog.md`), and where that difference matters legally.
 - [ ] **An independent security review** of the app and a deployment, starting from the threat model (`docs/security.md`), with findings tracked here and the fixes released before the pilot starts.
+
+## Deployment options
+
+The landing page and README offer three ways to run Paperless: our shared instance, a dedicated instance we host, and on premises. The shared instance runs today. This is what the other two, and the promises made for all three, still need. Backups and the rehearsed restore are under Before a pilot.
+
+- [ ] **Move an organization between instances.** The landing page says organizations can move later. Export one organization's rows (members and their accounts, roles, groups, folders, documents, workflows and their audit logs, settings) and its files from a shared instance, and import them into a dedicated or on-premises one, keeping ids, hashes and audit history so signed copies still check out.
+    - [ ] `organization:export` writes an archive (rows as JSON, files, a manifest with SHA-256 for each), `organization:import` checks the manifest and loads it in one transaction, refusing clashes (a domain or a user email already there with a different id).
+    - [ ] Users in several organizations: decide how a shared account is split when only one of its organizations moves.
+    - [ ] After a move, the old instance keeps the organization switched off (not deleted) until the customer confirms, then deletes it with the data-deletion rules.
+    - [ ] Tests: export and import round-trip an organization with a finished workflow, its signed copy still matches its recorded hash, and nothing from another organization is in the archive.
+- [ ] **Stand up a dedicated instance.** A written, repeatable setup for one customer's own Paperless: its domain and TLS, database, bucket, Reverb, mail and Telegram settings, ops alerts to us, and the first organization and admin (`organization:create`). One script or runbook, used for every dedicated customer, with what differs per customer listed in one place.
+    - [ ] Decide whether a dedicated instance runs with the platform-only features off (no registration, a single organization) and enforce it with a setting.
+    - [ ] Our updates reach every dedicated instance: a list of them, and a deploy that updates each in turn with a check after.
+- [ ] **An on-premises install pack.** What a customer's team needs to run Paperless themselves: the release image, a Compose file (app, worker, scheduler, Reverb, Postgres, RustFS or their own S3), every setting they must provide (with which are secrets), and how to upgrade, back up and restore.
+    - [ ] Ops alerts and the heartbeat go to their own Telegram or email, not ours; decide whether they may send us an anonymous heartbeat with the version.
+    - [ ] A licence check, or none: decide how on-premises use is licensed.
+    - [ ] Tested by installing from the pack alone on a clean machine.
+- [ ] **Semantic versioning.** On-premises customers upgrade by version, so releases are numbered `MAJOR.MINOR.PATCH`: a patch for fixes, a minor version for new features, a major one for changes people must act on (a removed feature, a changed sign-in, a migration that needs work). Today releases are dated tags (`deploy-2026-12-09`) and `Cargo.toml` stays at `0.1.0`.
+    - [ ] `Cargo.toml`'s `version` is the app's version; a release bumps it and tags the commit `v1.4.0`. `publish.yml` builds from `v*` tags (images tagged `1.4.0`, `1.4` and `latest`), and `deploy.sh` takes a version instead of a date. Decide whether to keep `deploy-*` tags working during the switch.
+    - [ ] The version is shown in the sidebar footer (linking to the changelog), in the ops heartbeat and alerts, and on the platform's health page; read from `env!("CARGO_PKG_VERSION")`, so it always matches the running binary.
+    - [ ] Stay below `1.0.0` until going live; `1.0.0` marks the first real release (and the point migrations become forward-only).
+- [ ] **Support and security-update policy per option:** how fast security fixes reach the shared and dedicated instances, how on-premises customers learn of them and upgrade, what support covers in each, how long data is kept after a customer leaves, and the recovery point and time we commit to for hosted options (backups are in `docs/backlog.md`).
+- [ ] Document the shared instance's setup (shared app and database, tenant hostnames, optional IP allowlists) beside the dedicated and on-premises ones.
+
+## Reliable communication
+
+Nothing that was committed should lose its message because a send failed. Every channel already goes through the queue after the commit: Telegram notifications as `SendTelegramNotification`, email with `mail::to(…).queue(…)`, and broadcast events, which the framework queues unless marked `immediately`. What's missing is the guarantee and the record. The queue push happens after the commit, so if it fails (the framework returns the error with the changes kept) or the process dies first, the message is never queued; and `notification_deliveries` rows are written `Sent` before anything has gone out, so a failed email or Telegram message leaves no trace.
+
+- [ ] **Deliveries as an outbox.** The `notification_deliveries` row, already written in the same transaction as the change, becomes the record of what must go out: `pending` until its channel job confirms, then `sent`, or `failed` once retries run out, with attempts, last error and sent time. In-app deliveries are the inbox, and count as sent once committed.
+    - [ ] Channel jobs take the delivery id, load the delivery and mark it, so a job never acts on a delivery that was rolled back or already sent (at least once: a crash between sending and marking can still send twice).
+    - [ ] Until then: when the queue push fails after the commit, `db::transaction` returns the error although the change committed. A signatory sees an error for a decision that was recorded, and retrying says they've already decided. Decisions, starts and recalls should treat a post-commit push failure as logged-and-recovered, not as a failed request.
+    - [ ] A scheduled sweep requeues deliveries still `pending` after a few minutes, covering a failed push or a crash between commit and queue, as `CheckStaleUploads` does for uploads.
+    - [ ] Retries with backoff for email and Telegram; settle on per-channel limits.
+- [ ] **Every notification that wasn't sent is still recorded, with why.** Settings are already covered: a channel turned off by the platform, the organization or the member is a `skipped` delivery with `skipped_by`. But Telegram is dropped before any row is written when the platform's `telegram` switch is off, the organization hasn't opted in (`telegram_notifications`), or the member hasn't connected it.
+    - [ ] Write a `skipped` delivery for every channel the notification type uses, with a reason: turned off by a setting (and whose, as now), channel off on the platform, organization not opted in, or not connected.
+    - [ ] Show the reason on the organization's and the platform's Notifications pages, beside sent and skipped.
+- [ ] **Failures are visible.** Failed deliveries show on the organization's and the platform's Notifications pages with a Retry, and the ops health check alerts on them (beside failed jobs and missing signed copies).
+- [ ] **Bounced email is recorded.** Resend and SES report bounces and complaints by webhook; today a bounced email still counts as sent. Mark the delivery `failed` with the reason, show it on the Notifications pages, and tell organization admins when a member's address keeps bouncing.
+- [ ] **Broadcasts are hints.** The inbox and page data stay the source of truth: the bell's count and lists are rebuilt from the server on load and on socket reconnect, so a lost broadcast only delays an update (see also "Refetch on socket reconnect" under Async workflow actions).
+- [ ] **Queue the last direct sends.**
+    - [ ] The Telegram connection code (`TelegramAccount`, sent inside the request).
+    - [ ] Ops alerts (`ops::alert`): it claims the once-an-hour key before posting, so a failed post silences the alert for an hour. Queue the post, and claim the key only once it's sent.
+- [ ] Decide whether account email outside notifications (password resets, registration codes, set-your-password links) needs the same record. They're queued, but leave nothing behind if the job fails; registration codes have no organization or user yet.
+- [ ] Tests: a rolled-back change sends nothing; a failed send marks the delivery failed and retries; the sweep requeues a stuck delivery once; a retried job doesn't send a delivery that's already sent.
 
 ## Workflows
 
@@ -57,27 +101,6 @@ What a first real organization needs before it relies on Paperless, ahead of bro
         - [ ] Check how RustFS probes the real app: it sends `HEAD` before posting, and the app likely answers `405` on the webhook route. Find out whether that marks the app offline (events held in RustFS's queue instead of sent); if so, answer `HEAD` with `200`.
         - [ ] Signatures are uploaded under `documents/` and finished by the same webhook, so the spool covers them; test with a signature as well as a PDF.
         - [ ] Tests: with the database unreachable, the webhook spools and answers `500`; draining completes the upload and deletes the file; a later retry of the same event changes nothing; writing to the spool bucket calls no webhook; an event outside `documents/` is answered `200` without the database.
-
-## Reliable communication
-
-Nothing that was committed should lose its message because a send failed. Every channel already goes through the queue after the commit: Telegram notifications as `SendTelegramNotification`, email with `mail::to(…).queue(…)`, and broadcast events, which the framework queues unless marked `immediately`. What's missing is the guarantee and the record. The queue push happens after the commit, so if it fails (the framework returns the error with the changes kept) or the process dies first, the message is never queued; and `notification_deliveries` rows are written `Sent` before anything has gone out, so a failed email or Telegram message leaves no trace.
-
-- [ ] **Deliveries as an outbox.** The `notification_deliveries` row, already written in the same transaction as the change, becomes the record of what must go out: `pending` until its channel job confirms, then `sent`, or `failed` once retries run out, with attempts, last error and sent time. In-app deliveries are the inbox, and count as sent once committed.
-    - [ ] Channel jobs take the delivery id, load the delivery and mark it, so a job never acts on a delivery that was rolled back or already sent (at least once: a crash between sending and marking can still send twice).
-    - [ ] Until then: when the queue push fails after the commit, `db::transaction` returns the error although the change committed. A signatory sees an error for a decision that was recorded, and retrying says they've already decided. Decisions, starts and recalls should treat a post-commit push failure as logged-and-recovered, not as a failed request.
-    - [ ] A scheduled sweep requeues deliveries still `pending` after a few minutes, covering a failed push or a crash between commit and queue, as `CheckStaleUploads` does for uploads.
-    - [ ] Retries with backoff for email and Telegram; settle on per-channel limits.
-- [ ] **Every notification that wasn't sent is still recorded, with why.** Settings are already covered: a channel turned off by the platform, the organization or the member is a `skipped` delivery with `skipped_by`. But Telegram is dropped before any row is written when the platform's `telegram` switch is off, the organization hasn't opted in (`telegram_notifications`), or the member hasn't connected it.
-    - [ ] Write a `skipped` delivery for every channel the notification type uses, with a reason: turned off by a setting (and whose, as now), channel off on the platform, organization not opted in, or not connected.
-    - [ ] Show the reason on the organization's and the platform's Notifications pages, beside sent and skipped.
-- [ ] **Failures are visible.** Failed deliveries show on the organization's and the platform's Notifications pages with a Retry, and the ops health check alerts on them (beside failed jobs and missing signed copies).
-- [ ] **Bounced email is recorded.** Resend and SES report bounces and complaints by webhook; today a bounced email still counts as sent. Mark the delivery `failed` with the reason, show it on the Notifications pages, and tell organization admins when a member's address keeps bouncing.
-- [ ] **Broadcasts are hints.** The inbox and page data stay the source of truth: the bell's count and lists are rebuilt from the server on load and on socket reconnect, so a lost broadcast only delays an update (see also "Refetch on socket reconnect" under Async workflow actions).
-- [ ] **Queue the last direct sends.**
-    - [ ] The Telegram connection code (`TelegramAccount`, sent inside the request).
-    - [ ] Ops alerts (`ops::alert`): it claims the once-an-hour key before posting, so a failed post silences the alert for an hour. Queue the post, and claim the key only once it's sent.
-- [ ] Decide whether account email outside notifications (password resets, registration codes, set-your-password links) needs the same record. They're queued, but leave nothing behind if the job fails; registration codes have no organization or user yet.
-- [ ] Tests: a rolled-back change sends nothing; a failed send marks the delivery failed and retries; the sweep requeues a stuck delivery once; a retried job doesn't send a delivery that's already sent.
 
 ## Notification channels
 
@@ -141,16 +164,11 @@ The full design is in [`docs/workflow-actions.md`](docs/workflow-actions.md). Si
 ## Deployment and operations
 
 - [ ] **Enforce the Content-Security-Policy.** It goes out report-only (`CSP_MODE=report`); after a deploy, use every page (sign-in, upload, the PDF viewer and signature placement, signing, live updates), fix what the ops group is alerted to (each kind is in `csp_violations`), then set `CSP_MODE=enforce` in production. Real AWS S3 (no `AWS_ENDPOINT_URL_S3`) would need its bucket origin added to the policy.
-- [ ] **Semantic versioning.** Releases are numbered `MAJOR.MINOR.PATCH`: a patch for fixes, a minor version for new features, a major one for changes people must act on (a removed feature, a changed sign-in, a migration that needs work). Today releases are dated tags (`deploy-2026-12-09`) and `Cargo.toml` stays at `0.1.0`.
-    - [ ] `Cargo.toml`'s `version` is the app's version; a release bumps it and tags the commit `v1.4.0`. `publish.yml` builds from `v*` tags (images tagged `1.4.0`, `1.4` and `latest`), and `deploy.sh` takes a version instead of a date. Decide whether to keep `deploy-*` tags working during the switch.
-    - [ ] The version is shown in the sidebar footer (linking to the changelog), in the ops heartbeat and alerts, and on the platform's health page; read from `env!("CARGO_PKG_VERSION")`, so it always matches the running binary.
-    - [ ] Stay below `1.0.0` until going live; `1.0.0` marks the first real release (and the point migrations become forward-only).
 - [ ] **Changelog in the app.** A "What's new" item in the sidebar opens `/changelog`, showing `resources/changelog/whats-new.md` (what people using the app notice, in plain words), so people learn what changed in words written for them, not commit messages. `CHANGELOG.md` holds every change for developers and operators; both files exist and are kept by the `updating-roadmap` skill.
     - [ ] Platform admins also get a "Technical changes" tab on the page showing `CHANGELOG.md`, for operations and platform settings.
     - [ ] Both compiled into the binary (`include_str!`), so the page always matches the deployed version. Rendered to HTML on the server from Markdown, with raw HTML in them escaped, and styled with the app's typography.
     - [ ] A "new" dot on the sidebar item until someone opens the page after a release that added to `whats-new.md`: store the last version each person has seen (`users.changelog_seen_version`), compare it with the newest version in the file.
     - [ ] Optionally, a release posts an announcement banner ("Paperless 1.4 is out: see what's new") for a few days, using the announcement banners below.
-- [ ] Pin the local RustFS to production's version: `infra/docker-compose.yml` runs `rustfs/rustfs:latest`, production pins `rustfs/rustfs:1.0.7`, so local behaviour (such as webhook retries) can differ from production and change without warning.
 - [ ] **Announcement banners.** Platform admins post a banner across the top of the app for everyone (or for chosen organizations): a message, a level (info, warning, critical), when it shows and when it ends, and whether people can dismiss it. Shown to signed-in people through shared props and on the sign-in pages, kept current over the live connection. Organization alerts (see Organizations and platform) use the same banner.
 - [ ] **Scheduled maintenance.** A maintenance window planned ahead and run gracefully, with platform admins carrying on throughout (the framework has no maintenance mode of its own).
     - [ ] Planning: platform admins schedule a window (start, expected end, message, whole platform or one organization) on a platform page or with `maintenance:schedule`. It posts an announcement banner straight away ("Paperless will be unavailable from … to …"), which counts down as the start approaches; optionally also a notification to every member, through the usual channels and settings.
@@ -192,5 +210,3 @@ The full design is in [`docs/workflow-actions.md`](docs/workflow-actions.md). Si
     - [ ] Reverb: one instance is fine; several need its Redis scaling so a broadcast reaches every connection, and would make moving the cache to Redis nearly free.
     - [ ] Optionally a local Compose profile that runs the queue worker and scheduler on their own, like production.
 - [ ] Clean up orphaned files: `storage:audit` only reports files with no document (a signed copy whose save failed, a crash between upload and commit). Add a `--clean` that deletes those older than a day, and run it from the daily task.
-- [ ] Document shared-service deployment (shared app and database, tenant hostnames, optional IP allowlists) separately from dedicated per-customer instances.
-- [ ] Migration, retention, support and security-update policy for hosted and dedicated deployments (backups are in `docs/backlog.md`).
