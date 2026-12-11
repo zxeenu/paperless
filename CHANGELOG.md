@@ -53,6 +53,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The README and landing page offer three ways to run Paperless: our shared instance, a dedicated instance we host, or on premises. The landing page has a Deployment section and FAQ entry, and no longer calls Paperless self-hosted only.
 - Signed copies are made in the sandbox: `signing::sign` sends the original PDF, the signature images, the stamps and the audit trail to `paperless sandbox:sign`, within the `UPLOAD_SANDBOX_*` limits, so the queue worker never parses them; a failing child fails the attempt, which retries. `signing:samples` signs through it too.
 - Signed copies draw their audit trail and stamped text in embedded, subsetted fonts (Noto Sans for Latin, Greek and Cyrillic; Faruma for Thaana in `resources/fonts/`), shaped with `rustybuzz` and ordered with `unicode-bidi`, instead of the standard Helvetica, so names and reasons in those scripts print instead of `?`. Adds `signing:samples` to check the output.
 - Live updates use presence channels (`presence-users.{user}`, `presence-tenants.{tenant}.documents` and `.workflows`), with members known to Reverb by an opaque id; removing a member or disabling an account closes their connections through Reverb's `terminate_connections`, and disabled accounts can't subscribe. Deploy the app and the frontend together; open tabs pick up the new channels when reloaded.

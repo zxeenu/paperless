@@ -25,8 +25,10 @@ import {
     IconArrowRight,
     IconArrowUpRight,
     IconBell,
+    IconBuildingFactory2,
     IconBuildingSkyscraper,
     IconCheck,
+    IconCloud,
     IconFileCertificate,
     IconFileText,
     IconFingerprint,
@@ -34,6 +36,7 @@ import {
     IconHistory,
     IconLock,
     IconMail,
+    IconServer2,
     IconShieldCheck,
     IconSignature,
     IconUserShare,
@@ -296,7 +299,50 @@ const trustPoints: { icon: typeof IconFileText; title: string; description: stri
     },
 ];
 
+/** Where Paperless can run: the same application in each. */
+const deployments: {
+    icon: typeof IconFileText;
+    title: string;
+    summary: string;
+    points: string[];
+}[] = [
+    {
+        icon: IconCloud,
+        title: "Shared instance",
+        summary: "Start quickly on our hosted Paperless.",
+        points: [
+            "Your organization on its own address",
+            "Its documents, members and workflows kept separate from every other",
+            "Updates, monitoring and backups run by us",
+        ],
+    },
+    {
+        icon: IconServer2,
+        title: "Dedicated instance",
+        summary: "A Paperless of your own, hosted by us.",
+        points: [
+            "Its own database, storage and address",
+            "Nothing shared with other organizations",
+            "Updates, monitoring and backups run by us",
+        ],
+    },
+    {
+        icon: IconBuildingFactory2,
+        title: "On premises",
+        summary: "Run it on your own servers or private cloud.",
+        points: [
+            "Documents never leave your network",
+            "Fits your own infrastructure, access and backup rules",
+            "Set up with our help, run by your team",
+        ],
+    },
+];
+
 const faqs: { question: string; answer: string }[] = [
+    {
+        question: "Where does Paperless run?",
+        answer: "Wherever suits you. Use our shared instance, where your organization gets its own address and is kept separate from every other. Choose a dedicated instance, a Paperless of your own with its own database and storage, which we host and look after. Or run it on premises, on your own servers or private cloud, so documents never leave your network. It's the same Paperless in each, and you can move between them later.",
+    },
     {
         question: "Can I take a workflow back after sending it?",
         answer: "Yes. While a workflow is still waiting for signatures, its creator can recall it from the approvals page, giving a reason. Every signatory is told, levels that hadn't started are skipped, and approvals already given stay in the history.",
@@ -595,10 +641,10 @@ export default function Landing({
 
     return (
         <>
-            <Head title="Self-hosted internal PDF approvals">
+            <Head title="Internal PDF approvals">
                 <meta
                     name="description"
-                    content="Paperless replaces expensive enterprise e-sign tooling for internal PDF approvals: organizational workflows, accountability, and a self-hosted audit trail, without a public signing network."
+                    content="Paperless replaces expensive enterprise e-sign tooling for internal PDF approvals: organizational workflows, accountability and an audit trail you control. Use our shared instance, a dedicated instance, or run it on your own servers."
                 />
             </Head>
 
@@ -628,6 +674,9 @@ export default function Landing({
                             </Anchor>
                             <Anchor href="#trust" c={muted} size="sm" fw={600}>
                                 Trust
+                            </Anchor>
+                            <Anchor href="#deployment" c={muted} size="sm" fw={600}>
+                                Deployment
                             </Anchor>
                             <Anchor href="#organizations" c={muted} size="sm" fw={600}>
                                 For organizations
@@ -678,7 +727,7 @@ export default function Landing({
                                     <Box w={7} h={7} bg="#78a96a" style={{ borderRadius: 99 }} />
                                 }
                             >
-                                SELF-HOSTED INTERNAL PDF APPROVALS
+                                INTERNAL PDF APPROVALS
                             </Badge>
                             <Title
                                 order={1}
@@ -715,8 +764,8 @@ export default function Landing({
                             >
                                 Paperless replaces expensive enterprise e-sign tooling for internal
                                 PDF approvals, when you need organizational workflows,
-                                accountability and a self-hosted audit trail more than a public
-                                signing network.
+                                accountability and an audit trail you control more than a public
+                                signing network. Hosted by us, or on your own servers.
                             </Text>
                             <Group mt={32} gap="sm">
                                 {registrationOpen ? (
@@ -834,7 +883,7 @@ export default function Landing({
                                 Enterprise e-sign tools are priced for contracts sent to strangers.
                                 Most approvals never leave the building: a policy, a purchase, a
                                 payment, signed off by the people who work there. Paperless is built
-                                for exactly that, and runs on your own servers.
+                                for exactly that, and runs where you need it.
                             </Text>
                         </Grid.Col>
                         <Grid.Col span={{ base: 12, md: 7 }}>
@@ -1174,6 +1223,82 @@ export default function Landing({
                     </SimpleGrid>
                 </Container>
 
+                <Container size="xl" pb={{ base: 76, md: 112 }} id="deployment">
+                    <Grid mb={50} align="end">
+                        <Grid.Col span={{ base: 12, md: 7 }}>
+                            <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
+                                DEPLOYMENT
+                            </Text>
+                            <Title
+                                order={2}
+                                c={ink}
+                                fz="clamp(2.2rem, 4vw, 3.7rem)"
+                                lh={1.08}
+                                mt="md"
+                                style={{ letterSpacing: "-.065em" }}
+                            >
+                                Run it where your documents belong.
+                            </Title>
+                        </Grid.Col>
+                        <Grid.Col span={{ base: 12, md: 5 }}>
+                            <Text c={muted} lh={1.7} maw={430} ml="auto">
+                                The same Paperless in each. Start on one and move to another as your
+                                needs change.
+                            </Text>
+                        </Grid.Col>
+                    </Grid>
+
+                    <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg">
+                        {deployments.map(({ icon: Icon, title, summary, points }) => (
+                            <Paper
+                                key={title}
+                                p="lg"
+                                radius="lg"
+                                bg="var(--landing-card)"
+                                style={{ border: "1px solid var(--landing-border)" }}
+                            >
+                                <ThemeIcon
+                                    size={40}
+                                    radius="md"
+                                    variant="light"
+                                    color="green"
+                                    mb="md"
+                                >
+                                    <Icon size={20} stroke={1.6} />
+                                </ThemeIcon>
+                                <Text fw={650} c={ink} fz="lg" style={{ letterSpacing: "-.02em" }}>
+                                    {title}
+                                </Text>
+                                <Text c={muted} size="sm" lh={1.7} mt={6}>
+                                    {summary}
+                                </Text>
+                                <Stack gap="xs" mt="md">
+                                    {points.map((point) => (
+                                        <Group
+                                            key={point}
+                                            gap="sm"
+                                            wrap="nowrap"
+                                            align="flex-start"
+                                        >
+                                            <ThemeIcon
+                                                size={20}
+                                                radius="xl"
+                                                color="green"
+                                                variant="light"
+                                            >
+                                                <IconCheck size={12} />
+                                            </ThemeIcon>
+                                            <Text size="sm" c={muted} lh={1.6}>
+                                                {point}
+                                            </Text>
+                                        </Group>
+                                    ))}
+                                </Stack>
+                            </Paper>
+                        ))}
+                    </SimpleGrid>
+                </Container>
+
                 <Box
                     id="organizations"
                     py={{ base: 76, md: 108 }}
@@ -1202,7 +1327,7 @@ export default function Landing({
                                 <Text c={muted} fz={{ base: "md", md: "lg" }} lh={1.8} maw={650}>
                                     {registrationOpen
                                         ? "Create your organization in a few minutes and invite your team. For a larger rollout, we can help map your people, roles and document processes before you go live."
-                                        : "Paperless is introduced one organization at a time. We work with you to understand your people, roles and document processes, then agree the right setup together."}
+                                        : "Paperless is introduced one organization at a time. We work with you to understand your people, roles and document processes, then agree the right setup together, on our shared instance, a dedicated one, or your own servers."}
                                 </Text>
                                 {contactEmail ? (
                                     <Group mt="lg" gap="md">
