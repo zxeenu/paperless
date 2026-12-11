@@ -5,6 +5,7 @@ use crate::config::trusted_external_domains::TrustedExternalDomains;
 use crate::config::trusted_proxies::TrustedProxies;
 use crate::http::middleware::clean_text_input::clean_text_input;
 use crate::http::middleware::remember_origin::remember_origin;
+use crate::http::middleware::security_headers::security_headers;
 use crate::http::middleware::{HandleInertiaRequests, SharedPageProps, example_middleware};
 use crate::models::User;
 use crate::notifications::mailpit::MailpitTransport;
@@ -108,6 +109,7 @@ pub fn configure() -> ApplicationBuilder {
                 // Before anything reads the input, so validation and handlers see it clean.
                 web.prepend(clean_text_input)
                     .append(remember_origin)
+                    .append(security_headers)
                     .append(inertia::middleware(HandleInertiaRequests))
                     .append(example_middleware);
             });

@@ -601,6 +601,14 @@ Uploaded PDFs, signatures and logos are opened in a separate process, never in t
 - `UPLOAD_SANDBOX_SECONDS` (default 30): the most CPU time, and the longest wall-clock time, one check may take.
 - Nothing else to deploy: the child is the same binary, so the Docker image needs no changes.
 
+### Security headers
+
+Every page carries a Content-Security-Policy with a fresh nonce for its scripts, `Referrer-Policy`, `Permissions-Policy` and `Cross-Origin-Opener-Policy`; the framework adds `X-Frame-Options: SAMEORIGIN` and `nosniff`, and production adds `Strict-Transport-Security` (a year, with subdomains). Traefik sets HSTS and `nosniff` on the storage and websocket hosts.
+
+- `CSP_MODE` (default `report`): `report` sends the policy as `Content-Security-Policy-Report-Only`, so browsers block nothing and report what they would have to `POST /api/csp-reports`, logged as a warning ("Content-Security-Policy violation"); `enforce` makes browsers block it; `off` sends no policy.
+- **Switching to enforce:** after a deploy, use the app for a while (sign in, upload, sign a document, open the PDF viewer), check the logs for violations, fix any, then set `CSP_MODE=enforce` in `infra/production/.env` and `docker compose up -d`.
+- **HSTS is hard to undo:** browsers remember it for a year, for every subdomain. Every organization must be served over HTTPS, which the wildcard certificate covers.
+
 ### Telegram ops group
 
 Paperless can report to a Telegram group: a daily heartbeat (sent through the queue, so its arrival shows the scheduler, queue worker and database all work) and alerts within five minutes of failed jobs or a stuck queue, at most one an hour per problem. Every message starts with the app name and `APP_ENV`, so one group can serve production and test servers alike. It can't tell you the whole server is down; for that, point an outside check such as UptimeRobot at `https://DOMAIN/up`.

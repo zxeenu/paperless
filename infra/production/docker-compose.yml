@@ -21,6 +21,8 @@ x-app: &app
         APP_NAME: ${APP_NAME:-Paperless}
         APP_ENV: production
         APP_DEBUG: "false"
+        # report, then enforce once production logs no Content-Security-Policy violations.
+        CSP_MODE: ${CSP_MODE:-report}
         APP_KEY: ${APP_KEY:?}
         APP_URL: https://${DOMAIN}
         PLATFORM_DOMAIN: ${DOMAIN}
@@ -148,6 +150,11 @@ services:
             traefik.http.routers.reverb.priority: "30"
             traefik.http.routers.reverb.entrypoints: websecure
             traefik.http.routers.reverb.tls: "true"
+            # The app sends its own security headers; these hosts are Traefik's to secure.
+            traefik.http.routers.reverb.middlewares: reverb-headers
+            traefik.http.middlewares.reverb-headers.headers.stsSeconds: "31536000"
+            traefik.http.middlewares.reverb-headers.headers.stsIncludeSubdomains: "true"
+            traefik.http.middlewares.reverb-headers.headers.contentTypeNosniff: "true"
             traefik.http.services.reverb.loadbalancer.server.port: "8080"
 
     # The malware scanner (clamd, with freshclam updating its signatures), on the private network
@@ -223,6 +230,11 @@ services:
             traefik.http.routers.storage.priority: "30"
             traefik.http.routers.storage.entrypoints: websecure
             traefik.http.routers.storage.tls: "true"
+            traefik.http.routers.storage.middlewares: storage-headers
+            traefik.http.middlewares.storage-headers.headers.stsSeconds: "31536000"
+            traefik.http.middlewares.storage-headers.headers.stsIncludeSubdomains: "true"
+            traefik.http.middlewares.storage-headers.headers.contentTypeNosniff: "true"
+            traefik.http.middlewares.storage-headers.headers.referrerPolicy: no-referrer
             traefik.http.services.storage.loadbalancer.server.port: "9000"
         networks: [paperless]
 

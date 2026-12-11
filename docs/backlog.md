@@ -21,7 +21,6 @@ One item per area, for what isn't covered elsewhere. Each links to its own secti
         - Either way: expiry is a setting (off by default, as current guidance against forced rotation recommends; on for organizations that require it), checked at sign-in, with the person asked to choose a new one and warned a few days ahead. Reuse of the last N is refused. The app isn't live, so the `users` create migration changes in place.
     - [ ] Impersonation controls: reason required, time-limited, never while signing, shown to the impersonated person afterwards (in their notifications and sign-in history), and an organization setting to forbid it outside support requests.
 - [ ] **Application security.** CSRF is on everywhere (the framework's `PreventRequestForgery`), and sign-in, registration and presigned URLs are throttled; add:
-    - [ ] Security headers and CSP (Deployment and operations).
     - [ ] Review CORS: only the app's own origins, and RustFS's bucket CORS limited to the platform domain and organization domains, for the presigned `PUT`.
     - [ ] Brute-force protection beyond rate limits: back off per account after repeated failures, and alert the person on a sign-in from somewhere new.
     - [ ] SSRF: the app only calls Telegram's API and Mailpit, never a URL a person typed. Keep it that way, and when webhooks for integrations arrive (Someday), refuse private and link-local addresses and follow no redirects.
