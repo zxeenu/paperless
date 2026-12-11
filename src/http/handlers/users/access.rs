@@ -9,11 +9,13 @@ use laravel::validation::InvalidInput;
 use serde::Serialize;
 
 use crate::http::handlers::roles::{PermissionOption, permission_options};
+use crate::messages::Message;
 use crate::models::user_log::change;
 use crate::models::{
     GrantStatus, Permission, PermissionAssignment, PermissionName, Role, RoleAssignment, TenantPermission, User,
     UserLog,
 };
+use crate::two_factor;
 
 /// Changes a role assignment or direct grant, as the access screens send it.
 #[laravel::input]
@@ -30,6 +32,9 @@ pub struct UpdateGrantRequest {
 pub struct TenantAccess {
     /// Every permission the user holds right now, through roles or directly.
     pub held: Vec<PermissionName>,
+    /// Whether a permission that needs two-factor sign-in would send them to set it up first:
+    /// they don't have it, and aren't exempt.
+    pub would_set_up_two_factor: bool,
     pub roles: Vec<RoleAssignmentItem>,
     pub permissions: Vec<PermissionAssignmentItem>,
     /// The tenant's roles, which can be assigned.
@@ -65,6 +70,8 @@ pub struct RoleOption {
     pub id: uuid::Uuid,
     pub name: String,
     pub active: bool,
+    /// Whether it grants a permission whose holders must sign in with two-factor.
+    pub requires_two_factor: bool,
 }
 
 pub async fn tenant_access(tenant_id: uuid::Uuid, user: &User) -> laravel::Result<TenantAccess> {
@@ -114,26 +121,52 @@ pub async fn tenant_access(tenant_id: uuid::Uuid, user: &User) -> laravel::Resul
         })
         .collect();
 
-    let role_options = Role::query()
+    let mut role_options = Vec::new();
+    for role in Role::query()
         .filter(Role::tenant_id.eq(tenant_id) & Role::deleted_at.is_null())
         .order_by(Role::name.asc())
         .get()
         .await?
-        .into_iter()
-        .map(|role| RoleOption {
+    {
+        role_options.push(RoleOption {
             id: role.id,
             active: role.deactivated_at.is_none(),
+            requires_two_factor: privileged(&role.granted_permissions().await?),
             name: role.name,
-        })
-        .collect();
+        });
+    }
 
     Ok(TenantAccess {
+        would_set_up_two_factor: would_set_up_two_factor(user).await?,
         held: user.held_permissions(tenant_id).await?,
         roles,
         permissions,
         role_options,
         permission_options: permission_options(tenant_id).await?,
     })
+}
+
+fn privileged(permissions: &[PermissionName]) -> bool {
+    permissions
+        .iter()
+        .any(|permission| two_factor::PRIVILEGED.contains(permission))
+}
+
+async fn would_set_up_two_factor(user: &User) -> laravel::Result<bool> {
+    Ok(!user.has_two_factor() && !two_factor::is_exempt(user).await?)
+}
+
+/// The message after giving `user` access to `permissions`: `granted`, and a warning when one of
+/// them needs two-factor sign-in they'll be asked to set up before they can carry on.
+pub async fn granted_message(granted: String, user: &User, permissions: &[PermissionName]) -> laravel::Result<Message> {
+    if privileged(permissions) && would_set_up_two_factor(user).await? {
+        return Ok(Message::warning(format!(
+            "{granted} {} doesn't have two-factor sign-in yet, so they'll be asked to set it up before they can carry on.",
+            user.name
+        )));
+    }
+
+    Ok(Message::info(granted))
 }
 
 /// Gives the user one of the tenant's roles. Returns the role.

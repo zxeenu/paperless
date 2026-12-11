@@ -27170,9 +27170,13 @@
                     },
                     "active": {
                         "type": "boolean"
+                    },
+                    "requires_two_factor": {
+                        "type": "boolean",
+                        "description": "Whether it grants a permission whose holders must sign in with two-factor."
                     }
                 },
-                "required": ["id", "name", "active"]
+                "required": ["id", "name", "active", "requires_two_factor"]
             },
             "RolesPageProps": {
                 "type": "object",
@@ -27413,6 +27417,10 @@
                     "two_factor_enabled": {
                         "type": "boolean",
                         "description": "Whether signing in asks for a code from their authenticator app."
+                    },
+                    "few_recovery_codes": {
+                        "type": ["string", "null"],
+                        "description": "Why they should make new recovery codes, when they're running out."
                     }
                 },
                 "required": ["title", "profile", "notifications", "two_factor_enabled"]
@@ -28046,6 +28054,10 @@
                         },
                         "description": "Every permission the user holds right now, through roles or directly."
                     },
+                    "would_set_up_two_factor": {
+                        "type": "boolean",
+                        "description": "Whether a permission that needs two-factor sign-in would send them to set it up first:\nthey don't have it, and aren't exempt."
+                    },
                     "roles": {
                         "type": "array",
                         "items": {
@@ -28073,7 +28085,14 @@
                         "description": "The permissions the tenant is allowed, which can be granted directly."
                     }
                 },
-                "required": ["held", "roles", "permissions", "role_options", "permission_options"]
+                "required": [
+                    "held",
+                    "would_set_up_two_factor",
+                    "roles",
+                    "permissions",
+                    "role_options",
+                    "permission_options"
+                ]
             },
             "TenantConfigItem": {
                 "type": "object",
@@ -28190,6 +28209,10 @@
                         "format": "uint64",
                         "minimum": 0,
                         "description": "How many unused recovery codes they have."
+                    },
+                    "few_recovery_codes": {
+                        "type": ["string", "null"],
+                        "description": "Why they should make new recovery codes, when they're running out."
                     }
                 },
                 "required": ["title", "enabled", "required", "recovery_codes_left"]

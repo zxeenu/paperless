@@ -20,6 +20,8 @@ pub struct TwoFactorPageProps {
     pub setup: Option<TwoFactorSetup>,
     /// How many unused recovery codes they have.
     pub recovery_codes_left: u64,
+    /// Why they should make new recovery codes, when they're running out.
+    pub few_recovery_codes: Option<String>,
 }
 
 /// What an authenticator app needs to add the account.
@@ -69,6 +71,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
             required,
             setup,
             recovery_codes_left: two_factor::recovery_codes_left(&user) as u64,
+            few_recovery_codes: two_factor::few_recovery_codes_warning(&user),
         },
     ))
 }

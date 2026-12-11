@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- You're warned when you're down to two recovery codes or fewer, when you sign in and in Settings, so you can make new ones before losing your phone locks you out. Giving someone a role or permission that needs two-factor sign-in now tells you if they'll have to set it up first.
+
 - Each member now has a log of changes to their account: details, password resets, roles and permissions, two-factor sign-in, leaving and rejoining the organization, and who made each change. Open it with "View log" on the Users page.
 
 - The Users page has a Removed tab listing people removed from your organization. Reactivate someone to let them back in with the roles and permissions they had; groups and shared folders need adding again.

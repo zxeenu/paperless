@@ -7,9 +7,8 @@ use laravel::validation::ValidRequest;
 use route_macros::post;
 
 use super::super::membership_tenant;
-use crate::http::handlers::users::access::assign_role;
+use crate::http::handlers::users::access::{assign_role, granted_message};
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
-use crate::messages::Message;
 use crate::models::User;
 
 #[laravel::input]
@@ -41,13 +40,8 @@ pub async fn handler(
     let tenant = membership_tenant(request.tenant_id, user.id).await?;
     let role = assign_role(tenant.id, user.id, request.role_id, request.expires_at, admin.id).await?;
 
-    Ok(inertia
-        .flash(
-            "message",
-            Message::info(format!(
-                "{} now has the {} role in {}.",
-                user.name, role.name, tenant.name
-            )),
-        )
-        .back())
+    let granted = format!("{} now has the {} role in {}.", user.name, role.name, tenant.name);
+    let message = granted_message(granted, &user, &role.granted_permissions().await?).await?;
+
+    Ok(inertia.flash("message", message).back())
 }

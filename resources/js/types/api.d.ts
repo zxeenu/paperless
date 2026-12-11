@@ -3879,6 +3879,8 @@ export interface components {
             id: string;
             name: string;
             active: boolean;
+            /** @description Whether it grants a permission whose holders must sign in with two-factor. */
+            requires_two_factor: boolean;
         };
         RolesPageProps: {
             title: string;
@@ -3966,6 +3968,8 @@ export interface components {
             telegram?: components["schemas"]["TelegramSettings"] | null;
             /** @description Whether signing in asks for a code from their authenticator app. */
             two_factor_enabled: boolean;
+            /** @description Why they should make new recovery codes, when they're running out. */
+            few_recovery_codes?: string | null;
         };
         SettingsProfile: {
             name: string;
@@ -4207,6 +4211,11 @@ export interface components {
         TenantAccess: {
             /** @description Every permission the user holds right now, through roles or directly. */
             held: components["schemas"]["PermissionName"][];
+            /**
+             * @description Whether a permission that needs two-factor sign-in would send them to set it up first:
+             *     they don't have it, and aren't exempt.
+             */
+            would_set_up_two_factor: boolean;
             roles: components["schemas"]["RoleAssignmentItem"][];
             permissions: components["schemas"]["PermissionAssignmentItem"][];
             /** @description The tenant's roles, which can be assigned. */
@@ -4263,6 +4272,8 @@ export interface components {
              * @description How many unused recovery codes they have.
              */
             recovery_codes_left: number;
+            /** @description Why they should make new recovery codes, when they're running out. */
+            few_recovery_codes?: string | null;
         };
         /** @description A setting's new value: text, `true`/`false`, a number or an object, as the setting's type says. */
         UpdateConfigRequest: {

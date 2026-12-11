@@ -8,17 +8,13 @@ This file is near-term work. The security and compliance backlog, and ideas for 
 
 ## Next up
 
-- [ ] **Two-factor sign-in, what's left.** The authenticator app (TOTP), recovery codes, the requirement and resets work (see Users and accounts in `docs/features.md`). Still to do:
-    - [ ] Warn on the Settings page and at sign-in when two recovery codes or fewer are left.
-    - [ ] Granting a privileged role (`two_factor::PRIVILEGED`) to someone without two-factor says they'll be asked to set it up before they can carry on.
-    - [ ] Passkeys (WebAuthn) as a second kind of factor.
+- [ ] **The threat model** (the first item under Before a pilot): the rest of that list builds on it.
 
 ## Before a pilot
 
 What a first real organization needs before it relies on Paperless, ahead of broader features. Most of it is tracked in its own section; this is the gate.
 
 - [ ] **Threat model and data-flow diagram,** first, since it makes everything below concrete and gives an auditor something to review. In `docs/security.md`: the assets (documents, signatures, audit trail, accounts, secrets), who might attack and how (an outsider, a malicious member, a compromised admin, a hostile file, a careless operator), the trust boundaries (browser, app, queue worker, Postgres, RustFS, Reverb, Traefik, mail, Telegram), and every flow across them (sign-in, upload, webhook, signing, download, notifications, impersonation). Each threat names its control, or the roadmap item that adds it. A diagram of the same, kept next to it and updated when a flow changes.
-- [ ] Two-factor sign-in: what's left (Next up).
 - [ ] Malware quarantine and sandboxed PDF processing (Documents and uploads).
 - [ ] **A rehearsed restore.** Encrypted, off-server backups of Postgres and the bucket, and a restore rehearsed end to end on a separate machine, timed, with the steps written down (see Backups in `docs/backlog.md`).
 - [ ] **Explicit audit and export behaviour:** what an organization can export about a workflow and its documents, in what format, and how someone outside Paperless checks it (an immutable audit export with a signed summary; see Audit evidence).
@@ -158,6 +154,7 @@ Nothing that was committed should lose its message because a send failed. Every 
 
 ## Sign-in
 
+- [ ] **Passkeys (WebAuthn)** as a second kind of factor beside the authenticator app (see Two-factor sign-in under Users and accounts in `docs/features.md`): registering and naming keys under Settings → Security, signing in with one at the challenge, removing them, and what an admin's reset clears.
 - [ ] **Required email domains per organization.** A platform-admin setting listing the email domains an organization's members must use (for example `acme.com`), or none for any address. Platform admins are exempt.
     - [ ] Enforce it wherever someone joins or changes email: adding members (`users.manage`), adding to an organization on the platform, the first admin when creating one, and editing a member's email (on the organization's Users page and the platform's All users page).
     - [ ] Existing members whose email is outside the domains stay members, but can't sign in until an admin changes their email to match. Their sign-in fails after the password is checked, with a message to contact their organization's admin, so it reveals nothing to anyone without the password. Turning the rule on or adding domains isn't refused because of them.

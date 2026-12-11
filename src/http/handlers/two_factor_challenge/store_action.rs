@@ -7,6 +7,7 @@ use route_macros::post;
 use crate::http::handlers::public::login_action::home;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::http::middleware::ensure_two_factor::ensure_two_factor;
+use crate::messages::Message;
 use crate::models::User;
 use crate::two_factor::{self, Change};
 
@@ -83,6 +84,10 @@ pub async fn handler(
             },
         )
         .await?;
+    }
+
+    if let Some(warning) = two_factor::few_recovery_codes_warning(&user) {
+        laravel::inertia::flash("message", Message::warning(warning))?;
     }
 
     home(&user, &request.request().host()).await

@@ -17,6 +17,7 @@ import {
 } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import {
+    IconAlertTriangle,
     IconBell,
     IconBrandTelegram,
     IconExternalLink,
@@ -308,9 +309,14 @@ function PasswordForm() {
     );
 }
 
-function TwoFactorCard({ enabled }: { enabled: boolean }) {
+function TwoFactorCard({ enabled, warning }: { enabled: boolean; warning?: string | null }) {
     return (
         <Paper withBorder radius="sm" p="md" mt="md">
+            {warning && (
+                <Alert color="orange" icon={<IconAlertTriangle size={16} />} mb="sm">
+                    {warning}
+                </Alert>
+            )}
             <Group justify="space-between" wrap="nowrap">
                 <Box>
                     <Group gap="xs">
@@ -343,6 +349,7 @@ export default function SettingsIndex({
     notifications,
     telegram,
     two_factor_enabled,
+    few_recovery_codes,
 }: PageProps) {
     return (
         <Stack gap="lg">
@@ -361,7 +368,17 @@ export default function SettingsIndex({
                             Telegram
                         </Tabs.Tab>
                     )}
-                    <Tabs.Tab value="security" leftSection={<IconLock size={16} />}>
+                    <Tabs.Tab
+                        value="security"
+                        leftSection={<IconLock size={16} />}
+                        rightSection={
+                            few_recovery_codes ? (
+                                <Badge size="xs" circle color="orange" aria-label="Needs attention">
+                                    !
+                                </Badge>
+                            ) : undefined
+                        }
+                    >
                         Security
                     </Tabs.Tab>
                 </Tabs.List>
@@ -394,7 +411,7 @@ export default function SettingsIndex({
                 )}
 
                 <Tabs.Panel value="security">
-                    <TwoFactorCard enabled={two_factor_enabled} />
+                    <TwoFactorCard enabled={two_factor_enabled} warning={few_recovery_codes} />
                     <PasswordForm />
                 </Tabs.Panel>
             </Tabs>

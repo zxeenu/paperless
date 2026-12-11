@@ -94,6 +94,20 @@ function ExpiryPicker({
     );
 }
 
+/** For a role or permission whose holders must sign in with two-factor. */
+function TwoFactorNote({ setUp }: { setUp: boolean }) {
+    return (
+        <Group gap={6} wrap="nowrap" align="flex-start">
+            <TwoFactorBadge />
+            <Text size="xs" c={setUp ? "orange" : "dimmed"}>
+                {setUp
+                    ? "They don't have two-factor sign-in yet, so they'll be asked to set it up before they can carry on."
+                    : "Holders must sign in with two-factor. They won't need to set anything up."}
+            </Text>
+        </Group>
+    );
+}
+
 function AssignRoleForm({ context, onDone }: { context: Context; onDone: () => void }) {
     const form = useForm({ role_id: "", expires_at: null as string | null });
     const held = new Set(context.access.roles.map((assignment) => assignment.role_id));
@@ -129,6 +143,10 @@ function AssignRoleForm({ context, onDone }: { context: Context; onDone: () => v
                     error={form.errors.role_id}
                     nothingFoundMessage="They already have every role."
                 />
+                {context.access.role_options.find((role) => role.id === form.data.role_id)
+                    ?.requires_two_factor && (
+                    <TwoFactorNote setUp={context.access.would_set_up_two_factor} />
+                )}
                 <ExpiryPicker
                     value={form.data.expires_at}
                     onChange={(value) => form.setData("expires_at", value)}
@@ -187,13 +205,7 @@ function GrantPermissionForm({ context, onDone }: { context: Context; onDone: ()
                             {chosen.description}
                         </Text>
                         {chosen.requires_two_factor && (
-                            <Group gap={6} wrap="nowrap">
-                                <TwoFactorBadge />
-                                <Text size="xs" c="dimmed">
-                                    They'll have to set up two-factor sign-in before they can carry
-                                    on, if they haven't.
-                                </Text>
-                            </Group>
+                            <TwoFactorNote setUp={context.access.would_set_up_two_factor} />
                         )}
                     </Stack>
                 )}

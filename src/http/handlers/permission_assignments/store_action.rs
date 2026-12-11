@@ -6,9 +6,8 @@ use laravel::time::Timestamp;
 use laravel::validation::ValidRequest;
 use route_macros::post;
 
-use crate::http::handlers::users::access::grant_permission;
+use crate::http::handlers::users::access::{grant_permission, granted_message};
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
-use crate::messages::Message;
 use crate::models::{PermissionName, TenantUser, User, UserPolicy};
 use crate::tenancy::current_tenant_id;
 
@@ -47,14 +46,8 @@ pub async fn handler(
 
     grant_permission(tenant_id, user.id, request.permission, request.expires_at, viewer.id).await?;
 
-    Ok(inertia
-        .flash(
-            "message",
-            Message::info(format!(
-                "{} can now {}.",
-                user.name,
-                request.permission.label().to_lowercase()
-            )),
-        )
-        .back())
+    let granted = format!("{} can now {}.", user.name, request.permission.label().to_lowercase());
+    let message = granted_message(granted, &user, &[request.permission]).await?;
+
+    Ok(inertia.flash("message", message).back())
 }

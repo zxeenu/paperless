@@ -7,9 +7,8 @@ use laravel::validation::ValidRequest;
 use route_macros::post;
 
 use super::super::membership_tenant;
-use crate::http::handlers::users::access::grant_permission;
+use crate::http::handlers::users::access::{grant_permission, granted_message};
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
-use crate::messages::Message;
 use crate::models::{PermissionName, User};
 
 #[laravel::input]
@@ -41,15 +40,13 @@ pub async fn handler(
     let tenant = membership_tenant(request.tenant_id, user.id).await?;
     grant_permission(tenant.id, user.id, request.permission, request.expires_at, admin.id).await?;
 
-    Ok(inertia
-        .flash(
-            "message",
-            Message::info(format!(
-                "{} can now {} in {}.",
-                user.name,
-                request.permission.label().to_lowercase(),
-                tenant.name
-            )),
-        )
-        .back())
+    let granted = format!(
+        "{} can now {} in {}.",
+        user.name,
+        request.permission.label().to_lowercase(),
+        tenant.name
+    );
+    let message = granted_message(granted, &user, &[request.permission]).await?;
+
+    Ok(inertia.flash("message", message).back())
 }

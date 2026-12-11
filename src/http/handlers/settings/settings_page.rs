@@ -8,6 +8,7 @@ use crate::http::handlers::telegram_account::bot_to_connect;
 use crate::models::{NotificationChannel, NotificationSettings, TelegramAccount, TelegramConnection, Tenant, User};
 use crate::notifications::available_channels;
 use crate::tenancy::current_tenant_id;
+use crate::two_factor;
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct SettingsPageProps {
@@ -20,6 +21,8 @@ pub struct SettingsPageProps {
     pub telegram: Option<TelegramSettings>,
     /// Whether signing in asks for a code from their authenticator app.
     pub two_factor_enabled: bool,
+    /// Why they should make new recovery codes, when they're running out.
+    pub few_recovery_codes: Option<String>,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -91,6 +94,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
             notifications,
             telegram,
             two_factor_enabled: user.has_two_factor(),
+            few_recovery_codes: two_factor::few_recovery_codes_warning(&user),
         },
     ))
 }

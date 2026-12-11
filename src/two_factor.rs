@@ -171,6 +171,25 @@ pub fn recovery_codes_left(user: &User) -> usize {
     user.two_factor_recovery_codes.as_deref().map_or(0, Vec::len)
 }
 
+/// With this many recovery codes left, or fewer, people are told to make new ones.
+pub const FEW_RECOVERY_CODES: usize = 2;
+
+/// Why the person should make new recovery codes, when they're running out: losing their phone
+/// with none left would lock them out.
+pub fn few_recovery_codes_warning(user: &User) -> Option<String> {
+    let left = recovery_codes_left(user);
+    (user.has_two_factor() && left <= FEW_RECOVERY_CODES).then(|| {
+        let codes = match left {
+            0 => "no recovery codes".to_string(),
+            1 => "1 recovery code".to_string(),
+            n => format!("{n} recovery codes"),
+        };
+        format!(
+            "You have {codes} left. Make new ones under Settings → Security, so losing your phone doesn't lock you out."
+        )
+    })
+}
+
 /// New recovery codes, such as `k3v9q-2xm7p`: the codes to show once, and their hashes to store.
 pub fn new_recovery_codes() -> (Vec<String>, Vec<String>) {
     (0..RECOVERY_CODE_COUNT)

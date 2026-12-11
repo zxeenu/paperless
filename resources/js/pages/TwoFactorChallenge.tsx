@@ -126,8 +126,11 @@ export default function TwoFactorChallenge({ organization_name, logo_url }: Page
                         </Anchor>
                     </Text>
                     <Text c="dimmed" size="xs" ta="center">
-                        No phone and no recovery codes? Ask your organization's administrator to
-                        reset your two-factor sign-in.
+                        No phone and no recovery codes? Ask{" "}
+                        {organization_name
+                            ? `an administrator of ${organization_name}`
+                            : "a platform administrator"}{" "}
+                        to reset your two-factor sign-in.
                     </Text>
                 </Stack>
             </Container>

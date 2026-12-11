@@ -1,6 +1,6 @@
 import { Link, usePage } from "@inertiajs/react";
-import { Anchor, Badge, Group, Stack, Text } from "@mantine/core";
-import { IconArrowLeft, IconShieldCheck } from "@tabler/icons-react";
+import { Alert, Anchor, Badge, Group, Stack, Text } from "@mantine/core";
+import { IconAlertTriangle, IconArrowLeft, IconShieldCheck } from "@tabler/icons-react";
 import PageHeader from "@/components/PageHeader";
 import { Card, PasswordAction, RecoveryCodes, SetupSteps } from "@/components/TwoFactorSetup";
 import type { components } from "@/types/api";
@@ -13,6 +13,7 @@ export default function TwoFactor({
     required,
     setup,
     recovery_codes_left,
+    few_recovery_codes,
 }: PageProps) {
     const { flash } = usePage();
     const freshCodes = Array.isArray(flash.recovery_codes)
@@ -46,6 +47,12 @@ export default function TwoFactor({
                             </Text>
                         </Group>
                     </Card>
+                    {few_recovery_codes && !freshCodes && (
+                        <Alert color="orange" icon={<IconAlertTriangle size={16} />}>
+                            You're running out of recovery codes. Make new ones below, so losing
+                            your phone doesn't lock you out.
+                        </Alert>
+                    )}
                     <Card title="New recovery codes">
                         <Text size="sm">
                             Makes a new set of recovery codes. The old ones stop working.

@@ -414,3 +414,102 @@ async fn the_platform_exempts_shared_accounts_by_email(app: Application) -> lara
 
     Ok(())
 }
+
+#[laravel::test]
+async fn running_out_of_recovery_codes_is_warned_about(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let mut user = member_of(&tenant, User::factory().create().await?).await?;
+    let (codes, hashed) = two_factor::new_recovery_codes();
+    user.update()
+        .two_factor_recovery_codes(Some(hashed[..3].to_vec()))
+        .await?;
+
+    let settings = |user: &User| app.get("/settings").header("Host", &tenant.domain).acting_as(user);
+    settings(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("few_recovery_codes", serde_json::Value::Null);
+
+    let password = app
+        .post("/login")
+        .header("Host", &tenant.domain)
+        .json(json!({ "email": user.email, "password": "password" }))
+        .await;
+    let signed_in = app
+        .post("/two-factor-challenge")
+        .header("Host", &tenant.domain)
+        .with_cookies_from(&password)
+        .json(json!({ "recovery_code": codes[0] }))
+        .await;
+    signed_in.assert_authenticated_as(&user);
+
+    // Two left: the first page after signing in says so, and so do the settings pages.
+    app.get("/dashboard")
+        .header("Host", &tenant.domain)
+        .with_cookies_from(&signed_in)
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .flash("message.type", "warning");
+    let user = fresh(&user).await?;
+    settings(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals(
+            "few_recovery_codes",
+            "You have 2 recovery codes left. Make new ones under Settings → Security, so losing your phone doesn't lock you out.",
+        );
+    app.get("/settings/two-factor")
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has("few_recovery_codes");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn granting_a_privileged_permission_says_two_factor_will_be_needed(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let manager = member_of(&tenant, User::factory().create().await?).await?;
+    grant(tenant.id, &manager, PermissionName::ManageAccess).await?;
+    let without = member_of(&tenant, User::factory().without_two_factor().create().await?).await?;
+    let with = member_of(&tenant, User::factory().create().await?).await?;
+    app::testing::allow(tenant.id, &[PermissionName::ManageRoles, PermissionName::ViewUsers]).await?;
+
+    let give = |user: &User, permission: &str| {
+        app.post(format!("/users/{}/permission-assignments", user.id))
+            .header("Host", &tenant.domain)
+            .acting_as(&manager)
+            .json(json!({ "permission": permission }))
+    };
+
+    let response = give(&without, "roles.manage").await;
+    response.assert_redirect();
+    app.get(format!("/users/{}/access", without.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&manager)
+        .with_cookies_from(&response)
+        .await
+        .assert_inertia()
+        .flash("message.type", "warning")
+        .equals("access.would_set_up_two_factor", true);
+
+    for (user, permission) in [(&with, "roles.manage"), (&without, "users.view")] {
+        let response = give(user, permission).await;
+        response.assert_redirect();
+        app.get(format!("/users/{}/access", user.id))
+            .header("Host", &tenant.domain)
+            .acting_as(&manager)
+            .with_cookies_from(&response)
+            .await
+            .assert_inertia()
+            .flash("message.type", "info");
+    }
+
+    Ok(())
+}
