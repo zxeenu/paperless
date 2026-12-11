@@ -82,6 +82,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The Content-Security-Policy allows Mailpit and the storage console in `connect-src` in local development, so the sidebar's check for running local tools no longer reports violations.
 - The RustFS webhook token is compared in constant time, and Telegram Bot API errors no longer carry the bot token (`telegram::without_token`), so it stays out of error logs, failed jobs and alerts. The framework's HTTP client still logs the full URL at debug level and in tracing spans; keep `LOG_LEVEL` at `info` or above in production.
 - The two-factor challenge's "no phone and no recovery codes" line names the organization to ask, or a platform administrator on the platform domain, instead of "your organization's administrator" everywhere.
 - The access screens (the organization's Access page and the platform's user page) mark held permissions that need two-factor sign-in with the shield, through `PermissionBadge`.
