@@ -6,6 +6,7 @@ use laravel::routing::Bound;
 use route_macros::get;
 use serde::Serialize;
 
+use super::fields_update_action::may_place_new_boxes;
 use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::{
     Document, DocumentPolicy, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
@@ -89,6 +90,12 @@ pub struct ApprovalsAbilities {
     pub withdraw_recall: bool,
     /// Cancel it: `DocumentWorkflowPolicy::cancel`, while it's running or waiting on a recall.
     pub cancel: bool,
+    /// Remove signatories who haven't decided, add new ones and place their boxes:
+    /// `DocumentWorkflowPolicy::change_signatories`, while it's running and no recall is waiting.
+    pub change_signatories: bool,
+    /// Place the boxes of signatories added since it started, while one of them is still to
+    /// decide: its creator, or whoever may change its signatories (`may_place_new_boxes`).
+    pub place_new_boxes: bool,
 }
 
 /// Who cancelled the workflow, when and why.
@@ -169,6 +176,16 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
         .load((
             DocumentWorkflow::original_document,
             DocumentWorkflow::created_by_user,
+            DocumentWorkflow::levels
+                .query(|levels| levels.filter(DocumentWorkflowLevel::deleted_at.is_null()))
+                .with(
+                    DocumentWorkflowLevel::participants
+                        .query(|participants| participants.filter(DocumentWorkflowParticipant::deleted_at.is_null()))
+                        .with(
+                            DocumentWorkflowParticipant::fields
+                                .query(|fields| fields.filter(DocumentWorkflowField::deleted_at.is_null())),
+                        ),
+                ),
             DocumentWorkflow::audit_logs
                 .query(|logs| {
                     logs.order_by(DocumentWorkflowAuditLog::created_at.desc())
@@ -227,6 +244,14 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
         },
         withdraw_recall: pending_request.is_some_and(|request| request.requested_by.id == user.id),
         cancel: workflow.allows(WorkflowAction::Cancel) && user.can(DocumentWorkflowPolicy::cancel, &workflow).await?,
+        place_new_boxes: may_place_new_boxes(
+            &user,
+            &workflow,
+            workflow.levels.iter().flat_map(|level| level.participants.iter()),
+        )
+        .await?,
+        change_signatories: workflow.allows(WorkflowAction::ChangeSignatories)
+            && user.can(DocumentWorkflowPolicy::change_signatories, &workflow).await?,
         update: workflow.allows(WorkflowAction::Edit) && user.can(DocumentWorkflowPolicy::update, &workflow).await?,
         download: user.can(DocumentPolicy::download, &*workflow.original_document).await?,
         retry_signing: workflow.allows(WorkflowAction::MakeSignedCopy)

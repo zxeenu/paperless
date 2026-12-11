@@ -29,7 +29,9 @@ import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
 import { CancelButton, CancellationNotice } from "@/components/WorkflowCancellation";
+import WorkflowChanges from "@/components/WorkflowChanges";
 import { RecallButton, RecallNotice } from "@/components/WorkflowRecall";
+import { AddSignatoryModal, RemoveSignatoryModal } from "@/components/WorkflowSignatoryChanges";
 import { openDocument, openSignedDocument } from "@/lib/documents";
 import { formatBytes, formatDate } from "@/lib/format";
 import { describeActivity } from "@/lib/workflows";
@@ -255,8 +257,15 @@ function ApprovedDocuments({ workflow }: Pick<PageProps, "workflow">) {
 }
 
 export default function WorkflowApprovals({ workflow, levels, history }: PageProps) {
+    type Level = PageProps["levels"][number];
+    type Approver = Level["approvers"][number];
+    const [removing, setRemoving] = useState<{ approver: Approver; level: Level } | null>(null);
+    const [adding, setAdding] = useState<Level | null>(null);
+    const changing = workflow.can.change_signatories;
+
     return (
         <Stack gap="lg">
+            <WorkflowChanges onChange={(id) => id === workflow.id && router.reload()} />
             <Anchor component={Link} href="/workflows" size="sm" c="dimmed">
                 <Group gap={4}>
                     <IconArrowLeft size={14} />
@@ -266,6 +275,7 @@ export default function WorkflowApprovals({ workflow, levels, history }: PagePro
 
             <PageHeader
                 title={workflow.name}
+                meta={<DocumentId id={workflow.id} label="workflow ID" icon />}
                 description={`Created by ${workflow.created_by.name} on ${formatDate(workflow.created_at)}`}
                 actions={
                     <Group gap="xs">
@@ -279,6 +289,19 @@ export default function WorkflowApprovals({ workflow, levels, history }: PagePro
                                 }
                             >
                                 Continue signature placement
+                            </Button>
+                        )}
+                        {workflow.can.place_new_boxes && (
+                            <Button
+                                size="xs"
+                                variant="light"
+                                color="orange"
+                                leftSection={<IconPencilCheck size={14} />}
+                                onClick={() =>
+                                    router.visit(`/workflows/${workflow.id}/signature-placement`)
+                                }
+                            >
+                                Place new signatories' boxes
                             </Button>
                         )}
                         {workflow.can.recall && <RecallButton workflow={workflow} />}
@@ -312,7 +335,15 @@ export default function WorkflowApprovals({ workflow, levels, history }: PagePro
                     <Stack gap="lg">
                         <Summary workflow={workflow} levels={levels} />
 
-                        <ApprovalTimeline levels={levels} />
+                        <ApprovalTimeline
+                            levels={levels}
+                            onRemove={
+                                changing
+                                    ? (approver, level) => setRemoving({ approver, level })
+                                    : undefined
+                            }
+                            onAdd={changing ? setAdding : undefined}
+                        />
                     </Stack>
                 </Grid.Col>
 
@@ -320,6 +351,20 @@ export default function WorkflowApprovals({ workflow, levels, history }: PagePro
                     <History history={history} />
                 </Grid.Col>
             </Grid>
+
+            <RemoveSignatoryModal
+                workflowId={workflow.id}
+                removing={removing}
+                onClose={() => setRemoving(null)}
+            />
+            <AddSignatoryModal
+                workflowId={workflow.id}
+                level={adding}
+                signing={levels.flatMap((level) =>
+                    level.approvers.map((approver) => approver.user_id),
+                )}
+                onClose={() => setAdding(null)}
+            />
         </Stack>
     );
 }

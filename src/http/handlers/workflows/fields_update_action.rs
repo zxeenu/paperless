@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use laravel::db::{self, sqlx::types::uuid};
 use laravel::http::Json;
+use laravel::model::Relation as _;
 use laravel::model::create;
 use laravel::numeric::Decimal;
 use laravel::routing::Bound;
@@ -17,8 +18,10 @@ use crate::messages::Message;
 use crate::models::User;
 use crate::models::{
     DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, DocumentWorkflowPolicy, WorkflowAction, WorkflowFieldType,
+    DocumentWorkflowParticipant, DocumentWorkflowPolicy, NotificationType, ParticipantStatus, WorkflowAction,
+    WorkflowFieldType, WorkflowLevelStatus,
 };
+use crate::notifications::{Notification, notify};
 
 /// Rounding to the 7 decimal places the database stores can push a box past the page edge
 /// by a hair, so allow that much.
@@ -69,23 +72,101 @@ pub async fn handler(
     Bound(workflow): Bound<DocumentWorkflow>,
     request: ValidRequest<UpdateFieldsRequest>,
 ) -> laravel::Result<Json<UpdateFieldsResponse>> {
-    user.authorize(DocumentWorkflowPolicy::update, &workflow).await?;
+    let placing = authorize_placing(&user, &workflow).await?;
+    let participants = participants(&workflow).await?;
+    let placeable: Vec<uuid::Uuid> = participants
+        .iter()
+        .filter(|participant| placing.may_place(&workflow, participant))
+        .map(|participant| participant.id)
+        .collect();
 
-    workflow.ensure_allows(WorkflowAction::PlaceFields)?;
+    ensure_fields_are_placeable(&request.fields, &placeable)?;
 
-    let participant_ids = participant_ids(&workflow).await?;
+    replace_fields(&workflow, &user, placing, &placeable, &request.fields).await?;
 
-    ensure_fields_are_placeable(&request.fields, &participant_ids)?;
-
-    let fields = replace_fields(&workflow, &user, &participant_ids, &request.fields).await?;
+    let every_box = DocumentWorkflowField::query()
+        .filter(
+            DocumentWorkflowField::document_workflow_participant_id.is_in(
+                participants
+                    .iter()
+                    .map(|participant| participant.id)
+                    .collect::<Vec<_>>(),
+            ),
+        )
+        .get()
+        .await?;
 
     Ok(Json(UpdateFieldsResponse {
-        fields: fields.iter().map(PlacementField::from).collect(),
+        fields: every_box.iter().map(PlacementField::from).collect(),
         message: Some(Message::info("Signature placement saved.")),
     }))
 }
 
-async fn participant_ids(workflow: &DocumentWorkflow) -> laravel::Result<Vec<uuid::Uuid>> {
+/// Whose boxes may be placed, and by whom: a draft's, all of them, by whoever may edit it; a
+/// running workflow's, only those of signatories added after it started who haven't decided and
+/// whose boxes haven't been saved yet, by its creator or someone who may change its signatories.
+/// Saved boxes are what signatories see, so they stay.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Placing {
+    Draft,
+    Running,
+}
+
+impl Placing {
+    fn action(self) -> WorkflowAction {
+        match self {
+            Placing::Draft => WorkflowAction::PlaceFields,
+            Placing::Running => WorkflowAction::ChangeSignatories,
+        }
+    }
+
+    /// Reads the participant's `fields`, which must be loaded.
+    pub fn may_place(self, workflow: &DocumentWorkflow, participant: &DocumentWorkflowParticipant) -> bool {
+        match self {
+            Placing::Draft => true,
+            Placing::Running => {
+                participant.status == ParticipantStatus::Pending
+                    && participant.deleted_at.is_none()
+                    && participant.fields.is_empty()
+                    && workflow
+                        .started_at
+                        .as_ref()
+                        .is_some_and(|started| participant.created_at > *started)
+            }
+        }
+    }
+}
+
+/// Whether `user` may place boxes on `workflow` while it runs: someone added since it started is
+/// still to decide, among `participants`, and the user is its creator or may change signatories.
+pub async fn may_place_new_boxes<'a>(
+    user: &User,
+    workflow: &DocumentWorkflow,
+    mut participants: impl Iterator<Item = &'a DocumentWorkflowParticipant>,
+) -> laravel::Result<bool> {
+    Ok(!workflow.allows(WorkflowAction::PlaceFields)
+        && workflow.allows(WorkflowAction::ChangeSignatories)
+        && participants.any(|participant| Placing::Running.may_place(workflow, participant))
+        && user.can(DocumentWorkflowPolicy::place_new_boxes, workflow).await?)
+}
+
+/// Which kind of placing `user` may do on `workflow`. A running one is placed only while someone
+/// added since it started is still to decide. Anyone else is refused as for a draft: `409` once
+/// it isn't one, `403` when they may not edit it.
+pub async fn authorize_placing(user: &User, workflow: &DocumentWorkflow) -> laravel::Result<Placing> {
+    if !workflow.allows(WorkflowAction::PlaceFields)
+        && may_place_new_boxes(user, workflow, participants(workflow).await?.iter()).await?
+    {
+        return Ok(Placing::Running);
+    }
+
+    workflow.ensure_allows(WorkflowAction::PlaceFields)?;
+    user.authorize(DocumentWorkflowPolicy::update, workflow).await?;
+
+    Ok(Placing::Draft)
+}
+
+async fn participants(workflow: &DocumentWorkflow) -> laravel::Result<Vec<DocumentWorkflowParticipant>> {
     let level_ids = DocumentWorkflowLevel::query()
         .filter(
             DocumentWorkflowLevel::document_workflow_id.eq(workflow.id) & DocumentWorkflowLevel::deleted_at.is_null(),
@@ -98,7 +179,11 @@ async fn participant_ids(workflow: &DocumentWorkflow) -> laravel::Result<Vec<uui
             DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
                 & DocumentWorkflowParticipant::deleted_at.is_null(),
         )
-        .pluck(DocumentWorkflowParticipant::id)
+        .with(
+            DocumentWorkflowParticipant::fields
+                .query(|fields| fields.filter(DocumentWorkflowField::deleted_at.is_null())),
+        )
+        .get()
         .await
 }
 
@@ -110,7 +195,7 @@ fn ensure_fields_are_placeable(fields: &[FieldInput], participant_ids: &[uuid::U
         if !participant_ids.contains(&field.participant_id) {
             errors.add(
                 format!("fields.{index}.participant_id"),
-                "This signatory is not part of the workflow.",
+                "Boxes can't be placed for this signatory.",
             );
         }
 
@@ -139,6 +224,7 @@ fn ensure_fields_are_placeable(fields: &[FieldInput], participant_ids: &[uuid::U
 async fn replace_fields(
     workflow: &DocumentWorkflow,
     actor: &User,
+    placing: Placing,
     participant_ids: &[uuid::Uuid],
     fields: &[FieldInput],
 ) -> laravel::Result<Vec<DocumentWorkflowField>> {
@@ -150,7 +236,7 @@ async fn replace_fields(
             .first()
             .await?
             .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?
-            .ensure_allows(WorkflowAction::PlaceFields)?;
+            .ensure_allows(placing.action())?;
 
         let before = box_counts(participant_ids).await?;
 
@@ -180,6 +266,9 @@ async fn replace_fields(
         }
 
         record_placement(workflow, actor, participant_ids, &before).await?;
+        if placing == Placing::Running {
+            tell_who_can_sign_now(workflow, participant_ids, &before).await?;
+        }
 
         Ok(created)
     })
@@ -242,4 +331,55 @@ fn fraction(value: f64) -> laravel::Result<Decimal> {
     Ok(Decimal::try_from(value)
         .map_err(|_| laravel::abort(StatusCode::UNPROCESSABLE_ENTITY))?
         .round(7))
+}
+
+/// Tells signatories added to the active level that they can sign now that their first boxes
+/// are placed.
+async fn tell_who_can_sign_now(
+    workflow: &DocumentWorkflow,
+    participant_ids: &[uuid::Uuid],
+    before: &HashMap<uuid::Uuid, usize>,
+) -> laravel::Result<()> {
+    let after = box_counts(participant_ids).await?;
+    let Some(active) = DocumentWorkflowLevel::query()
+        .filter(
+            DocumentWorkflowLevel::document_workflow_id.eq(workflow.id)
+                & DocumentWorkflowLevel::status.eq(WorkflowLevelStatus::Active)
+                & DocumentWorkflowLevel::deleted_at.is_null(),
+        )
+        .first()
+        .await?
+    else {
+        return Ok(());
+    };
+
+    let ready: Vec<uuid::Uuid> = DocumentWorkflowParticipant::query()
+        .filter(
+            DocumentWorkflowParticipant::id.is_in(participant_ids)
+                & DocumentWorkflowParticipant::document_workflow_level_id.eq(active.id),
+        )
+        .get()
+        .await?
+        .into_iter()
+        .filter(|participant| !before.contains_key(&participant.id) && after.contains_key(&participant.id))
+        .map(|participant| participant.user_id)
+        .collect();
+    if ready.is_empty() {
+        return Ok(());
+    }
+
+    notify(
+        workflow.tenant_id,
+        &ready,
+        Notification {
+            r#type: NotificationType::SignatureRequested,
+            title: "Your signature is needed".to_string(),
+            body: format!(
+                "Your signature boxes on “{}” are placed, so you can sign it now.",
+                workflow.name
+            ),
+            path: Some(format!("/workflows/{}/review", workflow.id)),
+        },
+    )
+    .await
 }

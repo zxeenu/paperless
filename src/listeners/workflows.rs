@@ -1,8 +1,9 @@
 use laravel::event::{Event, listener};
+use laravel::model::Created;
 use laravel::queue::Attempt;
 
-use crate::events::workflows::WorkflowApproved;
-use crate::models::SigningSource;
+use crate::events::workflows::{WorkflowApproved, WorkflowChanged};
+use crate::models::{DocumentWorkflowAuditLog, SigningSource};
 use crate::signing::{self, Trigger};
 
 const TRIES: u32 = 3;
@@ -31,4 +32,16 @@ impl MakeSignedCopy {
             tracing::error!(%recording, workflow_id = %event.workflow_id, "Couldn't record the failed signed copy");
         }
     }
+}
+
+/// Every change to a workflow writes an audit entry, so each entry, once committed, tells the
+/// organization's open pages that the workflow changed.
+#[listener]
+pub async fn announce_workflow_change(event: Event<Created<DocumentWorkflowAuditLog>>) -> laravel::Result<()> {
+    WorkflowChanged {
+        workflow_id: event.model.document_workflow_id,
+        tenant_id: event.model.tenant_id,
+    }
+    .dispatch()
+    .await
 }

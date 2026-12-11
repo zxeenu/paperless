@@ -50,6 +50,19 @@ async fn the_demo_admin_signs_in_with_the_prefilled_password(app: Application) -
     // The organization's Admin, not a platform admin.
     assert!(!demo.is_platform_admin());
 
+    // Sample members haven't set up two-factor, so their password alone signs them in.
+    let member = User::query()
+        .filter(User::email.ne("demo@paperless.org"))
+        .first_or_fail()
+        .await?;
+    assert!(!member.has_two_factor());
+    app.post("/login")
+        .header("Host", PLATFORM)
+        .json(json!({ "email": member.email, "password": "password", "remember": false }))
+        .await
+        .assert_redirect()
+        .assert_authenticated_as(&member);
+
     // Being prefilled doesn't exempt it from two-factor sign-in; the platform's list does.
     app.get("/users")
         .header("Host", PLATFORM)

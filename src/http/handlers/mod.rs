@@ -38,4 +38,5 @@ pub mod two_factor_challenge;
 pub mod users;
 pub mod workflow_cancellations;
 pub mod workflow_recalls;
+pub mod workflow_signatories;
 pub mod workflows;

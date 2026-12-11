@@ -1,4 +1,4 @@
-use laravel::auth::{Authenticated, Authorizable};
+use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
 use laravel::inertia::{self, Page};
 use laravel::model::Relation as _;
@@ -6,12 +6,10 @@ use laravel::routing::Bound;
 use route_macros::get;
 use serde::Serialize;
 
+use super::fields_update_action::{Placing, authorize_placing};
 use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::User;
-use crate::models::{
-    DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowPolicy, WorkflowAction,
-};
+use crate::models::{DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant};
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct PlacementWorkflow {
@@ -38,6 +36,9 @@ pub struct PlacementParticipant {
     pub user_id: uuid::Uuid,
     pub name: String,
     pub email: String,
+    /// Whether their boxes can be placed now: always in a draft; while it runs, only for
+    /// signatories added after it started who haven't decided.
+    pub editable: bool,
 }
 
 /// A signature box, positioned and sized as fractions (0–1) of its page.
@@ -74,6 +75,8 @@ pub struct SignaturePlacementPageProps {
     pub document: PlacementDocument,
     pub levels: Vec<PlacementLevel>,
     pub fields: Vec<PlacementField>,
+    /// Whether it's already running, so only the boxes of signatories added since can change.
+    pub running: bool,
 }
 
 #[get(
@@ -83,9 +86,7 @@ pub struct SignaturePlacementPageProps {
     middleware(EnsureTenantOwnership::<DocumentWorkflow>::new())
 )]
 pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<DocumentWorkflow>) -> laravel::Result<Page> {
-    user.authorize(DocumentWorkflowPolicy::update, &workflow).await?;
-
-    workflow.ensure_allows(WorkflowAction::PlaceFields)?;
+    let placing = authorize_placing(&user, &workflow).await?;
 
     workflow
         .load((
@@ -134,6 +135,7 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
                     user_id: participant.user_id,
                     name: participant.user.name.clone(),
                     email: participant.user.email.clone(),
+                    editable: placing.may_place(&workflow, participant),
                 })
                 .collect(),
         })
@@ -152,6 +154,7 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
             },
             levels,
             fields,
+            running: placing == Placing::Running,
         },
     ))
 }

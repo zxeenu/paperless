@@ -80,6 +80,8 @@ pub async fn handler(
                 .await?,
         )
     };
+    // A pasted workflow or document ID finds it too, as shared from the approvals page.
+    let pasted_id: Vec<uuid::Uuid> = uuid::Uuid::parse_str(search).into_iter().collect();
 
     let visible = DocumentWorkflow::query()
         .filter(DocumentWorkflow::tenant_id.eq(tenant_id) & DocumentWorkflow::deleted_at.is_null())
@@ -90,7 +92,10 @@ pub async fn handler(
                 .map(|owner| DocumentWorkflow::created_by_user_id.eq(owner)),
         )
         .filter(matching_documents.as_ref().map(|document_ids| {
-            DocumentWorkflow::name.contains(search) | DocumentWorkflow::original_document_id.is_in(document_ids)
+            DocumentWorkflow::name.contains(search)
+                | DocumentWorkflow::original_document_id.is_in(document_ids)
+                | DocumentWorkflow::original_document_id.is_in(&pasted_id)
+                | DocumentWorkflow::id.is_in(&pasted_id)
         }));
 
     let paginator = with_list_details(visible)

@@ -1,9 +1,25 @@
-import { Avatar, Badge, Box, Group, Paper, Stack, Text, Timeline, Tooltip } from "@mantine/core";
+import {
+    ActionIcon,
+    Avatar,
+    Badge,
+    Box,
+    Button,
+    CopyButton,
+    Group,
+    Paper,
+    Stack,
+    Text,
+    Timeline,
+    Tooltip,
+} from "@mantine/core";
 import {
     IconCheck,
     IconClockHour4,
+    IconCopy,
     IconPlayerSkipForward,
     IconShieldCheck,
+    IconUserMinus,
+    IconUserPlus,
     IconX,
 } from "@tabler/icons-react";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
@@ -20,6 +36,11 @@ function initials(name: string) {
         .slice(0, 2)
         .join("")
         .toUpperCase();
+}
+
+/** Whether people can still join the level or leave it: it hasn't finished. */
+function unfinished(level: Level) {
+    return level.status === "pending" || level.status === "active";
 }
 
 function levelRejected(level: Level) {
@@ -94,17 +115,40 @@ function ApproverDecision({ approver, level }: { approver: Approver; level: Leve
     );
 }
 
+function CopyEmail({ email }: { email: string }) {
+    return (
+        <CopyButton value={email} timeout={1500}>
+            {({ copied, copy }) => (
+                <Tooltip label={copied ? "Copied" : "Copy email"} withArrow openDelay={300}>
+                    <ActionIcon
+                        size="xs"
+                        variant="subtle"
+                        color={copied ? "teal" : "gray"}
+                        onClick={copy}
+                        aria-label={`Copy ${email}`}
+                    >
+                        {copied ? <IconCheck size={12} /> : <IconCopy size={12} />}
+                    </ActionIcon>
+                </Tooltip>
+            )}
+        </CopyButton>
+    );
+}
+
 function ApproverRow({
     approver,
     level,
     compact,
     isYou,
+    onRemove,
 }: {
     approver: Approver;
     level: Level;
     compact: boolean;
     isYou: boolean;
+    onRemove?: () => void;
 }) {
+    const waiting = approver.status === "pending" && unfinished(level);
     const boxes = `${approver.box_count} ${approver.box_count === 1 ? "box" : "boxes"}`;
 
     return (
@@ -145,13 +189,21 @@ function ApproverRow({
                                 </Text>
                             )}
                         </Text>
-                        <Text size="xs" c="dimmed" lineClamp={1}>
-                            {compact
-                                ? approver.decided_at
-                                    ? formatDate(approver.decided_at)
-                                    : null
-                                : `${approver.email} · ${boxes}${approver.decided_at ? ` · ${formatDate(approver.decided_at)}` : ""}`}
-                        </Text>
+                        {compact ? (
+                            <Text size="xs" c="dimmed" lineClamp={1}>
+                                {approver.decided_at ? formatDate(approver.decided_at) : null}
+                            </Text>
+                        ) : (
+                            <Group gap={4} wrap="nowrap">
+                                <Text size="xs" c="dimmed" truncate>
+                                    {approver.email}
+                                </Text>
+                                <CopyEmail email={approver.email} />
+                                <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                                    {`· ${boxes}${approver.decided_at ? ` · ${formatDate(approver.decided_at)}` : ""}`}
+                                </Text>
+                            </Group>
+                        )}
                         {approver.rejection_reason && (
                             <Text size="xs" c="red" mt={4}>
                                 “{approver.rejection_reason}”
@@ -159,9 +211,27 @@ function ApproverRow({
                         )}
                     </Box>
                 </Group>
-                <Box style={{ flexShrink: 0 }}>
+                <Group gap={6} wrap="nowrap" style={{ flexShrink: 0 }}>
+                    {!compact && waiting && approver.box_count === 0 && (
+                        <Badge size="sm" variant="light" color="orange">
+                            Needs signature boxes
+                        </Badge>
+                    )}
                     <ApproverDecision approver={approver} level={level} />
-                </Box>
+                    {onRemove && waiting && (
+                        <Tooltip label={`Remove ${approver.name}`}>
+                            <Button
+                                size="compact-xs"
+                                variant="subtle"
+                                color="red"
+                                onClick={onRemove}
+                                aria-label={`Remove ${approver.name}`}
+                            >
+                                <IconUserMinus size={14} />
+                            </Button>
+                        </Tooltip>
+                    )}
+                </Group>
             </Group>
         </Paper>
     );
@@ -176,14 +246,19 @@ function levelDates(level: Level) {
 
 /**
  * A workflow's levels in order: who has approved, who is approving now, and who comes later.
- * `compact` drops emails and boxes, for a sidebar.
+ * `compact` drops emails and boxes, for a sidebar. With `onRemove` and `onAdd`, unfinished levels
+ * offer removing who hasn't decided and adding someone.
  */
 export default function ApprovalTimeline({
     levels,
     compact = false,
+    onRemove,
+    onAdd,
 }: {
     levels: Level[];
     compact?: boolean;
+    onRemove?: (approver: Approver, level: Level) => void;
+    onAdd?: (level: Level) => void;
 }) {
     const { user_id: userId } = useSharedPageProps();
     const reached = levels.filter(
@@ -227,8 +302,21 @@ export default function ApprovalTimeline({
                                 level={level}
                                 compact={compact}
                                 isYou={approver.user_id === userId}
+                                onRemove={onRemove && (() => onRemove(approver, level))}
                             />
                         ))}
+                        {onAdd && unfinished(level) && (
+                            <Group>
+                                <Button
+                                    size="compact-xs"
+                                    variant="subtle"
+                                    leftSection={<IconUserPlus size={14} />}
+                                    onClick={() => onAdd(level)}
+                                >
+                                    Add signatory
+                                </Button>
+                            </Group>
+                        )}
                     </Stack>
                 </Timeline.Item>
             ))}

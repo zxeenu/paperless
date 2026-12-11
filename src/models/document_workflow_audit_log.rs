@@ -128,6 +128,9 @@ impl DocumentWorkflowAuditLog {
                 )),
             }
         }
+        if let Some(signatory) = metadata.get("signatory") {
+            details.push(person(signatory));
+        }
         if let Some(level) = metadata.get("level").and_then(serde_json::Value::as_i64) {
             details.push(format!("Level {level}"));
         }

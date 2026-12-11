@@ -44,7 +44,7 @@ impl WorkflowStatus {
 
         match self {
             Self::Draft => &[Edit, PlaceFields, Start, Discard],
-            Self::Pending => &[Decide, Recall, Cancel],
+            Self::Pending => &[Decide, Recall, Cancel, ChangeSignatories],
             Self::RecallPending => &[DecideRecall, Cancel],
             Self::Approved => &[MakeSignedCopy],
             Self::Rejected | Self::Recalled | Self::Cancelled => &[],
@@ -87,6 +87,9 @@ pub enum WorkflowAction {
     DecideRecall,
     /// Stop it while it runs, as an administrator, closing any recall request.
     Cancel,
+    /// Remove signatories who haven't decided, add new ones, and place the new ones' boxes, while
+    /// it runs and no recall is waiting.
+    ChangeSignatories,
     /// Throw away a draft that was never sent, freeing its document for another workflow.
     Discard,
     /// Make the signed copy, from the queued listener or the Retry button.
@@ -104,6 +107,7 @@ impl WorkflowAction {
             Self::Recall => "be recalled",
             Self::DecideRecall => "have a recall decided",
             Self::Cancel => "be cancelled",
+            Self::ChangeSignatories => "have its signatories changed",
             Self::Discard => "be discarded",
             Self::MakeSignedCopy => "get a signed copy",
         }
@@ -312,6 +316,38 @@ impl DocumentWorkflowPolicy {
         }
 
         Ok(Access::deny("You aren't allowed to cancel workflows."))
+    }
+
+    /// Changing the signatories of a running workflow: anyone holding
+    /// `workflows.ongoing.change_signatories` in its tenant, its creator included.
+    pub async fn change_signatories(user: &User, workflow: &DocumentWorkflow) -> laravel::Result<Access> {
+        if user
+            .has_permission(workflow.tenant_id, PermissionName::ChangeOngoingSignatories)
+            .await?
+        {
+            return Ok(Access::allow());
+        }
+
+        Ok(Access::deny(
+            "You aren't allowed to change the signatories of running workflows.",
+        ))
+    }
+
+    /// Placing the boxes of signatories added to a running workflow: whoever may change its
+    /// signatories, and its creator, who placed everyone else's, so an admin can add someone and
+    /// leave the boxes to them.
+    pub async fn place_new_boxes(user: &User, workflow: &DocumentWorkflow) -> laravel::Result<Access> {
+        if workflow.created_by_user_id == user.id
+            || user
+                .has_permission(workflow.tenant_id, PermissionName::ChangeOngoingSignatories)
+                .await?
+        {
+            return Ok(Access::allow());
+        }
+
+        Ok(Access::deny(
+            "Only the workflow's creator, or someone allowed to change signatories of running workflows, can place new signatories' boxes.",
+        ))
     }
 
     /// Approving or refusing a recall request: anyone holding `workflows.decide_recalls` in the

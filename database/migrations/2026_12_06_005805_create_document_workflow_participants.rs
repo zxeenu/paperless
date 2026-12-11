@@ -52,5 +52,17 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.index(["document_workflow_level_id", "status"]);
             table.index(["user_id", "status"]);
         })
-        .await
+        .await?;
+
+    // Someone signs once in a level. A removed participation doesn't count, so they can be added
+    // again with a fresh one. Partial, so PostgreSQL (the app) and SQLite (the tests) only.
+    tx.query(
+        "CREATE UNIQUE INDEX document_workflow_participants_once_per_level
+        ON document_workflow_participants (document_workflow_level_id, user_id)
+        WHERE deleted_at IS NULL",
+    )
+    .statement()
+    .await?;
+
+    Ok(())
 }

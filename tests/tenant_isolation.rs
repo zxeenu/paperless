@@ -441,21 +441,23 @@ fn app_with_reverb() -> Application {
 }
 
 #[laravel::test(app = app_with_reverb)]
-async fn only_members_hear_an_organizations_document_changes(app: Application) -> laravel::Result<()> {
+async fn only_members_hear_an_organizations_document_and_workflow_changes(app: Application) -> laravel::Result<()> {
     let a = Tenant::factory().create().await?;
     let b = Tenant::factory().create().await?;
     let bea = User::factory().create().await?;
     member_of(&b, &bea).await?;
 
-    let subscribe = |tenant: &Tenant| {
-        app.post("/broadcasting/auth").acting_as(&bea).json(json!({
-            "socket_id": "1234.5678",
-            "channel_name": format!("private-tenants.{}.documents", tenant.id),
-        }))
-    };
+    for topic in ["documents", "workflows"] {
+        let subscribe = |tenant: &Tenant| {
+            app.post("/broadcasting/auth").acting_as(&bea).json(json!({
+                "socket_id": "1234.5678",
+                "channel_name": format!("private-tenants.{}.{topic}", tenant.id),
+            }))
+        };
 
-    subscribe(&b).await.assert_ok();
-    subscribe(&a).await.assert_forbidden();
+        subscribe(&b).await.assert_ok();
+        subscribe(&a).await.assert_forbidden();
+    }
 
     Ok(())
 }

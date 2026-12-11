@@ -32,10 +32,13 @@ pub enum NotificationType {
     UploadFailed,
     /// An administrator cancelled a workflow the person started or signs in.
     WorkflowCancelled,
+    /// The person was added to or removed from a running workflow's signatories, or someone
+    /// changed the signatories of a workflow they started.
+    SignatoriesChanged,
 }
 
 impl NotificationType {
-    pub const ALL: [NotificationType; 9] = [
+    pub const ALL: [NotificationType; 10] = [
         NotificationType::SignatureRequested,
         NotificationType::WorkflowApproved,
         NotificationType::WorkflowRejected,
@@ -45,6 +48,7 @@ impl NotificationType {
         NotificationType::WorkflowRecalled,
         NotificationType::UploadFailed,
         NotificationType::WorkflowCancelled,
+        NotificationType::SignatoriesChanged,
     ];
 
     pub fn name(self) -> &'static str {
@@ -58,6 +62,7 @@ impl NotificationType {
             NotificationType::WorkflowRecalled => "workflow_recalled",
             NotificationType::UploadFailed => "upload_failed",
             NotificationType::WorkflowCancelled => "workflow_cancelled",
+            NotificationType::SignatoriesChanged => "signatories_changed",
         }
     }
 
@@ -76,6 +81,7 @@ impl NotificationType {
             NotificationType::WorkflowRecalled => "Workflow recalled",
             NotificationType::UploadFailed => "Upload failed",
             NotificationType::WorkflowCancelled => "Workflow cancelled",
+            NotificationType::SignatoriesChanged => "Signatories changed",
         }
     }
 
@@ -93,6 +99,9 @@ impl NotificationType {
             NotificationType::UploadFailed => "A file you started uploading never arrived, so it was removed.",
             NotificationType::WorkflowCancelled => {
                 "An administrator cancelled a workflow you started or sign in, before it finished."
+            }
+            NotificationType::SignatoriesChanged => {
+                "You were added to or removed from a running workflow, or someone changed who signs a workflow you started."
             }
         }
     }
@@ -118,6 +127,7 @@ impl NotificationType {
                     | RecallRequested
                     | RecallDecided
                     | WorkflowCancelled
+                    | SignatoriesChanged
             ),
             NotificationChannel::Telegram => matches!(self, SignatureRequested | RecallRequested | WorkflowRejected),
         }

@@ -38,6 +38,8 @@ pub enum PermissionName {
     DecideRecalls,
     #[serde(rename = "workflows.cancel_any")]
     CancelAnyWorkflow,
+    #[serde(rename = "workflows.ongoing.change_signatories")]
+    ChangeOngoingSignatories,
     #[serde(rename = "impersonation_logs.view")]
     ViewImpersonationLogs,
     #[serde(rename = "electronic_signatures.retry")]
@@ -51,7 +53,7 @@ pub enum PermissionName {
 }
 
 impl PermissionName {
-    pub const ALL: [PermissionName; 18] = [
+    pub const ALL: [PermissionName; 19] = [
         PermissionName::StartWorkflows,
         PermissionName::ViewUsers,
         PermissionName::ManageUsers,
@@ -70,6 +72,7 @@ impl PermissionName {
         PermissionName::ManageGroups,
         PermissionName::ShareFoldersWithOrganization,
         PermissionName::CancelAnyWorkflow,
+        PermissionName::ChangeOngoingSignatories,
     ];
 
     pub fn label(self) -> &'static str {
@@ -87,6 +90,7 @@ impl PermissionName {
             PermissionName::DiscardAnyDraft => "Discard any draft workflow",
             PermissionName::DecideRecalls => "Decide recall requests",
             PermissionName::CancelAnyWorkflow => "Cancel any running workflow",
+            PermissionName::ChangeOngoingSignatories => "Change signatories of running workflows",
             PermissionName::ViewImpersonationLogs => "View impersonation logs",
             PermissionName::RetrySigning => "Retry signed copies",
             PermissionName::ManageNotifications => "Manage notifications",
@@ -119,6 +123,9 @@ impl PermissionName {
             }
             PermissionName::CancelAnyWorkflow => {
                 "Stop any running workflow someone else started, with a reason its creator and signatories are told. Creators recall their own instead."
+            }
+            PermissionName::ChangeOngoingSignatories => {
+                "Remove signatories who haven't decided from any running workflow, add members to its unfinished levels, and place the new signatories' boxes. Decisions already made never change."
             }
             PermissionName::RetrySigning => {
                 "Make an approved workflow's signed copy again when it wasn't made, on any workflow."

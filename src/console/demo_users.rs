@@ -75,7 +75,7 @@ async fn demo_users(
     };
 
     for index in 1..=count {
-        let user = User::factory().create().await?;
+        let user = User::factory().without_two_factor().create().await?;
         join(&tenant, &user).await?;
         console.info(format!(
             "Added sample member {index}/{count} to {}: {}",

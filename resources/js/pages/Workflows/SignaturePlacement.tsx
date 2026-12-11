@@ -15,6 +15,7 @@ import {
     Tooltip,
 } from "@mantine/core";
 import { useLocalStorage, useMediaQuery } from "@mantine/hooks";
+import { modals } from "@mantine/modals";
 import {
     IconArrowLeft,
     IconCheck,
@@ -57,6 +58,7 @@ export default function SignaturePlacementPage({
     document,
     levels: placementLevels,
     fields: savedFields,
+    running,
 }: PageProps) {
     // The placement UI identifies people by user; the server stores boxes per participant.
     // Each user appears in a workflow once, so the two map one to one.
@@ -65,18 +67,28 @@ export default function SignaturePlacementPage({
         [placementLevels],
     );
 
-    const signatories: WorkflowSignatory[] = useMemo(
-        () => participants.map(({ user_id, name, email }) => ({ id: user_id, name, email })),
+    // While it runs, only signatories added since can get boxes; everyone else's are locked.
+    const editable = useMemo(
+        () => participants.filter((participant) => participant.editable),
         [participants],
+    );
+
+    const signatories: WorkflowSignatory[] = useMemo(
+        () => editable.map(({ user_id, name, email }) => ({ id: user_id, name, email })),
+        [editable],
     );
 
     const levels: WorkflowLevel[] = useMemo(
         () =>
-            placementLevels.map((level) => ({
-                id: level.id,
-                name: level.name,
-                signatories: level.participants.map((participant) => participant.user_id),
-            })),
+            placementLevels
+                .map((level) => ({
+                    id: level.id,
+                    name: level.name,
+                    signatories: level.participants
+                        .filter((participant) => participant.editable)
+                        .map((participant) => participant.user_id),
+                }))
+                .filter((level) => level.signatories.length > 0),
         [placementLevels],
     );
 
@@ -96,6 +108,8 @@ export default function SignaturePlacementPage({
                     width: field.width,
                     height: field.height,
                     rotation: field.rotation,
+                    locked: !participant.editable,
+                    label: participant.name,
                 },
             ];
         });
@@ -147,7 +161,43 @@ export default function SignaturePlacementPage({
     const allPlacementComplete =
         signatories.length > 0 && assignedSignatories.length === signatories.length;
 
-    async function savePlacement() {
+    function savePlacement() {
+        if (!running) {
+            void persistPlacement();
+            return;
+        }
+
+        // On a running workflow, saved boxes are final: others may already have seen the document.
+        const placing = signatories
+            .filter((person) =>
+                fields.some((field) => !field.locked && field.signatoryId === person.id),
+            )
+            .map((person) => person.name);
+        if (placing.length === 0) {
+            setSaveError("Place at least one box for a new signatory before saving.");
+            return;
+        }
+
+        modals.openConfirmModal({
+            title: "Save these boxes for good?",
+            children: (
+                <Stack gap="xs">
+                    <Text size="sm">
+                        You're saving the signature boxes for {placing.join(", ")}.
+                    </Text>
+                    <Text size="sm">
+                        This workflow is running, so once saved they can't be moved, resized or
+                        removed. Check each box is where it should be.
+                    </Text>
+                </Stack>
+            ),
+            labels: { confirm: "Save for good", cancel: "Keep editing" },
+            confirmProps: { color: "orange" },
+            onConfirm: () => void persistPlacement(),
+        });
+    }
+
+    async function persistPlacement() {
         setSaving(true);
         setSaveError(null);
 
@@ -160,11 +210,11 @@ export default function SignaturePlacementPage({
                 },
                 body: {
                     fields: fields.flatMap((field) => {
-                        const participant = participants.find(
+                        const participant = editable.find(
                             (item) => item.user_id === field.signatoryId,
                         );
 
-                        if (!participant) return [];
+                        if (!participant || field.locked) return [];
 
                         return [
                             {
@@ -187,6 +237,7 @@ export default function SignaturePlacementPage({
 
             setFieldsState(toSignatureFields(data.fields));
             setDirty(false);
+            if (running) router.visit(`/workflows/${workflow.id}/approvals`);
         } catch (caught) {
             setSaveError(
                 caught instanceof Error ? caught.message : "Could not save the placement.",
@@ -227,7 +278,7 @@ export default function SignaturePlacementPage({
     function returnToDocuments() {
         if (dirty && !window.confirm("You have unsaved placement changes. Leave anyway?")) return;
 
-        router.visit("/documents");
+        router.visit(running ? `/workflows/${workflow.id}/approvals` : "/documents");
     }
 
     return (
@@ -346,7 +397,16 @@ export default function SignaturePlacementPage({
                 </Box>
             </Box>
 
-            {allPlacementComplete && (
+            {running && (
+                <Alert color="orange" title="Saved boxes can't be changed">
+                    This workflow is running, so only signatories added since it started can get
+                    boxes here, and once you save a signatory's boxes they're final: they can't be
+                    moved, resized or removed afterwards. Everyone else's boxes are shown faded and
+                    stay where they are.
+                </Alert>
+            )}
+
+            {!running && allPlacementComplete && (
                 <Alert color="teal" title="All signatories have signature boxes">
                     Every person in the workflow has at least one assigned box.
                 </Alert>
@@ -370,7 +430,7 @@ export default function SignaturePlacementPage({
                     leftSection={<IconArrowLeft size={16} />}
                     onClick={returnToDocuments}
                 >
-                    Back to documents
+                    {running ? "Back to approvals" : "Back to documents"}
                 </Button>
                 <Group gap="sm">
                     <Button
@@ -381,27 +441,29 @@ export default function SignaturePlacementPage({
                         loading={saving}
                         onClick={savePlacement}
                     >
-                        Save placement
+                        {running ? "Save boxes for good" : "Save placement"}
                     </Button>
-                    <Tooltip
-                        label={startBlockedReason}
-                        disabled={!startBlockedReason}
-                        multiline
-                        maw={260}
-                    >
-                        {/* A disabled button gets no pointer events, so the tooltip needs a wrapper. */}
-                        <span>
-                            <Button
-                                color="teal"
-                                leftSection={<IconPlayerPlay size={16} />}
-                                disabled={Boolean(startBlockedReason)}
-                                loading={starting}
-                                onClick={start}
-                            >
-                                Start workflow
-                            </Button>
-                        </span>
-                    </Tooltip>
+                    {!running && (
+                        <Tooltip
+                            label={startBlockedReason}
+                            disabled={!startBlockedReason}
+                            multiline
+                            maw={260}
+                        >
+                            {/* A disabled button gets no pointer events, so the tooltip needs a wrapper. */}
+                            <span>
+                                <Button
+                                    color="teal"
+                                    leftSection={<IconPlayerPlay size={16} />}
+                                    disabled={Boolean(startBlockedReason)}
+                                    loading={starting}
+                                    onClick={start}
+                                >
+                                    Start workflow
+                                </Button>
+                            </span>
+                        </Tooltip>
+                    )}
                 </Group>
             </Group>
         </Stack>

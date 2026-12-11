@@ -83,6 +83,8 @@ const ACTIVITY_LABELS: Record<string, string> = {
     "workflow.created": "created the workflow",
     "workflow.updated": "changed the draft",
     "workflow.fields_placed": "placed the signature boxes",
+    "signatory.added": "added a signatory",
+    "signatory.removed": "removed a signatory",
     "workflow.started": "started the workflow",
     "workflow.discarded": "discarded the draft",
     "workflow.recalled": "recalled the workflow",

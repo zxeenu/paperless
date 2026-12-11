@@ -27,13 +27,15 @@ import {
     IconSearch,
     IconTrash,
 } from "@tabler/icons-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
+import WorkflowChanges from "@/components/WorkflowChanges";
 import WorkflowProgress from "@/components/WorkflowProgress";
 import WorkflowProperties from "@/components/WorkflowProperties";
+import { api } from "@/lib/api";
 import { openDocument, openSignedDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import {
@@ -107,6 +109,19 @@ function workflowActions(inspect: (workflow: Workflow) => void): ActionSection<W
                     hidden: (workflow) => !workflow.can.discard,
                     run: (workflow) =>
                         discardWorkflow({ id: workflow.id, subject: `“${workflow.name}”` }),
+                },
+            ],
+        },
+        {
+            label: "Running",
+            hidden: (workflow) => !workflow.can.place_new_boxes,
+            actions: [
+                {
+                    key: "place-new-boxes",
+                    label: "Place new signatories' boxes",
+                    icon: <IconPencilCheck size={16} />,
+                    run: (workflow) =>
+                        router.visit(`/workflows/${workflow.id}/signature-placement`),
                 },
             ],
         },
@@ -244,10 +259,45 @@ function MobileWorkflowRow({
 }
 
 export default function WorkflowsIndex(props: PageProps) {
-    const { filters, status_counts: counts } = props;
+    const { filters } = props;
     const [search, setSearch] = useState(filters.search);
     const [inspecting, setInspecting] = useState<Workflow | null>(null);
     const actions = workflowActions(setInspecting);
+
+    // Rows and counts refresh one workflow at a time as changes arrive, between page loads.
+    const [workflows, setWorkflows] = useState(props.workflows);
+    const [counts, setCounts] = useState(props.status_counts);
+    useEffect(() => setWorkflows(props.workflows), [props.workflows]);
+    useEffect(() => setCounts(props.status_counts), [props.status_counts]);
+    const shown = useRef(workflows);
+    shown.current = workflows;
+
+    async function refresh(workflowId: string) {
+        const before = shown.current.find((workflow) => workflow.id === workflowId);
+        if (!before) return;
+
+        const { data, response } = await api.GET("/workflows/{document_workflow}/list-item", {
+            params: { path: { document_workflow: workflowId } },
+            headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
+        });
+        if (!data && response.status !== 403 && response.status !== 404) return;
+
+        const after = data ?? null;
+        const stillListed = after !== null && (!filters.status || after.status === filters.status);
+        setWorkflows((current) =>
+            stillListed
+                ? current.map((workflow) => (workflow.id === workflowId ? after : workflow))
+                : current.filter((workflow) => workflow.id !== workflowId),
+        );
+        setInspecting((current) => (current?.id === workflowId ? after : current));
+        if (after?.status !== before.status) {
+            setCounts((current) => ({
+                ...current,
+                [before.status]: Math.max(0, current[before.status] - 1),
+                ...(after ? { [after.status]: current[after.status] + 1 } : {}),
+            }));
+        }
+    }
 
     const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
 
@@ -286,6 +336,7 @@ export default function WorkflowsIndex(props: PageProps) {
 
     return (
         <Stack gap="lg">
+            <WorkflowChanges onChange={refresh} />
             <PageHeader
                 title={props.title}
                 description="Workflows you started, and those you sign or approve in."
@@ -317,7 +368,7 @@ export default function WorkflowsIndex(props: PageProps) {
                 />
             </Group>
 
-            {props.workflows.length === 0 ? (
+            {workflows.length === 0 ? (
                 <Paper withBorder radius="sm">
                     <Stack align="center" py="xl" px="md" gap="xs">
                         <IconGalaxy size={32} stroke={1.5} color="gray" />
@@ -352,7 +403,7 @@ export default function WorkflowsIndex(props: PageProps) {
                                     </Table.Tr>
                                 </Table.Thead>
                                 <Table.Tbody>
-                                    {props.workflows.map((workflow) => (
+                                    {workflows.map((workflow) => (
                                         <WorkflowRow
                                             key={workflow.id}
                                             workflow={workflow}
@@ -365,7 +416,7 @@ export default function WorkflowsIndex(props: PageProps) {
                     </Paper>
 
                     <Stack gap="xs" hiddenFrom="sm">
-                        {props.workflows.map((workflow) => (
+                        {workflows.map((workflow) => (
                             <MobileWorkflowRow
                                 key={workflow.id}
                                 workflow={workflow}

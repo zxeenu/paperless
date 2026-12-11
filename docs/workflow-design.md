@@ -44,6 +44,8 @@ Use UUID primary/foreign keys and timezone-aware timestamps (`TIMESTAMPTZ`) cons
 
 ### Decisions
 
+- **Removing the last signatory a level waits on moves it on.** When everyone else in the active level has approved, removing the one still to decide completes the level and starts the next (or approves the workflow) in the same transaction, recorded as `signatory.removed` then `level.activated`, rather than leaving a level nobody can finish. Removal never touches a decision already made (`workflow_signatories/`).
+- **A removed signatory's boxes are deleted, and someone added gets new ones.** Boxes are placement definitions, not completed values, so nothing signed is lost; a running workflow's placement page changes only the boxes of signatories added after it started.
 - **Users may belong to several organizations.** Memberships live in `tenant_users`; platform admins add one person to many organizations, and password resets open on the user's first organization's domain. There is no unique constraint on `tenant_users.user_id`.
 
 ## 2. Existing Table Changes

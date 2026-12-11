@@ -20387,6 +20387,144 @@
                 }
             }
         },
+        "/workflows/{document_workflow}/list-item": {
+            "get": {
+                "operationId": "listItemQuery.handler",
+                "tags": ["ListItemQuery"],
+                "parameters": [
+                    {
+                        "name": "document_workflow",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WorkflowListItem"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/workflows/{document_workflow}/properties": {
             "get": {
                 "operationId": "workflows.propertiesQuery.handler",
@@ -20688,6 +20826,290 @@
                             }
                         }
                     },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/workflows/{document_workflow}/signatories": {
+            "post": {
+                "operationId": "workflowSignatories.storeAction.handler",
+                "tags": ["StoreAction"],
+                "parameters": [
+                    {
+                        "name": "document_workflow",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AddSignatoryRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/workflows/{document_workflow}/signatories/{participant}": {
+            "delete": {
+                "operationId": "workflowSignatories.destroyAction.handler",
+                "tags": ["DestroyAction"],
+                "parameters": [
+                    {
+                        "name": "document_workflow",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "participant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RemoveSignatoryRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
                     "400": {
                         "description": "The request failed.",
                         "content": {
@@ -21596,6 +22018,23 @@
                 },
                 "required": ["tenant_id"]
             },
+            "AddSignatoryRequest": {
+                "type": "object",
+                "properties": {
+                    "level": {
+                        "type": "integer",
+                        "format": "int16",
+                        "minimum": -32768,
+                        "maximum": 32767,
+                        "description": "The level they join, which must not have finished."
+                    },
+                    "user_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": ["level", "user_id"]
+            },
             "AppWideFeature": {
                 "type": "object",
                 "properties": {
@@ -21720,6 +22159,14 @@
                     "cancel": {
                         "type": "boolean",
                         "description": "Cancel it: `DocumentWorkflowPolicy::cancel`, while it's running or waiting on a recall."
+                    },
+                    "change_signatories": {
+                        "type": "boolean",
+                        "description": "Remove signatories who haven't decided, add new ones and place their boxes:\n`DocumentWorkflowPolicy::change_signatories`, while it's running and no recall is waiting."
+                    },
+                    "place_new_boxes": {
+                        "type": "boolean",
+                        "description": "Place the boxes of signatories added since it started, while one of them is still to\ndecide: its creator, or whoever may change its signatories (`may_place_new_boxes`)."
                     }
                 },
                 "required": [
@@ -21729,7 +22176,9 @@
                     "recall",
                     "decide_recall",
                     "withdraw_recall",
-                    "cancel"
+                    "cancel",
+                    "change_signatories",
+                    "place_new_boxes"
                 ],
                 "description": "What the viewer may do with the workflow, from the policies its actions are authorized by."
             },
@@ -23009,6 +23458,7 @@
                             "workflows.discard_any_draft",
                             "workflows.decide_recalls",
                             "workflows.cancel_any",
+                            "workflows.ongoing.change_signatories",
                             "impersonation_logs.view",
                             "electronic_signatures.retry",
                             "notifications.manage",
@@ -23696,6 +24146,11 @@
                         "type": "string",
                         "const": "workflow_cancelled",
                         "description": "An administrator cancelled a workflow the person started or signs in."
+                    },
+                    {
+                        "type": "string",
+                        "const": "signatories_changed",
+                        "description": "The person was added to or removed from a running workflow's signatories, or someone\nchanged the signatories of a workflow they started."
                     }
                 ],
                 "description": "Everything Paperless notifies people about. Platform admins, organizations and members choose\nwhich of these go out, and where."
@@ -24353,6 +24808,7 @@
                     "workflows.discard_any_draft",
                     "workflows.decide_recalls",
                     "workflows.cancel_any",
+                    "workflows.ongoing.change_signatories",
                     "impersonation_logs.view",
                     "electronic_signatures.retry",
                     "notifications.manage",
@@ -24479,9 +24935,13 @@
                     },
                     "email": {
                         "type": "string"
+                    },
+                    "editable": {
+                        "type": "boolean",
+                        "description": "Whether their boxes can be placed now: always in a draft; while it runs, only for\nsignatories added after it started who haven't decided."
                     }
                 },
-                "required": ["id", "user_id", "name", "email"]
+                "required": ["id", "user_id", "name", "email", "editable"]
             },
             "PlacementWorkflow": {
                 "type": "object",
@@ -24566,6 +25026,7 @@
                             "workflows.discard_any_draft",
                             "workflows.decide_recalls",
                             "workflows.cancel_any",
+                            "workflows.ongoing.change_signatories",
                             "impersonation_logs.view",
                             "electronic_signatures.retry",
                             "notifications.manage",
@@ -25505,6 +25966,16 @@
                 },
                 "required": ["email"]
             },
+            "RemoveSignatoryRequest": {
+                "type": "object",
+                "properties": {
+                    "reason": {
+                        "type": "string",
+                        "description": "Why they're being removed. They and the workflow's creator are told."
+                    }
+                },
+                "required": ["reason"]
+            },
             "RenameDocumentRequest": {
                 "type": "object",
                 "properties": {
@@ -26212,9 +26683,13 @@
                         "items": {
                             "$ref": "#/components/schemas/PlacementField"
                         }
+                    },
+                    "running": {
+                        "type": "boolean",
+                        "description": "Whether it's already running, so only the boxes of signatories added since can change."
                     }
                 },
-                "required": ["workflow", "document", "levels", "fields"]
+                "required": ["workflow", "document", "levels", "fields", "running"]
             },
             "SignatureRequest": {
                 "type": "object",
@@ -27332,9 +27807,13 @@
                     "download": {
                         "type": "boolean",
                         "description": "Download its document: `DocumentPolicy::download`."
+                    },
+                    "place_new_boxes": {
+                        "type": "boolean",
+                        "description": "Place the boxes of signatories added since it started, while one of them is still to\ndecide: its creator, or whoever may change its signatories (`may_place_new_boxes`)."
                     }
                 },
-                "required": ["update", "discard", "download"],
+                "required": ["update", "discard", "download", "place_new_boxes"],
                 "description": "What the viewer may do with the workflow, from the policies its actions are authorized by."
             },
             "WorkflowApprovalsPageProps": {

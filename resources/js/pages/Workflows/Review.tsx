@@ -34,6 +34,7 @@ import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
 import PdfReviewViewer from "@/components/PdfReviewViewer";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
+import WorkflowChanges from "@/components/WorkflowChanges";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
@@ -356,7 +357,12 @@ export default function WorkflowReview({
     const [approving, setApproving] = useState(false);
     const [mustConfirm, setMustConfirm] = useState(participation.must_confirm_identity);
 
-    const canApprove = participation.can_decide && (!signing || Boolean(signing.saved_signature));
+    // Someone added while it runs has no boxes until they're placed.
+    const awaitingBoxes = Boolean(signing) && signing?.fields.length === 0;
+    const canApprove =
+        participation.can_decide &&
+        !awaitingBoxes &&
+        (!signing || Boolean(signing.saved_signature));
     const confirmWith = mustConfirm ? participation.confirms_identity_with : null;
 
     async function decide(body: DecisionRequest) {
@@ -373,6 +379,7 @@ export default function WorkflowReview({
 
     return (
         <Stack gap="lg">
+            <WorkflowChanges onChange={(id) => id === workflow.id && router.reload()} />
             <Anchor component={Link} href="/signatures" size="sm" c="dimmed">
                 <Group gap={4}>
                     <IconArrowLeft size={14} />
@@ -429,6 +436,15 @@ export default function WorkflowReview({
                                 </Box>
 
                                 {signing && <SignaturePreview review={signing} />}
+
+                                {participation.can_decide && awaitingBoxes && (
+                                    <Alert color="orange" variant="light" p="xs">
+                                        <Text size="xs">
+                                            Your signature boxes haven't been placed yet. You'll be
+                                            told when they are, and can sign then.
+                                        </Text>
+                                    </Alert>
+                                )}
 
                                 {participation.can_decide ? (
                                     <Stack gap="xs">

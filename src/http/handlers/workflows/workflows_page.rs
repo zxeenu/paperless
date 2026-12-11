@@ -7,9 +7,11 @@ use laravel::model::Relation as _;
 use route_macros::get;
 use serde::Serialize;
 
+use super::fields_update_action::may_place_new_boxes;
 use crate::models::{
-    Document, DocumentKind, DocumentPolicy, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowPolicy, ParticipantStatus, User, WorkflowAction, WorkflowStatus, WorkflowType,
+    Document, DocumentKind, DocumentPolicy, DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel,
+    DocumentWorkflowParticipant, DocumentWorkflowPolicy, ParticipantStatus, User, WorkflowAction, WorkflowStatus,
+    WorkflowType,
 };
 use crate::tenancy::current_tenant_id;
 
@@ -74,6 +76,9 @@ pub struct WorkflowAbilities {
     pub discard: bool,
     /// Download its document: `DocumentPolicy::download`.
     pub download: bool,
+    /// Place the boxes of signatories added since it started, while one of them is still to
+    /// decide: its creator, or whoever may change its signatories (`may_place_new_boxes`).
+    pub place_new_boxes: bool,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -121,13 +126,18 @@ pub async fn handler(user: Authenticated<User>, Query(filters): Query<WorkflowsQ
                 .await?,
         )
     };
+    // A pasted workflow or document ID finds it too, as shared from the approvals page.
+    let pasted_id: Vec<uuid::Uuid> = uuid::Uuid::parse_str(search).into_iter().collect();
 
     let visible = DocumentWorkflow::query()
         .filter(DocumentWorkflow::tenant_id.eq(tenant_id) & DocumentWorkflow::deleted_at.is_null())
         .filter(DocumentWorkflow::created_by_user_id.eq(user.id) | DocumentWorkflow::id.is_in(&participating))
         .filter(filters.status.map(|status| DocumentWorkflow::status.eq(status)))
         .filter(matching_documents.as_ref().map(|document_ids| {
-            DocumentWorkflow::name.contains(search) | DocumentWorkflow::original_document_id.is_in(document_ids)
+            DocumentWorkflow::name.contains(search)
+                | DocumentWorkflow::original_document_id.is_in(document_ids)
+                | DocumentWorkflow::original_document_id.is_in(&pasted_id)
+                | DocumentWorkflow::id.is_in(&pasted_id)
         }));
 
     let paginator = with_list_details(visible)
@@ -174,7 +184,11 @@ pub(crate) fn with_list_details(workflows: db::Builder<DocumentWorkflow>) -> db:
             })
             .with(
                 DocumentWorkflowLevel::participants
-                    .query(|participants| participants.filter(DocumentWorkflowParticipant::deleted_at.is_null())),
+                    .query(|participants| participants.filter(DocumentWorkflowParticipant::deleted_at.is_null()))
+                    .with(
+                        DocumentWorkflowParticipant::fields
+                            .query(|fields| fields.filter(DocumentWorkflowField::deleted_at.is_null())),
+                    ),
             ),
     ))
 }
@@ -222,6 +236,12 @@ pub(crate) async fn list_item(viewer: &User, workflow: &DocumentWorkflow) -> lar
             download: viewer
                 .can(DocumentPolicy::download, &*workflow.original_document)
                 .await?,
+            place_new_boxes: may_place_new_boxes(
+                viewer,
+                workflow,
+                workflow.levels.iter().flat_map(|level| level.participants.iter()),
+            )
+            .await?,
         },
     })
 }

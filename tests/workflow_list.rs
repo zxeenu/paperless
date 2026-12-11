@@ -1,7 +1,9 @@
+use app::events::workflows::WorkflowChanged;
 use app::models::{
     Document, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, ParticipantStatus, Tenant,
     TenantUser, User,
 };
+use laravel::broadcast;
 use laravel::testing::prelude::*;
 
 async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
@@ -139,6 +141,17 @@ async fn the_list_can_be_filtered_by_status_and_searched(app: Application) -> la
         .has_count("workflows", 1)
         .equals("workflows.0.document.original_filename", "lease-renewal.pdf");
 
+    // A pasted workflow or document ID finds that workflow.
+    for id in [started.id, started.original_document_id] {
+        app.get(format!("/workflows?search={id}"))
+            .header("Host", &tenant.domain)
+            .acting_as(&user)
+            .await
+            .assert_inertia()
+            .has_count("workflows", 1)
+            .equals("workflows.0.id", started.id.to_string());
+    }
+
     // An unknown status is ignored rather than rejected.
     list("?status=bogus").await.assert_inertia().has_count("workflows", 3);
 
@@ -187,6 +200,43 @@ async fn the_list_shows_only_workflows_the_user_started_or_takes_part_in(app: Ap
         .await
         .assert_inertia()
         .has_count("workflows", 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_row_refreshes_on_its_own_and_changes_are_announced(app: Application) -> laravel::Result<()> {
+    let broadcasts = broadcast::fake();
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let colleague = member_of(&tenant).await?;
+    let workflow = workflow_named(&tenant, &user, "Lease approval", "lease.pdf").await?;
+
+    let row = |by: &User| {
+        app.get(format!("/workflows/{}/list-item", workflow.id))
+            .header("Host", &tenant.domain)
+            .header("Accept", "application/json")
+            .acting_as(by)
+    };
+    row(&user)
+        .await
+        .assert_ok()
+        .assert_json_path_where("name", |name: String| name == "Lease approval")
+        .assert_json_path_where("can", |can: serde_json::Value| can["update"] == true);
+    row(&colleague).await.assert_forbidden();
+
+    app.delete(format!("/workflows/{}", workflow.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_redirect();
+
+    broadcasts.assert_broadcasted_where::<WorkflowChanged>(|event| {
+        event.channels == [format!("private-tenants.{}.workflows", tenant.id)]
+            && event.payload["workflow_id"] == workflow.id.to_string()
+            && event.payload.get("tenant_id").is_none()
+    });
+    row(&user).await.assert_not_found();
 
     Ok(())
 }

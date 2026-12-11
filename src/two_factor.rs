@@ -46,13 +46,14 @@ const ISSUER: &str = "Paperless";
 
 /// Permissions that change who can do what, act as someone else, or stop other people's work.
 /// Anyone holding one in an organization needs two-factor there, whatever the organization chose.
-pub const PRIVILEGED: [PermissionName; 6] = [
+pub const PRIVILEGED: [PermissionName; 7] = [
     PermissionName::ManageUsers,
     PermissionName::ManageAccess,
     PermissionName::ImpersonateUsers,
     PermissionName::ManageRoles,
     PermissionName::ManageOrganization,
     PermissionName::CancelAnyWorkflow,
+    PermissionName::ChangeOngoingSignatories,
 ];
 
 /// Whether `user` must have two-factor on to carry on in `tenant_id` (or on the platform, without

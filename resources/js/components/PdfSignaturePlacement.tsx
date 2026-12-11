@@ -61,6 +61,10 @@ export interface SignatureField {
     width: number;
     height: number;
     rotation: number;
+    /** Shown for context but can't be selected, moved or removed. */
+    locked?: boolean;
+    /** Whose box it is, for a box whose signatory isn't among those offered. */
+    label?: string;
 }
 
 interface PdfSignaturePlacementProps {
@@ -538,7 +542,8 @@ export default function PdfSignaturePlacement({
         if (position) openContextMenuAt(position, fieldIdAt(event.target));
     }
 
-    function openContextMenuAt(position: { x: number; y: number }, fieldId: string | null) {
+    function openContextMenuAt(position: { x: number; y: number }, pointed: string | null) {
+        const fieldId = fields.some((item) => item.id === pointed && !item.locked) ? pointed : null;
         if (fieldId) {
             const field = fields.find((item) => item.id === fieldId);
 
@@ -926,21 +931,22 @@ export default function PdfSignaturePlacement({
                                             width={width}
                                             height={height}
                                             rotation={field.rotation}
-                                            draggable={cursorMode === "select"}
+                                            opacity={field.locked ? 0.45 : 1}
+                                            draggable={cursorMode === "select" && !field.locked}
                                             onClick={() => {
-                                                if (cursorMode !== "select") return;
+                                                if (cursorMode !== "select" || field.locked) return;
 
                                                 setSelectedFieldId(field.id);
                                                 onSelectedSignatoryChange(field.signatoryId);
                                             }}
                                             onTap={() => {
-                                                if (cursorMode !== "select") return;
+                                                if (cursorMode !== "select" || field.locked) return;
 
                                                 setSelectedFieldId(field.id);
                                                 onSelectedSignatoryChange(field.signatoryId);
                                             }}
                                             onDragStart={() => {
-                                                if (cursorMode !== "select") return;
+                                                if (cursorMode !== "select" || field.locked) return;
 
                                                 setSelectedFieldId(field.id);
                                                 onSelectedSignatoryChange(field.signatoryId);
@@ -1017,7 +1023,7 @@ export default function PdfSignaturePlacement({
                                             />
 
                                             <KonvaText
-                                                text={signatory?.name ?? "Signatory"}
+                                                text={signatory?.name ?? field.label ?? "Signatory"}
                                                 width={width}
                                                 height={height}
                                                 align="center"

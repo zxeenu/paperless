@@ -8,15 +8,9 @@ This file is near-term work. The security and compliance backlog, and ideas for 
 
 ## Next up
 
-- [ ] **Changing signatories mid-flow.** Remove a participant from a running workflow by soft removal, and re-add them with a fresh `pending` participation, without rewriting earlier decisions (design §5, §13.10–11).
-    - [ ] Partial unique index on `(document_workflow_level_id, user_id) WHERE deleted_at IS NULL`, replacing physical deletion with soft deletion.
-    - [ ] Rules: a running level keeps at least one active participant; removal never changes a completed decision or silently advances a level; decide what happens to a removed participant's boxes.
-    - [ ] Lock the workflow row first, as decisions and recalls do, and re-evaluate the level's progress in the same transaction.
-    - [ ] Audit entries and a notification for removal and re-addition.
-    - [ ] Add removal/re-addition races to `laravel dev:workflow-races`.
+- [ ] Add removing a signatory (`DELETE /workflows/{id}/signatories/{participant}`) racing an approval to `laravel dev:workflow-races`.
 - [ ] **Workflows don't get stuck when a signatory leaves.** Removing someone from an organization (`TenantUser::remove`) takes away their roles, grants, groups and shares, but not their place as a signatory: if they're in a running workflow's active level, they can't sign any more and nothing can move it on. Disabling an account does the same.
-    - [ ] Before removing or disabling someone, show the running workflows they're a pending signatory in, and ask to replace them first (depends on changing signatories mid-flow, above).
-    - [ ] An admin action to replace a departed or disabled signatory with another member, audited like any participant change.
+    - [ ] Before removing or disabling someone, show the running workflows they're a pending signatory in, and offer to replace them there (removing and adding signatories works from the approvals page, for holders of `workflows.ongoing.change_signatories`).
     - [ ] An organization alert (see Organizations and platform) for workflows waiting on someone who can no longer sign, and the same on the workflow's approvals page for its creator.
 - [ ] **Two-factor sign-in, what's left.** The authenticator app (TOTP), recovery codes, the requirement and resets work (see Users and accounts in `docs/features.md`). Still to do:
     - [ ] Record setting up, turning off, resetting and recovery-code use in the user log, once there is one (Organizations and platform).
@@ -45,13 +39,16 @@ What a first real organization needs before it relies on Paperless, ahead of bro
     - [ ] The upload check already refuses password-protected PDFs ("is password-protected"); add the same hint there: "If this is an encrypted signed copy, print it to PDF and upload that."
     - [ ] The audit log records that the copy was encrypted (`workflow.signed_document_created` metadata), and the approvals page and workflow properties show it.
     - [ ] Tests: the copy is encrypted only when the toggle is on and the organization allows it; it still opens and prints; uploading it is refused with the hint; the toggle can't change once the workflow starts.
+- [ ] **Check live workflow updates in the browser.** The server side is tested (`every_decision_is_announced_live`, `a_row_refreshes_on_its_own_and_changes_are_announced`), but an open approvals page didn't refresh after a workflow's final approval.
+    - [ ] With every dev process freshly started, approve from another browser and confirm the approvals page, review page and workflows list update; check the `WorkflowChanged` frame in the browser's WebSocket traffic and in Reverb's `--debug` output.
+    - [ ] Suspected cause: when Reverb and the web server restart together (the dev scripts restart both on any `src/` change), the browser's reconnect asks to rejoin `tenants.{tenant}.workflows` before the server is up, the request fails and isn't retried. If so, rejoin private channels after a failed subscription (or on reconnect), which would cover the documents list too.
 - [ ] **Record where each decision came from.** Workflow audit entries keep the IP address and browser (`ip_address`, `user_agent`), as impersonation logs already do, shown on the approvals page and in the signed PDF's audit trail. Add the columns to the audit-log create migration (not live yet).
 - [ ] More races in `laravel dev:workflow-races`: a recall approved while it's withdrawn, a signed-copy retry while the queued one runs, box placement while the draft starts, and a draft edit while it starts. (Covered now: duplicate and simultaneous approvals, approval and rejection, approval and recall, two recalls, two starts, two creates, discard and start.)
 - [ ] Workflow comments (design §7): owners and eligible participants, separate from rejection reasons, with a notification type.
 - [ ] Text boxes record what a signatory typed. They're placed but stay empty: needs a separate model for completed field values, keeping placements as definitions (design §13.6, §15).
 - [ ] Document deactivation (tenant) and deletion (platform), including what happens to an ongoing workflow (design §2).
 - [ ] Named guards for active level and active participant membership (`ensure_can_approve` and the like), used by decisions and participant changes (design §16).
-- [ ] Notification types for level activated (to the creator), participant removal and comments.
+- [ ] Notification types for level activated (to the creator) and comments.
 - [ ] Decide whether drafts expire, and how long they're kept (design §13.8).
 
 ## Documents and uploads

@@ -62,6 +62,18 @@ pub async fn review(participant: &DocumentWorkflowParticipant) -> laravel::Resul
 /// Signs with the signatory's saved signature, keeping its hash so the signed copy can later be
 /// checked against exactly the image they approved with.
 pub async fn approve(_workflow: &DocumentWorkflow, participant: &DocumentWorkflowParticipant) -> laravel::Result<()> {
+    // Someone added while it runs has none until they're placed, and a signature needs a place.
+    let has_a_box = DocumentWorkflowField::query()
+        .filter(DocumentWorkflowField::document_workflow_participant_id.eq(participant.id))
+        .exists()
+        .await?;
+    if !has_a_box {
+        laravel::abort!(
+            StatusCode::CONFLICT,
+            "Your signature boxes haven't been placed yet. The workflow's creator or whoever added you places them."
+        );
+    }
+
     let signature = UserSignatureDocument::query()
         .filter(
             UserSignatureDocument::tenant_id.eq(participant.tenant_id)

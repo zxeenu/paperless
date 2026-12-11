@@ -436,6 +436,8 @@ fn describe(action: &str) -> String {
         "workflow.created" => "created the workflow",
         "workflow.updated" => "changed the draft",
         "workflow.fields_placed" => "placed the signature boxes",
+        "signatory.added" => "added a signatory",
+        "signatory.removed" => "removed a signatory",
         "workflow.started" => "started the workflow",
         "participant.approved" => "approved and signed",
         "participant.rejected" => "rejected the document",

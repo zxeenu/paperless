@@ -51,8 +51,15 @@ pub async fn decide(
     let workflow =
         db::transaction(async |_| Box::pin(decide_in_transaction(workflow_id, actor, decided.clone())).await).await?;
 
-    // After the commit, so the queued listener sees the approval. The approval stands even if
-    // the signed copy can't be made now; `signing::sign` can make it later.
+    made_progress(&workflow).await;
+
+    Ok(workflow)
+}
+
+/// After the commit that moved `workflow` on: once it's approved, makes the signed copy. Run
+/// after the commit so the queued listener sees the approval. The approval stands even if the
+/// signed copy can't be made now; `signing::sign` can make it later.
+pub async fn made_progress(workflow: &DocumentWorkflow) {
     if workflow.status == WorkflowStatus::Approved
         && let Err(error) = (WorkflowApproved {
             workflow_id: workflow.id,
@@ -62,8 +69,6 @@ pub async fn decide(
     {
         tracing::error!(%error, workflow_id = %workflow.id, "Failed to make the signed copy");
     }
-
-    Ok(workflow)
 }
 
 async fn decide_in_transaction(
@@ -159,6 +164,13 @@ async fn approve(
     )
     .await?;
 
+    Box::pin(advance(workflow, level, actor)).await
+}
+
+/// Moves the workflow on once nobody in `level`, its active level, is still to decide: to the
+/// next level, or to approved after the last. Run under the workflow's row lock, after a
+/// signatory approved or one still to decide was removed. Nothing happens while anyone's waiting.
+pub async fn advance(workflow: &DocumentWorkflow, level: &DocumentWorkflowLevel, actor: &User) -> laravel::Result<()> {
     let still_waiting = DocumentWorkflowParticipant::query()
         .filter(
             DocumentWorkflowParticipant::document_workflow_level_id.eq(level.id)

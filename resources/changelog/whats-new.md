@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Workflows update as they happen: when someone approves, rejects, recalls, cancels or changes signatories, the workflows list, approvals page and review page show it without reloading, and each workflow's menu offers what you can do now.
+
+- A workflow's approvals page shows its ID under the title, with a button to copy it, so you can send it to an admin when something goes wrong. Pasting a workflow or document ID into the workflows search finds it.
+
+- Someone who can't sign any more no longer holds up a workflow: with the new permission to change signatories of running workflows, you can remove a signatory who hasn't decided yet, giving a reason, or add a member to a level that hasn't finished, from the workflow's approvals page. Once you or the workflow's creator places the new signatory's boxes, they can sign; saved boxes can't be changed afterwards. Decisions already made never change, and the people involved are told.
+
 - A workflow's history now records who created it, every change to the draft (renaming it, adding, removing or moving signatories, renaming levels) and every time the signature boxes were saved, and says what each change was, on the approvals page and in the signed PDF's audit trail.
 - Platform admins can now hide an organization setting from organizations: it still applies, but they don't see it. On Platform settings, each organization setting lists every organization with its value and what it may do with it, and any one can be given its own rule from there, so something can be on everywhere and shown only to the organizations that may turn it off.
 - Approving or rejecting a document now asks you to confirm it's you, with a code from your authenticator app or your password, unless you did in the last five minutes. Each decision shows whether it was confirmed and how, on the approvals page and in the signed PDF's audit trail. Organization admins can turn this off in their organization's settings, unless the platform requires it.
