@@ -3,6 +3,14 @@
 use unicode_normalization::UnicodeNormalization;
 use unicode_properties::{GeneralCategory, UnicodeGeneralCategory};
 
+/// The longest browser description kept; real ones are well under it.
+pub const MAX_USER_AGENT_CHARS: usize = 512;
+
+/// A browser's `User-Agent` as it's stored: a clean line, at most [`MAX_USER_AGENT_CHARS`].
+pub fn clean_user_agent(agent: &str) -> String {
+    clean_line(agent).chars().take(MAX_USER_AGENT_CHARS).collect()
+}
+
 /// The longest a document's name may be, in characters, `.pdf` included.
 pub const MAX_FILENAME_CHARS: usize = 255;
 
@@ -26,6 +34,23 @@ pub fn clean_line(text: &str) -> String {
         .collect();
 
     visible.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Text that may run over several lines, such as a reason or a comment: like [`clean_line`], but
+/// line breaks are kept (as `\n`), each line is trimmed at its end, and no more than one blank
+/// line is kept in a row.
+pub fn clean_text(text: &str) -> String {
+    let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
+    let mut lines: Vec<String> = Vec::new();
+    for line in normalized.split('\n') {
+        let line = clean_line(line);
+        if line.is_empty() && lines.last().is_some_and(String::is_empty) {
+            continue;
+        }
+        lines.push(line);
+    }
+
+    lines.join("\n").trim_matches('\n').to_string()
 }
 
 /// A document's name as it's stored and shown: a clean line, without path separators, ending in
@@ -62,6 +87,16 @@ mod tests {
         assert_eq!(clean_line("pay\u{200B}roll\u{0007}"), "payroll");
         // Decomposed "é" (e + combining accent) is stored composed.
         assert_eq!(clean_line("Cafe\u{0301}"), "Café");
+    }
+
+    #[test]
+    fn multi_line_text_keeps_its_line_breaks_only() {
+        assert_eq!(
+            clean_text("First line\r\n\r\n\r\nSecond\u{202E} line \n"),
+            "First line\n\nSecond line"
+        );
+        assert_eq!(clean_text("\n\n  Only\u{0000} this  \n\n"), "Only this");
+        assert_eq!(clean_text("a\tb\u{200B}"), "a b");
     }
 
     #[test]

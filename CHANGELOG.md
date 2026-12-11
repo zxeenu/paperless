@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- The `clean_text_input` web middleware and `text::clean_text`: every string in a web request is cleaned before validation (NFC, no control, bidi or zero-width characters, whitespace collapsed; line breaks kept in reasons, comments, descriptions and setting values; password, secret, token and confirmation fields untouched; an invisible-only string becomes `null`). Console commands that take names, `settings:set` and stored user agents (cut to 512) use the same rules; the registration code and the logo's content type now have length limits.
 - `GET /documents/{document}/file` and `GET /workflows/{document_workflow}/signed-document/file` (`?download=true` to save): documents and signed copies go out under their own names, with access checked on every request: up to 25 MB streamed through the app, larger ones as a redirect to a storage link signed for 60 seconds with the same headers (`downloads::serve`, `downloads::Links`). Each open or download is logged in the new `document_downloads` table (`DocumentDownload`) and listed in the document's properties for its uploader and holders of `documents.view_any`; run `migrate:fresh`.
 - `text::clean_line` and `text::clean_pdf_filename`: document names are cleaned on upload and rename (NFC, no control or bidi/zero-width characters, no path separators, whitespace collapsed, at most 255 characters, always `.pdf`, `document.pdf` when empty).
 - An upload sandbox (`src/sandbox.rs`): PDFs, signatures and logos are checked by `paperless sandbox:inspect` in a child process with no environment and `setrlimit` caps on memory, CPU, file writes and open files (`UPLOAD_SANDBOX_MEMORY_MB`, `UPLOAD_SANDBOX_SECONDS`). A child that fails in any way refuses the file as damaged. Signatures and logos are now fully decoded (the `image` crate for logos) and refused above 4000 pixels on a side or 4 million pixels; the signature and logo forms state the limit and check it in the browser first (`resources/js/lib/images.ts`), and drawn signatures are exported within it.
@@ -46,6 +47,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- `demo:users` (and so `setup:fresh:dev`) gives sample members emails at their organization's domain, made from their names, such as `jane.doe@acme.<platform domain>`.
 - `Document::storage_key_for` returns a `Result` and refuses names outside `[a-z0-9/._-]` or with empty, `.` or `..` parts; tests pin the webhook's exact, decode-once key matching.
 - Uploaded documents are inspected in the sandbox after the ClamAV scan comes back clean (`uploads::finish_scan`), not before it, matching signatures and logos: every upload is now size-checked, scanned, inspected, then usable, all on the queue.
 - Outside local development, the app refuses to start when `RUSTFS_WEBHOOK_TOKEN` (or `RUSTFS_WEBHOOK_TOKEN_PREVIOUS`) is shorter than 32 characters or the `.env.example` value. Check the production token before deploying; generate one with `openssl rand -hex 32`.

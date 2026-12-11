@@ -550,3 +550,34 @@ async fn document_properties_show_its_workflows_and_visible_folders(app: Applica
 
     Ok(())
 }
+
+#[laravel::test]
+async fn names_are_stored_without_invisible_characters(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let owner = member_of(&tenant).await?;
+    let create = |name: String| request(&app, "POST", "/folders".into(), &tenant, &owner).json(json!({ "name": name }));
+
+    // A right-to-left override, a zero-width space, a NUL byte, a tab and doubled spaces.
+    create("  Board\u{202E} pa\u{200B}pers\u{0000}\t 2026  ".to_string())
+        .await
+        .assert_redirect();
+    assert!(
+        Folder::query()
+            .filter(Folder::tenant_id.eq(tenant.id) & Folder::name.eq("Board papers 2026"))
+            .exists()
+            .await?
+    );
+
+    // Nothing visible left is no name at all; one character over the limit is refused.
+    create("\u{200B}\u{202E}\u{0007}".to_string())
+        .await
+        .assert_status(422)
+        .assert_invalid(&["name"]);
+    create("a".repeat(101))
+        .await
+        .assert_status(422)
+        .assert_invalid(&["name"]);
+    create("a".repeat(100)).await.assert_redirect();
+
+    Ok(())
+}

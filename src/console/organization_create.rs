@@ -3,6 +3,7 @@ use laravel::db;
 use laravel::model::create;
 
 use crate::models::{PermissionName, Role, Tenant, TenantPermission, TenantUser, User, UserRole};
+use crate::text;
 
 /// Creates an organization allowed every permission, with its Admin role held by every platform
 /// admin and by `--admin`, who also becomes a member. Leaves an existing slug alone, apart from
@@ -24,6 +25,11 @@ async fn organization_create(
     admin: Option<String>,
     console: &mut Console,
 ) -> laravel::Result<u8> {
+    let name = text::clean_line(&name);
+    if name.is_empty() || name.chars().count() > 255 {
+        console.error("The organization's name must be 1 to 255 characters.");
+        return Ok(1);
+    }
     let slug = slug.trim().to_lowercase();
     let domain = domain.trim().to_lowercase();
     let admin = match admin.map(|email| email.trim().to_lowercase()) {
@@ -50,7 +56,7 @@ async fn organization_create(
 
             let tenant = db::transaction(async |_| {
                 let tenant = create!(Tenant {
-                    name: name.trim().to_string(),
+                    name: name.clone(),
                     slug: slug.clone(),
                     domain: domain.clone(),
                 })

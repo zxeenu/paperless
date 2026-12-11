@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Names, reasons and comments are tidied when you save them: invisible characters and extra spaces are removed, and line breaks are kept where they belong.
 - Downloaded documents and signed copies are now named after the document instead of a random code.
 - A document's details show who opened or downloaded it and its signed copies, to the person who uploaded it and to those who can see every document.
 - Document names are tidied when you upload or rename them: invisible characters, slashes and extra spaces are removed, very long names are shortened, and every name ends in .pdf.

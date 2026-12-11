@@ -160,3 +160,19 @@ async fn the_development_setup_steps_fit_together(app: Application) -> laravel::
 
     Ok(())
 }
+
+#[laravel::test]
+async fn names_from_the_console_are_cleaned_too(app: Application) -> laravel::Result<()> {
+    app.command("organization:create Acme\u{200B}\u{202E}Corp --slug acme --domain acme.paperless.test")
+        .await
+        .assert_successful();
+    let acme = Tenant::query().filter(Tenant::slug.eq("acme")).first_or_fail().await?;
+    assert_eq!(acme.name, "AcmeCorp");
+
+    app.command("organization:create \u{200B} --slug empty --domain empty.paperless.test")
+        .await
+        .assert_failed();
+    assert!(!Tenant::query().filter(Tenant::slug.eq("empty")).exists().await?);
+
+    Ok(())
+}

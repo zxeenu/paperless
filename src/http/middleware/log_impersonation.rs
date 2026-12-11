@@ -27,7 +27,7 @@ pub async fn log_impersonation(auth: Auth<User>, request: Request, next: Next) -
     let query = request.full_url().split_once('?').map(|(_, query)| query.to_string());
     let route = request.current_route().map(|route| route.uri().to_string());
     let ip_address = request.ip().to_string();
-    let user_agent = request.header("user-agent").map(ToString::to_string);
+    let user_agent = request.header("user-agent").map(crate::text::clean_user_agent);
 
     let response = next.run(request).await;
     let status = response.status().as_u16();

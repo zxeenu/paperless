@@ -160,7 +160,10 @@ async fn large_files_redirect_to_a_short_storage_link_and_are_still_logged(app: 
 
     let response = get(&uploader).await;
     response.assert_redirect();
-    let location = response.header("location").expect("a redirect has a location").to_string();
+    let location = response
+        .header("location")
+        .expect("a redirect has a location")
+        .to_string();
     assert!(location.contains(&document.storage_key), "{location}");
 
     // Access is still checked before any link is made.

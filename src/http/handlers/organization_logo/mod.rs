@@ -21,7 +21,7 @@ use crate::models::{Tenant, User};
 pub struct StoreLogoRequest {
     /// `image/png`, `image/jpeg`, `image/gif`, `image/webp` or `image/bmp`. Not SVG, which can
     /// carry scripts.
-    #[validate(required)]
+    #[validate(required, max_length(50))]
     pub content_type: String,
     pub size_bytes: i64,
 }

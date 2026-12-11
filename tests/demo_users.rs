@@ -191,6 +191,22 @@ async fn sample_members_join_any_organization(app: Application) -> laravel::Resu
             .await?,
         4
     );
+    // Their emails are at the organization's own domain, made from their names.
+    let member_ids = TenantUser::query()
+        .filter(TenantUser::tenant_id.eq(acme.id))
+        .pluck(TenantUser::user_id)
+        .await?;
+    let members = User::query().filter(User::id.is_in(member_ids)).get().await?;
+    for member in &members {
+        assert!(member.email.ends_with(&format!("@{}", acme.domain)), "{}", member.email);
+        let local = member.email.split('@').next().unwrap_or_default();
+        assert!(
+            local
+                .chars()
+                .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit() || character == '.'),
+            "{local}"
+        );
+    }
     assert!(!feature::active(features::sign_in_prefill).await?);
 
     Ok(())

@@ -3,6 +3,7 @@ use crate::config::mailpit::Mailpit;
 use crate::config::rustfs::RustFs;
 use crate::config::trusted_external_domains::TrustedExternalDomains;
 use crate::config::trusted_proxies::TrustedProxies;
+use crate::http::middleware::clean_text_input::clean_text_input;
 use crate::http::middleware::remember_origin::remember_origin;
 use crate::http::middleware::{HandleInertiaRequests, SharedPageProps, example_middleware};
 use crate::models::User;
@@ -104,7 +105,9 @@ pub fn configure() -> ApplicationBuilder {
             middleware.replace(ConvertEmptyStringsToNull::except(["value"]));
 
             middleware.web(|web| {
-                web.append(remember_origin)
+                // Before anything reads the input, so validation and handlers see it clean.
+                web.prepend(clean_text_input)
+                    .append(remember_origin)
                     .append(inertia::middleware(HandleInertiaRequests))
                     .append(example_middleware);
             });

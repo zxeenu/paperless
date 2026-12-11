@@ -1,3 +1,4 @@
+use crate::text;
 use laravel::console::{Console, command};
 use laravel::model::create;
 
@@ -35,7 +36,7 @@ async fn user_create(
             let chosen = password.is_some();
             let password = password.unwrap_or_else(|| laravel::str::random(24));
             let user = create!(User {
-                name: name.trim().to_string(),
+                name: text::clean_line(&name),
                 email: email.clone(),
                 email_verified_at: laravel::now().timestamp(),
                 role: UserRole::Customer,

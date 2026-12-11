@@ -12,7 +12,7 @@ use crate::registration::{MAX_ATTEMPTS, SESSION_KEY};
 #[validate(anyone)]
 #[derive(schemars::JsonSchema)]
 pub struct VerifyRegistration {
-    #[validate(required)]
+    #[validate(required, max_length(16))]
     pub code: String,
 }
 

@@ -1,12 +1,14 @@
 use laravel::console::{Console, command};
 use laravel::hash::{self, PasswordHash};
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::str;
 use serde_json::json;
+use unicode_normalization::UnicodeNormalization;
 
 use crate::config::domains::Domains;
 use crate::features;
 use crate::models::{DynamicPlatformConfig, PlatformConfigKey, Role, Tenant, TenantUser, User, UserRole};
+use crate::text;
 
 /// Creates the demo account the platform domain's sign-in page fills in: the organization's Admin
 /// (not a platform admin), its password saved in the prefilled sign-in settings, with Prefilled
@@ -75,7 +77,9 @@ async fn demo_users(
     };
 
     for index in 1..=count {
-        let user = User::factory().without_two_factor().create().await?;
+        let mut user = User::factory().without_two_factor().create().await?;
+        let email = free_email(&user.name, &tenant.domain).await?;
+        update!(user { email: email }).await?;
         join(&tenant, &user).await?;
         console.info(format!(
             "Added sample member {index}/{count} to {}: {}",
@@ -84,6 +88,46 @@ async fn demo_users(
     }
 
     Ok(0)
+}
+
+/// `first.last@domain` from a made-up name, numbered when someone already has it, so sample
+/// members look like the organization's own people.
+async fn free_email(name: &str, domain: &str) -> laravel::Result<String> {
+    let local = email_local_part(name);
+    for number in 1.. {
+        let email = match number {
+            1 => format!("{local}@{domain}"),
+            _ => format!("{local}{number}@{domain}"),
+        };
+        if !User::query().filter(User::email.eq(&email)).exists().await? {
+            return Ok(email);
+        }
+    }
+
+    unreachable!("some number is free")
+}
+
+/// A name as an email's local part: lowercase ASCII words joined by dots, leaving out titles
+/// such as "Dr." and anything else that isn't a letter.
+fn email_local_part(name: &str) -> String {
+    let words: Vec<String> = name
+        .split_whitespace()
+        .filter(|word| !word.ends_with('.'))
+        .map(|word| {
+            // Decomposed, an accented letter is its base letter and a mark, which is dropped.
+            word.nfd()
+                .filter(char::is_ascii_alphabetic)
+                .collect::<String>()
+                .to_lowercase()
+        })
+        .filter(|word| !word.is_empty())
+        .collect();
+
+    if words.is_empty() {
+        "member".to_string()
+    } else {
+        words.join(".")
+    }
 }
 
 async fn organization(console: &mut Console, slug: &str) -> laravel::Result<Option<Tenant>> {
@@ -101,7 +145,7 @@ async fn demo_admin(console: &mut Console, tenant: &Tenant, email: &str, name: &
         Some(user) => user,
         None => {
             let user = create!(User {
-                name: name.to_string(),
+                name: text::clean_line(name),
                 email: email.to_string(),
                 email_verified_at: laravel::now().timestamp(),
                 role: UserRole::Customer,
@@ -167,4 +211,17 @@ async fn join(tenant: &Tenant, user: &User) -> laravel::Result<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::email_local_part;
+
+    #[test]
+    fn names_become_plain_email_local_parts() {
+        assert_eq!(email_local_part("Jane Doe"), "jane.doe");
+        assert_eq!(email_local_part("Dr. Ana O'Kon Jr."), "ana.okon");
+        assert_eq!(email_local_part("Zoë Müller"), "zoe.muller");
+        assert_eq!(email_local_part("..."), "member");
+    }
 }

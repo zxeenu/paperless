@@ -1,3 +1,4 @@
+use crate::text;
 use laravel::console::{Console, command};
 use laravel::model::{create, update};
 
@@ -20,6 +21,7 @@ async fn platform_admin(
     console: &mut Console,
 ) -> laravel::Result<u8> {
     let email = email.trim().to_lowercase();
+    let name = text::clean_line(&name);
 
     match User::query().filter(User::email.eq(&email)).first().await? {
         Some(user) if user.is_platform_admin() => {

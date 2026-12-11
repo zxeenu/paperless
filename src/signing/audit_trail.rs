@@ -465,6 +465,24 @@ mod tests {
     }
 
     #[test]
+    fn a_long_unbroken_reason_wraps_inside_the_page() {
+        let word = "x".repeat(1000);
+        let lines = wrap(
+            &format!("Reason: {word}"),
+            Font::Regular,
+            9.0,
+            PAGE_WIDTH - 2.0 * MARGIN,
+        );
+
+        assert!(lines.len() > 1);
+        assert!(
+            lines
+                .iter()
+                .all(|line| Font::Regular.width(line, 9.0) <= PAGE_WIDTH - 2.0 * MARGIN)
+        );
+    }
+
+    #[test]
     fn wrapping_keeps_lines_inside_the_width() {
         let hash = "a".repeat(64);
         let lines = wrap(&format!("Signature {hash}"), Font::Mono, 9.0, 200.0);

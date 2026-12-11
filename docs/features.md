@@ -11,6 +11,7 @@ A reference for how each finished feature works: its routes, permissions, models
 - [Users and accounts](#users-and-accounts)
 - [Organization administration](#organization-administration)
 - [Platform administration](#platform-administration)
+- [Free text](#free-text)
 - [Documents and uploads](#documents-and-uploads)
 - [Folders and groups](#folders-and-groups)
 - [Workflows](#workflows)
@@ -105,6 +106,14 @@ A reference for how each finished feature works: its routes, permissions, models
 - **Removing someone** from an organization (`DELETE /platform/memberships/{id}`) deactivates their roles and grants there, like the organization's Remove does (`TenantUser::remove`).
 - **Organizations** (`/platform/tenants`): search by name, slug or domain; create (with its allowed permissions, all ticked by default, and its Admin role); rename or move to another domain; delete only when it has no members, documents or signatures, which also deletes its roles, grants and allowances and detaches its impersonation logs.
 - **First admin:** creating an organization can also name its first admin (optional): a new account (name needed) is emailed a set-password link on the organization's domain; an existing account just joins. Either way they become a member holding the Admin role.
+
+## Free text
+
+- **Cleaned when it arrives** (`src/text.rs`, `clean_text_input` middleware, first in the web group so validation and handlers only see clean input): every string field in a web request's body or query is Unicode NFC, without control or format characters (no right-to-left overrides, isolates or zero-width characters, no NUL), with whitespace collapsed and trimmed (`text::clean_line`). Reasons, comments, descriptions and setting values keep their line breaks, with each line trimmed and at most one blank line in a row (`text::clean_text`). Fields whose names contain `password`, `secret`, `token` or `confirmation` (a signing confirmation can be a password) pass through exactly. A string with nothing left becomes `null`, so `required` refuses it (`422`), except a setting's `value`. The storage webhook isn't in the web group, so its keys are matched exactly as sent.
+- **Outside requests too:** names given to `organization:create` (refused if empty or over 255 characters), `platform:admin`, `user:create` and `demo:admin`, and string values given to `settings:set`, go through the same rules. Browser `User-Agent`s kept in audit entries, impersonation logs and the download log are cleaned and cut to 512 characters (`text::clean_user_agent`). Telegram usernames are already limited to letters, digits and underscores. Audit entries snapshot names and reasons that are already clean.
+- **Limits:** every free-text request field has a `max_length` (names 255; folder, role, group and level names and slugs 100; descriptions 255; reasons and comments 1000; codes 16; the logo's content type 50). Limits live in the requests only, not the database, so they can change without a migration.
+- **On output** HTML is escaped by React and minijinja, Telegram messages by `telegram::escape`, and the signed PDF's text by `signing::stamp::escape`; its audit trail wraps long words inside the page.
+- Tested in `src/text.rs`, `src/http/middleware/clean_text_input.rs`, `tests/folders.rs`, `tests/workflow_decisions.rs`, `tests/organization_create.rs` and `src/signing/audit_trail.rs`.
 
 ## Documents and uploads
 

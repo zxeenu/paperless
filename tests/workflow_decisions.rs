@@ -563,3 +563,25 @@ async fn decisions_record_where_they_came_from(app: Application) -> laravel::Res
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_rejection_reason_keeps_its_line_breaks_and_nothing_else_invisible(app: Application) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+
+    decide(
+        &app,
+        &running,
+        &running.first,
+        json!({ "decision": "reject", "reason": "Totals are wrong.\r\n\r\n\r\nSee page\u{200B} 2\u{202E}, row 4.  " }),
+    )
+    .await
+    .assert_ok();
+
+    let rejected = participant(&running, &running.first).await?;
+    assert_eq!(
+        rejected.rejection_reason.as_deref(),
+        Some("Totals are wrong.\n\nSee page 2, row 4.")
+    );
+
+    Ok(())
+}

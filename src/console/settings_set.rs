@@ -1,3 +1,4 @@
+use crate::text;
 use laravel::console::{Console, command};
 use serde_json::Value;
 
@@ -23,7 +24,7 @@ async fn settings_set(
     };
 
     let value = match key.value_type() {
-        ConfigType::String => Value::String(value),
+        ConfigType::String => Value::String(text::clean_text(&value)),
         _ => match serde_json::from_str(&value) {
             Ok(value) => value,
             Err(_) => {
