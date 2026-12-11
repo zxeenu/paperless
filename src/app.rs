@@ -1,7 +1,9 @@
 use crate::config::domains::Domains;
 use crate::config::mailpit::Mailpit;
+use crate::config::rustfs::RustFs;
 use crate::config::trusted_external_domains::TrustedExternalDomains;
 use crate::config::trusted_proxies::TrustedProxies;
+use crate::http::middleware::remember_origin::remember_origin;
 use crate::http::middleware::{HandleInertiaRequests, SharedPageProps, example_middleware};
 use crate::models::User;
 use crate::notifications::mailpit::MailpitTransport;
@@ -55,6 +57,16 @@ pub fn configure() -> ApplicationBuilder {
                 .channels(routes::channels::routes)
                 .health("/up");
         })
+        .booted(async |_| {
+            let config = laravel::config();
+            if let Some(problem) = config.section::<RustFs>().weak_token(&config.app.env) {
+                return Err(laravel::Error::msg(format!(
+                    "Refusing to start: {problem}. Generate one with `openssl rand -hex 32`."
+                )));
+            }
+
+            Ok(())
+        })
         .with_middleware(|middleware, config| {
             let proxies: Vec<&str> = config
                 .section::<TrustedProxies>()
@@ -92,7 +104,8 @@ pub fn configure() -> ApplicationBuilder {
             middleware.replace(ConvertEmptyStringsToNull::except(["value"]));
 
             middleware.web(|web| {
-                web.append(inertia::middleware(HandleInertiaRequests))
+                web.append(remember_origin)
+                    .append(inertia::middleware(HandleInertiaRequests))
                     .append(example_middleware);
             });
         })

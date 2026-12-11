@@ -13,6 +13,7 @@ pub mod messages;
 pub mod models;
 pub mod notifications;
 pub mod ops;
+pub mod origin;
 pub mod registration;
 pub mod routes;
 #[path = "../database/seeders/mod.rs"]

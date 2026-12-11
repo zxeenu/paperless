@@ -166,6 +166,10 @@ pub struct ApprovalHistoryEntry {
     pub impersonator_name: Option<String>,
     /// What it involved, one line each, as the signed copy's audit trail says it.
     pub details: Vec<String>,
+    /// The IP address the person acted from; `None` for Paperless's own entries.
+    pub ip_address: Option<String>,
+    /// The browser they used.
+    pub user_agent: Option<String>,
     pub created_at: String,
 }
 
@@ -217,6 +221,8 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
             actor_name: entry.actor().map(|(name, _)| name),
             impersonator_name: entry.impersonated_by().map(|(name, _)| name),
             details: entry.details(),
+            ip_address: entry.ip_address.clone(),
+            user_agent: entry.user_agent.clone(),
             created_at: entry.created_at.to_string(),
         })
         .collect();

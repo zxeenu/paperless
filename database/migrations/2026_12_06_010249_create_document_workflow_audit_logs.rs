@@ -33,6 +33,11 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("tenant_name").nullable();
             table.string("tenant_domain").nullable();
 
+            // Where a person's action came from: the IP address and browser of their request.
+            // Empty for Paperless's own entries.
+            table.string("ip_address").nullable();
+            table.text("user_agent").nullable();
+
             table.string("action");
 
             table.string("subject_type").nullable();

@@ -61,6 +61,7 @@ x-app: &app
         AWS_ENDPOINT_URL_S3: https://s3.${DOMAIN}
         AWS_USE_PATH_STYLE_ENDPOINT: "true"
         RUSTFS_WEBHOOK_TOKEN: ${RUSTFS_WEBHOOK_TOKEN:?}
+        RUSTFS_WEBHOOK_TOKEN_PREVIOUS: ${RUSTFS_WEBHOOK_TOKEN_PREVIOUS:-}
 
         # Every upload is scanned before anyone can use it; uploads wait while clamd is down.
         CLAMAV_ADDRESS: clamav:3310

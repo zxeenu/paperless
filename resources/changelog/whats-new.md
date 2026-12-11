@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A workflow's history now shows where each person acted from (their IP address, with their browser on hover), and so does the signed copy's audit trail.
+
 - Every file you upload is now checked for viruses before anyone can use it; you'll see "Checking for viruses…" for a moment. A file with a virus is refused, and you're told what was found. Administrators see recent ones on the Organization page.
 
 - You're warned when you're down to two recovery codes or fewer, when you sign in and in Settings, so you can make new ones before losing your phone locks you out. Giving someone a role or permission that needs two-factor sign-in now tells you if they'll have to set it up first.

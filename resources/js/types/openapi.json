@@ -22786,6 +22786,14 @@
                         },
                         "description": "What it involved, one line each, as the signed copy's audit trail says it."
                     },
+                    "ip_address": {
+                        "type": ["string", "null"],
+                        "description": "The IP address the person acted from; `None` for Paperless's own entries."
+                    },
+                    "user_agent": {
+                        "type": ["string", "null"],
+                        "description": "The browser they used."
+                    },
                     "created_at": {
                         "type": "string"
                     }

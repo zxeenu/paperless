@@ -574,6 +574,14 @@ BUILD_LOCALLY=1 infra/production/deploy.sh deploy-<name>
 - **The RustFS console** listens only on the server's loopback: `ssh -L 9001:127.0.0.1:9001 server`, then open `http://localhost:9001`.
 - **Queue and cache run in PostgreSQL.** That's enough for a small deployment. Watch queue delays (`SELECT count(*), min(available_at) FROM jobs`) and database load as usage grows.
 
+### Changing the storage webhook token
+
+RustFS authenticates each upload notification with `RUSTFS_WEBHOOK_TOKEN`, and the app checks it. Outside local development the app refuses to start if the token is shorter than 32 characters or still the `.env.example` value. To change it without missing an upload:
+
+1. In `infra/production/.env`, move the current token to `RUSTFS_WEBHOOK_TOKEN_PREVIOUS` and put a new one (`openssl rand -hex 32`) in `RUSTFS_WEBHOOK_TOKEN`.
+2. `docker compose up -d`. The app accepts both tokens, and RustFS restarts sending the new one; notifications it queued before restarting still carry the old one.
+3. Once uploads complete normally (a few minutes), empty `RUSTFS_WEBHOOK_TOKEN_PREVIOUS` and run `docker compose up -d` again. An upload whose notification was refused meanwhile is still finished by the stale-upload check within five minutes.
+
 ### Malware scanning
 
 Every upload (documents, signatures and logos) is scanned by ClamAV before anyone can use it. The production Compose file runs `clamav/clamav` on the private network only, with freshclam keeping its signatures current, and the app streams each stored file to it (`CLAMAV_ADDRESS`, default `clamav:3310`); files never leave the server.

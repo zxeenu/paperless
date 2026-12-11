@@ -517,3 +517,49 @@ async fn a_decision_on_a_level_that_isnt_active_changes_nothing(app: Application
 
     Ok(())
 }
+
+#[laravel::test]
+async fn decisions_record_where_they_came_from(app: Application) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+    let browser = "Mozilla/5.0 (X11; Linux x86_64) Firefox/133.0";
+
+    for user in [&running.first, &running.second] {
+        decide(&app, &running, user, json!({ "decision": "approve" }))
+            .header("User-Agent", browser)
+            .await
+            .assert_ok();
+    }
+
+    let entries = DocumentWorkflowAuditLog::query()
+        .filter(DocumentWorkflowAuditLog::document_workflow_id.eq(running.workflow.id))
+        .get()
+        .await?;
+    let approvals: Vec<_> = entries
+        .iter()
+        .filter(|entry| entry.action == "participant.approved")
+        .collect();
+    assert_eq!(approvals.len(), 2);
+    for approval in approvals {
+        assert!(approval.ip_address.is_some());
+        assert_eq!(approval.user_agent.as_deref(), Some(browser));
+        assert!(approval.origin().is_some_and(|origin| origin.contains("Firefox/133.0")));
+    }
+
+    let history = app
+        .get(format!("/workflows/{}/approvals", running.workflow.id))
+        .header("Host", &running.tenant.domain)
+        .acting_as(&running.first)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .prop("history")
+        .cloned()
+        .unwrap_or_default();
+    assert!(history.as_array().is_some_and(|entries| {
+        entries
+            .iter()
+            .any(|entry| entry["action"] == "participant.approved" && entry["user_agent"] == browser)
+    }));
+
+    Ok(())
+}

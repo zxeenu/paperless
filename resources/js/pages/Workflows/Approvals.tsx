@@ -109,6 +109,20 @@ function History({ history }: Pick<PageProps, "history">) {
                                 ))}
                                 <Text size="xs" c="dimmed">
                                     {formatDate(entry.created_at)}
+                                    {entry.ip_address && (
+                                        <>
+                                            {" · from "}
+                                            <Tooltip
+                                                label={entry.user_agent ?? "Browser unknown"}
+                                                multiline
+                                                maw={360}
+                                            >
+                                                <Text span size="xs" td="underline dotted">
+                                                    {entry.ip_address}
+                                                </Text>
+                                            </Tooltip>
+                                        </>
+                                    )}
                                 </Text>
                             </Box>
                         ))}

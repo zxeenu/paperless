@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::impersonation::current_impersonator_id;
 use crate::models::{DocumentWorkflow, Tenant, User};
+use crate::origin::current_origin;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -44,6 +45,10 @@ pub struct DocumentWorkflowAuditLog {
     pub tenant_name: Option<String>,
     pub tenant_domain: Option<String>,
 
+    /// Where a person's action came from; `None` for Paperless's own entries.
+    pub ip_address: Option<String>,
+    pub user_agent: Option<String>,
+
     pub created_at: Timestamp,
 
     #[belongs_to]
@@ -55,6 +60,15 @@ pub struct DocumentWorkflowAuditLog {
 }
 
 impl DocumentWorkflowAuditLog {
+    /// Where a person's action came from, for showing: `From 203.0.113.4 · Mozilla/5.0 …`.
+    pub fn origin(&self) -> Option<String> {
+        let ip_address = self.ip_address.as_deref()?;
+        Some(match self.user_agent.as_deref() {
+            Some(agent) => format!("From {ip_address} · {agent}"),
+            None => format!("From {ip_address}"),
+        })
+    }
+
     /// Who acted, as they were called then: `(name, email)`. `None` for Paperless itself. Needs
     /// `user` loaded for entries from before names were kept.
     pub fn actor(&self) -> Option<(String, String)> {
@@ -204,6 +218,14 @@ impl Hooks for DocumentWorkflowAuditLog {
         {
             let tenant_id = DocumentWorkflow::find_or_fail(parent_id).await?.tenant_id;
             log.set(DocumentWorkflowAuditLog::tenant_id, tenant_id);
+        }
+
+        if log.get(DocumentWorkflowAuditLog::actor_type) != Some(&AuditActorType::System)
+            && log.get(DocumentWorkflowAuditLog::ip_address).is_none()
+            && let Some(origin) = current_origin()
+        {
+            log.set(DocumentWorkflowAuditLog::ip_address, Some(origin.ip_address));
+            log.set(DocumentWorkflowAuditLog::user_agent, origin.user_agent);
         }
 
         if log.get(DocumentWorkflowAuditLog::impersonator_id).is_none()

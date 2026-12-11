@@ -427,6 +427,9 @@ fn event(log: &DocumentWorkflowAuditLog) -> Entry {
         details.push(format!("Done by {name} <{email}>, impersonating them"));
     }
     details.extend(log.details());
+    if let Some(origin) = log.origin() {
+        details.push(origin);
+    }
 
     Entry::Event {
         at: utc(&log.created_at),

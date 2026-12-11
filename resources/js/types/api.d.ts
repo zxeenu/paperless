@@ -2209,6 +2209,10 @@ export interface components {
             impersonator_name?: string | null;
             /** @description What it involved, one line each, as the signed copy's audit trail says it. */
             details: string[];
+            /** @description The IP address the person acted from; `None` for Paperless's own entries. */
+            ip_address?: string | null;
+            /** @description The browser they used. */
+            user_agent?: string | null;
             created_at: string;
         };
         ApprovalLevel: {

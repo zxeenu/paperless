@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Workflow audit entries keep where a person acted from (`ip_address`, `user_agent`; the audit-log create migration changed, so reset the database with `migrate:fresh`), shown on the approvals page and in the signed PDF's audit trail.
+- `RUSTFS_WEBHOOK_TOKEN_PREVIOUS`, accepted alongside `RUSTFS_WEBHOOK_TOKEN` while rotating the webhook token without downtime (steps in the README).
 - The ops heartbeat gives the server's time and timezone.
 - Malware scanning of every upload with ClamAV before anyone can use it: `ScanUpload` streams the file to clamd (`CLAMAV_ADDRESS`, `CLAMAV_TIMEOUT_SECONDS`), infected files move to `quarantine/` and `PurgeQuarantine` deletes them after `QUARANTINE_RETENTION_DAYS` (default 30), failed scans retry from `CheckStaleUploads`, and signing refuses an original that wasn't scanned clean. New columns on `documents` (`scan_status`, `scan_result`, `scanned_at`, `quarantined_at`, `quarantine_deleted_at`; the create migration changed, so reset the database with `migrate:fresh`). Production adds a `clamav` service (about 2 GB of memory) and sets `CLAMAV_ADDRESS: clamav:3310`; in development `infra/docker-compose.yml` runs it too, and uploads are scanned once `.env` sets `CLAMAV_ADDRESS=127.0.0.1:3310`.
 - `docs/security.md`: the threat model, with assets, attackers, trust boundaries, a data-flow diagram, each threat's control or roadmap item, and accepted risks. It added three roadmap items: ending websocket subscriptions when access ends, keeping the Telegram bot token out of logs, and putting signature images in the parser sandbox.
@@ -41,6 +43,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Outside local development, the app refuses to start when `RUSTFS_WEBHOOK_TOKEN` (or `RUSTFS_WEBHOOK_TOKEN_PREVIOUS`) is shorter than 32 characters or the `.env.example` value. Check the production token before deploying; generate one with `openssl rand -hex 32`.
 - Live workflow updates: each committed audit entry broadcasts `WorkflowChanged` on the new private channel `tenants.{tenant}.workflows` (members only); `/workflows` refreshes just that row from the new `GET /workflows/{id}/list-item`, and the approvals and review pages reload when their workflow changes. Needs the queue worker and Reverb running, like the documents list.
 
 - The approvals page shows the workflow's ID under its title with a copy button (`PageHeader` takes `meta`; `DocumentId` takes `label` and `icon`), and `/workflows` and `/organization/workflows` find a workflow by a pasted workflow or document ID.

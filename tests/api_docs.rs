@@ -22,7 +22,8 @@ fn production_app() -> Application {
             ("APP_URL", "https://platform.paperless.test"),
             ("PLATFORM_DOMAIN", PLATFORM),
             ("TRUSTED_EXTERNAL_DOMAINS", "paperless.test"),
-            ("RUSTFS_WEBHOOK_TOKEN", "paperless-test-webhook-token"),
+            // Long enough for production, which refuses to start with a short one.
+            ("RUSTFS_WEBHOOK_TOKEN", "paperless-test-webhook-token-for-production"),
             ("AWS_BUCKET", "paperless-test"),
             ("CACHE_STORE", "memory"),
             ("SESSION_DRIVER", "memory"),

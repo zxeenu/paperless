@@ -15,6 +15,7 @@ pub mod identify_tenant;
 pub mod is_platform_domain;
 pub mod lock_model;
 pub mod log_impersonation;
+pub mod remember_origin;
 
 use laravel::http::{Next, middleware};
 use laravel::prelude::*;
