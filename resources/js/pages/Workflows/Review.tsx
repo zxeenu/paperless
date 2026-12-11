@@ -11,18 +11,21 @@ import {
     Image,
     Modal,
     Paper,
+    PasswordInput,
     Stack,
     Text,
     Textarea,
+    TextInput,
     Title,
 } from "@mantine/core";
-import { modals } from "@mantine/modals";
 import {
     IconArrowLeft,
     IconCircleCheck,
     IconCircleX,
     IconClockHour4,
+    IconDeviceMobile,
     IconFileText,
+    IconLock,
     IconSignature,
 } from "@tabler/icons-react";
 import { useState } from "react";
@@ -37,9 +40,20 @@ import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["WorkflowReviewPageProps"];
 type DecisionRequest = components["schemas"]["DecisionRequest"];
+type IdentityConfirmation = components["schemas"]["IdentityConfirmation"];
+
+/// The decision wasn't saved; `status` 428 means it needs the person to confirm it's them.
+class DecisionError extends Error {
+    constructor(
+        message: string,
+        readonly status: number,
+    ) {
+        super(message);
+    }
+}
 
 async function sendDecision(workflowId: string, body: DecisionRequest) {
-    const { error } = await api.POST("/workflows/{document_workflow}/decision", {
+    const { error, response } = await api.POST("/workflows/{document_workflow}/decision", {
         params: { path: { document_workflow: workflowId } },
         headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
         body,
@@ -47,10 +61,58 @@ async function sendDecision(workflowId: string, body: DecisionRequest) {
 
     if (error) {
         const { message } = error as { message?: unknown };
-        throw new Error(typeof message === "string" ? message : "Your decision couldn't be saved.");
+        throw new DecisionError(
+            typeof message === "string" ? message : "Your decision couldn't be saved.",
+            response.status,
+        );
     }
 
     router.visit("/signatures");
+}
+
+/** The code or password a signatory gives to confirm it's them, when their organization asks. */
+function IdentityInput({
+    method,
+    value,
+    onChange,
+}: {
+    method: IdentityConfirmation;
+    value: string;
+    onChange: (value: string) => void;
+}) {
+    return method === "two_factor" ? (
+        <TextInput
+            label="Code from your authenticator app"
+            description="Your organization asks you to confirm it's you before you decide."
+            placeholder="123456"
+            leftSection={<IconDeviceMobile size={16} />}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={8}
+            value={value}
+            onChange={(event) => onChange(event.currentTarget.value)}
+        />
+    ) : (
+        <PasswordInput
+            label="Your password"
+            description="Your organization asks you to confirm it's you before you decide."
+            leftSection={<IconLock size={16} />}
+            autoComplete="current-password"
+            value={value}
+            onChange={(event) => onChange(event.currentTarget.value)}
+        />
+    );
+}
+
+function confirmedWith(method: IdentityConfirmation | null | undefined) {
+    switch (method) {
+        case "two_factor":
+            return " You confirmed it was you with a code.";
+        case "password":
+            return " You confirmed it was you with your password.";
+        default:
+            return "";
+    }
 }
 
 function DecisionState({ participation }: { participation: PageProps["participation"] }) {
@@ -58,6 +120,7 @@ function DecisionState({ participation }: { participation: PageProps["participat
         return (
             <Alert color="teal" variant="light" icon={<IconCircleCheck size={18} />}>
                 You approved this {formatDate(participation.decided_at)}.
+                {confirmedWith(participation.identity_confirmed_with)}
             </Alert>
         );
     }
@@ -66,7 +129,8 @@ function DecisionState({ participation }: { participation: PageProps["participat
         return (
             <Alert color="red" variant="light" icon={<IconCircleX size={18} />}>
                 You rejected this {formatDate(participation.decided_at)}
-                {participation.rejection_reason && `: “${participation.rejection_reason}”`}
+                {participation.rejection_reason && `: “${participation.rejection_reason}”`}.
+                {confirmedWith(participation.identity_confirmed_with)}
             </Alert>
         );
     }
@@ -130,12 +194,15 @@ function RejectModal({
     opened,
     onClose,
     onReject,
+    confirmWith,
 }: {
     opened: boolean;
     onClose: () => void;
-    onReject: (reason: string) => Promise<void>;
+    onReject: (reason: string, confirmation: string) => Promise<void>;
+    confirmWith: IdentityConfirmation | null;
 }) {
     const [reason, setReason] = useState("");
+    const [confirmation, setConfirmation] = useState("");
     const [error, setError] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
 
@@ -149,8 +216,9 @@ function RejectModal({
         setError(null);
 
         try {
-            await onReject(reason.trim());
+            await onReject(reason.trim(), confirmation);
         } catch (caught) {
+            setConfirmation("");
             setError(caught instanceof Error ? caught.message : "The rejection couldn't be saved.");
         } finally {
             setSending(false);
@@ -171,15 +239,92 @@ function RejectModal({
                     maxLength={1000}
                     value={reason}
                     onChange={(event) => setReason(event.currentTarget.value)}
-                    error={error}
                     data-autofocus
                 />
+                {confirmWith && (
+                    <IdentityInput
+                        method={confirmWith}
+                        value={confirmation}
+                        onChange={setConfirmation}
+                    />
+                )}
+                {error && (
+                    <Text size="sm" c="red">
+                        {error}
+                    </Text>
+                )}
                 <Group justify="flex-end">
                     <Button variant="default" onClick={onClose}>
                         Cancel
                     </Button>
                     <Button color="red" loading={sending} onClick={submit}>
                         Reject
+                    </Button>
+                </Group>
+            </Stack>
+        </Modal>
+    );
+}
+
+function ApproveModal({
+    opened,
+    onClose,
+    onApprove,
+    confirmWith,
+    signing,
+    filename,
+}: {
+    opened: boolean;
+    onClose: () => void;
+    onApprove: (confirmation: string) => Promise<void>;
+    confirmWith: IdentityConfirmation | null;
+    signing: PageProps["electronic_signature"];
+    filename: string;
+}) {
+    const [confirmation, setConfirmation] = useState("");
+    const [error, setError] = useState<string | null>(null);
+    const [sending, setSending] = useState(false);
+
+    async function submit() {
+        setSending(true);
+        setError(null);
+
+        try {
+            await onApprove(confirmation);
+        } catch (caught) {
+            setConfirmation("");
+            setError(caught instanceof Error ? caught.message : "Your approval couldn't be saved.");
+        } finally {
+            setSending(false);
+        }
+    }
+
+    return (
+        <Modal opened={opened} onClose={onClose} title={signing ? "Approve and sign?" : "Approve?"}>
+            <Stack gap="sm">
+                <Text size="sm">
+                    {signing
+                        ? `Your saved signature will fill your ${signing.fields.length === 1 ? "box" : "boxes"} on “${filename}”.`
+                        : `You approve “${filename}”.`}
+                </Text>
+                {confirmWith && (
+                    <IdentityInput
+                        method={confirmWith}
+                        value={confirmation}
+                        onChange={setConfirmation}
+                    />
+                )}
+                {error && (
+                    <Text size="sm" c="red">
+                        {error}
+                    </Text>
+                )}
+                <Group justify="flex-end">
+                    <Button variant="default" onClick={onClose}>
+                        Cancel
+                    </Button>
+                    <Button color="teal" loading={sending} onClick={submit}>
+                        {signing ? "Approve and sign" : "Approve"}
                     </Button>
                 </Group>
             </Stack>
@@ -209,35 +354,21 @@ export default function WorkflowReview({
     const [page, setPage] = useState(signing?.fields[0]?.page ?? 1);
     const [rejecting, setRejecting] = useState(false);
     const [approving, setApproving] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const [mustConfirm, setMustConfirm] = useState(participation.must_confirm_identity);
 
     const canApprove = participation.can_decide && (!signing || Boolean(signing.saved_signature));
+    const confirmWith = mustConfirm ? participation.confirms_identity_with : null;
 
-    function approve() {
-        modals.openConfirmModal({
-            title: signing ? "Approve and sign?" : "Approve?",
-            children: signing
-                ? `Your saved signature will fill your ${signing.fields.length === 1 ? "box" : "boxes"} on “${document.original_filename}”.`
-                : `You approve “${document.original_filename}”.`,
-            labels: { confirm: signing ? "Approve and sign" : "Approve", cancel: "Cancel" },
-            confirmProps: { color: "teal" },
-            onConfirm: async () => {
-                setApproving(true);
-                setError(null);
-
-                try {
-                    await sendDecision(workflow.id, { decision: "approve" });
-                } catch (caught) {
-                    setError(
-                        caught instanceof Error
-                            ? caught.message
-                            : "Your approval couldn't be saved.",
-                    );
-                } finally {
-                    setApproving(false);
-                }
-            },
-        });
+    async function decide(body: DecisionRequest) {
+        try {
+            await sendDecision(workflow.id, body);
+        } catch (caught) {
+            // Their last confirmation ran out while the page was open: ask for it now.
+            if (caught instanceof DecisionError && caught.status === 428) {
+                setMustConfirm(true);
+            }
+            throw caught;
+        }
     }
 
     return (
@@ -299,20 +430,13 @@ export default function WorkflowReview({
 
                                 {signing && <SignaturePreview review={signing} />}
 
-                                {error && (
-                                    <Alert color="red" variant="light" p="xs">
-                                        <Text size="xs">{error}</Text>
-                                    </Alert>
-                                )}
-
                                 {participation.can_decide ? (
                                     <Stack gap="xs">
                                         <Button
                                             color="teal"
                                             leftSection={<IconSignature size={16} />}
                                             disabled={!canApprove}
-                                            loading={approving}
-                                            onClick={approve}
+                                            onClick={() => setApproving(true)}
                                         >
                                             {signing ? "Approve and sign" : "Approve"}
                                         </Button>
@@ -349,7 +473,21 @@ export default function WorkflowReview({
             <RejectModal
                 opened={rejecting}
                 onClose={() => setRejecting(false)}
-                onReject={(reason) => sendDecision(workflow.id, { decision: "reject", reason })}
+                onReject={(reason, confirmation) =>
+                    decide({ decision: "reject", reason, confirmation: confirmation || null })
+                }
+                confirmWith={confirmWith}
+            />
+
+            <ApproveModal
+                opened={approving}
+                onClose={() => setApproving(false)}
+                onApprove={(confirmation) =>
+                    decide({ decision: "approve", confirmation: confirmation || null })
+                }
+                confirmWith={confirmWith}
+                signing={signing}
+                filename={document.original_filename}
             />
         </Stack>
     );

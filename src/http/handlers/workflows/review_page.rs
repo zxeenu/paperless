@@ -3,6 +3,7 @@ use laravel::db::sqlx::types::uuid;
 use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use laravel::routing::Bound;
+use laravel::session::Session;
 use laravel::storage;
 use laravel::time::ToSpan;
 use route_macros::get;
@@ -12,9 +13,10 @@ use super::approval::electronic_signature::{self, ElectronicSignatureReview};
 use super::approvals_page::{ApprovalLevel, approval_levels};
 use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::{
-    Document, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, ParticipantStatus, User,
-    WorkflowAction, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
+    ConfigKey, Document, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, DynamicTenantConfig,
+    IdentityConfirmation, ParticipantStatus, User, WorkflowAction, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
 };
+use crate::two_factor;
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct WorkflowReviewPageProps {
@@ -54,8 +56,15 @@ pub struct ReviewParticipation {
     pub status: ParticipantStatus,
     pub decided_at: Option<String>,
     pub rejection_reason: Option<String>,
+    /// How they confirmed it was them when they decided, if they did.
+    pub identity_confirmed_with: Option<IdentityConfirmation>,
     /// Whether their level is active and they haven't decided yet.
     pub can_decide: bool,
+    /// Whether deciding asks them to confirm it's them: the organization asks, and they haven't
+    /// in the last few minutes. The decision answers 428 if that runs out while the page is open.
+    pub must_confirm_identity: bool,
+    /// What confirming asks for: a code if they use an authenticator app, or else their password.
+    pub confirms_identity_with: IdentityConfirmation,
 }
 
 /// The document a signatory reviews, with whatever its workflow type asks of them.
@@ -65,7 +74,11 @@ pub struct ReviewParticipation {
     props = WorkflowReviewPageProps,
     middleware(EnsureTenantOwnership::<DocumentWorkflow>::new())
 )]
-pub async fn handler(user: Authenticated<User>, Bound(workflow): Bound<DocumentWorkflow>) -> laravel::Result<Page> {
+pub async fn handler(
+    user: Authenticated<User>,
+    session: Session,
+    Bound(workflow): Bound<DocumentWorkflow>,
+) -> laravel::Result<Page> {
     workflow.ensure_exists()?;
 
     let levels = DocumentWorkflowLevel::query()
@@ -106,6 +119,10 @@ pub async fn handler(user: Authenticated<User>, Bound(workflow): Bound<DocumentW
         && level.status == WorkflowLevelStatus::Active
         && participant.status == ParticipantStatus::Pending;
 
+    let must_confirm_identity = can_decide
+        && DynamicTenantConfig::flag(workflow.tenant_id, ConfigKey::ConfirmIdentityWhenSigning).await?
+        && two_factor::recently_confirmed(&session, &user).is_none();
+
     let electronic_signature = match workflow.r#type {
         WorkflowType::ElectronicSignature => Some(electronic_signature::review(participant).await?),
     };
@@ -133,7 +150,10 @@ pub async fn handler(user: Authenticated<User>, Bound(workflow): Bound<DocumentW
                 status: participant.status,
                 decided_at: participant.decision_at.as_ref().map(ToString::to_string),
                 rejection_reason: participant.rejection_reason.clone(),
+                identity_confirmed_with: participant.identity_confirmed_with,
                 can_decide,
+                must_confirm_identity,
+                confirms_identity_with: two_factor::confirms_with(&user),
             },
             electronic_signature,
             levels: approval_levels(workflow.id).await?,

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Approving or rejecting a document now asks you to confirm it's you, with a code from your authenticator app or your password, unless you did in the last five minutes. Each decision shows whether it was confirmed and how, on the approvals page and in the signed PDF's audit trail. Organization admins can turn this off in their organization's settings, unless the platform requires it.
 - Organization admins can now cancel a running workflow someone else started, from its approvals page, giving a reason. Its creator and signatories are told why, and the document is free for a new workflow. Creators still recall their own.
 - Permissions that require two-factor sign-in are marked with a shield wherever permissions are listed; hover over one to see what it allows and why.
 - Two-factor sign-in: under Settings → Security, add Paperless to an authenticator app on your phone, and signing in then asks for a code from it as well as your password. You get recovery codes for when your phone is lost. Platform admins and anyone who manages people, roles, access or the organization must have it, and an organization can require it of everyone. An administrator can reset it for someone who has lost both their phone and their codes.

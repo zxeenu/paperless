@@ -69,6 +69,7 @@ async fn signatory(level: &DocumentWorkflowLevel, user: &User) -> laravel::Resul
 async fn running_workflow() -> laravel::Result<Running> {
     let tenant = Tenant::factory().create().await?;
     let owner = member_of(&tenant).await?;
+    app::testing::without_identity_confirmation(tenant.id, &owner).await?;
     let (first, second, last) = (
         member_of(&tenant).await?,
         member_of(&tenant).await?,

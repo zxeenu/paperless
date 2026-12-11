@@ -3,16 +3,21 @@ use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
 use laravel::http::Json;
 use laravel::http::StatusCode;
+use laravel::rate_limit::{self, Limit};
 use laravel::routing::Bound;
+use laravel::session::Session;
 use laravel::validation::Valid;
 use route_macros::post;
 use serde::{Deserialize, Serialize};
 
-use super::approval::{self, Decision};
+use super::approval::{self, Decided, Decision};
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::messages::Message;
-use crate::models::{DocumentWorkflow, User, WorkflowStatus};
+use crate::models::{
+    ConfigKey, DocumentWorkflow, DynamicTenantConfig, IdentityConfirmation, User, WorkflowAction, WorkflowStatus,
+};
+use crate::two_factor;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -30,6 +35,10 @@ pub struct DecisionRequest {
     /// Why the document is rejected; required to reject.
     #[validate(max_length(1000))]
     pub reason: Option<String>,
+    /// A code from their authenticator app, or their password if they don't use one, when the
+    /// organization asks signatories to confirm it's them.
+    #[validate(max_length(1000))]
+    pub confirmation: Option<String>,
 }
 
 #[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
@@ -45,13 +54,21 @@ pub struct DecisionResponse {
     path = "/workflows/{document_workflow}/decision",
     group = Web,
     body = DecisionRequest,
-    responses(StatusCode::OK, StatusCode::FORBIDDEN, StatusCode::CONFLICT, StatusCode::UNPROCESSABLE_ENTITY),
+    responses(
+        StatusCode::OK,
+        StatusCode::FORBIDDEN,
+        StatusCode::CONFLICT,
+        StatusCode::PRECONDITION_REQUIRED,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        StatusCode::TOO_MANY_REQUESTS
+    ),
     middleware(forbid_impersonation),
     middleware(EnsureTenantOwnership::<DocumentWorkflow>::new()),
     middleware(LockModel::<DocumentWorkflow>::new())
 )]
 pub async fn handler(
     user: Authenticated<User>,
+    session: Session,
     Bound(workflow): Bound<DocumentWorkflow>,
     Valid(request): Valid<DecisionRequest>,
 ) -> laravel::Result<Json<DecisionResponse>> {
@@ -71,8 +88,26 @@ pub async fn handler(
         }
     };
 
+    // Before asking who they are: no code is worth typing for a workflow that's finished.
+    workflow.ensure_allows(WorkflowAction::Decide)?;
+
+    let confirmed_with = if DynamicTenantConfig::flag(workflow.tenant_id, ConfigKey::ConfirmIdentityWhenSigning).await?
+    {
+        Some(confirm_identity(&session, &user, request.confirmation.as_deref()).await?)
+    } else {
+        None
+    };
+
     let approving = matches!(decision, Decision::Approve);
-    let workflow = approval::decide(workflow.id, &user, decision).await?;
+    let workflow = approval::decide(
+        workflow.id,
+        &user,
+        Decided {
+            decision,
+            confirmed_with,
+        },
+    )
+    .await?;
 
     let message = match (approving, workflow.status) {
         (true, WorkflowStatus::Approved) => Message::info("You signed the last approval; the workflow is approved."),
@@ -85,4 +120,48 @@ pub async fn handler(
         status: workflow.status,
         message,
     }))
+}
+
+/// How the signatory confirmed it's them: recently in this session, or with the code or password
+/// they sent now. Without either, 428 asks for one; a wrong one is 422.
+async fn confirm_identity(
+    session: &Session,
+    user: &User,
+    answer: Option<&str>,
+) -> laravel::Result<IdentityConfirmation> {
+    if let Some(with) = two_factor::recently_confirmed(session, user) {
+        return Ok(with);
+    }
+
+    let with = two_factor::confirms_with(user);
+    let Some(answer) = answer.map(str::trim).filter(|answer| !answer.is_empty()) else {
+        laravel::abort!(
+            StatusCode::PRECONDITION_REQUIRED,
+            match with {
+                IdentityConfirmation::TwoFactor => "Enter the code from your authenticator app to confirm it's you.",
+                IdentityConfirmation::Password => "Enter your password to confirm it's you.",
+            }
+        );
+    };
+
+    // Per person, the same allowance as the sign-in code, so a password can't be guessed here.
+    let limit = Limit::per_minute(5);
+    let key = format!("confirm-identity:{}", user.id);
+    rate_limit::check(&key, limit).await??;
+
+    // Reloaded: a code used since the session started must not count again.
+    let mut user = User::find_or_fail(user.id).await?;
+    let Some(with) = two_factor::confirm_identity(session, &mut user, answer).await? else {
+        rate_limit::hit(&key, limit).await?;
+        laravel::abort!(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            match with {
+                IdentityConfirmation::TwoFactor => "That code isn't right. Check your authenticator app and try again.",
+                IdentityConfirmation::Password => "That password isn't right.",
+            }
+        );
+    };
+
+    rate_limit::clear(&key).await?;
+    Ok(with)
 }

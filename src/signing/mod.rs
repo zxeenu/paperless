@@ -348,6 +348,13 @@ async fn trail(
                 "Decision",
                 &format!("{:?} at {}", participant.status, when(participant.decision_at.as_ref())),
             ));
+            signatories.push(field(
+                "Identity confirmed",
+                &match participant.identity_confirmed_with {
+                    Some(with) => format!("With {}", with.describe()),
+                    None => "No, only signed in".to_string(),
+                },
+            ));
             signatories.push(mono(
                 "Signature SHA-256",
                 participant.user_signature_sha256.as_deref().unwrap_or("—"),

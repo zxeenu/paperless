@@ -1,5 +1,11 @@
-import { Avatar, Badge, Box, Group, Paper, Stack, Text, Timeline } from "@mantine/core";
-import { IconCheck, IconClockHour4, IconPlayerSkipForward, IconX } from "@tabler/icons-react";
+import { Avatar, Badge, Box, Group, Paper, Stack, Text, Timeline, Tooltip } from "@mantine/core";
+import {
+    IconCheck,
+    IconClockHour4,
+    IconPlayerSkipForward,
+    IconShieldCheck,
+    IconX,
+} from "@tabler/icons-react";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
@@ -116,6 +122,22 @@ function ApproverRow({
                     <Box style={{ minWidth: 0 }}>
                         <Text size="sm" fw={500} lineClamp={1}>
                             {approver.name}
+                            {approver.identity_confirmed_with && (
+                                <Tooltip
+                                    label={
+                                        approver.identity_confirmed_with === "two_factor"
+                                            ? "Confirmed it was them with a two-factor code"
+                                            : "Confirmed it was them with their password"
+                                    }
+                                >
+                                    <IconShieldCheck
+                                        size={14}
+                                        color="var(--mantine-color-teal-6)"
+                                        style={{ marginLeft: 4, verticalAlign: "-2px" }}
+                                        aria-label="Identity confirmed"
+                                    />
+                                </Tooltip>
+                            )}
                             {isYou && (
                                 <Text span size="xs" c="dimmed">
                                     {" "}

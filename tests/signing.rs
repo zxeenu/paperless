@@ -1,7 +1,8 @@
 use app::models::{
     Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, DocumentWorkflowSigningAttempt, NotificationDelivery, NotificationType,
-    PermissionName, SigningSource, Tenant, TenantUser, User, UserSignatureDocument, WorkflowFieldType, WorkflowStatus,
+    DocumentWorkflowParticipant, DocumentWorkflowSigningAttempt, IdentityConfirmation, NotificationDelivery,
+    NotificationType, PermissionName, SigningSource, Tenant, TenantUser, User, UserSignatureDocument,
+    WorkflowFieldType, WorkflowStatus,
 };
 use app::signing::{self, Trigger};
 use app::testing::{grant, pdf};
@@ -105,6 +106,7 @@ async fn approved_workflow() -> laravel::Result<Approved> {
             participant
                 .user_signature_document_id(Some(saved.id))
                 .user_signature_sha256(Some(image_sha256.clone()))
+                .identity_confirmed_with(Some(IdentityConfirmation::TwoFactor))
         })
         .create()
         .await?;
@@ -266,6 +268,24 @@ async fn a_file_outside_its_organizations_folder_is_not_signed(_app: Application
             .signed_document_id
             .is_none()
     );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_trail_says_how_each_signatory_confirmed_it_was_them(_app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3")?;
+    let approved = approved_workflow().await?;
+
+    signing::sign(approved.workflow.id).await?;
+
+    let workflow = DocumentWorkflow::find_or_fail(approved.workflow.id).await?;
+    let signed = Document::find_or_fail(workflow.signed_document_id.expect("the signed copy was made")).await?;
+    let pdf = lopdf::Document::load_mem(&storage::get(&signed.storage_key).await?).unwrap();
+    let trail = String::from_utf8_lossy(&pdf.get_page_content(pdf.get_pages()[&2])).into_owned();
+
+    assert!(trail.contains("(Identity confirmed) Tj"));
+    assert!(trail.contains("(With a two-factor code) Tj"));
 
     Ok(())
 }

@@ -41,7 +41,7 @@ pub use document_workflow_comment::{DocumentWorkflowComment, DocumentWorkflowCom
 pub use document_workflow_field::{DocumentWorkflowField, DocumentWorkflowFieldFactory, WorkflowFieldType};
 pub use document_workflow_level::{DocumentWorkflowLevel, DocumentWorkflowLevelFactory, WorkflowLevelStatus};
 pub use document_workflow_participant::{
-    DocumentWorkflowParticipant, DocumentWorkflowParticipantFactory, ParticipantStatus,
+    DocumentWorkflowParticipant, DocumentWorkflowParticipantFactory, IdentityConfirmation, ParticipantStatus,
 };
 pub use document_workflow_recall::{DocumentWorkflowRecall, DocumentWorkflowRecallFactory, RecallStatus};
 pub use document_workflow_signing_attempt::{DocumentWorkflowSigningAttempt, SigningSource};

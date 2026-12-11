@@ -11,7 +11,8 @@ use serde_json::json;
 use crate::events::workflows::WorkflowApproved;
 use crate::models::{
     AuditActorType, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    NotificationType, ParticipantStatus, User, WorkflowAction, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
+    IdentityConfirmation, NotificationType, ParticipantStatus, User, WorkflowAction, WorkflowLevelStatus,
+    WorkflowStatus, WorkflowType,
 };
 use crate::notifications::{Notification, notify};
 
@@ -21,13 +22,34 @@ pub enum Decision {
     Reject { reason: String },
 }
 
+/// A decision, and how the signatory confirmed it was them when they made it, if they did.
+#[derive(Clone)]
+pub struct Decided {
+    pub decision: Decision,
+    pub confirmed_with: Option<IdentityConfirmation>,
+}
+
+impl From<Decision> for Decided {
+    fn from(decision: Decision) -> Self {
+        Self {
+            decision,
+            confirmed_with: None,
+        }
+    }
+}
+
 /// Records the actor's decision in the workflow's active level, then moves the workflow on: to the
 /// next level once everyone in this one has approved, to approved after the last level, or to
 /// rejected as soon as anyone rejects, which skips the levels after it.
-pub async fn decide(workflow_id: uuid::Uuid, actor: &User, decision: Decision) -> laravel::Result<DocumentWorkflow> {
+pub async fn decide(
+    workflow_id: uuid::Uuid,
+    actor: &User,
+    decided: impl Into<Decided>,
+) -> laravel::Result<DocumentWorkflow> {
+    let decided = decided.into();
     // Boxed: the body's state is large enough to overflow a thread's stack in debug builds.
     let workflow =
-        db::transaction(async |_| Box::pin(decide_in_transaction(workflow_id, actor, decision.clone())).await).await?;
+        db::transaction(async |_| Box::pin(decide_in_transaction(workflow_id, actor, decided.clone())).await).await?;
 
     // After the commit, so the queued listener sees the approval. The approval stands even if
     // the signed copy can't be made now; `signing::sign` can make it later.
@@ -47,7 +69,7 @@ pub async fn decide(workflow_id: uuid::Uuid, actor: &User, decision: Decision) -
 async fn decide_in_transaction(
     workflow_id: uuid::Uuid,
     actor: &User,
-    decision: Decision,
+    decided: Decided,
 ) -> laravel::Result<DocumentWorkflow> {
     // Locked, so two signatories finishing a level at once can't both advance it.
     let workflow = DocumentWorkflow::query()
@@ -93,9 +115,10 @@ async fn decide_in_transaction(
     }
 
     // Each step is boxed so no single future grows large enough to overflow the stack.
-    match decision {
-        Decision::Approve => Box::pin(approve(&workflow, &level, &participant, actor)).await?,
-        Decision::Reject { reason } => Box::pin(reject(&workflow, &participant, actor, reason)).await?,
+    let confirmed_with = decided.confirmed_with;
+    match decided.decision {
+        Decision::Approve => Box::pin(approve(&workflow, &level, &participant, actor, confirmed_with)).await?,
+        Decision::Reject { reason } => Box::pin(reject(&workflow, &participant, actor, reason, confirmed_with)).await?,
     }
 
     DocumentWorkflow::find_or_fail(workflow.id).await
@@ -106,6 +129,7 @@ async fn approve(
     level: &DocumentWorkflowLevel,
     participant: &DocumentWorkflowParticipant,
     actor: &User,
+    confirmed_with: Option<IdentityConfirmation>,
 ) -> laravel::Result<()> {
     match workflow.r#type {
         WorkflowType::ElectronicSignature => electronic_signature::approve(workflow, participant).await?,
@@ -121,6 +145,7 @@ async fn approve(
         .decision_at(Some(laravel::now()))
         .decided_name(Some(actor.name.clone()))
         .decided_email(Some(actor.email.clone()))
+        .identity_confirmed_with(confirmed_with)
         .await?;
     laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
@@ -130,7 +155,7 @@ async fn approve(
         "participant.approved",
         "document_workflow_participant",
         participant.id,
-        None,
+        Some(json!({ "identity_confirmed_with": confirmed_with })),
     )
     .await?;
 
@@ -257,6 +282,7 @@ async fn reject(
     participant: &DocumentWorkflowParticipant,
     actor: &User,
     reason: String,
+    confirmed_with: Option<IdentityConfirmation>,
 ) -> laravel::Result<()> {
     let now = laravel::now();
 
@@ -271,6 +297,7 @@ async fn reject(
         .decided_name(Some(actor.name.clone()))
         .decided_email(Some(actor.email.clone()))
         .rejection_reason(Some(reason.clone()))
+        .identity_confirmed_with(confirmed_with)
         .await?;
     laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
@@ -299,7 +326,7 @@ async fn reject(
         "participant.rejected",
         "document_workflow_participant",
         participant.id,
-        Some(json!({ "reason": reason })),
+        Some(json!({ "reason": reason, "identity_confirmed_with": confirmed_with })),
     )
     .await?;
 

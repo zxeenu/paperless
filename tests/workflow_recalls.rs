@@ -33,6 +33,7 @@ async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
 async fn running_workflow() -> laravel::Result<Running> {
     let tenant = Tenant::factory().create().await?;
     let owner = member_of(&tenant).await?;
+    app::testing::without_identity_confirmation(tenant.id, &owner).await?;
     let signatory = member_of(&tenant).await?;
     let later = member_of(&tenant).await?;
 

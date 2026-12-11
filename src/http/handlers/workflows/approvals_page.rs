@@ -10,7 +10,8 @@ use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::{
     Document, DocumentPolicy, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
     DocumentWorkflowParticipant, DocumentWorkflowPolicy, DocumentWorkflowRecall, DocumentWorkflowSigningAttempt,
-    ParticipantStatus, RecallStatus, User, WorkflowAction, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
+    IdentityConfirmation, ParticipantStatus, RecallStatus, User, WorkflowAction, WorkflowLevelStatus, WorkflowStatus,
+    WorkflowType,
 };
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -134,6 +135,8 @@ pub struct Approver {
     pub status: ParticipantStatus,
     pub decided_at: Option<String>,
     pub rejection_reason: Option<String>,
+    /// How they confirmed it was them when they decided, if they did.
+    pub identity_confirmed_with: Option<IdentityConfirmation>,
     pub box_count: u64,
 }
 
@@ -360,6 +363,7 @@ fn approval_level(level: &DocumentWorkflowLevel) -> ApprovalLevel {
                     status: participant.status,
                     decided_at: participant.decision_at.as_ref().map(ToString::to_string),
                     rejection_reason: participant.rejection_reason.clone(),
+                    identity_confirmed_with: participant.identity_confirmed_with,
                     box_count: participant.fields.len() as u64,
                 }
             })

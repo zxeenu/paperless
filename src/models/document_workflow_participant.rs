@@ -15,6 +15,26 @@ pub enum ParticipantStatus {
     Rejected,
 }
 
+/// How a signatory proved it was them when they approved or rejected, beyond being signed in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum IdentityConfirmation {
+    /// A code from their authenticator app.
+    TwoFactor,
+    /// Their password, for someone without two-factor sign-in.
+    Password,
+}
+
+impl IdentityConfirmation {
+    /// For the signed copy's audit trail: "Confirmed with …".
+    pub fn describe(self) -> &'static str {
+        match self {
+            Self::TwoFactor => "a two-factor code",
+            Self::Password => "their password",
+        }
+    }
+}
+
 #[tenant_owned]
 #[model(hooks)]
 pub struct DocumentWorkflowParticipant {
@@ -34,6 +54,8 @@ pub struct DocumentWorkflowParticipant {
     pub decided_name: Option<String>,
     pub decided_email: Option<String>,
     pub rejection_reason: Option<String>,
+    /// How they proved it was them when deciding; `None` for not at all.
+    pub identity_confirmed_with: Option<IdentityConfirmation>,
 
     pub deleted_at: Option<Timestamp>,
     pub deleted_by_user_id: Option<uuid::Uuid>,

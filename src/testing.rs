@@ -140,6 +140,21 @@ pub fn pdf() -> Vec<u8> {
     bytes
 }
 
+/// Turns off the organization's "Confirm identity when signing", for tests about deciding that
+/// aren't about confirming.
+pub async fn without_identity_confirmation(
+    tenant_id: laravel::db::sqlx::types::uuid::Uuid,
+    by: &crate::models::User,
+) -> laravel::Result<()> {
+    crate::models::DynamicTenantConfig::set(
+        tenant_id,
+        crate::models::ConfigKey::ConfirmIdentityWhenSigning,
+        serde_json::json!(false),
+        by.id,
+    )
+    .await
+}
+
 /// The code `user`'s authenticator app shows `steps` time steps (of 30 seconds) from now, as
 /// tests enter it at the two-factor challenge.
 pub fn two_factor_code(user: &crate::models::User, steps: i64) -> String {

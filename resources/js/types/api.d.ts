@@ -2193,6 +2193,8 @@ export interface components {
             status: components["schemas"]["ParticipantStatus"];
             decided_at?: string | null;
             rejection_reason?: string | null;
+            /** @description How they confirmed it was them when they decided, if they did. */
+            identity_confirmed_with?: components["schemas"]["IdentityConfirmation"] | null;
             /** Format: uint64 */
             box_count: number;
         };
@@ -2292,6 +2294,11 @@ export interface components {
             decision: "approve" | "reject";
             /** @description Why the document is rejected; required to reject. */
             reason?: string | null;
+            /**
+             * @description A code from their authenticator app, or their password if they don't use one, when the
+             *     organization asks signatories to confirm it's them.
+             */
+            confirmation?: string | null;
         };
         DecisionResponse: {
             /** Format: uuid */
@@ -2610,6 +2617,8 @@ export interface components {
             /** @description The organization's members, to put in groups and let share with them. */
             members: components["schemas"]["MemberOption"][];
         };
+        /** @description How a signatory proved it was them when they approved or rejected, beyond being signed in. */
+        IdentityConfirmation: "two_factor" | "password";
         ImpersonationLogItem: {
             /** Format: uuid */
             id: string;
@@ -3560,8 +3569,17 @@ export interface components {
             status: components["schemas"]["ParticipantStatus"];
             decided_at?: string | null;
             rejection_reason?: string | null;
+            /** @description How they confirmed it was them when they decided, if they did. */
+            identity_confirmed_with?: components["schemas"]["IdentityConfirmation"] | null;
             /** @description Whether their level is active and they haven't decided yet. */
             can_decide: boolean;
+            /**
+             * @description Whether deciding asks them to confirm it's them: the organization asks, and they haven't
+             *     in the last few minutes. The decision answers 428 if that runs out while the page is open.
+             */
+            must_confirm_identity: boolean;
+            /** @description What confirming asks for: a code if they use an authenticator app, or else their password. */
+            confirms_identity_with: components["schemas"]["IdentityConfirmation"];
         };
         ReviewWorkflow: {
             /** Format: uuid */

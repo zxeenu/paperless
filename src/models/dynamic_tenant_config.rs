@@ -21,6 +21,8 @@ pub enum ConfigKey {
     HideFromSignInEmails,
     #[serde(rename = "security.require_two_factor")]
     RequireTwoFactor,
+    #[serde(rename = "security.confirm_identity_when_signing")]
+    ConfirmIdentityWhenSigning,
 }
 
 /// What kind of value a setting holds.
@@ -128,6 +130,7 @@ impl ConfigKeyDefinition for ConfigKey {
         ConfigKey::DocumentsPerPage,
         ConfigKey::HideFromSignInEmails,
         ConfigKey::RequireTwoFactor,
+        ConfigKey::ConfirmIdentityWhenSigning,
     ];
 
     fn name(self) -> &'static str {
@@ -137,6 +140,7 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::DocumentsPerPage => "documents.per_page",
             ConfigKey::HideFromSignInEmails => "login.hide_from_sign_in_emails",
             ConfigKey::RequireTwoFactor => "security.require_two_factor",
+            ConfigKey::ConfirmIdentityWhenSigning => "security.confirm_identity_when_signing",
         }
     }
 
@@ -147,6 +151,7 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::DocumentsPerPage => ConfigType::Number,
             ConfigKey::HideFromSignInEmails => ConfigType::Bool,
             ConfigKey::RequireTwoFactor => ConfigType::Bool,
+            ConfigKey::ConfirmIdentityWhenSigning => ConfigType::Bool,
         }
     }
 
@@ -157,6 +162,7 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::DocumentsPerPage => json!(25),
             ConfigKey::HideFromSignInEmails => json!(false),
             ConfigKey::RequireTwoFactor => json!(false),
+            ConfigKey::ConfirmIdentityWhenSigning => json!(true),
         }
     }
 
@@ -167,6 +173,7 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::DocumentsPerPage => "Documents per page",
             ConfigKey::HideFromSignInEmails => "Leave out of sign-in emails",
             ConfigKey::RequireTwoFactor => "Require two-factor sign-in for everyone",
+            ConfigKey::ConfirmIdentityWhenSigning => "Confirm identity when signing",
         }
     }
 
@@ -182,6 +189,9 @@ impl ConfigKeyDefinition for ConfigKey {
             }
             ConfigKey::RequireTwoFactor => {
                 "Members who can manage people, roles, access or the organization, or cancel workflows, always need a code from an authenticator app to sign in. Turn this on to require it of every member: anyone without it is asked to set it up before they can carry on."
+            }
+            ConfigKey::ConfirmIdentityWhenSigning => {
+                "Approving or rejecting a document asks for a code from the signatory's authenticator app, or their password if they don't use one, unless they confirmed in the last five minutes. Each decision records whether it was confirmed and how, so a signature shows the signatory was there, not only that their session was open."
             }
         }
     }

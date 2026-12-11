@@ -17,7 +17,9 @@ use qrcode::render::svg;
 use sha2::{Digest, Sha256};
 use totp_rs::{Builder, Secret, Totp};
 
-use crate::models::{ConfigKey, DynamicPlatformConfig, DynamicTenantConfig, PermissionName, User};
+use crate::models::{
+    ConfigKey, DynamicPlatformConfig, DynamicTenantConfig, IdentityConfirmation, PermissionName, User,
+};
 
 /// Who is between the password and the code, how long ago, and whether to remember them.
 const PENDING_USER: &str = "two_factor.user_id";
@@ -26,6 +28,15 @@ const PENDING_REMEMBER: &str = "two_factor.remember";
 
 /// How long after the password the code may still be entered.
 const PENDING_FOR_SECONDS: i64 = 10 * 60;
+
+/// Who last confirmed it was them before deciding on a workflow, when, and how.
+const CONFIRMED_USER: &str = "identity.user_id";
+const CONFIRMED_SINCE: &str = "identity.since";
+const CONFIRMED_WITH: &str = "identity.with";
+
+/// How long one confirmation covers further decisions, so signing several documents in a row
+/// asks once.
+const CONFIRMED_FOR_SECONDS: i64 = 5 * 60;
 
 /// How many recovery codes a person gets at a time.
 pub const RECOVERY_CODE_COUNT: usize = 10;
@@ -318,6 +329,48 @@ pub fn end_challenge(session: &Session) {
     session.forget(PENDING_USER);
     session.forget(PENDING_SINCE);
     session.forget(PENDING_REMEMBER);
+}
+
+/// How `user` confirms it's them before deciding: a code if they use an authenticator app, or
+/// else their password.
+pub fn confirms_with(user: &User) -> IdentityConfirmation {
+    if user.has_two_factor() {
+        IdentityConfirmation::TwoFactor
+    } else {
+        IdentityConfirmation::Password
+    }
+}
+
+/// How `user` confirmed it was them in this session, if it was recent enough to cover another
+/// decision.
+pub fn recently_confirmed(session: &Session, user: &User) -> Option<IdentityConfirmation> {
+    let user_id = session.get::<uuid::Uuid>(CONFIRMED_USER)?;
+    let since = session.get::<i64>(CONFIRMED_SINCE)?;
+    let with = session.get::<IdentityConfirmation>(CONFIRMED_WITH)?;
+
+    (user_id == user.id && laravel::now().timestamp().as_second() - since <= CONFIRMED_FOR_SECONDS).then_some(with)
+}
+
+/// Checks `answer`, a code or a password as [`confirms_with`] says, and on success remembers it in
+/// the session for the next few minutes. `None` when it's wrong.
+pub async fn confirm_identity(
+    session: &Session,
+    user: &mut User,
+    answer: &str,
+) -> laravel::Result<Option<IdentityConfirmation>> {
+    let with = confirms_with(user);
+    let right = match with {
+        IdentityConfirmation::TwoFactor => use_code(user, answer).await?,
+        IdentityConfirmation::Password => laravel::hash::check(answer, &user.password).await,
+    };
+    if !right {
+        return Ok(None);
+    }
+
+    session.put(CONFIRMED_USER, user.id);
+    session.put(CONFIRMED_SINCE, laravel::now().timestamp().as_second());
+    session.put(CONFIRMED_WITH, with);
+    Ok(Some(with))
 }
 
 #[cfg(test)]

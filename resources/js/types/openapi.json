@@ -21930,6 +21930,17 @@
                     "rejection_reason": {
                         "type": ["string", "null"]
                     },
+                    "identity_confirmed_with": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/IdentityConfirmation"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "How they confirmed it was them when they decided, if they did."
+                    },
                     "box_count": {
                         "type": "integer",
                         "format": "uint64",
@@ -22187,6 +22198,10 @@
                     "reason": {
                         "type": ["string", "null"],
                         "description": "Why the document is rejected; required to reject."
+                    },
+                    "confirmation": {
+                        "type": ["string", "null"],
+                        "description": "A code from their authenticator app, or their password if they don't use one, when the\norganization asks signatories to confirm it's them."
                     }
                 },
                 "required": ["decision"]
@@ -23067,6 +23082,21 @@
                     }
                 },
                 "required": ["title", "groups", "members"]
+            },
+            "IdentityConfirmation": {
+                "oneOf": [
+                    {
+                        "type": "string",
+                        "const": "two_factor",
+                        "description": "A code from their authenticator app."
+                    },
+                    {
+                        "type": "string",
+                        "const": "password",
+                        "description": "Their password, for someone without two-factor sign-in."
+                    }
+                ],
+                "description": "How a signatory proved it was them when they approved or rejected, beyond being signed in."
             },
             "ImpersonationLogItem": {
                 "type": "object",
@@ -25555,12 +25585,39 @@
                     "rejection_reason": {
                         "type": ["string", "null"]
                     },
+                    "identity_confirmed_with": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/IdentityConfirmation"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "How they confirmed it was them when they decided, if they did."
+                    },
                     "can_decide": {
                         "type": "boolean",
                         "description": "Whether their level is active and they haven't decided yet."
+                    },
+                    "must_confirm_identity": {
+                        "type": "boolean",
+                        "description": "Whether deciding asks them to confirm it's them: the organization asks, and they haven't\nin the last few minutes. The decision answers 428 if that runs out while the page is open."
+                    },
+                    "confirms_identity_with": {
+                        "$ref": "#/components/schemas/IdentityConfirmation",
+                        "description": "What confirming asks for: a code if they use an authenticator app, or else their password."
                     }
                 },
-                "required": ["participant_id", "level", "level_name", "status", "can_decide"],
+                "required": [
+                    "participant_id",
+                    "level",
+                    "level_name",
+                    "status",
+                    "can_decide",
+                    "must_confirm_identity",
+                    "confirms_identity_with"
+                ],
                 "description": "Where the signed-in user stands in the workflow."
             },
             "ReviewWorkflow": {

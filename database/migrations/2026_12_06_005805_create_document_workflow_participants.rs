@@ -22,6 +22,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             // Who decided, as they were called then: names and emails can change later.
             table.string("decided_name").nullable();
             table.string("decided_email").nullable();
+            // How they proved it was them when deciding: `two_factor`, `password`, or empty for
+            // not at all.
+            table.string("identity_confirmed_with").nullable();
 
             table.timestamp("deleted_at").nullable();
 
