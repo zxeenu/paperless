@@ -1,8 +1,9 @@
-//! Parsing untrusted uploads in a separate, limited process. The queue worker never parses an
+//! Parsing untrusted files in a separate, limited process. The queue worker never parses an
 //! uploaded file itself: it runs this binary as `paperless sandbox:inspect <kind>`, which reads the
-//! file on stdin, checks it, and answers on stdout. The child gets no environment (so no
-//! secrets), a cap on memory, CPU time and open files, and is killed if it runs too long. Any
-//! way it fails to answer counts as a damaged file, never as a good one.
+//! file on stdin, checks it, and answers on stdout, and as `paperless sandbox:sign` to make a
+//! signed copy from the original PDF and the signature images. The child gets no environment (so
+//! no secrets), a cap on memory, CPU time and open files, and is killed if it runs too long. Any
+//! way it fails to answer counts as a damaged file, never as a good one, and as a failed signing.
 
 use std::io::{Read, Write};
 use std::process::{ExitCode, Stdio};
@@ -16,9 +17,11 @@ use tokio::process::Command;
 
 use crate::config::sandbox::Sandbox as SandboxConfig;
 use crate::models::Document;
+use crate::signing::{self, audit_trail::Trail, stamp::Stamp};
 
-/// The child's subcommand. It runs before the app is configured.
+/// The child's subcommands. They run before the app is configured.
 pub const COMMAND: &str = "sandbox:inspect";
+pub const SIGN_COMMAND: &str = "sandbox:sign";
 
 /// What a file that couldn't be checked is refused as.
 pub const DAMAGED: &str = "is damaged and can't be opened";
@@ -33,6 +36,10 @@ const MIN_MEMORY_MB: u64 = 256;
 
 /// The longest answer read from the child; a real one is a short line.
 const MAX_ANSWER_BYTES: u64 = 4096;
+
+/// How much bigger than what it was sent a signed copy may be: stamps and trail pages add far
+/// less, and rewriting can't double a PDF.
+const MAX_SIGNED_GROWTH_BYTES: u64 = 16 * 1024 * 1024;
 
 /// What kind of file to check.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,6 +71,31 @@ impl Kind {
 #[derive(Serialize, Deserialize)]
 struct Answer {
     refusal: Option<String>,
+}
+
+/// What `sandbox:sign` is sent: this as JSON after its length (4 bytes, little-endian), then the
+/// PDF and each image, of the lengths given.
+#[derive(Serialize)]
+struct SigningRequest<'a> {
+    stamps: &'a [Stamp],
+    trail: &'a Trail,
+    pdf_length: usize,
+    image_lengths: Vec<usize>,
+}
+
+#[derive(Deserialize)]
+struct ReceivedSigning {
+    stamps: Vec<Stamp>,
+    trail: Trail,
+    pdf_length: usize,
+    image_lengths: Vec<usize>,
+}
+
+/// What `sandbox:sign` answers: this as one line of JSON, then the signed PDF when there's no
+/// error.
+#[derive(Serialize, Deserialize)]
+struct SigningAnswer {
+    error: Option<String>,
 }
 
 /// Why `bytes` can't be taken as a file of `kind`, if they can't. The checks themselves; run
@@ -140,32 +172,66 @@ pub fn image_size_problem(width: u32, height: u32) -> Option<String> {
     )
 }
 
-/// Runs the child's side when the binary was started as [`COMMAND`]; `None` otherwise. Called
-/// from `main` before anything else.
+/// Runs the child's side when the binary was started as [`COMMAND`] or [`SIGN_COMMAND`];
+/// `None` otherwise. Called from `main` before anything else.
 pub fn run_child(args: &[String]) -> Option<ExitCode> {
-    if args.get(1).map(String::as_str) != Some(COMMAND) {
-        return None;
-    }
-    let Some(kind) = args.get(2).and_then(|name| Kind::from_name(name)) else {
-        eprintln!("usage: {COMMAND} pdf|signature|logo < file");
-        return Some(ExitCode::FAILURE);
+    let answer: fn(&[String], &[u8]) -> Option<Vec<u8>> = match args.get(1).map(String::as_str) {
+        Some(COMMAND) => inspect_answer,
+        Some(SIGN_COMMAND) => sign_answer,
+        _ => return None,
     };
 
     let mut bytes = Vec::new();
     if std::io::stdin().read_to_end(&mut bytes).is_err() {
         return Some(ExitCode::FAILURE);
     }
-    let answer = Answer {
-        refusal: refusal(kind, &bytes),
-    };
-    let Ok(json) = serde_json::to_string(&answer) else {
+    let Some(answer) = answer(args, &bytes) else {
         return Some(ExitCode::FAILURE);
     };
-    if std::io::stdout().write_all(json.as_bytes()).is_err() {
+    if std::io::stdout().write_all(&answer).is_err() {
         return Some(ExitCode::FAILURE);
     }
 
     Some(ExitCode::SUCCESS)
+}
+
+fn inspect_answer(args: &[String], bytes: &[u8]) -> Option<Vec<u8>> {
+    let Some(kind) = args.get(2).and_then(|name| Kind::from_name(name)) else {
+        eprintln!("usage: {COMMAND} pdf|signature|logo < file");
+        return None;
+    };
+    serde_json::to_vec(&Answer {
+        refusal: refusal(kind, bytes),
+    })
+    .ok()
+}
+
+fn sign_answer(_args: &[String], bytes: &[u8]) -> Option<Vec<u8>> {
+    let header_length = usize::try_from(u32::from_le_bytes(bytes.get(..4)?.try_into().ok()?)).ok()?;
+    let header_end = 4usize.checked_add(header_length)?;
+    let request: ReceivedSigning = serde_json::from_slice(bytes.get(4..header_end)?).ok()?;
+
+    let mut rest = bytes.get(header_end..)?;
+    let mut take = |length: usize| {
+        let (taken, left) = rest.split_at_checked(length)?;
+        rest = left;
+        Some(taken)
+    };
+    let pdf = take(request.pdf_length)?;
+    let images = request
+        .image_lengths
+        .iter()
+        .map(|length| take(*length).map(<[u8]>::to_vec))
+        .collect::<Option<Vec<_>>>()?;
+
+    let (error, signed) = match signing::render(pdf, &images, &request.stamps, &request.trail) {
+        Ok(signed) => (None, signed),
+        Err(error) => (Some(error.to_string()), Vec::new()),
+    };
+    let mut answer = serde_json::to_vec(&SigningAnswer { error }).ok()?;
+    answer.push(b'\n');
+    answer.extend(signed);
+    Some(answer)
 }
 
 /// Checks uploaded files, in a limited child process or, for the tests, in place.
@@ -218,19 +284,84 @@ impl Inspector {
     /// runs out of time or crashes refuses the file as [`DAMAGED`]; one that can't be started is
     /// an error, so the job is retried.
     pub async fn inspect(&self, kind: Kind, bytes: &[u8]) -> laravel::Result<Option<String>> {
+        if matches!(self.mode, Mode::InPlace) {
+            return Ok(refusal(kind, bytes));
+        }
+
+        let answer = self
+            .run(&[COMMAND, kind.name()], bytes.to_vec(), MAX_ANSWER_BYTES)
+            .await?
+            .and_then(|answer| serde_json::from_slice::<Answer>(&answer).ok());
+        match answer {
+            Some(answer) => Ok(answer.refusal),
+            None => {
+                tracing::warn!(kind = kind.name(), "The upload sandbox failed; refusing the file");
+                Ok(Some(DAMAGED.to_string()))
+            }
+        }
+    }
+
+    /// The signed copy of `pdf` (see [`signing::render`]), made in the child. Its error, or a
+    /// child that's killed, runs out of time or crashes, is an error, so the signing is tried
+    /// again and, in the end, recorded as failed.
+    pub async fn sign(
+        &self,
+        pdf: &[u8],
+        images: &[Vec<u8>],
+        stamps: &[Stamp],
+        trail: &Trail,
+    ) -> laravel::Result<Vec<u8>> {
+        if matches!(self.mode, Mode::InPlace) {
+            return signing::render(pdf, images, stamps, trail);
+        }
+
+        let header = serde_json::to_vec(&SigningRequest {
+            stamps,
+            trail,
+            pdf_length: pdf.len(),
+            image_lengths: images.iter().map(Vec::len).collect(),
+        })?;
+        let header_length = u32::try_from(header.len())
+            .map_err(|_| laravel::Error::msg("The signing request is too large for the sandbox."))?;
+        let mut input = Vec::with_capacity(4 + header.len() + pdf.len() + images.iter().map(Vec::len).sum::<usize>());
+        input.extend(header_length.to_le_bytes());
+        input.extend(header);
+        input.extend_from_slice(pdf);
+        for image in images {
+            input.extend_from_slice(image);
+        }
+        let most = 2 * input.len() as u64 + MAX_SIGNED_GROWTH_BYTES;
+
+        let failed = || {
+            laravel::Error::msg(
+                "The signing sandbox gave no answer: the PDF or a signature image may be damaged, or too large to sign within its limits.",
+            )
+        };
+        let answer = self.run(&[SIGN_COMMAND], input, most).await?.ok_or_else(failed)?;
+        let split = answer.iter().position(|byte| *byte == b'\n').ok_or_else(failed)?;
+        let header: SigningAnswer = serde_json::from_slice(&answer[..split]).map_err(|_| failed())?;
+        match header.error {
+            Some(error) => Err(laravel::Error::msg(error)),
+            None => Ok(answer[split + 1..].to_vec()),
+        }
+    }
+
+    /// Runs the child with `args`, sends it `input` and returns what it answered, up to
+    /// `most` bytes. `None` when it's killed, runs out of time, crashes or exits with a failure;
+    /// an error when it can't be started.
+    async fn run(&self, args: &[&str], input: Vec<u8>, most: u64) -> laravel::Result<Option<Vec<u8>>> {
         let Mode::Process {
             binary,
             memory_bytes,
             time,
         } = &self.mode
         else {
-            return Ok(refusal(kind, bytes));
+            return Ok(None);
         };
 
         let mut command = Command::new(binary);
         command
-            .arg(COMMAND)
-            .arg(kind.name())
+            .args(args)
             .env_clear()
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -239,15 +370,11 @@ impl Inspector {
         limit(&mut command, *memory_bytes, time.as_secs().max(1));
 
         let mut child = command.spawn().map_err(|error| {
-            laravel::Error::msg(format!(
-                "Couldn't start the upload sandbox ({}): {error}",
-                binary.display()
-            ))
+            laravel::Error::msg(format!("Couldn't start the sandbox ({}): {error}", binary.display()))
         })?;
 
         let mut stdin = child.stdin.take().expect("stdin is piped");
         let mut stdout = child.stdout.take().expect("stdout is piped");
-        let input = bytes.to_vec();
         let run = async move {
             // A child that dies early closes its end; what it answered still counts.
             let writing = async move {
@@ -255,7 +382,7 @@ impl Inspector {
                 drop(stdin);
             };
             let mut answer = Vec::new();
-            let mut limited = (&mut stdout).take(MAX_ANSWER_BYTES);
+            let mut limited = (&mut stdout).take(most);
             let reading = limited.read_to_end(&mut answer);
             let (_, read) = tokio::join!(writing, reading);
             read.map(|_| answer)
@@ -265,25 +392,17 @@ impl Inspector {
             Ok(Ok(answer)) => answer,
             Ok(Err(_)) | Err(_) => {
                 let _ = child.kill().await;
-                tracing::warn!(
-                    kind = kind.name(),
-                    "The upload sandbox gave no answer; refusing the file"
-                );
-                return Ok(Some(DAMAGED.to_string()));
+                tracing::warn!(command = args[0], "The sandbox gave no answer in time");
+                return Ok(None);
             }
         };
-        let status = tokio::time::timeout(*time, child.wait()).await;
 
-        match (status, serde_json::from_slice::<Answer>(&answer)) {
-            (Ok(Ok(status)), Ok(answer)) if status.success() => Ok(answer.refusal),
-            (status, _) => {
+        match tokio::time::timeout(*time, child.wait()).await {
+            Ok(Ok(status)) if status.success() => Ok(Some(answer)),
+            status => {
                 let _ = child.kill().await;
-                tracing::warn!(
-                    kind = kind.name(),
-                    ?status,
-                    "The upload sandbox failed; refusing the file"
-                );
-                Ok(Some(DAMAGED.to_string()))
+                tracing::warn!(command = args[0], ?status, "The sandbox failed");
+                Ok(None)
             }
         }
     }

@@ -3,6 +3,7 @@
 //! any script the fonts cover, and it can be searched.
 
 use lopdf::{Dictionary, Object, ObjectId, Stream, dictionary};
+use serde::{Deserialize, Serialize};
 
 use super::fonts::{self, Fonts, Style as Font};
 
@@ -13,6 +14,7 @@ const FOOTER_SPACE: f64 = 30.0;
 /// Where values start, after their labels.
 const VALUE_X: f64 = MARGIN + 130.0;
 
+#[derive(Serialize, Deserialize)]
 pub struct Trail {
     pub title: String,
     pub subtitle: String,
@@ -21,21 +23,29 @@ pub struct Trail {
     pub footer: String,
 }
 
+#[derive(Serialize, Deserialize)]
 pub struct Section {
     pub heading: String,
     pub entries: Vec<Entry>,
 }
 
+#[derive(Serialize, Deserialize)]
 pub enum Entry {
     /// A label and its value side by side; `mono` for ids and hashes.
     Field { label: String, value: String, mono: bool },
+    /// A field giving the document's own page count, which the trail follows, counted when
+    /// it's drawn.
+    PageCount { label: String },
     /// A line of emphasis inside a section, such as a level's name.
     Subheading(String),
     /// A paragraph of small, grey text.
     Note(String),
-    /// Something that happened: when, what, and any details beneath.
+    /// Something that happened: when, what, and any details beneath. `local` is when in the
+    /// organization's timezone, shown under `at`.
     Event {
         at: String,
+        #[serde(default)]
+        local: Option<String>,
         title: String,
         details: Vec<String>,
     },
@@ -62,7 +72,7 @@ struct Line {
 pub fn append(document: &mut lopdf::Document, trail: &Trail) -> laravel::Result<()> {
     let pdf_error = |error: lopdf::Error| laravel::Error::msg(format!("{error}"));
 
-    let lines = layout(trail);
+    let lines = layout(trail, document.get_pages().len());
     let pages = paginate(&lines);
     let count = pages.len();
 
@@ -123,7 +133,27 @@ pub fn append(document: &mut lopdf::Document, trail: &Trail) -> laravel::Result<
     Ok(())
 }
 
-fn layout(trail: &Trail) -> Vec<Line> {
+/// A label with its value beside it, the value wrapped onto as many lines as it needs.
+fn field_lines(label: &str, value: &str, mono: bool, value_width: f64) -> Vec<Line> {
+    let font = if mono { Font::Mono } else { Font::Regular };
+    wrap(value, font, 9.0, value_width)
+        .into_iter()
+        .enumerate()
+        .map(|(index, text)| {
+            let mut runs = vec![run(VALUE_X, font, 9.0, false, &text)];
+            if index == 0 {
+                runs.push(run(MARGIN, Font::Regular, 9.0, true, label));
+            }
+            Line {
+                advance: if index == 0 { 15.0 } else { 11.0 },
+                runs,
+                keep_with_next: false,
+            }
+        })
+        .collect()
+}
+
+fn layout(trail: &Trail, page_count: usize) -> Vec<Line> {
     let width = PAGE_WIDTH - 2.0 * MARGIN;
     let value_width = PAGE_WIDTH - MARGIN - VALUE_X;
     let mut lines = vec![Line {
@@ -149,18 +179,11 @@ fn layout(trail: &Trail) -> Vec<Line> {
         for entry in &section.entries {
             match entry {
                 Entry::Field { label, value, mono } => {
-                    let font = if *mono { Font::Mono } else { Font::Regular };
-                    for (index, text) in wrap(value, font, 9.0, value_width).into_iter().enumerate() {
-                        let mut runs = vec![run(VALUE_X, font, 9.0, false, &text)];
-                        if index == 0 {
-                            runs.push(run(MARGIN, Font::Regular, 9.0, true, label));
-                        }
-                        lines.push(Line {
-                            advance: if index == 0 { 15.0 } else { 11.0 },
-                            runs,
-                            keep_with_next: false,
-                        });
-                    }
+                    lines.extend(field_lines(label, value, *mono, value_width));
+                }
+                Entry::PageCount { label } => {
+                    let value = format!("{page_count}, followed by this audit trail");
+                    lines.extend(field_lines(label, &value, false, value_width));
                 }
                 Entry::Subheading(text) => lines.push(Line {
                     advance: 20.0,
@@ -176,17 +199,18 @@ fn layout(trail: &Trail) -> Vec<Line> {
                         });
                     }
                 }
-                Entry::Event { at, title, details } => {
+                Entry::Event {
+                    at,
+                    local,
+                    title,
+                    details,
+                } => {
                     let titles = wrap(title, Font::Bold, 9.0, value_width);
                     let block_start = lines.len();
                     for (index, text) in titles.into_iter().enumerate() {
-                        let mut runs = vec![run(VALUE_X, Font::Bold, 9.0, false, &text)];
-                        if index == 0 {
-                            runs.push(run(MARGIN, Font::Mono, 7.5, true, at));
-                        }
                         lines.push(Line {
                             advance: if index == 0 { 17.0 } else { 11.0 },
-                            runs,
+                            runs: vec![run(VALUE_X, Font::Bold, 9.0, false, &text)],
                             keep_with_next: true,
                         });
                     }
@@ -197,6 +221,19 @@ fn layout(trail: &Trail) -> Vec<Line> {
                                 runs: vec![run(VALUE_X, Font::Regular, 8.5, true, &text)],
                                 keep_with_next: true,
                             });
+                        }
+                    }
+                    // When, down the left of the event's first lines, with lines of its own if
+                    // the event is shorter.
+                    for (index, when) in std::iter::once(at).chain(local).enumerate() {
+                        let when = run(MARGIN, Font::Mono, 7.5, true, when);
+                        match lines.get_mut(block_start + index) {
+                            Some(line) => line.runs.push(when),
+                            None => lines.push(Line {
+                                advance: 11.0,
+                                runs: vec![when],
+                                keep_with_next: true,
+                            }),
                         }
                     }
                     // The event's last line may end a page.
@@ -413,6 +450,7 @@ mod tests {
                 entries: (0..events)
                     .map(|index| Entry::Event {
                         at: "2026-12-08T10:00:00Z".into(),
+                        local: None,
                         title: format!("Ada Lovelace approved and signed ({index})"),
                         details: vec!["Level 1 · Signature 3f7a…".into()],
                     })

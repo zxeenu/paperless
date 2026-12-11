@@ -1,10 +1,13 @@
-//! The upload sandbox with its real child process: this package's own binary, which cargo builds
+//! The sandbox with its real child process: this package's own binary, which cargo builds
 //! for these tests.
 
 use std::os::unix::fs::PermissionsExt;
 use std::time::Duration;
 
 use app::sandbox::{DAMAGED, Inspector, Kind};
+use app::signing::audit_trail::{Entry, Section, Trail};
+use app::signing::fonts;
+use app::signing::stamp::{Stamp, StampContent};
 use app::testing::{pdf, png};
 use laravel::testing::prelude::*;
 
@@ -126,6 +129,118 @@ async fn the_child_runs_within_its_limits(_app: Application) -> laravel::Result<
         .inspect(Kind::Pdf, &pdf())
         .await?;
     assert_eq!(limits.as_deref(), Some("524288 7 0 16"));
+
+    Ok(())
+}
+
+fn trail() -> Trail {
+    Trail {
+        title: "Audit trail".into(),
+        subtitle: "How it was approved.".into(),
+        sections: vec![Section {
+            heading: "Original document".into(),
+            entries: vec![
+                Entry::PageCount { label: "Pages".into() },
+                Entry::Field {
+                    label: "Signed".into(),
+                    value: "ޢަލީ <ali@example.com>".into(),
+                    mono: false,
+                },
+            ],
+        }],
+        footer: "Paperless".into(),
+    }
+}
+
+fn at(page: u32, content: StampContent) -> Stamp {
+    Stamp {
+        page,
+        x: 0.1,
+        y: 0.1,
+        width: 0.3,
+        height: 0.2,
+        rotation: 0.0,
+        content,
+    }
+}
+
+#[laravel::test]
+async fn the_child_makes_the_signed_copy(_app: Application) -> laravel::Result<()> {
+    let stamps = [
+        at(1, StampContent::Image(0)),
+        at(1, StampContent::Text("2026-12-12".into())),
+    ];
+
+    let signed = sandbox().sign(&pdf(), &[png(600, 200)], &stamps, &trail()).await?;
+
+    let document = lopdf::Document::load_mem(&signed).unwrap();
+    let pages = document.get_pages();
+    assert_eq!(pages.len(), 2, "the page, then the trail");
+    assert_eq!(document.get_page_images(pages[&1]).unwrap().len(), 1);
+    assert!(fonts::page_text(&document, pages[&1]).contains("2026-12-12\n"));
+    let trail = fonts::page_text(&document, pages[&2]);
+    assert!(trail.contains("1, followed by this audit trail\n"), "{trail}");
+    assert!(trail.contains("<ali@example.com>"), "{trail}");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn what_the_child_cant_sign_is_an_error(_app: Application) -> laravel::Result<()> {
+    let sandbox = sandbox();
+
+    assert!(sandbox.sign(b"hello", &[], &[], &trail()).await.is_err());
+    let unreadable = sandbox
+        .sign(
+            &pdf(),
+            &[b"not a png".to_vec()],
+            &[at(1, StampContent::Image(0))],
+            &trail(),
+        )
+        .await
+        .unwrap_err();
+    assert!(
+        unreadable.to_string().contains("signature image is unreadable"),
+        "{unreadable}"
+    );
+    let missing = sandbox
+        .sign(&pdf(), &[], &[at(1, StampContent::Image(0))], &trail())
+        .await;
+    assert!(missing.is_err());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_signing_child_that_hangs_or_crashes_is_an_error(_app: Application) -> laravel::Result<()> {
+    let limited =
+        |script: &str, name: &str| Inspector::process(stand_in(name, script), 512 * MB, Duration::from_secs(1));
+
+    let started = std::time::Instant::now();
+    assert!(
+        limited("sleep 30", "signing-hangs")
+            .sign(&pdf(), &[], &[], &trail())
+            .await
+            .is_err()
+    );
+    assert!(
+        started.elapsed() < Duration::from_secs(10),
+        "it was killed, not waited for"
+    );
+
+    assert!(
+        limited("kill -SEGV $$", "signing-crashes")
+            .sign(&pdf(), &[], &[], &trail())
+            .await
+            .is_err()
+    );
+    // A signed copy with a failing exit doesn't count.
+    assert!(
+        limited("printf '{\"error\":null}\\n%%PDF-1.7'; exit 3", "signing-fails")
+            .sign(&pdf(), &[], &[], &trail())
+            .await
+            .is_err()
+    );
 
     Ok(())
 }

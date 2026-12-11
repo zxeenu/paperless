@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Organizations have a timezone (`tenants.timezone`, an IANA name, default `UTC`), set on the Organization page (`PUT /organization/timezone`) or with `organization:create --timezone`; `setup:fresh:dev` puts Eggbase and Acme on `Indian/Maldives`. Signed copies' audit trails show each time in UTC and in that timezone. The tenants create migration changed: run `setup:fresh:dev` again in development.
 - The `csp_violations` table: Content-Security-Policy reports are stored once per kind and counted (at most 1,000 kinds), `ops::check_health` alerts the ops group to new kinds, and the heartbeat counts the day's. Run `migrate`.
 - `GET /signatures/{user_signature_document}/image`: saved signatures are served by the app to their owner only (`image/png`, `private, no-store`) and each load is in the download log, replacing the 10-minute storage link in `saved_signature.url`.
 - Security headers on every page: a nonce-based Content-Security-Policy (`CSP_MODE`: `report` by default, `enforce` or `off`), violation reports logged by `POST /api/csp-reports`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, and `Strict-Transport-Security` in production; Traefik adds HSTS and `nosniff` to the storage and websocket hosts. Set `CSP_MODE=enforce` once production logs no violations.
@@ -50,6 +51,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Signed copies are made in the sandbox: `signing::sign` sends the original PDF, the signature images, the stamps and the audit trail to `paperless sandbox:sign`, within the `UPLOAD_SANDBOX_*` limits, so the queue worker never parses them; a failing child fails the attempt, which retries. `signing:samples` signs through it too.
 - Signed copies draw their audit trail and stamped text in embedded, subsetted fonts (Noto Sans for Latin, Greek and Cyrillic; Faruma for Thaana in `resources/fonts/`), shaped with `rustybuzz` and ordered with `unicode-bidi`, instead of the standard Helvetica, so names and reasons in those scripts print instead of `?`. Adds `signing:samples` to check the output.
 - Live updates use presence channels (`presence-users.{user}`, `presence-tenants.{tenant}.documents` and `.workflows`), with members known to Reverb by an opaque id; removing a member or disabling an account closes their connections through Reverb's `terminate_connections`, and disabled accounts can't subscribe. Deploy the app and the frontend together; open tabs pick up the new channels when reloaded.
 - `demo:users` gives sample members emails made from their names at their organization's domain, or at `--email-domain`; `setup:fresh:dev` uses `eggbase.net` for Eggbase and `acme.localhost` for Acme.

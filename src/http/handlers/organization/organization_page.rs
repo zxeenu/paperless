@@ -26,6 +26,8 @@ pub struct OrganizationPageProps {
     /// Each setting's value, which level set it, and whether the organization may change it.
     pub configs: Vec<TenantConfigItem>,
     pub recall_approval: RecallApproval,
+    /// Every timezone the organization may choose, by IANA name.
+    pub timezones: Vec<String>,
 }
 
 /// Whose recalls need approval, and who could be chosen.
@@ -52,6 +54,8 @@ pub struct OrganizationDetails {
     pub slug: String,
     pub domain: String,
     pub logo_url: Option<String>,
+    /// An IANA name, such as `Indian/Maldives`.
+    pub timezone: String,
     pub created_at: String,
 }
 
@@ -114,6 +118,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
             title: "Organization".to_string(),
             organization: OrganizationDetails {
                 logo_url: tenant.logo_url(),
+                timezone: tenant.timezone.clone(),
                 created_at: tenant.created_at.to_string(),
                 name: tenant.name,
                 slug: tenant.slug,
@@ -124,6 +129,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
             allowed_permissions: permission_options(tenant_id).await?,
             configs: DynamicTenantConfig::items(tenant_id).await?,
             recall_approval: recall_approval(tenant_id).await?,
+            timezones: Tenant::timezones(),
         },
     ))
 }

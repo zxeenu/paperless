@@ -1,16 +1,19 @@
 //! Drawing signatures and dates onto a PDF's pages, without changing anything already there.
 
+use std::collections::HashMap;
 use std::io::{Cursor, Write};
 
 use flate2::Compression;
 use flate2::write::ZlibEncoder;
 use lopdf::{Dictionary, Object, ObjectId, Stream, dictionary};
+use serde::{Deserialize, Serialize};
 
 use super::fonts::{self, Fonts, Style};
 
 /// One box to fill, placed as the signatory saw it: fractions of the page as displayed, measured
 /// from its top-left corner, so a page's `/Rotate` and crop are already applied.
-pub struct Stamp<'a> {
+#[derive(Serialize, Deserialize)]
+pub struct Stamp {
     /// 1-based.
     pub page: u32,
     pub x: f64,
@@ -19,20 +22,23 @@ pub struct Stamp<'a> {
     pub height: f64,
     /// Clockwise, in degrees, around the box's centre.
     pub rotation: f64,
-    pub content: StampContent<'a>,
+    pub content: StampContent,
 }
 
-pub enum StampContent<'a> {
-    /// PNG bytes, fitted inside the box keeping their proportions.
-    Image(&'a [u8]),
+#[derive(Serialize, Deserialize)]
+pub enum StampContent {
+    /// The PNG at this index of the images given with the stamps, fitted inside the box keeping
+    /// its proportions. Each image is embedded once, however many boxes show it.
+    Image(usize),
     /// One line of text, sized to fit the box.
     Text(String),
 }
 
 /// Draws every stamp over its page. Stamps for pages the document doesn't have are ignored.
-pub fn stamp(document: &mut lopdf::Document, stamps: &[Stamp<'_>]) -> laravel::Result<()> {
+pub fn stamp(document: &mut lopdf::Document, stamps: &[Stamp], images: &[Vec<u8>]) -> laravel::Result<()> {
     let pages = document.get_pages();
     let mut fonts = Fonts::new();
+    let mut embedded: HashMap<usize, EmbeddedImage> = HashMap::new();
 
     for page_number in pages.keys() {
         let on_page: Vec<&Stamp> = stamps.iter().filter(|stamp| stamp.page == *page_number).collect();
@@ -44,13 +50,21 @@ pub fn stamp(document: &mut lopdf::Document, stamps: &[Stamp<'_>]) -> laravel::R
         let view = PageView::of(document, page_id)?;
         let mut content = Vec::new();
 
-        for (index, stamp) in on_page.iter().enumerate() {
+        for stamp in &on_page {
             let frame = view.box_frame(stamp);
 
             match &stamp.content {
-                StampContent::Image(png) => {
-                    let image = embed_png(document, png)?;
-                    let name = format!("PaperlessStamp{index}");
+                StampContent::Image(image_index) => {
+                    let image = match embedded.get(image_index) {
+                        Some(image) => *image,
+                        None => {
+                            let png = images.get(*image_index).ok_or_else(|| {
+                                laravel::Error::msg("A stamp names a signature image that wasn't given.")
+                            })?;
+                            *embedded.entry(*image_index).or_insert(embed_png(document, png)?)
+                        }
+                    };
+                    let name = format!("PaperlessStamp{image_index}");
                     add_resource(document, page_id, "XObject", &name, image.id)?;
 
                     let (box_width, box_height) = view.box_size(stamp);
@@ -289,6 +303,7 @@ fn add_resource(
     Ok(())
 }
 
+#[derive(Clone, Copy)]
 struct EmbeddedImage {
     id: ObjectId,
     width: f64,
@@ -415,7 +430,7 @@ pub(crate) mod tests {
         ((a * x + c * y + e).round(), (b * x + d * y + f).round())
     }
 
-    fn at(x: f64, y: f64, width: f64, height: f64) -> Stamp<'static> {
+    fn at(x: f64, y: f64, width: f64, height: f64) -> Stamp {
         Stamp {
             page: 1,
             x,
@@ -468,7 +483,7 @@ pub(crate) mod tests {
                     width: 0.3,
                     height: 0.3,
                     rotation: 0.0,
-                    content: StampContent::Image(&png),
+                    content: StampContent::Image(0),
                 },
                 Stamp {
                     page: 1,
@@ -487,9 +502,10 @@ pub(crate) mod tests {
                     width: 0.1,
                     height: 0.1,
                     rotation: 0.0,
-                    content: StampContent::Image(&png),
+                    content: StampContent::Image(0),
                 },
             ],
+            &[png],
         )
         .unwrap();
 

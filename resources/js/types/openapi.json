@@ -6667,6 +6667,134 @@
                 }
             }
         },
+        "/organization/timezone": {
+            "put": {
+                "operationId": "organizationTimezone.updateAction.handler",
+                "tags": ["UpdateAction"],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateTimezoneRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/organization/workflows": {
             "get": {
                 "operationId": "organization.workflowsPage.handler",
@@ -25263,11 +25391,15 @@
                     "logo_url": {
                         "type": ["string", "null"]
                     },
+                    "timezone": {
+                        "type": "string",
+                        "description": "An IANA name, such as `Indian/Maldives`."
+                    },
                     "created_at": {
                         "type": "string"
                     }
                 },
-                "required": ["name", "slug", "domain", "created_at"]
+                "required": ["name", "slug", "domain", "timezone", "created_at"]
             },
             "OrganizationDocumentAbilities": {
                 "type": "object",
@@ -25584,6 +25716,13 @@
                     },
                     "recall_approval": {
                         "$ref": "#/components/schemas/RecallApproval"
+                    },
+                    "timezones": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Every timezone the organization may choose, by IANA name."
                     }
                 },
                 "required": [
@@ -25593,7 +25732,8 @@
                     "stats",
                     "allowed_permissions",
                     "configs",
-                    "recall_approval"
+                    "recall_approval",
+                    "timezones"
                 ]
             },
             "OrganizationStats": {
@@ -28766,6 +28906,16 @@
                     }
                 },
                 "required": ["name", "slug", "domain"]
+            },
+            "UpdateTimezoneRequest": {
+                "type": "object",
+                "properties": {
+                    "timezone": {
+                        "type": "string",
+                        "description": "An IANA name, such as `Indian/Maldives`, from the organization page's list."
+                    }
+                },
+                "required": ["timezone"]
             },
             "UpdateUserRequest": {
                 "type": "object",

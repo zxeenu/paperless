@@ -23,6 +23,7 @@ use crate::models::{
 };
 use crate::notifications::{Notification, notify};
 use crate::ops;
+use crate::sandbox::Inspector;
 use crate::telegram::escape;
 use audit_trail::{Entry, Section, Trail};
 use stamp::{Stamp, StampContent};
@@ -92,6 +93,24 @@ pub async fn attempt(workflow_id: uuid::Uuid, trigger: Trigger) -> laravel::Resu
     }
 }
 
+/// The signed copy itself: `pdf` with each stamp drawn on its page, showing `images` by index,
+/// and the trail's pages after it. Parses `pdf` and the images, so it runs in the sandbox (see
+/// [`Inspector::sign`]), never on its own in the worker.
+pub fn render(pdf: &[u8], images: &[Vec<u8>], stamps: &[Stamp], trail: &Trail) -> laravel::Result<Vec<u8>> {
+    let pdf_error = |error: lopdf::Error| laravel::Error::msg(format!("{error}"));
+    let mut document = lopdf::Document::load_mem(pdf).map_err(pdf_error)?;
+    if document.is_encrypted() {
+        return Err(laravel::Error::msg("Encrypted PDFs can't be signed."));
+    }
+
+    stamp::stamp(&mut document, stamps, images)?;
+    audit_trail::append(&mut document, trail)?;
+
+    let mut signed = Vec::new();
+    document.save_to(&mut signed)?;
+    Ok(signed)
+}
+
 /// Makes the signed copy of an approved workflow's document, once, and says whether it did.
 /// Anything else is left alone.
 pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
@@ -126,21 +145,22 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
     let signatures = recorded_signatures(&workflow).await?;
     let stamps: Vec<Stamp> = signatures
         .iter()
-        .flat_map(|signed| signed.fields.iter().filter_map(|field| stamp_for(field, signed)))
+        .enumerate()
+        .flat_map(|(index, signed)| {
+            signed
+                .fields
+                .iter()
+                .filter_map(move |field| stamp_for(field, index, signed))
+        })
         .collect();
+    let images: Vec<Vec<u8>> = signatures.into_iter().map(|signed| signed.image).collect();
+    let trail = trail(&workflow, &original, expected).await?;
 
-    let pdf_error = |error: lopdf::Error| laravel::Error::msg(format!("{error}"));
-    let mut document = lopdf::Document::load_mem(&pdf).map_err(pdf_error)?;
-    if document.is_encrypted() {
-        return Err(laravel::Error::msg("Encrypted PDFs can't be signed."));
-    }
-    let page_count = document.get_pages().len();
-
-    stamp::stamp(&mut document, &stamps)?;
-    audit_trail::append(&mut document, &trail(&workflow, &original, expected, page_count).await?)?;
-
-    let mut signed_pdf = Vec::new();
-    document.save_to(&mut signed_pdf)?;
+    // The PDF and the images are parsed in the sandbox, not here.
+    let signed_pdf = laravel::resolve::<Inspector>()
+        .await?
+        .sign(&pdf, &images, &stamps, &trail)
+        .await?;
     let signed_sha256 = sha256(&signed_pdf);
     let key = Document::storage_key_for(workflow.tenant_id, &format!("signed/{}.pdf", str::uuid()))?;
     storage::put(&key, signed_pdf.clone()).await?;
@@ -277,10 +297,10 @@ async fn trail(
     workflow: &DocumentWorkflow,
     original: &Document,
     original_sha256: Option<&String>,
-    page_count: usize,
 ) -> laravel::Result<Trail> {
     let creator = User::find_or_fail(workflow.created_by_user_id).await?;
-    let when = |timestamp: Option<&Timestamp>| timestamp.map_or_else(|| "—".to_string(), utc);
+    let clock = Clock::of(&Tenant::find_or_fail(workflow.tenant_id).await?);
+    let when = |timestamp: Option<&Timestamp>| timestamp.map_or_else(|| "—".to_string(), |at| clock.both(at));
 
     let logs = DocumentWorkflowAuditLog::query()
         .filter(
@@ -303,7 +323,7 @@ async fn trail(
             field("Type", "Electronic signature"),
             field("Organization", &organization),
             field("Created by", &format!("{} <{}>", creator.name, creator.email)),
-            mono("Created", &utc(&workflow.created_at)),
+            mono("Created", &clock.both(&workflow.created_at)),
             mono("Started", &when(workflow.started_at.as_ref())),
             mono("Approved", &when(workflow.completed_at.as_ref())),
         ],
@@ -314,7 +334,7 @@ async fn trail(
         entries: vec![
             field("File name", &original.original_filename),
             mono("Document ID", &original.id.to_string()),
-            field("Pages", &format!("{page_count}, followed by this audit trail")),
+            Entry::PageCount { label: "Pages".into() },
             mono("SHA-256", original_sha256.map_or("—", String::as_str)),
             Entry::Note(
                 "The original is kept unchanged. This signed copy's own SHA-256 is recorded with the \
@@ -369,14 +389,15 @@ async fn trail(
         }
     }
 
-    let events = logs.iter().map(event).collect();
+    let events = logs.iter().map(|log| event(log, &clock)).collect();
 
     Ok(Trail {
         title: "Audit trail".into(),
         subtitle: format!(
             "How “{}” was approved: the workflow, the document, who signed it, and every recorded event, \
-             oldest first. Times are UTC.",
-            workflow.name
+             oldest first. {}",
+            workflow.name,
+            clock.explained()
         ),
         sections: vec![
             workflow_section,
@@ -415,7 +436,7 @@ async fn organization(workflow: &DocumentWorkflow, logs: &[DocumentWorkflowAudit
     })
 }
 
-fn event(log: &DocumentWorkflowAuditLog) -> Entry {
+fn event(log: &DocumentWorkflowAuditLog, clock: &Clock) -> Entry {
     let mut details = Vec::new();
     let actor = match log.actor() {
         Some((name, email)) => {
@@ -434,6 +455,7 @@ fn event(log: &DocumentWorkflowAuditLog) -> Entry {
 
     Entry::Event {
         at: utc(&log.created_at),
+        local: clock.local(&log.created_at),
         title: format!("{actor} {}", describe(&log.action)),
         details,
     }
@@ -460,6 +482,41 @@ fn describe(action: &str) -> String {
 }
 
 /// `YYYY-MM-DD HH:MM:SS UTC`, to the second.
+/// How the trail writes times: in UTC, and in the organization's timezone too unless that's UTC.
+/// The timezone is the one set when the copy is made.
+struct Clock {
+    timezone: Option<String>,
+}
+
+impl Clock {
+    fn of(tenant: &Tenant) -> Self {
+        let timezone = Some(tenant.timezone.clone()).filter(|name| name != "UTC" && Tenant::is_timezone(name));
+        Self { timezone }
+    }
+
+    /// What the subtitle says about times.
+    fn explained(&self) -> String {
+        match &self.timezone {
+            Some(timezone) => format!("Times are UTC, with the organization's time ({timezone}) beside them."),
+            None => "Times are UTC.".to_string(),
+        }
+    }
+
+    /// `timestamp` in the organization's timezone, with its offset from UTC.
+    fn local(&self, timestamp: &Timestamp) -> Option<String> {
+        let zoned = timestamp.in_tz(self.timezone.as_deref()?).ok()?;
+        Some(zoned.strftime("%Y-%m-%d %H:%M:%S %:z").to_string())
+    }
+
+    /// `timestamp` in UTC, then in the organization's timezone.
+    fn both(&self, timestamp: &Timestamp) -> String {
+        match (self.local(timestamp), &self.timezone) {
+            (Some(local), Some(timezone)) => format!("{} · {} {timezone}", utc(timestamp), &local[..19]),
+            _ => utc(timestamp),
+        }
+    }
+}
+
 fn utc(timestamp: &Timestamp) -> String {
     let iso = timestamp.to_string();
     match iso.get(..19) {
@@ -555,9 +612,10 @@ async fn recorded_signatures(workflow: &DocumentWorkflow) -> laravel::Result<Vec
 
 /// Signature and initials boxes get the signature image, date boxes the day they signed. Text
 /// boxes have nothing recorded to fill them with yet, so they stay empty.
-fn stamp_for<'a>(field: &DocumentWorkflowField, signed: &'a RecordedSignature) -> Option<Stamp<'a>> {
+/// `image` is the index of the signatory's image among those sent with the stamps.
+fn stamp_for(field: &DocumentWorkflowField, image: usize, signed: &RecordedSignature) -> Option<Stamp> {
     let content = match field.r#type {
-        WorkflowFieldType::Signature | WorkflowFieldType::Initials => StampContent::Image(&signed.image),
+        WorkflowFieldType::Signature | WorkflowFieldType::Initials => StampContent::Image(image),
         WorkflowFieldType::Date => StampContent::Text(signed_on(signed.signed_at.as_ref()?)),
         WorkflowFieldType::Text => return None,
     };

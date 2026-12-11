@@ -65,6 +65,8 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
                 &platform,
                 "--admin",
                 PLATFORM_ADMIN,
+                "--timezone",
+                "Indian/Maldives",
             ],
             &[
                 "organization:create",
@@ -75,6 +77,8 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
                 &acme,
                 "--admin",
                 PLATFORM_ADMIN,
+                "--timezone",
+                "Indian/Maldives",
             ],
             &[
                 "user:create",

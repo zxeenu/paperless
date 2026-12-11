@@ -7,7 +7,8 @@ use crate::text;
 
 /// Creates an organization allowed every permission, with its Admin role held by every platform
 /// admin and by `--admin`, who also becomes a member. Leaves an existing slug alone, apart from
-/// making `--admin` its admin, so setup scripts can run it again.
+/// making `--admin` its admin, so setup scripts can run it again. `--timezone` applies only when
+/// it's created.
 ///
 /// Needs the permissions from `db:seed permissions` first.
 #[command("organization:create")]
@@ -23,11 +24,21 @@ async fn organization_create(
     /// The email of an existing user to make its admin.
     #[arg(long)]
     admin: Option<String>,
+    /// Its timezone, an IANA name such as `Indian/Maldives`. UTC when left out.
+    #[arg(long, default_value = "UTC")]
+    timezone: String,
     console: &mut Console,
 ) -> laravel::Result<u8> {
     let name = text::clean_line(&name);
     if name.is_empty() || name.chars().count() > 255 {
         console.error("The organization's name must be 1 to 255 characters.");
+        return Ok(1);
+    }
+    let timezone = timezone.trim().to_string();
+    if !Tenant::is_timezone(&timezone) {
+        console.error(format!(
+            "{timezone} isn't a timezone; use an IANA name such as Indian/Maldives."
+        ));
         return Ok(1);
     }
     let slug = slug.trim().to_lowercase();
@@ -59,6 +70,7 @@ async fn organization_create(
                     name: name.clone(),
                     slug: slug.clone(),
                     domain: domain.clone(),
+                    timezone: timezone.clone(),
                 })
                 .await?;
                 TenantPermission::sync(tenant.id, &PermissionName::ALL, None).await?;

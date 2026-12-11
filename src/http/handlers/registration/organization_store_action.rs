@@ -75,6 +75,7 @@ pub async fn handler(
             name: name.clone(),
             slug: subdomain.clone(),
             domain: domain_for(&subdomain),
+            timezone: "UTC",
         })
         .await?;
 

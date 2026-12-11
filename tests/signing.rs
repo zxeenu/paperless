@@ -318,6 +318,47 @@ async fn the_trail_names_the_organization_as_the_history_recorded_it(_app: Appli
 }
 
 #[laravel::test]
+async fn the_trail_shows_times_in_utc_and_the_organizations_timezone(_app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3")?;
+    let approved = approved_workflow().await?;
+    let mut tenant = approved.tenant.clone();
+    tenant.update().timezone("Indian/Maldives").await?;
+    let log = DocumentWorkflowAuditLog::factory()
+        .for_(DocumentWorkflowAuditLog::document_workflow, &approved.workflow)
+        .for_(DocumentWorkflowAuditLog::user, &approved.signatory)
+        .state(|log, _| log.action("participant.approved"))
+        .create()
+        .await?;
+
+    signing::sign(approved.workflow.id).await?;
+
+    let workflow = DocumentWorkflow::find_or_fail(approved.workflow.id).await?;
+    let signed = Document::find_or_fail(workflow.signed_document_id.expect("the signed copy was made")).await?;
+    let pdf = lopdf::Document::load_mem(&storage::get(&signed.storage_key).await?).unwrap();
+    let trail = fonts::page_text(&pdf, pdf.get_pages()[&2]);
+
+    let utc = |at: &laravel::time::Timestamp| at.strftime("%Y-%m-%d %H:%M:%S UTC").to_string();
+    let maldives = |at: &laravel::time::Timestamp| at.in_tz("Indian/Maldives").unwrap();
+    assert!(
+        trail.contains("Times are UTC, with the organization's time (Indian/Maldives) beside them."),
+        "{trail}"
+    );
+    // Maldives is five hours ahead of UTC all year.
+    assert!(trail.contains(&format!(
+        "{} · {} Indian/Maldives\n",
+        utc(&workflow.created_at),
+        maldives(&workflow.created_at).strftime("%Y-%m-%d %H:%M:%S")
+    )));
+    assert!(trail.contains(&format!("{}\n", utc(&log.created_at))));
+    assert!(trail.contains(&format!(
+        "{}\n",
+        maldives(&log.created_at).strftime("%Y-%m-%d %H:%M:%S +05:00")
+    )));
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn workflows_that_arent_approved_are_left_alone(_app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("s3")?;
     let approved = approved_workflow().await?;

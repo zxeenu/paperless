@@ -6,6 +6,7 @@ import OrganizationAlerts from "@/components/OrganizationAlerts";
 import PageHeader from "@/components/PageHeader";
 import { PermissionBadge } from "@/components/PermissionLabel";
 import RecallApprovalForm from "@/components/RecallApprovalForm";
+import TimezoneForm from "@/components/TimezoneForm";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
@@ -69,6 +70,7 @@ export default function OrganizationShow({
     allowed_permissions,
     configs,
     recall_approval,
+    timezones,
 }: PageProps) {
     return (
         <Stack gap="lg">
@@ -85,13 +87,18 @@ export default function OrganizationShow({
             </SimpleGrid>
 
             <SimpleGrid cols={{ base: 1, md: 2 }}>
-                <Card title="Details" description="Set by platform admins.">
+                <Card
+                    title="Details"
+                    description="Name, slug and domain are set by platform admins."
+                >
                     <SimpleGrid cols={2}>
                         <Detail label="Name" value={organization.name} />
                         <Detail label="Slug" value={organization.slug} />
                         <Detail label="Domain" value={organization.domain} />
                         <Detail label="Created" value={formatDate(organization.created_at)} />
                     </SimpleGrid>
+                    <Divider />
+                    <TimezoneForm timezone={organization.timezone} timezones={timezones} />
                 </Card>
 
                 <Card title="Logo" description="Shown in the header and on the sign-in page.">

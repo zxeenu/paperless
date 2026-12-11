@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Choose your organization's timezone on the Organization page. Signed PDFs then show each time in your timezone as well as in UTC.
 - Signed PDFs now print names, reasons and comments written in Dhivehi, Greek and Cyrillic exactly as typed, instead of question marks.
 - Names, reasons and comments are tidied when you save them: invisible characters and extra spaces are removed, and line breaks are kept where they belong.
 - Downloaded documents and signed copies are now named after the document instead of a random code.

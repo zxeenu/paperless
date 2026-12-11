@@ -5,7 +5,7 @@ use laravel::http::StatusCode;
 use laravel::model::{BelongsTo, HasMany, model};
 use laravel::model::{Faker, IntoCreate, create, factory};
 use laravel::str;
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, tz};
 
 use crate::models::permission::allow_with;
 use crate::models::{Document, DocumentKind, DocumentWorkflow, PermissionName, TenantUser, User};
@@ -17,6 +17,9 @@ pub struct Tenant {
     pub name: String,
     pub slug: String,
     pub domain: String,
+    /// An IANA timezone such as `Indian/Maldives`, for showing times as the organization reads
+    /// them. Times are stored in UTC.
+    pub timezone: String,
 
     /// The document holding the organization's logo. Served by `GET /organization/logo`.
     pub logo_document_id: Option<uuid::Uuid>,
@@ -36,6 +39,18 @@ pub struct Tenant {
 }
 
 impl Tenant {
+    /// Every timezone an organization may choose, by IANA name, sorted.
+    pub fn timezones() -> Vec<String> {
+        let mut names: Vec<String> = tz::db().available().map(|name| name.to_string()).collect();
+        names.sort();
+        names
+    }
+
+    /// Whether `name` is one of [`Tenant::timezones`], exactly as written there.
+    pub fn is_timezone(name: &str) -> bool {
+        tz::db().available().any(|known| known.to_string() == name)
+    }
+
     /// The organization at `host`, if one is served there.
     pub async fn for_host(host: &str) -> laravel::Result<Option<Tenant>> {
         Tenant::query()
@@ -157,6 +172,7 @@ impl TenantFactory {
             name: fake.company(),
             slug: slug.clone(),
             domain: format!("{slug}.test"),
+            timezone: "UTC",
         })
     }
 }

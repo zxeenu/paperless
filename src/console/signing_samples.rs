@@ -2,14 +2,16 @@ use laravel::console::{Console, command};
 use laravel::storage;
 use lopdf::{Object, Stream, dictionary};
 
-use crate::signing::audit_trail::{self, Entry, Section, Trail};
-use crate::signing::stamp::{self, Stamp, StampContent};
+use crate::sandbox::Inspector;
+use crate::signing::audit_trail::{Entry, Section, Trail};
+use crate::signing::stamp::{Stamp, StampContent};
 
 /// Where the samples go in the bucket, outside `documents/`, so nothing treats them as uploads.
 const FOLDER: &str = "samples/signing";
 
 /// Saves a sample signed page and audit trail, with names and reasons in Latin, Greek, Cyrillic
-/// and Thaana, to the bucket under `samples/signing/`, to check how signed copies print.
+/// and Thaana, to the bucket under `samples/signing/`, to check how signed copies print. Made in
+/// the sandbox, as signed copies are.
 #[command("signing:samples")]
 async fn signing_samples(
     /// Also write it to this file, to look at without the bucket.
@@ -22,7 +24,6 @@ async fn signing_samples(
         return Ok(1);
     }
 
-    let mut document = blank_page();
     let names = [
         "ޢަލީ މުޙައްމަދު",
         "Αθηνά Ιβάνοβα",
@@ -43,68 +44,76 @@ async fn signing_samples(
             content: StampContent::Text((*name).to_string()),
         })
         .collect();
-    stamp::stamp(&mut document, &stamps)?;
 
     let field = |label: &str, value: &str| Entry::Field {
         label: label.into(),
         value: value.into(),
         mono: false,
     };
-    audit_trail::append(
-        &mut document,
-        &Trail {
-            title: "Audit trail".into(),
-            subtitle: "How “ކޮންޓްރެކްޓް 2026” was approved: a sample with names in several scripts. Times are UTC.".into(),
-            sections: vec![
-                Section {
-                    heading: "Workflow".into(),
-                    entries: vec![
-                        field("Name", "ކޮންޓްރެކްޓް 2026"),
-                        field("Organization", "Eggbase (eggbase.net)"),
-                        Entry::Field {
-                            label: "Workflow ID".into(),
-                            value: "0193b5c2-7f1e-7a10-9c3d-5e6f7a8b9c0d".into(),
-                            mono: true,
-                        },
-                    ],
-                },
-                Section {
-                    heading: "Signatories".into(),
-                    entries: vec![
-                        Entry::Subheading("Level 1: ފަރާތްތައް".into()),
-                        field("Signed", "ޢަލީ މުޙައްމަދު <ali@eggbase.net>"),
-                        field("Signed", "Αθηνά Ιβάνοβα <athina@eggbase.net>"),
-                        field("Signed", "Анна Петрова <anna@eggbase.net>"),
-                        field(
-                            "Not drawn",
-                            "李明 (Chinese isn't in the bundled fonts, so it prints as ?)",
-                        ),
-                    ],
-                },
-                Section {
-                    heading: "Events".into(),
-                    entries: vec![
-                        Entry::Event {
-                            at: "2026-12-12T09:00:00Z".into(),
-                            title: "ފާޠިމަތު ޒާހިރާ rejected it".into(),
-                            details: vec!["Reason: ޖުމްލަ ފައިސާގެ އަދަދު ރަނގަޅެއް ނޫން. ދެވަނަ ޞަފްޙާގެ ހަތަރުވަނަ ލައިން ބައްލަވާ.".into()],
-                        },
-                        Entry::Event {
-                            at: "2026-12-12T10:30:00Z".into(),
-                            title: "ޢަލީ މުޙައްމަދު approved and signed".into(),
-                            details: vec!["Level 1 · Signature 3f7a9c…".into()],
-                        },
-                    ],
-                },
-            ],
-            footer: "Paperless · sample · ކޮންޓްރެކްޓް 2026".into(),
-        },
-    )?;
+    let trail = Trail {
+        title: "Audit trail".into(),
+        subtitle: "How “ކޮންޓްރެކްޓް 2026” was approved: a sample with names in several scripts. Times are UTC, with the organization's time (Indian/Maldives) beside them.".into(),
+        sections: vec![
+            Section {
+                heading: "Workflow".into(),
+                entries: vec![
+                    field("Name", "ކޮންޓްރެކްޓް 2026"),
+                    field("Organization", "Eggbase (eggbase.net)"),
+                    Entry::PageCount { label: "Pages".into() },
+                    Entry::Field {
+                        label: "Approved".into(),
+                        value: "2026-12-12 10:30:00 UTC · 2026-12-12 15:30:00 Indian/Maldives".into(),
+                        mono: true,
+                    },
+                    Entry::Field {
+                        label: "Workflow ID".into(),
+                        value: "0193b5c2-7f1e-7a10-9c3d-5e6f7a8b9c0d".into(),
+                        mono: true,
+                    },
+                ],
+            },
+            Section {
+                heading: "Signatories".into(),
+                entries: vec![
+                    Entry::Subheading("Level 1: ފަރާތްތައް".into()),
+                    field("Signed", "ޢަލީ މުޙައްމަދު <ali@eggbase.net>"),
+                    field("Signed", "Αθηνά Ιβάνοβα <athina@eggbase.net>"),
+                    field("Signed", "Анна Петрова <anna@eggbase.net>"),
+                    field(
+                        "Not drawn",
+                        "李明 (Chinese isn't in the bundled fonts, so it prints as ?)",
+                    ),
+                ],
+            },
+            Section {
+                heading: "Events".into(),
+                entries: vec![
+                    Entry::Event {
+                        at: "2026-12-12 09:00:00 UTC".into(),
+                        local: Some("2026-12-12 14:00:00 +05:00".into()),
+                        title: "ފާޠިމަތު ޒާހިރާ rejected it".into(),
+                        details: vec!["Reason: ޖުމްލަ ފައިސާގެ އަދަދު ރަނގަޅެއް ނޫން. ދެވަނަ ޞަފްޙާގެ ހަތަރުވަނަ ލައިން ބައްލަވާ.".into()],
+                    },
+                    Entry::Event {
+                        at: "2026-12-12 10:30:00 UTC".into(),
+                        local: Some("2026-12-12 15:30:00 +05:00".into()),
+                        title: "ޢަލީ މުޙައްމަދު approved and signed".into(),
+                        details: vec!["Level 1 · Signature 3f7a9c…".into()],
+                    },
+                ],
+            },
+        ],
+        footer: "Paperless · sample · ކޮންޓްރެކްޓް 2026".into(),
+    };
 
-    let mut bytes = Vec::new();
-    document
-        .save_to(&mut bytes)
+    let mut blank = Vec::new();
+    blank_page()
+        .save_to(&mut blank)
         .map_err(|error| laravel::Error::msg(format!("{error}")))?;
+    let bytes = laravel::resolve::<Inspector>()
+        .await?
+        .sign(&blank, &[], &stamps, &trail)
+        .await?;
     let key = format!("{FOLDER}/{}-scripts.pdf", laravel::now().strftime("%Y%m%d-%H%M%S"));
     if let Some(path) = &copy_to {
         std::fs::write(path, &bytes)?;

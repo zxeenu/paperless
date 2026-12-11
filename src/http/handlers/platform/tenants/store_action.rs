@@ -85,6 +85,7 @@ pub async fn handler(
             name: request.name.trim().to_string(),
             slug: request.slug.trim().to_string(),
             domain: domain.clone(),
+            timezone: "UTC",
         })
         .await?;
 

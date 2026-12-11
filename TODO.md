@@ -8,7 +8,7 @@ This file is near-term work. The security and compliance backlog, and ideas for 
 
 ## Next up
 
-- [ ] **A rehearsed restore** (the next item under Before a pilot). Malware scanning and the upload sandbox are done.
+- [ ] **A rehearsed restore** (the next item under Before a pilot). Malware scanning and the sandbox, signing included, are done.
 
 ## Before a pilot
 
@@ -41,7 +41,6 @@ What a first real organization needs before it relies on Paperless, ahead of bro
 
 ## Documents and uploads
 
-- [ ] **Sign in the sandbox too.** Uploads are checked in the sandbox (`src/sandbox.rs`), but signing (`signing::sign`) still parses the original PDF and decodes the signature PNG inside the queue worker. Both passed the sandboxed check first, so only a parser bug that the check didn't trigger is left; run signing as its own sandboxed command if that's worth closing.
 - [ ] **Decide: an HMAC tag on each upload** (optional, extra to the webhook secret, not instead of it). At upload start Paperless signs the upload's claims (tenant, document id, storage key, expiry) with its own key, kept server-side and separate from the webhook secret (`UPLOAD_SIGNING_KEY`), and the presigned `PUT` requires it as object metadata (`x-amz-meta-paperless-tag`). `FinishUpload` reads the object's metadata and refuses an object whose tag is missing or doesn't match its document, before reading the file.
     - What it adds: proof that an object in `documents/` is one Paperless authorized, with these claims. The key-to-record lookup already gives most of that (an object with no matching `pending` document is ignored), so it's worth it only if something else can write to the bucket.
     - What it doesn't do: the tag is visible, so it's evidence, not a secret. It doesn't authenticate the webhook, and it doesn't prove the contents. The file checks and Paperless's own SHA-256 stay. A tag over the claims doesn't stop the body being replaced while the presigned URL is still valid; binding a digest would, but the browser would have to hash the file before asking for the URL.
@@ -122,7 +121,7 @@ Nothing that was committed should lose its message because a send failed. Every 
 ## Organizations and platform
 
 - [ ] **Export and delete a person's data** (GDPR). A member, or an admin for them, downloads everything Paperless holds about them (account, memberships, uploads, signatures, decisions, notifications, logs). Deleting an account anonymizes it rather than erasing history: their name and email in audit entries, participations and the user log are replaced, signed copies stay as they were signed, and their own uploads follow the organization's retention rules.
-- [ ] **Time zones.** Everything is stored in UTC and the signed PDF's audit trail stays in UTC, but people should read times in theirs: an organization default and a personal choice in Settings, used across the app and in emails, with the zone named where it matters.
+- [ ] **Time zones, what's left.** Everything is stored in UTC; each organization has a timezone, which the signed PDF's audit trail shows beside UTC (see Organization administration in `docs/features.md`). Still to do: a personal choice in Settings, and both used across the app and in emails, with the zone named where it matters. Platform admins can't set one yet (organizations they create start on UTC).
 - [ ] **Organization alerts, what's left.** They're worked out on each load and shown on `/organization` to those who can fix them (see Organization administration in `docs/features.md`); the first is workflows waiting on someone who can't sign. Still to do:
     - [ ] Show them in the app's announcement banner too (see Deployment and operations), so admins see them without opening `/organization`.
     - [ ] Members whose email breaks the required email domains (see Sign-in), for `users.manage`.
