@@ -96,7 +96,7 @@ Nothing that was committed should lose its message because a send failed. Every 
 
 ## Data integrity
 
-- [ ] **Non-Latin text in the signed PDF.** The audit trail draws with the PDF's standard Helvetica (WinAnsi), so characters outside Latin-1, such as Cyrillic, Greek or CJK names, come out as `?` (`signing::stamp::escape`). Embed a Unicode font (a subset of Noto Sans) so names and reasons print as typed.
+- [ ] **More scripts in the signed PDF.** Latin, Greek, Cyrillic and Thaana print (see Signing in `docs/features.md`); others, such as Chinese, Arabic or Devanagari, still print as `?`. Add a font for each script organizations need (`src/signing/fonts.rs`), with a licence that allows embedding.
 - [ ] Decide whether status transitions (workflow, level, participant) are enforced by a database trigger, like `require_version_increments`, or left to the conditional updates (see Foundation in `docs/features.md`).
 
 ## Access control

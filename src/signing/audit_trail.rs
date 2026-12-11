@@ -1,9 +1,10 @@
 //! Pages added to the end of a signed copy, recording everything that happened on the way to its
-//! approval. Plain text in the PDF's standard fonts, so any viewer shows it and it can be searched.
+//! approval. Real text in embedded Noto fonts (see [`super::fonts`]), so any viewer shows it, in
+//! any script the fonts cover, and it can be searched.
 
 use lopdf::{Dictionary, Object, ObjectId, Stream, dictionary};
 
-use super::stamp::escape;
+use super::fonts::{self, Fonts, Style as Font};
 
 const PAGE_WIDTH: f64 = 595.0;
 const PAGE_HEIGHT: f64 = 842.0;
@@ -40,46 +41,6 @@ pub enum Entry {
     },
 }
 
-#[derive(Clone, Copy)]
-enum Font {
-    Regular,
-    Bold,
-    Mono,
-}
-
-impl Font {
-    fn resource(self) -> &'static str {
-        match self {
-            Font::Regular => "PaperlessTrailRegular",
-            Font::Bold => "PaperlessTrailBold",
-            Font::Mono => "PaperlessTrailMono",
-        }
-    }
-
-    fn base_font(self) -> &'static str {
-        match self {
-            Font::Regular => "Helvetica",
-            Font::Bold => "Helvetica-Bold",
-            Font::Mono => "Courier",
-        }
-    }
-
-    /// The width of `text` at `size` points.
-    fn width(self, text: &str, size: f64) -> f64 {
-        let units: u32 = text
-            .chars()
-            .map(|character| match self {
-                Font::Mono => 600,
-                // Bold is a little wider; this keeps wrapped lines inside the margin.
-                Font::Bold => helvetica_width(character) * 108 / 100,
-                Font::Regular => helvetica_width(character),
-            })
-            .sum();
-
-        f64::from(units) * size / 1000.0
-    }
-}
-
 /// One piece of text on a line.
 struct Run {
     x: f64,
@@ -105,29 +66,32 @@ pub fn append(document: &mut lopdf::Document, trail: &Trail) -> laravel::Result<
     let pages = paginate(&lines);
     let count = pages.len();
 
-    let mut fonts = Dictionary::new();
-    for font in [Font::Regular, Font::Bold, Font::Mono] {
-        let id = document.add_object(dictionary! {
-            "Type" => "Font",
-            "Subtype" => "Type1",
-            "BaseFont" => font.base_font(),
-            "Encoding" => "WinAnsiEncoding",
-        });
-        fonts.set(font.resource(), Object::Reference(id));
-    }
-    let resources = document.add_object(dictionary! { "Font" => fonts });
-
     let root = document
         .catalog()
         .and_then(|catalog| catalog.get(b"Pages"))
         .and_then(Object::as_reference)
         .map_err(pdf_error)?;
 
-    let mut page_ids: Vec<ObjectId> = Vec::with_capacity(count);
+    let mut fonts = Fonts::new();
+    let mut font_resources = Dictionary::new();
+    let mut contents = Vec::with_capacity(count);
     for (index, lines) in pages.iter().enumerate() {
-        let mut content = draw(lines);
-        content.push_str(&footer(&trail.footer, index + 1, count));
+        let mut content = draw(document, &mut fonts, &mut font_resources, lines);
+        content.push_str(&footer(
+            document,
+            &mut fonts,
+            &mut font_resources,
+            &trail.footer,
+            index + 1,
+            count,
+        ));
+        contents.push(content);
+    }
+    fonts.embed(document)?;
+    let resources = document.add_object(dictionary! { "Font" => font_resources });
 
+    let mut page_ids: Vec<ObjectId> = Vec::with_capacity(count);
+    for content in contents {
         let content_id = document.add_object(Stream::new(Dictionary::new(), content.into_bytes()));
         let media_box: Vec<Object> = vec![0.into(), 0.into(), PAGE_WIDTH.into(), PAGE_HEIGHT.into()];
         page_ids.push(document.add_object(dictionary! {
@@ -273,7 +237,7 @@ fn wrap(text: &str, font: Font, size: f64, width: f64) -> Vec<String> {
             } else {
                 format!("{line} {word}")
             };
-            if font.width(&candidate, size) <= width {
+            if fonts::width(&candidate, font, size) <= width {
                 line = candidate;
                 continue;
             }
@@ -283,7 +247,7 @@ fn wrap(text: &str, font: Font, size: f64, width: f64) -> Vec<String> {
             }
 
             for character in word.chars() {
-                if !line.is_empty() && font.width(&format!("{line}{character}"), size) > width {
+                if !line.is_empty() && fonts::width(&format!("{line}{character}"), font, size) > width {
                     lines.push(std::mem::take(&mut line));
                 }
                 line.push(character);
@@ -350,19 +314,20 @@ fn paginate(lines: &[Line]) -> Vec<Vec<(f64, &Line)>> {
     pages
 }
 
-fn draw(lines: &[(f64, &Line)]) -> String {
+fn draw(
+    document: &mut lopdf::Document,
+    fonts: &mut Fonts,
+    resources: &mut Dictionary,
+    lines: &[(f64, &Line)],
+) -> String {
     let mut content = String::new();
 
     for (y, line) in lines {
         for run in &line.runs {
             let grey = if run.grey { "0.4 g" } else { "0 g" };
-            content.push_str(&format!(
-                "BT /{} {:.1} Tf {grey} {:.2} {:.2} Td ({}) Tj ET\n",
-                run.font.resource(),
-                run.size,
-                run.x,
-                y,
-                escape(&run.text)
+            content.push_str(&format!("{grey}\n"));
+            content.push_str(&text(
+                document, fonts, resources, &run.text, run.font, run.size, run.x, *y,
             ));
         }
     }
@@ -370,47 +335,68 @@ fn draw(lines: &[(f64, &Line)]) -> String {
     content
 }
 
-fn footer(text: &str, page: usize, count: usize) -> String {
+/// Draws `text`, adding the fonts it needs to the trail's resources.
+#[allow(clippy::too_many_arguments)]
+fn text(
+    document: &mut lopdf::Document,
+    fonts: &mut Fonts,
+    resources: &mut Dictionary,
+    text: &str,
+    font: Font,
+    size: f64,
+    x: f64,
+    y: f64,
+) -> String {
+    let (content, used) = fonts.draw(document, text, font, size, x, y);
+    for (name, id) in used {
+        resources.set(name, Object::Reference(id));
+    }
+
+    content
+}
+
+fn footer(
+    document: &mut lopdf::Document,
+    fonts: &mut Fonts,
+    resources: &mut Dictionary,
+    footer: &str,
+    page: usize,
+    count: usize,
+) -> String {
     let number = format!("Page {page} of {count}");
     let size = 7.5;
-    let number_x = PAGE_WIDTH - MARGIN - Font::Regular.width(&number, size);
+    let number_x = PAGE_WIDTH - MARGIN - fonts::width(&number, Font::Regular, size);
     let available = number_x - MARGIN - 12.0;
-    let text = wrap(text, Font::Regular, size, available)
+    let footer = wrap(footer, Font::Regular, size, available)
         .into_iter()
         .next()
         .unwrap_or_default();
 
-    format!(
-        "0.75 G 0.5 w {MARGIN} {line:.2} m {right} {line:.2} l S\n\
-         BT /{font} {size} Tf 0.4 g {MARGIN} {y} Td ({}) Tj ET\n\
-         BT /{font} {size} Tf 0.4 g {number_x:.2} {y} Td ({}) Tj ET\n",
-        escape(&text),
-        escape(&number),
-        line = MARGIN + 12.0,
-        right = PAGE_WIDTH - MARGIN,
-        font = Font::Regular.resource(),
-        y = MARGIN,
-    )
-}
+    let line = MARGIN + 12.0;
+    let right = PAGE_WIDTH - MARGIN;
+    let mut content = format!("0.75 G 0.5 w {MARGIN} {line:.2} m {right} {line:.2} l S\n0.4 g\n");
+    content.push_str(&text(
+        document,
+        fonts,
+        resources,
+        &footer,
+        Font::Regular,
+        size,
+        MARGIN,
+        MARGIN,
+    ));
+    content.push_str(&text(
+        document,
+        fonts,
+        resources,
+        &number,
+        Font::Regular,
+        size,
+        number_x,
+        MARGIN,
+    ));
 
-/// Helvetica's advance widths, in thousandths of an em, from its standard font metrics.
-fn helvetica_width(character: char) -> u32 {
-    const PRINTABLE: [u32; 95] = [
-        278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, // space–/
-        556, 556, 556, 556, 556, 556, 556, 556, 556, 556, // 0–9
-        278, 278, 584, 584, 584, 556, 1015, // :–@
-        667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667,
-        944, 667, 667, 611, // A–Z
-        278, 278, 278, 469, 556, 333, // [–`
-        556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500,
-        722, 500, 500, 500, // a–z
-        334, 260, 334, 584, // {–~
-    ];
-
-    match character {
-        ' '..='~' => PRINTABLE[character as usize - 32],
-        _ => 556,
-    }
+    content
 }
 
 #[cfg(test)]
@@ -447,10 +433,10 @@ mod tests {
         let page = document.get_dictionary(pages[&2]).unwrap();
         assert_eq!(page.get(b"Rotate").unwrap().as_i64().unwrap(), 0);
 
-        let content = String::from_utf8_lossy(&document.get_page_content(pages[&2])).into_owned();
-        assert!(content.contains("(Audit trail) Tj"));
-        assert!(content.contains("(Ada Lovelace approved and signed \\(2\\)) Tj"));
-        assert!(content.contains("(Page 1 of 1) Tj"));
+        let content = fonts::page_text(&document, pages[&2]);
+        assert!(content.contains("Audit trail\n"), "{content}");
+        assert!(content.contains("Ada Lovelace approved and signed (2)\n"));
+        assert!(content.contains("Page 1 of 1\n"));
     }
 
     #[test]
@@ -460,8 +446,8 @@ mod tests {
 
         let pages = document.get_pages();
         assert!(pages.len() > 3);
-        let last = String::from_utf8_lossy(&document.get_page_content(pages[&(pages.len() as u32)])).into_owned();
-        assert!(last.contains(&format!("(Page {} of {}) Tj", pages.len() - 1, pages.len() - 1)));
+        let last = fonts::page_text(&document, pages[&(pages.len() as u32)]);
+        assert!(last.contains(&format!("Page {} of {}\n", pages.len() - 1, pages.len() - 1)));
     }
 
     #[test]
@@ -478,7 +464,7 @@ mod tests {
         assert!(
             lines
                 .iter()
-                .all(|line| Font::Regular.width(line, 9.0) <= PAGE_WIDTH - 2.0 * MARGIN)
+                .all(|line| fonts::width(line, Font::Regular, 9.0) <= PAGE_WIDTH - 2.0 * MARGIN)
         );
     }
 
@@ -488,7 +474,47 @@ mod tests {
         let lines = wrap(&format!("Signature {hash}"), Font::Mono, 9.0, 200.0);
 
         assert!(lines.len() > 1);
-        assert!(lines.iter().all(|line| Font::Mono.width(line, 9.0) <= 200.0));
+        assert!(lines.iter().all(|line| fonts::width(line, Font::Mono, 9.0) <= 200.0));
         assert_eq!(lines.concat().replace(' ', ""), format!("Signature{hash}"));
+    }
+
+    #[test]
+    fn names_in_other_scripts_print_as_written() {
+        let mut document = lopdf::Document::load_mem(&blank_pdf(200, 100, 0)).unwrap();
+        let trail = Trail {
+            title: "Audit trail".into(),
+            subtitle: "How “ކޮންޓްރެކްޓް 2026” was approved.".into(),
+            sections: vec![Section {
+                heading: "Signatories".into(),
+                entries: vec![
+                    Entry::Field {
+                        label: "Signed by".into(),
+                        value: "ޢަލީ މުޙައްމަދު <ali@example.com>".into(),
+                        mono: false,
+                    },
+                    Entry::Field {
+                        label: "Witness".into(),
+                        value: "Αθηνά Ιβάνοβα (Афина)".into(),
+                        mono: false,
+                    },
+                ],
+            }],
+            footer: "Paperless".into(),
+        };
+        append(&mut document, &trail).unwrap();
+
+        if let Ok(path) = std::env::var("PAPERLESS_SAMPLE_TRAIL") {
+            document.save(path).unwrap();
+        }
+
+        let text = fonts::page_text(&document, document.get_pages()[&2]);
+        assert!(text.contains("Αθηνά Ιβάνοβα (Афина)\n"), "{text}");
+        // Right-to-left text is drawn, and so read back, from its last character to its first;
+        // viewers put it back in reading order when it's copied.
+        let drawn = |text: &str| text.chars().rev().collect::<String>();
+        for word in ["ޢަލީ", "މުޙައްމަދު", "ކޮންޓްރެކްޓް"] {
+            assert!(text.contains(&drawn(word)), "{word} in {text}");
+        }
+        assert!(!text.contains('?'), "{text}");
     }
 }

@@ -4,7 +4,7 @@ use app::models::{
     NotificationDelivery, NotificationType, PermissionName, SigningSource, Tenant, TenantUser, User,
     UserSignatureDocument, WorkflowFieldType, WorkflowStatus,
 };
-use app::signing::{self, Trigger};
+use app::signing::{self, Trigger, fonts};
 use app::testing::{grant, pdf};
 use laravel::storage;
 use laravel::testing::prelude::*;
@@ -162,22 +162,22 @@ async fn approved_workflows_get_a_signed_copy(_app: Application) -> laravel::Res
     let page = pdf.get_pages()[&1];
     assert_eq!(pdf.get_page_images(page).unwrap().len(), 1);
     let today = laravel::now().to_string().chars().take(10).collect::<String>();
-    assert!(String::from_utf8_lossy(&pdf.get_page_content(page)).contains(&format!("({today}) Tj")));
+    assert!(fonts::page_text(&pdf, page).contains(&format!("{today}\n")));
 
     // An audit trail follows the document's own page.
     let pages = pdf.get_pages();
     assert_eq!(pages.len(), 2);
-    let trail = String::from_utf8_lossy(&pdf.get_page_content(pages[&2])).into_owned();
+    let trail = fonts::page_text(&pdf, pages[&2]);
     for expected in [
-        "(Audit trail) Tj".to_string(),
-        format!("({}) Tj", workflow.id),
-        format!("({}) Tj", approved.original.id),
-        format!("({}) Tj", approved.original.sha256.clone().unwrap()),
-        format!("({} <{}>) Tj", approved.signatory.name, approved.signatory.email),
-        format!("({} approved and signed) Tj", approved.signatory.name),
-        "(Done by Grace Hopper <grace@example.com>, impersonating them) Tj".to_string(),
-        format!("({} \\({}\\)) Tj", approved.tenant.name, approved.tenant.domain),
-        "(Page 1 of 1) Tj".to_string(),
+        "Audit trail\n".to_string(),
+        format!("{}\n", workflow.id),
+        format!("{}\n", approved.original.id),
+        format!("{}\n", approved.original.sha256.clone().unwrap()),
+        format!("{} <{}>\n", approved.signatory.name, approved.signatory.email),
+        format!("{} approved and signed\n", approved.signatory.name),
+        "Done by Grace Hopper <grace@example.com>, impersonating them\n".to_string(),
+        format!("{} ({})\n", approved.tenant.name, approved.tenant.domain),
+        "Page 1 of 1\n".to_string(),
     ] {
         assert!(trail.contains(&expected), "{expected} is missing from the trail");
     }
@@ -282,10 +282,10 @@ async fn the_trail_says_how_each_signatory_confirmed_it_was_them(_app: Applicati
     let workflow = DocumentWorkflow::find_or_fail(approved.workflow.id).await?;
     let signed = Document::find_or_fail(workflow.signed_document_id.expect("the signed copy was made")).await?;
     let pdf = lopdf::Document::load_mem(&storage::get(&signed.storage_key).await?).unwrap();
-    let trail = String::from_utf8_lossy(&pdf.get_page_content(pdf.get_pages()[&2])).into_owned();
+    let trail = fonts::page_text(&pdf, pdf.get_pages()[&2]);
 
-    assert!(trail.contains("(Identity confirmed) Tj"));
-    assert!(trail.contains("(With a two-factor code) Tj"));
+    assert!(trail.contains("Identity confirmed\n"));
+    assert!(trail.contains("With a two-factor code\n"));
 
     Ok(())
 }
@@ -309,9 +309,9 @@ async fn the_trail_names_the_organization_as_the_history_recorded_it(_app: Appli
     let workflow = DocumentWorkflow::find_or_fail(approved.workflow.id).await?;
     let signed = Document::find_or_fail(workflow.signed_document_id.expect("the signed copy was made")).await?;
     let pdf = lopdf::Document::load_mem(&storage::get(&signed.storage_key).await?).unwrap();
-    let trail = String::from_utf8_lossy(&pdf.get_page_content(pdf.get_pages()[&2])).into_owned();
+    let trail = fonts::page_text(&pdf, pdf.get_pages()[&2]);
 
-    assert!(trail.contains("(Acme Ltd \\(acme.test\\)) Tj"));
+    assert!(trail.contains("Acme Ltd (acme.test)\n"));
     assert!(!trail.contains("Acme Group"));
 
     Ok(())
@@ -576,9 +576,9 @@ async fn a_successful_retry_ends_the_failure(app: Application) -> laravel::Resul
     let trail: String = pdf
         .get_pages()
         .values()
-        .map(|page| String::from_utf8_lossy(&pdf.get_page_content(*page)).into_owned())
+        .map(|page| fonts::page_text(&pdf, *page))
         .collect();
-    assert!(trail.contains("(Audit trail) Tj"));
+    assert!(trail.contains("Audit trail\n"));
     assert!(!trail.contains("signed_document_failed"));
 
     app.get(format!("/workflows/{}/approvals", approved.workflow.id))

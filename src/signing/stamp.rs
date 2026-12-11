@@ -6,7 +6,7 @@ use flate2::Compression;
 use flate2::write::ZlibEncoder;
 use lopdf::{Dictionary, Object, ObjectId, Stream, dictionary};
 
-const FONT_NAME: &str = "PaperlessHelvetica";
+use super::fonts::{self, Fonts, Style};
 
 /// One box to fill, placed as the signatory saw it: fractions of the page as displayed, measured
 /// from its top-left corner, so a page's `/Rotate` and crop are already applied.
@@ -32,12 +32,7 @@ pub enum StampContent<'a> {
 /// Draws every stamp over its page. Stamps for pages the document doesn't have are ignored.
 pub fn stamp(document: &mut lopdf::Document, stamps: &[Stamp<'_>]) -> laravel::Result<()> {
     let pages = document.get_pages();
-    let font_id = document.add_object(dictionary! {
-        "Type" => "Font",
-        "Subtype" => "Type1",
-        "BaseFont" => "Helvetica",
-        "Encoding" => "WinAnsiEncoding",
-    });
+    let mut fonts = Fonts::new();
 
     for page_number in pages.keys() {
         let on_page: Vec<&Stamp> = stamps.iter().filter(|stamp| stamp.page == *page_number).collect();
@@ -70,21 +65,19 @@ pub fn stamp(document: &mut lopdf::Document, stamps: &[Stamp<'_>]) -> laravel::R
                     )?;
                 }
                 StampContent::Text(text) => {
-                    add_resource(document, page_id, "Font", FONT_NAME, font_id)?;
-
                     let (box_width, box_height) = view.box_size(stamp);
-                    // Helvetica's characters average about half an em wide.
-                    let size = (box_height * 0.6)
-                        .min(box_width / (text.chars().count().max(1) as f64 * 0.55))
-                        .max(4.0);
+                    // As large as fits the box's height and, with a little padding, its width.
+                    let width_at_one_point = fonts::width(text, Style::Regular, 1.0).max(0.01);
+                    let size = (box_height * 0.6).min((box_width - 4.0) / width_at_one_point).max(4.0);
                     let baseline = (box_height - size * 0.7) / 2.0;
 
-                    writeln!(
-                        content,
-                        "q {} cm BT /{FONT_NAME} {size:.2} Tf 0 g 2 {baseline:.4} Td ({}) Tj ET Q",
-                        frame.operands(),
-                        escape(text)
-                    )?;
+                    let (drawn, used) = fonts.draw(document, text, Style::Regular, size, 2.0, baseline);
+                    for (name, id) in used {
+                        add_resource(document, page_id, "Font", name, id)?;
+                    }
+                    writeln!(content, "q {} cm 0 g", frame.operands())?;
+                    content.write_all(drawn.as_bytes())?;
+                    writeln!(content, "Q")?;
                 }
             }
         }
@@ -92,7 +85,7 @@ pub fn stamp(document: &mut lopdf::Document, stamps: &[Stamp<'_>]) -> laravel::R
         draw_over(document, page_id, content)?;
     }
 
-    Ok(())
+    fonts.embed(document)
 }
 
 /// An affine transform in PDF's order: `x' = a·x + c·y + e`, `y' = b·x + d·y + f`.
@@ -370,28 +363,6 @@ fn deflate(bytes: &[u8]) -> laravel::Result<Vec<u8>> {
     Ok(encoder.finish()?)
 }
 
-/// A PDF literal string in WinAnsi, which covers Latin-1 and typographic quotes and dashes;
-/// other characters become `?`.
-pub(crate) fn escape(text: &str) -> String {
-    text.chars()
-        .map(|character| match character {
-            '(' | ')' | '\\' => format!("\\{character}"),
-            ' '..='~' => character.to_string(),
-            '\u{a0}'..='\u{ff}' => format!("\\{:03o}", character as u32),
-            // WinAnsi puts these where Latin-1 has control characters.
-            '‘' => "\\221".to_string(),
-            '’' => "\\222".to_string(),
-            '“' => "\\223".to_string(),
-            '”' => "\\224".to_string(),
-            '•' => "\\225".to_string(),
-            '–' => "\\226".to_string(),
-            '—' => "\\227".to_string(),
-            '…' => "\\205".to_string(),
-            _ => "?".to_string(),
-        })
-        .collect()
-}
-
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -531,15 +502,10 @@ pub(crate) mod tests {
         assert!(content.starts_with("q\n") && own < restored, "{content:?}");
         assert!(restored < content.find("/PaperlessStamp0 Do").unwrap());
         assert!(content.contains("/PaperlessStamp0 Do"));
-        assert!(content.contains("(2026-12-08) Tj"));
+        assert!(super::fonts::page_text(&document, page).contains("2026-12-08\n"));
 
         let images = document.get_page_images(page).unwrap();
         assert_eq!(images.len(), 1);
         assert_eq!((images[0].width, images[0].height), (2, 1));
-    }
-
-    #[test]
-    fn text_is_escaped() {
-        assert_eq!(escape("a (b) \\ é ✓"), "a \\(b\\) \\\\ \\351 ?");
     }
 }

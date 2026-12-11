@@ -12,6 +12,7 @@ mod platform_admin;
 mod settings_set;
 mod setup;
 mod setup_fresh;
+mod signing_samples;
 mod store_defaults;
 mod telegram_setup;
 mod two_factor_reset;

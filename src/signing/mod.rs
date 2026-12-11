@@ -4,6 +4,7 @@
 //! the workflow.
 
 pub mod audit_trail;
+pub mod fonts;
 pub mod stamp;
 
 use laravel::db::{self, sqlx::types::uuid};

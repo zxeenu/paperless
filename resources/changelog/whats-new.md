@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Signed PDFs now print names, reasons and comments written in Dhivehi, Greek and Cyrillic exactly as typed, instead of question marks.
 - Names, reasons and comments are tidied when you save them: invisible characters and extra spaces are removed, and line breaks are kept where they belong.
 - Downloaded documents and signed copies are now named after the document instead of a random code.
 - A document's details show who opened or downloaded it and its signed copies, to the person who uploaded it and to those who can see every document.
