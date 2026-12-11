@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use crate::config::telegram::Telegram;
 use crate::features;
+use crate::telegram::without_token;
 
 /// A chat the bot has seen a message in, with the topics those messages were posted in.
 struct SeenChat {
@@ -32,8 +33,10 @@ async fn telegram_setup(console: &mut Console) -> laravel::Result<u8> {
     done(console, "Bot token is set");
 
     let me: Value = client::get(format!("https://api.telegram.org/bot{token}/getMe"))
-        .await?
-        .json()?;
+        .await
+        .map_err(without_token(token))?
+        .json()
+        .map_err(without_token(token))?;
     let Some(bot) = me["result"]["username"].as_str().map(str::to_string) else {
         missing(console, "Bot");
         let reason = me["description"].as_str().unwrap_or("no reason given");
@@ -45,8 +48,10 @@ async fn telegram_setup(console: &mut Console) -> laravel::Result<u8> {
     done(console, &format!("The token belongs to @{bot}"));
 
     let reply: Value = client::get(format!("https://api.telegram.org/bot{token}/getUpdates"))
-        .await?
-        .json()?;
+        .await
+        .map_err(without_token(token))?
+        .json()
+        .map_err(without_token(token))?;
     if reply["ok"] != Value::Bool(true) {
         missing(console, "Messages the bot has seen");
         let reason = reply["description"].as_str().unwrap_or("no reason given");

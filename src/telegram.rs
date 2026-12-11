@@ -89,9 +89,25 @@ pub async fn send_message(chat_id: &str, topic_id: Option<i64>, html: &str) -> l
     client::post(format!("https://api.telegram.org/bot{token}/sendMessage"))
         .json(message)
         .ensure_successful()
-        .await?;
+        .await
+        .map_err(without_token(token))?;
 
     Ok(())
+}
+
+/// Turns a Bot API error into one without the bot token. The token is part of every Bot API URL,
+/// and the HTTP client's errors name the URL, so they'd otherwise carry it into logs, failed jobs
+/// and alerts.
+pub fn without_token(token: &str) -> impl Fn(client::Error) -> laravel::Error + '_ {
+    move |error| laravel::Error::msg(redact_token(&error.to_string(), token))
+}
+
+/// `text` with the bot token replaced by `<bot token>`.
+pub fn redact_token(text: &str, token: &str) -> String {
+    if token.is_empty() {
+        return text.to_string();
+    }
+    text.replace(token, "<bot token>")
 }
 
 /// Escapes text for Telegram's HTML formatting.
@@ -115,8 +131,10 @@ pub async fn find_start(start_token: &str, username: &str) -> laravel::Result<Op
     };
 
     let reply: serde_json::Value = client::get(format!("https://api.telegram.org/bot{token}/getUpdates"))
-        .await?
-        .json()?;
+        .await
+        .map_err(without_token(token))?
+        .json()
+        .map_err(without_token(token))?;
     let wanted = format!("/start {start_token}");
 
     Ok(reply["result"]

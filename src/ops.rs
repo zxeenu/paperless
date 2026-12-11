@@ -4,6 +4,7 @@
 use laravel::cache;
 use laravel::db::{self, col};
 use laravel::prelude::*;
+use laravel::time::tz;
 
 use crate::config::telegram::Ops;
 use crate::models::{Document, DocumentKind, DocumentWorkflow, DocumentWorkflowSigningAttempt, WorkflowStatus};
@@ -63,11 +64,26 @@ pub async fn heartbeat() -> laravel::Result<String> {
     )];
     lines.push(format!("Last 24h: {uploads} uploads, {signed} workflows signed"));
     lines.push(format!("Queue: {waiting} waiting · {failed} failed"));
+    lines.push(server_time());
     if abandoned > 0 {
         lines.push(format!("Stalled uploads given up on: {abandoned}"));
     }
 
     Ok(lines.join("\n"))
+}
+
+/// The server's clock and timezone, so a wrong clock or an unexpected timezone shows. The app
+/// itself keeps time in UTC whatever the server's timezone is.
+fn server_time() -> String {
+    let timezone = tz::TimeZone::system();
+    let name = timezone.iana_name().unwrap_or("unknown").to_string();
+    let local = laravel::now().with_time_zone(timezone);
+
+    format!(
+        "Server time: <code>{}</code> · timezone <code>{}</code>",
+        local.strftime("%Y-%m-%d %H:%M:%S %:z"),
+        escape(&name)
+    )
 }
 
 /// Looks for problems and alerts the ops group about each. Runs in the scheduler itself rather

@@ -47,6 +47,8 @@ async fn the_heartbeat_posts_the_days_work_to_its_topic(app: Application) -> lar
             && text.contains("Up")
             && text.contains("deploy-2026-12-09")
             && text.contains("1 uploads")
+            && text.contains("Server time: <code>")
+            && text.contains("timezone <code>")
     });
 
     Ok(())
@@ -413,6 +415,27 @@ async fn telegram_setup_starts_with_making_a_bot(app: Application) -> laravel::R
         .assert_output_contains("✗ Bot token")
         .assert_output_contains("@BotFather");
     http.assert_nothing_sent();
+
+    Ok(())
+}
+
+#[laravel::test(app = with_ops_group)]
+async fn telegram_errors_never_carry_the_bot_token(_app: Application) -> laravel::Result<()> {
+    let _http = client::fake().with("api.telegram.org/*", client::failed_connection());
+    feature::fake(features::telegram, true);
+
+    let error = app::telegram::send_message("-1001234", None, "hello")
+        .await
+        .expect_err("the connection fails");
+    let message = error.to_string();
+    assert!(message.contains("<bot token>"), "{message}");
+    assert!(!message.contains("test-token"), "{message}");
+
+    let error = app::telegram::find_start("start", "someone")
+        .await
+        .err()
+        .expect("the connection fails");
+    assert!(!error.to_string().contains("test-token"));
 
     Ok(())
 }

@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- The ops heartbeat gives the server's time and timezone.
 - Malware scanning of every upload with ClamAV before anyone can use it: `ScanUpload` streams the file to clamd (`CLAMAV_ADDRESS`, `CLAMAV_TIMEOUT_SECONDS`), infected files move to `quarantine/` and `PurgeQuarantine` deletes them after `QUARANTINE_RETENTION_DAYS` (default 30), failed scans retry from `CheckStaleUploads`, and signing refuses an original that wasn't scanned clean. New columns on `documents` (`scan_status`, `scan_result`, `scanned_at`, `quarantined_at`, `quarantine_deleted_at`; the create migration changed, so reset the database with `migrate:fresh`). Production adds a `clamav` service (about 2 GB of memory) and sets `CLAMAV_ADDRESS: clamav:3310`; in development `infra/docker-compose.yml` runs it too, and uploads are scanned once `.env` sets `CLAMAV_ADDRESS=127.0.0.1:3310`.
 - `docs/security.md`: the threat model, with assets, attackers, trust boundaries, a data-flow diagram, each threat's control or roadmap item, and accepted risks. It added three roadmap items: ending websocket subscriptions when access ends, keeping the Telegram bot token out of logs, and putting signature images in the parser sandbox.
 - Warnings when someone is down to two recovery codes or fewer (`two_factor::few_recovery_codes_warning`): flashed after a two-factor sign-in and shown on `/settings` and `/settings/two-factor` (`few_recovery_codes`). Granting a role or permission that needs two-factor to someone without it says they'll be asked to set it up, in the access forms (`TenantAccess::would_set_up_two_factor`, `RoleOption::requires_two_factor`) and in the message afterwards (`granted_message`).
@@ -64,6 +65,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The RustFS webhook token is compared in constant time, and Telegram Bot API errors no longer carry the bot token (`telegram::without_token`), so it stays out of error logs, failed jobs and alerts. The framework's HTTP client still logs the full URL at debug level and in tracing spans; keep `LOG_LEVEL` at `info` or above in production.
 - The two-factor challenge's "no phone and no recovery codes" line names the organization to ask, or a platform administrator on the platform domain, instead of "your organization's administrator" everywhere.
 - The access screens (the organization's Access page and the platform's user page) mark held permissions that need two-factor sign-in with the shield, through `PermissionBadge`.
 - The approvals page no longer offers Retry for the signed copy in the moment after a workflow is approved while it's open: `useSignedCopyBeingMade` keeps it disabled for a minute after approval, counted down from the page's new `workflow.retry_signing_in` (seconds left by the server's clock), and, when the page saw the approval happen, until the copy is made or given up on (both arrive as live updates) or the page is refreshed.
