@@ -43,6 +43,7 @@ pub async fn handler(
     two_factor::reset(
         &mut user,
         &format!("{}, an administrator of {},", viewer.name, tenant.name),
+        Some(viewer.id),
     )
     .await?;
 

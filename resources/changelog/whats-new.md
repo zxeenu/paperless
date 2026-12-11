@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Each member now has a log of changes to their account: details, password resets, roles and permissions, two-factor sign-in, leaving and rejoining the organization, and who made each change. Open it with "View log" on the Users page.
+
 - The Users page has a Removed tab listing people removed from your organization. Reactivate someone to let them back in with the roles and permissions they had; groups and shared folders need adding again.
 
 - Removing someone from the organization now shows the running workflows they still have to sign, and lets you choose who signs in their place in each. Any you leave keep waiting on them. Signatories who were removed or whose account was disabled are marked "Can't sign" on the approvals page, and the Organization page warns about workflows stuck waiting on them, with a link to each.

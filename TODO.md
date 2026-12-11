@@ -9,7 +9,6 @@ This file is near-term work. The security and compliance backlog, and ideas for 
 ## Next up
 
 - [ ] **Two-factor sign-in, what's left.** The authenticator app (TOTP), recovery codes, the requirement and resets work (see Users and accounts in `docs/features.md`). Still to do:
-    - [ ] Record setting up, turning off, resetting and recovery-code use in the user log, once there is one (Organizations and platform).
     - [ ] Warn on the Settings page and at sign-in when two recovery codes or fewer are left.
     - [ ] Granting a privileged role (`two_factor::PRIVILEGED`) to someone without two-factor says they'll be asked to set it up before they can carry on.
     - [ ] Passkeys (WebAuthn) as a second kind of factor.
@@ -140,7 +139,7 @@ Nothing that was committed should lose its message because a send failed. Every 
     - [ ] **One cleanup for all free text** (`text::clean`, beside the filename rules under Documents and uploads, which build on it): Unicode NFC, strip control characters (keeping newlines only in multi-line fields such as reasons and comments), strip bidi overrides and isolates and zero-width characters, collapse runs of whitespace in single-line fields, and trim. Applied when input is read (a `#[validate]` rule or a `clean` attribute on the input struct), so what's stored is already clean, and refused with a message if nothing is left.
     - [ ] **Every field has a limit,** including the two without one: the registration verification code and the logo upload's `content_type`. The database agrees: a `CHECK (char_length(…) <= n)` matching each field's limit in the create migrations (not live yet), so code that skips request validation still can't store more.
     - [ ] **Text that skips request validation goes through the same rules:** console commands (`organization:create`, `platform:admin`, `demo:admin`, `settings:set`), Telegram usernames and chat titles from the Bot API, storage webhook payloads, and the browser's user agent once audit entries record it (cap it at 512 and store it cleaned).
-    - [ ] **Audit fields are snapshots,** so they're cleaned before they're written and never again: names and reasons copied into `workflow_audit_logs`, impersonation logs and the coming user logs.
+    - [ ] **Audit fields are snapshots,** so they're cleaned before they're written and never again: names and reasons copied into `workflow_audit_logs`, impersonation logs and user logs.
     - [ ] **Escape on output, everywhere it goes,** even when the text is clean: HTML is escaped by React and minijinja already, Telegram messages by `telegram::escape`. The signed PDF's audit trail draws text with lopdf, so check how it handles characters its font lacks and very long words (wrapped, not overflowing the page). Filenames in `Content-Disposition` follow the rules under Documents and uploads.
     - [ ] Tests: a name with a right-to-left override, a zero-width space or a NUL byte is stored without them; a reason keeps its line breaks but loses other control characters; one character over each limit is refused, by the request and by the database; `organization:create` with a control character in the name stores it cleaned; a long unbroken reason wraps in the signed PDF.
 
@@ -173,10 +172,6 @@ Nothing that was committed should lose its message because a send failed. Every 
     - [ ] Show them in the app's announcement banner too (see Deployment and operations), so admins see them without opening `/organization`.
     - [ ] Members whose email breaks the required email domains (see Sign-in), for `users.manage`.
     - [ ] Decide whether the alerts also reach those admins as a notification (in-app, email, Telegram) when one first appears, through `notifications::notify` and its usual settings.
-- [ ] **User logs.** An append-only `user_logs` table recording every change to a person's account, like the workflow audit log does for workflows: who changed it (and the impersonator, if any), in which organization, what changed (field, old and new value), and when, with names kept as they were.
-    - [ ] Record: name and email changes (Settings, the organization's Users page, the platform's All users page), password changes and resets (that it happened, never the value), disabling and re-enabling sign-in, platform admin granted or removed, joining and leaving an organization, and connecting or disconnecting Telegram.
-    - [ ] Show them on the user's page for admins: an organization sees its own entries (`users.manage`), platform admins see all.
-    - [ ] Role assignments and direct permission grants write here too: assigned or granted, expiry set or changed, deactivated, reactivated, deleted. Their own tables keep only their current state, so this is their history.
 - [ ] Bulk user upload from a CSV.
 - [ ] `tenant_configs`: per-organization limits and plan, such as seats, subscription, and documents uploaded per term.
 

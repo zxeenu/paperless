@@ -4,7 +4,7 @@ use laravel::time::Timestamp;
 
 use crate::models::{
     FolderShare, GroupMember, GroupShareGrant, PermissionAssignment, Role, RoleAssignment, Tenant, TenantUserRemoval,
-    User,
+    User, UserLog,
 };
 
 #[model]
@@ -91,6 +91,7 @@ impl TenantUser {
                 removed_by_user_id: Some(by_user_id),
             })
             .await?;
+            UserLog::record(user_id, Some(tenant_id), Some(by_user_id), "membership.removed", None).await?;
 
             Ok(())
         })
@@ -107,6 +108,16 @@ impl TenantUser {
                 user_id: removal.user_id,
                 role: removal.role.clone(),
             })
+            .await?;
+            let roles = removal.roles_taken().count().await?;
+            let grants = removal.grants_taken().count().await?;
+            UserLog::record(
+                removal.user_id,
+                Some(removal.tenant_id),
+                Some(by_user_id),
+                "membership.reactivated",
+                Some(serde_json::json!({ "restored": format!("{roles} role(s), {grants} direct permission(s)") })),
+            )
             .await?;
             removal
                 .roles_taken()

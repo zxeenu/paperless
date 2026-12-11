@@ -5,7 +5,7 @@ use route_macros::patch;
 
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
-use crate::models::User;
+use crate::models::{User, UserLog};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -28,6 +28,7 @@ pub async fn handler(
     inertia: Inertia,
     request: ValidRequest<UpdateProfileRequest>,
 ) -> laravel::Result<HttpResponse> {
+    UserLog::record_details(&user, request.name.trim(), &user.email, None, user.id).await?;
     User::query()
         .filter(User::id.eq(user.id))
         .update()

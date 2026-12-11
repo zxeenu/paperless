@@ -22,7 +22,7 @@ async fn reset_two_factor(
         return Ok(0);
     }
 
-    two_factor::reset(&mut user, "Paperless's operators").await?;
+    two_factor::reset(&mut user, "Paperless's operators", None).await?;
     console.success(format!(
         "{email}'s two-factor sign-in was reset and they were signed out. They'll set it up again at their next sign-in where it's required."
     ));

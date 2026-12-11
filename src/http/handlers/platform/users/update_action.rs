@@ -1,4 +1,5 @@
 use laravel::auth::Authenticated;
+use laravel::db;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
 use laravel::time::Timestamp;
@@ -8,7 +9,7 @@ use route_macros::patch;
 use crate::events::workflows::WorkflowChanged;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
-use crate::models::{TenantUser, User, UserRole};
+use crate::models::{TenantUser, User, UserLog, UserRole};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -64,17 +65,40 @@ pub async fn handler(
     };
 
     let disabling_changed = user.disabled_at.is_some() != request.disabled;
-    user.update()
-        .name(request.name.trim().to_string())
-        .email(request.email.clone())
-        .role(if request.platform_admin {
-            UserRole::PlatformAdmin
-        } else {
-            UserRole::Customer
-        })
-        .disabled_at(disabled_at)
-        .disabled_by_user_id(disabled_by_user_id)
-        .await?;
+    let admin_changed = user.is_platform_admin() != request.platform_admin;
+    db::transaction(async |_| {
+        UserLog::record_details(&user, request.name.trim(), &request.email, None, admin.id).await?;
+        if admin_changed {
+            let action = if request.platform_admin {
+                "platform_admin.granted"
+            } else {
+                "platform_admin.removed"
+            };
+            UserLog::record(user.id, None, Some(admin.id), action, None).await?;
+        }
+        if disabling_changed {
+            let action = if request.disabled {
+                "sign_in.disabled"
+            } else {
+                "sign_in.enabled"
+            };
+            UserLog::record(user.id, None, Some(admin.id), action, None).await?;
+        }
+
+        user.update()
+            .name(request.name.trim().to_string())
+            .email(request.email.clone())
+            .role(if request.platform_admin {
+                UserRole::PlatformAdmin
+            } else {
+                UserRole::Customer
+            })
+            .disabled_at(disabled_at)
+            .disabled_by_user_id(disabled_by_user_id)
+            .await
+            .map(|_| ())
+    })
+    .await?;
 
     if disabling_changed {
         let tenant_ids = TenantUser::query()

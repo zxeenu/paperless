@@ -18,7 +18,6 @@ import {
     IconBan,
     IconCalendarTime,
     IconCircleCheck,
-    IconKey,
     IconPlus,
     IconShieldLock,
     IconTrash,
@@ -27,7 +26,7 @@ import dayjs from "dayjs";
 import { type FormEvent, type ReactNode, useState } from "react";
 import AccessStatusBadge from "@/components/AccessStatusBadge";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
-import { TwoFactorBadge } from "@/components/PermissionLabel";
+import { PermissionBadge, TwoFactorBadge } from "@/components/PermissionLabel";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
@@ -354,8 +353,8 @@ export default function AccessManager({
     const [dialog, setDialog] = useState<Dialog>(null);
     const context = { access, routes };
     const close = () => setDialog(null);
-    const labels = new Map(
-        access.permission_options.map((permission) => [permission.name, permission.label]),
+    const options = new Map(
+        access.permission_options.map((permission) => [permission.name, permission]),
     );
 
     const roles = access.roles.map((assignment: RoleAssignment) => ({
@@ -434,16 +433,17 @@ export default function AccessManager({
                             Nothing beyond what every member can do.
                         </Text>
                     ) : (
-                        access.held.map((name) => (
-                            <Badge
-                                key={name}
-                                variant="light"
-                                leftSection={<IconKey size={12} />}
-                                tt="none"
-                            >
-                                {labels.get(name) ?? name}
-                            </Badge>
-                        ))
+                        access.held.map((name) => {
+                            const permission = options.get(name);
+
+                            return permission ? (
+                                <PermissionBadge key={name} permission={permission} />
+                            ) : (
+                                <Badge key={name} variant="light" color="gray" tt="none">
+                                    {name}
+                                </Badge>
+                            );
+                        })
                     )}
                 </Group>
             </Paper>

@@ -19,6 +19,7 @@ import {
     IconBan,
     IconBell,
     IconBuilding,
+    IconHistory,
     IconKey,
     IconLink,
     IconShieldOff,
@@ -318,6 +319,15 @@ export default function PlatformUserShow(props: PageProps) {
                 description={user.email}
                 actions={
                     <Group gap="xs">
+                        <Button
+                            size="sm"
+                            variant="default"
+                            leftSection={<IconHistory size={16} />}
+                            component={Link}
+                            href={`/platform/users/${user.id}/log`}
+                        >
+                            Log
+                        </Button>
                         <Button
                             size="sm"
                             variant="default"

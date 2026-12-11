@@ -46,7 +46,7 @@ pub async fn handler(
         laravel::abort!(StatusCode::NOT_FOUND);
     }
 
-    let role = assign_role(tenant_id, user.id, request.role_id, request.expires_at).await?;
+    let role = assign_role(tenant_id, user.id, request.role_id, request.expires_at, viewer.id).await?;
 
     Ok(inertia
         .flash(

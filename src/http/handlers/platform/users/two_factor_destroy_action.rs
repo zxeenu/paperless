@@ -36,7 +36,12 @@ pub async fn handler(
         laravel::abort!(StatusCode::CONFLICT, "Two-factor sign-in isn't on for them.");
     }
 
-    two_factor::reset(&mut user, &format!("{}, a platform administrator,", admin.name)).await?;
+    two_factor::reset(
+        &mut user,
+        &format!("{}, a platform administrator,", admin.name),
+        Some(admin.id),
+    )
+    .await?;
 
     Ok(inertia
         .flash(

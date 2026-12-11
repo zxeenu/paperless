@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- User logs: the new append-only `user_logs` table (`UserLog`; new create migration: run `migrate`) records changes to people's accounts with who made them, any impersonator and the organization, shown at `/users/{user}/log` (`users.manage`) and `/platform/users/{user}/log`. `assign_role` and `grant_permission` take who did it, and `two_factor::reset` and `Change::Reset` take the resetting user's id.
 - Removed members: `TenantUser::remove` records each removal in the new `tenant_user_removals` table (`TenantUserRemoval`; new create migration: run `migrate`), `/users/removed` (the Users page's Removed tab, `users.view`) lists former members, and `POST /users/{user}/membership` (`users.manage`) reactivates one, restoring their role and the role assignments and direct grants the removal deactivated.
 - Workflows don't get stuck unnoticed when a signatory leaves: `GET /users/{user}/pending-signatures` lists the running workflows a member still has to sign, and `DELETE /users/{user}/membership` takes optional `replacements` (`{ participant_id, user_id }`), each adding the replacement to the same level and removing the member in one transaction (`workflow_signatories::replace`, needs `workflows.ongoing.change_signatories`). Approvers on the approvals page carry `cant_sign` (`not_member`/`disabled`). Organization alerts start on `/organization` (`alerts`, `organization/alerts.rs`), the first being `stranded_workflows`. The platform's user page shows `pending_signatures` per membership and warns before removing or disabling. Removing or adding a member and disabling or enabling an account broadcast `WorkflowChanged` for each running workflow they still have to sign (`WorkflowChanged::announce_for_signatory`), so open approvals pages update.
 - Three races in `laravel dev:workflow-races` for removing a signatory (`workflow_signatories::remove`): while the level's other signatory approves, while they approve themselves, and both of a level's signatories at once.
@@ -60,6 +61,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The access screens (the organization's Access page and the platform's user page) mark held permissions that need two-factor sign-in with the shield, through `PermissionBadge`.
 - The approvals page no longer offers Retry for the signed copy in the moment after a workflow is approved while it's open: `useSignedCopyBeingMade` keeps it disabled for a minute after approval, counted down from the page's new `workflow.retry_signing_in` (seconds left by the server's clock), and, when the page saw the approval happen, until the copy is made or given up on (both arrive as live updates) or the page is refreshed.
 - `demo:users` makes sample members without two-factor sign-in. The user factory turns it on, so they were asked for a code no one had.
 

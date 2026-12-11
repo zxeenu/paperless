@@ -9,7 +9,7 @@ use route_macros::post;
 use crate::events::workflows::WorkflowChanged;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
-use crate::models::{Tenant, TenantUser, User};
+use crate::models::{Tenant, TenantUser, User, UserLog};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -28,7 +28,7 @@ pub struct AddMembershipRequest {
     middleware(forbid_impersonation)
 )]
 pub async fn handler(
-    _admin: Authenticated<User>,
+    admin: Authenticated<User>,
     inertia: Inertia,
     Bound(user): Bound<User>,
     request: ValidRequest<AddMembershipRequest>,
@@ -50,6 +50,7 @@ pub async fn handler(
         role: "member",
     })
     .await?;
+    UserLog::record(user.id, Some(tenant.id), Some(admin.id), "membership.added", None).await?;
     WorkflowChanged::announce_for_signatory(tenant.id, user.id).await;
 
     Ok(inertia

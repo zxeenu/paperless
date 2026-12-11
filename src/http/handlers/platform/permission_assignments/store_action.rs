@@ -33,13 +33,13 @@ pub struct PlatformGrantPermissionRequest {
     middleware(forbid_impersonation)
 )]
 pub async fn handler(
-    _admin: Authenticated<User>,
+    admin: Authenticated<User>,
     inertia: Inertia,
     Bound(user): Bound<User>,
     request: ValidRequest<PlatformGrantPermissionRequest>,
 ) -> laravel::Result<HttpResponse> {
     let tenant = membership_tenant(request.tenant_id, user.id).await?;
-    grant_permission(tenant.id, user.id, request.permission, request.expires_at).await?;
+    grant_permission(tenant.id, user.id, request.permission, request.expires_at, admin.id).await?;
 
     Ok(inertia
         .flash(

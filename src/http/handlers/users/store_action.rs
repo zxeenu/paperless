@@ -9,7 +9,7 @@ use crate::events::workflows::WorkflowChanged;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::http::password_resets::{PASSWORD_RESET_LINK, send_reset_link};
 use crate::messages::Message;
-use crate::models::{Tenant, TenantUser, User, UserPolicy, UserRole};
+use crate::models::{Tenant, TenantUser, User, UserLog, UserPolicy, UserRole};
 use crate::tenancy::current_tenant_id;
 
 #[laravel::input]
@@ -87,6 +87,7 @@ pub async fn handler(
         role: "member",
     })
     .await?;
+    UserLog::record(user.id, Some(tenant_id), Some(viewer.id), "membership.added", None).await?;
     WorkflowChanged::announce_for_signatory(tenant_id, user.id).await;
 
     // The modal shows the link too, for when the email is slow to arrive, or goes to a log locally.

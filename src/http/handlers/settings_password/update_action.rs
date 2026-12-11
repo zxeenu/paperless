@@ -6,7 +6,7 @@ use route_macros::put;
 
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
-use crate::models::User;
+use crate::models::{User, UserLog};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -35,6 +35,9 @@ pub async fn handler(
     request: ValidRequest<UpdatePasswordRequest>,
 ) -> laravel::Result<HttpResponse> {
     auth.update_password(&request.password).await?;
+    if let Some(user) = auth.user().await? {
+        UserLog::record(user.id, None, Some(user.id), "password.changed", None).await?;
+    }
 
     Ok(inertia
         .flash(

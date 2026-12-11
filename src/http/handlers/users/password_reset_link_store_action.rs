@@ -9,7 +9,7 @@ use super::{managed_member, reset_link_problem};
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::http::password_resets::{PASSWORD_RESET_LINK, create_reset_link};
 use crate::messages::Message;
-use crate::models::{Tenant, User, UserPolicy};
+use crate::models::{Tenant, User, UserLog, UserPolicy};
 use crate::tenancy::current_tenant_id;
 
 /// Makes a member a link to choose a new password, on this organization's domain, without
@@ -37,7 +37,17 @@ pub async fn handler(
     let tenant = Tenant::find_or_fail(tenant_id).await?;
 
     match create_reset_link(&passwords, &user, &request.url(), &tenant.domain).await? {
-        Some(link) => Ok(inertia.flash(PASSWORD_RESET_LINK, link).back()),
+        Some(link) => {
+            UserLog::record(
+                user.id,
+                Some(tenant_id),
+                Some(viewer.id),
+                "password.reset_link_created",
+                None,
+            )
+            .await?;
+            Ok(inertia.flash(PASSWORD_RESET_LINK, link).back())
+        }
         None => Ok(inertia.flash("message", Message::warning(too_soon(&user))).back()),
     }
 }

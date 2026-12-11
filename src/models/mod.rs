@@ -29,6 +29,7 @@ pub mod tenant_permission;
 pub mod tenant_user;
 pub mod tenant_user_removal;
 pub mod user;
+pub mod user_log;
 pub mod user_signature_document;
 mod versioned;
 
@@ -75,5 +76,6 @@ pub use tenant_permission::{TenantPermission, TenantPermissionFactory};
 pub use tenant_user::{TenantUser, TenantUserFactory};
 pub use tenant_user_removal::{TenantUserRemoval, TenantUserRemovalFactory};
 pub use user::{ActiveGrant, User, UserFactory, UserPolicy, UserRole};
+pub use user_log::UserLog;
 pub use user_signature_document::{UserSignatureDocument, UserSignatureDocumentFactory};
 pub use versioned::{Versioned, require_version_increments};

@@ -8,7 +8,7 @@ use crate::http::handlers::telegram_account::connectable_bot;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
 use crate::models::telegram_account::CodeProblem;
-use crate::models::{TelegramAccount, User};
+use crate::models::{TelegramAccount, User, UserLog};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -49,6 +49,15 @@ pub async fn handler(
         );
         return Err(errors.into());
     }
+
+    UserLog::record(
+        user.id,
+        None,
+        Some(user.id),
+        "telegram.connected",
+        Some(serde_json::json!({ "username": format!("@{}", account.username) })),
+    )
+    .await?;
 
     Ok(inertia.flash("message", Message::info("Telegram is connected.")).back())
 }

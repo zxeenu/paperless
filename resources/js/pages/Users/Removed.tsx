@@ -1,7 +1,7 @@
-import { router } from "@inertiajs/react";
-import { Badge, Button, Paper, ScrollArea, Stack, Table, Text } from "@mantine/core";
+import { Link, router } from "@inertiajs/react";
+import { Badge, Button, Group, Paper, ScrollArea, Stack, Table, Text } from "@mantine/core";
 import { modals } from "@mantine/modals";
-import { IconUserCheck, IconUserOff } from "@tabler/icons-react";
+import { IconHistory, IconUserCheck, IconUserOff } from "@tabler/icons-react";
 import PageHeader from "@/components/PageHeader";
 import UsersTabs from "@/components/UsersTabs";
 import { formatDate } from "@/lib/format";
@@ -131,14 +131,25 @@ export default function UsersRemoved(props: PageProps) {
                                         </Table.Td>
                                         {props.can_reactivate && (
                                             <Table.Td ta="right">
-                                                <Button
-                                                    size="xs"
-                                                    variant="light"
-                                                    leftSection={<IconUserCheck size={14} />}
-                                                    onClick={() => reactivate(user)}
-                                                >
-                                                    Reactivate
-                                                </Button>
+                                                <Group gap="xs" justify="flex-end" wrap="nowrap">
+                                                    <Button
+                                                        size="xs"
+                                                        variant="default"
+                                                        leftSection={<IconHistory size={14} />}
+                                                        component={Link}
+                                                        href={`/users/${user.id}/log`}
+                                                    >
+                                                        Log
+                                                    </Button>
+                                                    <Button
+                                                        size="xs"
+                                                        variant="light"
+                                                        leftSection={<IconUserCheck size={14} />}
+                                                        onClick={() => reactivate(user)}
+                                                    >
+                                                        Reactivate
+                                                    </Button>
+                                                </Group>
                                             </Table.Td>
                                         )}
                                     </Table.Tr>

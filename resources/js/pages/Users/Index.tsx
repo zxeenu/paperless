@@ -19,6 +19,7 @@ import { useDebouncedCallback } from "@mantine/hooks";
 import { modals } from "@mantine/modals";
 import {
     IconBell,
+    IconHistory,
     IconKey,
     IconLink,
     IconPencil,
@@ -282,6 +283,17 @@ export default function UsersIndex(props: PageProps) {
                                 ? false
                                 : SHARED_ACCOUNT,
                     run: resetTwoFactor,
+                },
+            ],
+        },
+        {
+            hidden: () => !props.can_manage_users,
+            actions: [
+                {
+                    key: "log",
+                    label: "View log",
+                    icon: <IconHistory size={16} />,
+                    run: (user) => router.get(`/users/${user.id}/log`),
                 },
             ],
         },

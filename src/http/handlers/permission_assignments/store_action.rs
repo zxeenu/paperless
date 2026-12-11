@@ -45,7 +45,7 @@ pub async fn handler(
         laravel::abort!(StatusCode::NOT_FOUND);
     }
 
-    grant_permission(tenant_id, user.id, request.permission, request.expires_at).await?;
+    grant_permission(tenant_id, user.id, request.permission, request.expires_at, viewer.id).await?;
 
     Ok(inertia
         .flash(

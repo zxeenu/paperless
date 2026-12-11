@@ -9,8 +9,10 @@ use laravel::validation::InvalidInput;
 use serde::Serialize;
 
 use crate::http::handlers::roles::{PermissionOption, permission_options};
+use crate::models::user_log::change;
 use crate::models::{
     GrantStatus, Permission, PermissionAssignment, PermissionName, Role, RoleAssignment, TenantPermission, User,
+    UserLog,
 };
 
 /// Changes a role assignment or direct grant, as the access screens send it.
@@ -140,6 +142,7 @@ pub async fn assign_role(
     user_id: uuid::Uuid,
     role_id: uuid::Uuid,
     expires_at: Option<Timestamp>,
+    by_user_id: uuid::Uuid,
 ) -> laravel::Result<Role> {
     ensure_expiry_ahead(expires_at.as_ref(), None)?;
 
@@ -173,6 +176,14 @@ pub async fn assign_role(
         expires_at: expires_at,
     })
     .await?;
+    UserLog::record(
+        user_id,
+        Some(tenant_id),
+        Some(by_user_id),
+        "role.assigned",
+        Some(serde_json::json!({ "role": role.name, "expires_at": expires_at.map(|at| at.to_string()) })),
+    )
+    .await?;
 
     Ok(role)
 }
@@ -183,6 +194,7 @@ pub async fn grant_permission(
     user_id: uuid::Uuid,
     name: PermissionName,
     expires_at: Option<Timestamp>,
+    by_user_id: uuid::Uuid,
 ) -> laravel::Result<()> {
     ensure_expiry_ahead(expires_at.as_ref(), None)?;
 
@@ -227,6 +239,14 @@ pub async fn grant_permission(
         expires_at: expires_at,
     })
     .await?;
+    UserLog::record(
+        user_id,
+        Some(tenant_id),
+        Some(by_user_id),
+        "permission.granted",
+        Some(serde_json::json!({ "permission": name, "expires_at": expires_at.map(|at| at.to_string()) })),
+    )
+    .await?;
 
     Ok(())
 }
@@ -252,12 +272,27 @@ pub async fn update_role_assignment(
         by_user_id,
     );
 
+    let changes = grant_changes(
+        (assignment.expires_at, assignment.deactivated_at.is_none()),
+        (request.expires_at, request.active),
+    );
     assignment
         .update()
         .expires_at(request.expires_at)
         .deactivated_at(deactivated_at)
         .deactivated_by_user_id(deactivated_by_user_id)
         .await?;
+    if let Some(changes) = changes {
+        let role = Role::find_or_fail(assignment.role_id).await?;
+        UserLog::record(
+            assignment.user_id,
+            Some(assignment.tenant_id),
+            Some(by_user_id),
+            "role.updated",
+            Some(serde_json::json!({ "role": role.name, "changes": changes })),
+        )
+        .await?;
+    }
 
     Ok(())
 }
@@ -279,12 +314,26 @@ pub async fn update_permission_assignment(
         by_user_id,
     );
 
+    let changes = grant_changes(
+        (grant.expires_at, grant.deactivated_at.is_none()),
+        (request.expires_at, request.active),
+    );
     grant
         .update()
         .expires_at(request.expires_at)
         .deactivated_at(deactivated_at)
         .deactivated_by_user_id(deactivated_by_user_id)
         .await?;
+    if let Some(changes) = changes {
+        UserLog::record(
+            grant.user_id,
+            Some(grant.tenant_id),
+            Some(by_user_id),
+            "permission.updated",
+            Some(serde_json::json!({ "permission": permission_name(grant).await?, "changes": changes })),
+        )
+        .await?;
+    }
 
     Ok(())
 }
@@ -302,6 +351,15 @@ pub async fn delete_role_assignment(assignment: &mut RoleAssignment, by_user_id:
         .deleted_at(Some(laravel::now().timestamp()))
         .deleted_by_user_id(Some(by_user_id))
         .await?;
+    let role = Role::find_or_fail(assignment.role_id).await?;
+    UserLog::record(
+        assignment.user_id,
+        Some(assignment.tenant_id),
+        Some(by_user_id),
+        "role.deleted",
+        Some(serde_json::json!({ "role": role.name })),
+    )
+    .await?;
 
     Ok(())
 }
@@ -319,8 +377,38 @@ pub async fn delete_permission_assignment(
         .deleted_at(Some(laravel::now().timestamp()))
         .deleted_by_user_id(Some(by_user_id))
         .await?;
+    UserLog::record(
+        grant.user_id,
+        Some(grant.tenant_id),
+        Some(by_user_id),
+        "permission.deleted",
+        Some(serde_json::json!({ "permission": permission_name(grant).await? })),
+    )
+    .await?;
 
     Ok(())
+}
+
+/// What an update changes about a role assignment or grant, for its user log entry: its expiry and
+/// whether it's active, each as it was and will be.
+fn grant_changes(
+    (expires_at, active): (Option<Timestamp>, bool),
+    (new_expires_at, new_active): (Option<Timestamp>, bool),
+) -> Option<serde_json::Value> {
+    let mut changes = serde_json::Map::new();
+    let shown = |at: Option<Timestamp>| at.map(|at| at.to_string());
+    if let Some(changed) = change(&shown(expires_at), &shown(new_expires_at)) {
+        changes.insert("expires_at".to_string(), changed);
+    }
+    if let Some(changed) = change(&active, &new_active) {
+        changes.insert("active".to_string(), changed);
+    }
+
+    (!changes.is_empty()).then_some(serde_json::Value::Object(changes))
+}
+
+async fn permission_name(grant: &PermissionAssignment) -> laravel::Result<PermissionName> {
+    Ok(Permission::find_or_fail(grant.permission_id).await?.name)
 }
 
 /// A new expiry must lie ahead; an unchanged one may already have passed.

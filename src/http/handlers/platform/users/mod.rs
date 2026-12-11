@@ -1,5 +1,6 @@
 pub mod impersonation_store_action;
 pub mod index_page;
+pub mod log_page;
 pub mod password_reset_link_store_action;
 pub mod password_reset_store_action;
 pub mod show_page;

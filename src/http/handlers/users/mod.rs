@@ -1,5 +1,6 @@
 pub mod access;
 pub mod access_page;
+pub mod log_page;
 pub mod membership_destroy_action;
 pub mod membership_store_action;
 pub mod password_reset_link_store_action;

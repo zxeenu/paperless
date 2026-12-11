@@ -33,13 +33,13 @@ pub struct PlatformAssignRoleRequest {
     middleware(forbid_impersonation)
 )]
 pub async fn handler(
-    _admin: Authenticated<User>,
+    admin: Authenticated<User>,
     inertia: Inertia,
     Bound(user): Bound<User>,
     request: ValidRequest<PlatformAssignRoleRequest>,
 ) -> laravel::Result<HttpResponse> {
     let tenant = membership_tenant(request.tenant_id, user.id).await?;
-    let role = assign_role(tenant.id, user.id, request.role_id, request.expires_at).await?;
+    let role = assign_role(tenant.id, user.id, request.role_id, request.expires_at, admin.id).await?;
 
     Ok(inertia
         .flash(

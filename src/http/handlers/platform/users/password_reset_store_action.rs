@@ -9,7 +9,7 @@ use crate::config::domains::Domains;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::http::password_resets::{PASSWORD_RESET_LINK, send_reset_link};
 use crate::messages::Message;
-use crate::models::User;
+use crate::models::{User, UserLog};
 
 /// Emails the user a link to choose a new password, which opens where they sign in.
 #[post(
@@ -19,7 +19,7 @@ use crate::models::User;
     middleware(forbid_impersonation)
 )]
 pub async fn handler(
-    _admin: Authenticated<User>,
+    admin: Authenticated<User>,
     inertia: Inertia,
     domains: laravel::config::Section<Domains>,
     passwords: Passwords<User>,
@@ -34,6 +34,7 @@ pub async fn handler(
     if let Some(link) = send_reset_link(&passwords, &user, &request.url(), &domain).await? {
         inertia.flash(PASSWORD_RESET_LINK, link);
     }
+    UserLog::record(user.id, None, Some(admin.id), "password.reset_sent", None).await?;
 
     Ok(inertia
         .flash(

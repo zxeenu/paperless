@@ -1,4 +1,5 @@
 use laravel::auth::{Authenticated, Authorizable};
+use laravel::db;
 use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
@@ -8,7 +9,7 @@ use route_macros::patch;
 use super::managed_member;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
-use crate::models::{User, UserPolicy};
+use crate::models::{User, UserLog, UserPolicy};
 use crate::tenancy::current_tenant_id;
 
 #[laravel::input]
@@ -41,10 +42,22 @@ pub async fn handler(
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
     managed_member(&viewer, tenant_id, &user).await?;
 
-    user.update()
-        .name(request.name.trim().to_string())
-        .email(request.email.trim().to_string())
+    db::transaction(async |_| {
+        UserLog::record_details(
+            &user,
+            request.name.trim(),
+            request.email.trim(),
+            Some(tenant_id),
+            viewer.id,
+        )
         .await?;
+        user.update()
+            .name(request.name.trim().to_string())
+            .email(request.email.trim().to_string())
+            .await
+            .map(|_| ())
+    })
+    .await?;
 
     Ok(inertia
         .flash("message", Message::info(format!("{} was saved.", user.name)))

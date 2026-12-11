@@ -9,7 +9,7 @@ use super::{managed_member, reset_link_problem};
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::http::password_resets::{PASSWORD_RESET_LINK, send_reset_link};
 use crate::messages::Message;
-use crate::models::{Tenant, User, UserPolicy};
+use crate::models::{Tenant, User, UserLog, UserPolicy};
 use crate::tenancy::current_tenant_id;
 
 /// Emails a member a link to choose a new password, on this organization's domain.
@@ -38,6 +38,7 @@ pub async fn handler(
     if let Some(link) = send_reset_link(&passwords, &user, &request.url(), &tenant.domain).await? {
         inertia.flash(PASSWORD_RESET_LINK, link);
     }
+    UserLog::record(user.id, Some(tenant_id), Some(viewer.id), "password.reset_sent", None).await?;
 
     Ok(inertia
         .flash(

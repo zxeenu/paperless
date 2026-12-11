@@ -6,7 +6,7 @@ use route_macros::post;
 
 use crate::http::handlers::public::login_page;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
-use crate::models::User;
+use crate::models::{User, UserLog};
 use crate::tenancy::may_sign_in_at;
 
 #[laravel::input]
@@ -46,6 +46,9 @@ pub async fn handler(passwords: Passwords<User>, form: ValidRequest<ResetPasswor
     }
 
     passwords.reset(&form.email, &form.token, &form.password).await?;
+    if let Some(user) = &user {
+        UserLog::record(user.id, None, Some(user.id), "password.reset", None).await?;
+    }
 
     Ok(redirect!(login_page::handler).with("status", "Your password has been reset. Sign in with it."))
 }

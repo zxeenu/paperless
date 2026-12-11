@@ -18,7 +18,7 @@ use sha2::{Digest, Sha256};
 use totp_rs::{Builder, Secret, Totp};
 
 use crate::models::{
-    ConfigKey, DynamicPlatformConfig, DynamicTenantConfig, IdentityConfirmation, PermissionName, User,
+    ConfigKey, DynamicPlatformConfig, DynamicTenantConfig, IdentityConfirmation, PermissionName, User, UserLog,
 };
 
 /// Who is between the password and the code, how long ago, and whether to remember them.
@@ -237,9 +237,10 @@ pub struct TwoFactorNoticeEmail {
 pub enum Change {
     TurnedOn,
     TurnedOff,
-    /// Reset by someone else, named.
+    /// Reset by someone else, named, with their account when a person did it.
     Reset {
         by: String,
+        by_user_id: Option<uuid::Uuid>,
     },
     RecoveryCodeUsed {
         left: usize,
@@ -247,8 +248,21 @@ pub enum Change {
     NewRecoveryCodes,
 }
 
-/// Emails `user` about a change to their two-factor sign-in.
+/// Records a change to `user`'s two-factor sign-in in their log, and emails them about it.
 pub async fn tell(user: &User, change: Change) -> laravel::Result<()> {
+    let (action, actor_id, metadata) = match &change {
+        Change::TurnedOn => ("two_factor.enabled", Some(user.id), None),
+        Change::TurnedOff => ("two_factor.disabled", Some(user.id), None),
+        Change::Reset { by, by_user_id } => (
+            "two_factor.reset",
+            *by_user_id,
+            Some(serde_json::json!({ "by": by.trim_end_matches(',') })),
+        ),
+        Change::RecoveryCodeUsed { .. } => ("two_factor.recovery_code_used", Some(user.id), None),
+        Change::NewRecoveryCodes => ("two_factor.recovery_codes_replaced", Some(user.id), None),
+    };
+    UserLog::record(user.id, None, actor_id, action, metadata).await?;
+
     let (headline, message) = match change {
         Change::TurnedOn => (
             "Two-factor sign-in is on".to_string(),
@@ -259,7 +273,7 @@ pub async fn tell(user: &User, change: Change) -> laravel::Result<()> {
             "Two-factor sign-in is off".to_string(),
             "Signing in to Paperless no longer asks for a code from your authenticator app.".to_string(),
         ),
-        Change::Reset { by } => (
+        Change::Reset { by, .. } => (
             "Your two-factor sign-in was reset".to_string(),
             format!(
                 "{by} reset your two-factor sign-in, and you were signed out. Next time you sign in, you'll be asked to set it up again if your organization requires it."
@@ -289,7 +303,7 @@ pub async fn tell(user: &User, change: Change) -> laravel::Result<()> {
 /// Turns off someone else's two-factor sign-in, for when they lost their app and their recovery
 /// codes: signs them out everywhere, so whoever might hold their device is out too, and tells
 /// them. `by` names who did it, as the person will read it.
-pub async fn reset(user: &mut User, by: &str) -> laravel::Result<()> {
+pub async fn reset(user: &mut User, by: &str, by_user_id: Option<uuid::Uuid>) -> laravel::Result<()> {
     turn_off(user).await?;
     user.update().remember_token(None::<RememberToken>).await?;
     db::table("sessions")
@@ -298,7 +312,14 @@ pub async fn reset(user: &mut User, by: &str) -> laravel::Result<()> {
         .await?;
 
     tracing::info!(user_id = %user.id, by, "Two-factor sign-in reset");
-    tell(user, Change::Reset { by: by.to_string() }).await
+    tell(
+        user,
+        Change::Reset {
+            by: by.to_string(),
+            by_user_id,
+        },
+    )
+    .await
 }
 
 /// Remembers, between the password and the code, who is signing in.
