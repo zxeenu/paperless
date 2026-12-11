@@ -47,7 +47,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- `demo:users` (and so `setup:fresh:dev`) gives sample members emails at their organization's domain, made from their names, such as `jane.doe@acme.<platform domain>`.
+- `demo:users` gives sample members emails made from their names at their organization's domain, or at `--email-domain`; `setup:fresh:dev` uses `eggbase.net` for Eggbase and `acme.localhost` for Acme.
 - `Document::storage_key_for` returns a `Result` and refuses names outside `[a-z0-9/._-]` or with empty, `.` or `..` parts; tests pin the webhook's exact, decode-once key matching.
 - Uploaded documents are inspected in the sandbox after the ClamAV scan comes back clean (`uploads::finish_scan`), not before it, matching signatures and logos: every upload is now size-checked, scanned, inspected, then usable, all on the queue.
 - Outside local development, the app refuses to start when `RUSTFS_WEBHOOK_TOKEN` (or `RUSTFS_WEBHOOK_TOKEN_PREVIOUS`) is shorter than 32 characters or the `.env.example` value. Check the production token before deploying; generate one with `openssl rand -hex 32`.

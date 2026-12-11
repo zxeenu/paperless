@@ -211,3 +211,25 @@ async fn sample_members_join_any_organization(app: Application) -> laravel::Resu
 
     Ok(())
 }
+
+#[laravel::test]
+async fn sample_members_can_be_given_another_email_domain(app: Application) -> laravel::Result<()> {
+    let acme = Tenant::factory()
+        .state(|tenant, _| tenant.slug("acme".to_string()))
+        .create()
+        .await?;
+
+    app.command("demo:users --tenant acme --count 3 --email-domain @Acme.Localhost")
+        .await
+        .assert_successful();
+
+    let member_ids = TenantUser::query()
+        .filter(TenantUser::tenant_id.eq(acme.id))
+        .pluck(TenantUser::user_id)
+        .await?;
+    let members = User::query().filter(User::id.is_in(member_ids)).get().await?;
+    assert_eq!(members.len(), 3);
+    assert!(members.iter().all(|member| member.email.ends_with("@acme.localhost")));
+
+    Ok(())
+}

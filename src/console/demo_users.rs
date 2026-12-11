@@ -70,15 +70,23 @@ async fn demo_users(
     /// How many to add.
     #[arg(long, default_value_t = 10)]
     count: usize,
+    /// What their emails end in, such as `acme.localhost`; the organization's domain without it.
+    #[arg(long)]
+    email_domain: Option<String>,
     console: &mut Console,
 ) -> laravel::Result<u8> {
     let Some(tenant) = organization(console, &tenant).await? else {
         return Ok(1);
     };
 
+    let email_domain = email_domain
+        .map(|domain| domain.trim().trim_start_matches('@').to_lowercase())
+        .filter(|domain| !domain.is_empty())
+        .unwrap_or_else(|| tenant.domain.clone());
+
     for index in 1..=count {
         let mut user = User::factory().without_two_factor().create().await?;
-        let email = free_email(&user.name, &tenant.domain).await?;
+        let email = free_email(&user.name, &email_domain).await?;
         update!(user { email: email }).await?;
         join(&tenant, &user).await?;
         console.info(format!(

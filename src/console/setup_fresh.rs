@@ -13,6 +13,9 @@ const USER: &str = "user@eggbase.net";
 const DEMO_USER: &str = "demo.user@eggbase.net";
 /// Filled in on the platform domain's sign-in page.
 const DEMO_ADMIN: &str = "demo.admin@eggbase.net";
+/// What sample members' emails end in, in each organization.
+const EGGBASE_EMAIL_DOMAIN: &str = "eggbase.net";
+const ACME_EMAIL_DOMAIN: &str = "acme.localhost";
 /// A platform admin for demonstrating the platform pages.
 const DEMO_PLATFORM_ADMIN: &str = "demo.platform.admin@eggbase.net";
 
@@ -131,8 +134,24 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
                 "--password",
                 DEV_PASSWORD,
             ],
-            &["demo:users", "--tenant", "eggbase", "--count", "10"],
-            &["demo:users", "--tenant", "acme", "--count", "10"],
+            &[
+                "demo:users",
+                "--tenant",
+                "eggbase",
+                "--count",
+                "10",
+                "--email-domain",
+                EGGBASE_EMAIL_DOMAIN,
+            ],
+            &[
+                "demo:users",
+                "--tenant",
+                "acme",
+                "--count",
+                "10",
+                "--email-domain",
+                ACME_EMAIL_DOMAIN,
+            ],
             &["settings:defaults"],
             &["settings:set", "two_factor_exempt_emails", &exempt],
             &["feature:enable", "registration"],
