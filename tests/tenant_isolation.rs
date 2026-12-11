@@ -451,7 +451,7 @@ async fn only_members_hear_an_organizations_document_and_workflow_changes(app: A
         let subscribe = |tenant: &Tenant| {
             app.post("/broadcasting/auth").acting_as(&bea).json(json!({
                 "socket_id": "1234.5678",
-                "channel_name": format!("private-tenants.{}.{topic}", tenant.id),
+                "channel_name": format!("presence-tenants.{}.{topic}", tenant.id),
             }))
         };
 

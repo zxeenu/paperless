@@ -11,7 +11,7 @@ pub struct SignatureUploaded {
 
 /// The uploaded signature was checked: saved as the user's signature, or turned away.
 #[derive(Event)]
-#[event(broadcast(private = "users.{user_id}"))]
+#[event(broadcast(presence = "users.{user_id}"))]
 pub struct SignatureProcessed {
     #[event(skip)]
     pub user_id: uuid::Uuid,

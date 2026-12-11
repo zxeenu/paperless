@@ -1,5 +1,5 @@
 import { router } from "@inertiajs/react";
-import { useEcho } from "@laravel/echo-react";
+import { useEchoPresence } from "@laravel/echo-react";
 import { Button, FileButton, Group, Image, Loader, Stack, Text } from "@mantine/core";
 import { IconPhoto, IconUpload } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
@@ -70,7 +70,7 @@ function LogoProcessedListener({
     userId: string;
     onProcessed: (saved: boolean, reason: string | null) => void;
 }) {
-    useEcho<{ saved: boolean; reason: string | null }>(
+    useEchoPresence<{ saved: boolean; reason: string | null }>(
         `users.${userId}`,
         ".LogoProcessed",
         (event) => onProcessed(event.saved, event.reason),

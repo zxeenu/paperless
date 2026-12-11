@@ -194,7 +194,7 @@ async fn the_last_approval_in_a_level_activates_the_next(app: Application) -> la
     assert!(levels[0].completed_at.is_some());
     assert_eq!(levels[1].status, WorkflowLevelStatus::Active);
 
-    let channel = format!("private-users.{}", running.last.id);
+    let channel = format!("presence-users.{}", running.last.id);
     broadcasts.assert_broadcasted_where::<InboxNotificationArrived>(|event| {
         event.channels == [channel.as_str()] && event.payload["notification"]["title"] == "Your signature is needed"
     });

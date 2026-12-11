@@ -93,7 +93,7 @@ Each flow lists the boundaries it crosses and what checks it there.
 - **Viewing and downloading.** Documents, signed copies and saved signatures are served by the app, never as storage links: each request checks tenant ownership and the policy (`DocumentPolicy::download`, or the signature's owner), and is logged. Only files over 25 MB get a 60-second presigned link, with the same headers.
 - **Approving.** `decision_action` checks tenant ownership, refuses impersonation (`forbid_impersonation`), locks the workflow (`LockModel`), checks the person is a current participant at the active level, and asks them to confirm who they are (their authenticator code, or their password without two-factor; 5 tries a minute). Each decision writes an audit entry, with the IP address and browser it came from.
 - **Signing.** The queue's `signing::sign` refuses to stamp if the original's SHA-256 no longer matches what the workflow started with, refuses signatories from another organization, stamps the signatures, appends the audit trail, hashes the result and stores it once. A failure retries, then gives up loudly (ops alert, audit entry).
-- **Live updates.** Private channels on Reverb: `users.{user}` for that person only, `tenants.{tenant}.documents` and `.workflows` for the organization's members (`src/routes/channels.rs`). Only ids go out; pages reload what each viewer may see through the normal routes.
+- **Live updates.** Presence channels on Reverb: `users.{user}` for that person only, `tenants.{tenant}.documents` and `.workflows` for the organization's members (`src/routes/channels.rs`), refused to disabled accounts. Only ids go out; pages reload what each viewer may see through the normal routes. Members join under an opaque id, and removing a member or disabling an account closes their open connections at once (`live_updates::disconnect`).
 - **Notifications.** Email and Telegram from the queue. Telegram is linked by the person pressing Start on the bot and entering a one-time code the bot sends, matched to the username they gave.
 - **Impersonation.** Needs `users.impersonate`; nobody may impersonate someone holding a permission they don't, or a platform admin unless they are one. A platform admin crossing into an organization goes through a single-use handoff link. Every request while impersonating is logged (`log_impersonation`), access-changing actions and approving are refused (`forbid_impersonation`), and anything written records the impersonator (`current_impersonator_id`, user log).
 
@@ -162,7 +162,7 @@ Grouped by attacker. **Control** is in the code today; **Gap** points at the wor
 
 - **Presigned links are bearer tokens.** Anyone with a link can fetch that one file until it expires; the roadmap shortens it rather than removing it.
 - **One database and one bucket for every organization.** Isolation is in the application (tenant ownership, policies, membership), tested route by route, not in separate stores.
-- **Live updates carry ids only,** so a subscription that outlives someone's access tells them that something changed, never what.
+- **Live updates carry ids only,** and a subscription no longer outlives someone's access: removal and disabling close their connections. If Reverb can't be reached at that moment, the connection is down anyway.
 - **Electronic, not digital, signatures.** A signed copy proves an authenticated person's decision through its audit trail and hash, not through a certificate (Clear electronic-signature limits, Before a pilot).
 
 ## Gaps found writing this

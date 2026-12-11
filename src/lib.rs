@@ -8,6 +8,7 @@ pub mod http;
 pub mod impersonation;
 pub mod jobs;
 pub mod listeners;
+pub mod live_updates;
 pub mod maintenance;
 pub mod malware;
 pub mod messages;

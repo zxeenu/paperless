@@ -1,5 +1,5 @@
 import { Link, router } from "@inertiajs/react";
-import { useEcho } from "@laravel/echo-react";
+import { useEchoPresence } from "@laravel/echo-react";
 import {
     Alert,
     Anchor,
@@ -287,7 +287,7 @@ function SignatureProcessedListener({
     userId: string;
     onProcessed: (saved: boolean, reason: string | null) => void;
 }) {
-    useEcho<{ saved: boolean; reason: string | null }>(
+    useEchoPresence<{ saved: boolean; reason: string | null }>(
         `users.${userId}`,
         ".SignatureProcessed",
         (event) => onProcessed(event.saved, event.reason),

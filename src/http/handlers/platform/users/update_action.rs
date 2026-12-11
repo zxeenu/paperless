@@ -8,6 +8,7 @@ use route_macros::patch;
 
 use crate::events::workflows::WorkflowChanged;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
+use crate::live_updates;
 use crate::messages::Message;
 use crate::models::{TenantUser, User, UserLog, UserRole};
 
@@ -100,6 +101,9 @@ pub async fn handler(
     })
     .await?;
 
+    if disabling_changed && request.disabled {
+        live_updates::disconnect(user.id).await;
+    }
     if disabling_changed {
         let tenant_ids = TenantUser::query()
             .filter(TenantUser::user_id.eq(user.id))

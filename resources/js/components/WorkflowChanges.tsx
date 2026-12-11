@@ -1,4 +1,4 @@
-import { useEcho } from "@laravel/echo-react";
+import { useEchoPresence } from "@laravel/echo-react";
 import { useEffect, useRef } from "react";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 
@@ -11,8 +11,10 @@ function Listener({ tenantId, onChange }: { tenantId: string; onChange: OnChange
         latest.current = onChange;
     });
 
-    useEcho<{ workflow_id: string }>(`tenants.${tenantId}.workflows`, ".WorkflowChanged", (event) =>
-        latest.current(event.workflow_id),
+    useEchoPresence<{ workflow_id: string }>(
+        `tenants.${tenantId}.workflows`,
+        ".WorkflowChanged",
+        (event) => latest.current(event.workflow_id),
     );
 
     return null;

@@ -760,7 +760,7 @@ async fn starting_a_draft_activates_its_first_level(app: Application) -> laravel
     assert_eq!(audit[0].subject_id, Some(levels[0].id));
 
     // Only the active level is asked to sign; the owner hears that it went out.
-    let channel_of = |user: &User| format!("private-users.{}", user.id);
+    let channel_of = |user: &User| format!("presence-users.{}", user.id);
     broadcasts.assert_broadcasted_where::<InboxNotificationArrived>(|event| {
         event.channels == [channel_of(&first_signer)]
             && event.payload["notification"]["title"] == "Your signature is needed"

@@ -32,6 +32,7 @@ route-macros = { path = "crates/route-macros" }
 inventory = "0.3"
 laravel-openapi = "0.1.2"
 schemars = { version = "1.2.3", features = ["uuid1"] }
+hmac = "0.13.0"
 sha2 = "0.11.3"
 subtle = "2.6"
 unicode-normalization = "0.1"

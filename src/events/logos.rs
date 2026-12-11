@@ -12,7 +12,7 @@ pub struct LogoUploaded {
 /// The uploaded logo was checked: made the organization's logo, or turned away. Sent to whoever
 /// uploaded it, which may be a platform admin outside the organization.
 #[derive(Event)]
-#[event(broadcast(private = "users.{user_id}"))]
+#[event(broadcast(presence = "users.{user_id}"))]
 pub struct LogoProcessed {
     #[event(skip)]
     pub user_id: uuid::Uuid,

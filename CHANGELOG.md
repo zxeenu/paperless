@@ -50,6 +50,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Live updates use presence channels (`presence-users.{user}`, `presence-tenants.{tenant}.documents` and `.workflows`), with members known to Reverb by an opaque id; removing a member or disabling an account closes their connections through Reverb's `terminate_connections`, and disabled accounts can't subscribe. Deploy the app and the frontend together; open tabs pick up the new channels when reloaded.
 - `demo:users` gives sample members emails made from their names at their organization's domain, or at `--email-domain`; `setup:fresh:dev` uses `eggbase.net` for Eggbase and `acme.localhost` for Acme.
 - `Document::storage_key_for` returns a `Result` and refuses names outside `[a-z0-9/._-]` or with empty, `.` or `..` parts; tests pin the webhook's exact, decode-once key matching.
 - Uploaded documents are inspected in the sandbox after the ClamAV scan comes back clean (`uploads::finish_scan`), not before it, matching signatures and logos: every upload is now size-checked, scanned, inspected, then usable, all on the queue.

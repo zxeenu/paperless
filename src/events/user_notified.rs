@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use crate::messages::Message;
 
-/// A [`Message`] for one user, sent to their private `users.{id}` channel.
+/// A [`Message`] for one user, sent to their own `users.{id}` channel.
 #[derive(Event)]
 #[event(broadcast)]
 pub struct UserNotified {
@@ -15,7 +15,7 @@ pub struct UserNotified {
 
 impl Broadcast for UserNotified {
     fn broadcast_on(&self) -> laravel::Result<Vec<Channel>> {
-        Ok(vec![Channel::private(format!("users.{}", self.user_id))?])
+        Ok(vec![Channel::presence(format!("users.{}", self.user_id))?])
     }
 
     // The browser receives the message itself, the same shape as a response's `message`.

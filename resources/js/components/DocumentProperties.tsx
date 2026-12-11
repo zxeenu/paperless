@@ -69,7 +69,9 @@ export default function DocumentProperties({ documentId }: { documentId: string 
     return (
         <Stack gap="lg">
             <Stack gap="sm">
-                <Title order={5}>{data.original_filename}</Title>
+                <Title order={5} style={{ overflowWrap: "anywhere" }}>
+                    {data.original_filename}
+                </Title>
                 <SimpleGrid cols={2} spacing="sm">
                     <Property label="Uploaded by">{data.uploader_name ?? "—"}</Property>
                     <Property label="Uploaded">{formatDate(data.upload_started)}</Property>
@@ -94,19 +96,24 @@ export default function DocumentProperties({ documentId }: { documentId: string 
                 </Group>
                 <WorkflowSummary counts={data.workflow_counts} />
                 {data.workflows.map((workflow) => (
-                    <Group key={workflow.id} justify="space-between" wrap="nowrap">
+                    <Group
+                        key={workflow.id}
+                        justify="space-between"
+                        align="flex-start"
+                        wrap="nowrap"
+                    >
                         <Box style={{ minWidth: 0 }}>
                             {workflow.can_view ? (
                                 <Anchor
                                     component={Link}
                                     href={`/workflows/${workflow.id}/approvals`}
                                     size="sm"
-                                    truncate
+                                    style={{ overflowWrap: "anywhere" }}
                                 >
                                     {workflow.name}
                                 </Anchor>
                             ) : (
-                                <Text size="sm" truncate>
+                                <Text size="sm" style={{ overflowWrap: "anywhere" }}>
                                     {workflow.name}
                                 </Text>
                             )}
@@ -114,7 +121,9 @@ export default function DocumentProperties({ documentId }: { documentId: string 
                                 {formatDate(workflow.created_at)}
                             </Text>
                         </Box>
-                        <WorkflowStatusBadge status={workflow.status} />
+                        <Box style={{ flexShrink: 0 }}>
+                            <WorkflowStatusBadge status={workflow.status} />
+                        </Box>
                     </Group>
                 ))}
             </Stack>
@@ -137,14 +146,19 @@ export default function DocumentProperties({ documentId }: { documentId: string 
                         ) : (
                             data.downloads.map((download) => (
                                 <Box key={download.id}>
-                                    <Group justify="space-between" wrap="nowrap">
-                                        <Text size="sm" truncate>
+                                    <Group justify="space-between" align="flex-start" wrap="nowrap">
+                                        <Text size="sm" style={{ overflowWrap: "anywhere" }}>
                                             {download.user_name ?? "Someone since removed"}{" "}
                                             {download.action}{" "}
                                             {download.signed_copy ? "the signed copy" : "it"}
                                         </Text>
                                         {download.signed_copy && (
-                                            <Badge variant="light" color="teal" tt="none">
+                                            <Badge
+                                                variant="light"
+                                                color="teal"
+                                                tt="none"
+                                                style={{ flexShrink: 0 }}
+                                            >
                                                 Signed
                                             </Badge>
                                         )}
@@ -181,19 +195,40 @@ export default function DocumentProperties({ documentId }: { documentId: string 
                     </Text>
                 ) : (
                     data.folders.map((folder) => (
-                        <Group key={folder.id} justify="space-between" wrap="nowrap">
-                            <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
-                                <IconFolder size={16} stroke={1.5} color="gray" />
+                        <Group
+                            key={folder.id}
+                            justify="space-between"
+                            align="flex-start"
+                            wrap="nowrap"
+                        >
+                            <Group
+                                gap="xs"
+                                align="flex-start"
+                                wrap="nowrap"
+                                style={{ minWidth: 0 }}
+                            >
+                                <IconFolder
+                                    size={16}
+                                    stroke={1.5}
+                                    color="gray"
+                                    style={{ flexShrink: 0, marginTop: 2 }}
+                                />
                                 <Anchor
                                     component={Link}
                                     href={`/folders/${folder.id}`}
                                     size="sm"
-                                    truncate
+                                    style={{ overflowWrap: "anywhere" }}
                                 >
                                     {folder.name}
                                 </Anchor>
                             </Group>
-                            <Badge variant="light" color="gray" tt="none">
+                            <Badge
+                                variant="light"
+                                color="gray"
+                                tt="none"
+                                maw="40%"
+                                style={{ flexShrink: 0 }}
+                            >
                                 {folder.owned ? "Yours" : folder.owner_name}
                             </Badge>
                         </Group>

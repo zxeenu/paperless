@@ -1,5 +1,5 @@
 import { router, useForm } from "@inertiajs/react";
-import { useEcho } from "@laravel/echo-react";
+import { useEchoPresence } from "@laravel/echo-react";
 import {
     Badge,
     Box,
@@ -59,7 +59,7 @@ const jsonHeaders = {
 
 /** Refreshes the list when an upload in the organization is being scanned, finishes or is refused, which may be one of the user's own. */
 function DocumentUploadListener({ tenantId }: { tenantId: string }) {
-    useEcho<{ document_id: string }>(
+    useEchoPresence<{ document_id: string }>(
         `tenants.${tenantId}.documents`,
         [".DocumentScanning", ".DocumentUploaded", ".DocumentRefused"],
         () => {

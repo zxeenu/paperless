@@ -232,7 +232,7 @@ async fn a_row_refreshes_on_its_own_and_changes_are_announced(app: Application) 
         .assert_redirect();
 
     broadcasts.assert_broadcasted_where::<WorkflowChanged>(|event| {
-        event.channels == [format!("private-tenants.{}.workflows", tenant.id)]
+        event.channels == [format!("presence-tenants.{}.workflows", tenant.id)]
             && event.payload["workflow_id"] == workflow.id.to_string()
             && event.payload.get("tenant_id").is_none()
     });

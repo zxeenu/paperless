@@ -1,5 +1,5 @@
 import { router } from "@inertiajs/react";
-import { useEcho } from "@laravel/echo-react";
+import { useEchoPresence } from "@laravel/echo-react";
 import { Button, Group, Pagination, Paper, SegmentedControl, Stack, Text } from "@mantine/core";
 import { IconBell, IconChecks } from "@tabler/icons-react";
 import { InboxEntry, type InboxItem, markNotificationsRead } from "@/components/NotificationBell";
@@ -12,7 +12,7 @@ type Channel = components["schemas"]["InboxChannel"];
 
 /** Reloads the list when a notification arrives for this organization. */
 function ArrivalListener({ userId, tenantId }: { userId: string; tenantId: string }) {
-    useEcho<{ notification: InboxItem }>(
+    useEchoPresence<{ notification: InboxItem }>(
         `users.${userId}`,
         ".InboxNotificationArrived",
         ({ notification }) => {

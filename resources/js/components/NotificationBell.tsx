@@ -1,5 +1,5 @@
 import { Link, router } from "@inertiajs/react";
-import { useEcho } from "@laravel/echo-react";
+import { useEchoPresence } from "@laravel/echo-react";
 import {
     ActionIcon,
     Box,
@@ -115,7 +115,7 @@ function Bell({
     // Each page load brings the server's count, which also covers reads in other tabs.
     useEffect(() => setUnread(initialUnread), [initialUnread]);
 
-    useEcho<{ notification: InboxItem }>(
+    useEchoPresence<{ notification: InboxItem }>(
         `users.${userId}`,
         ".InboxNotificationArrived",
         ({ notification }) => {

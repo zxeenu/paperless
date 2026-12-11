@@ -1,4 +1,4 @@
-import { useEcho } from "@laravel/echo-react";
+import { useEchoPresence } from "@laravel/echo-react";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { type ServerMessage, showServerMessage } from "@/lib/messages";
 
@@ -12,7 +12,7 @@ export default function UserNotifications() {
 }
 
 function UserChannel({ userId }: { userId: string }) {
-    useEcho<ServerMessage>(`users.${userId}`, ".UserNotified", showServerMessage);
+    useEchoPresence<ServerMessage>(`users.${userId}`, ".UserNotified", showServerMessage);
 
     return null;
 }

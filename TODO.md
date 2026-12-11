@@ -101,7 +101,6 @@ Nothing that was committed should lose its message because a send failed. Every 
 
 ## Access control
 
-- [ ] **End websocket subscriptions when access ends.** Channel auth (`src/routes/channels.rs`) checks membership only when someone subscribes; removing a member or disabling an account leaves an open subscription running until it reconnects (ids only, so it reveals that something changed, not what). Disconnect them through Reverb when access ends, and check (with a test) that the broadcasting auth route refuses a disabled account.
 - [ ] Rename a document through a policy: `documents/rename_action.rs` is the last handler checking `Document::is_uploaded_by` directly.
 - [ ] Department-head access to workflows and documents: define who counts as a department head, then widen the policies (`src/models/document_workflow.rs` notes where).
 - [ ] Use the organization checks (`ensure_belongs_to`, `ensure_stored_in_its_folder`) wherever code follows ids outside a request, as the signed copy does.

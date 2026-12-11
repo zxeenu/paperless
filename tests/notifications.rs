@@ -55,7 +55,7 @@ async fn notifications_go_to_the_inbox_and_by_email(_app: Application) -> larave
         DeliveryStatus::Sent
     );
 
-    let channel = format!("private-users.{}", signer.id);
+    let channel = format!("presence-users.{}", signer.id);
     broadcasts.assert_broadcasted_where::<InboxNotificationArrived>(|event| {
         event.channels == [channel.as_str()]
             && event.payload["notification"]["id"] == in_app.id.to_string()
