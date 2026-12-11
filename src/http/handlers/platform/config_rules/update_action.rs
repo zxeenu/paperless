@@ -27,7 +27,7 @@ pub async fn handler(
     let key = ConfigKey::from_name(&name).ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     ensure_fits(key, &request.value)?;
 
-    PlatformConfigRule::set(key, request.value.clone(), request.overridable, admin.id).await?;
+    PlatformConfigRule::set(key, request.setting(), admin.id).await?;
 
     Ok(inertia
         .flash(

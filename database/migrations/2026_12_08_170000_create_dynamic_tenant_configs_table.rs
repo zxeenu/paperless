@@ -30,6 +30,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("key").unique();
             table.json("value");
             table.boolean("overridable");
+            // Left out of the organization's own settings, as if it didn't exist. Always locked.
+            table.boolean("hidden").default(false);
 
             table
                 .foreign_uuid("updated_by_user_id")
@@ -48,6 +50,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("key");
             table.json("value");
             table.boolean("overridable");
+            // Left out of the organization's own settings, as if it didn't exist. Always locked.
+            table.boolean("hidden").default(false);
 
             table
                 .foreign_uuid("updated_by_user_id")

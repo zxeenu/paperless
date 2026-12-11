@@ -28,7 +28,7 @@ pub async fn handler(
     let key = ConfigKey::from_name(&name).ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     ensure_fits(key, &request.value)?;
 
-    TenantConfigRule::set(tenant.id, key, request.value.clone(), request.overridable, admin.id).await?;
+    TenantConfigRule::set(tenant.id, key, request.setting(), admin.id).await?;
 
     Ok(inertia
         .flash(

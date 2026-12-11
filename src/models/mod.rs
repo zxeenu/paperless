@@ -48,7 +48,7 @@ pub use document_workflow_signing_attempt::{DocumentWorkflowSigningAttempt, Sign
 pub use dynamic_platform_config::{DynamicPlatformConfig, PlatformConfigKey};
 pub use dynamic_tenant_config::{
     ConfigItem, ConfigKey, ConfigKeyDefinition, ConfigLevel, ConfigRuleItem, ConfigType, DynamicTenantConfig,
-    PlatformConfigRule, ResolvedConfig, TenantConfigItem, TenantConfigRule,
+    PlatformConfigRule, ResolvedConfig, RuleSetting, TenantConfigItem, TenantConfigRule,
 };
 pub use feature_change::FeatureChange;
 pub use folder::{Folder, FolderDocument, FolderFactory, FolderPolicy, FolderShare, FolderVisibility};

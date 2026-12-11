@@ -34,7 +34,7 @@ Everything is in `src/models/dynamic_tenant_config.rs`.
 
 That's all. The organization's page (`/organization`), the platform's "Organization settings" section on `/platform/settings`, and the Settings drawer on `/platform/tenants` all list `ConfigKey::ALL`, with an input that suits the type. No migration, route or page change is needed.
 
-How the levels combine is `resolve_config`. The platform's rule for one organization (`tenant_config_rules`) **replaces** its rule for every organization (`platform_config_rules`), locked or not. Then the organization's own value (`dynamic_tenant_configs`) applies if the rule allows it. When locked, `PUT`/`DELETE /organization/configs/{key}` answer `409`, and the row shows "Set by the platform".
+How the levels combine is `resolve_config`. The platform's rule for one organization (`tenant_config_rules`) **replaces** its rule for every organization (`platform_config_rules`), locked or not. Then the organization's own value (`dynamic_tenant_configs`) applies if the rule allows it. When locked, `PUT`/`DELETE /organization/configs/{key}` answer `409`, and the row shows "Set by the platform". A rule can also be **hidden** (`hidden`, always locked): the value still applies, but the setting is left out of the organization's page and its `PUT`/`DELETE` answer `404`, as if it didn't exist. So a new behaviour can ship on by default and be shown only to the organizations that should be able to turn it off. `/platform/settings` shows each setting in every organization, with an Edit for that organization's own rule.
 
 Empty text is a real value: `ConvertEmptyStringsToNull` leaves the `value` field alone (`src/app.rs`). Keep request bodies for settings using a field named `value`.
 

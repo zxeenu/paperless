@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Platform admins can now hide an organization setting from organizations: it still applies, but they don't see it. On Platform settings, each organization setting lists every organization with its value and what it may do with it, and any one can be given its own rule from there, so something can be on everywhere and shown only to the organizations that may turn it off.
 - Approving or rejecting a document now asks you to confirm it's you, with a code from your authenticator app or your password, unless you did in the last five minutes. Each decision shows whether it was confirmed and how, on the approvals page and in the signed PDF's audit trail. Organization admins can turn this off in their organization's settings, unless the platform requires it.
 - Organization admins can now cancel a running workflow someone else started, from its approvals page, giving a reason. Its creator and signatories are told why, and the document is free for a new workflow. Creators still recall their own.
 - Permissions that require two-factor sign-in are marked with a shield wherever permissions are listed; hover over one to see what it allows and why.

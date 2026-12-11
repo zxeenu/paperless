@@ -1,7 +1,7 @@
 use app::models::{
     ConfigKey, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
     DocumentWorkflowLevel, DocumentWorkflowParticipant, DynamicTenantConfig, IdentityConfirmation, ParticipantStatus,
-    PlatformConfigRule, Tenant, TenantUser, User, UserSignatureDocument,
+    PlatformConfigRule, RuleSetting, Tenant, TenantUser, User, UserSignatureDocument,
 };
 use app::testing::two_factor_code;
 use laravel::http::StatusCode;
@@ -306,8 +306,7 @@ async fn the_platform_can_require_it_whatever_the_organization_chose(app: Applic
     let platform_admin = User::factory().admin().create().await?;
     PlatformConfigRule::set(
         ConfigKey::ConfirmIdentityWhenSigning,
-        json!(true),
-        false,
+        RuleSetting::locked(json!(true)),
         platform_admin.id,
     )
     .await?;

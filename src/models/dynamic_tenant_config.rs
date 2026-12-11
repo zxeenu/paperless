@@ -245,11 +245,56 @@ impl DynamicTenantConfig {
         ))
     }
 
-    /// Every setting as the organization's settings page shows it.
+    /// [`resolved`](Self::resolved) for one organization, from rows already loaded: the
+    /// platform's rules, and any number of organizations' rules and own values (only
+    /// `tenant_id`'s count).
+    pub fn resolved_from(
+        tenant_id: uuid::Uuid,
+        key: ConfigKey,
+        platform: &[PlatformConfigRule],
+        for_organizations: &[TenantConfigRule],
+        own: &[DynamicTenantConfig],
+    ) -> ResolvedConfig {
+        resolve_config(
+            key,
+            platform
+                .iter()
+                .find(|rule| rule.key == key.name())
+                .cloned()
+                .map(PlatformConfigRule::rule),
+            for_organizations
+                .iter()
+                .find(|rule| rule.tenant_id == tenant_id && rule.key == key.name())
+                .cloned()
+                .map(TenantConfigRule::rule),
+            own.iter()
+                .find(|config| config.tenant_id == tenant_id && config.key == key.name())
+                .map(|config| config.value.clone()),
+        )
+    }
+
+    /// The platform's rule for `key` in one organization, from rules already loaded.
+    pub fn rule_for(
+        tenant_id: uuid::Uuid,
+        key: ConfigKey,
+        for_organizations: &[TenantConfigRule],
+    ) -> Option<RuleSetting> {
+        rule_setting(
+            key,
+            tenant_settings(for_organizations)
+                .zip(for_organizations)
+                .filter_map(|(setting, rule)| (rule.tenant_id == tenant_id).then_some(setting)),
+        )
+    }
+
+    /// Every setting the organization's settings page shows: all but those the platform hid.
     pub async fn items(tenant_id: uuid::Uuid) -> laravel::Result<Vec<TenantConfigItem>> {
         let mut items = Vec::new();
         for &key in ConfigKey::ALL {
             let resolved = Self::resolved(tenant_id, key).await?;
+            if resolved.hidden {
+                continue;
+            }
             items.push(TenantConfigItem {
                 key: key.name().to_string(),
                 label: key.label().to_string(),
@@ -355,19 +400,24 @@ pub enum ConfigLevel {
     Organization,
 }
 
-/// A platform rule: the value it sets, and whether the level below may change it.
+/// A platform rule: the value it sets, whether the level below may change it, and whether the
+/// organization sees the setting at all.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ConfigRule {
     pub value: Value,
     pub overridable: bool,
+    pub hidden: bool,
 }
 
-/// The value that applies, which level decided it, and whether the organization may change it.
+/// The value that applies, which level decided it, whether the organization may change it, and
+/// whether it sees the setting at all.
 #[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct ResolvedConfig {
     pub value: Value,
     pub decided_by: ConfigLevel,
     pub organization_may_change: bool,
+    /// Left out of the organization's settings by the platform; never changeable then.
+    pub hidden: bool,
 }
 
 /// The platform's rule for this organization if it set one, otherwise its rule for every
@@ -376,7 +426,7 @@ pub struct ResolvedConfig {
 /// choices, so the one for this organization replaces the one for all, locked or not. A value of
 /// the wrong type for the key, such as one saved before its type changed, counts as not chosen.
 /// An organization's choice under a locked rule is kept, just ignored, so it applies again once
-/// the rule is unlocked.
+/// the rule is unlocked. A hidden rule is locked too, whatever it says.
 pub fn resolve_config(
     key: ConfigKey,
     platform: Option<ConfigRule>,
@@ -394,12 +444,14 @@ pub fn resolve_config(
         Some((level, rule)) => ResolvedConfig {
             value: rule.value,
             decided_by: level,
-            organization_may_change: rule.overridable,
+            organization_may_change: rule.overridable && !rule.hidden,
+            hidden: rule.hidden,
         },
         None => ResolvedConfig {
             value: key.default_value(),
             decided_by: ConfigLevel::Default,
             organization_may_change: true,
+            hidden: false,
         },
     };
 
@@ -428,11 +480,50 @@ pub struct TenantConfigItem {
     pub organization_may_change: bool,
 }
 
-/// A value the platform sets, and whether the organization may change it.
-#[derive(Clone, Serialize, schemars::JsonSchema)]
+/// A value the platform sets, whether the organization may change it, and whether it sees the
+/// setting at all.
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct RuleSetting {
     pub value: Value,
     pub overridable: bool,
+    pub hidden: bool,
+}
+
+impl RuleSetting {
+    /// A value organizations may change.
+    pub fn open(value: Value) -> Self {
+        Self {
+            value,
+            overridable: true,
+            hidden: false,
+        }
+    }
+
+    /// A value organizations see and can't change.
+    pub fn locked(value: Value) -> Self {
+        Self {
+            value,
+            overridable: false,
+            hidden: false,
+        }
+    }
+
+    /// A value organizations neither see nor change.
+    pub fn hidden(value: Value) -> Self {
+        Self {
+            value,
+            overridable: false,
+            hidden: true,
+        }
+    }
+
+    fn rule(self) -> ConfigRule {
+        ConfigRule {
+            value: self.value,
+            overridable: self.overridable && !self.hidden,
+            hidden: self.hidden,
+        }
+    }
 }
 
 /// An organization setting as the platform's pages show it, with the platform's rule at one level.
@@ -451,11 +542,11 @@ pub struct ConfigRuleItem {
 }
 
 /// A stored rule's setting for `key`, if it has one that's still valid for the key's type.
-fn rule_setting(key: ConfigKey, stored: impl IntoIterator<Item = (String, Value, bool)>) -> Option<RuleSetting> {
+fn rule_setting(key: ConfigKey, stored: impl IntoIterator<Item = (String, RuleSetting)>) -> Option<RuleSetting> {
     stored
         .into_iter()
-        .find(|(name, value, _)| name == key.name() && key.check(value).is_ok())
-        .map(|(_, value, overridable)| RuleSetting { value, overridable })
+        .find(|(name, setting)| name == key.name() && key.check(&setting.value).is_ok())
+        .map(|(_, setting)| setting)
 }
 
 fn rule_item(key: ConfigKey, inherited: RuleSetting, rule: Option<RuleSetting>) -> ConfigRuleItem {
@@ -471,16 +562,15 @@ fn rule_item(key: ConfigKey, inherited: RuleSetting, rule: Option<RuleSetting>) 
 }
 
 fn default_setting(key: ConfigKey) -> RuleSetting {
-    RuleSetting {
-        value: key.default_value(),
-        overridable: true,
-    }
+    RuleSetting::open(key.default_value())
 }
 
-fn platform_settings(rules: &[PlatformConfigRule]) -> impl Iterator<Item = (String, Value, bool)> + '_ {
-    rules
-        .iter()
-        .map(|rule| (rule.key.clone(), rule.value.clone(), rule.overridable))
+fn platform_settings(rules: &[PlatformConfigRule]) -> impl Iterator<Item = (String, RuleSetting)> + '_ {
+    rules.iter().map(|rule| (rule.key.clone(), rule.setting()))
+}
+
+fn tenant_settings(rules: &[TenantConfigRule]) -> impl Iterator<Item = (String, RuleSetting)> + '_ {
+    rules.iter().map(|rule| (rule.key.clone(), rule.setting()))
 }
 
 /// Every organization setting with the platform's rule for every organization.
@@ -498,12 +588,7 @@ pub fn tenant_rule_items(platform: &[PlatformConfigRule], for_tenant: &[TenantCo
         .iter()
         .map(|&key| {
             let inherited = rule_setting(key, platform_settings(platform)).unwrap_or_else(|| default_setting(key));
-            let rule = rule_setting(
-                key,
-                for_tenant
-                    .iter()
-                    .map(|rule| (rule.key.clone(), rule.value.clone(), rule.overridable)),
-            );
+            let rule = rule_setting(key, tenant_settings(for_tenant));
 
             rule_item(key, inherited, rule)
         })
@@ -519,6 +604,9 @@ pub struct PlatformConfigRule {
     pub key: String,
     pub value: Value,
     pub overridable: bool,
+    /// Left out of the organization's own settings; always locked.
+    #[default]
+    pub hidden: bool,
     pub updated_by_user_id: Option<uuid::Uuid>,
 
     pub created_at: Timestamp,
@@ -526,15 +614,26 @@ pub struct PlatformConfigRule {
 }
 
 impl PlatformConfigRule {
-    fn rule(self) -> ConfigRule {
-        ConfigRule {
-            value: self.value,
+    fn setting(&self) -> RuleSetting {
+        RuleSetting {
+            value: self.value.clone(),
             overridable: self.overridable,
+            hidden: self.hidden,
         }
     }
 
-    /// Sets the rule for `key`; the caller has checked `value` with [`ConfigKeyDefinition::check`].
-    pub async fn set(key: ConfigKey, value: Value, overridable: bool, by_user_id: uuid::Uuid) -> laravel::Result<()> {
+    fn rule(self) -> ConfigRule {
+        self.setting().rule()
+    }
+
+    /// Sets the rule for `key`; the caller has checked its value with [`ConfigKeyDefinition::check`].
+    pub async fn set(key: ConfigKey, setting: RuleSetting, by_user_id: uuid::Uuid) -> laravel::Result<()> {
+        let RuleSetting {
+            value,
+            overridable,
+            hidden,
+        } = setting;
+        let overridable = overridable && !hidden;
         match PlatformConfigRule::query()
             .filter(PlatformConfigRule::key.eq(key.name()))
             .first()
@@ -544,6 +643,7 @@ impl PlatformConfigRule {
                 rule.update()
                     .value(value)
                     .overridable(overridable)
+                    .hidden(hidden)
                     .updated_by_user_id(Some(by_user_id))
                     .await?;
             }
@@ -552,6 +652,7 @@ impl PlatformConfigRule {
                     key: key.name(),
                     value: value,
                     overridable: overridable,
+                    hidden: hidden,
                     updated_by_user_id: Some(by_user_id),
                 })
                 .await?;
@@ -583,6 +684,9 @@ pub struct TenantConfigRule {
     pub key: String,
     pub value: Value,
     pub overridable: bool,
+    /// Left out of the organization's own settings; always locked.
+    #[default]
+    pub hidden: bool,
     pub updated_by_user_id: Option<uuid::Uuid>,
 
     pub created_at: Timestamp,
@@ -593,21 +697,31 @@ pub struct TenantConfigRule {
 }
 
 impl TenantConfigRule {
-    fn rule(self) -> ConfigRule {
-        ConfigRule {
-            value: self.value,
+    fn setting(&self) -> RuleSetting {
+        RuleSetting {
+            value: self.value.clone(),
             overridable: self.overridable,
+            hidden: self.hidden,
         }
     }
 
-    /// Sets the rule for `key` in the organization; the caller has checked `value`.
+    fn rule(self) -> ConfigRule {
+        self.setting().rule()
+    }
+
+    /// Sets the rule for `key` in the organization; the caller has checked its value.
     pub async fn set(
         tenant_id: uuid::Uuid,
         key: ConfigKey,
-        value: Value,
-        overridable: bool,
+        setting: RuleSetting,
         by_user_id: uuid::Uuid,
     ) -> laravel::Result<()> {
+        let RuleSetting {
+            value,
+            overridable,
+            hidden,
+        } = setting;
+        let overridable = overridable && !hidden;
         match TenantConfigRule::query()
             .filter(TenantConfigRule::tenant_id.eq(tenant_id) & TenantConfigRule::key.eq(key.name()))
             .first()
@@ -617,6 +731,7 @@ impl TenantConfigRule {
                 rule.update()
                     .value(value)
                     .overridable(overridable)
+                    .hidden(hidden)
                     .updated_by_user_id(Some(by_user_id))
                     .await?;
             }
@@ -626,6 +741,7 @@ impl TenantConfigRule {
                     key: key.name(),
                     value: value,
                     overridable: overridable,
+                    hidden: hidden,
                     updated_by_user_id: Some(by_user_id),
                 })
                 .await?;
@@ -651,7 +767,11 @@ mod tests {
     use super::*;
 
     fn rule(value: Value, overridable: bool) -> Option<ConfigRule> {
-        Some(ConfigRule { value, overridable })
+        Some(ConfigRule {
+            value,
+            overridable,
+            hidden: false,
+        })
     }
 
     #[test]

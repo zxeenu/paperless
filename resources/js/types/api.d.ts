@@ -2208,6 +2208,11 @@ export interface components {
             /** @description Why the workflow is being stopped. Its creator and signatories are told. */
             reason: string;
         };
+        /** @description One organization setting in every organization. */
+        ConfigAcrossOrganizations: {
+            key: string;
+            organizations: components["schemas"]["OrganizationConfigState"][];
+        };
         /** @description A setting as settings pages show it. */
         ConfigItem: {
             /** @description The setting's name, such as `login.welcome_message`, as the update routes take it. */
@@ -2854,6 +2859,14 @@ export interface components {
             value: components["schemas"]["NotificationType"];
             label: string;
         };
+        /** @description One organization setting in one organization. */
+        OrganizationConfigState: {
+            tenant: components["schemas"]["TenantOption"];
+            /** @description The value that applies there, what decided it, and what the organization may do with it. */
+            resolved: components["schemas"]["ResolvedConfig"];
+            /** @description The platform's rule for this organization, if it set one. */
+            rule?: components["schemas"]["RuleSetting"] | null;
+        };
         OrganizationDetails: {
             name: string;
             slug: string;
@@ -3302,6 +3315,8 @@ export interface components {
             configs: components["schemas"]["ConfigItem"][];
             /** @description Every organization setting, with the platform's rule for every organization. */
             organization_configs: components["schemas"]["ConfigRuleItem"][];
+            /** @description Every organization setting as it stands in each organization, in the same order. */
+            across_organizations: components["schemas"]["ConfigAcrossOrganizations"][];
         };
         /** @description A feature switched for this organization alone. */
         PlatformTenantFeature: {
@@ -3534,6 +3549,17 @@ export interface components {
             token: string;
             email: string;
         };
+        /**
+         * @description The value that applies, which level decided it, whether the organization may change it, and
+         *     whether it sees the setting at all.
+         */
+        ResolvedConfig: {
+            value: unknown;
+            decided_by: components["schemas"]["ConfigLevel"];
+            organization_may_change: boolean;
+            /** @description Left out of the organization's settings by the platform; never changeable then. */
+            hidden: boolean;
+        };
         ReviewDocument: {
             /** Format: uuid */
             id: string;
@@ -3637,10 +3663,14 @@ export interface components {
              */
             can_protect: boolean;
         };
-        /** @description A value the platform sets, and whether the organization may change it. */
+        /**
+         * @description A value the platform sets, whether the organization may change it, and whether it sees the
+         *     setting at all.
+         */
         RuleSetting: {
             value: unknown;
             overridable: boolean;
+            hidden: boolean;
         };
         RustFsWebhookResponse: {
             status: string;
@@ -3995,10 +4025,18 @@ export interface components {
         UpdateConfigRequest: {
             value: unknown;
         };
-        /** @description The value the platform sets, and whether the organization may change it. */
+        /**
+         * @description The value the platform sets, whether the organization may change it, and whether it sees the
+         *     setting at all.
+         */
         UpdateConfigRuleRequest: {
             value: unknown;
             overridable: boolean;
+            /**
+             * @description Leaves the setting out of the organization's own settings, locked. Defaults to shown.
+             * @default false
+             */
+            hidden: boolean;
         };
         /** @description Whether to turn a feature on or off. */
         UpdateFeatureRequest: {
