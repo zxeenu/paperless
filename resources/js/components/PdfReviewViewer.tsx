@@ -1,10 +1,10 @@
-import { ActionIcon, Alert, Box, Group, Image, Paper, Skeleton, Text } from "@mantine/core";
+import { ActionIcon, Alert, Box, Group, Paper, Skeleton, Text } from "@mantine/core";
 import { IconAlertCircle, IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import * as pdfjs from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min?url";
 import type { RenderTask } from "pdfjs-dist/types/src/display/api";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -18,23 +18,23 @@ export interface ReviewBox {
     height: number;
 }
 
-interface PdfReviewViewerProps {
+interface PdfReviewViewerProps<Placed extends ReviewBox> {
     url: string;
-    boxes: ReviewBox[];
-    /** Shown inside the boxes, previewing the signature that will fill them. */
-    signatureUrl?: string | null;
+    boxes: Placed[];
+    /** What each box will be filled with, previewed inside it. */
+    renderBox: (box: Placed) => ReactNode;
     page: number;
     onPageChange: (page: number) => void;
 }
 
 /** A read-only PDF, one page at a time, with the signatory's boxes drawn over it. */
-export default function PdfReviewViewer({
+export default function PdfReviewViewer<Placed extends ReviewBox>({
     url,
     boxes,
-    signatureUrl,
+    renderBox,
     page,
     onPageChange,
-}: PdfReviewViewerProps) {
+}: PdfReviewViewerProps<Placed>) {
     const containerRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [width, setWidth] = useState(0);
@@ -192,13 +192,7 @@ export default function PdfReviewViewer({
                                 overflow: "hidden",
                             }}
                         >
-                            {signatureUrl ? (
-                                <Image src={signatureUrl} alt="" h="100%" fit="contain" />
-                            ) : (
-                                <Text size="xs" c="blue" fw={500}>
-                                    Sign here
-                                </Text>
-                            )}
+                            {renderBox(box)}
                         </Box>
                     ))}
             </Box>

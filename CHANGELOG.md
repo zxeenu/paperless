@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Text and date boxes: placement chooses each box's type (`PUT /workflows/{id}/fields` takes `type` and `required`), signatories fill their text boxes on the review page (`POST /workflows/{id}/decision` takes `texts`), kept in the new `document_workflow_field_values` table and printed in the signed copy. Only signature and initials boxes count as somewhere to sign. The `document_workflow_fields` create migration changed (a unique `(id, tenant_id)`): run `setup:fresh:dev` again in development.
 - Organizations have a timezone (`tenants.timezone`, an IANA name, default `UTC`), set on the Organization page (`PUT /organization/timezone`) or with `organization:create --timezone`; `setup:fresh:dev` puts Eggbase and Acme on `Indian/Maldives`. Signed copies' audit trails show each time in UTC and in that timezone. The tenants create migration changed: run `setup:fresh:dev` again in development.
 - The `csp_violations` table: Content-Security-Policy reports are stored once per kind and counted (at most 1,000 kinds), `ops::check_health` alerts the ops group to new kinds, and the heartbeat counts the day's. Run `migrate`.
 - `GET /signatures/{user_signature_document}/image`: saved signatures are served by the app to their owner only (`image/png`, `private, no-store`) and each load is in the download log, replacing the 10-minute storage link in `saved_signature.url`.

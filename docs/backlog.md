@@ -88,6 +88,7 @@ Ideas for making Paperless fit real internal approval processes. Probably most v
 - [ ] Bulk actions on documents and workflows.
 - [ ] External or guest signatories, with careful identity checks and access limited to their one document.
 - [ ] More field types, advanced recall rules (design §14).
+- [ ] Organization stamps: an image of the organization's seal, uploaded on the Organization page (checked in the sandbox like logos), placed as its own box type beside signature, date and text boxes. Decide who may apply it (a permission such as `organization.stamp`, held by the signatory placed on it) and record in the audit trail who stamped and the stamp image's hash, as for signatures (`document_workflow_fields.type`, `signing::stamp`).
 
 ### Documents
 

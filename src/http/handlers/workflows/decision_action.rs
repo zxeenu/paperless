@@ -6,7 +6,7 @@ use laravel::http::StatusCode;
 use laravel::rate_limit::{self, Limit};
 use laravel::routing::Bound;
 use laravel::session::Session;
-use laravel::validation::Valid;
+use laravel::validation::{Valid, Validate};
 use route_macros::post;
 use serde::{Deserialize, Serialize};
 
@@ -39,6 +39,18 @@ pub struct DecisionRequest {
     /// organization asks signatories to confirm it's them.
     #[validate(max_length(1000))]
     pub confirmation: Option<String>,
+    /// What the signatory typed into each of their text boxes, to approve.
+    #[serde(default)]
+    #[validate(max_items(200))]
+    pub texts: Vec<TypedText>,
+}
+
+#[derive(Deserialize, Validate, schemars::JsonSchema)]
+pub struct TypedText {
+    pub field_id: uuid::Uuid,
+    /// Kept to one line; see `MAX_TEXT_CHARS` for the most a box takes. Blank leaves it empty.
+    #[validate(max_length(1000))]
+    pub value: Option<String>,
 }
 
 #[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
@@ -105,6 +117,11 @@ pub async fn handler(
         Decided {
             decision,
             confirmed_with,
+            texts: request
+                .texts
+                .into_iter()
+                .map(|typed| (typed.field_id, typed.value.unwrap_or_default()))
+                .collect(),
         },
     )
     .await?;

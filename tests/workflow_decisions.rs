@@ -1,9 +1,9 @@
 use app::events::notifications::InboxNotificationArrived;
 use app::events::workflows::WorkflowApproved;
 use app::models::{
-    Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, ParticipantStatus, Tenant, TenantUser, User, UserSignatureDocument,
-    WorkflowLevelStatus, WorkflowStatus,
+    Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
+    DocumentWorkflowFieldValue, DocumentWorkflowLevel, DocumentWorkflowParticipant, ParticipantStatus, Tenant,
+    TenantUser, User, UserSignatureDocument, WorkflowFieldType, WorkflowLevelStatus, WorkflowStatus,
 };
 use laravel::broadcast;
 use laravel::event;
@@ -582,6 +582,110 @@ async fn a_rejection_reason_keeps_its_line_breaks_and_nothing_else_invisible(app
         rejected.rejection_reason.as_deref(),
         Some("Totals are wrong.\n\nSee page 2, row 4.")
     );
+
+    Ok(())
+}
+
+/// Adds a text box for `user` in the running workflow.
+async fn text_box(running: &Running, user: &User, required: bool) -> laravel::Result<DocumentWorkflowField> {
+    let participant = participant(running, user).await?;
+    let factory = DocumentWorkflowField::factory()
+        .for_(DocumentWorkflowField::document_workflow_participant, &participant)
+        .on_page(2)
+        .state(|field, _| field.r#type(WorkflowFieldType::Text));
+    if required {
+        factory.create().await
+    } else {
+        factory.optional().create().await
+    }
+}
+
+#[laravel::test]
+async fn approving_keeps_what_was_typed_into_each_text_box(app: Application) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+    let reference = text_box(&running, &running.first, true).await?;
+    let note = text_box(&running, &running.first, false).await?;
+    let theirs = text_box(&running, &running.second, true).await?;
+
+    // A required box left empty, someone else's box, or too much text: nothing is recorded.
+    decide(&app, &running, &running.first, json!({ "decision": "approve" }))
+        .await
+        .assert_status(422)
+        .assert_json_path_where("message", |message: String| {
+            message == "Fill in every text box before signing."
+        });
+    decide(
+        &app,
+        &running,
+        &running.first,
+        json!({ "decision": "approve", "texts": [
+            { "field_id": reference.id, "value": "PO-2291" },
+            { "field_id": theirs.id, "value": "Not mine" },
+        ] }),
+    )
+    .await
+    .assert_status(422);
+    decide(
+        &app,
+        &running,
+        &running.first,
+        json!({ "decision": "approve", "texts": [{ "field_id": reference.id, "value": "x".repeat(201) }] }),
+    )
+    .await
+    .assert_status(422);
+    assert_eq!(DocumentWorkflowFieldValue::query().count().await?, 0);
+    assert_eq!(
+        participant(&running, &running.first).await?.status,
+        ParticipantStatus::Pending
+    );
+
+    // Kept as one clean line; the optional box may stay empty.
+    decide(
+        &app,
+        &running,
+        &running.first,
+        json!({ "decision": "approve", "texts": [
+            { "field_id": reference.id, "value": "  ޢަލީ\n PO-2291  " },
+            { "field_id": note.id, "value": "   " },
+        ] }),
+    )
+    .await
+    .assert_ok();
+
+    let values = DocumentWorkflowFieldValue::query().get().await?;
+    assert_eq!(values.len(), 1);
+    assert_eq!(values[0].document_workflow_field_id, reference.id);
+    assert_eq!(values[0].value, "ޢަލީ PO-2291");
+    assert_eq!(values[0].tenant_id, running.tenant.id);
+
+    let approved = DocumentWorkflowAuditLog::query()
+        .filter(DocumentWorkflowAuditLog::action.eq("participant.approved"))
+        .first_or_fail()
+        .await?;
+    assert!(approved.details().contains(&"Typed “ޢަލީ PO-2291” on page 2".to_string()));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_review_says_which_text_boxes_must_be_filled(app: Application) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+    text_box(&running, &running.first, true).await?;
+    text_box(&running, &running.first, false).await?;
+
+    app.get(format!("/workflows/{}/review", running.workflow.id))
+        .header("Host", &running.tenant.domain)
+        .acting_as(&running.first)
+        .await
+        .assert_inertia()
+        .satisfies("electronic_signature.fields", |fields: Vec<serde_json::Value>| {
+            let texts: Vec<bool> = fields
+                .iter()
+                .filter(|field| field["type"] == "text")
+                .map(|field| field["required"].as_bool().unwrap())
+                .collect();
+            texts.len() == 2 && texts.contains(&true) && texts.contains(&false)
+        });
 
     Ok(())
 }

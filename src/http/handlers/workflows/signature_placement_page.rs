@@ -9,7 +9,9 @@ use serde::Serialize;
 use super::fields_update_action::{Placing, authorize_placing};
 use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::User;
-use crate::models::{DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant};
+use crate::models::{
+    DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant, WorkflowFieldType,
+};
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct PlacementWorkflow {
@@ -52,6 +54,9 @@ pub struct PlacementField {
     pub width: f64,
     pub height: f64,
     pub rotation: i16,
+    pub r#type: WorkflowFieldType,
+    /// Whether a text box must be filled in to approve.
+    pub required: bool,
 }
 
 impl From<&DocumentWorkflowField> for PlacementField {
@@ -64,6 +69,8 @@ impl From<&DocumentWorkflowField> for PlacementField {
             y: field.y.to_f64().unwrap_or_default(),
             width: field.width.to_f64().unwrap_or_default(),
             height: field.height.to_f64().unwrap_or_default(),
+            r#type: field.r#type,
+            required: field.required,
             rotation: field.rotation,
         }
     }

@@ -42,6 +42,13 @@ import type { components } from "@/types/api";
 type PageProps = components["schemas"]["WorkflowReviewPageProps"];
 type DecisionRequest = components["schemas"]["DecisionRequest"];
 type IdentityConfirmation = components["schemas"]["IdentityConfirmation"];
+type ReviewField = components["schemas"]["ReviewField"];
+
+/** The most a text box takes, as the server allows. */
+const MAX_TEXT_CHARS = 200;
+
+const signsWithImage = (field: ReviewField) =>
+    field.type === "signature" || field.type === "initials";
 
 /// The decision wasn't saved; `status` 428 means it needs the person to confirm it's them.
 class DecisionError extends Error {
@@ -144,8 +151,9 @@ function DecisionState({ participation }: { participation: PageProps["participat
 }
 
 function SignaturePreview({ review }: { review: NonNullable<PageProps["electronic_signature"]> }) {
-    const pages = [...new Set(review.fields.map((field) => field.page))];
-    const boxes = `${review.fields.length} signature ${review.fields.length === 1 ? "box" : "boxes"}`;
+    const signed = review.fields.filter(signsWithImage);
+    const pages = [...new Set(signed.map((field) => field.page))];
+    const boxes = `${signed.length} signature ${signed.length === 1 ? "box" : "boxes"}`;
 
     return (
         <Stack gap="xs">
@@ -187,6 +195,52 @@ function SignaturePreview({ review }: { review: NonNullable<PageProps["electroni
                     </Text>
                 </Alert>
             )}
+        </Stack>
+    );
+}
+
+/** What the signatory types into each of their text boxes, labelled by page. */
+function TextBoxInputs({
+    fields,
+    texts,
+    onChange,
+    onFocus,
+    disabled,
+}: {
+    fields: ReviewField[];
+    texts: Record<string, string>;
+    onChange: (id: string, value: string) => void;
+    onFocus: (field: ReviewField) => void;
+    disabled: boolean;
+}) {
+    const label = (field: ReviewField) => {
+        const onPage = fields.filter((other) => other.page === field.page);
+        return onPage.length === 1
+            ? `Page ${field.page}`
+            : `Page ${field.page}, box ${onPage.indexOf(field) + 1}`;
+    };
+
+    return (
+        <Stack gap="xs">
+            <Text size="sm" fw={500}>
+                Your text {fields.length === 1 ? "box" : "boxes"}
+            </Text>
+            {fields.map((field) => (
+                <TextInput
+                    key={field.id}
+                    label={label(field)}
+                    withAsterisk={field.required}
+                    value={texts[field.id] ?? ""}
+                    onChange={(event) => onChange(field.id, event.currentTarget.value)}
+                    onFocus={() => onFocus(field)}
+                    maxLength={MAX_TEXT_CHARS}
+                    disabled={disabled}
+                    size="xs"
+                />
+            ))}
+            <Text size="xs" c="dimmed">
+                Printed in the {fields.length === 1 ? "box" : "boxes"} on the signed copy, as typed.
+            </Text>
         </Stack>
     );
 }
@@ -333,6 +387,44 @@ function ApproveModal({
     );
 }
 
+/** What a box will hold on the signed copy: the signature, the day it's signed, or the text. */
+function BoxPreview({
+    field,
+    signatureUrl,
+    text,
+}: {
+    field: ReviewField;
+    signatureUrl?: string | null;
+    text?: string;
+}) {
+    if (signsWithImage(field)) {
+        return signatureUrl ? (
+            <Image src={signatureUrl} alt="" h="100%" fit="contain" />
+        ) : (
+            <Text size="xs" c="blue" fw={500}>
+                Sign here
+            </Text>
+        );
+    }
+    if (field.type === "date") {
+        return (
+            <Text size="xs" c="blue" fw={500}>
+                Date signed
+            </Text>
+        );
+    }
+
+    return text?.trim() ? (
+        <Text size="sm" c="dark" truncate px={4} style={{ width: "100%" }}>
+            {text}
+        </Text>
+    ) : (
+        <Text size="xs" c="blue" fw={500}>
+            {field.required ? "Type in the panel" : "Optional text"}
+        </Text>
+    );
+}
+
 function approverCount(levels: PageProps["levels"]) {
     return levels.reduce((count, level) => count + level.approvers.length, 0);
 }
@@ -356,12 +448,19 @@ export default function WorkflowReview({
     const [rejecting, setRejecting] = useState(false);
     const [approving, setApproving] = useState(false);
     const [mustConfirm, setMustConfirm] = useState(participation.must_confirm_identity);
+    const [texts, setTexts] = useState<Record<string, string>>({});
+
+    const textFields = (signing?.fields ?? []).filter((field) => field.type === "text");
+    const missingText = textFields.some(
+        (field) => field.required && !(texts[field.id] ?? "").trim(),
+    );
 
     // Someone added while it runs has no boxes until they're placed.
     const awaitingBoxes = Boolean(signing) && signing?.fields.length === 0;
     const canApprove =
         participation.can_decide &&
         !awaitingBoxes &&
+        !missingText &&
         (!signing || Boolean(signing.saved_signature));
     const confirmWith = mustConfirm ? participation.confirms_identity_with : null;
 
@@ -411,7 +510,13 @@ export default function WorkflowReview({
                     <PdfReviewViewer
                         url={document.url}
                         boxes={signing?.fields ?? []}
-                        signatureUrl={signing?.saved_signature?.url}
+                        renderBox={(field) => (
+                            <BoxPreview
+                                field={field}
+                                signatureUrl={signing?.saved_signature?.url}
+                                text={texts[field.id]}
+                            />
+                        )}
                         page={page}
                         onPageChange={setPage}
                     />
@@ -436,6 +541,18 @@ export default function WorkflowReview({
                                 </Box>
 
                                 {signing && <SignaturePreview review={signing} />}
+
+                                {textFields.length > 0 && participation.can_decide && (
+                                    <TextBoxInputs
+                                        fields={textFields}
+                                        texts={texts}
+                                        onChange={(id, value) =>
+                                            setTexts((current) => ({ ...current, [id]: value }))
+                                        }
+                                        onFocus={(field) => setPage(field.page)}
+                                        disabled={awaitingBoxes}
+                                    />
+                                )}
 
                                 {participation.can_decide && awaitingBoxes && (
                                     <Alert color="orange" variant="light" p="xs">
@@ -499,7 +616,16 @@ export default function WorkflowReview({
                 opened={approving}
                 onClose={() => setApproving(false)}
                 onApprove={(confirmation) =>
-                    decide({ decision: "approve", confirmation: confirmation || null })
+                    decide({
+                        decision: "approve",
+                        confirmation: confirmation || null,
+                        texts: textFields
+                            .map((field) => ({
+                                field_id: field.id,
+                                value: (texts[field.id] ?? "").trim(),
+                            }))
+                            .filter((typed) => typed.value !== ""),
+                    })
                 }
                 confirmWith={confirmWith}
                 signing={signing}

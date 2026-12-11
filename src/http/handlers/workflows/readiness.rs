@@ -4,7 +4,10 @@ use std::collections::{HashMap, HashSet};
 
 use laravel::db::sqlx::types::uuid;
 
-use crate::models::{DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant};
+use crate::models::{DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant, WorkflowFieldType};
+
+/// The boxes a signature fills: somewhere to sign. Date and text boxes go beside one.
+pub const SIGNING_BOXES: [WorkflowFieldType; 2] = [WorkflowFieldType::Signature, WorkflowFieldType::Initials];
 
 /// The names of the signatories who don't have a signature box yet, by workflow. Workflows
 /// where everyone has a box are left out.
@@ -41,6 +44,7 @@ pub async fn signatories_without_boxes(
     let with_boxes: HashSet<uuid::Uuid> = DocumentWorkflowField::query()
         .filter(
             DocumentWorkflowField::document_workflow_participant_id.is_in(&participant_ids)
+                & DocumentWorkflowField::r#type.is_in(SIGNING_BOXES)
                 & DocumentWorkflowField::deleted_at.is_null(),
         )
         .pluck(DocumentWorkflowField::document_workflow_participant_id)

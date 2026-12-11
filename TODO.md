@@ -30,7 +30,6 @@ What a first real organization needs before it relies on Paperless, ahead of bro
     - [ ] Tests: the copy is encrypted only when the toggle is on and the organization allows it; it still opens and prints; uploading it is refused with the hint; the toggle can't change once the workflow starts.
 - [ ] More races in `laravel dev:workflow-races`: a recall approved while it's withdrawn, a signed-copy retry while the queued one runs, box placement while the draft starts, and a draft edit while it starts. (Covered now: duplicate and simultaneous approvals, approval and rejection, approval and recall, two recalls, two starts, two creates, discard and start, removing a signatory while they or another approve, and removing both of a level's signatories.)
 - [ ] Workflow comments (design §7): owners and eligible participants, separate from rejection reasons, with a notification type.
-- [ ] Text boxes record what a signatory typed. They're placed but stay empty: needs a separate model for completed field values, keeping placements as definitions (design §13.6, §15).
 - [ ] Document deactivation (tenant) and deletion (platform), including what happens to an ongoing workflow (design §2).
 - [ ] Named guards for active level and active participant membership (`ensure_can_approve` and the like), used by decisions and participant changes (design §16).
 - [ ] Notification types for level activated (to the creator) and comments.

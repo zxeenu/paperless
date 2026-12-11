@@ -2500,6 +2500,8 @@ export interface components {
              *     organization asks signatories to confirm it's them.
              */
             confirmation?: string | null;
+            /** @description What the signatory typed into each of their text boxes, to approve. */
+            texts?: components["schemas"]["TypedText"][];
         };
         DecisionResponse: {
             /** Format: uuid */
@@ -2691,6 +2693,17 @@ export interface components {
             height: number;
             /** Format: int16 */
             rotation: number;
+            /**
+             * @description What fills the box: the signature (the default), the day it's signed, or text the
+             *     signatory types.
+             * @default signature
+             */
+            type: components["schemas"]["WorkflowFieldType"];
+            /**
+             * @description Whether a text box must be filled in to approve. Other boxes are always filled.
+             * @default true
+             */
+            required: boolean;
         };
         FileDocumentsRequest: {
             document_ids: string[];
@@ -3388,6 +3401,9 @@ export interface components {
             height: number;
             /** Format: int16 */
             rotation: number;
+            type: components["schemas"]["WorkflowFieldType"];
+            /** @description Whether a text box must be filled in to approve. */
+            required: boolean;
         };
         PlacementLevel: {
             /** Format: uuid */
@@ -3886,6 +3902,8 @@ export interface components {
             width: number;
             /** Format: double */
             height: number;
+            /** @description Whether a text box must be filled in to approve. */
+            required: boolean;
         };
         /** @description Where the signed-in user stands in the workflow. */
         ReviewParticipation: {
@@ -4352,6 +4370,12 @@ export interface components {
             recovery_codes_left: number;
             /** @description Why they should make new recovery codes, when they're running out. */
             few_recovery_codes?: string | null;
+        };
+        TypedText: {
+            /** Format: uuid */
+            field_id: string;
+            /** @description Kept to one line; see `MAX_TEXT_CHARS` for the most a box takes. Blank leaves it empty. */
+            value?: string | null;
         };
         /** @description A setting's new value: text, `true`/`false`, a number or an object, as the setting's type says. */
         UpdateConfigRequest: {

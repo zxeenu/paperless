@@ -49,6 +49,21 @@ pub struct FieldInput {
     pub height: f64,
     #[validate(min_value(-360), max_value(360))]
     pub rotation: i16,
+    /// What fills the box: the signature (the default), the day it's signed, or text the
+    /// signatory types.
+    #[serde(default = "signature_box")]
+    pub r#type: WorkflowFieldType,
+    /// Whether a text box must be filled in to approve. Other boxes are always filled.
+    #[serde(default = "required_by_default")]
+    pub required: bool,
+}
+
+fn signature_box() -> WorkflowFieldType {
+    WorkflowFieldType::Signature
+}
+
+fn required_by_default() -> bool {
+    true
 }
 
 #[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
@@ -58,7 +73,7 @@ pub struct UpdateFieldsResponse {
     pub message: Option<Message>,
 }
 
-/// Replaces the signature boxes of a draft workflow.
+/// Replaces the boxes of a draft workflow: signature, date and text boxes.
 #[put(
     path = "/workflows/{document_workflow}/fields",
     group = Web,
@@ -253,13 +268,14 @@ async fn replace_fields(
                 create!(DocumentWorkflowField {
                     document_workflow_participant_id: field.participant_id,
                     tenant_id: workflow.tenant_id,
-                    r#type: WorkflowFieldType::Signature,
+                    r#type: field.r#type,
                     page: field.page,
                     x: fraction(field.x)?,
                     y: fraction(field.y)?,
                     width: fraction(field.width)?,
                     height: fraction(field.height)?,
                     rotation: field.rotation,
+                    required: field.required || field.r#type != WorkflowFieldType::Text,
                 })
                 .await?,
             );

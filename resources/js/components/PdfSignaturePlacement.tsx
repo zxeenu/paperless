@@ -3,10 +3,12 @@ import {
     Alert,
     Badge,
     Box,
+    Checkbox,
     Group,
     Menu,
     Paper,
     SegmentedControl,
+    Select,
     Skeleton,
     Stack,
     Text,
@@ -15,9 +17,11 @@ import {
 import { useDebouncedValue, useMediaQuery } from "@mantine/hooks";
 import {
     IconAlertCircle,
+    IconAsterisk,
     IconChevronLeft,
     IconChevronRight,
     IconFileText,
+    IconForms,
     IconLayersOff,
     IconMinus,
     IconPlus,
@@ -44,6 +48,7 @@ import {
 } from "react-konva";
 import { ActionMenuItems, type ActionSection } from "@/components/ActionMenu";
 import { documentFileUrl } from "@/lib/documents";
+import type { components } from "@/types/api";
 
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -61,6 +66,10 @@ export interface SignatureField {
     width: number;
     height: number;
     rotation: number;
+    /** What fills it: the signature, the day it's signed, or text the signatory types. */
+    type: BoxType;
+    /** Whether a text box must be filled in to approve. */
+    required: boolean;
     /** Shown for context but can't be selected, moved or removed. */
     locked?: boolean;
     /** Whose box it is, for a box whose signatory isn't among those offered. */
@@ -75,6 +84,24 @@ interface PdfSignaturePlacementProps {
     onFieldsChange: (fields: SignatureField[]) => void;
     selectedSignatory: string | null;
     onSelectedSignatoryChange: (id: string | null) => void;
+}
+
+export type BoxType = components["schemas"]["WorkflowFieldType"];
+
+/** The kinds of box a creator places; initials boxes are signature boxes too. */
+const BOX_TYPES: { value: BoxType; label: string; noun: string }[] = [
+    { value: "signature", label: "Signature", noun: "signature box" },
+    { value: "date", label: "Date signed", noun: "date box" },
+    { value: "text", label: "Text", noun: "text box" },
+];
+
+const boxType = (type: BoxType) =>
+    BOX_TYPES.find((option) => option.value === type) ?? BOX_TYPES[0];
+
+/** What a placed box says it is, under its signatory's name. */
+function boxCaption(field: SignatureField) {
+    if (field.type !== "text") return boxType(field.type).label;
+    return field.required ? "Text" : "Text (optional)";
 }
 
 type PageDimensions = {
@@ -156,6 +183,13 @@ export default function PdfSignaturePlacement({
     const [cursorMode, setCursorMode] = useState<CursorMode>("add");
     const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
     const [newBoxSize, setNewBoxSize] = useState<BoxSizeName>("medium");
+    const [newBoxType, setNewBoxType] = useState<BoxType>("signature");
+    // Choosing someone else starts again with a signature box, the one everybody needs.
+    const [newBoxTypeFor, setNewBoxTypeFor] = useState(selectedSignatory);
+    if (newBoxTypeFor !== selectedSignatory) {
+        setNewBoxTypeFor(selectedSignatory);
+        setNewBoxType("signature");
+    }
     const newBox = BOX_SIZES[newBoxSize];
     const [pointerPosition, setPointerPosition] = useState<{ x: number; y: number } | null>(null);
     const [containerWidth, setContainerWidth] = useState(640);
@@ -400,6 +434,8 @@ export default function PdfSignaturePlacement({
                 width,
                 height,
                 rotation: 0,
+                type: newBoxType,
+                required: true,
             }));
 
             onFieldsChange([...fields, ...newFields]);
@@ -409,6 +445,7 @@ export default function PdfSignaturePlacement({
         [
             fields,
             newBox,
+            newBoxType,
             onFieldsChange,
             pageDimensions,
             pageHeight,
@@ -626,6 +663,26 @@ export default function PdfSignaturePlacement({
                         if (target.field) resizeField(target.field.id, BOX_SIZES[value]);
                     },
                 })),
+                ...BOX_TYPES.map(({ value, label }) => ({
+                    key: `type-${value}`,
+                    label: `Make it a ${label.toLowerCase()} box`,
+                    icon: <IconForms size={15} />,
+                    checked: (target: CanvasTarget) => target.field?.type === value,
+                    run: (target: CanvasTarget) => {
+                        if (target.field) updateField(target.field.id, { type: value });
+                    },
+                })),
+                {
+                    key: "required",
+                    label: "Must be filled in",
+                    icon: <IconAsterisk size={15} />,
+                    hidden: (target: CanvasTarget) => target.field?.type !== "text",
+                    checked: (target: CanvasTarget) => Boolean(target.field?.required),
+                    run: (target: CanvasTarget) => {
+                        if (target.field)
+                            updateField(target.field.id, { required: !target.field.required });
+                    },
+                },
                 {
                     key: "delete-box",
                     label: "Delete box",
@@ -645,7 +702,7 @@ export default function PdfSignaturePlacement({
             label: () =>
                 selectedSignatoryDetails
                     ? `Place for ${selectedSignatoryDetails.name}`
-                    : "Place a signature box",
+                    : `Place a ${boxType(newBoxType).noun}`,
             hidden: (target) => target.field !== null,
             actions: [
                 {
@@ -663,6 +720,17 @@ export default function PdfSignaturePlacement({
                     run: (target) => addFieldAt(target, true),
                 },
             ],
+        },
+        {
+            label: "New box type",
+            hidden: (target) => target.field !== null,
+            actions: BOX_TYPES.map(({ value, label }) => ({
+                key: `new-type-${value}`,
+                label,
+                icon: <IconForms size={15} />,
+                checked: () => newBoxType === value,
+                run: () => setNewBoxType(value),
+            })),
         },
         {
             label: "New box size",
@@ -994,7 +1062,8 @@ export default function PdfSignaturePlacement({
                                             />
 
                                             <KonvaText
-                                                text={signatory?.name ?? field.label ?? "Signatory"}
+                                                text={`${signatory?.name ?? field.label ?? "Signatory"}\n${boxCaption(field)}`}
+                                                lineHeight={1.2}
                                                 width={width}
                                                 height={height}
                                                 align="center"
@@ -1047,7 +1116,7 @@ export default function PdfSignaturePlacement({
                                                 <KonvaText
                                                     width={width}
                                                     height={height}
-                                                    text={`${selectedSignatoryDetails.name}\n${scope}`}
+                                                    text={`${selectedSignatoryDetails.name} · ${boxType(newBoxType).label}\n${scope}`}
                                                     align="center"
                                                     verticalAlign="middle"
                                                     lineHeight={1.25}
@@ -1154,13 +1223,21 @@ export default function PdfSignaturePlacement({
                                         ? "Select boxes to move, resize or delete them."
                                         : selectedSignatoryDetails
                                           ? cursorMode === "add-all"
-                                              ? `${tapVerb} once to place a signature box for ${selectedSignatoryDetails.name} at the same position on every page.`
-                                              : `${tapVerb} the PDF to place a signature box for ${selectedSignatoryDetails.name} on this page.`
+                                              ? `${tapVerb} once to place a ${boxType(newBoxType).noun} for ${selectedSignatoryDetails.name} at the same position on every page.`
+                                              : `${tapVerb} the PDF to place a ${boxType(newBoxType).noun} for ${selectedSignatoryDetails.name} on this page.`
                                           : "Choose a signatory before adding a box."}
                                 </Text>
                             </Box>
 
                             <Group gap="xs" wrap="nowrap" w={narrow ? "100%" : undefined}>
+                                <Select
+                                    aria-label="New box type"
+                                    data={BOX_TYPES.map(({ value, label }) => ({ value, label }))}
+                                    value={newBoxType}
+                                    onChange={(value) => value && setNewBoxType(value as BoxType)}
+                                    allowDeselect={false}
+                                    w={130}
+                                />
                                 <SegmentedControl
                                     fullWidth={narrow}
                                     orientation={narrow ? "vertical" : "horizontal"}
@@ -1215,11 +1292,39 @@ export default function PdfSignaturePlacement({
                         </Group>
 
                         {selectedField && cursorMode === "select" && (
-                            <Text size="xs" c="dimmed">
-                                Selected:{" "}
-                                {signatories.find((item) => item.id === selectedField.signatoryId)
-                                    ?.name ?? "Signatory"}
-                            </Text>
+                            <Group gap="md">
+                                <Text size="xs" c="dimmed">
+                                    Selected:{" "}
+                                    {signatories.find(
+                                        (item) => item.id === selectedField.signatoryId,
+                                    )?.name ?? "Signatory"}
+                                    , {boxType(selectedField.type).noun}
+                                </Text>
+                                <Select
+                                    aria-label="Box type"
+                                    size="xs"
+                                    data={BOX_TYPES.map(({ value, label }) => ({ value, label }))}
+                                    value={selectedField.type}
+                                    onChange={(value) =>
+                                        value &&
+                                        updateField(selectedField.id, { type: value as BoxType })
+                                    }
+                                    allowDeselect={false}
+                                    w={130}
+                                />
+                                {selectedField.type === "text" && (
+                                    <Checkbox
+                                        size="xs"
+                                        label="Must be filled in"
+                                        checked={selectedField.required}
+                                        onChange={(event) =>
+                                            updateField(selectedField.id, {
+                                                required: event.currentTarget.checked,
+                                            })
+                                        }
+                                    />
+                                )}
+                            </Group>
                         )}
                     </Stack>
                 ) : preparingDocument ? (

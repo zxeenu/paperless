@@ -108,6 +108,8 @@ export default function SignaturePlacementPage({
                     width: field.width,
                     height: field.height,
                     rotation: field.rotation,
+                    type: field.type,
+                    required: field.required,
                     locked: !participant.editable,
                     label: participant.name,
                 },
@@ -140,10 +142,20 @@ export default function SignaturePlacementPage({
         setDirty(true);
     }
 
-    const assignedSignatories = useMemo(
+    // Date and text boxes go beside a signature; only a signature box is somewhere to sign.
+    const canSign = useMemo(
         () =>
-            signatories.filter((person) => fields.some((field) => field.signatoryId === person.id)),
-        [fields, signatories],
+            new Set(
+                fields
+                    .filter((field) => field.type === "signature" || field.type === "initials")
+                    .map((field) => field.signatoryId),
+            ),
+        [fields],
+    );
+
+    const assignedSignatories = useMemo(
+        () => signatories.filter((person) => canSign.has(person.id)),
+        [canSign, signatories],
     );
 
     const completedLevels = useMemo(
@@ -151,11 +163,9 @@ export default function SignaturePlacementPage({
             levels.filter(
                 (level) =>
                     level.signatories.length > 0 &&
-                    level.signatories.every((id) =>
-                        fields.some((field) => field.signatoryId === id),
-                    ),
+                    level.signatories.every((id) => canSign.has(id)),
             ),
-        [levels, fields],
+        [levels, canSign],
     );
 
     const allPlacementComplete =
@@ -225,6 +235,8 @@ export default function SignaturePlacementPage({
                                 width: field.width,
                                 height: field.height,
                                 rotation: Math.round(field.rotation),
+                                type: field.type,
+                                required: field.required,
                             },
                         ];
                     }),
@@ -408,7 +420,7 @@ export default function SignaturePlacementPage({
 
             {!running && allPlacementComplete && (
                 <Alert color="teal" title="All signatories have signature boxes">
-                    Every person in the workflow has at least one assigned box.
+                    Every person in the workflow has at least one signature box.
                 </Alert>
             )}
 

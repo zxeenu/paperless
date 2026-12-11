@@ -3,7 +3,7 @@ use app::events::user_notified::UserNotified;
 use app::models::PermissionName;
 use app::models::{
     Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, Tenant, TenantUser, User, WorkflowLevelStatus, WorkflowStatus,
+    DocumentWorkflowParticipant, Tenant, TenantUser, User, WorkflowFieldType, WorkflowLevelStatus, WorkflowStatus,
 };
 use app::testing::grant;
 use laravel::broadcast;
@@ -437,6 +437,58 @@ async fn saving_placement_replaces_the_boxes(app: Application) -> laravel::Resul
 }
 
 #[laravel::test]
+async fn boxes_are_placed_as_signature_date_or_text(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .create()
+        .await?;
+    let workflow = draft_workflow(&document, &[&user]).await?;
+    let participant = participant_of(&user).await?;
+    let typed = |x: f64, kind: &str, required: bool| {
+        let mut box_ = field(participant.id, x);
+        box_["type"] = json!(kind);
+        box_["required"] = json!(required);
+        box_
+    };
+
+    app.put(format!("/workflows/{}/fields", workflow.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .json(json!({ "fields": [
+            field(participant.id, 0.1),
+            typed(0.2, "date", false),
+            typed(0.3, "text", false),
+            typed(0.4, "text", true),
+        ] }))
+        .await
+        .assert_ok()
+        .assert_json_path_where("fields", |fields: Vec<serde_json::Value>| {
+            fields.iter().filter(|field| field["type"] == "text").count() == 2
+        });
+
+    let fields = DocumentWorkflowField::query()
+        .order_by(DocumentWorkflowField::x.asc())
+        .get()
+        .await?;
+    let kinds: Vec<(WorkflowFieldType, bool)> = fields.iter().map(|field| (field.r#type, field.required)).collect();
+    // Only a text box may be optional; the rest are always filled.
+    assert_eq!(
+        kinds,
+        vec![
+            (WorkflowFieldType::Signature, true),
+            (WorkflowFieldType::Date, true),
+            (WorkflowFieldType::Text, false),
+            (WorkflowFieldType::Text, true),
+        ]
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn boxes_must_belong_to_the_workflow_and_fit_on_the_page(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
@@ -670,6 +722,15 @@ async fn a_draft_cannot_start_until_everyone_has_a_box(app: Application) -> lara
             DocumentWorkflowField::document_workflow_participant,
             &participant_of(&placed).await?,
         )
+        .create()
+        .await?;
+    // A text box beside a signature isn't somewhere to sign.
+    DocumentWorkflowField::factory()
+        .for_(
+            DocumentWorkflowField::document_workflow_participant,
+            &participant_of(&waiting).await?,
+        )
+        .state(|field, _| field.r#type(WorkflowFieldType::Text))
         .create()
         .await?;
 

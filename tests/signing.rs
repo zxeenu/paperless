@@ -1,11 +1,12 @@
 use app::models::{
     Document, DocumentDownload, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
-    DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowSigningAttempt, IdentityConfirmation,
-    NotificationDelivery, NotificationType, PermissionName, SigningSource, Tenant, TenantUser, User,
-    UserSignatureDocument, WorkflowFieldType, WorkflowStatus,
+    DocumentWorkflowFieldValue, DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowSigningAttempt,
+    IdentityConfirmation, NotificationDelivery, NotificationType, PermissionName, SigningSource, Tenant, TenantUser,
+    User, UserSignatureDocument, WorkflowFieldType, WorkflowStatus,
 };
 use app::signing::{self, Trigger, fonts};
 use app::testing::{grant, pdf};
+use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
 use sha2::{Digest, Sha256};
@@ -354,6 +355,47 @@ async fn the_trail_shows_times_in_utc_and_the_organizations_timezone(_app: Appli
         "{}\n",
         maldives(&log.created_at).strftime("%Y-%m-%d %H:%M:%S +05:00")
     )));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn text_boxes_print_what_was_typed(_app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3")?;
+    let approved = approved_workflow().await?;
+    let participant = DocumentWorkflowParticipant::query()
+        .filter(DocumentWorkflowParticipant::user_id.eq(approved.signatory.id))
+        .first_or_fail()
+        .await?;
+    let reference = DocumentWorkflowField::factory()
+        .for_(DocumentWorkflowField::document_workflow_participant, &participant)
+        .state(|field, _| field.r#type(WorkflowFieldType::Text))
+        .create()
+        .await?;
+    // An optional box left empty stays empty.
+    DocumentWorkflowField::factory()
+        .for_(DocumentWorkflowField::document_workflow_participant, &participant)
+        .optional()
+        .state(|field, _| field.r#type(WorkflowFieldType::Text))
+        .create()
+        .await?;
+    create!(DocumentWorkflowFieldValue {
+        document_workflow_field_id: reference.id,
+        value: "PO-2291 ޢަލީ",
+    })
+    .await?;
+
+    signing::sign(approved.workflow.id).await?;
+
+    let workflow = DocumentWorkflow::find_or_fail(approved.workflow.id).await?;
+    let signed = Document::find_or_fail(workflow.signed_document_id.expect("the signed copy was made")).await?;
+    let pdf = lopdf::Document::load_mem(&storage::get(&signed.storage_key).await?).unwrap();
+    let page = fonts::page_text(&pdf, pdf.get_pages()[&1]);
+
+    // Thaana reads back in the order it's drawn, right to left.
+    let thaana: String = "ޢަލީ".chars().rev().collect();
+    assert!(page.contains("PO-2291"), "{page}");
+    assert!(page.contains(&thaana), "{page}");
 
     Ok(())
 }

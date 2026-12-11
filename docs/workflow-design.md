@@ -232,14 +232,13 @@ Send both email and in-app notifications for workflow start, level activation, p
 ## 14. Future Considerations
 
 - Additional workflow and interactive PDF field types.
-- Completed field values (text boxes) and their own persistence model (see Notes).
 - Document versioning/supersession, advanced recall rules, and workflow templates.
 
-Already built from this list: saved signature images (`user_signature_documents`), the audit log (`document_workflow_audit_logs`), and notification preferences at platform, organization and member level.
+Already built from this list: saved signature images (`user_signature_documents`), the audit log (`document_workflow_audit_logs`), notification preferences at platform, organization and member level, and completed text boxes (`document_workflow_field_values`, see Notes).
 
 ## 15. Notes
 
-Completed signature submissions should have their own persistence model. This keeps placement instructions intact and provides an audit trail of what each participant actually submitted.
+Completed signature submissions should have their own persistence model. This keeps placement instructions intact and provides an audit trail of what each participant actually submitted. As built: what a signatory types into a text box is a `document_workflow_field_values` row, one per box, written in the approval's transaction; the signature itself stays recorded on the participant (`user_signature_document_id` and `user_signature_sha256`).
 
 ## 16. State Machine Implementation Sketch (Illustrative)
 

@@ -23781,6 +23781,13 @@
                     "confirmation": {
                         "type": ["string", "null"],
                         "description": "A code from their authenticator app, or their password if they don't use one, when the\norganization asks signatories to confirm it's them."
+                    },
+                    "texts": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TypedText"
+                        },
+                        "description": "What the signatory typed into each of their text boxes, to approve."
                     }
                 },
                 "required": ["decision"]
@@ -24312,6 +24319,16 @@
                         "format": "int16",
                         "minimum": -32768,
                         "maximum": 32767
+                    },
+                    "type": {
+                        "$ref": "#/components/schemas/WorkflowFieldType",
+                        "description": "What fills the box: the signature (the default), the day it's signed, or text the\nsignatory types.",
+                        "default": "signature"
+                    },
+                    "required": {
+                        "type": "boolean",
+                        "description": "Whether a text box must be filled in to approve. Other boxes are always filled.",
+                        "default": true
                     }
                 },
                 "required": ["participant_id", "page", "x", "y", "width", "height", "rotation"]
@@ -26137,6 +26154,13 @@
                         "format": "int16",
                         "minimum": -32768,
                         "maximum": 32767
+                    },
+                    "type": {
+                        "$ref": "#/components/schemas/WorkflowFieldType"
+                    },
+                    "required": {
+                        "type": "boolean",
+                        "description": "Whether a text box must be filled in to approve."
                     }
                 },
                 "required": [
@@ -26147,7 +26171,9 @@
                     "y",
                     "width",
                     "height",
-                    "rotation"
+                    "rotation",
+                    "type",
+                    "required"
                 ],
                 "description": "A signature box, positioned and sized as fractions (0–1) of its page."
             },
@@ -27435,9 +27461,13 @@
                     "height": {
                         "type": "number",
                         "format": "double"
+                    },
+                    "required": {
+                        "type": "boolean",
+                        "description": "Whether a text box must be filled in to approve."
                     }
                 },
-                "required": ["id", "type", "page", "x", "y", "width", "height"]
+                "required": ["id", "type", "page", "x", "y", "width", "height", "required"]
             },
             "ReviewParticipation": {
                 "type": "object",
@@ -28673,6 +28703,20 @@
                     }
                 },
                 "required": ["title", "enabled", "required", "recovery_codes_left"]
+            },
+            "TypedText": {
+                "type": "object",
+                "properties": {
+                    "field_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "value": {
+                        "type": ["string", "null"],
+                        "description": "Kept to one line; see `MAX_TEXT_CHARS` for the most a box takes. Blank leaves it empty."
+                    }
+                },
+                "required": ["field_id"]
             },
             "UpdateConfigRequest": {
                 "type": "object",

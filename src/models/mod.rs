@@ -5,6 +5,7 @@ pub mod document_workflow;
 pub mod document_workflow_audit_log;
 pub mod document_workflow_comment;
 pub mod document_workflow_field;
+pub mod document_workflow_field_value;
 pub mod document_workflow_level;
 pub mod document_workflow_participant;
 pub mod document_workflow_recall;
@@ -45,6 +46,7 @@ pub use document_workflow::{
 pub use document_workflow_audit_log::{AuditActorType, DocumentWorkflowAuditLog, DocumentWorkflowAuditLogFactory};
 pub use document_workflow_comment::{DocumentWorkflowComment, DocumentWorkflowCommentFactory};
 pub use document_workflow_field::{DocumentWorkflowField, DocumentWorkflowFieldFactory, WorkflowFieldType};
+pub use document_workflow_field_value::DocumentWorkflowFieldValue;
 pub use document_workflow_level::{DocumentWorkflowLevel, DocumentWorkflowLevelFactory, WorkflowLevelStatus};
 pub use document_workflow_participant::{
     CantSign, DocumentWorkflowParticipant, DocumentWorkflowParticipantFactory, IdentityConfirmation, ParticipantStatus,

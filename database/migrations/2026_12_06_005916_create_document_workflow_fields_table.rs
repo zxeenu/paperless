@@ -38,6 +38,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
                 .name("document_workflow_fields_participant_tenant_foreign");
 
             table.index(["document_workflow_participant_id"]);
+            table.unique(["id", "tenant_id"]);
 
             // Positions and sizes are fractions of the page; whether a box fits on the page is
             // checked by the app, which allows for rounding at the edge.

@@ -7,6 +7,8 @@ pub mod audit_trail;
 pub mod fonts;
 pub mod stamp;
 
+use std::collections::HashMap;
+
 use laravel::db::{self, sqlx::types::uuid};
 use laravel::http::StatusCode;
 use laravel::model::create;
@@ -17,9 +19,9 @@ use sha2::{Digest, Sha256};
 
 use crate::models::{
     AuditActorType, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
-    DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowSigningAttempt, NotificationType,
-    ParticipantStatus, SigningSource, Tenant, TenantOwned, User, UserSignatureDocument, WorkflowAction,
-    WorkflowFieldType,
+    DocumentWorkflowFieldValue, DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowSigningAttempt,
+    NotificationType, ParticipantStatus, SigningSource, Tenant, TenantOwned, User, UserSignatureDocument,
+    WorkflowAction, WorkflowFieldType,
 };
 use crate::notifications::{Notification, notify};
 use crate::ops;
@@ -541,11 +543,13 @@ fn mono(label: &str, value: &str) -> Entry {
     }
 }
 
-/// What one signatory approved with: the image recorded when they signed, and their boxes.
+/// What one signatory approved with: the image recorded when they signed, their boxes, and
+/// what they typed into their text boxes, by box.
 struct RecordedSignature {
     image: Vec<u8>,
     signed_at: Option<Timestamp>,
     fields: Vec<DocumentWorkflowField>,
+    texts: HashMap<uuid::Uuid, String>,
 }
 
 async fn recorded_signatures(workflow: &DocumentWorkflow) -> laravel::Result<Vec<RecordedSignature>> {
@@ -600,24 +604,35 @@ async fn recorded_signatures(workflow: &DocumentWorkflow) -> laravel::Result<Vec
             .await?;
         let fields = owned_by(fields, workflow.tenant_id)?;
 
+        let field_ids: Vec<uuid::Uuid> = fields.iter().map(|field| field.id).collect();
+        let values = DocumentWorkflowFieldValue::query()
+            .filter(DocumentWorkflowFieldValue::document_workflow_field_id.is_in(&field_ids))
+            .get()
+            .await?;
+        let texts = owned_by(values, workflow.tenant_id)?
+            .into_iter()
+            .map(|value| (value.document_workflow_field_id, value.value))
+            .collect();
+
         signatures.push(RecordedSignature {
             image,
             signed_at: participant.decision_at,
             fields,
+            texts,
         });
     }
 
     Ok(signatures)
 }
 
-/// Signature and initials boxes get the signature image, date boxes the day they signed. Text
-/// boxes have nothing recorded to fill them with yet, so they stay empty.
+/// Signature and initials boxes get the signature image, date boxes the day they signed, and text
+/// boxes what they typed; an optional one left empty stays empty.
 /// `image` is the index of the signatory's image among those sent with the stamps.
 fn stamp_for(field: &DocumentWorkflowField, image: usize, signed: &RecordedSignature) -> Option<Stamp> {
     let content = match field.r#type {
         WorkflowFieldType::Signature | WorkflowFieldType::Initials => StampContent::Image(image),
         WorkflowFieldType::Date => StampContent::Text(signed_on(signed.signed_at.as_ref()?)),
-        WorkflowFieldType::Text => return None,
+        WorkflowFieldType::Text => StampContent::Text(signed.texts.get(&field.id)?.clone()),
     };
 
     Some(Stamp {

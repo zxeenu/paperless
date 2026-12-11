@@ -159,6 +159,9 @@ impl DocumentWorkflowAuditLog {
             Some("password") => details.push("Identity confirmed with their password".into()),
             _ => {}
         }
+        for entry in list("typed") {
+            details.push(format!("Typed “{}” on page {}", text(&entry["value"]), entry["page"]));
+        }
         for level in list("level_signatories") {
             let names: Vec<String> = level["signatories"]
                 .as_array()

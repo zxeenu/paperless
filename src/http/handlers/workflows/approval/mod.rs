@@ -22,11 +22,13 @@ pub enum Decision {
     Reject { reason: String },
 }
 
-/// A decision, and how the signatory confirmed it was them when they made it, if they did.
+/// A decision, how the signatory confirmed it was them when they made it, if they did, and
+/// what they typed into their text boxes, by box, to approve.
 #[derive(Clone)]
 pub struct Decided {
     pub decision: Decision,
     pub confirmed_with: Option<IdentityConfirmation>,
+    pub texts: Vec<(uuid::Uuid, String)>,
 }
 
 impl From<Decision> for Decided {
@@ -34,6 +36,7 @@ impl From<Decision> for Decided {
         Self {
             decision,
             confirmed_with: None,
+            texts: Vec::new(),
         }
     }
 }
@@ -122,7 +125,17 @@ async fn decide_in_transaction(
     // Each step is boxed so no single future grows large enough to overflow the stack.
     let confirmed_with = decided.confirmed_with;
     match decided.decision {
-        Decision::Approve => Box::pin(approve(&workflow, &level, &participant, actor, confirmed_with)).await?,
+        Decision::Approve => {
+            Box::pin(approve(
+                &workflow,
+                &level,
+                &participant,
+                actor,
+                confirmed_with,
+                &decided.texts,
+            ))
+            .await?
+        }
         Decision::Reject { reason } => Box::pin(reject(&workflow, &participant, actor, reason, confirmed_with)).await?,
     }
 
@@ -135,10 +148,11 @@ async fn approve(
     participant: &DocumentWorkflowParticipant,
     actor: &User,
     confirmed_with: Option<IdentityConfirmation>,
+    texts: &[(uuid::Uuid, String)],
 ) -> laravel::Result<()> {
-    match workflow.r#type {
-        WorkflowType::ElectronicSignature => electronic_signature::approve(workflow, participant).await?,
-    }
+    let typed = match workflow.r#type {
+        WorkflowType::ElectronicSignature => electronic_signature::approve(workflow, participant, texts).await?,
+    };
 
     let updated = DocumentWorkflowParticipant::query()
         .filter(
@@ -160,7 +174,7 @@ async fn approve(
         "participant.approved",
         "document_workflow_participant",
         participant.id,
-        Some(json!({ "identity_confirmed_with": confirmed_with })),
+        Some(json!({ "identity_confirmed_with": confirmed_with, "typed": typed })),
     )
     .await?;
 
