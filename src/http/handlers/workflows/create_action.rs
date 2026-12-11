@@ -8,11 +8,11 @@ use laravel::validation::ValidRequest;
 use route_macros::post;
 use serde::Serialize;
 
-use super::draft::{SaveWorkflowRequest, ensure_signatories_are_members};
+use super::draft::{SaveWorkflowRequest, ensure_signatories_are_members, snapshot};
 use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::models::{
-    Document, DocumentPolicy, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, RecallPolicy, User,
-    WorkflowStatus, WorkflowType,
+    Document, DocumentPolicy, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel,
+    DocumentWorkflowParticipant, RecallPolicy, User, WorkflowStatus, WorkflowType,
 };
 
 #[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
@@ -111,6 +111,17 @@ async fn create_draft(
                 .await?;
             }
         }
+
+        DocumentWorkflowAuditLog::record(
+            &workflow,
+            user,
+            "workflow.created",
+            Some(serde_json::json!({
+                "name": workflow.name,
+                "level_signatories": snapshot(workflow.id).await?,
+            })),
+        )
+        .await?;
 
         Ok(workflow)
     })

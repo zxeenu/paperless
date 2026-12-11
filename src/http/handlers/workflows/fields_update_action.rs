@@ -1,6 +1,6 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::StatusCode;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use laravel::db::{self, sqlx::types::uuid};
 use laravel::http::Json;
@@ -16,8 +16,8 @@ use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::messages::Message;
 use crate::models::User;
 use crate::models::{
-    DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowPolicy, WorkflowAction, WorkflowFieldType,
+    DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
+    DocumentWorkflowParticipant, DocumentWorkflowPolicy, WorkflowAction, WorkflowFieldType,
 };
 
 /// Rounding to the 7 decimal places the database stores can push a box past the page edge
@@ -77,7 +77,7 @@ pub async fn handler(
 
     ensure_fields_are_placeable(&request.fields, &participant_ids)?;
 
-    let fields = replace_fields(&workflow, &participant_ids, &request.fields).await?;
+    let fields = replace_fields(&workflow, &user, &participant_ids, &request.fields).await?;
 
     Ok(Json(UpdateFieldsResponse {
         fields: fields.iter().map(PlacementField::from).collect(),
@@ -138,6 +138,7 @@ fn ensure_fields_are_placeable(fields: &[FieldInput], participant_ids: &[uuid::U
 
 async fn replace_fields(
     workflow: &DocumentWorkflow,
+    actor: &User,
     participant_ids: &[uuid::Uuid],
     fields: &[FieldInput],
 ) -> laravel::Result<Vec<DocumentWorkflowField>> {
@@ -150,6 +151,8 @@ async fn replace_fields(
             .await?
             .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?
             .ensure_allows(WorkflowAction::PlaceFields)?;
+
+        let before = box_counts(participant_ids).await?;
 
         // A draft has no decisions to preserve, so its boxes are replaced rather than soft-deleted.
         DocumentWorkflowField::query()
@@ -176,9 +179,63 @@ async fn replace_fields(
             );
         }
 
+        record_placement(workflow, actor, participant_ids, &before).await?;
+
         Ok(created)
     })
     .await
+}
+
+async fn box_counts(participant_ids: &[uuid::Uuid]) -> laravel::Result<HashMap<uuid::Uuid, usize>> {
+    let mut counts = HashMap::new();
+    for participant_id in DocumentWorkflowField::query()
+        .filter(DocumentWorkflowField::document_workflow_participant_id.is_in(participant_ids))
+        .pluck(DocumentWorkflowField::document_workflow_participant_id)
+        .await?
+    {
+        *counts.entry(participant_id).or_default() += 1;
+    }
+
+    Ok(counts)
+}
+
+/// A `workflow.fields_placed` entry: each signatory's boxes before and after, as they were
+/// called then. Boxes can move without their count changing, so every save is recorded.
+async fn record_placement(
+    workflow: &DocumentWorkflow,
+    actor: &User,
+    participant_ids: &[uuid::Uuid],
+    before: &HashMap<uuid::Uuid, usize>,
+) -> laravel::Result<()> {
+    let after = box_counts(participant_ids).await?;
+    let participants = DocumentWorkflowParticipant::query()
+        .filter(DocumentWorkflowParticipant::id.is_in(participant_ids))
+        .with(DocumentWorkflowParticipant::user)
+        .order_by(DocumentWorkflowParticipant::created_at.asc())
+        .get()
+        .await?;
+
+    let boxes: Vec<_> = participants
+        .iter()
+        .map(|participant| {
+            serde_json::json!({
+                "name": participant.user.name,
+                "email": participant.user.email,
+                "from": before.get(&participant.id).copied().unwrap_or(0),
+                "to": after.get(&participant.id).copied().unwrap_or(0),
+            })
+        })
+        .collect();
+
+    DocumentWorkflowAuditLog::record(
+        workflow,
+        actor,
+        "workflow.fields_placed",
+        Some(serde_json::json!({ "boxes": boxes })),
+    )
+    .await?;
+
+    Ok(())
 }
 
 fn fraction(value: f64) -> laravel::Result<Decimal> {

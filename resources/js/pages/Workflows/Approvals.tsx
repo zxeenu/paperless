@@ -100,6 +100,11 @@ function History({ history }: Pick<PageProps, "history">) {
                                         Done by {entry.impersonator_name}, impersonating
                                     </Text>
                                 )}
+                                {entry.details.map((detail) => (
+                                    <Text key={detail} size="xs" c="dimmed">
+                                        {detail}
+                                    </Text>
+                                ))}
                                 <Text size="xs" c="dimmed">
                                     {formatDate(entry.created_at)}
                                 </Text>

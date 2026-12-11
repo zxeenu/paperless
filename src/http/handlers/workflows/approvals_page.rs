@@ -149,6 +149,8 @@ pub struct ApprovalHistoryEntry {
     pub actor_name: Option<String>,
     /// Who really did it, when they were impersonating `actor_name`.
     pub impersonator_name: Option<String>,
+    /// What it involved, one line each, as the signed copy's audit trail says it.
+    pub details: Vec<String>,
     pub created_at: String,
 }
 
@@ -186,6 +188,7 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
             action: entry.action.clone(),
             actor_name: entry.actor().map(|(name, _)| name),
             impersonator_name: entry.impersonated_by().map(|(name, _)| name),
+            details: entry.details(),
             created_at: entry.created_at.to_string(),
         })
         .collect();

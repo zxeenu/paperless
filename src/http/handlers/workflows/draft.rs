@@ -1,12 +1,14 @@
-//! The levels and signatories of a draft workflow, as the builder sends them.
+//! The levels and signatories of a draft workflow, as the builder sends them, and as its audit
+//! entries record them.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use laravel::db::sqlx::types::uuid;
 use laravel::validation::{InvalidInput, Validate};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
 
-use crate::models::TenantUser;
+use crate::models::{DocumentWorkflowLevel, DocumentWorkflowParticipant, TenantUser};
 
 #[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
 #[validate(authenticated)]
@@ -59,4 +61,132 @@ pub async fn ensure_signatories_are_members(
     }
 
     Ok(())
+}
+
+/// A signatory as the audit log keeps them: as they were called at the time.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SignatorySnapshot {
+    pub id: uuid::Uuid,
+    pub name: String,
+    pub email: String,
+}
+
+/// A level and its signatories, in order.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct LevelSnapshot {
+    pub level: i16,
+    pub name: String,
+    pub signatories: Vec<SignatorySnapshot>,
+}
+
+/// The draft's levels and signatories as they stand, for its audit entries.
+pub async fn snapshot(workflow_id: uuid::Uuid) -> laravel::Result<Vec<LevelSnapshot>> {
+    let levels = DocumentWorkflowLevel::query()
+        .filter(
+            DocumentWorkflowLevel::document_workflow_id.eq(workflow_id) & DocumentWorkflowLevel::deleted_at.is_null(),
+        )
+        .order_by(DocumentWorkflowLevel::level.asc())
+        .get()
+        .await?;
+    let level_ids: Vec<uuid::Uuid> = levels.iter().map(|level| level.id).collect();
+    let participants = DocumentWorkflowParticipant::query()
+        .filter(
+            DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
+                & DocumentWorkflowParticipant::deleted_at.is_null(),
+        )
+        .with(DocumentWorkflowParticipant::user)
+        .order_by(DocumentWorkflowParticipant::created_at.asc())
+        .get()
+        .await?;
+
+    Ok(levels
+        .iter()
+        .map(|level| LevelSnapshot {
+            level: level.level,
+            name: level.name.clone().unwrap_or_else(|| format!("Level {}", level.level)),
+            signatories: participants
+                .iter()
+                .filter(|participant| participant.document_workflow_level_id == level.id)
+                .map(|participant| SignatorySnapshot {
+                    id: participant.user_id,
+                    name: participant.user.name.clone(),
+                    email: participant.user.email.clone(),
+                })
+                .collect(),
+        })
+        .collect())
+}
+
+/// What a draft edit changed, for its `workflow.updated` entry: the name, how many levels, level
+/// names, and who was added, removed or moved. `None` when nothing did.
+pub fn changes(
+    name_before: &str,
+    name_after: &str,
+    before: &[LevelSnapshot],
+    after: &[LevelSnapshot],
+) -> Option<serde_json::Value> {
+    let placed = |levels: &[LevelSnapshot]| -> HashMap<uuid::Uuid, (SignatorySnapshot, i16)> {
+        levels
+            .iter()
+            .flat_map(|level| {
+                level
+                    .signatories
+                    .iter()
+                    .map(move |signatory| (signatory.id, (signatory.clone(), level.level)))
+            })
+            .collect()
+    };
+    let (was, now) = (placed(before), placed(after));
+    let entry = |signatory: &SignatorySnapshot, level: i16| json!({ "name": signatory.name, "email": signatory.email, "level": level });
+
+    let mut added: Vec<_> = now
+        .values()
+        .filter(|(signatory, _)| !was.contains_key(&signatory.id))
+        .map(|(signatory, level)| (*level, entry(signatory, *level)))
+        .collect();
+    let mut removed: Vec<_> = was
+        .values()
+        .filter(|(signatory, _)| !now.contains_key(&signatory.id))
+        .map(|(signatory, level)| (*level, entry(signatory, *level)))
+        .collect();
+    let mut moved: Vec<_> = now
+        .values()
+        .filter_map(|(signatory, level)| {
+            let (_, from) = was.get(&signatory.id)?;
+            (from != level).then(|| {
+                (
+                    *level,
+                    json!({ "name": signatory.name, "email": signatory.email, "from": from, "to": level }),
+                )
+            })
+        })
+        .collect();
+    for list in [&mut added, &mut removed, &mut moved] {
+        list.sort_by(|(a, x), (b, y)| a.cmp(b).then_with(|| x["name"].as_str().cmp(&y["name"].as_str())));
+    }
+
+    let renamed_levels: Vec<_> = before
+        .iter()
+        .zip(after)
+        .filter(|(was, now)| was.name != now.name)
+        .map(|(was, now)| json!({ "level": now.level, "from": was.name, "to": now.name }))
+        .collect();
+
+    let mut changes = serde_json::Map::new();
+    if name_before != name_after {
+        changes.insert("name".into(), json!({ "from": name_before, "to": name_after }));
+    }
+    if before.len() != after.len() {
+        changes.insert("levels".into(), json!({ "from": before.len(), "to": after.len() }));
+    }
+    for (key, list) in [("added", added), ("removed", removed), ("moved", moved)] {
+        if !list.is_empty() {
+            changes.insert(key.into(), list.into_iter().map(|(_, entry)| entry).collect());
+        }
+    }
+    if !renamed_levels.is_empty() {
+        changes.insert("renamed_levels".into(), renamed_levels.into());
+    }
+
+    (!changes.is_empty()).then(|| changes.into())
 }

@@ -420,14 +420,7 @@ fn event(log: &DocumentWorkflowAuditLog) -> Entry {
     if let Some((name, email)) = log.impersonated_by() {
         details.push(format!("Done by {name} <{email}>, impersonating them"));
     }
-    if let Some(metadata) = &log.metadata {
-        if let Some(level) = metadata.get("level").and_then(serde_json::Value::as_i64) {
-            details.push(format!("Level {level}"));
-        }
-        if let Some(reason) = metadata.get("reason").and_then(serde_json::Value::as_str) {
-            details.push(format!("Reason: {reason}"));
-        }
-    }
+    details.extend(log.details());
 
     Entry::Event {
         at: utc(&log.created_at),
@@ -441,6 +434,8 @@ fn event(log: &DocumentWorkflowAuditLog) -> Entry {
 fn describe(action: &str) -> String {
     match action {
         "workflow.created" => "created the workflow",
+        "workflow.updated" => "changed the draft",
+        "workflow.fields_placed" => "placed the signature boxes",
         "workflow.started" => "started the workflow",
         "participant.approved" => "approved and signed",
         "participant.rejected" => "rejected the document",

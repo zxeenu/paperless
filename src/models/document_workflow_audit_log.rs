@@ -79,6 +79,117 @@ impl DocumentWorkflowAuditLog {
     }
 }
 
+impl DocumentWorkflowAuditLog {
+    /// Records that `actor` did `action` to the workflow, with what it involved.
+    pub async fn record(
+        workflow: &DocumentWorkflow,
+        actor: &User,
+        action: &str,
+        metadata: Option<serde_json::Value>,
+    ) -> laravel::Result<Self> {
+        create!(DocumentWorkflowAuditLog {
+            document_workflow_id: workflow.id,
+            tenant_id: workflow.tenant_id,
+            actor_type: AuditActorType::User,
+            user_id: Some(actor.id),
+            action: action,
+            subject_type: Some("document_workflow"),
+            subject_id: Some(workflow.id),
+            metadata: metadata,
+        })
+        .await
+    }
+
+    /// What the entry's metadata says, one line each, for the signed copy's audit trail and the
+    /// approvals page: the level, a reason, how identity was confirmed, and what a draft edit or
+    /// box placement changed.
+    pub fn details(&self) -> Vec<String> {
+        let Some(metadata) = &self.metadata else {
+            return Vec::new();
+        };
+        let text = |value: &serde_json::Value| value.as_str().unwrap_or_default().to_string();
+        let list = |key: &str| {
+            metadata
+                .get(key)
+                .and_then(serde_json::Value::as_array)
+                .cloned()
+                .unwrap_or_default()
+        };
+        let person = |entry: &serde_json::Value| format!("{} <{}>", text(&entry["name"]), text(&entry["email"]));
+        let mut details = Vec::new();
+
+        if let Some(name) = metadata.get("name") {
+            match name {
+                serde_json::Value::String(name) => details.push(format!("Named “{name}”")),
+                changed => details.push(format!(
+                    "Renamed from “{}” to “{}”",
+                    text(&changed["from"]),
+                    text(&changed["to"])
+                )),
+            }
+        }
+        if let Some(level) = metadata.get("level").and_then(serde_json::Value::as_i64) {
+            details.push(format!("Level {level}"));
+        }
+        if let Some(reason) = metadata.get("reason").and_then(serde_json::Value::as_str) {
+            details.push(format!("Reason: {reason}"));
+        }
+        match metadata
+            .get("identity_confirmed_with")
+            .and_then(serde_json::Value::as_str)
+        {
+            Some("two_factor") => details.push("Identity confirmed with a two-factor code".into()),
+            Some("password") => details.push("Identity confirmed with their password".into()),
+            _ => {}
+        }
+        for level in list("level_signatories") {
+            let names: Vec<String> = level["signatories"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(person)
+                .collect();
+            details.push(format!("{}: {}", text(&level["name"]), names.join(", ")));
+        }
+        if let Some(levels) = metadata.get("levels") {
+            details.push(format!("Levels: {} → {}", levels["from"], levels["to"]));
+        }
+        for level in list("renamed_levels") {
+            details.push(format!(
+                "Level {} renamed from “{}” to “{}”",
+                level["level"],
+                text(&level["from"]),
+                text(&level["to"])
+            ));
+        }
+        for entry in list("added") {
+            details.push(format!("Added {} to level {}", person(&entry), entry["level"]));
+        }
+        for entry in list("removed") {
+            details.push(format!("Removed {} from level {}", person(&entry), entry["level"]));
+        }
+        for entry in list("moved") {
+            details.push(format!(
+                "Moved {} from level {} to level {}",
+                person(&entry),
+                entry["from"],
+                entry["to"]
+            ));
+        }
+        for entry in list("boxes") {
+            details.push(format!(
+                "{}: {} {} (was {})",
+                person(&entry),
+                entry["to"],
+                if entry["to"] == 1 { "box" } else { "boxes" },
+                entry["from"]
+            ));
+        }
+
+        details
+    }
+}
+
 fn recorded(name: &Option<String>, email: &Option<String>) -> Option<(String, String)> {
     Some((name.clone()?, email.clone()?))
 }

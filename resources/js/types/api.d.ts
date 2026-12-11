@@ -2086,6 +2086,8 @@ export interface components {
             actor_name?: string | null;
             /** @description Who really did it, when they were impersonating `actor_name`. */
             impersonator_name?: string | null;
+            /** @description What it involved, one line each, as the signed copy's audit trail says it. */
+            details: string[];
             created_at: string;
         };
         ApprovalLevel: {

@@ -10,12 +10,12 @@ use laravel::validation::ValidRequest;
 use route_macros::put;
 use serde::Serialize;
 
-use super::draft::{SaveWorkflowRequest, ensure_signatories_are_members};
+use super::draft::{SaveWorkflowRequest, changes, ensure_signatories_are_members, snapshot};
 use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::models::User;
 use crate::models::{
-    DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowPolicy, WorkflowAction,
+    DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
+    DocumentWorkflowParticipant, DocumentWorkflowPolicy, WorkflowAction,
 };
 
 #[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
@@ -46,13 +46,15 @@ pub async fn handler(
 
     ensure_signatories_are_members(workflow.tenant_id, &request.levels).await?;
 
-    update_draft(&workflow, &request).await?;
+    update_draft(&workflow, &user, &request).await?;
 
     Ok(Json(UpdateWorkflowResponse { id: workflow.id }))
 }
 
-async fn update_draft(workflow: &DocumentWorkflow, request: &SaveWorkflowRequest) -> laravel::Result<()> {
+async fn update_draft(workflow: &DocumentWorkflow, actor: &User, request: &SaveWorkflowRequest) -> laravel::Result<()> {
     db::transaction(async |_| {
+        let before = snapshot(workflow.id).await?;
+
         let existing_levels = DocumentWorkflowLevel::query()
             .filter(
                 DocumentWorkflowLevel::document_workflow_id.eq(workflow.id)
@@ -157,6 +159,12 @@ async fn update_draft(workflow: &DocumentWorkflow, request: &SaveWorkflowRequest
             .await?;
 
         laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
+
+        // Only what changed, and nothing when saving changed nothing.
+        let after = snapshot(workflow.id).await?;
+        if let Some(changes) = changes(&workflow.name, request.name.trim(), &before, &after) {
+            DocumentWorkflowAuditLog::record(workflow, actor, "workflow.updated", Some(changes)).await?;
+        }
 
         Ok(())
     })

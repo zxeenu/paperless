@@ -14,7 +14,6 @@ This file is near-term work. The security and compliance backlog, and ideas for 
     - [ ] Lock the workflow row first, as decisions and recalls do, and re-evaluate the level's progress in the same transaction.
     - [ ] Audit entries and a notification for removal and re-addition.
     - [ ] Add removal/re-addition races to `laravel dev:workflow-races`.
-- [ ] **Audit every workflow action.** Draft edits (`PUT /workflows/{id}`) and box placement (`PUT /workflows/{id}/fields`) write no audit entry; participant changes will need one when they land.
 - [ ] **Workflows don't get stuck when a signatory leaves.** Removing someone from an organization (`TenantUser::remove`) takes away their roles, grants, groups and shares, but not their place as a signatory: if they're in a running workflow's active level, they can't sign any more and nothing can move it on. Disabling an account does the same.
     - [ ] Before removing or disabling someone, show the running workflows they're a pending signatory in, and ask to replace them first (depends on changing signatories mid-flow, above).
     - [ ] An admin action to replace a departed or disabled signatory with another member, audited like any participant change.

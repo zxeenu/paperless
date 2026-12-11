@@ -21643,11 +21643,18 @@
                         "type": ["string", "null"],
                         "description": "Who really did it, when they were impersonating `actor_name`."
                     },
+                    "details": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "What it involved, one line each, as the signed copy's audit trail says it."
+                    },
                     "created_at": {
                         "type": "string"
                     }
                 },
-                "required": ["id", "action", "created_at"]
+                "required": ["id", "action", "details", "created_at"]
             },
             "ApprovalLevel": {
                 "type": "object",
