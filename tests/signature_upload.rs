@@ -114,7 +114,9 @@ async fn an_uploaded_png_becomes_the_users_signature(app: Application) -> larave
     assert_eq!(linked[0].document_id, document.id);
     assert_eq!(linked[0].tenant_id, tenant.id);
 
-    broadcasts.assert_broadcasted_where::<SignatureProcessed>(|event| event.payload == json!({ "saved": true }));
+    broadcasts.assert_broadcasted_where::<SignatureProcessed>(|event| {
+        event.payload == json!({ "saved": true, "reason": null })
+    });
     broadcasts.assert_broadcasted_where::<UserNotified>(|event| event.payload["type"] == "info");
 
     Ok(())
@@ -161,7 +163,12 @@ async fn a_file_that_is_not_a_png_is_thrown_away(app: Application) -> laravel::R
     let discarded = Document::find(document.id).await?.expect("the document row stays");
     assert!(discarded.deleted_at.is_some());
 
-    broadcasts.assert_broadcasted_where::<SignatureProcessed>(|event| event.payload == json!({ "saved": false }));
+    broadcasts.assert_broadcasted_where::<SignatureProcessed>(|event| {
+        event.payload["saved"] == false
+            && event.payload["reason"]
+                .as_str()
+                .is_some_and(|reason| reason.contains("1 MB"))
+    });
     broadcasts.assert_broadcasted_where::<UserNotified>(|event| event.payload["type"] == "error");
 
     Ok(())

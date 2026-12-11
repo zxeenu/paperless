@@ -2475,6 +2475,8 @@ export interface components {
             created_by_user_id?: string | null;
             upload_started: string;
             upload_ended?: string | null;
+            /** @description Where it stands with the malware scan; it's usable once `upload_ended` is set. */
+            scan_status: components["schemas"]["ScanStatus"];
             deactivated_at?: string | null;
             /** Format: uuid */
             deactivated_by_user_id?: string | null;
@@ -3956,6 +3958,11 @@ export interface components {
             url: string;
             uploaded_at: string;
         };
+        /**
+         * @description Where a file stands with the malware scanner. Only `Clean` and `NotScanned` files are ever
+         *     shown, downloaded or signed.
+         */
+        ScanStatus: "clean" | "not_scanned" | "pending" | "infected" | "failed";
         /** @description Which level's setting decided whether a notification goes out. */
         SettingLevel: ("platform" | "organization" | "user") | "default";
         SettingsPageProps: {

@@ -24,6 +24,36 @@ pub enum DocumentKind {
     Signed,
 }
 
+/// Where a file stands with the malware scanner. Only `Clean` and `NotScanned` files are ever
+/// shown, downloaded or signed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ScanStatus {
+    /// Made by the app, or uploaded where no scanner is configured (development only).
+    #[default]
+    NotScanned,
+    /// Passed the file checks and waits for the scanner; hidden until it answers.
+    Pending,
+    Clean,
+    /// Malware was found: the file is in quarantine and the document deleted.
+    Infected,
+    /// The scanner couldn't give an answer after several tries; still hidden, and tried again
+    /// later.
+    Failed,
+}
+
+impl ScanStatus {
+    /// Whether the file waits for a scan's answer: the first, or one tried again after failing.
+    pub fn awaits_scan(self) -> bool {
+        matches!(self, ScanStatus::Pending | ScanStatus::Failed)
+    }
+
+    /// Whether a file in this state may be used: shown, downloaded, put in a workflow or signed.
+    pub fn is_usable(self) -> bool {
+        matches!(self, ScanStatus::Clean | ScanStatus::NotScanned)
+    }
+}
+
 #[tenant_owned]
 #[versioned]
 #[model(hooks)]
@@ -58,6 +88,14 @@ pub struct Document {
     #[default]
     pub upload_check_attempts: i32,
 
+    #[default]
+    pub scan_status: ScanStatus,
+    /// What the scanner found, such as `Win.Test.EICAR_HDB-1`, or why the scan failed.
+    pub scan_result: Option<String>,
+    pub scanned_at: Option<Timestamp>,
+    pub quarantined_at: Option<Timestamp>,
+    pub quarantine_deleted_at: Option<Timestamp>,
+
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -88,6 +126,12 @@ impl Document {
     /// Storage tells the webhook about everything under `documents/`.
     pub fn storage_key_for(tenant_id: uuid::Uuid, name: &str) -> String {
         format!("{}{name}", Self::storage_folder(tenant_id))
+    }
+
+    /// Where an infected file is kept until it's deleted: outside `documents/`, so storage never
+    /// sends the webhook for it and nothing serves it.
+    pub fn quarantine_key(&self) -> String {
+        format!("quarantine/{}", self.storage_key)
     }
 
     /// The organization's folder in storage.

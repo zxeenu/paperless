@@ -1,3 +1,4 @@
+pub mod clamav;
 mod cors;
 mod database;
 pub mod domains;

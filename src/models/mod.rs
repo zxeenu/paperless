@@ -33,7 +33,7 @@ pub mod user_log;
 pub mod user_signature_document;
 mod versioned;
 
-pub use document::{Document, DocumentFactory, DocumentKind, DocumentPolicy};
+pub use document::{Document, DocumentFactory, DocumentKind, DocumentPolicy, ScanStatus};
 pub use document_workflow::{
     DocumentWorkflow, DocumentWorkflowFactory, DocumentWorkflowPolicy, RecallPolicy, WorkflowAction, WorkflowStatus,
     WorkflowType,

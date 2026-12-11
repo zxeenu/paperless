@@ -66,10 +66,12 @@ function LogoProcessedListener({
     onProcessed,
 }: {
     userId: string;
-    onProcessed: (saved: boolean) => void;
+    onProcessed: (saved: boolean, reason: string | null) => void;
 }) {
-    useEcho<{ saved: boolean }>(`users.${userId}`, ".LogoProcessed", (event) =>
-        onProcessed(event.saved),
+    useEcho<{ saved: boolean; reason: string | null }>(
+        `users.${userId}`,
+        ".LogoProcessed",
+        (event) => onProcessed(event.saved, event.reason),
     );
 
     return null;
@@ -80,6 +82,7 @@ export default function LogoForm({ logoUrl, tenantId, organizationName, onDone }
     const { user_id: userId } = useSharedPageProps();
     const [state, setState] = useState<UploadState>("idle");
     const [error, setError] = useState<string | null>(null);
+    const [notice, setNotice] = useState<string | null>(null);
     const busy = state !== "idle";
     const logoPath = tenantId ? `/platform/tenants/${tenantId}/logo` : "/organization/logo";
 
@@ -87,8 +90,11 @@ export default function LogoForm({ logoUrl, tenantId, organizationName, onDone }
         if (state !== "processing") return;
 
         const timer = window.setTimeout(() => {
+            // Still listening: the answer updates the logo whenever it comes.
             setState("idle");
-            setError("The logo is taking a while to check. Refresh the page in a moment.");
+            setNotice(
+                "The logo is still being checked for viruses. It appears here once it's done.",
+            );
         }, PROCESSING_TIMEOUT_MS);
 
         return () => window.clearTimeout(timer);
@@ -97,6 +103,7 @@ export default function LogoForm({ logoUrl, tenantId, organizationName, onDone }
     async function upload(file: File) {
         setState("uploading");
         setError(null);
+        setNotice(null);
 
         try {
             await uploadLogo(file, tenantId);
@@ -107,14 +114,15 @@ export default function LogoForm({ logoUrl, tenantId, organizationName, onDone }
         }
     }
 
-    function processed(saved: boolean) {
+    function processed(saved: boolean, reason: string | null) {
         setState("idle");
+        setNotice(null);
 
         // A rejection arrives as an error notification too; the text keeps it in view.
         if (saved) {
             router.reload({ onSuccess: () => onDone?.() });
         } else {
-            setError("Logos must be PNG, JPEG, GIF, WebP or BMP images of 1 MB or less.");
+            setError(reason ?? "The logo wasn't saved.");
         }
     }
 
@@ -171,6 +179,11 @@ export default function LogoForm({ logoUrl, tenantId, organizationName, onDone }
             {error && (
                 <Text size="sm" c="red">
                     {error}
+                </Text>
+            )}
+            {notice && (
+                <Text size="sm" c="dimmed">
+                    {notice}
                 </Text>
             )}
 

@@ -138,7 +138,8 @@ async fn managers_upload_a_logo_that_anyone_can_load(app: Application) -> larave
     assert!(logo.sha256.is_some());
     disk.assert_exists(&logo.storage_key).await;
 
-    broadcasts.assert_broadcasted_where::<LogoProcessed>(|event| event.payload == json!({ "saved": true }));
+    broadcasts
+        .assert_broadcasted_where::<LogoProcessed>(|event| event.payload == json!({ "saved": true, "reason": null }));
     broadcasts.assert_broadcasted_where::<UserNotified>(|event| event.payload["type"] == "info");
 
     // The login page shows it before anyone signs in.
@@ -288,7 +289,12 @@ async fn an_uploaded_file_that_isnt_the_declared_image_is_thrown_away(app: Appli
     assert!(Document::find_or_fail(logo.id).await?.deleted_at.is_some());
     disk.assert_missing(&logo.storage_key).await;
 
-    broadcasts.assert_broadcasted_where::<LogoProcessed>(|event| event.payload == json!({ "saved": false }));
+    broadcasts.assert_broadcasted_where::<LogoProcessed>(|event| {
+        event.payload["saved"] == false
+            && event.payload["reason"]
+                .as_str()
+                .is_some_and(|reason| reason.contains("1 MB"))
+    });
     broadcasts.assert_broadcasted_where::<UserNotified>(|event| event.payload["type"] == "error");
 
     Ok(())
@@ -381,7 +387,8 @@ async fn platform_admins_change_any_organizations_logo(app: Application) -> lara
     let logo = Tenant::find_or_fail(tenant.id).await?.logo_document_id.expect("a logo");
     assert_eq!(logo, pending.id);
     // The admin hears back, though they aren't in the organization.
-    broadcasts.assert_broadcasted_where::<LogoProcessed>(|event| event.payload == json!({ "saved": true }));
+    broadcasts
+        .assert_broadcasted_where::<LogoProcessed>(|event| event.payload == json!({ "saved": true, "reason": null }));
 
     app.get(&path)
         .header("Host", PLATFORM)

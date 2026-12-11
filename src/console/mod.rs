@@ -39,7 +39,7 @@ fn refused_command(args: &[String]) -> Option<&'static str> {
         .find(|command| args.iter().any(|arg| arg == command))
 }
 
-use crate::jobs::{CheckStaleUploads, SendHeartbeat};
+use crate::jobs::{CheckStaleUploads, PurgeQuarantine, SendHeartbeat};
 use crate::ops;
 
 #[schedule::tasks]
@@ -61,6 +61,7 @@ fn schedule(schedule: &mut Schedule) {
         .command("signing:check --alert")
         .daily_at("03:30")
         .on_one_runner();
+    schedule.job(PurgeQuarantine).daily_at("04:00").on_one_runner();
 
     schedule
         .job(SendHeartbeat)

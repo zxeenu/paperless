@@ -1,26 +1,36 @@
 //! Finishing uploads that went straight to storage through a presigned URL: checking the file,
-//! then completing the document or turning it away. Storage's webhook does it as soon as the file
-//! lands; [`crate::jobs::CheckStaleUploads`] catches the ones whose webhook never came.
+//! scanning it for malware, then completing the document or turning it away. Storage's webhook
+//! does it as soon as the file lands; [`crate::jobs::CheckStaleUploads`] catches the ones whose
+//! webhook never came, and scans that never finished.
 
+use laravel::db::sqlx::types::uuid;
 use laravel::http::StatusCode;
+use laravel::model::Model;
 use laravel::storage;
 use laravel::stream::StreamExt;
 use sha2::{Digest, Sha256};
 
-use crate::events::document_uploaded::{DocumentRefused, DocumentUploaded};
-use crate::events::logos::LogoUploaded;
-use crate::events::signatures::SignatureUploaded;
+use crate::config::clamav::ClamAv;
+use crate::events::document_uploaded::{DocumentRefused, DocumentScanning, DocumentUploaded};
+use crate::events::logos::{LogoProcessed, LogoUploaded};
+use crate::events::signatures::{SignatureProcessed, SignatureUploaded};
+use crate::jobs::ScanUpload;
+use crate::malware::{Scan, Scanner, Verdict};
 use crate::messages::Message;
-use crate::models::{Document, DocumentKind, DynamicPlatformConfig, NotificationType};
+use crate::models::{Document, DocumentKind, DynamicPlatformConfig, NotificationType, ScanStatus, UserLog};
 use crate::notifications::{Notification, notify};
+use serde_json::json;
 
 /// How many times to retry a write when the document keeps changing underneath us.
 const WRITE_ATTEMPTS: usize = 3;
 
-/// Checks a document's stored file and completes the upload, or refuses the file when it can't be
-/// a document. Does nothing to uploads that are already settled.
+/// Checks a document's stored file and hands it to the malware scanner, or refuses the file when
+/// it can't be a document. Does nothing to uploads that are already settled or being scanned.
 pub async fn finish(document: Document) -> laravel::Result<()> {
-    if document.upload_ended.is_some() || document.deleted_at.is_some() {
+    if document.upload_ended.is_some()
+        || document.deleted_at.is_some()
+        || document.scan_status != ScanStatus::NotScanned
+    {
         tracing::info!(key = document.storage_key, "Document already completed");
         return Ok(());
     }
@@ -70,11 +80,162 @@ pub async fn finish(document: Document) -> laravel::Result<()> {
         document.storage_key.clone(),
     );
 
-    if !complete_upload(document, size_bytes, sha256).await? {
-        tracing::info!(key, "Document already completed");
+    // Without a scanner, development completes uploads unscanned; production keeps them waiting
+    // for one, unusable, and the scan job tells ops why.
+    let scanner = laravel::resolve::<Scanner>().await?;
+    if !scanner.is_configured() && !laravel::config().app.env.is_production() {
+        if !complete_upload(document, size_bytes, sha256).await? {
+            tracing::info!(key, "Document already completed");
+            return Ok(());
+        }
+        return announce(document_id, tenant_id, kind, &key).await;
+    }
+
+    if !await_scan(document, size_bytes, sha256).await? {
+        tracing::info!(key, "Document already being scanned");
+        return Ok(());
+    }
+    if kind == DocumentKind::Document {
+        DocumentScanning { document_id, tenant_id }.dispatch().await?;
+    }
+    ScanUpload { document_id }.dispatch().await?;
+    Ok(())
+}
+
+/// Completes a scanned upload once the scanner found it clean, if the bytes it scanned are the
+/// ones checked on arrival. A file that changed in between is refused.
+pub async fn finish_scan(document: Document, scan: Scan) -> laravel::Result<()> {
+    if document.sha256.as_deref() != Some(scan.sha256.as_str()) {
+        return refuse(document, "changed while it was being checked".to_string()).await;
+    }
+
+    let (document_id, tenant_id, kind, key) = (
+        document.id,
+        document.tenant_id,
+        document.kind,
+        document.storage_key.clone(),
+    );
+    match scan.verdict {
+        Verdict::Clean => {
+            if !settle_scan(document, |update| {
+                update
+                    .scan_status(ScanStatus::Clean)
+                    .scan_result(None::<String>)
+                    .scanned_at(Some(laravel::now()))
+                    .upload_ended(Some(laravel::now()))
+            })
+            .await?
+            {
+                return Ok(());
+            }
+            announce(document_id, tenant_id, kind, &key).await
+        }
+        Verdict::Infected(name) => quarantine(document, name).await,
+    }
+}
+
+/// The scanner couldn't answer after every retry: the upload stays hidden, marked `failed`, and the
+/// sweep tries it again later. The uploader hears it's delayed.
+pub async fn scan_failed(document: Document, error: &str) -> laravel::Result<()> {
+    let (user_id, filename) = (document.created_by_user_id, document.original_filename.clone());
+    let error = error.chars().take(500).collect::<String>();
+    if !settle_scan(document, |update| {
+        update
+            .scan_status(ScanStatus::Failed)
+            .scan_result(Some(error.clone()))
+            .scanned_at(Some(laravel::now()))
+    })
+    .await?
+    {
         return Ok(());
     }
 
+    if let Some(user_id) = user_id {
+        Message::warning(format!(
+            "{filename} couldn't be checked for viruses yet, so it isn't available. It's tried again automatically."
+        ))
+        .title("Upload delayed")
+        .send_to(user_id)
+        .await?;
+    }
+
+    Ok(())
+}
+
+/// Moves an infected file under `quarantine/`, deletes its document, and tells the uploader and
+/// ops. [`crate::jobs::PurgeQuarantine`] deletes the file after the retention period.
+async fn quarantine(document: Document, malware: String) -> laravel::Result<()> {
+    tracing::warn!(document_id = %document.id, malware, "Malware found in an upload");
+    let (key, quarantine_key) = (document.storage_key.clone(), document.quarantine_key());
+    let (document_id, tenant_id, kind, user_id, filename) = (
+        document.id,
+        document.tenant_id,
+        document.kind,
+        document.created_by_user_id,
+        document.original_filename.clone(),
+    );
+
+    // Recorded first: once deleted, the document is never served, even if moving the file fails.
+    if !settle_scan(document, |update| {
+        update
+            .scan_status(ScanStatus::Infected)
+            .scan_result(Some(malware.clone()))
+            .scanned_at(Some(laravel::now()))
+            .quarantined_at(Some(laravel::now()))
+            .deleted_at(Some(laravel::now()))
+    })
+    .await?
+    {
+        return Ok(());
+    }
+    storage::move_to(&key, &quarantine_key).await?;
+
+    if let Some(user_id) = user_id {
+        UserLog::record(
+            user_id,
+            Some(tenant_id),
+            None,
+            "upload.infected",
+            Some(json!({ "file": filename, "malware": malware })),
+        )
+        .await?;
+        notify(
+            tenant_id,
+            &[user_id],
+            Notification {
+                r#type: NotificationType::UploadFailed,
+                title: format!("{filename} was refused"),
+                body: format!(
+                    "The virus check found {malware} in {filename}, so it was removed and isn't available to anyone. If you didn't expect this, check the computer it came from."
+                ),
+                path: (kind == DocumentKind::Document).then(|| "/documents".to_string()),
+            },
+        )
+        .await?;
+    }
+    let why = format!("The virus check found {malware} in it, so it wasn't saved.");
+    turned_away(document_id, tenant_id, kind, user_id, why).await?;
+
+    let days = laravel::config().section::<ClamAv>().quarantine_retention_days;
+    crate::ops::alert(
+        &format!("malware:{document_id}"),
+        &format!(
+            "🦠 <b>Malware found in an upload</b>\n<code>{}</code> in <code>{}</code>\nOrganization <code>{tenant_id}</code>, document <code>{document_id}</code>. Kept at <code>{}</code> for {days} days.",
+            crate::telegram::escape(&malware),
+            crate::telegram::escape(&filename),
+            crate::telegram::escape(&quarantine_key),
+        ),
+    )
+    .await
+}
+
+/// Tells whoever is waiting that the upload is ready.
+async fn announce(
+    document_id: uuid::Uuid,
+    tenant_id: uuid::Uuid,
+    kind: DocumentKind,
+    key: &str,
+) -> laravel::Result<()> {
     match kind {
         DocumentKind::Document => DocumentUploaded { document_id, tenant_id }.dispatch().await?,
         // A signature is checked before it's used, and isn't news to the organization.
@@ -109,12 +270,48 @@ pub async fn refuse(document: Document, reason: String) -> laravel::Result<()> {
         .await?;
     }
 
-    DocumentRefused {
-        document_id: document.id,
-        tenant_id: document.tenant_id,
-    }
-    .dispatch()
+    let why = format!("It {reason}, so it wasn't saved.");
+    turned_away(
+        document.id,
+        document.tenant_id,
+        document.kind,
+        document.created_by_user_id,
+        why,
+    )
     .await
+}
+
+/// Tells the page waiting on an upload that it was turned away: document lists drop it, and the
+/// signature or logo form stops waiting.
+async fn turned_away(
+    document_id: uuid::Uuid,
+    tenant_id: uuid::Uuid,
+    kind: DocumentKind,
+    user_id: Option<uuid::Uuid>,
+    reason: String,
+) -> laravel::Result<()> {
+    match (kind, user_id) {
+        (DocumentKind::Document, _) => DocumentRefused { document_id, tenant_id }.dispatch().await,
+        (DocumentKind::Signature, Some(user_id)) => {
+            SignatureProcessed {
+                user_id,
+                saved: false,
+                reason: Some(reason),
+            }
+            .dispatch()
+            .await
+        }
+        (DocumentKind::Logo, Some(user_id)) => {
+            LogoProcessed {
+                user_id,
+                saved: false,
+                reason: Some(reason),
+            }
+            .dispatch()
+            .await
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Removes an upload whose file never arrived in storage, and tells the uploader.
@@ -188,6 +385,55 @@ pub async fn complete_upload(mut document: Document, size_bytes: i64, sha256: St
     }
 
     tracing::warn!(document_id = %document.id, "Gave up completing upload after repeated version conflicts");
+    laravel::abort!(StatusCode::CONFLICT);
+}
+
+/// Records the checked upload's size and hash and marks it waiting for its scan. Returns `false`
+/// if it was settled or handed to the scanner meanwhile. Retries when a rename lands in between.
+async fn await_scan(mut document: Document, size_bytes: i64, sha256: String) -> laravel::Result<bool> {
+    for _ in 0..WRITE_ATTEMPTS {
+        let changed = document
+            .versioned_update()
+            .size_bytes(Some(size_bytes))
+            .sha256(Some(sha256.clone()))
+            .scan_status(ScanStatus::Pending)
+            .await?;
+        if changed > 0 {
+            return Ok(true);
+        }
+
+        match Document::find(document.id).await? {
+            Some(fresh)
+                if fresh.deleted_at.is_none()
+                    && fresh.upload_ended.is_none()
+                    && fresh.scan_status == ScanStatus::NotScanned =>
+            {
+                document = fresh;
+            }
+            _ => return Ok(false),
+        }
+    }
+
+    laravel::abort!(StatusCode::CONFLICT);
+}
+
+/// Writes a scan's outcome, while the document still waits for one. Returns `false` if another
+/// scan settled it meanwhile. Retries when a rename lands in between.
+async fn settle_scan(
+    mut document: Document,
+    outcome: impl Fn(<Document as Model>::MassUpdate) -> <Document as Model>::MassUpdate,
+) -> laravel::Result<bool> {
+    for _ in 0..WRITE_ATTEMPTS {
+        if outcome(document.versioned_update()).await? > 0 {
+            return Ok(true);
+        }
+
+        match Document::find(document.id).await? {
+            Some(fresh) if fresh.deleted_at.is_none() && fresh.scan_status.awaits_scan() => document = fresh,
+            _ => return Ok(false),
+        }
+    }
+
     laravel::abort!(StatusCode::CONFLICT);
 }
 

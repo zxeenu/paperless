@@ -175,7 +175,8 @@ The upload lifecycle is designed around presigned URLs:
 2. A temporary upload URL is generated.
 3. The client uploads the document directly to object storage.
 4. Storage notifications are received through a webhook.
-5. The application updates the document's upload status and broadcasts an event.
+5. The application checks the file and has ClamAV scan it for malware; until the scan comes back clean, nobody can use it.
+6. The application updates the document's upload status and broadcasts an event.
 
 This keeps large file transfers outside the application server's request-handling path.
 
@@ -572,6 +573,15 @@ BUILD_LOCALLY=1 infra/production/deploy.sh deploy-<name>
 - **Storage CORS allows any origin.** RustFS accepts only exact origins or `*`, and organization subdomains are created at runtime, so it has to be `*`. In that mode RustFS never sends credentials. A signed URL is the only thing that grants access, and it expires.
 - **The RustFS console** listens only on the server's loopback: `ssh -L 9001:127.0.0.1:9001 server`, then open `http://localhost:9001`.
 - **Queue and cache run in PostgreSQL.** That's enough for a small deployment. Watch queue delays (`SELECT count(*), min(available_at) FROM jobs`) and database load as usage grows.
+
+### Malware scanning
+
+Every upload (documents, signatures and logos) is scanned by ClamAV before anyone can use it. The production Compose file runs `clamav/clamav` on the private network only, with freshclam keeping its signatures current, and the app streams each stored file to it (`CLAMAV_ADDRESS`, default `clamav:3310`); files never leave the server.
+
+- **While it's down or starting** (loading signatures takes a few minutes, and it needs 1–2 GB of memory), uploads wait, shown as "Checking for viruses…", and are never treated as clean. A scan that keeps failing alerts the ops group, and the stale-upload check tries it again every half hour, so they become available once it's back. Without `CLAMAV_ADDRESS`, production keeps every upload waiting; development completes them unscanned.
+- **Infected files** are moved under `quarantine/` in the bucket, where nothing serves them, and kept `QUARANTINE_RETENTION_DAYS` (default 30) for a look before a daily job deletes them. The uploader is told, the ops group alerted, the organization's admins see it on the Organization page, and the uploader's log records it.
+- **Size limits:** clamd answers "size limit exceeded" for files past its `StreamMaxLength`, which counts as a failed scan, not a clean one. If you raise the platform's maximum upload size, raise clamd's `StreamMaxLength`, `MaxScanSize` and `MaxFileSize` above it (mount your own `clamd.conf` at `/etc/clamav/clamd.conf`).
+- **Signature updates:** freshclam needs to reach ClamAV's mirrors (`database.clamav.net`, HTTPS). If it can't, clamd keeps scanning with the signatures it has.
 
 ### Telegram ops group
 

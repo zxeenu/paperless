@@ -32,6 +32,18 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             // be given up on after a few.
             table.integer("upload_check_attempts").default(0);
 
+            // The malware scan of the stored file: `pending` until clamd answers, then `clean`,
+            // `infected` or `failed`; `not_scanned` for files the app made, and for uploads where no
+            // scanner is configured (development only). `scan_result` names what was found, or why
+            // the scan failed.
+            table.string("scan_status").default("not_scanned");
+            table.string("scan_result").nullable();
+            table.timestamp("scanned_at").nullable();
+            // An infected file is moved under `quarantine/` rather than deleted, so it can be
+            // looked at; a scheduled job deletes it after the retention period.
+            table.timestamp("quarantined_at").nullable();
+            table.timestamp("quarantine_deleted_at").nullable();
+
             table.timestamp("deactivated_at").nullable();
 
             table
@@ -58,6 +70,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.index(["deleted_at"]);
             table.index(["tenant_id", "deactivated_at", "deleted_at"]);
             table.index(["tenant_id", "kind"]);
+            table.index(["scan_status"]);
+            table.index(["quarantined_at"]);
         })
         .await?;
 

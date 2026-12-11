@@ -17,4 +17,6 @@ pub struct LogoProcessed {
     #[event(skip)]
     pub user_id: uuid::Uuid,
     pub saved: bool,
+    /// Why it was turned away, to show where it was uploaded.
+    pub reason: Option<String>,
 }

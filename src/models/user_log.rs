@@ -113,6 +113,7 @@ impl UserLog {
             "permission.granted" => format!("Granted {}", named("permission")),
             "permission.updated" => format!("{} grant changed", named("permission")),
             "permission.deleted" => format!("{} grant taken away", named("permission")),
+            "upload.infected" => "Uploaded a file with malware".to_string(),
             other => other.to_string(),
         }
     }
@@ -141,7 +142,7 @@ impl UserLog {
                 ));
             }
         }
-        for key in ["expires_at", "username", "by", "restored"] {
+        for key in ["expires_at", "username", "by", "restored", "file", "malware"] {
             if let Some(value) = metadata.get(key).filter(|value| !value.is_null()) {
                 details.push(format!("{}: {}", label(key), shown(value)));
             }
@@ -164,6 +165,8 @@ fn label(field: &str) -> &str {
         "username" => "Telegram",
         "by" => "By",
         "restored" => "Restored",
+        "file" => "File",
+        "malware" => "Found",
         other => other,
     }
 }

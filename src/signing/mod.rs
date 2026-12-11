@@ -107,6 +107,12 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
     let original = Document::find_or_fail(workflow.original_document_id).await?;
     original.ensure_belongs_to(workflow.tenant_id)?;
     original.ensure_stored_in_its_folder()?;
+    if !original.scan_status.is_usable() {
+        return Err(laravel::Error::msg(format!(
+            "The document for workflow {} hasn't passed its malware scan ({:?}).",
+            workflow.id, original.scan_status
+        )));
+    }
     let pdf = storage::get(&original.storage_key).await?;
     let expected = workflow.original_document_sha256.as_ref().or(original.sha256.as_ref());
     if expected.is_some_and(|expected| *expected != sha256(&pdf)) {

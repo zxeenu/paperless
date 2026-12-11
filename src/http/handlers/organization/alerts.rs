@@ -7,7 +7,9 @@ use std::collections::BTreeMap;
 use laravel::db::sqlx::types::uuid;
 use serde::Serialize;
 
-use crate::models::{DocumentWorkflowParticipant, PermissionName, User};
+use laravel::prelude::*;
+
+use crate::models::{Document, DocumentWorkflowParticipant, PermissionName, User};
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct OrganizationAlert {
@@ -38,7 +40,61 @@ pub async fn organization_alerts(tenant_id: uuid::Uuid, viewer: &User) -> larave
         alerts.push(alert);
     }
 
+    if viewer.has_permission(tenant_id, PermissionName::ManageUsers).await?
+        && let Some(alert) = recent_malware(tenant_id).await?
+    {
+        alerts.push(alert);
+    }
+
     Ok(alerts)
+}
+
+/// How long a malware find stays among the alerts.
+const MALWARE_ALERT_DAYS: i64 = 7;
+
+/// Uploads quarantined for malware this past week, linked to each uploader's log: their computer
+/// or account may be compromised.
+async fn recent_malware(tenant_id: uuid::Uuid) -> laravel::Result<Option<OrganizationAlert>> {
+    let found = Document::query()
+        .filter(
+            Document::tenant_id.eq(tenant_id)
+                & Document::quarantined_at.ge(laravel::now().minus(MALWARE_ALERT_DAYS.days())),
+        )
+        .with(Document::created_by_user)
+        .order_by(Document::quarantined_at.desc())
+        .get()
+        .await?;
+    if found.is_empty() {
+        return Ok(None);
+    }
+
+    let links: Vec<OrganizationAlertLink> = found
+        .iter()
+        .map(|document| {
+            let uploader = document.created_by_user.as_ref();
+            OrganizationAlertLink {
+                label: document.original_filename.clone(),
+                detail: format!(
+                    "{} found, uploaded by {}",
+                    document.scan_result.as_deref().unwrap_or("Malware"),
+                    uploader.map_or("someone no longer here", |user| user.name.as_str())
+                ),
+                href: uploader.map_or("/users".to_string(), |user| format!("/users/{}/log", user.id)),
+            }
+        })
+        .collect();
+
+    let count = links.len();
+    Ok(Some(OrganizationAlert {
+        key: "malware_found".to_string(),
+        title: if count == 1 {
+            "A file with malware was uploaded this week".to_string()
+        } else {
+            format!("{count} files with malware were uploaded this week")
+        },
+        description: "Each was refused and kept away from everyone. The computers they came from may be infected, so check with the people who uploaded them.".to_string(),
+        links,
+    }))
 }
 
 /// Running workflows whose active level waits on someone who can't sign any more.

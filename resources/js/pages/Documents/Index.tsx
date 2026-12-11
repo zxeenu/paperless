@@ -15,6 +15,7 @@ import {
     Table,
     Text,
     Title,
+    Tooltip,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import {
@@ -56,11 +57,11 @@ const jsonHeaders = {
     "X-Requested-With": "XMLHttpRequest",
 };
 
-/** Refreshes the list when an upload in the organization finishes or is refused, which may be one of the user's own. */
+/** Refreshes the list when an upload in the organization is being scanned, finishes or is refused, which may be one of the user's own. */
 function DocumentUploadListener({ tenantId }: { tenantId: string }) {
     useEcho<{ document_id: string }>(
         `tenants.${tenantId}.documents`,
-        [".DocumentUploaded", ".DocumentRefused"],
+        [".DocumentScanning", ".DocumentUploaded", ".DocumentRefused"],
         () => {
             router.reload();
         },
@@ -70,9 +71,32 @@ function DocumentUploadListener({ tenantId }: { tenantId: string }) {
 }
 
 function DocumentStatus({ document }: { document: Document }) {
+    if (document.upload_ended) {
+        return (
+            <Badge color="green" variant="light" size="sm">
+                Uploaded
+            </Badge>
+        );
+    }
+    if (document.scan_status === "pending" || document.scan_status === "failed") {
+        return (
+            <Tooltip
+                label={
+                    document.scan_status === "failed"
+                        ? "The virus check couldn't run yet. It's tried again automatically."
+                        : "Every upload is checked for viruses before anyone can use it."
+                }
+            >
+                <Badge color="yellow" variant="light" size="sm">
+                    Checking for viruses…
+                </Badge>
+            </Tooltip>
+        );
+    }
+
     return (
-        <Badge color={document.upload_ended ? "green" : "yellow"} variant="light" size="sm">
-            {document.upload_ended ? "Uploaded" : "Uploading"}
+        <Badge color="yellow" variant="light" size="sm">
+            Uploading
         </Badge>
     );
 }

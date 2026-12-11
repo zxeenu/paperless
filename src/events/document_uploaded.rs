@@ -12,6 +12,16 @@ pub struct DocumentUploaded {
     pub tenant_id: uuid::Uuid,
 }
 
+/// An uploaded file passed its checks and waits for the malware scan, so document lists show it's
+/// being checked.
+#[derive(Event)]
+#[event(broadcast(private = "tenants.{tenant_id}.documents"))]
+pub struct DocumentScanning {
+    pub document_id: uuid::Uuid,
+    #[event(skip)]
+    pub tenant_id: uuid::Uuid,
+}
+
 /// An uploaded file was turned away, such as for not being a PDF, so document lists drop the
 /// upload they were showing. The uploader is told why separately.
 #[derive(Event)]

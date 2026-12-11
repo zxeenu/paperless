@@ -42,12 +42,16 @@ pub async fn use_uploaded_logo(event: Event<LogoUploaded>) -> laravel::Result<()
 
         storage::delete(&document.storage_key).await?;
 
-        Message::error("Logos must be PNG, JPEG, GIF, WebP or BMP images of 1 MB or less.")
-            .title("Logo not saved")
-            .send_to(user_id)
-            .await?;
+        let reason = "Logos must be PNG, JPEG, GIF, WebP or BMP images of 1 MB or less.";
+        Message::error(reason).title("Logo not saved").send_to(user_id).await?;
 
-        return LogoProcessed { user_id, saved: false }.dispatch().await;
+        return LogoProcessed {
+            user_id,
+            saved: false,
+            reason: Some(reason.to_string()),
+        }
+        .dispatch()
+        .await;
     }
 
     tenant.use_logo(document.id, user_id).await?;
@@ -56,7 +60,13 @@ pub async fn use_uploaded_logo(event: Event<LogoUploaded>) -> laravel::Result<()
         .send_to(user_id)
         .await?;
 
-    LogoProcessed { user_id, saved: true }.dispatch().await
+    LogoProcessed {
+        user_id,
+        saved: true,
+        reason: None,
+    }
+    .dispatch()
+    .await
 }
 
 async fn is_small_image(document: &Document) -> laravel::Result<bool> {

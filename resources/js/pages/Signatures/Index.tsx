@@ -283,10 +283,12 @@ function SignatureProcessedListener({
     onProcessed,
 }: {
     userId: string;
-    onProcessed: (saved: boolean) => void;
+    onProcessed: (saved: boolean, reason: string | null) => void;
 }) {
-    useEcho<{ saved: boolean }>(`users.${userId}`, ".SignatureProcessed", (event) =>
-        onProcessed(event.saved),
+    useEcho<{ saved: boolean; reason: string | null }>(
+        `users.${userId}`,
+        ".SignatureProcessed",
+        (event) => onProcessed(event.saved, event.reason),
     );
 
     return null;
@@ -296,24 +298,32 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
     const { user_id: userId } = useSharedPageProps();
     const [state, setState] = useState<UploadState>("idle");
     const [error, setError] = useState<string | null>(null);
+    const [notice, setNotice] = useState<string | null>(null);
+    const hasSignature = Boolean(saved);
     const [drawing, setDrawing] = useState(false);
 
     useEffect(() => {
         if (state !== "processing") return;
 
         const timer = window.setTimeout(() => {
+            // Still listening: the answer updates the signature whenever it comes.
             setState("idle");
-            setError("Your signature is taking a while to check. Refresh the page in a moment.");
+            setNotice(
+                `Your signature is still being checked for viruses. It appears here once it's done${
+                    hasSignature ? "; until then your current one is used" : ""
+                }.`,
+            );
         }, PROCESSING_TIMEOUT_MS);
 
         return () => window.clearTimeout(timer);
-    }, [state]);
+    }, [state, hasSignature]);
 
     async function choose(file: File | null) {
         if (!file) return;
 
         setState("uploading");
         setError(null);
+        setNotice(null);
 
         try {
             await uploadSignature(file);
@@ -326,14 +336,15 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
         }
     }
 
-    function processed(savedNow: boolean) {
+    function processed(savedNow: boolean, reason: string | null) {
         setState("idle");
+        setNotice(null);
 
         // A rejection arrives as an error notification too; the alert keeps it in view.
         if (savedNow) {
             router.reload({ only: ["saved_signature"] });
         } else {
-            setError("Signatures must be PNG images of 1 MB or less.");
+            setError(reason ?? "Your signature wasn't saved.");
         }
     }
 
@@ -403,6 +414,11 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
                 {error && (
                     <Alert color="red" variant="light" p="xs">
                         <Text size="xs">{error}</Text>
+                    </Alert>
+                )}
+                {notice && (
+                    <Alert color="blue" variant="light" p="xs">
+                        <Text size="xs">{notice}</Text>
                     </Alert>
                 )}
 

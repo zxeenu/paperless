@@ -23486,6 +23486,10 @@
                     "upload_ended": {
                         "type": ["string", "null"]
                     },
+                    "scan_status": {
+                        "$ref": "#/components/schemas/ScanStatus",
+                        "description": "Where it stands with the malware scan; it's usable once `upload_ended` is set."
+                    },
                     "deactivated_at": {
                         "type": ["string", "null"]
                     },
@@ -23538,6 +23542,7 @@
                     "original_filename",
                     "content_type",
                     "upload_started",
+                    "scan_status",
                     "version",
                     "can_discard_draft",
                     "draft_signatories_without_boxes",
@@ -27371,6 +27376,35 @@
                     }
                 },
                 "required": ["id", "url", "uploaded_at"]
+            },
+            "ScanStatus": {
+                "oneOf": [
+                    {
+                        "type": "string",
+                        "enum": ["clean"]
+                    },
+                    {
+                        "type": "string",
+                        "const": "not_scanned",
+                        "description": "Made by the app, or uploaded where no scanner is configured (development only)."
+                    },
+                    {
+                        "type": "string",
+                        "const": "pending",
+                        "description": "Passed the file checks and waits for the scanner; hidden until it answers."
+                    },
+                    {
+                        "type": "string",
+                        "const": "infected",
+                        "description": "Malware was found: the file is in quarantine and the document deleted."
+                    },
+                    {
+                        "type": "string",
+                        "const": "failed",
+                        "description": "The scanner couldn't give an answer after several tries; still hidden, and tried again\nlater."
+                    }
+                ],
+                "description": "Where a file stands with the malware scanner. Only `Clean` and `NotScanned` files are ever\nshown, downloaded or signed."
             },
             "SettingLevel": {
                 "oneOf": [

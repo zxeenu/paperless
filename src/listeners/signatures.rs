@@ -43,12 +43,19 @@ pub async fn link_uploaded_signature(event: Event<SignatureUploaded>) -> laravel
 
         storage::delete(&document.storage_key).await?;
 
-        Message::error("Signatures must be PNG images of 1 MB or less.")
+        let reason = "Signatures must be PNG images of 1 MB or less.";
+        Message::error(reason)
             .title("Signature not saved")
             .send_to(user_id)
             .await?;
 
-        return SignatureProcessed { user_id, saved: false }.dispatch().await;
+        return SignatureProcessed {
+            user_id,
+            saved: false,
+            reason: Some(reason.to_string()),
+        }
+        .dispatch()
+        .await;
     }
 
     db::transaction(async |_| {
@@ -72,7 +79,13 @@ pub async fn link_uploaded_signature(event: Event<SignatureUploaded>) -> laravel
 
         Message::info("Your signature is saved.").send_to(user_id).await?;
 
-        SignatureProcessed { user_id, saved: true }.dispatch().await
+        SignatureProcessed {
+            user_id,
+            saved: true,
+            reason: None,
+        }
+        .dispatch()
+        .await
     })
     .await
 }

@@ -35,6 +35,8 @@ pub fn configure() -> ApplicationBuilder {
             ("SMS_SENDER", "log"),
             ("WORKFLOW_STORE", "memory"),
             ("RUSTFS_WEBHOOK_TOKEN", "paperless-test-webhook-token"),
+            // No scanner unless a test swaps one in, rather than reaching the clamd in `.env`.
+            ("CLAMAV_ADDRESS", ""),
             ("AWS_BUCKET", "paperless-test"),
             // No credentials, as on CI: a test that touches storage must fake it, rather than
             // pass here by reaching the RustFS in `.env`.

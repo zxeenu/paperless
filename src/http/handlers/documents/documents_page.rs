@@ -1,7 +1,7 @@
 use crate::http::handlers::workflows::readiness::signatories_without_boxes;
 use crate::models::{
     Document, DocumentKind, DocumentWorkflow, DocumentWorkflowPolicy, DynamicPlatformConfig, DynamicTenantConfig,
-    Folder, FolderDocument, User, WorkflowStatus,
+    Folder, FolderDocument, ScanStatus, User, WorkflowStatus,
 };
 use crate::tenancy::current_tenant_id;
 use laravel::http::StatusCode;
@@ -46,6 +46,8 @@ pub struct DocumentListItem {
 
     pub upload_started: String,
     pub upload_ended: Option<String>,
+    /// Where it stands with the malware scan; it's usable once `upload_ended` is set.
+    pub scan_status: ScanStatus,
 
     pub deactivated_at: Option<String>,
     pub deactivated_by_user_id: Option<uuid::Uuid>,
@@ -179,6 +181,7 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
 
             upload_started: document.upload_started.to_string(),
             upload_ended: document.upload_ended.map(|date| date.to_string()),
+            scan_status: document.scan_status,
 
             deactivated_at: document.deactivated_at.map(|date| date.to_string()),
             deactivated_by_user_id: document.deactivated_by_user_id,

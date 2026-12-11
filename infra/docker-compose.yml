@@ -46,6 +46,18 @@ services:
         extra_hosts:
             - "host.docker.internal:host-gateway"
 
+    # The malware scanner. It needs 1-2 GB of memory and a few minutes to load its signatures after
+    # a start. Uploads are scanned only with CLAMAV_ADDRESS=127.0.0.1:3310 in .env; without it they
+    # complete unscanned in development.
+    clamav:
+        image: clamav/clamav:1.4
+        container_name: paperless-clamav
+        restart: unless-stopped
+        ports:
+            - "127.0.0.1:${CLAMAV_PORT:-3310}:3310"
+        volumes:
+            - clamav-data:/var/lib/clamav
+
     # Catches every email the app sends with MAIL_MAILER=mailpit; read them at http://localhost:8025.
     mailpit:
         image: axllent/mailpit:latest
@@ -78,3 +90,4 @@ services:
 volumes:
     postgres-data:
     rustfs-data:
+    clamav-data:
