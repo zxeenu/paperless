@@ -1,16 +1,14 @@
 //! The signature a user has saved to sign with.
 
 use laravel::db::sqlx::types::uuid;
-use laravel::storage;
-use laravel::time::ToSpan;
 use serde::Serialize;
 
-use crate::models::{Document, UserSignatureDocument};
+use crate::models::UserSignatureDocument;
 
 #[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
 pub struct SavedSignature {
     pub id: uuid::Uuid,
-    /// A short-lived link to the PNG, for showing it.
+    /// The PNG, served by the app to its owner only.
     pub url: String,
     pub uploaded_at: String,
 }
@@ -30,11 +28,9 @@ pub async fn saved_signature(tenant_id: uuid::Uuid, user_id: uuid::Uuid) -> lara
         return Ok(None);
     };
 
-    let document = Document::find_or_fail(signature.document_id).await?;
-
     Ok(Some(SavedSignature {
         id: signature.id,
-        url: storage::temporary_url(&document.storage_key, 10.minutes()).await?,
+        url: format!("/signatures/{}/image", signature.id),
         uploaded_at: signature.created_at.to_string(),
     }))
 }

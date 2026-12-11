@@ -1,3 +1,4 @@
+use laravel::auth::{Access, policy};
 use laravel::db::sqlx::types::uuid;
 use laravel::model::{BelongsTo, Draft, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
@@ -36,6 +37,20 @@ impl Hooks for UserSignatureDocument {
         }
 
         Ok(())
+    }
+}
+
+pub struct UserSignatureDocumentPolicy;
+
+#[policy]
+impl UserSignatureDocumentPolicy {
+    /// A saved signature is shown only to the person it belongs to, and only while it's current.
+    pub fn view(user: &User, signature: &UserSignatureDocument) -> Access {
+        if signature.user_id == user.id && signature.deleted_at.is_none() {
+            Access::allow()
+        } else {
+            Access::deny("This isn't your saved signature.")
+        }
     }
 }
 

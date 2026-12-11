@@ -32,6 +32,7 @@ pub mod settings_two_factor;
 pub mod settings_two_factor_confirmations;
 pub mod settings_two_factor_recovery_codes;
 pub mod sign_in_links;
+pub mod signature_images;
 pub mod signatures;
 pub mod signed_document_files;
 pub mod telegram_account;

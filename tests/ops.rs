@@ -1,6 +1,8 @@
 use app::features;
 use app::jobs::SendHeartbeat;
-use app::models::{Document, DocumentWorkflow, DynamicPlatformConfig, PlatformConfigKey, Tenant, User, WorkflowStatus};
+use app::models::{
+    CspViolation, Document, DocumentWorkflow, DynamicPlatformConfig, PlatformConfigKey, Tenant, User, WorkflowStatus,
+};
 use app::ops;
 use laravel::http::client;
 use laravel::testing::prelude::*;
@@ -436,6 +438,38 @@ async fn telegram_errors_never_carry_the_bot_token(_app: Application) -> laravel
         .err()
         .expect("the connection fails");
     assert!(!error.to_string().contains("test-token"));
+
+    Ok(())
+}
+
+#[laravel::test(app = with_ops_group)]
+async fn new_kinds_of_csp_violation_are_alerted_once(_app: Application) -> laravel::Result<()> {
+    let http = client::fake();
+    feature::fake(features::telegram, true);
+    feature::fake(features::ops_telegram, true);
+    let report = |blocked: &str| {
+        app::models::CspReport::parse(
+            format!(r#"{{"csp-report":{{"document-uri":"https://x.test/folders","effective-directive":"script-src-elem","blocked-uri":"{blocked}"}}}}"#).as_bytes(),
+        )
+        .expect("a report")
+    };
+
+    ops::check_health().await?;
+    http.assert_nothing_sent();
+
+    CspViolation::record(report("https://evil.example/x.js"), b"{}", None, None).await?;
+    CspViolation::record(report("inline"), b"{}", None, None).await?;
+    ops::check_health().await?;
+    ops::check_health().await?;
+
+    http.assert_sent_count(1);
+    http.assert_sent(|request| {
+        let text = request.data()["text"].as_str().unwrap_or_default().to_string();
+        request.data()["message_thread_id"] == 8
+            && text.contains("2 new Content-Security-Policy violation(s)")
+            && text.contains("CSP_MODE=report")
+            && text.contains("<code>https://evil.example</code> on <code>/folders</code>")
+    });
 
     Ok(())
 }

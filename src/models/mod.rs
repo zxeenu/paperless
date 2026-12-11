@@ -1,3 +1,4 @@
+pub mod csp_violation;
 pub mod document;
 pub mod document_download;
 pub mod document_workflow;
@@ -34,6 +35,7 @@ pub mod user_log;
 pub mod user_signature_document;
 mod versioned;
 
+pub use csp_violation::{CspReport, CspViolation};
 pub use document::{Document, DocumentFactory, DocumentKind, DocumentPolicy, ScanStatus};
 pub use document_download::{DocumentDownload, DownloadAction};
 pub use document_workflow::{
@@ -79,5 +81,5 @@ pub use tenant_user::{TenantUser, TenantUserFactory};
 pub use tenant_user_removal::{TenantUserRemoval, TenantUserRemovalFactory};
 pub use user::{ActiveGrant, User, UserFactory, UserPolicy, UserRole};
 pub use user_log::UserLog;
-pub use user_signature_document::{UserSignatureDocument, UserSignatureDocumentFactory};
+pub use user_signature_document::{UserSignatureDocument, UserSignatureDocumentFactory, UserSignatureDocumentPolicy};
 pub use versioned::{Versioned, require_version_increments};

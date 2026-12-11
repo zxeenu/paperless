@@ -2,12 +2,12 @@ use laravel::http::middleware::Throttle;
 use laravel::http::{Request, StatusCode};
 use route_macros::post;
 
-/// The longest report logged; real ones are a few hundred bytes.
-const MAX_REPORT_BYTES: usize = 4096;
+use crate::models::{CspReport, CspViolation};
+use crate::text;
 
-/// A browser reporting something the Content-Security-Policy blocked, or would have. Logged as a
-/// warning so it can be fixed before the policy is enforced. Anyone may send one, so it's
-/// throttled per address and never stored.
+/// A browser reporting something the Content-Security-Policy blocked, or would have. Each kind is
+/// stored once and counted (`csp_violations`), and the ops group is alerted to new kinds. Anyone
+/// may send one, so it's throttled per address, and what isn't a report is ignored.
 #[post(
     path = "/csp-reports",
     group = Api,
@@ -15,9 +15,19 @@ const MAX_REPORT_BYTES: usize = 4096;
     middleware(Throttle::per_minute(30).bucket("csp-reports"))
 )]
 pub async fn handler(request: Request) -> laravel::Result<StatusCode> {
-    let report = request.content().map(|bytes| bytes.as_ref()).unwrap_or_default();
-    let report = String::from_utf8_lossy(&report[..report.len().min(MAX_REPORT_BYTES)]);
-    tracing::warn!(ip = %request.ip(), report = %report, "Content-Security-Policy violation");
+    let body = request.content().map(|bytes| bytes.to_vec()).unwrap_or_default();
+    let Some(report) = CspReport::parse(&body) else {
+        return Ok(StatusCode::NO_CONTENT);
+    };
+
+    tracing::warn!(
+        directive = %report.directive,
+        blocked = %report.blocked,
+        page = %report.page,
+        "Content-Security-Policy violation"
+    );
+    let user_agent = request.header("user-agent").map(text::clean_user_agent);
+    CspViolation::record(report, &body, Some(request.ip().to_string()), user_agent).await?;
 
     Ok(StatusCode::NO_CONTENT)
 }

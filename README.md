@@ -605,8 +605,8 @@ Uploaded PDFs, signatures and logos are opened in a separate process, never in t
 
 Every page carries a Content-Security-Policy with a fresh nonce for its scripts, `Referrer-Policy`, `Permissions-Policy` and `Cross-Origin-Opener-Policy`; the framework adds `X-Frame-Options: SAMEORIGIN` and `nosniff`, and production adds `Strict-Transport-Security` (a year, with subdomains). Traefik sets HSTS and `nosniff` on the storage and websocket hosts.
 
-- `CSP_MODE` (default `report`): `report` sends the policy as `Content-Security-Policy-Report-Only`, so browsers block nothing and report what they would have to `POST /api/csp-reports`, logged as a warning ("Content-Security-Policy violation"); `enforce` makes browsers block it; `off` sends no policy.
-- **Switching to enforce:** after a deploy, use the app for a while (sign in, upload, sign a document, open the PDF viewer), check the logs for violations, fix any, then set `CSP_MODE=enforce` in `infra/production/.env` and `docker compose up -d`.
+- `CSP_MODE` (default `report`): `report` sends the policy as `Content-Security-Policy-Report-Only`, so browsers block nothing and report what they would have to `POST /api/csp-reports`. Each kind of violation (directive, what was blocked, which page) is stored once in `csp_violations` and counted, and the ops group is alerted when a new kind appears (at most once an hour); the heartbeat says how many kinds were reported that day. `enforce` makes browsers block it; `off` sends no policy.
+- **Switching to enforce:** after a deploy, use the app for a while (sign in, upload, sign a document, open the PDF viewer), check the ops alerts or `SELECT directive, blocked, page, source, occurrences FROM csp_violations ORDER BY last_seen_at DESC;`, fix any, then set `CSP_MODE=enforce` in `infra/production/.env` and `docker compose up -d`.
 - **HSTS is hard to undo:** browsers remember it for a year, for every subdomain. Every organization must be served over HTTPS, which the wildcard certificate covers.
 
 ### Telegram ops group

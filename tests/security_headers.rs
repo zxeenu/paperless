@@ -1,3 +1,4 @@
+use app::models::CspViolation;
 use laravel::testing::prelude::*;
 
 const PLATFORM: &str = "platform.paperless.test";
@@ -60,13 +61,37 @@ async fn an_enforced_policy_blocks_rather_than_reports(app: Application) -> lara
 }
 
 #[laravel::test]
-async fn browsers_can_report_violations(app: Application) -> laravel::Result<()> {
+async fn reported_violations_are_stored_once_per_kind_and_counted(app: Application) -> laravel::Result<()> {
+    let report = |page: &str| {
+        format!(
+            r#"{{"csp-report":{{"document-uri":"https://{PLATFORM}{page}","effective-directive":"script-src-elem","blocked-uri":"https://evil.example/x.js"}}}}"#
+        )
+    };
+    for page in ["/documents/1", "/documents/2", "/folders"] {
+        app.post("/api/csp-reports")
+            .header("Host", PLATFORM)
+            .header("Content-Type", "application/csp-report")
+            .header("User-Agent", "Mozilla/5.0  test")
+            .body(report(page))
+            .await
+            .assert_status(204);
+    }
+    // Anything that isn't a report is answered the same way and not stored.
     app.post("/api/csp-reports")
         .header("Host", PLATFORM)
-        .header("Content-Type", "application/csp-report")
-        .body(r#"{"csp-report":{"blocked-uri":"https://evil.example/x.js","violated-directive":"script-src"}}"#)
+        .body("hello")
         .await
         .assert_status(204);
+
+    let violations = CspViolation::query().order_by(CspViolation::page.asc()).get().await?;
+    assert_eq!(violations.len(), 2);
+    assert_eq!(violations[0].page, "/documents/{id}");
+    assert_eq!(violations[0].occurrences, 2);
+    assert_eq!(violations[0].blocked, "https://evil.example");
+    assert_eq!(violations[0].directive, "script-src-elem");
+    assert_eq!(violations[0].user_agent.as_deref(), Some("Mozilla/5.0 test"));
+    assert_eq!(violations[1].page, "/folders");
+    assert_eq!(violations[1].occurrences, 1);
 
     Ok(())
 }

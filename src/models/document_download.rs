@@ -35,7 +35,8 @@ impl DownloadAction {
     }
 }
 
-/// One time someone opened or downloaded a document or a signed copy, never changed or removed:
+/// One time someone opened or downloaded a document, a signed copy or their saved signature's
+/// image (logged against the image itself), never changed or removed:
 /// who (and who was impersonating them), from where and when. Names are kept as they were then.
 #[model(hooks)]
 pub struct DocumentDownload {

@@ -6,8 +6,11 @@ use laravel::db::{self, col};
 use laravel::prelude::*;
 use laravel::time::tz;
 
+use crate::config::security_headers::SecurityHeaders;
 use crate::config::telegram::Ops;
-use crate::models::{Document, DocumentKind, DocumentWorkflow, DocumentWorkflowSigningAttempt, WorkflowStatus};
+use crate::models::{
+    CspViolation, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowSigningAttempt, WorkflowStatus,
+};
 use crate::telegram::{self, OpsTopic, escape};
 
 /// A job ready this long without a worker taking it means the queue is stuck or behind.
@@ -49,6 +52,10 @@ pub async fn heartbeat() -> laravel::Result<String> {
         )
         .count()
         .await?;
+    let csp_kinds = CspViolation::query()
+        .filter(CspViolation::last_seen_at.ge(since.clone()))
+        .count()
+        .await?;
     let waiting = db::table("jobs").filter(col("reserved_at").is_null()).count().await?;
     let failed = db::table("failed_jobs")
         .filter(col("failed_at").ge(since))
@@ -67,6 +74,11 @@ pub async fn heartbeat() -> laravel::Result<String> {
     lines.push(server_time());
     if abandoned > 0 {
         lines.push(format!("Stalled uploads given up on: {abandoned}"));
+    }
+    if csp_kinds > 0 {
+        lines.push(format!(
+            "Content-Security-Policy violations reported: {csp_kinds} kind(s)"
+        ));
     }
 
     Ok(lines.join("\n"))
@@ -133,7 +145,47 @@ pub async fn check_health() -> laravel::Result<()> {
         .await?;
     }
 
-    Ok(())
+    alert_new_csp_violations().await
+}
+
+/// The kinds of Content-Security-Policy violation first reported in the last hour, so a page the
+/// policy breaks (or an injected script) is noticed while the policy is still report-only.
+async fn alert_new_csp_violations() -> laravel::Result<()> {
+    let since = laravel::now().minus(ALERT_EVERY_MINUTES.minutes());
+    let new = CspViolation::query()
+        .filter(CspViolation::first_seen_at.ge(since))
+        .order_by(CspViolation::first_seen_at.asc())
+        .get()
+        .await?;
+    if new.is_empty() {
+        return Ok(());
+    }
+
+    let mode = laravel::config().section::<SecurityHeaders>().csp_mode.clone();
+    let mut lines = vec![format!(
+        "🛡️ <b>{} new Content-Security-Policy violation(s)</b> (<code>CSP_MODE={}</code>)",
+        new.len(),
+        escape(&mode)
+    )];
+    for violation in new.iter().take(5) {
+        lines.push(format!(
+            "<code>{}</code> blocked <code>{}</code> on <code>{}</code>{}",
+            escape(&violation.directive),
+            escape(&violation.blocked),
+            escape(&violation.page),
+            violation
+                .source
+                .as_deref()
+                .map(|source| format!(" from <code>{}</code>", escape(source)))
+                .unwrap_or_default(),
+        ));
+    }
+    if new.len() > 5 {
+        lines.push(format!("…and {} more.", new.len() - 5));
+    }
+    lines.push("All of them are in the <code>csp_violations</code> table.".to_string());
+
+    alert("csp-violations", &lines.join("\n")).await
 }
 
 /// Approved workflows still without a signed copy this many minutes after approval, oldest

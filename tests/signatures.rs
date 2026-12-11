@@ -1,7 +1,10 @@
 use app::models::{
-    Document, DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    ParticipantStatus, Tenant, TenantUser, User, WorkflowLevelStatus,
+    Document, DocumentDownload, DocumentKind, DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel,
+    DocumentWorkflowParticipant, ParticipantStatus, Tenant, TenantUser, User, UserSignatureDocument,
+    WorkflowLevelStatus,
 };
+use laravel::model::update;
+use laravel::storage;
 use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
 
@@ -183,6 +186,87 @@ async fn drafts_and_other_organizations_are_left_out(app: Application) -> larave
         .equals("counts.waiting", 0_u64)
         .equals("counts.upcoming", 0_u64)
         .equals("counts.completed", 0_u64);
+
+    Ok(())
+}
+
+/// `user`'s saved signature in `tenant`, with its PNG in storage.
+async fn saved_signature(tenant: &Tenant, user: &User) -> laravel::Result<UserSignatureDocument> {
+    let image = Document::factory()
+        .for_tenant(tenant.id)
+        .state(|document, _| document.kind(DocumentKind::Signature).content_type("image/png"))
+        .create()
+        .await?;
+    storage::put(&image.storage_key, app::testing::png(200, 80)).await?;
+
+    UserSignatureDocument::factory()
+        .for_(UserSignatureDocument::document, &image)
+        .for_(UserSignatureDocument::user, user)
+        .create()
+        .await
+}
+
+#[laravel::test]
+async fn a_saved_signature_is_served_by_the_app_to_its_owner_only(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3")?;
+    let tenant = Tenant::factory().create().await?;
+    let owner = member_of(&tenant).await?;
+    let colleague = member_of(&tenant).await?;
+    let signature = saved_signature(&tenant, &owner).await?;
+    let url = format!("/signatures/{}/image", signature.id);
+
+    // The page links to the app, not to storage.
+    signatures(&app, &tenant, &owner, "")
+        .await
+        .assert_inertia()
+        .equals("saved_signature.url", url.as_str());
+
+    app.get(&url)
+        .header("Host", &tenant.domain)
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        .assert_header("content-type", "image/png")
+        .assert_header("x-content-type-options", "nosniff")
+        .assert_header("cache-control", "private, no-store");
+
+    // Each load is in the download log, against the signature's own image.
+    let logged = DocumentDownload::query().get().await?;
+    assert_eq!(logged.len(), 1);
+    assert_eq!(logged[0].document_id, signature.document_id);
+    assert_eq!(logged[0].original_document_id, signature.document_id);
+    assert_eq!(logged[0].user_id, Some(owner.id));
+    assert_eq!(logged[0].action, "opened");
+
+    app.get(&url)
+        .header("Host", &tenant.domain)
+        .acting_as(&colleague)
+        .await
+        .assert_status(403);
+
+    // Another organization's member gets nothing, not even a refusal.
+    let elsewhere = Tenant::factory().create().await?;
+    let outsider = member_of(&elsewhere).await?;
+    app.get(&url)
+        .header("Host", &elsewhere.domain)
+        .acting_as(&outsider)
+        .await
+        .assert_status(404);
+
+    // A replaced signature is gone, even for its owner.
+    let mut signature = signature;
+    update!(signature {
+        deleted_at: Some(laravel::now().timestamp())
+    })
+    .await?;
+    app.get(&url)
+        .header("Host", &tenant.domain)
+        .acting_as(&owner)
+        .await
+        .assert_status(404);
+
+    // Refusals aren't logged as loads.
+    assert_eq!(DocumentDownload::query().count().await?, 1);
 
     Ok(())
 }
