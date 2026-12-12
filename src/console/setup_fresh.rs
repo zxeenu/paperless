@@ -4,6 +4,7 @@ use laravel::console::{Console, command};
 use laravel::process::{OutputKind, Process};
 
 use crate::config::domains::Domains;
+use crate::config::migration_database::MigrationDatabase;
 
 /// Every development account's password.
 const DEV_PASSWORD: &str = "password";
@@ -33,13 +34,19 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
     let platform = laravel::config().section::<Domains>().platform.clone();
     let acme = format!("acme.{platform}");
     let exempt = [DEMO_USER, DEMO_ADMIN, DEMO_PLATFORM_ADMIN].join(", ");
+    run_steps(console, &[&["dev:certs"]], None).await?;
+    // As migration_user when it's set up, so app_user's grants cover the tables (README "Database users").
+    let migration_url = laravel::config().section::<MigrationDatabase>().url.clone();
+    run_steps(
+        console,
+        &[&["migrate"], &["db:seed", "permissions"]],
+        migration_url.as_deref().filter(|url| !url.is_empty()),
+    )
+    .await?;
     run_steps(
         console,
         &[
-            &["dev:certs"],
-            &["migrate"],
             &["setup"],
-            &["db:seed", "permissions"],
             &[
                 "platform:admin",
                 PLATFORM_ADMIN,
@@ -164,6 +171,7 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
             &["feature:enable", "telegram_server_name"],
             &["settings:set", "telegram_server_name", "testing"],
         ],
+        None,
     )
     .await?;
     console.success(format!(
@@ -173,7 +181,8 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
     Ok(0)
 }
 
-/// Set up a new server: migrations, storage, default settings, and its first platform admin.
+/// Set up a new server: storage, default settings, and its first platform admin. Migrations
+/// are already done: deploy.sh runs them as the migration user, which the app can't change tables as.
 /// Every feature stays as it is, off on a new server, so a second run undoes no one's choices.
 #[command("setup:fresh:prod")]
 async fn setup_fresh_prod(
@@ -187,7 +196,6 @@ async fn setup_fresh_prod(
     run_steps(
         console,
         &[
-            &["migrate", "--force"],
             &["setup"],
             &["settings:defaults"],
             &["settings:set", "telegram_server_name", ""],
@@ -195,6 +203,7 @@ async fn setup_fresh_prod(
             &["db:seed", "permissions", "--force"],
             &["feature:list"],
         ],
+        None,
     )
     .await?;
     console.success(
@@ -208,14 +217,19 @@ fn is_production() -> bool {
     laravel::config().app.env.to_string() == "production"
 }
 
-/// Runs each command in turn through this binary, stopping at the first failure.
-async fn run_steps(console: &mut Console, steps: &[&[&str]]) -> laravel::Result<()> {
+/// Runs each command in turn through this binary, stopping at the first failure, logging in to
+/// the database as `database_url` instead of `DATABASE_URL` when one is given.
+async fn run_steps(console: &mut Console, steps: &[&[&str]], database_url: Option<&str>) -> laravel::Result<()> {
     let binary = env::current_exe()?.to_string_lossy().into_owned();
 
     for step in steps {
         console.info(format!("Running {}...", step.join(" ")));
 
-        Process::new(std::iter::once(binary.as_str()).chain(step.iter().copied()))
+        let mut process = Process::new(std::iter::once(binary.as_str()).chain(step.iter().copied()));
+        if let Some(url) = database_url {
+            process = process.env("DATABASE_URL", url);
+        }
+        process
             .forever()
             .quietly()
             .on_output(|output| match output.kind() {

@@ -7,12 +7,19 @@ services:
         restart: unless-stopped
         environment:
             POSTGRES_DB: ${POSTGRES_DB}
+            # The superuser: only the users script and tests log in as it. Its password is only needed
+            # to create a new volume and for tests on Postgres (TEST_DATABASE_URL).
             POSTGRES_USER: ${POSTGRES_USER}
-            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+            # For the users script (README "Database users"), on a new volume or when run again with
+            # `docker compose exec postgres /docker-entrypoint-initdb.d/create-users.sh`.
+            MIGRATION_USER_PASSWORD: ${MIGRATION_USER_PASSWORD:-}
+            APP_USER_PASSWORD: ${APP_USER_PASSWORD:-}
         ports:
             - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
         volumes:
             - postgres-data:/var/lib/postgresql/data
+            - ./postgres/create-users.sh:/docker-entrypoint-initdb.d/create-users.sh:ro
         healthcheck:
             test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
             interval: 5s
@@ -67,6 +74,27 @@ services:
             MP_MAX_MESSAGES: 5000
         ports:
             - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
+    # Migrations from the production image, as production runs them: as migration_user, on the
+    # Compose network. A release build, so slow; `scripts/migrate.sh` does the same from your machine.
+    #   docker compose -f infra/docker-compose.yml --profile migrate run --rm --build migrate
+    #   docker compose -f infra/docker-compose.yml --profile migrate run --rm migrate migrate:status
+    migrate:
+        profiles: [migrate]
+        build:
+            context: ..
+        image: paperless-local
+        command: ["migrate", "--force"]
+        restart: "no"
+        env_file:
+            - path: ../.env
+              required: false
+        environment:
+            DB_CONNECTION: postgres
+            DATABASE_URL: postgres://migration_user:${MIGRATION_USER_PASSWORD:-}@postgres:5432/${POSTGRES_DB}
+        depends_on:
+            postgres:
+                condition: service_healthy
 
     traefik:
         image: traefik:v3.6

@@ -7,6 +7,7 @@
 #   BUILD_LOCALLY=1 ./deploy.sh deploy-2026-12-09     # build here instead of pulling
 set -eu
 cd "$(dirname "$0")"
+. database/lib.sh
 
 if [ $# -ne 1 ]; then
     echo "Usage: $0 <tag>, such as deploy-2026-12-09 (see the repository's tags or GHCR)." >&2
@@ -26,9 +27,14 @@ fi
 docker image inspect "$image:$IMAGE_TAG" >/dev/null
 docker compose build backup
 
-docker compose up -d postgres rustfs docker-api traefik
-docker compose run --rm app migrate --force
-docker compose run --rm app db:seed permissions --force
+start_database
+docker compose up -d rustfs docker-api traefik
+# As migration_user, the only one that can change tables; the app keeps app_user.
+(
+    use_migration_user
+    docker compose run --rm --no-deps -e DATABASE_URL app migrate --force
+    docker compose run --rm --no-deps -e DATABASE_URL app db:seed permissions --force
+)
 if ! docker compose up -d --remove-orphans --wait --wait-timeout 120; then
     echo "$image:$IMAGE_TAG did not become healthy; .env still points at ${previous:-the previous image}." >&2
     echo "Migrations have run. To roll back: ./deploy.sh $previous" >&2

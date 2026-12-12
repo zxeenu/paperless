@@ -12,6 +12,7 @@
 # backups, so nothing restored is sent to real people and nothing is written to the repository.
 set -eu
 cd "$(dirname "$0")"
+. database/lib.sh
 
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then
     echo "Usage: $0 <tag> [snapshot]" >&2
@@ -45,18 +46,26 @@ docker compose stop app queue scheduler reverb backup
 
 # Traefik too: the app reaches storage at s3.DOMAIN through it.
 step "Starting the database, Traefik, and storage with upload notifications off"
-RUSTFS_NOTIFY_ENABLE=false docker compose up -d --wait postgres rustfs docker-api traefik
+start_database
+RUSTFS_NOTIFY_ENABLE=false docker compose up -d --wait rustfs docker-api traefik
 
+# As migration_user, so the restored tables are its own and app_user's grants apply to them.
 step "Restoring snapshot $snapshot"
-docker compose run --rm --no-deps backup restore "$snapshot"
+(
+    use_migration_user
+    docker compose run --rm --no-deps -e PGUSER -e PGPASSWORD backup restore "$snapshot"
+)
 
 step "Turning upload notifications back on"
 docker compose up -d rustfs
 
 step "Migrating and setting up storage"
-docker compose run --rm app migrate --force
-docker compose run --rm app db:seed permissions --force
-docker compose run --rm app setup
+(
+    use_migration_user
+    docker compose run --rm --no-deps -e DATABASE_URL app migrate --force
+    docker compose run --rm --no-deps -e DATABASE_URL app db:seed permissions --force
+)
+docker compose run --rm --no-deps app setup
 
 step "Starting the app"
 if [ "$rehearsal" = 1 ]; then
@@ -67,8 +76,8 @@ fi
 
 step "Checking storage against the database, and the signed copies"
 checks=0
-docker compose run --rm app storage:audit || checks=1
-docker compose run --rm app signing:check || checks=1
+docker compose run --rm --no-deps app storage:audit || checks=1
+docker compose run --rm --no-deps app signing:check || checks=1
 
 step "Done"
 echo "Restored snapshot $snapshot and started $IMAGE_TAG in $(($(date +%s) - started))s."

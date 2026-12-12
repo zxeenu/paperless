@@ -1,0 +1,57 @@
+# PostgreSQL on its own, set up before the rest of Paperless and left running across deploys.
+# Every setting comes from .env next to this file; see README "The database".
+#
+#   docker compose up -d --wait
+#
+# The app's services (../docker-compose.yml) reach it as `postgres` on the paperless-database
+# network, logging in as app_user; migrations and restores log in as migration_user. Both are made
+# by ../../postgres/create-users.sh, which runs by itself on a new volume.
+name: paperless-database
+
+services:
+    postgres:
+        image: postgres:17-alpine
+        restart: unless-stopped
+        # Docker otherwise keeps every log line forever, on the same disk as the documents.
+        logging:
+            driver: json-file
+            options:
+                max-size: "10m"
+                max-file: "3"
+        # Generous on purpose: reaching it restarts the database.
+        deploy:
+            resources:
+                limits:
+                    memory: 1G
+        environment:
+            POSTGRES_DB: paperless
+            # The superuser: only the users script logs in as it, through the container's socket,
+            # which needs no password. Its password is only needed to create a new volume, so it
+            # can be deleted from database/.env once the database is set up.
+            POSTGRES_USER: paperless
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+            # For the users script, on a new volume or when run again with
+            # `docker compose exec postgres /docker-entrypoint-initdb.d/create-users.sh`.
+            MIGRATION_USER_PASSWORD: ${MIGRATION_USER_PASSWORD:?}
+            APP_USER_PASSWORD: ${APP_USER_PASSWORD:?}
+        volumes:
+            - postgres-data:/var/lib/postgresql/data
+            - ../../postgres/create-users.sh:/docker-entrypoint-initdb.d/create-users.sh:ro
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U paperless -d paperless"]
+            interval: 5s
+            timeout: 5s
+            retries: 10
+        networks: [database]
+
+networks:
+    # Only the database and the services that use it; nothing here reaches the internet.
+    database:
+        name: paperless-database
+        internal: true
+
+volumes:
+    postgres-data:
+        # The volume the database had while it was part of the main project, so moving it here
+        # keeps every row.
+        name: paperless-production_postgres-data

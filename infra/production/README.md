@@ -1,4 +1,182 @@
-# Server firewall
+# Running Paperless in production
+
+How to operate this folder on the server. The main README's [Deploying to a server](../../README.md#deploying-to-a-server) explains the why; this is the what to run. Every command runs from `infra/production` unless it says otherwise.
+
+## What's here
+
+| Path                          | What it is                                                                                                      |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `database/docker-compose.yml` | PostgreSQL, a Compose project of its own (`paperless-database`). Started first; left running across deploys.     |
+| `database/.env`               | The database users' passwords: `migration_user` and `app_user`, and the superuser's until the database is set up. |
+| `database/lib.sh`             | What `deploy.sh` and `restore.sh` use to start the database and run as `migration_user`.                        |
+| `docker-compose.yml`          | Everything else (`paperless-production`): the app, queue worker, scheduler, Reverb, RustFS, ClamAV, Traefik, backups. |
+| `.env`                        | Their settings. Holds `app_user`'s password, never the superuser's or `migration_user`'s.                        |
+| `deploy.sh`, `restore.sh`     | Deploy a published image; restore a backup.                                                                     |
+| `backup/`                     | The nightly backup container.                                                                                   |
+| `../postgres/create-users.sh` | Creates and refreshes the two database users. Postgres runs it on a new volume; `deploy.sh` and `restore.sh` run it every time. |
+
+## The database users
+
+The database is `paperless`, and the three logins have fixed names: only their passwords come from `database/.env`.
+
+| Login            | Password (`database/.env`)                        | Used by                                                    | Can                                                                                    |
+| ---------------- | ------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `paperless`      | `POSTGRES_PASSWORD`, only until set up            | Only the users script, through the container's socket      | Everything (the superuser).                                                            |
+| `migration_user` | `MIGRATION_USER_PASSWORD`                         | Migrations, `db:seed permissions` and restores             | Owns every table: create, alter, drop, truncate, triggers.                             |
+| `app_user`       | `APP_USER_PASSWORD`, also in `.env`               | The app, queue worker, scheduler, Reverb and nightly dumps | Read, add, change and delete rows in every table, including future ones. Owns nothing. |
+
+From another container on the `paperless-database` network, the host is `postgres` and the port 5432: `postgres://app_user:<password>@postgres:5432/paperless`.
+
+`app_user` gets future tables through default privileges for what `migration_user` creates, so anything that creates tables must run as `migration_user`. Never migrate or restore as the superuser.
+
+## Setting up the database
+
+Do this once per server, before the first deploy. `deploy.sh` would start the database by itself, but setting it up first lets you check it on its own.
+
+1. **Make the passwords.** This writes `database/.env` with three random hex passwords, readable only by you, without printing them:
+
+    ```bash
+    (umask 077 && printf 'POSTGRES_PASSWORD=%s\nMIGRATION_USER_PASSWORD=%s\nAPP_USER_PASSWORD=%s\n' \
+        "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > database/.env)
+    ```
+
+    On a server that ran Paperless before the database had its own project, leave `POSTGRES_PASSWORD` out: its volume already exists (see [Moving an older server](#moving-an-older-server-to-the-separate-database)).
+
+2. **Give the app `app_user`'s password.** Copy `.env.example` to `.env` if you haven't, then copy the password across:
+
+    ```bash
+    sed -i "s/^APP_USER_PASSWORD=.*/$(grep '^APP_USER_PASSWORD=' database/.env)/" .env
+    ```
+
+3. **Start it.** On a new volume, Postgres runs the users script during its first start, which creates `migration_user` and `app_user`:
+
+    ```bash
+    docker compose -f database/docker-compose.yml up -d --wait
+    ```
+
+4. **Check it:**
+
+    ```bash
+    docker compose -f database/docker-compose.yml ps    # postgres: healthy
+    docker compose -f database/docker-compose.yml exec postgres psql -U paperless paperless \
+        -c "select rolname from pg_roles where rolname in ('migration_user', 'app_user')" \
+        -c "select pg_get_userbyid(datdba) as owner from pg_database where datname = current_database()"
+    docker run --rm --network paperless-database postgres:17-alpine pg_isready -h postgres -U app_user
+    ```
+
+    You should see both users, `migration_user` as the owner, and `accepting connections` from another container on the database's network, as the app's services will connect.
+
+5. **Remove the superuser's password.** It was only needed to create the volume: Postgres starts without it, and the users script, which `deploy.sh` and `restore.sh` run every time, logs in through the container's socket, which asks for none. Save it in your password manager, then:
+
+    ```bash
+    sed -i '/^POSTGRES_PASSWORD=/d' database/.env
+    docker compose -f database/docker-compose.yml up -d --wait    # recreated without it; the data stays
+    ```
+
+    This only takes it off the disk: the `paperless` login still has that password. You need one again only to create a new volume (a new server, or a major PostgreSQL upgrade), and any new one will do.
+
+The database stays empty until the first deploy migrates it. If step 3 fails, `docker compose -f database/docker-compose.yml logs postgres` shows why, usually a password missing from `database/.env`. Fix it, then `docker compose -f database/docker-compose.yml down -v` (the volume is still empty) and start again: Postgres runs the users script only on a new volume.
+
+Keep a copy of `database/.env` somewhere safe too: every deploy and restore reads `MIGRATION_USER_PASSWORD` from it. If it's lost, write new passwords into it and follow [Changing a database password](#changing-a-database-password); `psql` inside the container needs none, so you can't lock yourself out.
+
+## Setting up a new server
+
+```bash
+git clone <this repository> paperless && cd paperless/infra/production
+cp .env.example .env                     # every value
+# then the database, as above
+./deploy.sh deploy-2026-12-09            # starts the database, makes the users, migrates, starts the rest
+docker compose run --rm app setup:fresh:prod you@example.com --name "Your Name"
+docker compose run --rm app mail:test you@example.com
+```
+
+Before the first deploy, see the main README's [Before you start](../../README.md#before-you-start) (DNS, the image registry, Resend) and the firewall below.
+
+## Deploying
+
+From your machine, tag a commit and wait for the **Publish** workflow to go green:
+
+```bash
+git tag deploy-2026-12-09 && git push origin deploy-2026-12-09
+```
+
+Then on the server:
+
+```bash
+cd paperless && git pull && infra/production/deploy.sh deploy-2026-12-09
+```
+
+`deploy.sh`, in order:
+
+1. Pulls the image (or builds it with `BUILD_LOCALLY=1`).
+2. Starts the database project and waits until it's healthy, then runs the users script.
+3. Migrates and seeds the permissions as `migration_user`.
+4. Restarts everything else and waits until it's healthy, then records the tag as `IMAGE_TAG` in `.env`.
+
+If migrating fails, nothing is restarted, but migrations that finished before the failure stay. To go back to an earlier build: `./deploy.sh deploy-<an earlier day>`.
+
+## Day-to-day commands
+
+```bash
+docker compose ps                                       # the app's services
+docker compose -f database/docker-compose.yml ps        # the database
+docker compose logs -f app                              # or queue, scheduler, reverb, traefik, backup
+docker compose run --rm app <command>                   # an app command, as app_user (feature:list, user:create, ...)
+docker compose exec backup backup                       # a backup now
+```
+
+### Getting into the database
+
+```bash
+docker compose -f database/docker-compose.yml exec postgres psql -U app_user paperless        # what the app sees
+docker compose -f database/docker-compose.yml exec postgres psql -U migration_user paperless  # to change tables by hand
+docker compose -f database/docker-compose.yml exec postgres psql -U paperless paperless       # the superuser, rarely
+```
+
+Inside the container no password is asked (Postgres trusts its own socket); from other containers every login needs its password. Anything you create by hand as `migration_user` is covered by `app_user`'s grants; anything created as the superuser isn't until the users script next runs (every deploy, or by hand below).
+
+### Changing a database password
+
+1. Change it in `database/.env`. For `app_user`, also change `APP_USER_PASSWORD` in `.env` to match.
+2. Run the users script, which sets both users' passwords from `database/.env`:
+
+    ```bash
+    docker compose -f database/docker-compose.yml up -d    # so the container has the new values
+    docker compose -f database/docker-compose.yml exec postgres /docker-entrypoint-initdb.d/create-users.sh
+    docker compose up -d                                   # the app's services reconnect with app_user's new password
+    ```
+
+The superuser's password is set only when the volume is created, and needn't stay in `database/.env`. To change it: `docker compose -f database/docker-compose.yml exec postgres psql -U paperless paperless -c "ALTER ROLE paperless PASSWORD '<new>'"`.
+
+### Restarting or upgrading PostgreSQL
+
+`docker compose -f database/docker-compose.yml restart` restarts it; the app's services reconnect by themselves. A new minor version (`postgres:17-alpine` pulls the latest 17.x) needs only `docker compose -f database/docker-compose.yml pull && docker compose -f database/docker-compose.yml up -d`. A new major version (18) can't read 17's data directory: dump, start a new volume and restore (see Restoring), and rehearse it first.
+
+## Backups and restoring
+
+Nightly backups are set up with `BACKUP_*` in `.env`; see the main README's [Backups and restoring](../../README.md#backups-and-restoring) for the R2 setup and protecting the repository.
+
+```bash
+./restore.sh deploy-2026-12-09                 # the latest snapshot, then start everything
+./restore.sh deploy-2026-12-09 1a2b3c4d        # a particular snapshot (docker compose run --rm --no-deps backup restic snapshots)
+REHEARSAL=1 ./restore.sh deploy-2026-12-09     # a rehearsal on another machine
+```
+
+`restore.sh` stops everything that writes, starts the database, runs the users script, then restores as `migration_user`: it drops and recreates the `public` schema and restores into it, so the tables are `migration_user`'s and `app_user` can use them straight away. Then it refills the bucket, migrates, starts the stack and checks storage and signed copies. It asks you to type `restore` first, outside a rehearsal.
+
+## Moving an older server to the separate database
+
+A server set up before the database had its own project runs Postgres inside `docker-compose.yml` as the superuser. To move it:
+
+1. Take a backup: `docker compose exec backup backup`.
+2. `git pull`.
+3. Create `database/.env` from `database/.env.example`, with new `MIGRATION_USER_PASSWORD` and `APP_USER_PASSWORD`. Leave `POSTGRES_PASSWORD` out: the volume already exists, so nothing needs it. Keep the old one in your password manager, since the `paperless` login still has it.
+4. In `.env`, replace `POSTGRES_PASSWORD` with `APP_USER_PASSWORD`, the same value as in `database/.env`.
+5. Run `./deploy.sh` with the current tag.
+
+`deploy.sh` stops the old Postgres container before starting the new project on the same volume (`paperless-production_postgres-data`), since two servers on one data directory would corrupt it. The users script then creates both users and hands every existing table to `migration_user` before migrating. Compose warns once that the volume wasn't created by the database project; that's expected.
+
+## Server firewall
 
 The stack needs only three inbound ports. Close everything else.
 
@@ -11,18 +189,18 @@ The stack needs only three inbound ports. Close everything else.
 Nothing else needs to be reachable from outside:
 
 - **Let's Encrypt** proves the domain through Cloudflare's DNS API, not through an inbound connection, so port 80 isn't needed for certificates.
-- **PostgreSQL, the app, the queue worker, the scheduler, Reverb and RustFS** talk to each other on the Compose network and publish no ports.
+- **The app, the queue worker, the scheduler, Reverb and RustFS** talk to each other on the Compose network, and to PostgreSQL on the internal `paperless-database` network, which has no internet access. None of them publishes a port.
 - **The RustFS console** (9001) listens only on the server's loopback. Reach it through SSH: `ssh -L 9001:127.0.0.1:9001 server`, then open `http://localhost:9001`.
 - **HTTP/3 isn't enabled**, so UDP 443 can stay closed.
 
-## Outbound
+### Outbound
 
 Leave outbound traffic open, or allow at least:
 
 - HTTPS (443) to Resend (email), Cloudflare's API and Let's Encrypt (certificates), and Docker Hub and your Git host (deploys).
 - DNS (53, UDP and TCP) to `1.1.1.1` and `1.0.0.1`, which Traefik queries to confirm the certificate challenge.
 
-## With ufw
+### With ufw
 
 ```bash
 sudo ufw default deny incoming

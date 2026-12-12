@@ -331,6 +331,8 @@ Locally, Paperless runs over HTTPS behind [Traefik](https://traefik.io/), the sa
     cp infra/.env.example infra/.env
     ```
 
+    Give the database's three logins passwords in `infra/.env` (hex: `openssl rand -hex 16`), and put the same `APP_USER_PASSWORD` and `MIGRATION_USER_PASSWORD` in `.env`'s `DATABASE_URL` and `MIGRATION_DATABASE_URL`. See [Database users](#database-users).
+
 3. Create the certificate, before starting Traefik so it picks the certificate up:
 
     ```bash
@@ -351,11 +353,23 @@ Locally, Paperless runs over HTTPS behind [Traefik](https://traefik.io/), the sa
     laravel setup:fresh:dev
     ```
 
-    This runs `dev:certs` (skipped once the certificate exists), `migrate`, `setup`, `db:seed permissions` (first, so organizations created next have permissions to take), `platform:admin` for `platform.admin@eggbase.net` and `demo.platform.admin@eggbase.net`, `organization:create` for Eggbase (on the platform domain) and Acme (`acme.<platform domain>`), both on `Indian/Maldives` time, with the platform admin as their admin, `user:create` for `admin@eggbase.net` (then made Eggbase's Admin, as is `demo.platform.admin@eggbase.net`), `user@eggbase.net` and `demo.user@eggbase.net`, `demo:admin demo.admin@eggbase.net --tenant eggbase`, `demo:users` for ten sample members each in Eggbase and Acme, `settings:defaults`, `settings:set two_factor_exempt_emails` with the three demo accounts, `feature:enable` for `registration`, `telegram`, `ops_telegram` and `telegram_server_name`, and `settings:set telegram_server_name testing` in order, and stops at the first failure. Every account's password is `password`. It adds to whatever is in the database; for a clean start run `laravel migrate:fresh` first, which drops everything. It refuses to run in production. Each is described under [Application commands](#application-commands).
+    This runs `dev:certs` (skipped once the certificate exists), `migrate` (as `migration_user`, like `db:seed permissions`), `setup`, `db:seed permissions` (first, so organizations created next have permissions to take), `platform:admin` for `platform.admin@eggbase.net` and `demo.platform.admin@eggbase.net`, `organization:create` for Eggbase (on the platform domain) and Acme (`acme.<platform domain>`), both on `Indian/Maldives` time, with the platform admin as their admin, `user:create` for `admin@eggbase.net` (then made Eggbase's Admin, as is `demo.platform.admin@eggbase.net`), `user@eggbase.net` and `demo.user@eggbase.net`, `demo:admin demo.admin@eggbase.net --tenant eggbase`, `demo:users` for ten sample members each in Eggbase and Acme, `settings:defaults`, `settings:set two_factor_exempt_emails` with the three demo accounts, `feature:enable` for `registration`, `telegram`, `ops_telegram` and `telegram_server_name`, and `settings:set telegram_server_name testing` in order, and stops at the first failure. Every account's password is `password`. It adds to whatever is in the database; for a clean start run `scripts/migrate.sh migrate:fresh` first, which drops everything (as `app_user`, `laravel migrate:fresh` can't). It refuses to run in production. Each is described under [Application commands](#application-commands).
 
 6. Start the app with `laravel dev` (see [Running the Application](#running-the-application)) and open `https://paperless.localhost`. Every account signs in with the password `password`: `platform.admin@eggbase.net` (platform admin) and `admin@eggbase.net` (Eggbase's Admin) set up two-factor sign-in at their first sign-in; `user@eggbase.net` is a member for whom it's optional; `demo.user@eggbase.net`, `demo.admin@eggbase.net` (Eggbase's Admin, filled in on the sign-in page) and `demo.platform.admin@eggbase.net` (a platform admin and Eggbase's Admin) are exempt.
 
 Locally, `MAIL_MAILER=mailpit` sends every email to the Mailpit container instead of a real inbox, through its send API (Laravel for Rust has no SMTP transport). Set `MAIL_MAILER=log` to write emails to the server log instead.
+
+#### Database users
+
+[`infra/README.md`](infra/README.md) has the local setup step by step: setting up from scratch, starting again and migrating. Locally, as in production ([`infra/production/README.md`](infra/production/README.md)), the app logs in as `app_user`, which reads and writes rows in every table but can't create, alter, drop or truncate one, and migrations log in as `migration_user`, which owns every table. `infra/postgres/create-users.sh` makes both: Postgres runs it on a new volume, and on an existing one `docker compose -f infra/docker-compose.yml exec postgres /docker-entrypoint-initdb.d/create-users.sh` makes them and hands every existing table to `migration_user` (run it again after changing a password in `infra/.env`). To switch a setup made before the users existed, run `infra/setup-local-database-users.sh`: it adds the two passwords to `infra/.env` if missing, points `.env`'s `DATABASE_URL` at `app_user` and sets `MIGRATION_DATABASE_URL`, backing both files up to a temporary folder first, then recreates the Postgres container (the data stays) and runs the users script. `app_user` gets new tables through default privileges for what `migration_user` creates, so migrate as `migration_user`, never the superuser:
+
+```bash
+scripts/migrate.sh                    # migrate, as MIGRATION_DATABASE_URL
+scripts/migrate.sh migrate:fresh      # or any command: migrate:status, db:seed permissions, ...
+docker compose -f infra/docker-compose.yml --profile migrate run --rm --build migrate   # from the production image, as production does
+```
+
+The last builds the production image, so it's slow. A table created as the superuser by mistake leaves the app with "permission denied" on it until the users script runs again. Tests (`TEST_DATABASE_URL`) still use the superuser, on databases of their own.
 
 #### Local URLs
 
@@ -410,7 +424,7 @@ Run any of these with `laravel <command>`, or `cargo run -- <command>` without t
 | `user:create <email> --name <name> --tenant <slug>` | Creates an account as a member of the organization with no roles, with `--password` (or a random one, printed once). An existing account is only added to the organization.                                                                                                                                                                                                                                                                                                                                                                           | Locally (through `setup:fresh:dev`) and on staging.                                                                                                                |
 | `user:reset-two-factor <email>`                     | Turns off someone's two-factor sign-in, signs them out everywhere and emails them, for when they've lost their app and their recovery codes. The only way to reset a platform admin's.                                                                                                                                                                                                                                                                                                                                                                | When someone is locked out; check who they are first.                                                                                                              |
 | `demo:users --tenant <slug>`                        | Adds `--count` (default 10) sample members with made-up names to any organization, with emails made from their names at its domain, or at `--email-domain` (`jane.doe@acme.localhost`, numbered if taken). `setup:fresh:dev` uses `eggbase.net` for Eggbase and `acme.localhost` for Acme.                                                                                                                                                                                                                                                            | Locally (through `setup:fresh:dev`) and on staging.                                                                                                                |
-| `setup:fresh:prod <email>`                          | Runs `migrate`, `setup`, `settings:defaults`, `settings:set telegram_server_name ""`, `platform:admin <email> --name …`, `db:seed permissions` and `feature:list` in order, stopping at the first failure. Leaves every feature as it is (all off on a new server).                                                                                                                                                                                                                                                                                   | Once, on a new server.                                                                                                                                             |
+| `setup:fresh:prod <email>`                          | Runs `setup`, `settings:defaults`, `settings:set telegram_server_name ""`, `platform:admin <email> --name …`, `db:seed permissions` and `feature:list` in order, stopping at the first failure. Migrations are `deploy.sh`'s, as `migration_user`. Leaves every feature as it is (all off on a new server).                                                                                                                                                                                                                                                                                   | Once, on a new server.                                                                                                                                             |
 | `organization:create <name>`                        | Creates an organization (`--slug`, `--domain`, and `--timezone`, an IANA name, UTC when left out) allowed every permission, with its Admin role held by every platform admin and by `--admin <email>`, an existing user who also becomes a member. Leaves an existing slug alone, apart from `--admin`. Needs `db:seed permissions` first.                                                                                                                                                                                                            | From setup scripts; the **Organizations** page does the same.                                                                                                      |
 | `db:seed permissions`                               | Adds every permission in `PermissionName` to the `permissions` table, gives every organization a protected Admin role granting what it's allowed, and assigns that role to every platform admin. Existing rows are left alone.                                                                                                                                                                                                                                                                                                                        | After adding a permission. A platform admin must then allow new permissions for existing organizations.                                                            |
 | `settings:defaults`                                 | Stores the built-in defaults as rows: platform notification settings (each notification's default on each channel, which organizations may change) and platform settings such as `max_pdf_upload_mb`. Fills in only what's missing.                                                                                                                                                                                                                                                                                                                   | Optional. Everything works without it, because a missing row means the default. Run it to see the defaults stored, or after adding a notification type or setting. |
@@ -525,15 +539,16 @@ laravel mail:test you@example.com
 
 ```bash
 git clone <this repository> paperless && cd paperless/infra/production
-cp .env.example .env                   # fill in every value; secrets: openssl rand -hex 32
-./deploy.sh deploy-2026-12-09          # a published tag (below): pull, migrate, seed permissions, start
+cp database/.env.example database/.env # the database's three passwords: openssl rand -hex 32
+cp .env.example .env                   # fill in every value; APP_USER_PASSWORD as in database/.env
+./deploy.sh deploy-2026-12-09          # a published tag (below): start the database, migrate, start
 docker compose logs -f traefik         # wait for the certificate: "Register..." then no ACME errors
 
 docker compose run --rm app setup:fresh:prod you@example.com --name "Your Name"
 docker compose run --rm app mail:test you@example.com
 ```
 
-`setup:fresh:prod` sets up storage and the default settings, creates you as platform admin (printing a random password once) and lists the features, which all start off; switch them on under **Features** when you want them. Sign in at `https://DOMAIN/login`, change it through _Forgot password?_ if you like, and create organizations under **Organizations**. Each one lives at `https://<subdomain>.DOMAIN`.
+`deploy.sh` starts the database first, from its own project ([The database](#the-database)); on its new volume Postgres creates the two users itself. `setup:fresh:prod` sets up storage and the default settings, creates you as platform admin (printing a random password once) and lists the features, which all start off; switch them on under **Features** when you want them. Sign in at `https://DOMAIN/login`, change it through _Forgot password?_ if you like, and create organizations under **Organizations**. Each one lives at `https://<subdomain>.DOMAIN`.
 
 ### Updating
 
@@ -583,6 +598,24 @@ BUILD_LOCALLY=1 infra/production/deploy.sh deploy-<name>
 - **The RustFS console** listens only on the server's loopback: `ssh -L 9001:127.0.0.1:9001 server`, then open `http://localhost:9001`.
 - **Queue and cache run in PostgreSQL.** That's enough for a small deployment. Watch queue delays (`SELECT count(*), min(available_at) FROM jobs`) and database load as usage grows.
 
+### The database
+
+PostgreSQL runs in its own Compose project, `infra/production/database/`, set up before the rest and left running across deploys: `deploy.sh` and `restore.sh` start it first (`docker compose up -d --wait` there does the same by hand). Its settings are in `database/.env`, apart from the main `.env`, which never holds the superuser's password. The app's services reach it as `postgres` on the `paperless-database` network, which only they and the database are on and which has no internet access.
+
+Three logins, made by `infra/postgres/create-users.sh`, which Postgres runs by itself on a new volume:
+
+| Login            | Used by                                                                 | Can                                                                                                                       |
+| ---------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `paperless`      | Only the users script                                                    | Everything (the superuser).                                                                                               |
+| `migration_user` | Migrations and `db:seed permissions` in `deploy.sh`, and restores       | Owns the database and every table, so it can create, alter, drop and truncate them and manage their triggers.             |
+| `app_user`       | The app, queue worker, scheduler, Reverb and nightly backups (`DATABASE_URL`, `PGUSER`) | Read, add, change and delete rows in every table, including those made later. Owns nothing, so it can't create, alter, drop or truncate a table, or switch off the audit tables' triggers. |
+
+`app_user`'s grants on future tables come from default privileges for whatever `migration_user` creates, so migrations and restores must run as `migration_user`, never the superuser. `deploy.sh` and `restore.sh` read its password from `database/.env` and pass it to one command at a time; no running container holds it.
+
+`deploy.sh` and `restore.sh` also run the users script every time, after starting the database: it's safe to repeat, so both users always exist with the passwords in `database/.env`, `migration_user` owns anything the superuser made, and `app_user`'s grants are re-applied. To change a password, change it in `database/.env` (and `APP_USER_PASSWORD` in `.env` to match) and deploy; or run the script by hand with `docker compose -f database/docker-compose.yml exec postgres /docker-entrypoint-initdb.d/create-users.sh`, then `docker compose up -d`.
+
+**On a server set up before the database had its own project:** create `database/.env` with two new passwords (the old `POSTGRES_PASSWORD` isn't needed, since the volume exists), put `APP_USER_PASSWORD` in `.env` in place of `POSTGRES_PASSWORD`, and run `./deploy.sh` as usual. It stops the main project's old Postgres container first (two servers on one volume would corrupt it), the database project takes over the same volume, `paperless-production_postgres-data`, and the users script creates both users and hands the existing tables to `migration_user` before migrating. Compose warns once that the volume wasn't created by the database project; that's expected.
+
 ### Backups and restoring
 
 The `backup` container (`infra/production/backup/`) takes one backup a night at `BACKUP_HOUR` (default 2) in `OPS_TIMEZONE`: `pg_dump` of the database first, then a mirror of the bucket, both into one [restic](https://restic.net) snapshot. Dumping first means every file a record points at is in the same snapshot. restic encrypts everything before it leaves the server, sends only what changed since the last snapshot, and keeps one snapshot a day for 30 days and one a month for a year. On Sundays it also reads back a tenth of the stored data to check it. A failed backup alerts the ops group on Telegram. So does a backup that isn't configured: until `BACKUP_REPOSITORY` and `BACKUP_PASSWORD` are set, nothing is backed up. Each successful backup is recorded in the database: the daily heartbeat says when the last one finished, and the app alerts the ops group when none has finished in 26 hours, which also catches a backup container that stopped running.
@@ -629,7 +662,7 @@ The tag is the build to run: the one that was live when the snapshot was taken, 
 
 Rehearse on a separate machine, never on the production server, and write down how long each step took (`restore.sh` prints it) and anything that surprised you.
 
-1. Set up a server as in [First deploy](#first-deploy), up to and including `cp .env.example .env`, with a rehearsal domain (say `restore-test.example.com`) and its own Cloudflare records. Use the production values for `BACKUP_*`, `POSTGRES_PASSWORD`, `RUSTFS_*` and `APP_KEY` (sessions and anything encrypted with it need the same key), and leave `TELEGRAM_*` empty.
+1. Set up a server as in [First deploy](#first-deploy), up to and including `cp .env.example .env`, with a rehearsal domain (say `restore-test.example.com`) and its own Cloudflare records. Copy `database/.env.example` to `database/.env` with new passwords. Use the production values for `BACKUP_*`, `RUSTFS_*` and `APP_KEY` (sessions and anything encrypted with it need the same key), and leave `TELEGRAM_*` empty.
 2. `REHEARSAL=1 ./restore.sh <the production tag>`. A rehearsal starts only the app and Reverb: no queue worker, scheduler or backup container, so restored jobs never email or message real people and nothing is written to the repository. Don't start them there.
 3. Check: both checks at the end pass; the snapshot's time is what you expected (`docker compose run --rm --no-deps backup restic snapshots`); the platform admin can sign in at `https://<rehearsal domain>/login`; a signed copy downloads, opens, and its SHA-256 matches the one shown in its properties. Organizations on their own subdomains keep their production domains, so reach them by adding the production hostnames to the machine's `/etc/hosts`, or check them from the platform area.
 4. Record the result (date, snapshot, size, time for each step, total) wherever you keep operations notes, then destroy the machine and its volumes.
@@ -740,12 +773,12 @@ Two checks run daily, each telling the ops group when it finds something:
 
 ### Backups
 
-Everything worth keeping is in two Docker volumes: `postgres-data` (records, audit trails) and `rustfs-data` (every document, signed copy and signature). Each references the other, so back them up together, with the writers stopped for the minute it takes:
+Everything worth keeping is in two Docker volumes: `paperless-production_postgres-data` (records, audit trails; the database project's) and `rustfs-data` (every document, signed copy and signature). Each references the other, so back them up together, with the writers stopped for the minute it takes:
 
 ```bash
 cd infra/production && day=$(date +%F)
 docker compose stop app queue scheduler rustfs
-docker compose exec -T postgres pg_dump -U paperless -Fc paperless > paperless-$day.dump
+docker compose -f database/docker-compose.yml exec -T postgres pg_dump -U paperless -Fc paperless > paperless-$day.dump
 docker run --rm -v paperless-production_rustfs-data:/data:ro -v "$PWD":/backup alpine \
     tar czf /backup/rustfs-$day.tar.gz -C /data .
 docker compose start rustfs app queue scheduler
@@ -755,8 +788,11 @@ Copy both files off the server. To restore a pair:
 
 ```bash
 docker compose stop app queue scheduler reverb rustfs
-docker compose exec -T postgres sh -c 'dropdb -U paperless paperless && createdb -U paperless paperless'
-docker compose exec -T postgres pg_restore -U paperless -d paperless --no-owner < paperless-<day>.dump
+# As migration_user, so the tables are its own and app_user's grants apply (The database).
+docker compose -f database/docker-compose.yml exec -T postgres \
+    psql -U migration_user -d paperless -c 'DROP SCHEMA public CASCADE' -c 'CREATE SCHEMA public'
+docker compose -f database/docker-compose.yml exec -T postgres \
+    pg_restore -U migration_user -d paperless --no-owner --no-privileges < paperless-<day>.dump
 docker run --rm -v paperless-production_rustfs-data:/data -v "$PWD":/backup alpine \
     sh -c 'find /data -mindepth 1 -delete && tar xzf /backup/rustfs-<day>.tar.gz -C /data'
 docker compose up -d

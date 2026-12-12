@@ -32,7 +32,8 @@ x-app: &app
         SERVER_PORT: "8000"
 
         DB_CONNECTION: postgres
-        DATABASE_URL: postgres://paperless:${POSTGRES_PASSWORD:?}@postgres:5432/paperless
+        # The database project (database/docker-compose.yml); app_user works with rows only.
+        DATABASE_URL: postgres://app_user:${APP_USER_PASSWORD:?}@postgres:5432/paperless
         SESSION_DRIVER: database
         SESSION_LIFETIME: "120"
         CACHE_STORE: database
@@ -90,10 +91,8 @@ x-app: &app
         OPS_TIMEZONE: ${OPS_TIMEZONE:-UTC}
         OPS_HEARTBEAT_HOUR: ${OPS_HEARTBEAT_HOUR:-9}
         APP_VERSION: ${IMAGE_TAG}
-    depends_on:
-        postgres:
-            condition: service_healthy
-    networks: [paperless]
+    # Postgres runs in its own project, which deploy.sh starts first, so it isn't a dependency here.
+    networks: [paperless, database]
 
 services:
     app:
@@ -171,28 +170,6 @@ services:
             - clamav-data:/var/lib/clamav
         networks: [paperless]
 
-    postgres:
-        image: postgres:17-alpine
-        restart: unless-stopped
-        logging: *logging
-        # Generous on purpose: reaching it restarts the database.
-        deploy:
-            resources:
-                limits:
-                    memory: 1G
-        environment:
-            POSTGRES_DB: paperless
-            POSTGRES_USER: paperless
-            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
-        volumes:
-            - postgres-data:/var/lib/postgresql/data
-        healthcheck:
-            test: ["CMD-SHELL", "pg_isready -U paperless -d paperless"]
-            interval: 5s
-            timeout: 5s
-            retries: 10
-        networks: [paperless]
-
     rustfs:
         image: rustfs/rustfs:1.0.7
         restart: unless-stopped
@@ -257,8 +234,9 @@ services:
             APP_NAME: ${APP_NAME:-Paperless}
             DOMAIN: ${DOMAIN}
             PGHOST: postgres
-            PGUSER: paperless
-            PGPASSWORD: ${POSTGRES_PASSWORD:?}
+            # Dumps read every table as app_user; restore.sh restores as migration_user.
+            PGUSER: app_user
+            PGPASSWORD: ${APP_USER_PASSWORD:?}
             PGDATABASE: paperless
             RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?}
             RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?}
@@ -276,11 +254,9 @@ services:
             - backup-staging:/staging
             - backup-cache:/root/.cache/restic
         depends_on:
-            postgres:
-                condition: service_healthy
             rustfs:
                 condition: service_started
-        networks: [paperless]
+        networks: [paperless, database]
 
     traefik:
         image: traefik:v3.6
@@ -341,6 +317,10 @@ services:
         networks: [docker-api]
 
 networks:
+    # The database project's network (database/docker-compose.yml), which it must create first.
+    database:
+        name: paperless-database
+        external: true
     docker-api:
         internal: true
     paperless:
@@ -349,7 +329,6 @@ networks:
                 - subnet: 172.30.0.0/24
 
 volumes:
-    postgres-data:
     rustfs-data:
     clamav-data:
     letsencrypt:
