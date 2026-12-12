@@ -4581,6 +4581,134 @@
                 }
             }
         },
+        "/notification-deliveries/{notification_delivery}/retries": {
+            "post": {
+                "operationId": "notificationRetries.storeAction.handler",
+                "tags": ["StoreAction"],
+                "parameters": [
+                    {
+                        "name": "notification_delivery",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/notification-reads": {
             "post": {
                 "operationId": "notificationReads.storeAction.handler",
@@ -8199,6 +8327,134 @@
                 "parameters": [
                     {
                         "name": "tenant_user",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/notification-deliveries/{notification_delivery}/retries": {
+            "post": {
+                "operationId": "platform.notificationRetries.storeAction.handler",
+                "tags": ["StoreAction"],
+                "parameters": [
+                    {
+                        "name": "notification_delivery",
                         "in": "path",
                         "required": true,
                         "schema": {
@@ -23812,13 +24068,23 @@
                 "oneOf": [
                     {
                         "type": "string",
+                        "const": "pending",
+                        "description": "Email or Telegram waiting in the outbox, to be sent or tried again\n([`crate::notifications::outbox`])."
+                    },
+                    {
+                        "type": "string",
                         "const": "sent",
-                        "description": "Put in the inbox, or handed to the mailer (which only logs it until email is set up)."
+                        "description": "Put in the inbox, or accepted by the mailer or Telegram."
                     },
                     {
                         "type": "string",
                         "const": "skipped",
-                        "description": "A setting turned it off; `skipped_by` says whose."
+                        "description": "Not sent: `skip_reason` says why."
+                    },
+                    {
+                        "type": "string",
+                        "const": "failed",
+                        "description": "Couldn't be sent: retries ran out, or it can't be sent at all. `last_error` says why."
                     }
                 ]
             },
@@ -25184,6 +25450,25 @@
                             }
                         ]
                     },
+                    "skip_reason": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/SkipReason"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "attempts": {
+                        "type": "integer",
+                        "format": "int32",
+                        "description": "Attempts to send it by email or Telegram so far."
+                    },
+                    "last_error": {
+                        "type": ["string", "null"],
+                        "description": "Why the last attempt failed, while it's retried or once it has failed."
+                    },
                     "title": {
                         "type": "string"
                     },
@@ -25204,6 +25489,7 @@
                     "type",
                     "channel",
                     "status",
+                    "attempts",
                     "title",
                     "body",
                     "created_at"
@@ -28376,6 +28662,31 @@
                     }
                 },
                 "required": ["id", "original_filename", "created_at"]
+            },
+            "SkipReason": {
+                "oneOf": [
+                    {
+                        "type": "string",
+                        "const": "setting",
+                        "description": "A notification setting turned it off; `skipped_by` says whose."
+                    },
+                    {
+                        "type": "string",
+                        "const": "telegram_off",
+                        "description": "Platform admins turned Telegram off."
+                    },
+                    {
+                        "type": "string",
+                        "const": "not_opted_in",
+                        "description": "The organization doesn't send notifications to Telegram."
+                    },
+                    {
+                        "type": "string",
+                        "const": "not_connected",
+                        "description": "The person hasn't connected Telegram, or disconnected it."
+                    }
+                ],
+                "description": "Why a delivery was skipped."
             },
             "StartWorkflowResponse": {
                 "type": "object",

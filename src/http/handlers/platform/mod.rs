@@ -5,6 +5,7 @@ pub mod configs;
 pub mod features;
 pub mod impersonation_logs;
 pub mod memberships;
+pub mod notification_retries;
 pub mod notification_settings;
 pub mod notifications;
 pub mod permission_assignments;

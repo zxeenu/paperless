@@ -1,8 +1,8 @@
 use app::features;
 use app::jobs::SendHeartbeat;
 use app::models::{
-    Backup, CspViolation, Document, DocumentWorkflow, DynamicPlatformConfig, PlatformConfigKey, Tenant, User,
-    WorkflowStatus,
+    Backup, CspViolation, DeliveryStatus, Document, DocumentWorkflow, DynamicPlatformConfig, NotificationChannel,
+    NotificationDelivery, NotificationType, PlatformConfigKey, Tenant, User, WorkflowStatus,
 };
 use app::ops;
 use laravel::http::client;
@@ -54,6 +54,7 @@ async fn the_heartbeat_posts_the_days_work_to_its_topic(app: Application) -> lar
             && text.contains("Server time: <code>")
             && text.contains("timezone <code>")
             && text.contains("Backups: none recorded")
+            && text.contains("Notifications: 0 waiting · 0 failed in the last 24h")
     });
 
     Ok(())
@@ -546,6 +547,74 @@ async fn new_kinds_of_csp_violation_are_alerted_once(_app: Application) -> larav
             && text.contains("2 new Content-Security-Policy violation(s)")
             && text.contains("CSP_MODE=report")
             && text.contains("<code>https://evil.example</code> on <code>/folders</code>")
+    });
+
+    Ok(())
+}
+
+async fn email_delivery(
+    tenant: &Tenant,
+    status: DeliveryStatus,
+    due: laravel::time::Timestamp,
+) -> laravel::Result<NotificationDelivery> {
+    let user = User::factory().create().await?;
+    create!(NotificationDelivery {
+        tenant_id: tenant.id,
+        user_id: user.id,
+        r#type: NotificationType::SignatureRequested,
+        channel: NotificationChannel::Email,
+        status: status,
+        skipped_by: None::<app::models::SettingLevel>,
+        title: "Your signature is needed",
+        body: "Please sign.",
+        path: None::<String>,
+        next_attempt_at: (status == DeliveryStatus::Pending).then_some(due),
+        last_error: (status == DeliveryStatus::Failed).then(|| "Mailer refused it".to_string()),
+    })
+    .await
+}
+
+#[laravel::test(app = with_ops_group)]
+async fn notifications_that_failed_or_wait_too_long_are_alerted(app: Application) -> laravel::Result<()> {
+    let http = client::fake();
+    feature::fake(features::telegram, true);
+    feature::fake(features::ops_telegram, true);
+    let tenant = Tenant::factory().create().await?;
+    let now = laravel::now().timestamp();
+
+    // Due just now: the relay will get to it.
+    email_delivery(&tenant, DeliveryStatus::Pending, now).await?;
+    ops::check_health().await?;
+    http.assert_nothing_sent();
+
+    email_delivery(&tenant, DeliveryStatus::Failed, now).await?;
+    let overdue = laravel::now()
+        .minus((ops::NOTIFICATIONS_WAITING_AFTER_MINUTES + 1).minutes())
+        .timestamp();
+    email_delivery(&tenant, DeliveryStatus::Pending, overdue).await?;
+    ops::check_health().await?;
+    ops::check_health().await?;
+
+    http.assert_sent_count(2);
+    http.assert_sent(|request| {
+        request.data()["text"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("1 notification(s) couldn't be sent")
+    });
+    http.assert_sent(|request| {
+        request.data()["text"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("1 notification(s) are waiting to be sent")
+    });
+
+    app.job(SendHeartbeat).await.assert_succeeded();
+    http.assert_sent(|request| {
+        request.data()["text"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("Notifications: 2 waiting · 1 failed in the last 24h")
     });
 
     Ok(())

@@ -1,26 +1,27 @@
 //! Telling people about things that happened, on the channels the platform, their organization
 //! and they themselves chose. See [`NotificationSettings`] for how those choices combine.
 //!
-//! Every notification for every person and channel is recorded as a [`NotificationDelivery`],
-//! sent or skipped. In-app ones are the person's inbox, pushed to their open tabs as they arrive.
-//! Email goes through the configured mailer, which only logs it until real email is set up.
-//! Telegram goes to people who connected it, in organizations that opted in.
+//! Every notification for every person and channel is recorded as a [`NotificationDelivery`].
+//! In-app ones are the person's inbox, sent once committed and pushed to their open tabs. Email
+//! and Telegram (for people who connected it, in organizations that opted in) wait in the
+//! [`outbox`] until a job sends them. One that a setting turned off, or that can't reach the
+//! person (Telegram off, or not connected), is recorded as skipped with the reason.
 
 pub mod mailpit;
+pub mod outbox;
 
 use laravel::db::sqlx::types::uuid;
 use laravel::feature::{self, HasFeatures as _};
-use laravel::mail::{self, Mailable};
+use laravel::mail::Mailable;
 use laravel::model::create;
 use serde::Serialize;
 
 use crate::events::notifications::InboxNotificationArrived;
 use crate::features;
 use crate::http::cross_domain::url_on;
-use crate::jobs::SendTelegramNotification;
 use crate::models::{
-    DeliveryStatus, NotificationChannel, NotificationDelivery, NotificationSettings, NotificationType, TelegramAccount,
-    Tenant, User,
+    DeliveryStatus, NotificationChannel, NotificationDelivery, NotificationSettings, NotificationType, SkipReason,
+    TelegramAccount, Tenant, User,
 };
 use crate::telegram::escape;
 
@@ -93,7 +94,8 @@ pub async fn available_channels(tenant: Option<&Tenant>) -> laravel::Result<Vec<
 
 /// Sends `notification` to each of `user_ids` in the organization, on every channel their
 /// settings allow, and records each delivery. Called inside a transaction, it all waits for the
-/// commit: the records roll back with it, and broadcasts and queued email go out only after.
+/// commit: the records roll back with it, inbox broadcasts go out only after, and the outbox
+/// sends email and Telegram once the relay finds them committed.
 pub async fn notify(tenant_id: uuid::Uuid, user_ids: &[uuid::Uuid], notification: Notification) -> laravel::Result<()> {
     let mut user_ids = user_ids.to_vec();
     user_ids.sort();
@@ -102,88 +104,49 @@ pub async fn notify(tenant_id: uuid::Uuid, user_ids: &[uuid::Uuid], notification
     let tenant = Tenant::find_or_fail(tenant_id).await?;
     let users = User::query().filter(User::id.is_in(&user_ids)).get().await?;
     let settings = NotificationSettings::load(Some(tenant_id), &user_ids).await?;
-    let available = available_channels(Some(&tenant)).await?;
-    let telegram_chats: Vec<(uuid::Uuid, i64)> = if available.contains(&NotificationChannel::Telegram) {
-        TelegramAccount::query()
-            .filter(TelegramAccount::user_id.is_in(&user_ids) & TelegramAccount::verified_at.is_not_null())
-            .get()
-            .await?
-            .into_iter()
-            .filter_map(|account| Some((account.user_id, account.chat_id?)))
-            .collect()
+    let telegram_off = telegram_unavailable(&tenant).await?;
+    let on_telegram: Vec<uuid::Uuid> = if telegram_off.is_none() {
+        connected_to_telegram(&user_ids).await?
     } else {
         Vec::new()
     };
-    let url = notification
-        .path
-        .as_deref()
-        .map(|path| url_on(&laravel::config().app.url, &tenant.domain, path));
 
     for user in &users {
-        let telegram_chat = telegram_chats
-            .iter()
-            .find(|(user_id, _)| *user_id == user.id)
-            .map(|(_, chat_id)| *chat_id);
-        // Telegram counts only for people it can reach; for everyone else it isn't a channel.
-        let channels = notification
-            .r#type
-            .channels()
-            .iter()
-            .filter(|channel| **channel != NotificationChannel::Telegram || telegram_chat.is_some());
+        // Telegram is skipped, and says why, for people it can't reach.
+        let unreachable = |channel: NotificationChannel| match channel {
+            NotificationChannel::Telegram => {
+                telegram_off.or((!on_telegram.contains(&user.id)).then_some(SkipReason::NotConnected))
+            }
+            _ => None,
+        };
 
-        for &channel in channels {
+        for &channel in notification.r#type.channels() {
             let resolved = settings.for_user(user.id, notification.r#type, channel);
+            let skip_reason = unreachable(channel).or((!resolved.enabled).then_some(SkipReason::Setting));
+            let now = laravel::now();
+            let status = match (skip_reason, channel) {
+                (Some(_), _) => DeliveryStatus::Skipped,
+                (None, NotificationChannel::InApp) => DeliveryStatus::Sent,
+                (None, _) => DeliveryStatus::Pending,
+            };
             let delivery = create!(NotificationDelivery {
                 tenant_id: tenant_id,
                 user_id: user.id,
                 r#type: notification.r#type,
                 channel: channel,
-                status: if resolved.enabled {
-                    DeliveryStatus::Sent
-                } else {
-                    DeliveryStatus::Skipped
-                },
-                skipped_by: (!resolved.enabled).then_some(resolved.decided_by),
+                status: status,
+                skipped_by: (skip_reason == Some(SkipReason::Setting)).then_some(resolved.decided_by),
+                skip_reason: skip_reason,
                 title: notification.title.clone(),
                 body: notification.body.clone(),
                 path: notification.path.clone(),
+                next_attempt_at: (status == DeliveryStatus::Pending).then(|| now.clone()),
+                sent_at: (status == DeliveryStatus::Sent).then_some(now),
             })
             .await?;
 
-            if !resolved.enabled {
-                continue;
-            }
-
-            match channel {
-                NotificationChannel::InApp => {
-                    InboxNotificationArrived {
-                        user_id: user.id,
-                        notification: InboxItem::from(&delivery),
-                    }
-                    .dispatch()
-                    .await?;
-                }
-                NotificationChannel::Email => {
-                    mail::to(user)
-                        .queue(NotificationEmail {
-                            subject: notification.title.clone(),
-                            body: notification.body.clone(),
-                            url: url.clone(),
-                            organization: tenant.name.clone(),
-                        })
-                        .await?;
-                }
-                NotificationChannel::Telegram => {
-                    let Some(chat_id) = telegram_chat else {
-                        continue;
-                    };
-                    SendTelegramNotification {
-                        chat_id,
-                        html: telegram_message(&tenant, &notification, url.as_deref()),
-                    }
-                    .dispatch()
-                    .await?;
-                }
+            if status == DeliveryStatus::Sent {
+                announce(user.id, InboxItem::from(&delivery)).await?;
             }
         }
     }
@@ -191,13 +154,58 @@ pub async fn notify(tenant_id: uuid::Uuid, user_ids: &[uuid::Uuid], notification
     Ok(())
 }
 
+/// Why Telegram can't be used in `tenant` at all, if it can't: switched off on the platform, or
+/// the organization doesn't send there.
+pub async fn telegram_unavailable(tenant: &Tenant) -> laravel::Result<Option<SkipReason>> {
+    if !feature::active(features::telegram).await? {
+        return Ok(Some(SkipReason::TelegramOff));
+    }
+    if !tenant.features().active(features::telegram_notifications).await? {
+        return Ok(Some(SkipReason::NotOptedIn));
+    }
+
+    Ok(None)
+}
+
+/// Those of `user_ids` with a verified Telegram chat to send to.
+pub async fn connected_to_telegram(user_ids: &[uuid::Uuid]) -> laravel::Result<Vec<uuid::Uuid>> {
+    Ok(TelegramAccount::query()
+        .filter(TelegramAccount::user_id.is_in(user_ids) & TelegramAccount::verified_at.is_not_null())
+        .get()
+        .await?
+        .into_iter()
+        .filter(|account| account.chat_id.is_some())
+        .map(|account| account.user_id)
+        .collect())
+}
+
+/// Pushes a new inbox notification to the person's open tabs once the transaction commits. The
+/// delivery is committed by then and the bell rebuilds from it on the next load, so a push that
+/// fails is logged rather than failing the request whose change already went through.
+async fn announce(user_id: uuid::Uuid, notification: InboxItem) -> laravel::Result<()> {
+    laravel::db::after_commit(move || async move {
+        let id = notification.id;
+        if let Err(error) = (InboxNotificationArrived { user_id, notification }).dispatch().await {
+            tracing::warn!(%error, %user_id, delivery_id = %id, "Couldn't push an inbox notification");
+        }
+
+        Ok(())
+    })
+    .await
+}
+
+/// The notification's page on the organization's domain, if it leads anywhere.
+pub fn url_for(tenant: &Tenant, path: Option<&str>) -> Option<String> {
+    path.map(|path| url_on(&laravel::config().app.url, &tenant.domain, path))
+}
+
 /// A notification as a Telegram message: whose it is, what happened, and a link to it.
-fn telegram_message(tenant: &Tenant, notification: &Notification, url: Option<&str>) -> String {
+pub fn telegram_message(tenant: &Tenant, title: &str, body: &str, url: Option<&str>) -> String {
     let mut html = format!(
         "<b>{}</b>\n<b>{}</b>\n{}",
         escape(&tenant.name),
-        escape(&notification.title),
-        escape(&notification.body)
+        escape(title),
+        escape(body)
     );
     if let Some(url) = url {
         html.push_str(&format!("\n<a href=\"{}\">Open in Paperless</a>", escape(url)));

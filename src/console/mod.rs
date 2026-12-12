@@ -41,10 +41,18 @@ fn refused_command(args: &[String]) -> Option<&'static str> {
 }
 
 use crate::jobs::{CheckStaleUploads, PurgeQuarantine, SendHeartbeat};
+use crate::notifications::outbox;
 use crate::ops;
 
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
+    // Email and Telegram wait in the outbox until this queues them.
+    schedule
+        .call(outbox::relay)
+        .name("notifications-relay")
+        .every_five_seconds()
+        .on_one_runner();
+
     schedule.job(CheckStaleUploads).every_five_minutes().on_one_runner();
 
     schedule

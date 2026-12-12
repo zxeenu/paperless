@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Notification emails and Telegram messages that can't be sent straight away are tried again for several hours. The Notifications page shows which are still waiting, which are being retried and why, and which couldn't be sent, with a Retry button for those. It also says why a notification wasn't sent to Telegram, such as the person not having connected it.
 - The home page now shows the three ways to use Paperless: our shared instance, a dedicated instance of your own, or on your own servers.
 - Times in Paperless now show in your organization's timezone, or one you choose in Settings, with a note when it isn't your device's. Date boxes can print the signing date in your organization's timezone or in UTC, and say which.
 - Place text and date boxes as well as signature boxes. Signatories type into their text boxes when they sign, and the signed PDF shows what they typed, in any script.

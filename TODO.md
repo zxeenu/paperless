@@ -31,24 +31,14 @@ The shared hosted instance is the supported way to use Paperless. Backups and th
 
 ## Reliable communication
 
-Nothing that was committed should lose its message because a send failed. Every channel already goes through the queue after the commit: Telegram notifications as `SendTelegramNotification`, email with `mail::to(…).queue(…)`, and broadcast events, which the framework queues unless marked `immediately`. What's missing is the guarantee and the record. The queue push happens after the commit, so if it fails (the framework returns the error with the changes kept) or the process dies first, the message is never queued; and `notification_deliveries` rows are written `Sent` before anything has gone out, so a failed email or Telegram message leaves no trace.
+Nothing that was committed should lose its message because a send failed. Email and Telegram notifications now go through an outbox (Notifications in `docs/features.md`): written `pending` with the change, sent by the relay and `SendNotification`, retried with backoff, `failed` once retries run out (with a Retry on the Notifications pages), at least once; channels that can't reach someone are recorded as skipped with the reason. What's left:
 
-- [ ] **Deliveries as an outbox.** The `notification_deliveries` row, already written in the same transaction as the change, becomes the record of what must go out: `pending` until its channel job confirms, then `sent`, or `failed` once retries run out, with attempts, last error and sent time. In-app deliveries are the inbox, and count as sent once committed.
-    - [ ] Channel jobs take the delivery id, load the delivery and mark it, so a job never acts on a delivery that was rolled back or already sent (at least once: a crash between sending and marking can still send twice).
-    - [ ] Until then: when the queue push fails after the commit, `db::transaction` returns the error although the change committed. A signatory sees an error for a decision that was recorded, and retrying says they've already decided. Decisions, starts and recalls should treat a post-commit push failure as logged-and-recovered, not as a failed request.
-    - [ ] A scheduled sweep requeues deliveries still `pending` after a few minutes, covering a failed push or a crash between commit and queue, as `CheckStaleUploads` does for uploads.
-    - [ ] Retries with backoff for email and Telegram; settle on per-channel limits.
-- [ ] **Every notification that wasn't sent is still recorded, with why.** Settings are already covered: a channel turned off by the platform, the organization or the member is a `skipped` delivery with `skipped_by`. But Telegram is dropped before any row is written when the platform's `telegram` switch is off, the organization hasn't opted in (`telegram_notifications`), or the member hasn't connected it.
-    - [ ] Write a `skipped` delivery for every channel the notification type uses, with a reason: turned off by a setting (and whose, as now), channel off on the platform, organization not opted in, or not connected.
-    - [ ] Show the reason on the organization's and the platform's Notifications pages, beside sent and skipped.
-- [ ] **Failures are visible.** Failed deliveries show on the organization's and the platform's Notifications pages with a Retry, and the ops health check alerts on them (beside failed jobs and missing signed copies).
-- [ ] **Bounced email is recorded.** Resend and SES report bounces and complaints by webhook; today a bounced email still counts as sent. Mark the delivery `failed` with the reason, show it on the Notifications pages, and tell organization admins when a member's address keeps bouncing.
-- [ ] **Broadcasts are hints.** The inbox and page data stay the source of truth: the bell's count and lists are rebuilt from the server on load and on socket reconnect, so a lost broadcast only delays an update (see also "Refetch on socket reconnect" under Async workflow actions).
+- [ ] **Bounced email is recorded.** Resend and SES report bounces and complaints by webhook; today a bounced email still counts as sent. Mark the delivery `failed` with the reason (it shows on the Notifications pages already), and tell organization admins when a member's address keeps bouncing.
+- [ ] **Broadcasts are hints.** The inbox and page data stay the source of truth: the bell's count and lists are rebuilt from the server on load and on socket reconnect, so a lost broadcast only delays an update (see also "Refetch on socket reconnect" under Async workflow actions). The inbox broadcast already can't fail the request that caused it; other broadcasts pushed after a commit (`WorkflowChanged`, document and signature events) still can, and should get the same treatment.
 - [ ] **Queue the last direct sends.**
     - [ ] The Telegram connection code (`TelegramAccount`, sent inside the request).
     - [ ] Ops alerts (`ops::alert`): it claims the once-an-hour key before posting, so a failed post silences the alert for an hour. Queue the post, and claim the key only once it's sent.
 - [ ] Decide whether account email outside notifications (password resets, registration codes, set-your-password links) needs the same record. They're queued, but leave nothing behind if the job fails; registration codes have no organization or user yet.
-- [ ] Tests: a rolled-back change sends nothing; a failed send marks the delivery failed and retries; the sweep requeues a stuck delivery once; a retried job doesn't send a delivery that's already sent.
 
 ## Workflows
 

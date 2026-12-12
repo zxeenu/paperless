@@ -67,7 +67,7 @@ pub use folder::{Folder, FolderDocument, FolderFactory, FolderPolicy, FolderShar
 pub use group::{Group, GroupFactory, GroupMember, GroupPolicy, GroupShareGrant};
 pub use impersonation_log::{ImpersonationLog, ImpersonationLogPolicy};
 pub use lockable::Lockable;
-pub use notification_delivery::{DeliveryStatus, NotificationDelivery};
+pub use notification_delivery::{DeliveryStatus, NotificationDelivery, SkipReason};
 pub use notification_setting::{
     NotificationChannel, NotificationSettingPolicy, NotificationSettings, NotificationType,
     PlatformNotificationSetting, Resolved, Rule, SettingLevel, TenantNotificationSetting, UserNotificationSetting,

@@ -52,7 +52,10 @@ export default function OrganizationNotifications(props: PageProps) {
                 />
             </Group>
 
-            <NotificationDeliveryTable deliveries={props.deliveries} />
+            <NotificationDeliveryTable
+                deliveries={props.deliveries}
+                retryPath={(delivery) => `/notification-deliveries/${delivery.id}/retries`}
+            />
 
             {props.last_page > 1 && (
                 <Group justify="space-between">

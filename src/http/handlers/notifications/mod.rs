@@ -10,7 +10,7 @@ use serde::Serialize;
 use crate::http::handlers::organization::Owner;
 use crate::models::{
     DeliveryStatus, NotificationChannel, NotificationDelivery, NotificationSettings, NotificationType, Rule,
-    SettingLevel, Tenant,
+    SettingLevel, SkipReason, Tenant,
 };
 use crate::notifications::available_channels;
 
@@ -134,6 +134,11 @@ pub struct NotificationDeliveryItem {
     pub channel: NotificationChannel,
     pub status: DeliveryStatus,
     pub skipped_by: Option<SettingLevel>,
+    pub skip_reason: Option<SkipReason>,
+    /// Attempts to send it by email or Telegram so far.
+    pub attempts: i32,
+    /// Why the last attempt failed, while it's retried or once it has failed.
+    pub last_error: Option<String>,
     pub title: String,
     pub body: String,
     pub read_at: Option<String>,
@@ -150,6 +155,9 @@ impl From<&NotificationDelivery> for NotificationDeliveryItem {
             channel: delivery.channel,
             status: delivery.status,
             skipped_by: delivery.skipped_by,
+            skip_reason: delivery.skip_reason,
+            attempts: delivery.attempts,
+            last_error: delivery.last_error.clone(),
             title: delivery.title.clone(),
             body: delivery.body.clone(),
             read_at: delivery.read_at.as_ref().map(ToString::to_string),

@@ -9,7 +9,8 @@ use laravel::time::tz;
 use crate::config::security_headers::SecurityHeaders;
 use crate::config::telegram::Ops;
 use crate::models::{
-    Backup, CspViolation, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowSigningAttempt, WorkflowStatus,
+    Backup, CspViolation, DeliveryStatus, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowSigningAttempt,
+    NotificationDelivery, WorkflowStatus,
 };
 use crate::telegram::{self, OpsTopic, escape};
 
@@ -19,6 +20,10 @@ pub const BACKLOG_AFTER_MINUTES: i64 = 10;
 /// An approved workflow without a signed copy this long after approval, and no failure recorded,
 /// was never attempted or is stuck: the event was lost, or no worker is running.
 pub const SIGNED_COPY_AFTER_MINUTES: i64 = 15;
+
+/// An email or Telegram notification still waiting this long after it was due means the relay or
+/// the queue isn't running.
+pub const NOTIFICATIONS_WAITING_AFTER_MINUTES: i64 = 15;
 
 /// Backups run nightly, so none in this long means the backup container stopped or keeps failing.
 pub const BACKUP_STALE_AFTER_HOURS: i64 = 26;
@@ -74,6 +79,20 @@ pub async fn heartbeat() -> laravel::Result<String> {
     )];
     lines.push(format!("Last 24h: {uploads} uploads, {signed} workflows signed"));
     lines.push(format!("Queue: {waiting} waiting · {failed} failed"));
+    let unsent = NotificationDelivery::query()
+        .filter(NotificationDelivery::status.eq(DeliveryStatus::Pending))
+        .count()
+        .await?;
+    let undelivered = NotificationDelivery::query()
+        .filter(
+            NotificationDelivery::status.eq(DeliveryStatus::Failed)
+                & NotificationDelivery::updated_at.ge(laravel::now().minus(1.days())),
+        )
+        .count()
+        .await?;
+    lines.push(format!(
+        "Notifications: {unsent} waiting · {undelivered} failed in the last 24h"
+    ));
     lines.push(server_time());
     lines.push(last_backup().await?);
     if abandoned > 0 {
@@ -199,6 +218,8 @@ pub async fn check_health() -> laravel::Result<()> {
         .await?;
     }
 
+    alert_notifications().await?;
+
     if let Some(backup) = Backup::latest().await? {
         let hours = hours_since(&backup.finished_at);
         if hours >= BACKUP_STALE_AFTER_HOURS {
@@ -214,6 +235,49 @@ pub async fn check_health() -> laravel::Result<()> {
     }
 
     alert_new_csp_violations().await
+}
+
+/// Email and Telegram notifications that failed in the last hour, and any left waiting long after
+/// they were due.
+async fn alert_notifications() -> laravel::Result<()> {
+    let now = laravel::now();
+
+    let failed = NotificationDelivery::query()
+        .filter(
+            NotificationDelivery::status.eq(DeliveryStatus::Failed)
+                & NotificationDelivery::updated_at.ge(now.minus(ALERT_EVERY_MINUTES.minutes())),
+        )
+        .count()
+        .await?;
+    if failed > 0 {
+        alert(
+            "notifications-failed",
+            &format!(
+                "🚨 <b>{failed} notification(s) couldn't be sent</b> in the last hour, and won't be tried again. Each one's error is on the Notifications pages."
+            ),
+        )
+        .await?;
+    }
+
+    let waiting = NotificationDelivery::query()
+        .filter(
+            NotificationDelivery::status.eq(DeliveryStatus::Pending)
+                & NotificationDelivery::next_attempt_at
+                    .lt(now.minus(NOTIFICATIONS_WAITING_AFTER_MINUTES.minutes()).timestamp()),
+        )
+        .count()
+        .await?;
+    if waiting > 0 {
+        alert(
+            "notifications-waiting",
+            &format!(
+                "🚨 <b>{waiting} notification(s) are waiting to be sent</b>, over {NOTIFICATIONS_WAITING_AFTER_MINUTES} minutes after they were due. Are the scheduler and the queue worker running?"
+            ),
+        )
+        .await?;
+    }
+
+    Ok(())
 }
 
 /// The kinds of Content-Security-Policy violation first reported in the last hour, so a page the

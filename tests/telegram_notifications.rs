@@ -1,9 +1,9 @@
 use app::features;
 use app::models::{
-    DeliveryStatus, NotificationChannel, NotificationDelivery, NotificationType, TelegramAccount, TelegramConnection,
-    Tenant, TenantUser, User,
+    DeliveryStatus, NotificationChannel, NotificationDelivery, NotificationType, SkipReason, TelegramAccount,
+    TelegramConnection, Tenant, TenantUser, User,
 };
-use app::notifications::{Notification, notify};
+use app::notifications::{Notification, notify, outbox};
 use laravel::feature::{self, HasFeatures as _};
 use laravel::http::client;
 use laravel::model::create;
@@ -228,12 +228,17 @@ async fn connected_members_of_organizations_that_opted_in_get_telegram_messages(
     connected(&ada).await?;
 
     notify(tenant.id, &[ada.id, bob.id], signature_requested()).await?;
+    http.assert_nothing_sent();
+    outbox::relay().await?;
 
     let deliveries = telegram_deliveries(&ada).await?;
     assert_eq!(deliveries.len(), 1);
     assert_eq!(deliveries[0].status, DeliveryStatus::Sent);
-    // Bob never connected Telegram, so it isn't one of his channels.
-    assert!(telegram_deliveries(&bob).await?.is_empty());
+    // Bob never connected Telegram, so it's skipped for him, saying so.
+    let skipped = telegram_deliveries(&bob).await?;
+    assert_eq!(skipped.len(), 1);
+    assert_eq!(skipped[0].status, DeliveryStatus::Skipped);
+    assert_eq!(skipped[0].skip_reason, Some(SkipReason::NotConnected));
 
     http.assert_sent_count(1);
     http.assert_sent(|request| {
@@ -256,8 +261,12 @@ async fn organizations_that_did_not_opt_in_send_nothing_to_telegram(app: Applica
     connected(&ada).await?;
 
     notify(tenant.id, &[ada.id], signature_requested()).await?;
+    outbox::relay().await?;
 
-    assert!(telegram_deliveries(&ada).await?.is_empty());
+    let deliveries = telegram_deliveries(&ada).await?;
+    assert_eq!(deliveries.len(), 1);
+    assert_eq!(deliveries[0].status, DeliveryStatus::Skipped);
+    assert_eq!(deliveries[0].skip_reason, Some(SkipReason::NotOptedIn));
     http.assert_nothing_sent();
 
     // Nor do their settings offer it.
@@ -331,6 +340,7 @@ async fn the_inbox_lists_what_went_to_telegram_where_the_organization_sends_ther
 
     tenant.features().activate(features::telegram_notifications).await?;
     notify(tenant.id, &[ada.id], signature_requested()).await?;
+    outbox::relay().await?;
 
     inbox()
         .await

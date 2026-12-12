@@ -10,14 +10,34 @@ use crate::models::{NotificationChannel, NotificationType, SettingLevel, Tenant,
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DeliveryStatus {
-    /// Put in the inbox, or handed to the mailer (which only logs it until email is set up).
+    /// Email or Telegram waiting in the outbox, to be sent or tried again
+    /// ([`crate::notifications::outbox`]).
+    Pending,
+    /// Put in the inbox, or accepted by the mailer or Telegram.
     Sent,
-    /// A setting turned it off; `skipped_by` says whose.
+    /// Not sent: `skip_reason` says why.
     Skipped,
+    /// Couldn't be sent: retries ran out, or it can't be sent at all. `last_error` says why.
+    Failed,
+}
+
+/// Why a delivery was skipped.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SkipReason {
+    /// A notification setting turned it off; `skipped_by` says whose.
+    Setting,
+    /// Platform admins turned Telegram off.
+    TelegramOff,
+    /// The organization doesn't send notifications to Telegram.
+    NotOptedIn,
+    /// The person hasn't connected Telegram, or disconnected it.
+    NotConnected,
 }
 
 /// One notification for one person on one channel: what it said, and whether it went out. Sent
-/// in-app deliveries are the person's inbox.
+/// in-app deliveries are the person's inbox; email and Telegram ones wait in the outbox as
+/// `pending` until a [`crate::jobs::SendNotification`] sends them.
 #[tenant_owned]
 #[model]
 pub struct NotificationDelivery {
@@ -28,6 +48,7 @@ pub struct NotificationDelivery {
     pub channel: NotificationChannel,
     pub status: DeliveryStatus,
     pub skipped_by: Option<SettingLevel>,
+    pub skip_reason: Option<SkipReason>,
 
     pub title: String,
     pub body: String,
@@ -35,6 +56,15 @@ pub struct NotificationDelivery {
     pub path: Option<String>,
 
     pub read_at: Option<Timestamp>,
+
+    #[default]
+    pub attempts: i32,
+    pub last_error: Option<String>,
+    pub next_attempt_at: Option<Timestamp>,
+    /// Which queued job may send it, and until when.
+    pub claim_id: Option<uuid::Uuid>,
+    pub claimed_until: Option<Timestamp>,
+    pub sent_at: Option<Timestamp>,
 
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
@@ -65,6 +95,25 @@ impl NotificationDelivery {
             .filter(NotificationDelivery::read_at.is_null())
             .count()
             .await
+    }
+
+    /// Puts a failed delivery back in the outbox with a full set of attempts, to be sent on the
+    /// relay's next run. `false` when it isn't failed (any more).
+    pub async fn retry(&self) -> laravel::Result<bool> {
+        let now = laravel::now();
+        let updated = NotificationDelivery::query()
+            .filter(NotificationDelivery::id.eq(self.id) & NotificationDelivery::status.eq(DeliveryStatus::Failed))
+            .update()
+            .status(DeliveryStatus::Pending)
+            .attempts(0)
+            .last_error(None::<String>)
+            .next_attempt_at(Some(now.timestamp()))
+            .claim_id(None::<uuid::Uuid>)
+            .claimed_until(None::<Timestamp>)
+            .updated_at(now)
+            .await?;
+
+        Ok(updated == 1)
     }
 
     /// Marks the person's unread inbox notifications read, or only `id`.

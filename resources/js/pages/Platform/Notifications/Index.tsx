@@ -88,6 +88,7 @@ export default function PlatformNotifications(props: PageProps) {
                         </Text>
                     ),
                 }}
+                retryPath={(delivery) => `/platform/notification-deliveries/${delivery.id}/retries`}
             />
 
             {props.last_page > 1 && (

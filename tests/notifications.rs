@@ -1,9 +1,9 @@
 use app::events::notifications::InboxNotificationArrived;
 use app::models::{
     DeliveryStatus, NotificationChannel, NotificationDelivery, NotificationType, PermissionName,
-    PlatformNotificationSetting, Rule, SettingLevel, Tenant, TenantUser, User, UserRole,
+    PlatformNotificationSetting, Rule, SettingLevel, SkipReason, Tenant, TenantUser, User, UserRole,
 };
-use app::notifications::{Notification, NotificationEmail, notify};
+use app::notifications::{Notification, NotificationEmail, notify, outbox};
 use app::testing::grant;
 use laravel::testing::prelude::*;
 use laravel::{broadcast, mail};
@@ -50,10 +50,17 @@ async fn notifications_go_to_the_inbox_and_by_email(_app: Application) -> larave
     let in_app = delivery(&signer, NotificationChannel::InApp).await?;
     assert_eq!(in_app.status, DeliveryStatus::Sent);
     assert!(in_app.read_at.is_none());
+    // Email waits in the outbox until the relay finds it.
     assert_eq!(
         delivery(&signer, NotificationChannel::Email).await?.status,
-        DeliveryStatus::Sent
+        DeliveryStatus::Pending
     );
+    mail.assert_nothing_sent();
+    outbox::relay().await?;
+    let email = delivery(&signer, NotificationChannel::Email).await?;
+    assert_eq!(email.status, DeliveryStatus::Sent);
+    assert_eq!(email.attempts, 1);
+    assert!(email.sent_at.is_some() && email.claim_id.is_none());
 
     let channel = format!("presence-users.{}", signer.id);
     broadcasts.assert_broadcasted_where::<InboxNotificationArrived>(|event| {
@@ -64,14 +71,16 @@ async fn notifications_go_to_the_inbox_and_by_email(_app: Application) -> larave
     broadcasts.assert_broadcasted_times::<InboxNotificationArrived>(1);
 
     // On the organization's domain, with the scheme and port of `APP_URL`.
-    mail.assert_queued_where::<NotificationEmail>(|queued| {
-        let url = queued.mailable().url.clone().unwrap_or_default();
-        queued.has_to(signer.email.as_str())
-            && queued.subject() == "Your signature is needed"
+    mail.assert_sent_where::<NotificationEmail>(|sent| {
+        let url = sent.mailable().url.clone().unwrap_or_default();
+        sent.has_to(signer.email.as_str())
+            && sent.subject() == "Your signature is needed"
             && url.contains(&format!("://{}", tenant.domain))
             && url.ends_with("/workflows/1/review")
     });
-    mail.assert_queued_times::<NotificationEmail>(1);
+    // Sent once, however often the relay runs.
+    outbox::relay().await?;
+    mail.assert_sent_times::<NotificationEmail>(1);
 
     Ok(())
 }
@@ -98,6 +107,7 @@ async fn each_level_decides_unless_the_one_above_allows_no_changes(app: Applicat
     let skipped = delivery(&member, NotificationChannel::Email).await?;
     assert_eq!(skipped.status, DeliveryStatus::Skipped);
     assert_eq!(skipped.skipped_by, Some(SettingLevel::User));
+    assert_eq!(skipped.skip_reason, Some(SkipReason::Setting));
     assert_eq!(
         delivery(&member, NotificationChannel::InApp).await?.status,
         DeliveryStatus::Sent
@@ -110,7 +120,7 @@ async fn each_level_decides_unless_the_one_above_allows_no_changes(app: Applicat
     notify(tenant.id, &[member.id], signature_requested()).await?;
     assert_eq!(
         delivery(&member, NotificationChannel::Email).await?.status,
-        DeliveryStatus::Sent
+        DeliveryStatus::Pending
     );
     put(&member, my_email, json!({ "enabled": false }))
         .await
@@ -192,7 +202,8 @@ async fn only_permitted_members_manage_the_organizations_notifications(app: Appl
         .assert_inertia()
         .equals("can_manage_notifications", true)
         .equals("settings.0.can_change", true)
-        .equals("total", 2)
+        // In the app, by email, and Telegram skipped.
+        .equals("total", 3)
         .equals("deliveries.0.user.id", member.id.to_string());
 
     Ok(())
@@ -329,12 +340,12 @@ async fn admins_see_one_persons_notifications_on_each_channel(app: Application) 
     list(String::new())
         .await
         .assert_inertia()
-        .has_count("deliveries", 4)
+        .has_count("deliveries", 6)
         .has_count("members", 3);
     list(format!("?user_id={}", signer.id))
         .await
         .assert_inertia()
-        .has_count("deliveries", 2)
+        .has_count("deliveries", 3)
         .equals("deliveries.0.user.id", signer.id.to_string());
     list(format!("?user_id={}&channel=email", signer.id))
         .await
@@ -374,6 +385,7 @@ async fn people_see_what_was_emailed_to_them(app: Application) -> laravel::Resul
     let reader = member_of(&tenant).await?;
     let other = member_of(&tenant).await?;
     notify(tenant.id, &[reader.id, other.id], signature_requested()).await?;
+    outbox::relay().await?;
 
     let inbox = |query: &str| {
         app.get(format!("/notifications{query}"))
@@ -434,7 +446,38 @@ async fn by_default_only_what_needs_people_is_emailed(_app: Application) -> lara
     let email = delivery(&starter, NotificationChannel::Email).await?;
     assert_eq!(email.status, DeliveryStatus::Skipped);
     assert_eq!(email.skipped_by, Some(SettingLevel::Default));
-    mail.assert_queued_times::<NotificationEmail>(0);
+    outbox::relay().await?;
+    mail.assert_nothing_sent();
+
+    Ok(())
+}
+
+fn with_reverb_down() -> Application {
+    app::testing::configure()
+        .with_envs([
+            ("BROADCAST_CONNECTION", "reverb"),
+            ("REVERB_APP_ID", "paperless"),
+            ("REVERB_APP_KEY", "key"),
+            ("REVERB_APP_SECRET", "secret"),
+            ("REVERB_HOST", "127.0.0.1"),
+            ("REVERB_PORT", "9"),
+            ("REVERB_SCHEME", "http"),
+        ])
+        .create()
+}
+
+#[laravel::test(app = with_reverb_down)]
+async fn a_broadcast_that_fails_after_the_commit_doesnt_fail_the_change(_app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    let tenant = Tenant::factory().create().await?;
+    let signer = member_of(&tenant).await?;
+
+    laravel::db::transaction(async |_| notify(tenant.id, &[signer.id], signature_requested()).await).await?;
+
+    assert_eq!(
+        delivery(&signer, NotificationChannel::InApp).await?.status,
+        DeliveryStatus::Sent
+    );
 
     Ok(())
 }

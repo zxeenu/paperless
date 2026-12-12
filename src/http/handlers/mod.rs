@@ -10,6 +10,7 @@ pub mod groups;
 pub mod impersonation;
 pub mod notification_preferences;
 pub mod notification_reads;
+pub mod notification_retries;
 pub mod notifications;
 pub mod organization;
 pub mod organization_configs;

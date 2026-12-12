@@ -1,4 +1,15 @@
-import { Badge, Paper, ScrollArea, Stack, Table, Text, Tooltip } from "@mantine/core";
+import { router } from "@inertiajs/react";
+import {
+    Badge,
+    Button,
+    Group,
+    Paper,
+    ScrollArea,
+    Stack,
+    Table,
+    Text,
+    Tooltip,
+} from "@mantine/core";
 import { IconBell } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import OwnerCell from "@/components/OwnerCell";
@@ -20,12 +31,52 @@ const SKIPPED_BY: Record<NonNullable<Delivery["skipped_by"]>, string> = {
     user: "by them",
 };
 
+const SKIP_REASONS: Record<Exclude<NonNullable<Delivery["skip_reason"]>, "setting">, string> = {
+    telegram_off: "Telegram is turned off for the platform",
+    not_opted_in: "The organization doesn't send notifications to Telegram",
+    not_connected: "They haven't connected Telegram",
+};
+
+function skippedBecause(delivery: Delivery): string {
+    if (delivery.skip_reason && delivery.skip_reason !== "setting") {
+        return SKIP_REASONS[delivery.skip_reason];
+    }
+    return `Turned off ${SKIPPED_BY[delivery.skipped_by ?? "default"]}`;
+}
+
 function Status({ delivery }: { delivery: Delivery }) {
     if (delivery.status === "skipped") {
         return (
-            <Tooltip label={`Turned off ${SKIPPED_BY[delivery.skipped_by ?? "default"]}`}>
+            <Tooltip label={skippedBecause(delivery)}>
                 <Badge color="gray" variant="light" size="sm">
                     Skipped
+                </Badge>
+            </Tooltip>
+        );
+    }
+
+    if (delivery.status === "pending") {
+        const label = delivery.last_error
+            ? `Attempt ${delivery.attempts} failed: ${delivery.last_error}. It will be tried again.`
+            : "Waiting to be sent";
+        return (
+            <Tooltip label={label} multiline maw={360}>
+                <Badge color="yellow" variant="light" size="sm">
+                    {delivery.last_error ? "Retrying" : "Sending"}
+                </Badge>
+            </Tooltip>
+        );
+    }
+
+    if (delivery.status === "failed") {
+        return (
+            <Tooltip
+                label={`Not sent: ${delivery.last_error ?? "unknown error"}`}
+                multiline
+                maw={360}
+            >
+                <Badge color="red" variant="light" size="sm">
+                    Failed
                 </Badge>
             </Tooltip>
         );
@@ -47,15 +98,18 @@ function Status({ delivery }: { delivery: Delivery }) {
 }
 
 /**
- * What was sent to whom, on which channel, or skipped and by whose setting. `extraColumn` adds
- * a column after the time, such as the organization on the platform.
+ * What was sent to whom, on which channel, skipped and why, waiting to be sent, or failed and
+ * why. `extraColumn` adds a column after the time, such as the organization on the platform;
+ * `retryPath` offers to send a failed one again.
  */
 export default function NotificationDeliveryTable({
     deliveries,
     extraColumn,
+    retryPath,
 }: {
     deliveries: Delivery[];
     extraColumn?: { label: string; render: (delivery: Delivery) => ReactNode };
+    retryPath?: (delivery: Delivery) => string;
 }) {
     if (deliveries.length === 0) {
         return (
@@ -108,7 +162,24 @@ export default function NotificationDeliveryTable({
                                     <Text size="sm">{CHANNEL_LABELS[delivery.channel]}</Text>
                                 </Table.Td>
                                 <Table.Td>
-                                    <Status delivery={delivery} />
+                                    <Group gap="xs" wrap="nowrap">
+                                        <Status delivery={delivery} />
+                                        {retryPath && delivery.status === "failed" && (
+                                            <Button
+                                                size="compact-xs"
+                                                variant="subtle"
+                                                onClick={() =>
+                                                    router.post(
+                                                        retryPath(delivery),
+                                                        {},
+                                                        { preserveScroll: true },
+                                                    )
+                                                }
+                                            >
+                                                Retry
+                                            </Button>
+                                        )}
+                                    </Group>
                                 </Table.Td>
                             </Table.Tr>
                         ))}
