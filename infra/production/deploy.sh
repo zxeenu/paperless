@@ -27,8 +27,13 @@ docker image inspect "$image:$IMAGE_TAG" >/dev/null
 docker compose build backup
 
 docker compose up -d postgres rustfs docker-api traefik
-docker compose run --rm app migrate --force
-docker compose run --rm app db:seed permissions --force
+# Migrations, the permissions seeder and the app role's grants, as the owner role. The app, queue,
+# scheduler and Reverb also wait on it below, so they never start on a schema it hasn't finished.
+if ! docker compose run --rm migrate; then
+    echo "The migrate service failed (above); nothing was restarted. Migrations that finished before" >&2
+    echo "the failure stay applied, so check the output before ${previous:-the previous image} serves on." >&2
+    exit 1
+fi
 if ! docker compose up -d --remove-orphans --wait --wait-timeout 120; then
     echo "$image:$IMAGE_TAG did not become healthy; .env still points at ${previous:-the previous image}." >&2
     echo "Migrations have run. To roll back: ./deploy.sh $previous" >&2

@@ -53,10 +53,14 @@ docker compose run --rm --no-deps backup restore "$snapshot"
 step "Turning upload notifications back on"
 docker compose up -d rustfs
 
-step "Migrating and setting up storage"
-docker compose run --rm app migrate --force
-docker compose run --rm app db:seed permissions --force
-docker compose run --rm app setup
+# The restore leaves everything owned by the superuser, who restored it: hand it back to the owner
+# role, then migrate and grant as on every deploy.
+step "Handing the database to the owner role, migrating and granting"
+docker compose run --rm roles
+docker compose run --rm migrate
+
+step "Setting up storage"
+docker compose run --rm --no-deps app setup
 
 step "Starting the app"
 if [ "$rehearsal" = 1 ]; then
@@ -67,8 +71,8 @@ fi
 
 step "Checking storage against the database, and the signed copies"
 checks=0
-docker compose run --rm app storage:audit || checks=1
-docker compose run --rm app signing:check || checks=1
+docker compose run --rm --no-deps app storage:audit || checks=1
+docker compose run --rm --no-deps app signing:check || checks=1
 
 step "Done"
 echo "Restored snapshot $snapshot and started $IMAGE_TAG in $(($(date +%s) - started))s."

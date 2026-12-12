@@ -1,6 +1,7 @@
 mod app;
 pub mod config;
 mod console;
+pub mod database_roles;
 pub mod downloads;
 pub mod events;
 pub mod features;

@@ -37,9 +37,8 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
         console,
         &[
             &["dev:certs"],
-            &["migrate"],
+            &["db:deploy"],
             &["setup"],
-            &["db:seed", "permissions"],
             &[
                 "platform:admin",
                 PLATFORM_ADMIN,
@@ -173,7 +172,8 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
     Ok(0)
 }
 
-/// Set up a new server: migrations, storage, default settings, and its first platform admin.
+/// Set up a new server: storage, default settings, and its first platform admin. Migrations
+/// and grants are the migrate service's, which `docker compose run` runs first.
 /// Every feature stays as it is, off on a new server, so a second run undoes no one's choices.
 #[command("setup:fresh:prod")]
 async fn setup_fresh_prod(
@@ -187,7 +187,6 @@ async fn setup_fresh_prod(
     run_steps(
         console,
         &[
-            &["migrate", "--force"],
             &["setup"],
             &["settings:defaults"],
             &["settings:set", "telegram_server_name", ""],

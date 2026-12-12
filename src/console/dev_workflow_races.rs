@@ -525,10 +525,14 @@ impl Fixture {
     }
 }
 
-/// Deletes the organizations, people and documents the races made, children first. Their audit
-/// entries stay: audit tables refuse deletes (`forbid_changes`), and they name only these
-/// throwaway workflows.
+/// Deletes the organizations, people and documents the races made, children first, as the owner
+/// role: the races run as the app role, which may not delete them. Their audit entries stay:
+/// audit tables refuse deletes (`forbid_changes`), and they name only these throwaway workflows.
 async fn clean_up(fixtures: &[Fixture]) -> laravel::Result<()> {
+    crate::database_roles::as_owner(delete_fixtures(fixtures)).await
+}
+
+async fn delete_fixtures(fixtures: &[Fixture]) -> laravel::Result<()> {
     let tenant_ids: Vec<uuid::Uuid> = fixtures.iter().map(|fixture| fixture.tenant_id).collect();
     let user_ids: Vec<uuid::Uuid> = fixtures.iter().flat_map(|fixture| fixture.user_ids.clone()).collect();
 

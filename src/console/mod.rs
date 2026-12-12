@@ -1,3 +1,4 @@
+mod database;
 mod demo_users;
 mod dev_certs;
 mod dev_workflow_races;

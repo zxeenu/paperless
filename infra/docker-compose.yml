@@ -7,12 +7,16 @@ services:
         restart: unless-stopped
         environment:
             POSTGRES_DB: ${POSTGRES_DB}
+            # The superuser: only `db:roles` logs in as it (README "Database roles").
             POSTGRES_USER: ${POSTGRES_USER}
             POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+            # Read by the init script, which creates the owner role on a new volume.
+            POSTGRES_OWNER_PASSWORD: ${POSTGRES_OWNER_PASSWORD:-}
         ports:
             - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
         volumes:
             - postgres-data:/var/lib/postgresql/data
+            - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
         healthcheck:
             test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
             interval: 5s
@@ -67,6 +71,28 @@ services:
             MP_MAX_MESSAGES: 5000
         ports:
             - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
+    # Production's migrate service, run the same way: migrations, the permissions seeder and the app
+    # role's grants as the owner role (`db:deploy`), from the production image built here.
+    #   docker compose --profile migrate run --rm --build migrate
+    # The release build is slow; `laravel db:deploy` does the same from your machine.
+    migrate:
+        profiles: [migrate]
+        build:
+            context: ..
+        image: paperless-local
+        command: ["db:deploy"]
+        restart: "no"
+        env_file:
+            - path: ../.env
+              required: false
+        environment:
+            DB_CONNECTION: postgres
+            DATABASE_URL: postgres://paperless_app:${POSTGRES_APP_PASSWORD:-}@postgres:5432/${POSTGRES_DB}
+            DATABASE_OWNER_URL: postgres://paperless_owner:${POSTGRES_OWNER_PASSWORD:-}@postgres:5432/${POSTGRES_DB}
+        depends_on:
+            postgres:
+                condition: service_healthy
 
     traefik:
         image: traefik:v3.6

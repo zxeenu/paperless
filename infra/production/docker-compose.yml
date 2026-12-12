@@ -17,7 +17,7 @@ x-app: &app
     image: ${IMAGE:-ghcr.io/zxeenu/paperless}:${IMAGE_TAG:?set by deploy.sh}
     restart: unless-stopped
     logging: *logging
-    environment:
+    environment: &app-environment
         APP_NAME: ${APP_NAME:-Paperless}
         APP_ENV: production
         APP_DEBUG: "false"
@@ -32,7 +32,8 @@ x-app: &app
         SERVER_PORT: "8000"
 
         DB_CONNECTION: postgres
-        DATABASE_URL: postgres://paperless:${POSTGRES_PASSWORD:?}@postgres:5432/paperless
+        # The app role: rows only, no tables (README "Database roles"). The migrate service makes it.
+        DATABASE_URL: postgres://paperless_app:${POSTGRES_APP_PASSWORD:?}@postgres:5432/paperless
         SESSION_DRIVER: database
         SESSION_LIFETIME: "120"
         CACHE_STORE: database
@@ -90,12 +91,45 @@ x-app: &app
         OPS_TIMEZONE: ${OPS_TIMEZONE:-UTC}
         OPS_HEARTBEAT_HOUR: ${OPS_HEARTBEAT_HOUR:-9}
         APP_VERSION: ${IMAGE_TAG}
+    # Nothing starts until the migrate service has migrated and granted. `docker compose run` runs
+    # it too, harmlessly; `--no-deps` skips it.
     depends_on:
         postgres:
             condition: service_healthy
+        migrate:
+            condition: service_completed_successfully
     networks: [paperless]
 
 services:
+    # Migrations, the permissions seeder and the app role's grants, as the owner role (`db:deploy`).
+    # Runs to completion before the app, queue, scheduler and Reverb start; the only service with
+    # the owner's password.
+    migrate:
+        <<: *app
+        command: ["db:deploy"]
+        restart: "no"
+        environment:
+            <<: *app-environment
+            DATABASE_OWNER_URL: postgres://paperless_owner:${POSTGRES_OWNER_PASSWORD:?}@postgres:5432/paperless
+        depends_on:
+            postgres:
+                condition: service_healthy
+
+    # Hands the database to the owner role as the superuser (`db:roles`): once on a server set up
+    # before the roles existed, and by restore.sh after each restore. Only run by hand.
+    roles:
+        <<: *app
+        command: ["db:roles"]
+        restart: "no"
+        profiles: [roles]
+        environment:
+            <<: *app-environment
+            DATABASE_OWNER_URL: postgres://paperless_owner:${POSTGRES_OWNER_PASSWORD:?}@postgres:5432/paperless
+            DATABASE_SUPERUSER_URL: postgres://paperless:${POSTGRES_PASSWORD:?}@postgres:5432/paperless
+        depends_on:
+            postgres:
+                condition: service_healthy
+
     app:
         <<: *app
         deploy:
@@ -182,10 +216,14 @@ services:
                     memory: 1G
         environment:
             POSTGRES_DB: paperless
+            # The superuser: only the backup service and `db:roles` log in as it.
             POSTGRES_USER: paperless
             POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+            # Read by the init script, which creates the owner role on a new volume.
+            POSTGRES_OWNER_PASSWORD: ${POSTGRES_OWNER_PASSWORD:?}
         volumes:
             - postgres-data:/var/lib/postgresql/data
+            - ../postgres/initdb:/docker-entrypoint-initdb.d:ro
         healthcheck:
             test: ["CMD-SHELL", "pg_isready -U paperless -d paperless"]
             interval: 5s
