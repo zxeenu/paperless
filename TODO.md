@@ -8,7 +8,8 @@ This file is near-term work. The security and compliance backlog, and ideas for 
 
 ## Next up
 
-- [ ] **Finish the rehearsed restore** (the first item under Before a pilot): set up the R2 repository and rehearse. Then the rest of Before a pilot, then shared-instance operations.
+- [ ] **Tighten `app_user`, the part that doesn't wait for soft deletes** (under Deployment and operations): its timeouts and connection limit, the grants check, and only `SELECT` and `INSERT` on the audit tables. It builds on the database users that just landed.
+- [ ] **Finish the rehearsed restore** (the first item under Before a pilot): set up the R2 repository and rehearse, which also tries `restore.sh` with the separate database and its two users. Needs the R2 bucket and token, and a second machine. Then the rest of Before a pilot, then shared-instance operations.
 
 ## Before a pilot
 
@@ -220,11 +221,13 @@ The full design is in [`docs/workflow-actions.md`](docs/workflow-actions.md). Si
     - Custom HTTP clients: Telegram (`src/telegram.rs`, `src/console/telegram_setup.rs`), live updates (`src/live_updates.rs`) and the Mailpit mailer (`src/notifications/mailpit.rs`, added as a custom mailer in `src/app.rs`).
     - The `postgres` connection added with a fallback URL in `src/config/database.rs`, and the test environment's settings (`src/testing.rs`).
     - Also check: listeners, jobs and events that pick a queue or connection, channels, rate limiters, and anything reading an env variable directly instead of through config.
-- [ ] **Tighten `app_user`** (README "The database"). The app now logs in as `app_user`, which owns nothing, and migrations and restores run as `migration_user`; what's left:
-    - `DELETE` only where the app needs it: the framework's tables (`jobs`, `job_batches`, `cache`, `cache_locks`, `sessions` and the like) and, until they soft-delete (next item), the app's hard deletes. Default privileges grant the same to every new table, so this needs a grants step after each migration rather than the users script alone.
-    - Only `SELECT` and `INSERT` on the audit tables (their triggers already refuse changes), and nothing on `migrations`.
+- [ ] **Tighten `app_user`** (`infra/production/README.md`, "The database users"). The app now logs in as `app_user`, which owns nothing, and migrations and restores run as `migration_user`; what's left. First, now (Next up):
     - Limits on `app_user`, set by the users script: `statement_timeout`, `lock_timeout`, `idle_in_transaction_session_timeout` and a `CONNECTION LIMIT`, so one slow query or stuck transaction can't hold every request or every connection. `migration_user` gets none, so long migrations still finish.
-    - A check that fails when a table's privileges differ from what's intended, run after migrating in `deploy.sh` and in a test on Postgres.
+    - A check that fails when a table's privileges differ from what's intended, run after migrating in `deploy.sh` and in a test on Postgres. It catches a table created as the superuser, which `app_user` can't use.
+    - Only `SELECT` and `INSERT` on the audit tables (their triggers already refuse changes), and nothing on `migrations`.
+
+    After "Soft deletes only in the app's tables", below:
+    - `DELETE` only where the app needs it: the framework's tables (`jobs`, `job_batches`, `cache`, `cache_locks`, `sessions` and the like) and whatever still hard-deletes. Default privileges grant the same to every new table, so this needs a grants step after each migration rather than the users script alone.
 - [ ] **Deploys behind a maintenance container,** so people see a maintenance page for the minute a deploy takes, never errors from old code on a changing schema, and traffic moves only to containers that are healthy. Built with Traefik, which already routes every request (`infra/production/docker-compose.yml`), and the migration step in `deploy.sh`. `deploy.sh` does, in order:
     1. Pull or build the next image; nothing changes yet, so a failed build leaves the current version serving.
     2. Start a maintenance container: the current image with `MAINTENANCE_MODE=on` (Scheduled maintenance's database-free switch). No rebuild, since the switch is read at boot, so it's the exact code already running. Once it's healthy, Traefik sends every request to it; it answers `503` with the maintenance page and `Retry-After`, and `/up` for its own health check.
