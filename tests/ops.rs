@@ -1,10 +1,12 @@
 use app::features;
 use app::jobs::SendHeartbeat;
 use app::models::{
-    CspViolation, Document, DocumentWorkflow, DynamicPlatformConfig, PlatformConfigKey, Tenant, User, WorkflowStatus,
+    Backup, CspViolation, Document, DocumentWorkflow, DynamicPlatformConfig, PlatformConfigKey, Tenant, User,
+    WorkflowStatus,
 };
 use app::ops;
 use laravel::http::client;
+use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::{db, feature};
 use serde_json::json;
@@ -51,7 +53,82 @@ async fn the_heartbeat_posts_the_days_work_to_its_topic(app: Application) -> lar
             && text.contains("1 uploads")
             && text.contains("Server time: <code>")
             && text.contains("timezone <code>")
+            && text.contains("Backups: none recorded")
     });
+
+    Ok(())
+}
+
+async fn backed_up(hours_ago: i64) -> laravel::Result<Backup> {
+    let finished = laravel::now().minus(hours_ago.hours());
+    create!(Backup {
+        snapshot_id: "a51a5c1d",
+        size_bytes: 1_500_000_000,
+        started_at: finished.minus(5.minutes()),
+        finished_at: finished,
+    })
+    .await
+}
+
+#[laravel::test(app = with_ops_group)]
+async fn the_heartbeat_gives_the_last_backup(app: Application) -> laravel::Result<()> {
+    let http = client::fake();
+    feature::fake(features::telegram, true);
+    feature::fake(features::ops_telegram, true);
+    backed_up(30).await?;
+    backed_up(3).await?;
+
+    app.job(SendHeartbeat).await.assert_succeeded();
+
+    http.assert_sent(|request| {
+        let text = request.data()["text"].as_str().unwrap_or_default().to_string();
+        text.contains("\nLast backup: 3h ago · 1.5 GB · <code>a51a5c1d</code>") && !text.contains("⚠️")
+    });
+
+    Ok(())
+}
+
+#[laravel::test(app = with_ops_group)]
+async fn a_stale_backup_is_warned_in_the_heartbeat_and_alerted_once_an_hour(app: Application) -> laravel::Result<()> {
+    let http = client::fake();
+    feature::fake(features::telegram, true);
+    feature::fake(features::ops_telegram, true);
+    backed_up(ops::BACKUP_STALE_AFTER_HOURS + 30).await?;
+
+    ops::check_health().await?;
+    ops::check_health().await?;
+    app.job(SendHeartbeat).await.assert_succeeded();
+
+    http.assert_sent_count(2);
+    http.assert_sent(|request| {
+        request.data()["message_thread_id"] == 8
+            && request.data()["text"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("No backup for 2 days")
+    });
+    http.assert_sent(|request| {
+        request.data()["message_thread_id"] == 7
+            && request.data()["text"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("⚠️ Last backup: 2 days ago")
+    });
+
+    Ok(())
+}
+
+#[laravel::test(app = with_ops_group)]
+async fn a_recent_backup_or_none_at_all_is_not_alerted(_app: Application) -> laravel::Result<()> {
+    let http = client::fake();
+    feature::fake(features::telegram, true);
+    feature::fake(features::ops_telegram, true);
+
+    ops::check_health().await?;
+    backed_up(ops::BACKUP_STALE_AFTER_HOURS - 1).await?;
+    ops::check_health().await?;
+
+    http.assert_nothing_sent();
 
     Ok(())
 }

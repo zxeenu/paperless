@@ -1,3 +1,4 @@
+pub mod backup;
 pub mod csp_violation;
 pub mod document;
 pub mod document_download;
@@ -36,6 +37,7 @@ pub mod user_log;
 pub mod user_signature_document;
 mod versioned;
 
+pub use backup::Backup;
 pub use csp_violation::{CspReport, CspViolation};
 pub use document::{Document, DocumentFactory, DocumentKind, DocumentPolicy, ScanStatus};
 pub use document_download::{DocumentDownload, DownloadAction};

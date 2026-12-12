@@ -9,7 +9,7 @@ use laravel::time::tz;
 use crate::config::security_headers::SecurityHeaders;
 use crate::config::telegram::Ops;
 use crate::models::{
-    CspViolation, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowSigningAttempt, WorkflowStatus,
+    Backup, CspViolation, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowSigningAttempt, WorkflowStatus,
 };
 use crate::telegram::{self, OpsTopic, escape};
 
@@ -19,6 +19,9 @@ pub const BACKLOG_AFTER_MINUTES: i64 = 10;
 /// An approved workflow without a signed copy this long after approval, and no failure recorded,
 /// was never attempted or is stuck: the event was lost, or no worker is running.
 pub const SIGNED_COPY_AFTER_MINUTES: i64 = 15;
+
+/// Backups run nightly, so none in this long means the backup container stopped or keeps failing.
+pub const BACKUP_STALE_AFTER_HOURS: i64 = 26;
 
 /// The same problem is reported at most once in this long.
 const ALERT_EVERY_MINUTES: i64 = 60;
@@ -72,6 +75,7 @@ pub async fn heartbeat() -> laravel::Result<String> {
     lines.push(format!("Last 24h: {uploads} uploads, {signed} workflows signed"));
     lines.push(format!("Queue: {waiting} waiting · {failed} failed"));
     lines.push(server_time());
+    lines.push(last_backup().await?);
     if abandoned > 0 {
         lines.push(format!("Stalled uploads given up on: {abandoned}"));
     }
@@ -96,6 +100,56 @@ fn server_time() -> String {
         local.strftime("%Y-%m-%d %H:%M:%S %:z"),
         escape(&name)
     )
+}
+
+/// When the last backup finished, how big it was and its snapshot, warning when it's stale.
+async fn last_backup() -> laravel::Result<String> {
+    let Some(backup) = Backup::latest().await? else {
+        return Ok("Backups: none recorded".to_string());
+    };
+    let hours = hours_since(&backup.finished_at);
+    let warning = if hours >= BACKUP_STALE_AFTER_HOURS {
+        "⚠️ "
+    } else {
+        ""
+    };
+
+    Ok(format!(
+        "{warning}Last backup: {} ago · {} · <code>{}</code>",
+        age(hours),
+        size(backup.size_bytes),
+        escape(&backup.snapshot_id)
+    ))
+}
+
+fn hours_since(moment: &laravel::time::Timestamp) -> i64 {
+    (laravel::now().timestamp().as_second() - moment.as_second()) / 3600
+}
+
+fn age(hours: i64) -> String {
+    match hours {
+        0 => "under an hour".to_string(),
+        1..48 => format!("{hours}h"),
+        _ => format!("{} days", hours / 24),
+    }
+}
+
+fn size(bytes: i64) -> String {
+    const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
+    let mut value = bytes as f64;
+    let mut unit = "bytes";
+    for next in UNITS {
+        if value < 1000.0 {
+            break;
+        }
+        value /= 1000.0;
+        unit = next;
+    }
+    if unit == "bytes" {
+        format!("{bytes} bytes")
+    } else {
+        format!("{value:.1} {unit}")
+    }
 }
 
 /// Looks for problems and alerts the ops group about each. Runs in the scheduler itself rather
@@ -143,6 +197,20 @@ pub async fn check_health() -> laravel::Result<()> {
             ),
         )
         .await?;
+    }
+
+    if let Some(backup) = Backup::latest().await? {
+        let hours = hours_since(&backup.finished_at);
+        if hours >= BACKUP_STALE_AFTER_HOURS {
+            alert(
+                "backup-stale",
+                &format!(
+                    "🚨 <b>No backup for {}</b>. Is the backup container running? See <code>docker compose logs backup</code> on the server.",
+                    age(hours)
+                ),
+            )
+            .await?;
+        }
     }
 
     alert_new_csp_violations().await

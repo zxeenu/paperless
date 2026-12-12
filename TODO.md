@@ -18,7 +18,6 @@ What a first real organization needs before it relies on Paperless, ahead of bro
     - [ ] Create the Cloudflare R2 bucket and token, and set `BACKUP_*` in production's `.env` (README's steps).
     - [ ] Protect the backups from a compromised server, whose token can delete them: an R2 bucket lock, with retention that restic's prune can live with, or a second copy the server can't reach.
     - [ ] Rehearse on a separate machine with `REHEARSAL=1 ./restore.sh`, following the README's steps; record each step's time, and state the recovery point and time we commit to.
-    - [ ] Put the last successful backup in the ops heartbeat, so a backup container that stopped running is noticed, not only one that fails.
 - [ ] **Explicit audit and export behaviour:** what an organization can export about a workflow and its documents, in what format, and how someone outside Paperless checks it (an immutable audit export with a signed summary; see Audit evidence).
 - [ ] **Clear electronic-signature limits,** written for the organization: what a Paperless signature proves and what it doesn't, that it's an electronic signature (a record of an authenticated person's decision, with an audit trail and a hashed copy) and not a certificate-based digital signature (PAdES, in `docs/backlog.md`), and where that difference matters legally.
 - [ ] **An independent security review** of the app and a deployment, starting from the threat model (`docs/security.md`), with findings tracked here and the fixes released before the pilot starts.

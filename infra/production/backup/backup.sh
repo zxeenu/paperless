@@ -27,6 +27,17 @@ rclone sync "rustfs:$AWS_BUCKET" "$STAGING/bucket" --checksum --stats-one-line -
 log "Backing up."
 restic backup "$STAGING" --exclude "$STAGING/restore" --tag paperless --host "${DOMAIN:-paperless}"
 
+# Recorded in the database for the heartbeat, which warns when backups stop. Not part of this
+# snapshot, since the dump was taken first, so a restored database lacks its own snapshot's row.
+snapshot=$(restic snapshots latest --tag paperless --json)
+psql --quiet --no-psqlrc --set ON_ERROR_STOP=1 \
+    --set snapshot="$(echo "$snapshot" | jq -r '.[0].short_id')" \
+    --set size="$(echo "$snapshot" | jq -r '.[0].summary.total_bytes_processed // 0')" \
+    --set started="$started" <<'SQL'
+INSERT INTO backups (snapshot_id, size_bytes, started_at, finished_at)
+VALUES (:'snapshot', :size, to_timestamp(:started) AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC');
+SQL
+
 restic forget --tag paperless --keep-daily 30 --keep-monthly 12 --prune
 
 if [ "$(date +%u)" = 7 ]; then
