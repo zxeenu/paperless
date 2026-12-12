@@ -451,33 +451,3 @@ async fn by_default_only_what_needs_people_is_emailed(_app: Application) -> lara
 
     Ok(())
 }
-
-fn with_reverb_down() -> Application {
-    app::testing::configure()
-        .with_envs([
-            ("BROADCAST_CONNECTION", "reverb"),
-            ("REVERB_APP_ID", "paperless"),
-            ("REVERB_APP_KEY", "key"),
-            ("REVERB_APP_SECRET", "secret"),
-            ("REVERB_HOST", "127.0.0.1"),
-            ("REVERB_PORT", "9"),
-            ("REVERB_SCHEME", "http"),
-        ])
-        .create()
-}
-
-#[laravel::test(app = with_reverb_down)]
-async fn a_broadcast_that_fails_after_the_commit_doesnt_fail_the_change(_app: Application) -> laravel::Result<()> {
-    let _mail = mail::fake();
-    let tenant = Tenant::factory().create().await?;
-    let signer = member_of(&tenant).await?;
-
-    laravel::db::transaction(async |_| notify(tenant.id, &[signer.id], signature_requested()).await).await?;
-
-    assert_eq!(
-        delivery(&signer, NotificationChannel::InApp).await?.status,
-        DeliveryStatus::Sent
-    );
-
-    Ok(())
-}

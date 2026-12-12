@@ -146,7 +146,12 @@ pub async fn notify(tenant_id: uuid::Uuid, user_ids: &[uuid::Uuid], notification
             .await?;
 
             if status == DeliveryStatus::Sent {
-                announce(user.id, InboxItem::from(&delivery)).await?;
+                InboxNotificationArrived {
+                    user_id: user.id,
+                    notification: InboxItem::from(&delivery),
+                }
+                .dispatch()
+                .await?;
             }
         }
     }
@@ -177,21 +182,6 @@ pub async fn connected_to_telegram(user_ids: &[uuid::Uuid]) -> laravel::Result<V
         .filter(|account| account.chat_id.is_some())
         .map(|account| account.user_id)
         .collect())
-}
-
-/// Pushes a new inbox notification to the person's open tabs once the transaction commits. The
-/// delivery is committed by then and the bell rebuilds from it on the next load, so a push that
-/// fails is logged rather than failing the request whose change already went through.
-async fn announce(user_id: uuid::Uuid, notification: InboxItem) -> laravel::Result<()> {
-    laravel::db::after_commit(move || async move {
-        let id = notification.id;
-        if let Err(error) = (InboxNotificationArrived { user_id, notification }).dispatch().await {
-            tracing::warn!(%error, %user_id, delivery_id = %id, "Couldn't push an inbox notification");
-        }
-
-        Ok(())
-    })
-    .await
 }
 
 /// The notification's page on the organization's domain, if it leads anywhere.

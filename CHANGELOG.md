@@ -91,7 +91,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - An ops alert whose Telegram post failed no longer stays silent for an hour: `ops::alert` releases its once-an-hour key on failure, so the next health check posts it.
-- A failed push of a new inbox notification to open tabs no longer fails the request that caused it, whose change was already committed; it's logged.
 - `dev:workflow-races` cleans up again: it no longer tries to delete its audit entries, which the audit-table lock refuses, and leaves them in place.
 - Dashboard activity names who acted as they were called then, like the approvals page, rather than by their current name.
 - The Content-Security-Policy allows Mailpit and the storage console in `connect-src` in local development, so the sidebar's check for running local tools no longer reports violations.
