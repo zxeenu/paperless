@@ -783,3 +783,42 @@ async fn whether_a_signatory_can_sign_is_announced_live(app: Application) -> lar
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_approvals_page_offers_changes_where_the_actions_allow_them(app: Application) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+    let page = || {
+        app.get(format!("/workflows/{}/approvals", running.workflow.id))
+            .header("Host", &running.tenant.domain)
+            .acting_as(&running.admin)
+    };
+
+    page()
+        .await
+        .assert_inertia()
+        .equals("levels.0.open", true)
+        .equals("levels.0.approvers.0.waiting", true)
+        .equals("levels.1.open", true);
+
+    approve(&app, &running, &running.first).await.assert_ok();
+    approve(&app, &running, &running.second).await.assert_ok();
+
+    // Level 1 finished: nobody joins it or leaves it, on the page or through the actions.
+    page()
+        .await
+        .assert_inertia()
+        .equals("levels.0.open", false)
+        .equals("levels.0.approvers.0.waiting", false)
+        .equals("levels.1.open", true)
+        .equals("levels.1.approvers.0.waiting", true);
+    let newcomer = member_of(&running.tenant, "Nia New").await?;
+    add(&app, &running, &running.admin, 1, &newcomer)
+        .await
+        .assert_status(StatusCode::CONFLICT);
+    let first = participant(&running, &running.first).await?;
+    remove(&app, &running, &running.admin, first.id)
+        .await
+        .assert_status(StatusCode::CONFLICT);
+
+    Ok(())
+}

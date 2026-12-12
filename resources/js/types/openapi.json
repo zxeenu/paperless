@@ -23451,6 +23451,10 @@
                     "completed_at": {
                         "type": ["string", "null"]
                     },
+                    "open": {
+                        "type": "boolean",
+                        "description": "Whether signatories can still join it or be removed from it: it hasn't finished."
+                    },
                     "approvers": {
                         "type": "array",
                         "items": {
@@ -23458,7 +23462,7 @@
                         }
                     }
                 },
-                "required": ["id", "level", "name", "status", "approvers"]
+                "required": ["id", "level", "name", "status", "open", "approvers"]
             },
             "ApprovalsAbilities": {
                 "type": "object",
@@ -23717,6 +23721,10 @@
                     "status": {
                         "$ref": "#/components/schemas/ParticipantStatus"
                     },
+                    "waiting": {
+                        "type": "boolean",
+                        "description": "Still to decide, in a level that hasn't finished."
+                    },
                     "decided_at": {
                         "type": ["string", "null"]
                     },
@@ -23751,7 +23759,15 @@
                         "description": "Why they can't sign any more, while they're still to decide."
                     }
                 },
-                "required": ["participant_id", "user_id", "name", "email", "status", "box_count"]
+                "required": [
+                    "participant_id",
+                    "user_id",
+                    "name",
+                    "email",
+                    "status",
+                    "waiting",
+                    "box_count"
+                ]
             },
             "AssignRoleRequest": {
                 "type": "object",

@@ -12,7 +12,7 @@ use super::approvals_page::{ApprovalLevel, approval_levels};
 use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::{
     ConfigKey, Document, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, DynamicTenantConfig,
-    IdentityConfirmation, ParticipantStatus, User, WorkflowAction, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
+    IdentityConfirmation, ParticipantStatus, User, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
 };
 use crate::two_factor;
 
@@ -113,9 +113,7 @@ pub async fn handler(
     let document = Document::find_or_fail(workflow.original_document_id).await?;
     let requested_by = User::find_or_fail(workflow.created_by_user_id).await?;
 
-    let can_decide = workflow.allows(WorkflowAction::Decide)
-        && level.status == WorkflowLevelStatus::Active
-        && participant.status == ParticipantStatus::Pending;
+    let can_decide = workflow.can_decide(Some((level, participant)));
 
     let must_confirm_identity = can_decide
         && DynamicTenantConfig::flag(workflow.tenant_id, ConfigKey::ConfirmIdentityWhenSigning).await?

@@ -101,6 +101,18 @@ pub struct DocumentWorkflowParticipant {
 }
 
 impl DocumentWorkflowParticipant {
+    /// Whether they're still to decide: they haven't, and weren't removed.
+    pub fn is_undecided(&self) -> bool {
+        self.status == ParticipantStatus::Pending && self.deleted_at.is_none()
+    }
+
+    /// Whether they're still to decide in `level`, their level, and it hasn't finished: the
+    /// signatories who can be removed (if someone else is in it,
+    /// [`DocumentWorkflow::ensure_can_remove`]) or can't sign any more.
+    pub fn is_waiting_in(&self, level: &DocumentWorkflowLevel) -> bool {
+        self.is_undecided() && self.document_workflow_level_id == level.id && level.is_open()
+    }
+
     /// The signatory's name and email, as they were when they decided; their current ones until
     /// then. Needs `user` loaded.
     pub fn signatory(&self) -> (String, String) {

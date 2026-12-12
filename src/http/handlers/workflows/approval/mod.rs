@@ -11,8 +11,7 @@ use serde_json::json;
 use crate::events::workflows::WorkflowApproved;
 use crate::models::{
     AuditActorType, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    IdentityConfirmation, NotificationType, ParticipantStatus, User, WorkflowAction, WorkflowLevelStatus,
-    WorkflowStatus, WorkflowType,
+    IdentityConfirmation, NotificationType, ParticipantStatus, User, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
 };
 use crate::notifications::{Notification, notify};
 
@@ -87,40 +86,9 @@ async fn decide_in_transaction(
         .await?
         .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
 
-    workflow.ensure_allows(WorkflowAction::Decide)?;
-
-    let current_level = workflow
-        .current_level
-        .ok_or_else(|| laravel::abort_with(StatusCode::CONFLICT, "This workflow isn't waiting for decisions."))?;
-
-    let level = DocumentWorkflowLevel::query()
-        .filter(
-            DocumentWorkflowLevel::document_workflow_id.eq(workflow.id)
-                & DocumentWorkflowLevel::level.eq(current_level)
-                & DocumentWorkflowLevel::deleted_at.is_null(),
-        )
-        .first()
-        .await?
-        .ok_or_else(|| laravel::abort_with(StatusCode::CONFLICT, "This workflow isn't waiting for decisions."))?;
-
-    let participant = DocumentWorkflowParticipant::query()
-        .filter(
-            DocumentWorkflowParticipant::document_workflow_level_id.eq(level.id)
-                & DocumentWorkflowParticipant::user_id.eq(actor.id)
-                & DocumentWorkflowParticipant::deleted_at.is_null(),
-        )
-        .first()
-        .await?
-        .ok_or_else(|| {
-            laravel::abort_with(
-                StatusCode::FORBIDDEN,
-                "You aren't a signatory in this workflow's current level.",
-            )
-        })?;
-
-    if participant.status != ParticipantStatus::Pending {
-        laravel::abort!(StatusCode::CONFLICT, "You've already decided on this workflow.");
-    }
+    let participation = workflow.active_participation(actor.id).await?;
+    workflow.ensure_can_decide(participation.as_ref().map(|(level, participant)| (level, participant)))?;
+    let (level, participant) = participation.expect("ensure_can_decide refuses without one");
 
     // Each step is boxed so no single future grows large enough to overflow the stack.
     let confirmed_with = decided.confirmed_with;

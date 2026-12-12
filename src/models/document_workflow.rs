@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::models::permission::allow_with;
 use crate::models::{
     Document, DocumentWorkflowAuditLog, DocumentWorkflowComment, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowRecall, PermissionName, RecallStatus, Tenant, User,
+    DocumentWorkflowRecall, ParticipantStatus, PermissionName, RecallStatus, Tenant, User, WorkflowLevelStatus,
 };
 use model_macros::{tenant_owned, versioned};
 
@@ -226,6 +226,111 @@ impl DocumentWorkflow {
     pub fn ensure_exists(&self) -> laravel::Result<()> {
         if self.deleted_at.is_some() {
             laravel::abort!(StatusCode::NOT_FOUND, "This workflow was discarded.");
+        }
+
+        Ok(())
+    }
+
+    /// Refuses unless `participation`, a signatory's place and its level, lets them decide now: the
+    /// workflow is waiting for decisions (`409`), they're in its current level (`403`), that level
+    /// is active (`409`), and they haven't decided yet (`409`). Run it on a locked workflow before a
+    /// decision, and through [`can_decide`](Self::can_decide) wherever the page offers one.
+    pub fn ensure_can_decide(
+        &self,
+        participation: Option<(&DocumentWorkflowLevel, &DocumentWorkflowParticipant)>,
+    ) -> laravel::Result<()> {
+        self.ensure_allows(WorkflowAction::Decide)?;
+
+        let in_current_level = participation.filter(|(level, participant)| {
+            level.document_workflow_id == self.id
+                && self.current_level == Some(level.level)
+                && participant.document_workflow_level_id == level.id
+                && participant.deleted_at.is_none()
+        });
+        let Some((level, participant)) = in_current_level else {
+            laravel::abort!(
+                StatusCode::FORBIDDEN,
+                "You aren't a signatory in this workflow's current level."
+            );
+        };
+        if level.status != WorkflowLevelStatus::Active {
+            laravel::abort!(StatusCode::CONFLICT, "This workflow isn't waiting for decisions.");
+        }
+        if participant.status != ParticipantStatus::Pending {
+            laravel::abort!(StatusCode::CONFLICT, "You've already decided on this workflow.");
+        }
+
+        Ok(())
+    }
+
+    /// Whether [`ensure_can_decide`](Self::ensure_can_decide) lets them decide.
+    pub fn can_decide(&self, participation: Option<(&DocumentWorkflowLevel, &DocumentWorkflowParticipant)>) -> bool {
+        self.ensure_can_decide(participation).is_ok()
+    }
+
+    /// `user_id`'s place in the workflow's active level, with the level, if they have one.
+    pub async fn active_participation(
+        &self,
+        user_id: uuid::Uuid,
+    ) -> laravel::Result<Option<(DocumentWorkflowLevel, DocumentWorkflowParticipant)>> {
+        let Some(current_level) = self.current_level else {
+            return Ok(None);
+        };
+        let Some(level) = DocumentWorkflowLevel::query()
+            .filter(
+                DocumentWorkflowLevel::document_workflow_id.eq(self.id)
+                    & DocumentWorkflowLevel::level.eq(current_level)
+                    & DocumentWorkflowLevel::deleted_at.is_null(),
+            )
+            .first()
+            .await?
+        else {
+            return Ok(None);
+        };
+        let participant = DocumentWorkflowParticipant::query()
+            .filter(
+                DocumentWorkflowParticipant::document_workflow_level_id.eq(level.id)
+                    & DocumentWorkflowParticipant::user_id.eq(user_id)
+                    & DocumentWorkflowParticipant::deleted_at.is_null(),
+            )
+            .first()
+            .await?;
+
+        Ok(participant.map(|participant| (level, participant)))
+    }
+
+    /// Refuses with `409` unless `participant` can be removed from `level`, their level: they're
+    /// still to decide, it hasn't finished, and someone else is in it. Needs their `user` loaded,
+    /// to name them.
+    pub async fn ensure_can_remove(
+        &self,
+        level: &DocumentWorkflowLevel,
+        participant: &DocumentWorkflowParticipant,
+    ) -> laravel::Result<()> {
+        let name = &participant.user.name;
+        if !participant.is_waiting_in(level) {
+            laravel::abort!(
+                StatusCode::CONFLICT,
+                format!("{name} already decided, so they stay in the workflow.")
+            );
+        }
+
+        let others = DocumentWorkflowParticipant::query()
+            .filter(
+                DocumentWorkflowParticipant::document_workflow_level_id.eq(level.id)
+                    & DocumentWorkflowParticipant::id.ne(participant.id)
+                    & DocumentWorkflowParticipant::deleted_at.is_null(),
+            )
+            .exists()
+            .await?;
+        if !others {
+            laravel::abort!(
+                StatusCode::CONFLICT,
+                format!(
+                    "{name} is the only signatory in {}. Add someone to it first.",
+                    level.display_name()
+                )
+            );
         }
 
         Ok(())

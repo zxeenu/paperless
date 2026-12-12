@@ -242,7 +242,7 @@ Completed signature submissions should have their own persistence model. This ke
 
 ## 16. State Machine Implementation Sketch (Illustrative)
 
-As built, the transition table is `WorkflowStatus::allowed_actions` in `src/models/document_workflow.rs`, checked with `workflow.ensure_allows(action)` beside the policy, and re-checked on the locked row inside the write transaction. What remains from this sketch is named guards for level and participant eligibility.
+As built, the transition table is `WorkflowStatus::allowed_actions` in `src/models/document_workflow.rs`, checked with `workflow.ensure_allows(action)` beside the policy, and re-checked on the locked row inside the write transaction. The named guards are built too: `DocumentWorkflow::ensure_can_decide` (with `active_participation` to load the actor's place, and `can_decide` for the review page), `DocumentWorkflow::ensure_can_remove`, and `DocumentWorkflowLevel::ensure_can_join`, each run under the workflow's row lock; the approvals and review pages read the same checks rather than their own copies. They take loaded rows rather than locking them themselves: the workflow row lock serializes every change to its levels and participants, and conditional updates back it up.
 
 This is a design sketch, not framework-ready code. Keep the pure transition definition separate from async database eligibility checks, and adapt transaction/query APIs to the installed Laravel for Rust version. The UI can use available actions for presentation, but every command must re-check authorization and eligibility inside its transaction.
 

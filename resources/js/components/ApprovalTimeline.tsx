@@ -38,11 +38,6 @@ function initials(name: string) {
         .toUpperCase();
 }
 
-/** Whether people can still join the level or leave it: it hasn't finished. */
-function unfinished(level: Level) {
-    return level.status === "pending" || level.status === "active";
-}
-
 function levelRejected(level: Level) {
     return level.approvers.some((approver) => approver.status === "rejected");
 }
@@ -148,7 +143,7 @@ function ApproverRow({
     isYou: boolean;
     onRemove?: () => void;
 }) {
-    const waiting = approver.status === "pending" && unfinished(level);
+    const waiting = approver.waiting;
     const boxes = `${approver.box_count} ${approver.box_count === 1 ? "box" : "boxes"}`;
 
     return (
@@ -322,7 +317,7 @@ export default function ApprovalTimeline({
                                 onRemove={onRemove && (() => onRemove(approver, level))}
                             />
                         ))}
-                        {onAdd && unfinished(level) && (
+                        {onAdd && level.open && (
                             <Group>
                                 <Button
                                     size="compact-xs"

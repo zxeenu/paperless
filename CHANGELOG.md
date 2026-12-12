@@ -58,6 +58,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Who may decide on a workflow, join a level or be removed from one is now a single named check each (`DocumentWorkflow::ensure_can_decide`, `ensure_can_remove`, `DocumentWorkflowLevel::ensure_can_join`), used by the actions and by the review and approvals pages, which get `open` on each level and `waiting` on each signatory in place of the frontend's own copy of the rule.
 - The README and landing page offer three ways to run Paperless: our shared instance, a dedicated instance we host, or on premises. The landing page has a Deployment section and FAQ entry, and no longer calls Paperless self-hosted only.
 - Signed copies are made in the sandbox: `signing::sign` sends the original PDF, the signature images, the stamps and the audit trail to `paperless sandbox:sign`, within the `UPLOAD_SANDBOX_*` limits, so the queue worker never parses them; a failing child fails the attempt, which retries. `signing:samples` signs through it too.
 - Signed copies draw their audit trail and stamped text in embedded, subsetted fonts (Noto Sans for Latin, Greek and Cyrillic; Faruma for Thaana in `resources/fonts/`), shaped with `rustybuzz` and ordered with `unicode-bidi`, instead of the standard Helvetica, so names and reasons in those scripts print instead of `?`. Adds `signing:samples` to check the output.

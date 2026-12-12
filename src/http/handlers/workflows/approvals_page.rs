@@ -136,6 +136,8 @@ pub struct ApprovalLevel {
     pub status: WorkflowLevelStatus,
     pub activated_at: Option<String>,
     pub completed_at: Option<String>,
+    /// Whether signatories can still join it or be removed from it: it hasn't finished.
+    pub open: bool,
     pub approvers: Vec<Approver>,
 }
 
@@ -146,6 +148,8 @@ pub struct Approver {
     pub name: String,
     pub email: String,
     pub status: ParticipantStatus,
+    /// Still to decide, in a level that hasn't finished.
+    pub waiting: bool,
     pub decided_at: Option<String>,
     pub rejection_reason: Option<String>,
     /// How they confirmed it was them when they decided, if they did.
@@ -415,6 +419,7 @@ fn approval_level(level: &DocumentWorkflowLevel, cant_sign: &HashMap<uuid::Uuid,
         status: level.status,
         activated_at: level.activated_at.as_ref().map(ToString::to_string),
         completed_at: level.completed_at.as_ref().map(ToString::to_string),
+        open: level.is_open(),
         approvers: level
             .participants
             .iter()
@@ -426,11 +431,13 @@ fn approval_level(level: &DocumentWorkflowLevel, cant_sign: &HashMap<uuid::Uuid,
                     name,
                     email,
                     status: participant.status,
+                    waiting: participant.is_waiting_in(level),
                     decided_at: participant.decision_at.as_ref().map(ToString::to_string),
                     rejection_reason: participant.rejection_reason.clone(),
                     identity_confirmed_with: participant.identity_confirmed_with,
                     box_count: participant.fields.len() as u64,
-                    cant_sign: (participant.status == ParticipantStatus::Pending)
+                    cant_sign: participant
+                        .is_waiting_in(level)
                         .then(|| cant_sign.get(&participant.user_id).copied())
                         .flatten(),
                 }

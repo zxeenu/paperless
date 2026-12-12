@@ -1,5 +1,6 @@
 use laravel::Enum;
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 use laravel::model::{BelongsTo, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use model_macros::tenant_owned;
@@ -50,6 +51,20 @@ impl DocumentWorkflowLevel {
     /// Its name, or "Level N" when it has none.
     pub fn display_name(&self) -> String {
         self.name.clone().unwrap_or_else(|| format!("Level {}", self.level))
+    }
+
+    /// Whether signatories can still join it or be removed from it: it hasn't finished.
+    pub fn is_open(&self) -> bool {
+        matches!(self.status, WorkflowLevelStatus::Pending | WorkflowLevelStatus::Active)
+    }
+
+    /// Refuses with `409` once it has finished, so nobody can join it.
+    pub fn ensure_can_join(&self) -> laravel::Result<()> {
+        if !self.is_open() {
+            laravel::abort!(StatusCode::CONFLICT, "That level has finished, so nobody can join it.");
+        }
+
+        Ok(())
     }
 }
 

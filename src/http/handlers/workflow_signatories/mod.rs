@@ -46,9 +46,7 @@ async fn add_in_transaction(
         .first()
         .await?
         .ok_or_else(|| laravel::abort_with(StatusCode::UNPROCESSABLE_ENTITY, "This workflow has no such level."))?;
-    if !matches!(level.status, WorkflowLevelStatus::Pending | WorkflowLevelStatus::Active) {
-        laravel::abort!(StatusCode::CONFLICT, "That level has finished, so nobody can join it.");
-    }
+    level.ensure_can_join()?;
 
     if !TenantUser::is_member(workflow.tenant_id, user_id).await? {
         laravel::abort!(StatusCode::UNPROCESSABLE_ENTITY, "Choose a member of the organization.");
@@ -193,30 +191,7 @@ async fn remove_in_transaction(
         .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     let user = &participant.user;
 
-    if participant.status != ParticipantStatus::Pending {
-        laravel::abort!(
-            StatusCode::CONFLICT,
-            format!("{} already decided, so they stay in the workflow.", user.name)
-        );
-    }
-    let others = DocumentWorkflowParticipant::query()
-        .filter(
-            DocumentWorkflowParticipant::document_workflow_level_id.eq(level.id)
-                & DocumentWorkflowParticipant::id.ne(participant.id)
-                & DocumentWorkflowParticipant::deleted_at.is_null(),
-        )
-        .exists()
-        .await?;
-    if !others {
-        laravel::abort!(
-            StatusCode::CONFLICT,
-            format!(
-                "{} is the only signatory in {}. Add someone to it first.",
-                user.name,
-                level.display_name()
-            )
-        );
-    }
+    workflow.ensure_can_remove(&level, &participant).await?;
 
     // They never signed, so their boxes hold nothing to keep.
     DocumentWorkflowField::query()

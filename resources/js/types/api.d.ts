@@ -2304,6 +2304,8 @@ export interface components {
             status: components["schemas"]["WorkflowLevelStatus"];
             activated_at?: string | null;
             completed_at?: string | null;
+            /** @description Whether signatories can still join it or be removed from it: it hasn't finished. */
+            open: boolean;
             approvers: components["schemas"]["Approver"][];
         };
         /** @description What the viewer may do with the workflow, from the policies its actions are authorized by. */
@@ -2415,6 +2417,8 @@ export interface components {
             name: string;
             email: string;
             status: components["schemas"]["ParticipantStatus"];
+            /** @description Still to decide, in a level that hasn't finished. */
+            waiting: boolean;
             decided_at?: string | null;
             rejection_reason?: string | null;
             /** @description How they confirmed it was them when they decided, if they did. */
