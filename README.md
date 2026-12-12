@@ -5,11 +5,11 @@
 <h1 align="center">Paperless</h1>
 
 <p align="center">
-    Internal PDF approvals, run where you need them.
+    Internal PDF approvals on our shared hosted instance.
 </p>
 
 <p align="center">
-    <em>Organizational workflows. Accountability. An audit trail on servers you choose.</em>
+    <em>Organizational workflows. Accountability. An audit trail attached to every signed copy.</em>
 </p>
 
 ---
@@ -18,7 +18,7 @@
 
 **Paperless replaces expensive enterprise e-sign tooling for internal PDF approvals**, for when you need organizational workflows, accountability and an audit trail you control more than a public signing network.
 
-A PDF is uploaded, sent through ordered levels of approvers from the same organization, and comes back as a signed copy with its audit trail attached. Each organization's documents, members and workflows are kept separate, and you choose where it runs: see [Ways to run it](#ways-to-run-it).
+A PDF is uploaded, sent through ordered levels of approvers from the same organization, and comes back as a signed copy with its audit trail attached. Paperless runs on our shared hosted instance, with each organization's documents, members and workflows kept separate.
 
 ### Who it's for
 
@@ -29,21 +29,15 @@ That internal flow is the only one Paperless supports today.
 | Internal PDF approvals: policies, purchases, payments, sign-offs            | Sending documents to people outside your organization to sign |
 | Ordered approval levels, with every decision on record                      | Certificate-based digital signatures that PDF readers verify  |
 | Accountability inside the organization: roles, permissions, who signed when | Advanced or qualified electronic signatures (eIDAS)           |
-| An audit trail attached to every signed copy, on servers you choose         | A public signing network or signer identity checks            |
+| An audit trail attached to every signed copy                                | A public signing network or signer identity checks            |
 
 See [Signature type](#signature-type) for what a Paperless signature does and doesn't prove.
 
-### Ways to run it
+### Hosting
 
-The same Paperless, in three ways:
+Paperless currently runs on our shared hosted instance. Your organization gets its own address, and its documents, members and workflows are kept separate from every other organization.
 
-| Option                 | Where it runs                                                                    | Who runs it        | A good fit when                                                                  |
-| ---------------------- | -------------------------------------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------- |
-| **Shared instance**    | Our hosted Paperless, with your organization on its own address, kept separate   | Us                 | You want to start quickly, without servers to look after                         |
-| **Dedicated instance** | A Paperless of your own that we host, with its own database, storage and address | Us                 | You want your data apart from other organizations, without running it yourself   |
-| **On premises**        | Your own servers or private cloud                                                | You, with our help | Your documents must stay inside your network, or you run your own infrastructure |
-
-Updates, monitoring and backups are ours to run on the shared and dedicated instances, and yours on premises. Moving between them later is a matter of moving the data.
+If your organization has specific hosting, security or data-residency requirements, contact us to discuss a tailored solution.
 
 ### Core Features
 

@@ -8,7 +8,7 @@ This file is near-term work. The security and compliance backlog, and ideas for 
 
 ## Next up
 
-- [ ] **A rehearsed restore** (the next item under Before a pilot), which every deployment option relies on. Then the rest of Before a pilot, then Deployment options.
+- [ ] **A rehearsed restore** (the next item under Before a pilot), which the shared instance relies on. Then the rest of Before a pilot, then shared-instance operations.
 
 ## Before a pilot
 
@@ -19,28 +19,12 @@ What a first real organization needs before it relies on Paperless, ahead of bro
 - [ ] **Clear electronic-signature limits,** written for the organization: what a Paperless signature proves and what it doesn't, that it's an electronic signature (a record of an authenticated person's decision, with an audit trail and a hashed copy) and not a certificate-based digital signature (PAdES, in `docs/backlog.md`), and where that difference matters legally.
 - [ ] **An independent security review** of the app and a deployment, starting from the threat model (`docs/security.md`), with findings tracked here and the fixes released before the pilot starts.
 
-## Deployment options
+## Shared-instance operations
 
-The landing page and README offer three ways to run Paperless: our shared instance, a dedicated instance we host, and on premises. The shared instance runs today. This is what the other two, and the promises made for all three, still need. Backups and the rehearsed restore are under Before a pilot.
+The shared hosted instance is the supported way to use Paperless. Backups and the rehearsed restore are under Before a pilot.
 
-- [ ] **Move an organization between instances.** The landing page says organizations can move later. Export one organization's rows (members and their accounts, roles, groups, folders, documents, workflows and their audit logs, settings) and its files from a shared instance, and import them into a dedicated or on-premises one, keeping ids, hashes and audit history so signed copies still check out.
-    - [ ] `organization:export` writes an archive (rows as JSON, files, a manifest with SHA-256 for each), `organization:import` checks the manifest and loads it in one transaction, refusing clashes (a domain or a user email already there with a different id).
-    - [ ] Users in several organizations: decide how a shared account is split when only one of its organizations moves.
-    - [ ] After a move, the old instance keeps the organization switched off (not deleted) until the customer confirms, then deletes it with the data-deletion rules.
-    - [ ] Tests: export and import round-trip an organization with a finished workflow, its signed copy still matches its recorded hash, and nothing from another organization is in the archive.
-- [ ] **Stand up a dedicated instance.** A written, repeatable setup for one customer's own Paperless: its domain and TLS, database, bucket, Reverb, mail and Telegram settings, ops alerts to us, and the first organization and admin (`organization:create`). One script or runbook, used for every dedicated customer, with what differs per customer listed in one place.
-    - [ ] Decide whether a dedicated instance runs with the platform-only features off (no registration, a single organization) and enforce it with a setting.
-    - [ ] Our updates reach every dedicated instance: a list of them, and a deploy that updates each in turn with a check after.
-- [ ] **An on-premises install pack.** What a customer's team needs to run Paperless themselves: the release image, a Compose file (app, worker, scheduler, Reverb, Postgres, RustFS or their own S3), every setting they must provide (with which are secrets), and how to upgrade, back up and restore.
-    - [ ] Ops alerts and the heartbeat go to their own Telegram or email, not ours; decide whether they may send us an anonymous heartbeat with the version.
-    - [ ] A licence check, or none: decide how on-premises use is licensed.
-    - [ ] Tested by installing from the pack alone on a clean machine.
-- [ ] **Semantic versioning.** On-premises customers upgrade by version, so releases are numbered `MAJOR.MINOR.PATCH`: a patch for fixes, a minor version for new features, a major one for changes people must act on (a removed feature, a changed sign-in, a migration that needs work). Today releases are dated tags (`deploy-2026-12-09`) and `Cargo.toml` stays at `0.1.0`.
-    - [ ] `Cargo.toml`'s `version` is the app's version; a release bumps it and tags the commit `v1.4.0`. `publish.yml` builds from `v*` tags (images tagged `1.4.0`, `1.4` and `latest`), and `deploy.sh` takes a version instead of a date. Decide whether to keep `deploy-*` tags working during the switch.
-    - [ ] The version is shown in the sidebar footer (linking to the changelog), in the ops heartbeat and alerts, and on the platform's health page; read from `env!("CARGO_PKG_VERSION")`, so it always matches the running binary.
-    - [ ] Stay below `1.0.0` until going live; `1.0.0` marks the first real release (and the point migrations become forward-only).
-- [ ] **Support and security-update policy per option:** how fast security fixes reach the shared and dedicated instances, how on-premises customers learn of them and upgrade, what support covers in each, how long data is kept after a customer leaves, and the recovery point and time we commit to for hosted options (backups are in `docs/backlog.md`).
-- [ ] Document the shared instance's setup (shared app and database, tenant hostnames, optional IP allowlists) beside the dedicated and on-premises ones.
+- [ ] **Support, security updates and data retention:** how quickly security fixes are deployed, what support covers, how long customer data is kept after an organization leaves, and the recovery point and time we commit to (backups are in `docs/backlog.md`).
+- [ ] Document the shared instance's setup: shared app and database, tenant hostnames, optional IP allowlists, and the operational responsibilities we take on.
 
 ## Reliable communication
 
@@ -72,6 +56,11 @@ Nothing that was committed should lose its message because a send failed. Every 
     - [ ] The upload check already refuses password-protected PDFs ("is password-protected"); add the same hint there: "If this is an encrypted signed copy, print it to PDF and upload that."
     - [ ] The audit log records that the copy was encrypted (`workflow.signed_document_created` metadata), and the approvals page and workflow properties show it.
     - [ ] Tests: the copy is encrypted only when the toggle is on and the organization allows it; it still opens and prints; uploading it is refused with the hint; the toggle can't change once the workflow starts.
+- [ ] **Add Paperless-custodied PDF signatures after the existing approval flow.** Keep today's electronic approval, identity confirmation, visual signature stamps and audit pages unchanged. Once the final PDF is rendered, apply a cryptographic PDF signature for each approved signatory using their Paperless-held key; start with self-signed certificates, with replaceable signing and certificate-provisioning providers so a trusted issuer can be added later. This is an infrastructure direction, not a change to today's signature claims.
+    - [ ] Evaluate a standards-compatible PDF signing implementation (PAdES/CMS) that supports multiple signatures and incremental updates. Add signatures only after all PDF content, including the audit pages, is final; verify earlier signatures remain valid after later participants sign.
+    - [ ] Provision a distinct key and certificate per signatory. Keep private keys encrypted at rest behind a key-provider boundary, never expose them to the browser, and plan for backup, rotation and revocation. A self-signed certificate is the initial test trust model.
+    - [ ] Bind each cryptographic signature to its participant and recorded approval; keep approval time distinct from the time Paperless applied the custodial signature. Record the certificate fingerprint, signing order and verification result, then hash and store the completed PDF.
+    - [ ] Tests: independently verify every signature; detect a changed PDF; cover multiple signatories, retries and signing failure without changing the recorded approvals.
 - [ ] More races in `laravel dev:workflow-races`: a recall approved while it's withdrawn, a signed-copy retry while the queued one runs, box placement while the draft starts, and a draft edit while it starts. (Covered now: duplicate and simultaneous approvals, approval and rejection, approval and recall, two recalls, two starts, two creates, discard and start, removing a signatory while they or another approve, and removing both of a level's signatories.)
 - [ ] Workflow comments (design §7): owners and eligible participants, separate from rejection reasons, with a notification type.
 - [ ] Document deactivation (tenant) and deletion (platform), including what happens to an ongoing workflow (design §2).
