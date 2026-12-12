@@ -505,7 +505,7 @@ laravel mail:test you@example.com
 
 ## Deploying to a server
 
-`infra/production/` runs Paperless on one Linux server with Docker Compose. Traefik serves HTTPS with a wildcard Let's Encrypt certificate, and the stack includes the app, a queue worker, a scheduler, Reverb, PostgreSQL and RustFS. Email goes through Resend. The `Dockerfile` at the root builds one image whose command picks the role: no command serves the app, `queue:work` works the queue, `schedule:work` runs scheduled tasks (such as checking stalled uploads every five minutes) and `reverb:start` runs Reverb.
+`infra/production/` runs Paperless on one Linux server with Docker Compose. Traefik serves HTTPS with a wildcard Let's Encrypt certificate, and the stack includes the app, a queue worker, a scheduler, Reverb, PostgreSQL, RustFS and nightly backups. Email goes through Resend. The `Dockerfile` at the root builds one image whose command picks the role: no command serves the app, `queue:work` works the queue, `schedule:work` runs scheduled tasks (such as checking stalled uploads every five minutes) and `reverb:start` runs Reverb.
 
 | Address                | Serves                                       |
 | ---------------------- | -------------------------------------------- |
@@ -557,7 +557,7 @@ cd paperless && git pull && infra/production/deploy.sh deploy-2026-12-09
 infra/production/deploy.sh deploy-<an earlier day>
 ```
 
-Migrations only go forward, so an older build runs against the newer schema. That works as long as the newer migrations only added tables and nullable columns. If they changed anything else, restore the backup taken before the deploy (below).
+Migrations only go forward, so an older build runs against the newer schema. That works as long as the newer migrations only added tables and nullable columns. If they changed anything else, restore the backup taken before the deploy (`docker compose exec backup backup` before deploying, then [Restoring](#restoring)).
 
 ### Building on the server
 
@@ -582,6 +582,59 @@ BUILD_LOCALLY=1 infra/production/deploy.sh deploy-<name>
 - **Storage CORS allows any origin.** RustFS accepts only exact origins or `*`, and organization subdomains are created at runtime, so it has to be `*`. In that mode RustFS never sends credentials. A signed URL is the only thing that grants access, and it expires.
 - **The RustFS console** listens only on the server's loopback: `ssh -L 9001:127.0.0.1:9001 server`, then open `http://localhost:9001`.
 - **Queue and cache run in PostgreSQL.** That's enough for a small deployment. Watch queue delays (`SELECT count(*), min(available_at) FROM jobs`) and database load as usage grows.
+
+### Backups and restoring
+
+The `backup` container (`infra/production/backup/`) takes one backup a night at `BACKUP_HOUR` (default 2) in `OPS_TIMEZONE`: `pg_dump` of the database first, then a mirror of the bucket, both into one [restic](https://restic.net) snapshot. Dumping first means every file a record points at is in the same snapshot. restic encrypts everything before it leaves the server, sends only what changed since the last snapshot, and keeps one snapshot a day for 30 days and one a month for a year. On Sundays it also reads back a tenth of the stored data to check it. A failed backup alerts the ops group on Telegram. So does a backup that isn't configured: until `BACKUP_REPOSITORY` and `BACKUP_PASSWORD` are set, nothing is backed up.
+
+**Setting it up.** The repository must live off this server, and ideally with another provider than the server's, so losing the server or its account doesn't take the backups with it. Any S3-compatible storage works; the example is Cloudflare R2, which charges nothing for downloads, so a restore is free:
+
+1. In the Cloudflare dashboard, under **R2**, create a bucket (say `paperless-backups`) in **Standard** storage, located near the server. Not Infrequent Access: it charges for every read, and the weekly check and every restore read the data back.
+2. Under **R2 → Manage API tokens**, create a token with **Object Read & Write**, limited to that bucket. Note its access key ID and secret, and your account ID.
+3. Set in `infra/production/.env`:
+
+```bash
+BACKUP_REPOSITORY=s3:https://<account id>.r2.cloudflarestorage.com/paperless-backups
+BACKUP_PASSWORD=<openssl rand -hex 32; store it in your password manager too>
+BACKUP_ACCESS_KEY_ID=<the token's access key ID>
+BACKUP_SECRET_ACCESS_KEY=<the token's secret access key>
+BACKUP_REGION=auto
+```
+
+Then `docker compose up -d backup` and take the first one by hand:
+
+```bash
+docker compose exec backup backup            # creates the repository the first time
+docker compose exec backup restic snapshots  # every snapshot, newest last
+docker compose logs backup                   # the nightly runs
+```
+
+**Keep `BACKUP_PASSWORD` somewhere other than the server.** It's the only key to the backups: if the server is lost along with it, so are they.
+
+Disk: the `backup-staging` volume holds last night's dump and a full copy of the bucket, so the server needs room for the bucket twice.
+
+#### Restoring
+
+`restore.sh` replaces the database and the bucket with a snapshot, migrates, runs `setup`, starts the stack and runs `storage:audit` and `signing:check`, timing each step:
+
+```bash
+cd infra/production
+./restore.sh deploy-2026-12-09            # the latest snapshot, running that build
+./restore.sh deploy-2026-12-09 1a2b3c4d   # a particular snapshot, from restic snapshots
+```
+
+The tag is the build to run: the one that was live when the snapshot was taken, or newer (migrations only go forward). It asks before replacing anything. While it refills the bucket, RustFS's upload notifications are off, so restored files don't each call the app. The database is dropped and recreated, not merged.
+
+#### Rehearsing a restore
+
+Rehearse on a separate machine, never on the production server, and write down how long each step took (`restore.sh` prints it) and anything that surprised you.
+
+1. Set up a server as in [First deploy](#first-deploy), up to and including `cp .env.example .env`, with a rehearsal domain (say `restore-test.example.com`) and its own Cloudflare records. Use the production values for `BACKUP_*`, `POSTGRES_PASSWORD`, `RUSTFS_*` and `APP_KEY` (sessions and anything encrypted with it need the same key), and leave `TELEGRAM_*` empty.
+2. `REHEARSAL=1 ./restore.sh <the production tag>`. A rehearsal starts only the app and Reverb: no queue worker, scheduler or backup container, so restored jobs never email or message real people and nothing is written to the repository. Don't start them there.
+3. Check: both checks at the end pass; the snapshot's time is what you expected (`docker compose run --rm --no-deps backup restic snapshots`); the platform admin can sign in at `https://<rehearsal domain>/login`; a signed copy downloads, opens, and its SHA-256 matches the one shown in its properties. Organizations on their own subdomains keep their production domains, so reach them by adding the production hostnames to the machine's `/etc/hosts`, or check them from the platform area.
+4. Record the result (date, snapshot, size, time for each step, total) wherever you keep operations notes, then destroy the machine and its volumes.
+
+The recovery point is up to a day (the nightly backup); the recovery time is what the rehearsal measured, plus setting up a server.
 
 ### Changing the storage webhook token
 

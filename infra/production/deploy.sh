@@ -24,6 +24,7 @@ else
     docker compose pull app
 fi
 docker image inspect "$image:$IMAGE_TAG" >/dev/null
+docker compose build backup
 
 docker compose up -d postgres rustfs docker-api traefik
 docker compose run --rm app migrate --force
