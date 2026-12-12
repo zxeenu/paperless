@@ -24,7 +24,6 @@ One item per area, for what isn't covered elsewhere. Each links to its own secti
     - [ ] Review CORS: only the app's own origins, and RustFS's bucket CORS limited to the platform domain and organization domains, for the presigned `PUT`.
     - [ ] Brute-force protection beyond rate limits: back off per account after repeated failures, and alert the person on a sign-in from somewhere new.
     - [ ] SSRF: the app only calls Telegram's API and Mailpit, never a URL a person typed. Keep it that way, and when webhooks for integrations arrive (Someday), refuse private and link-local addresses and follow no redirects.
-    - [ ] Dependency and container scanning in CI: `cargo audit` and `cargo deny` (advisories, licences, sources), `npm audit`, and an image scan (Trivy or Grype) of the published image, failing the build on high-severity findings with a documented way to accept one.
 - [ ] **Workflow integrity.** Most is in Workflows and Data integrity; also write the state invariants down in `docs/workflow-design.md` as rules (for example "an approved workflow has every level completed and a signed copy, or a failed attempt being retried"), each enforced by a constraint or a guard and named by a test. Plus replay and idempotency tests for every action (a repeated request or job changes nothing), and the notification outbox (Reliable communication).
 - [ ] **Audit evidence.**
     - [ ] An immutable audit export with a signed summary (moved here from Someday): a workflow's history, its documents' hashes and the signed copy's, in a documented format (JSON plus a readable PDF), with a summary signed by the platform's key so it can be checked offline.
@@ -110,5 +109,4 @@ Ideas for making Paperless fit real internal approval processes. Probably most v
 ### Quality and operations
 
 - [ ] Mobile-friendly review and signing.
-- [ ] Accessibility review, including keyboard-only and screen-reader use of the whole approval flow.
 - [ ] An operational health page for platform admins.
