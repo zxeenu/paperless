@@ -39,9 +39,6 @@ Nothing that was committed should lose its message because a send failed. Email 
 - [ ] **Bounced email is recorded.** Resend and SES report bounces and complaints by webhook; today a bounced email still counts as sent. Mark the delivery `failed` with the reason (it shows on the Notifications pages already), and tell organization admins when a member's address keeps bouncing.
     - [ ] Decide production's mail provider (Resend or SES) first: the webhook and how it's verified differ.
 - [ ] **Broadcasts are hints.** The inbox and page data stay the source of truth: the bell's count and lists are rebuilt from the server on load and on socket reconnect, so a lost broadcast only delays an update (see also "Refetch on socket reconnect" under Async workflow actions). The inbox broadcast already can't fail the request that caused it; other broadcasts pushed after a commit (`WorkflowChanged`, document and signature events) still can, and should get the same treatment.
-- [ ] **Queue the last direct sends.**
-    - [ ] The Telegram connection code (`TelegramAccount`, sent inside the request).
-    - [ ] Ops alerts (`ops::alert`): it claims the once-an-hour key before posting, so a failed post silences the alert for an hour. Queue the post, and claim the key only once it's sent.
 - [ ] Decide whether account email outside notifications (password resets, registration codes, set-your-password links) needs the same record. They're queued, but leave nothing behind if the job fails; registration codes have no organization or user yet.
 
 ## Workflows

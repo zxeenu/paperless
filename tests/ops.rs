@@ -173,6 +173,31 @@ async fn failed_jobs_are_alerted_once_an_hour(_app: Application) -> laravel::Res
 }
 
 #[laravel::test(app = with_ops_group)]
+async fn an_alert_that_couldnt_be_posted_is_tried_again_at_the_next_check(_app: Application) -> laravel::Result<()> {
+    feature::fake(features::telegram, true);
+    feature::fake(features::ops_telegram, true);
+    let failed_at = laravel::now().minus(5.minutes()).timestamp();
+    db::query!(
+        "INSERT INTO failed_jobs (job_id, connection, queue, payload, error, failed_at)
+         VALUES ('a1b2', 'database', 'default', '{{}}', 'boom', {failed_at})"
+    )
+    .insert()
+    .await?;
+
+    {
+        let _down = client::fake().with("api.telegram.org/*", client::failed_connection());
+        assert!(ops::check_health().await.is_err());
+    }
+
+    let http = client::fake();
+    ops::check_health().await?;
+    ops::check_health().await?;
+    http.assert_sent_count(1);
+
+    Ok(())
+}
+
+#[laravel::test(app = with_ops_group)]
 async fn a_stuck_queue_is_alerted(_app: Application) -> laravel::Result<()> {
     let http = client::fake();
     feature::fake(features::telegram, true);

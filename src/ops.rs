@@ -335,10 +335,17 @@ pub async fn missing_signed_copies(after_minutes: i64) -> laravel::Result<Vec<Do
         .await
 }
 
-/// Sends an alert unless the same one went out within the last hour.
+/// Sends an alert unless the same one went out within the last hour. The hour starts only once
+/// the post goes through: the key is claimed first, so two checks running at once don't both
+/// post, and let go if the post fails, so the next check tries again.
 pub async fn alert(key: &str, html: &str) -> laravel::Result<()> {
-    if cache::add(&format!("ops:alert:{key}"), true, ALERT_EVERY_MINUTES.minutes()).await? {
-        telegram::post_to_ops(OpsTopic::Alerts, html).await?;
+    let key = format!("ops:alert:{key}");
+    if !cache::add(&key, true, ALERT_EVERY_MINUTES.minutes()).await? {
+        return Ok(());
+    }
+    if let Err(error) = telegram::post_to_ops(OpsTopic::Alerts, html).await {
+        cache::forget(&key).await?;
+        return Err(error);
     }
 
     Ok(())
