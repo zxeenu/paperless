@@ -58,6 +58,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Toasts show at the bottom left (`<Notifications position="bottom-left">` in `resources/js/app.tsx`), clear of confirmations, which open near the top centre, and of drawers, which open on the right; at the top centre they covered a confirmation's title and buttons.
 - Who may decide on a workflow, join a level or be removed from one is now a single named check each (`DocumentWorkflow::ensure_can_decide`, `ensure_can_remove`, `DocumentWorkflowLevel::ensure_can_join`), used by the actions and by the review and approvals pages, which get `open` on each level and `waiting` on each signatory in place of the frontend's own copy of the rule.
 - The README and landing page offer three ways to run Paperless: our shared instance, a dedicated instance we host, or on premises. The landing page has a Deployment section and FAQ entry, and no longer calls Paperless self-hosted only.
 - Signed copies are made in the sandbox: `signing::sign` sends the original PDF, the signature images, the stamps and the audit trail to `paperless sandbox:sign`, within the `UPLOAD_SANDBOX_*` limits, so the queue worker never parses them; a failing child fails the attempt, which retries. `signing:samples` signs through it too.

@@ -161,9 +161,9 @@ The full design is in [`docs/workflow-actions.md`](docs/workflow-actions.md). Si
     - Contrast and colour: WCAG AA for text and controls in both colour schemes, and nothing told by colour alone (badges, statuses, the approval timeline).
     - Friendliness: plain wording and consistent names for the same thing across pages, empty states that say what to do next, confirmation before anything that can't be undone, loading and error states on every query, and error messages that say how to fix the problem.
     - Drawers over modals: forms and details that open over a page (adding members, access, workflow changes, settings) move from `Modal` to Mantine's `Drawer`, so the page stays in view beside them and long forms scroll naturally; 23 files use modals today, 3 use drawers. Short yes-or-no confirmations (`modals.openConfirmModal`, 21 places) stay as modals unless they hold a form.
-    - Toasts never cover a dialog or drawer: they show at the top centre (`<Notifications position="top-center">` in `app.tsx`), above everything (Mantine's toasts sit at z-index 400, modals at 200), so they land on a confirmation's title and buttons. Move them to a corner away from where dialogs and drawers open (bottom-right, say), and check each confirmation and drawer with a toast showing.
     - Clean-up: components duplicated across pages merged, dead code and unused props removed, and the same patterns (page header, tables, forms, action menus) used everywhere.
     - The whole approval flow first (upload, building the workflow, placing boxes, reviewing, signing, the signed copy), since every member goes through it.
+    - Toasts on phones: they show at the bottom left (`app.tsx`), clear of dialogs and right-hand drawers on a desktop, but a full-screen drawer (the workflow builder in `Documents/Index.tsx` on a phone) still has them over its bottom edge, and error toasts stay until dismissed. Check it and, if they cover the drawer's buttons, show them at the top while a full-screen drawer is open.
     - Phone-sized screens for reviewing and signing (`docs/backlog.md` has "Mobile-friendly review and signing").
 
 ## Deployment and operations

@@ -63,7 +63,7 @@ void createInertiaApp({
             <QueryClientProvider client={queryClient}>
                 <MantineProvider defaultColorScheme="auto">
                     <ModalsProvider>
-                        <Notifications position="top-center" limit={3} />
+                        <Notifications position="bottom-left" limit={3} />
                         <NavigationProgress />
                         <App {...props} />
                     </ModalsProvider>
