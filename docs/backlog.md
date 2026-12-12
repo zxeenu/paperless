@@ -28,13 +28,12 @@ One item per area, for what isn't covered elsewhere. Each links to its own secti
 - [ ] **Workflow integrity.** Most is in Workflows and Data integrity; also write the state invariants down in `docs/workflow-design.md` as rules (for example "an approved workflow has every level completed and a signed copy, or a failed attempt being retried"), each enforced by a constraint or a guard and named by a test. Plus replay and idempotency tests for every action (a repeated request or job changes nothing), and the notification outbox (Reliable communication).
 - [ ] **Audit evidence.**
     - [ ] An immutable audit export with a signed summary (moved here from Someday): a workflow's history, its documents' hashes and the signed copy's, in a documented format (JSON plus a readable PDF), with a summary signed by the platform's key so it can be checked offline.
-    - [ ] Clock authority: servers sync with NTP, every timestamp is stored in UTC from the database's clock (not the browser's), and the deployment docs say so. Decide whether signed copies need an RFC 3161 timestamp from a trusted authority (with PAdES).
+    - [ ] Clock authority: servers sync with NTP, every timestamp is stored in UTC from the database's clock (not the browser's), and the deployment docs say so. Decide whether signed copies need an RFC 3161 timestamp from a trusted authority (through the signing provider, Workflows in `TODO.md`).
     - [ ] Retention and legal review: how long audit entries are kept (Retention under Someday) and a legal review of the audit trail as evidence, per jurisdiction where pilots run.
     - [ ] Separate explanations of electronic and digital signatures (see Before a pilot).
 - [ ] **Secrets and cryptography.**
     - [ ] Rotation for every secret, written down: `APP_KEY` (sessions and signed URLs), the RustFS webhook token (Documents and uploads), storage keys, mail and Telegram credentials, with which ones sign people out.
     - [ ] Secrets from files as well as variables (`*_FILE`, for Docker secrets) so a secrets manager can provide them; never logged or shown in page data.
-    - [ ] If certificate-based signing arrives (PAdES), decide key custody first: per organization or platform, kept in an HSM or KMS rather than on disk, and how it's rotated and revoked.
     - [ ] Reproducible builds: pinned toolchains and base images (by digest), `Cargo.lock` and `package-lock.json` respected, and the same commit producing the same image.
 - [ ] **Object storage, set up and checked.** `setup` (`src/console/setup.rs`) only creates the bucket and its upload notification; nothing sets or checks the rest. Each of these is applied by `setup` through the S3 API, and checked by `storage:check` (below):
     - [ ] **Private bucket:** no anonymous access (no public policy or ACLs, and block public access where RustFS supports it), and a bucket policy that allows only the app's credentials, limited to what it does (`GetObject`, `PutObject`, `DeleteObject`, `ListBucket` on this bucket). Separate credentials per deployment, never RustFS's root user; the spool bucket (Documents and uploads) gets its own.
@@ -91,7 +90,7 @@ Ideas for making Paperless fit real internal approval processes. Probably most v
 
 ### Documents
 
-- [ ] Seal signed copies with a certificate-based digital signature (PAdES), the organization's or the platform's, so any PDF reader shows tampering, and the step towards advanced electronic signatures (see the README's "Signature type").
+- [ ] Seal signed copies with a certificate-based digital signature (PAdES), the organization's or the platform's, so any PDF reader shows tampering: now "Cryptographic PDF signatures through a replaceable signing provider" in `TODO.md` (Workflows), where one Paperless key is one of the options, along with key custody. A trusted issuer's certificate, the step towards advanced electronic signatures (see the README's "Signature type"), plugs into its provider later.
 - [ ] Document versioning and supersession: a new version of an approved document, linked to the one it replaces.
 - [ ] Retention and legal-hold policies: how long documents and their history are kept, and holds that stop deletion.
 - [ ] Search across documents, workflows and audit history.
