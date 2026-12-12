@@ -38,7 +38,7 @@ Treat migrations in `database/migrations/` as the source of truth. Deliberate di
 - Soft deletion columns exist on workflows, levels, participants, fields, and comments; workflows also have deactivation columns.
 - Fields have `scale DECIMAL(5,2)`, default `1.00`.
 - `user_signature_documents` stores reusable signature images; participants reference the chosen document and its hash.
-- Audit logs are append-only (`created_at` only), with `actor_type`, `action`, optional polymorphic subject, and JSON metadata.
+- Audit logs are append-only (`created_at` only), with `actor_type`, `action`, optional polymorphic subject, and JSON metadata. A database trigger refuses any change or removal (`forbid_changes`), and they have no foreign keys, keeping ids and names as they were.
 
 Use UUID primary/foreign keys and timezone-aware timestamps (`TIMESTAMPTZ`) consistently with the project schema.
 

@@ -1,5 +1,6 @@
 use app::models::{ImpersonationLog, PermissionName, Tenant, TenantUser, User};
 use app::testing::grant;
+use laravel::db;
 use laravel::db::sqlx::types::uuid;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -28,6 +29,10 @@ async fn log(
         tenant_id: tenant_id,
         impersonator_id: impersonator.id,
         user_id: user.id,
+        impersonator_name: impersonator.name.clone(),
+        impersonator_email: impersonator.email.clone(),
+        user_name: user.name.clone(),
+        user_email: user.email.clone(),
         method: "GET",
         path: path,
         status: 200,
@@ -82,6 +87,19 @@ async fn viewers_see_their_organizations_impersonation_logs(app: Application) ->
         .equals("logs.0.impersonator.name", "Grace")
         .equals("logs.0.user.name", "Linus")
         .equals("logs.0.status", 200);
+
+    // Names are shown as they were when the request was made.
+    let linus = latest.user_id;
+    db::query!("UPDATE users SET name = 'Linus T.' WHERE id = {linus}")
+        .update()
+        .await?;
+    app.get("/organization/impersonation-logs?search=workflows")
+        .header("Host", &tenant.domain)
+        .acting_as(&viewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("logs.0.user.name", "Linus");
 
     Ok(())
 }

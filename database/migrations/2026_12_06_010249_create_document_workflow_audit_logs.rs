@@ -1,27 +1,23 @@
 use laravel::db::AnyTransaction;
 
+use crate::models::forbid_changes;
+
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("document_workflow_audit_logs", |table| {
             table.uuid("id").primary();
+            // No foreign keys: an audit entry keeps the ids and names as they were, and deleting
+            // an organization, a person or a document never changes it (see `forbid_changes`).
 
-            table.foreign_uuid("tenant_id").references("tenants");
+            table.uuid("tenant_id");
             table.uuid("document_workflow_id");
 
             table.string("actor_type").default("user");
 
-            table
-                .foreign_uuid("user_id")
-                .nullable()
-                .references("users")
-                .restrict_on_delete();
+            table.uuid("user_id").nullable();
             // The real user behind an action taken while impersonating; `user_id` stays the one
             // acted as.
-            table
-                .foreign_uuid("impersonator_id")
-                .nullable()
-                .references("users")
-                .restrict_on_delete();
+            table.uuid("impersonator_id").nullable();
 
             // Who did it and for which organization, as they were called then: names, emails and
             // organizations can be renamed later, but a workflow's history and signed copies must
@@ -47,17 +43,13 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
             table.timestamp("created_at");
 
-            table
-                .foreign(["document_workflow_id", "tenant_id"])
-                .references("document_workflows", ["id", "tenant_id"])
-                .restrict_on_delete()
-                .name("document_workflow_audit_logs_workflow_tenant_foreign");
-
             table.index(["document_workflow_id", "created_at"]);
             table.index(["user_id", "created_at"]);
             table.index(["impersonator_id", "created_at"]);
             table.index(["action"]);
             table.index(["subject_type", "subject_id"]);
         })
-        .await
+        .await?;
+
+    forbid_changes(tx, "document_workflow_audit_logs").await
 }

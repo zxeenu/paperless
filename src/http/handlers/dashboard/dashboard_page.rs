@@ -16,8 +16,8 @@ use crate::http::handlers::workflows::workflows_page::{
     WorkflowListItem, list_item, participating_workflow_ids, with_list_details,
 };
 use crate::models::{
-    AuditActorType, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowParticipant,
-    User, WorkflowStatus,
+    Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowParticipant, User,
+    WorkflowStatus,
 };
 use crate::tenancy::current_tenant_id;
 
@@ -144,11 +144,8 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
         .map(|entry| ActivityEntry {
             id: entry.id,
             action: entry.action.clone(),
-            actor_name: match entry.actor_type {
-                AuditActorType::User => entry.user.as_ref().map(|user| user.name.clone()),
-                AuditActorType::System => None,
-            },
-            impersonator_name: entry.impersonator.as_ref().map(|user| user.name.clone()),
+            actor_name: entry.actor().map(|(name, _)| name),
+            impersonator_name: entry.impersonated_by().map(|(name, _)| name),
             workflow_id: entry.document_workflow_id,
             workflow_name: entry.document_workflow.name.clone(),
             created_at: entry.created_at.to_string(),

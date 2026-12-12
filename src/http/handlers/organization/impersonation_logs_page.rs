@@ -58,8 +58,16 @@ impl From<&ImpersonationLog> for ImpersonationLogItem {
     fn from(log: &ImpersonationLog) -> Self {
         ImpersonationLogItem {
             id: log.id,
-            impersonator: Owner::from(&*log.impersonator),
-            user: Owner::from(&*log.user),
+            impersonator: Owner {
+                id: log.impersonator_id,
+                name: log.impersonator_name.clone(),
+                email: log.impersonator_email.clone(),
+            },
+            user: Owner {
+                id: log.user_id,
+                name: log.user_name.clone(),
+                email: log.user_email.clone(),
+            },
             method: log.method.clone(),
             path: log.path.clone(),
             query_string: log.query_string.clone(),
@@ -110,7 +118,7 @@ pub async fn handler(
     ))
 }
 
-/// The logs matching the search and person, newest first, with who was involved.
+/// The logs matching the search and person, newest first.
 pub(crate) fn filtered(
     logs: db::Builder<ImpersonationLog>,
     search: &str,
@@ -120,7 +128,6 @@ pub(crate) fn filtered(
 
     logs.filter((!search.is_empty()).then(|| ImpersonationLog::path.contains(search)))
         .filter(person.map(|id| ImpersonationLog::impersonator_id.eq(id) | ImpersonationLog::user_id.eq(id)))
-        .with((ImpersonationLog::impersonator, ImpersonationLog::user))
         .order_by(ImpersonationLog::created_at.desc())
         .order_by(ImpersonationLog::id.desc())
 }

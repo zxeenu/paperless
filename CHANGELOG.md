@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Impersonation logs keep both people's names and emails as they were (`impersonator_name`, `impersonator_email`, `user_name`, `user_email`), shown on the log pages instead of their current names. The create migration changed: run `migrate:fresh` in development.
+- Audit tables only grow: `forbid_changes` adds database triggers refusing `UPDATE`, `DELETE` and (on PostgreSQL) `TRUNCATE` on `document_workflow_audit_logs`, `user_logs`, `impersonation_logs` and `document_downloads`, which no longer have foreign keys, so entries keep their ids and names when an organization or person is deleted. Deleting an organization now keeps its user logs (they were deleted with it) and leaves impersonation logs pointing at it. The four create migrations changed: run `migrate:fresh` in development.
 - The `backups` table (`Backup`; new create migration: run `migrate`): the production `backup` container records each successful backup there, the ops heartbeat gives the last one, and `ops::check_health` alerts when none has finished in 26 hours. Rebuild the backup image (`deploy.sh` does).
 - Nightly backups in production: a `backup` service (`infra/production/backup/`) puts `pg_dump` and a mirror of the bucket into one encrypted restic snapshot, keeps 30 daily and 12 monthly, and alerts the ops group when a backup fails or isn't configured; `infra/production/restore.sh` restores a snapshot and checks it (`REHEARSAL=1` on another machine). Set `BACKUP_REPOSITORY`, `BACKUP_PASSWORD` and, for S3, `BACKUP_ACCESS_KEY_ID` and `BACKUP_SECRET_ACCESS_KEY` in `infra/production/.env`, and keep the password off the server too. RustFS's `RUSTFS_NOTIFY_ENABLE` now comes from `.env` (default `true`).
 - Times across the app show in each person's timezone: their own (`users.timezone`, Settings → Profile), else their organization's, else UTC, shared with pages as `timezone`, with a notice when it differs from the device's. Date boxes come in two kinds, the organization's day (`date`) and the UTC day (`date_utc`), each printed with its zone. The users create migration changed: run `setup:fresh:dev` again in development.
@@ -87,6 +89,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Dashboard activity names who acted as they were called then, like the approvals page, rather than by their current name.
 - The Content-Security-Policy allows Mailpit and the storage console in `connect-src` in local development, so the sidebar's check for running local tools no longer reports violations.
 - The RustFS webhook token is compared in constant time, and Telegram Bot API errors no longer carry the bot token (`telegram::without_token`), so it stays out of error logs, failed jobs and alerts. The framework's HTTP client still logs the full URL at debug level and in tracing spans; keep `LOG_LEVEL` at `info` or above in production.
 - The two-factor challenge's "no phone and no recovery codes" line names the organization to ask, or a platform administrator on the platform domain, instead of "your organization's administrator" everywhere.

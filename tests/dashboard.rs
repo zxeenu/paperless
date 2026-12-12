@@ -2,6 +2,7 @@ use app::models::{
     AuditActorType, Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel,
     DocumentWorkflowParticipant, ParticipantStatus, Tenant, TenantUser, User, WorkflowLevelStatus, WorkflowStatus,
 };
+use laravel::db;
 use laravel::db::sqlx::types::uuid;
 use laravel::model::create;
 use laravel::testing::TestRequest;
@@ -162,6 +163,16 @@ async fn the_dashboard_shows_activity_on_the_users_workflows(app: Application) -
         .equals("activity.0.actor_name", "Grace")
         .equals("activity.0.impersonator_name", "Linus")
         .equals("activity.0.workflow_name", "Lease approval");
+
+    // Renaming someone doesn't rewrite what they did.
+    let grace = colleague.id;
+    db::query!("UPDATE users SET name = 'Grace Hopper' WHERE id = {grace}")
+        .update()
+        .await?;
+    dashboard(&app, &tenant, &me)
+        .await
+        .assert_inertia()
+        .equals("activity.0.actor_name", "Grace");
 
     Ok(())
 }

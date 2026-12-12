@@ -347,6 +347,11 @@ async fn every_request_made_while_impersonating_is_recorded(app: Application) ->
         assert_eq!(log.impersonator_id, actor.id);
         assert_eq!(log.user_id, target.id);
         assert_eq!(log.tenant_id, Some(tenant.id));
+        assert_eq!(
+            (log.impersonator_name.as_str(), log.user_name.as_str()),
+            ("Ada", "Grace")
+        );
+        assert_eq!(log.user_email, target.email);
     }
     assert_eq!(logs[0].query_string.as_deref(), Some("search=gra"));
     assert_eq!(logs[1].route.as_deref(), Some("/users/{user}/impersonation"));

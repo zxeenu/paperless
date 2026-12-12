@@ -1,6 +1,6 @@
 use laravel::auth::{Access, policy};
 use laravel::db::sqlx::types::uuid;
-use laravel::model::{BelongsTo, model};
+use laravel::model::model;
 use laravel::time::Timestamp;
 
 use crate::models::permission::allow_with;
@@ -14,6 +14,12 @@ pub struct ImpersonationLog {
     pub impersonator_id: uuid::Uuid,
     pub user_id: uuid::Uuid,
 
+    /// As they were called then, since names and emails change.
+    pub impersonator_name: String,
+    pub impersonator_email: String,
+    pub user_name: String,
+    pub user_email: String,
+
     pub method: String,
     pub path: String,
     #[column("query")]
@@ -26,11 +32,6 @@ pub struct ImpersonationLog {
     pub user_agent: Option<String>,
 
     pub created_at: Timestamp,
-
-    #[belongs_to(foreign_key = "impersonator_id")]
-    pub impersonator: BelongsTo<User>,
-    #[belongs_to]
-    pub user: BelongsTo<User>,
 }
 
 pub struct ImpersonationLogPolicy;

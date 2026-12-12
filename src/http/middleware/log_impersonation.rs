@@ -18,9 +18,12 @@ pub async fn log_impersonation(auth: Auth<User>, request: Request, next: Next) -
     let (Some(impersonator_id), Some(user)) = (impersonator_id, auth.user().await?) else {
         return Ok(next.run(request).await);
     };
-
     // Anything recorded during the request, or by jobs it dispatches, can name the real user.
     set_current_impersonator_id(impersonator_id);
+    let (impersonator_name, impersonator_email) = match User::find(impersonator_id).await? {
+        Some(impersonator) => (impersonator.name, impersonator.email),
+        None => (impersonator_id.to_string(), String::new()),
+    };
 
     let method = request.method().to_string();
     let path = request.path().to_string();
@@ -39,6 +42,10 @@ pub async fn log_impersonation(auth: Auth<User>, request: Request, next: Next) -
         tenant_id: current_tenant_id(),
         impersonator_id: impersonator_id,
         user_id: user.id,
+        impersonator_name: impersonator_name,
+        impersonator_email: impersonator_email,
+        user_name: user.name.clone(),
+        user_email: user.email.clone(),
         method: method,
         path: path,
         query_string: query,

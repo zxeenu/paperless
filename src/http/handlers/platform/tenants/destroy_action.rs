@@ -1,6 +1,5 @@
 use laravel::auth::Authenticated;
 use laravel::db;
-use laravel::db::sqlx::types::uuid;
 use laravel::feature::{self, AnyFlag, HasFeatures as _};
 use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
@@ -11,13 +10,13 @@ use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
 use crate::models::{
     Document, FeatureChange, Folder, FolderDocument, FolderShare, Group, GroupMember, GroupShareGrant,
-    ImpersonationLog, PermissionAssignment, Role, RoleAssignment, RolePermission, Tenant, TenantPermission, TenantUser,
-    User, UserSignatureDocument,
+    PermissionAssignment, Role, RoleAssignment, RolePermission, Tenant, TenantPermission, TenantUser, User,
+    UserSignatureDocument,
 };
 
 /// Deletes an organization that nobody belongs to and that holds no documents or signatures,
-/// with its roles, grants, allowed permissions, groups and folders. Impersonation logs are kept,
-/// without it.
+/// with its roles, grants, allowed permissions, groups and folders. Its audit entries, user logs
+/// and impersonation logs are kept as they are.
 #[delete(
     path = "/platform/tenants/{tenant}",
     group = Platform,
@@ -56,11 +55,6 @@ pub async fn handler(
 
     let id = tenant.id;
     db::transaction(async |_| {
-        ImpersonationLog::query()
-            .filter(ImpersonationLog::tenant_id.eq(id))
-            .update()
-            .tenant_id(None::<uuid::Uuid>)
-            .await?;
         PermissionAssignment::query()
             .filter(PermissionAssignment::tenant_id.eq(id))
             .delete()

@@ -1,37 +1,26 @@
 use laravel::db::AnyTransaction;
 
+use crate::models::forbid_changes;
+
 /// Every time someone opened or downloaded a document or a signed copy, append-only: who (and who
 /// was impersonating them), from where, and when.
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("document_downloads", |table| {
             table.uuid("id").primary();
+            // No foreign keys: an audit entry keeps the ids and names as they were, and deleting
+            // an organization, a person or a document never changes it (see `forbid_changes`).
 
-            table.foreign_uuid("tenant_id").references("tenants").cascade_on_delete();
+            table.uuid("tenant_id");
             // The file that went out: the original, or a signed copy.
-            table.foreign_uuid("document_id").references("documents").cascade_on_delete();
+            table.uuid("document_id");
             // The original the file belongs to, so its log also lists its signed copies.
-            table
-                .foreign_uuid("original_document_id")
-                .references("documents")
-                .cascade_on_delete();
+            table.uuid("original_document_id");
             // For a signed copy, its workflow.
-            table
-                .foreign_uuid("document_workflow_id")
-                .nullable()
-                .references("document_workflows")
-                .null_on_delete();
+            table.uuid("document_workflow_id").nullable();
 
-            table
-                .foreign_uuid("user_id")
-                .nullable()
-                .references("users")
-                .null_on_delete();
-            table
-                .foreign_uuid("impersonator_id")
-                .nullable()
-                .references("users")
-                .null_on_delete();
+            table.uuid("user_id").nullable();
+            table.uuid("impersonator_id").nullable();
 
             // As they were called then, since names and emails change.
             table.string("user_name").nullable();
@@ -49,5 +38,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.index(["original_document_id", "created_at"]);
             table.index(["tenant_id", "created_at"]);
         })
-        .await
+        .await?;
+
+    forbid_changes(tx, "document_downloads").await
 }

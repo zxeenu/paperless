@@ -106,6 +106,7 @@ Nothing that was committed should lose its message because a send failed. Every 
 
 ## Data integrity
 
+- [ ] **Review the audit-table lock** (`forbid_changes`, `src/models/append_only.rs`): inspect the triggers on a real deployment (the error people and logs see, the behaviour with `migrate:fresh` and the restore), and check whether every deployment region needs it as is. Some regions' privacy law requires erasing or correcting personal data that the lock now refuses; decide per region whether anonymization through the trigger (Data governance in `docs/backlog.md`) is enough, or the lock must allow more.
 - [ ] **More scripts in the signed PDF.** Latin, Greek, Cyrillic and Thaana print (see Signing in `docs/features.md`); others, such as Chinese, Arabic or Devanagari, still print as `?`. Add a font for each script organizations need (`src/signing/fonts.rs`), with a licence that allows embedding.
 - [ ] Decide whether status transitions (workflow, level, participant) are enforced by a database trigger, like `require_version_increments`, or left to the conditional updates (see Foundation in `docs/features.md`).
 

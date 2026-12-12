@@ -1,32 +1,24 @@
 use laravel::db::AnyTransaction;
 
+use crate::models::forbid_changes;
+
 /// Every change to a person's account, append-only: who changed it (and who was impersonating
 /// them), in which organization, what changed, and when.
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("user_logs", |table| {
             table.uuid("id").primary();
+            // No foreign keys: an audit entry keeps the ids and names as they were, and deleting
+            // an organization, a person or a document never changes it (see `forbid_changes`).
 
             // The account it's about.
-            table.foreign_uuid("user_id").references("users").cascade_on_delete();
+            table.uuid("user_id");
             // The organization it happened in; `None` for the account itself (name, password,
             // sign-in, two-factor), which every organization they belong to sees.
-            table
-                .foreign_uuid("tenant_id")
-                .nullable()
-                .references("tenants")
-                .cascade_on_delete();
+            table.uuid("tenant_id").nullable();
 
-            table
-                .foreign_uuid("actor_id")
-                .nullable()
-                .references("users")
-                .null_on_delete();
-            table
-                .foreign_uuid("impersonator_id")
-                .nullable()
-                .references("users")
-                .null_on_delete();
+            table.uuid("actor_id").nullable();
+            table.uuid("impersonator_id").nullable();
 
             // As they were called then, since names and emails change.
             table.string("actor_name").nullable();
@@ -43,5 +35,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.index(["user_id", "created_at"]);
             table.index(["tenant_id", "user_id", "created_at"]);
         })
-        .await
+        .await?;
+
+    forbid_changes(tx, "user_logs").await
 }
