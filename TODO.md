@@ -9,33 +9,190 @@ This file is near-term work. The security and compliance backlog, and ideas for 
 ## Next up
 
 - [ ] **Tighten `app_user`, the part that doesn't wait for soft deletes** (under Deployment and operations): its timeouts and connection limit, the grants check, and only `SELECT` and `INSERT` on the audit tables. It builds on the database users that just landed.
-- [ ] **Finish the rehearsed restore** (the first item under Before a pilot): set up the R2 repository and rehearse, which also tries `restore.sh` with the separate database and its two users. Needs the R2 bucket and token, and a second machine. Then the rest of Before a pilot, then shared-instance operations.
+- [ ] **One reset: Postgres 19, tenant-first object keys and the `infra/` split** (both under Before a pilot → Must have to start, the split under Deployment and operations), together and ahead of the restore rehearsal, since each changes what a restore touches: the Postgres version, the bucket's layout and the scripts' paths.
+- [ ] **Rehearse the restore locally against a fake R2** (the first step of A rehearsed restore), which needs neither the bucket nor a second machine.
+- [ ] **Then the real thing:** the R2 bucket and token, the server and the staging instance, and the rehearsal on a separate machine. Then the rest of Must have to start, then shared-instance operations.
 
 ## Before a pilot
 
-What a first real organization needs before it relies on Paperless, ahead of broader features. Most of it is tracked in its own section; this is the gate.
+What a first real organization needs before it relies on Paperless, ahead of broader features. Most of it is tracked in its own section; this is the gate. Only "Must have to start" blocks the pilot; "Should have during the pilot" can land while it runs.
 
+The security work goes in this order: the scanners green, then the gaps already found (active content in PDFs, oversized files), then the `security-review` skill, and last the independent review. Strix and OWASP ASVS follow during the pilot.
+
+### Must have to start
+
+- [ ] **A server.** Production has nowhere to run yet:
+    - [ ] Provision a VPS: Hetzner in Singapore, or Vultr or DigitalOcean in India. At least 4 GB of RAM, 8 GB to be comfortable (ClamAV alone takes about 1–1.5 GB).
+    - [ ] A disk more than twice the expected document storage, since the backup's staging area holds a full copy of the bucket.
+    - [ ] Firewall rules at the provider, not only ufw, which Docker bypasses (`infra/production/README.md`, "Server firewall").
+    - [ ] Turn on the provider's snapshots.
+- [ ] **A staging instance,** with test organizations and accounts only: a second, smaller copy of production (its own server, or its own Compose projects, database and bucket on the same one). For checking a release before production, rehearsing deploys and restores, and Strix's grey-box runs (below).
+- [ ] **Postgres 19,** before the first deploy, while there's no production data to dump and restore. Production and local run 17 and CI runs 18, so this also ends the mismatch between CI and production.
+    - [ ] `postgres:17-alpine` → `postgres:19-alpine` in `infra/docker-compose.yml`, `infra/production/database/docker-compose.yml` and `infra/production/backup/Dockerfile` (`pg_dump` must be at least the server's version); `postgres:18-alpine` → 19 in `.github/workflows/ci.yml`; and the references in `infra/production/README.md`.
+    - [ ] Locally, reset the database volume (`docker compose down -v`), or dump and restore if the data matters.
+    - [ ] Run the full test suite on Postgres 19, and check the logs for `md5` auth warnings (there should be none with `scram-sha-256`).
+- [ ] **Tenant-first object keys,** done with the Postgres 19 reset, so nothing needs moving. Today files are under `documents/<tenant>/` and quarantine under `quarantine/documents/<tenant>/`; with everything of an organization under one prefix, its usage, export and deletion each read one place.
+    - [ ] The new layout:
+        - `tenants/<tenant>/documents/<id>`
+        - `tenants/<tenant>/documents/signed/<uuid>.pdf`
+        - `tenants/<tenant>/documents/signatures/<uuid>.png`
+        - `tenants/<tenant>/documents/logos/<uuid>.<ext>`
+        - `tenants/<tenant>/quarantine/<rest of the original key>`
+    - [ ] `Document::storage_folder` and `Document::quarantine_key` (`src/models/document.rs`): the quarantine key swaps the prefix rather than prepending one, so it's never `tenants/x/quarantine/tenants/x/…`.
+    - [ ] The webhook filter in `documents/upload_end_action.rs` (`key.starts_with("documents/")`) matches `tenants/<uuid>/documents/` exactly, so a move into quarantine never triggers it.
+    - [ ] `storage:organize` (`src/maintenance.rs`, its `strip_prefix("documents/")`) only moved files from the old flat layout; delete it rather than update it, since the reset leaves nothing to move.
+    - [ ] `Document::ensure_stored_in_its_folder`, `storage:audit` (lists `documents/`), the factory's `documents/<uuid>` keys and the tests that build keys (`documents/t/d` in `src/downloads.rs`, and others).
+    - [ ] Docs naming the layout: Storage and the storage audit in `docs/features.md`, `storage:audit` in the README, and the bucket lifecycle rules in `docs/backlog.md`. A lifecycle rule filters on one prefix, so expiring quarantine per tenant (`tenants/*/quarantine/`) needs an object tag set when a file is quarantined.
+    - [ ] Wipe the local RustFS volume along with Postgres's.
 - [ ] **A rehearsed restore.** Nightly encrypted backups and `restore.sh` exist (Backups and restoring in the README); what's left:
+    - [ ] Rehearse locally first, against a fake R2, which needs neither the bucket nor a second machine:
+        - [ ] A separate `fake-r2` Compose project running RustFS, with its own volume and keys, its port published so the backup container reaches it through `host.docker.internal` (on Linux: `extra_hosts: ["host.docker.internal:host-gateway"]` on `backup` in an override file, and bind to `172.17.0.1`). Port 9000 is free; the app's own RustFS is on 9002 and 9003.
+        - [ ] Create the `paperless-backups` bucket in its console, and set `BACKUP_REPOSITORY=s3:http://host.docker.internal:9000/paperless-backups`.
+        - [ ] `docker compose exec backup backup`, then `REHEARSAL=1 ./restore.sh <tag>`.
+        - [ ] The failure path: with wrong keys, the ops group gets the Telegram alert. Only the daily loop in `schedule.sh` alerts, not `exec backup backup`, so set `BACKUP_HOUR` to the current hour and restart the container.
     - [ ] Create the Cloudflare R2 bucket and token, and set `BACKUP_*` in production's `.env` (README's steps).
     - [ ] Protect the backups from a compromised server, whose token can delete them: an R2 bucket lock, with retention that restic's prune can live with, or a second copy the server can't reach.
     - [ ] Rehearse on a separate machine with `REHEARSAL=1 ./restore.sh`, following the README's steps; record each step's time, and state the recovery point and time we commit to.
-- [ ] **Explicit audit and export behaviour:** what an organization can export about a workflow and its documents, in what format, and how someone outside Paperless checks it (an immutable audit export with a signed summary; see Audit evidence).
+- [ ] **Invitations: no account until it's accepted,** so every `users` row is a real, activated account. Before the pilot, so real people never leave accounts that were created and never activated (moved from Organizations and platform). Today adding a new email (`users/store_action.rs`) creates the `User` with a random password and the `TenantUser` at once, and emails a password-reset link to set a password.
+    - [ ] A `user_creation_requests` table: email, name, organization, the role to grant, `invited_by_user_id`, a hashed token, `expires_at`, status (`pending`, `accepted`, `expired`, `revoked`), `created_at`, `accepted_at`.
+    - [ ] Inviting a new email creates a request and emails a link to set a password and accept; no `User` or `TenantUser` yet. An email that already has an account joins at once, as today, with no request. Refused if an open request or a membership already exists for that email in the organization.
+    - [ ] Accepting, in one transaction: create the `User`, then the `TenantUser` and the role, mark the request `accepted`, and log `membership.added`. Share the code with the account creation in `registration/`.
+    - [ ] If the email has an account by the time it's accepted, the link adds only the membership and role, and never sets that account's password: they sign in as themselves instead.
+    - [ ] Where `invitation.created` (and revoked) is logged: the user log needs a `user_id`, which an invitation doesn't have yet. Keep it on the request row, or in an organization-level log, and copy it into the user log on acceptance.
+    - [ ] Kept direct, with no request: `user:create`, `platform:admin`, and the first admin when an organization is created.
+    - [ ] Expiry and revoking, with expired and revoked links saying the same neutral thing. The accept page is public (`PagesForNoLayout`) and throttled.
+    - [ ] Inviting again after a removal still works: an existing account just joins, and reactivating a removed member is unaffected.
+    - [ ] An invitation can't be a workflow signatory or hold roles before it's accepted (there's no `user_id`); check nothing depends on that.
+    - [ ] Optionally, pending invitations on the Users page, apart from members, with resend and revoke.
+    - [ ] Tests: nothing is written to `users` or `tenant_users` until acceptance; a duplicate invitation is refused; accepting creates the account, membership and role together; inviting an existing account adds only the membership; an expired or revoked token can't be accepted; accepting for an email that has since got an account doesn't change its password.
+- [ ] **Clear electronic-signature limits,** written for the organization: what a Paperless signature proves and what it doesn't, that it's an electronic signature (a record of an authenticated person's decision, with an audit trail and a hashed copy) and not a certificate-based digital signature (PAdES, in `docs/backlog.md`), and where that difference matters legally.
+- [ ] **Strip active content from PDFs.** `Document::pdf_refusal` only checks that a PDF parses, isn't encrypted and isn't empty, and ClamAV catches only known malware; neither removes active content. `signing::sign` loads the original with lopdf and saves it again (`save_to`), so whatever it carries reaches the signed copy, the evidence approvers and its recipients open. In the existing sandbox, on upload (or when building the signed copy), remove:
+    - [ ] `/OpenAction` and `/AA` (actions run on opening the document or a page).
+    - [ ] `/JavaScript` and `/JS`, including the `/Names` → `/JavaScript` tree.
+    - [ ] `/Launch` actions.
+    - [ ] `/EmbeddedFiles` and embedded file streams.
+    - [ ] Decide what happens to `/URI` link annotations: keep them, flatten them to text, or drop them.
+    - [ ] Check that `save_to` doesn't bring back a removed entry.
+    - [ ] Tests: a PDF with each kind of active content is neutralised on upload, and none of it is in the signed copy.
+    - [ ] Add it to "A hostile file" in `docs/security.md`.
+- [ ] **The ops group hears about server errors.** The health check alerts on failed jobs, a stuck queue and missing signed copies, but a request that fails with a `500` (or a panic) tells nobody. Alert with the route, the organization and a reference that finds the request in the logs, grouped and rate limited through `ops::alert` so an outage sends one message, not hundreds.
+- [ ] **Security scanners in CI,** deterministic and run on every build (dependency scanning moved from Security in `docs/backlog.md`). `cargo clippy --all-targets -- -D warnings` already runs and stays.
+    - [ ] `cargo audit` (Rust advisories), `cargo deny` (advisories, licences, sources) and `npm audit` in `.github/workflows/ci.yml`, failing on high-severity findings with a documented way to accept one.
+    - [ ] An image scan (Trivy or Grype) of the published image in `publish.yml`.
+    - [ ] Static analysis with web-vulnerability rules: Semgrep, and/or GitHub CodeQL (free for this repository).
+    - [ ] TLS and security headers on a deployment: testssl.sh or Mozilla Observatory, run after deploys rather than on every build.
+- [ ] **A security audit with Claude's `security-review` skill,** before the independent review so it starts from a cleaner app. The skill reviews a branch's pending changes, so run it over the whole app area by area (sign-in and two-factor, tenant isolation, uploads and the webhook, workflows and signing, the platform and impersonation, notifications and Telegram, the frontend), each against the threat model in `docs/security.md`. Findings go here as items, fixed or recorded as accepted risks in `docs/security.md`.
+- [ ] **An independent security review** (a human penetration test, the one thing no tool replaces) of the app and a deployment, starting from the threat model (`docs/security.md`), with findings tracked here and the fixes released before the pilot starts.
+
+### Should have during the pilot
+
+- [ ] **Explicit audit and export behaviour:** what an organization can export about a workflow and its documents, in what format, and how someone outside Paperless checks it (an immutable audit export with a signed summary; see Audit evidence). The whole-organization export is under Organizations and platform.
     - [ ] Decide who exports: organization admins (a new permission), platform admins, or both.
     - [ ] Decide how an outsider checks it wasn't altered: a summary signed with a Paperless key (and where that key lives), or a SHA-256 published alongside.
     - [ ] Decide the format: CSV or JSON of the audit entries, or a ZIP with the entries, the original and signed PDFs and the summary.
-- [ ] **Clear electronic-signature limits,** written for the organization: what a Paperless signature proves and what it doesn't, that it's an electronic signature (a record of an authenticated person's decision, with an audit trail and a hashed copy) and not a certificate-based digital signature (PAdES, in `docs/backlog.md`), and where that difference matters legally.
-- [ ] **The ops group hears about server errors.** The health check alerts on failed jobs, a stuck queue and missing signed copies, but a request that fails with a `500` (or a panic) tells nobody. Alert with the route, the organization and a reference that finds the request in the logs, grouped and rate limited through `ops::alert` so an outage sends one message, not hundreds.
-- [ ] **Dependency scanning in CI** (moved from Security in `docs/backlog.md`): `cargo audit` and `cargo deny` (advisories, licences, sources) and `npm audit` in `.github/workflows/ci.yml`, failing on high-severity findings with a documented way to accept one. Then an image scan (Trivy or Grype) of the published image in `publish.yml`.
 - [ ] **A runbook for every ops alert,** in `docs/runbook.md`: what each alert means, how to check it and what to do, plus deploy rollback, restore and what to do when the server or Postgres is down. Written so someone other than its author can follow it.
-- [ ] **A security audit with Claude's `security-review` skill,** before the independent review so it starts from a cleaner app. The skill reviews a branch's pending changes, so run it over the whole app area by area (sign-in and two-factor, tenant isolation, uploads and the webhook, workflows and signing, the platform and impersonation, notifications and Telegram, the frontend), each against the threat model in `docs/security.md`. Findings go here as items, fixed or recorded as accepted risks in `docs/security.md`.
-- [ ] **An independent security review** of the app and a deployment, starting from the threat model (`docs/security.md`), with findings tracked here and the fixes released before the pilot starts.
+- [ ] **Signatory SLAs: reminders, escalation and deadlines** (pulled forward from `docs/backlog.md`, merging "Reminders and escalation" with "Deadlines and SLA indicators"). Sent through the notification outbox and its usual channels and settings, checked by a scheduler task. If the pilot needs something sooner, a first cut can only remind pending signatories after a set time.
+    - [ ] **Behaviour:**
+        - [ ] A time limit per level ("2 working days"), its clock starting when the level becomes active.
+        - [ ] A reminder to the level's pending signatories before the deadline.
+        - [ ] Once overdue: remind them again and notify the workflow's creator (optionally the organization's admins).
+        - [ ] Escalation only notifies: it never approves or rejects for anyone.
+        - [ ] Reassigning stays manual, by adding a signatory in someone's place and removing them (`workflow_signatories`).
+    - [ ] **Working time:**
+        - [ ] Count working days in the organization's timezone.
+        - [ ] A weekend per organization (Friday and Saturday in the Maldives).
+        - [ ] Public holidays later.
+    - [ ] **Configuration:**
+        - [ ] An organization default (a `ConfigKey`, so platform rules can set it too).
+        - [ ] Adjustable per workflow while it's a draft, fixed once it starts, like the other draft-only settings.
+        - [ ] Later, part of workflow templates ("Purchase approval: 1 day per level"; see After the pilot).
+    - [ ] **Decide:**
+        - [ ] Whether the clock pauses while a recall is pending.
+        - [ ] When the reminder goes: a fixed time before (24 hours) or a share of the limit (at 75%).
+        - [ ] Whether overdue reminders repeat, how often, and when they stop.
+        - [ ] Who gets escalations: the creator only, the organization's admins, or a role they choose.
+    - [ ] **Visibility:** "Due in 5h" and "Overdue by 1 day" on the approvals page, the same on the workflow lists and the dashboard, and filtering or sorting by overdue.
+    - [ ] **Audit trail:** reminders sent, deadlines passed and escalations recorded in the workflow's audit log, and shown in the approvals history and the signed copy's audit trail.
+    - [ ] **Tests:** the clock starts when the level activates, not the workflow; working-day maths across weekends and timezones; each reminder and escalation is sent once, however often the scheduler reruns; the limit can't change once the workflow has started; nothing is ever decided automatically.
+- [ ] **Delegation and out-of-office** (pulled forward from `docs/backlog.md`): a member hands their pending signatures to another member for a period, with the audit log showing who signed for whom.
+- [ ] **Contact us: messages to platform admins,** from the landing page and from inside the app, so organizations (and the pilot's people) have one place to reach us.
+    - [ ] Signed in: a "Contact us" item in the sidebar opens a drawer with a subject and a description; the sender and their organization are filled in from the session. Not while impersonating (`forbid_impersonation`).
+    - [ ] On the landing page (`Landing`, public): the same form plus name and email. Throttled per IP, with a honeypot field against bots; the reply goes to the email given, never trusted as an account.
+    - [ ] Kept in a `contact_messages` table: organization and user when signed in (else the name and email given), subject, description (through `text::clean_line` and the multi-line cleaning), status (open, handled), who handled it and when. A `contact_messages` resource with a `store_action`, per the handler conventions.
+    - [ ] Platform admins are told through a `NotificationType` (in-app and email, with the usual settings) and see every message on a platform page (`/platform/messages`), filterable by organization and status, where they mark one handled. Replies go by email at first; replying in the app can come later.
+    - [ ] Personal data: messages are in the person's data export and follow the retention rules.
+    - [ ] Tests: a member's message records their organization; a public message needs a name and email and is throttled; only platform admins see the page; an admin is notified once per message.
+- [ ] **An AI pentest with Strix,** hunting logic flaws the scanners can't. Only against our own code and the staging instance (above), never the live server or real data.
+    - [ ] Install it in its Docker sandbox (`pipx install strix-agent`, Python 3.12+, our own LLM key; the source goes to that provider).
+    - [ ] White-box on the source first: `strix --target ./ --scan-mode quick`, then a standard scan.
+    - [ ] Grey-box against staging with a throwaway test account: `strix -t ./ -t https://<staging host> --instruction "authenticated testing as …"`.
+    - [ ] Check every finding against its proof of concept, since there will be false positives; real ones go here as items.
+    - [ ] Budget the LLM cost: quick scans first, full runs on purpose.
+    - [ ] Later, on pull requests in GitHub Actions, once we know how noisy it is.
+- [ ] **Work through OWASP ASVS** against the threat model in `docs/security.md`, recording each requirement as met, a gap (an item here) or not applicable.
 
 ## Shared-instance operations
 
 The shared hosted instance is the supported way to use Paperless. Backups and the rehearsed restore are under Before a pilot.
 
-- [ ] **Support, security updates and data retention:** how quickly security fixes are deployed, what support covers, how long customer data is kept after an organization leaves, and the recovery point and time we commit to (backups are in `docs/backlog.md`).
+- [ ] **Support, security updates and data retention:** how quickly security fixes are deployed, what support covers, how long customer data is kept after an organization leaves (and the export it gets, under Organizations and platform), and the recovery point and time we commit to (backups are in `docs/backlog.md`).
 - [ ] Document the shared instance's setup: shared app and database, tenant hostnames, optional IP allowlists, and the operational responsibilities we take on.
+
+## After the pilot
+
+Next once the pilot gate is passed, ahead of the rest of `docs/backlog.md`.
+
+- [ ] **Workflow templates.** An organization defines named templates ("Purchase approval", "Policy review"): ordered levels, who approves at each, and a saved box layout. Starting a workflow picks a template, previews it against the document, and allows permitted edits before starting.
+    - [ ] Tenant-owned and soft-deleted. A workflow keeps a snapshot of the template version it came from: editing a template changes only future workflows, never running or finished ones. Decide whether template edits themselves need approval.
+    - [ ] Box layouts in the normalized page coordinates fields already use; check the document's page count against the layout, and decide how a layout fits documents of other lengths.
+    - [ ] Refuse to start from an invalid template: an inactive role or deleted group, or a level that resolves to nobody.
+    - [ ] Log template creation, edits, activation and use.
+    - [ ] MVP: ordered levels, approvers as users, roles or groups, and a saved layout. Conditions and dynamic approvers come after.
+- [ ] **Verify a signed PDF.** A public page where anyone drops a PDF (or pastes its SHA-256) and is told whether it matches a signed copy or original Paperless recorded, and only that: "This is the signed copy of a document approved on …", with no names, organization or contents unless they're signed in and allowed to see it. Hashed in the browser, so the file never leaves their machine. Rate limited.
+- [ ] **Mobile-friendly review and signing,** on phone-sized screens: the document viewer, placing and drawing a signature, and the decision buttons.
+- [ ] **Search across documents, workflows and audit history.**
+
+## Plans and billing
+
+- [ ] **Decide the plans:** what each limits per organization (seats, storage, documents uploaded per term) and what it costs. Kept in `tenant_configs` or a plan table.
+- [ ] **Live storage usage, for limit checks.** Members, documents and workflows per month are counted the same way.
+    - [ ] Index `documents (tenant_id) INCLUDE (size_bytes)` (`documents_tenant_size`), in the create migration while it isn't live (raw SQL if the schema builder can't say `INCLUDE`).
+    - [ ] Check the limit at upload start with the live `SUM(size_bytes) WHERE tenant_id = $1`, leaving out unfinished uploads (`size_bytes IS NULL`).
+    - [ ] Check again at finish, against the measured size, and refuse an upload over the limit there: the start check trusts the declared size, and concurrent starts can each pass and together go over it. Decide what happens to the refused file (deleted, the uploader told why), and test several concurrent uploads that each fit but together don't.
+    - [ ] Decide whether soft-deleted documents count until they're purged, or are purged on a schedule.
+    - [ ] Decide that quarantined files don't count towards an organization's usage (still tracked internally).
+    - [ ] A running counter only if the indexed sum proves slow: updated in the same transaction as the change (`uploads::finish`, `signing::sign`, signature and logo uploads, purging), never in a separate job; retries stay safe through `uploads::finish`'s existing check for completed documents.
+- [ ] **A nightly recount of storage per organization** (a scheduled job, kept apart from the backup at `BACKUP_HOUR`). Per organization, beside the bucket-wide checks under Capacity checks:
+    - [ ] The database's total (the indexed sum) split by kind: documents, signed copies, signatures, logos, quarantine; and the bucket's (list `tenants/<id>/`, add up sizes).
+    - [ ] A daily `tenant_storage_usage` snapshot: organization, date, database bytes, bucket bytes, file count, bytes per kind. If a running counter exists, reset it to the database's figure.
+    - [ ] Alert the ops group when the two differ beyond a tolerance, listing the keys that differ (files with no row, rows with no file), reusing `storage:audit`. Leave out objects and rows from the last hour, which may be uploads in progress.
+    - [ ] Later, as the bucket grows, compare with the bucket weekly and keep the database snapshot nightly.
+    - [ ] The snapshots feed billing (monthly averages), trends and warnings as an organization nears its limit.
+- [ ] **Enforce the limits per organization:** warn the organization's admins as they near one (an organization alert), then refuse new uploads or new members once it's reached, never what's already running.
+- [ ] **Charge:** invoice by hand at first, through a payment provider later.
+
+## Dhivehi interface
+
+Behind an organization flag (`dhivehi_interface`, `Tenant`-scoped like `telegram_notifications`), after groundwork everyone gets.
+
+- [ ] **Groundwork, for everyone and without the flag:**
+    - [ ] Add react-i18next (or similar) and move every interface string in `resources/js/` into translation files, English only.
+    - [ ] The same for emails, Telegram messages and notifications.
+    - [ ] A missing translation falls back to English.
+- [ ] **Behind the flag:**
+    - [ ] A language setting per person, with an organization default, the way timezones work (their own choice, else the organization's).
+    - [ ] With the flag off, Dhivehi isn't offered and any saved choice is ignored, so they see English.
+    - [ ] Right-to-left layout through Mantine's `DirectionProvider`; check icons, spacing and tables.
+    - [ ] Signature placement in right-to-left (`PdfSignaturePlacement.tsx`), the hardest part.
+    - [ ] An interface font: Noto Sans Thaana (OFL), or Faruma once its permission is confirmed (signed PDFs already embed Faruma, and the README lists its licence as to check before going live).
+- [ ] **Translation:**
+    - [ ] A glossary of the key terms (approval, recall, audit trail, signatory, level…).
+    - [ ] Reviewed by a native speaker familiar with official and government Dhivehi.
+    - [ ] Emails and notifications translated too, not only the screens.
+- [ ] **Checks and decisions:**
+    - [ ] Mixed Dhivehi and English text (names, numbers) through the input cleaning: `text::clean_line` drops format characters, LRM and RLM among them, so check that doesn't scramble the order they display in.
+    - [ ] Decide the language of the signed PDF's audit trail: English only, the interface language, or both. Kept separate from the interface setting.
+    - [ ] Turn it on for one pilot organization first, and use their feedback to choose what to translate next.
 
 ## Reliable communication
 
@@ -73,12 +230,17 @@ Nothing that was committed should lose its message because a send failed. Email 
 
 ## Documents and uploads
 
+- [ ] **Oversized files are stored before they're refused.** The presigned `PUT` binds no content length, so a file of any size lands in the bucket, and `uploads::finish` refuses an oversized document only afterwards (it does delete the object, through `refuse`). Until then it fills RustFS's disk.
+    - [ ] Cap the request body on Traefik's `storage` router (`s3.${DOMAIN}`, a buffering middleware's `maxRequestBodyBytes`), and on the bucket too if RustFS supports a limit. The cap is the largest of the upload limits, since one presigned host serves them all.
+    - [ ] Signatures and logos have no byte limit at finish (`is_document` in `uploads::finish` checks documents only); give them one, below the documents' limit.
+    - [ ] A test that a refused oversized upload leaves nothing in the bucket.
+    - [ ] Alert the ops group when one member keeps uploading oversized files, as a sign of abuse.
+    - [ ] Add it to "A hostile file" in `docs/security.md`, with the cost of storage abuse.
 - [ ] **Decide: an HMAC tag on each upload** (optional, extra to the webhook secret, not instead of it). At upload start Paperless signs the upload's claims (tenant, document id, storage key, expiry) with its own key, kept server-side and separate from the webhook secret (`UPLOAD_SIGNING_KEY`), and the presigned `PUT` requires it as object metadata (`x-amz-meta-paperless-tag`). `FinishUpload` reads the object's metadata and refuses an object whose tag is missing or doesn't match its document, before reading the file.
     - What it adds: proof that an object in `documents/` is one Paperless authorized, with these claims. The key-to-record lookup already gives most of that (an object with no matching `pending` document is ignored), so it's worth it only if something else can write to the bucket.
     - What it doesn't do: the tag is visible, so it's evidence, not a secret. It doesn't authenticate the webhook, and it doesn't prove the contents. The file checks and Paperless's own SHA-256 stay. A tag over the claims doesn't stop the body being replaced while the presigned URL is still valid; binding a digest would, but the browser would have to hash the file before asking for the URL.
     - Blocked on the framework: `storage::temporary_upload_url(path, expiry)` takes no headers to sign, and `storage::metadata` returns only size, MIME type and modification time, not `x-amz-meta-*`. It needs signed custom headers on presigned uploads and user metadata on `HEAD` in laravel-rust, or a direct S3 call. Also check that RustFS enforces a signed `x-amz-meta-*` header on presigned `PUT`s (a request without it, or with a different value, must be refused).
 - [ ] **The download log, what's left:** why each person was allowed (uploader, a folder and whose, `documents.download_any`, a workflow they sign in), recorded with each entry; the signed copy's downloads in the workflow's audit view; a person can see their own; an organization setting to stop logging opens (`documents.record_access`, which platform rules can lock on), with signed-copy downloads always logged; retention like other logs with IP addresses (Privacy, in `docs/backlog.md`), and included in the person's data export.
-- [ ] **Verify a signed PDF.** A public page where anyone drops a PDF (or pastes its SHA-256) and is told whether it matches a signed copy or original Paperless recorded, and only that: "This is the signed copy of a document approved on …", with no names, organization or contents unless they're signed in and allowed to see it. Hashed in the browser, so the file never leaves their machine. Rate limited.
 - [ ] **Upload events survive a database outage.** The webhook queues a `FinishUpload` job per file (see `docs/features.md`), but the queue is in Postgres too, so while the database is down dispatching fails and the webhook answers `500`; the spool below covers that.
     - **Found (2026-12-10, local `rustfs/rustfs:latest`):** RustFS retries a webhook that answers `500`. A test upload outside `documents/` was posted, refused three times, and retried every 5 seconds until the fourth post succeeded (18:36:23, :28, :33, then `200` at :38). Before sending it probes the endpoint with `HEAD`.
     - [ ] Still to find out: how many retries before it gives up and whether the interval grows (fail for longer, say 10 minutes); whether events are held while the app is down and delivered once it's back; whether they survive a RustFS restart (the queue directory suggests so); and whether production's pinned `rustfs/rustfs:1.0.7` behaves the same as local `latest`.
@@ -133,13 +295,13 @@ Nothing that was committed should lose its message because a send failed. Email 
 ## Organizations and platform
 
 - [ ] **Export and delete a person's data** (GDPR). A member, or an admin for them, downloads everything Paperless holds about them (account, memberships, uploads, signatures, decisions, notifications, logs). Deleting an account anonymizes it rather than erasing history: their name and email in audit entries, participations and the user log are replaced, signed copies stay as they were signed, and their own uploads follow the organization's retention rules.
+- [ ] **Export an organization's data:** copy its files from the single `tenants/<id>/` prefix (see Tenant-first object keys) into a ZIP with readable filenames, alongside metadata as CSV or JSON: original filenames, folders, workflows, signatories and times, and the audit trail, keeping the UUIDs there. Quarantined files are left out (malware) and listed in the metadata instead. Shares its format with the audit export (Explicit audit and export behaviour, under Before a pilot), and is what an organization gets when it leaves (Support, security updates and data retention).
 - [ ] **Time zones, what's left.** Times show in each person's timezone across the app (see Organization administration in `docs/features.md`). Still to do: hovering a time on evidence pages (audit history, approvals, download logs) shows it in UTC too; platform admins set an organization's timezone (they start on UTC); and any email or Telegram message that gives a time writes it in the recipient's timezone, naming the zone (none do yet).
 - [ ] **Organization alerts, what's left.** They're worked out on each load and shown on `/organization` to those who can fix them (see Organization administration in `docs/features.md`); the first is workflows waiting on someone who can't sign. Still to do:
     - [ ] Show them in the app's announcement banner too (see Deployment and operations), so admins see them without opening `/organization`.
     - [ ] Members whose email breaks the required email domains (see Sign-in), for `users.manage`.
     - [ ] Decide whether the alerts also reach those admins as a notification (in-app, email, Telegram) when one first appears, through `notifications::notify` and its usual settings.
 - [ ] Bulk user upload from a CSV.
-- [ ] `tenant_configs`: per-organization limits and plan, such as seats, subscription, and documents uploaded per term.
 
 ## Async workflow actions
 
@@ -165,7 +327,7 @@ The full design is in [`docs/workflow-actions.md`](docs/workflow-actions.md). Si
     - Clean-up: components duplicated across pages merged, dead code and unused props removed, and the same patterns (page header, tables, forms, action menus) used everywhere.
     - The whole approval flow first (upload, building the workflow, placing boxes, reviewing, signing, the signed copy), since every member goes through it.
     - Toasts on phones: they show at the bottom left (`app.tsx`), clear of dialogs and right-hand drawers on a desktop, but a full-screen drawer (the workflow builder in `Documents/Index.tsx` on a phone) still has them over its bottom edge, and error toasts stay until dismissed. Check it and, if they cover the drawer's buttons, show them at the top while a full-screen drawer is open.
-    - Phone-sized screens for reviewing and signing (`docs/backlog.md` has "Mobile-friendly review and signing").
+    - Phone-sized screens for reviewing and signing (see "Mobile-friendly review and signing" under After the pilot).
 
 ## Deployment and operations
 
@@ -215,7 +377,7 @@ The full design is in [`docs/workflow-actions.md`](docs/workflow-actions.md). Si
     - [ ] Only if the load test shows Postgres struggling: move the cache, locks and rate limits to Redis (`CACHE_STORE=redis`; the `redis` feature is already on), then sessions (`SESSION_DRIVER=redis`) if their reads show up too. Keep the queue in Postgres, so jobs survive restarts and can be enqueued in the same transaction as the change that caused them. Adding Redis means revisiting Scheduled maintenance, which assumes there's none.
     - [ ] Reverb: one instance is fine; several need its Redis scaling so a broadcast reaches every connection, and would make moving the cache to Redis nearly free.
     - [ ] Optionally a local Compose profile that runs the queue worker and scheduler on their own, like production.
-- [ ] **A routine for framework upgrades.** Laravel for Rust is at 0.1.x, so a minor version can change behaviour. Write down how to upgrade it (and `laravel-openapi`) in the README: read its changelog, upgrade alone in one commit, run the tests on SQLite and Postgres, the races and `npm run types:api`, and rehearse a deploy. And what to do when a version has a bug we need fixed first: pin, patch through `[patch.crates-io]` with the fix sent upstream, and an item here to drop the patch.
+- [ ] **A routine for framework upgrades.** Laravel for Rust is at 0.1.x, so a minor version can change behaviour. Write down how to upgrade it (and `laravel-openapi`) in the README: read its changelog, upgrade alone in one commit, run the tests on SQLite and Postgres, the races and `npm run types:api`, and rehearse a deploy. And what to do when a version has a bug we need fixed first: pin, patch through `[patch.crates-io]` with the fix sent upstream, and an item here to drop the patch. Pin the exact version in `Cargo.toml` and watch its releases and advisories, so we're never surprised by a fix we need, and know whether we'd patch or fork it.
 - [ ] **Framework defaults everywhere, with every override documented.** The framework picks each implementation from the environment (`FILESYSTEM_DISK`, `QUEUE_CONNECTION`, `MAIL_MAILER`, `CACHE_STORE`, `SESSION_DRIVER`, `BROADCAST_CONNECTION`, `DB_CONNECTION`), so code should use the default (`storage::…`, `mail`, `queue`, `cache`) and never name a disk, connection or driver, unless it truly needs a specific one. Go through the whole app, change anything that names one without needing to, and list the deliberate overrides with their reason in a new `docs/framework-overrides.md` (linked from the README), each with a test that fails if it's wrong. A first search found no named disks, queues or stores; what bypasses or extends the framework:
     - The S3 SDK used directly: presigned downloads and uploads (`src/downloads.rs`) and the bucket setup (`src/console/setup.rs`). These only work on an S3 disk, so say what happens on `local` (development, tests).
     - Custom HTTP clients: Telegram (`src/telegram.rs`, `src/console/telegram_setup.rs`), live updates (`src/live_updates.rs`) and the Mailpit mailer (`src/notifications/mailpit.rs`, added as a custom mailer in `src/app.rs`).
@@ -252,3 +414,11 @@ The full design is in [`docs/workflow-actions.md`](docs/workflow-actions.md). Si
     - Personal data: soft-deleted rows still hold it, so the person's data export and the account anonymization (Organizations and platform) cover them, and retention rules say how long they're kept.
     - A test on Postgres that runs through the app as the app role, so a missed hard delete fails.
 - [ ] Clean up orphaned files: `storage:audit` only reports files with no document (a signed copy whose save failed, a crash between upload and commit). Add a `--clean` that deletes those older than a day, and run it from the daily task.
+- [ ] **Split `infra/` into `infra/dev/` and `infra/production/`,** with `infra/README.md` kept for what both share. Today the local setup sits at the top of `infra/`, beside `production/`.
+    - [ ] Grep the repository for `infra/` first, to list every path to change, and again afterwards to catch stale ones.
+    - [ ] Create `infra/dev/` and move the local files into it: `docker-compose.yml`, `.env.example`, `setup-local-database-users.sh`, `certs/`, and `traefik/dynamic.yml`, which only the local Traefik reads (production routes by container labels; the planned deploy switch would get its own file under `production/`). Each person moves their own `infra/.env` (gitignored) into `infra/dev/`; the Compose project is named (`name: paperless`), so the volumes and their data stay.
+    - [ ] Keep `postgres/create-users.sh` at the top, shared: the dev Compose file mounts it as `../postgres/create-users.sh` after the move, and production's `database/docker-compose.yml` already does.
+    - [ ] Update the paths: the dev Compose file's `build.context` (`..` becomes `../..`) and its volume mounts, `src/console/dev_certs.rs` (`infra/certs`), `.gitignore` (`/infra/certs`), comments in the scripts and `.github/workflows/publish.yml`, `docs/features.md`, and items here. Released `CHANGELOG.md` entries stay as they are.
+    - [ ] Rewrite `infra/README.md` for what's shared (the two database users and their privileges, the Postgres version, how the folders fit together), and keep each folder's README to its own job: `dev/README.md` the local setup step by step (from today's `infra/README.md`), `production/README.md` the server.
+    - [ ] Update the main README's setup commands (`docker compose -f infra/docker-compose.yml …`) and "Deploying to a server" wherever they cite the old paths.
+- [ ] Replace the Laravel logo in the README's header with Paperless's own.

@@ -58,16 +58,10 @@ One item per area, for what isn't covered elsewhere. Each links to its own secti
 
 ## Someday
 
-Ideas for making Paperless fit real internal approval processes. Probably most valuable first: templates, delegation, reminders and escalation, single sign-on, and document versioning.
+Ideas for making Paperless fit real internal approval processes. Probably most valuable first: dynamic approvers, single sign-on, and document versioning. Templates, delegation, reminders, escalation and deadlines, search and mobile signing have moved to `TODO.md`.
 
-### Workflow templates and dynamic approvers
+### Approvers and routing
 
-- [ ] **Workflow templates.** An organization defines named templates ("Purchase approval", "Policy review"): ordered levels, who approves at each, and a saved box layout. Starting a workflow picks a template, previews it against the document, and allows permitted edits before starting.
-    - [ ] Tenant-owned and soft-deleted. A workflow keeps a snapshot of the template version it came from: editing a template changes only future workflows, never running or finished ones. Decide whether template edits themselves need approval.
-    - [ ] Box layouts in the normalized page coordinates fields already use; check the document's page count against the layout, and decide how a layout fits documents of other lengths.
-    - [ ] Refuse to start from an invalid template: an inactive role or deleted group, or a level that resolves to nobody.
-    - [ ] Log template creation, edits, activation and use.
-    - [ ] MVP: ordered levels, approvers as users, roles or groups, and a saved layout. Conditions and dynamic approvers come after.
 - [ ] **Dynamic approvers.** Each level's approvers are a typed rule, never a script or expression language: `All(..)` / `Any(..)` groups of `User`, `Role`, `Group`, `DocumentOwner` and `TenantPermission`, later department, manager and custom attributes.
     - [ ] Rules resolve to people when the workflow is created and the result is stored, so later changes to roles, groups or members don't alter a running workflow. Record which rule produced each participant.
     - [ ] Resolution deduplicates, refuses disabled accounts and non-members, and refuses an empty level; decide whether one person may appear in several levels.
@@ -78,9 +72,6 @@ Ideas for making Paperless fit real internal approval processes. Probably most v
 
 ### Running approvals
 
-- [ ] Delegation, out-of-office and fallback approvers: someone hands their pending signatures to another member for a period, with the audit log showing who signed for whom.
-- [ ] Reminders and escalation: remind signatories after a set time, then escalate to a fallback or the creator.
-- [ ] Deadlines and SLA indicators on workflows and lists.
 - [ ] Attachments on workflows, alongside comments (see Workflows).
 - [ ] Bulk actions on documents and workflows.
 - [ ] External or guest signatories, with careful identity checks and access limited to their one document.
@@ -92,7 +83,6 @@ Ideas for making Paperless fit real internal approval processes. Probably most v
 - [ ] Seal signed copies with a certificate-based digital signature (PAdES), the organization's or the platform's, so any PDF reader shows tampering: now "Cryptographic PDF signatures through a replaceable signing provider" in `TODO.md` (Workflows), where one Paperless key is one of the options, along with key custody. A trusted issuer's certificate, the step towards advanced electronic signatures (see the README's "Signature type"), plugs into its provider later.
 - [ ] Document versioning and supersession: a new version of an approved document, linked to the one it replaces.
 - [ ] Retention and legal-hold policies: how long documents and their history are kept, and holds that stop deletion.
-- [ ] Search across documents, workflows and audit history.
 
 ### Reporting and integration
 
@@ -108,5 +98,4 @@ Ideas for making Paperless fit real internal approval processes. Probably most v
 
 ### Quality and operations
 
-- [ ] Mobile-friendly review and signing.
 - [ ] An operational health page for platform admins.
