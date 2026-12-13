@@ -4,26 +4,26 @@ How to operate this folder on the server. The main README's [Deploying to a serv
 
 ## What's here
 
-| Path                          | What it is                                                                                                      |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `database/docker-compose.yml` | PostgreSQL, a Compose project of its own (`paperless-database`). Started first; left running across deploys.     |
-| `database/.env`               | The database users' passwords: `migration_user` and `app_user`, and the superuser's until the database is set up. |
-| `database/lib.sh`             | What `deploy.sh` and `restore.sh` use to start the database and run as `migration_user`.                        |
-| `docker-compose.yml`          | Everything else (`paperless-production`): the app, queue worker, scheduler, Reverb, RustFS, ClamAV, Traefik, backups. |
-| `.env`                        | Their settings. Holds `app_user`'s password, never the superuser's or `migration_user`'s.                        |
-| `deploy.sh`, `restore.sh`     | Deploy a published image; restore a backup.                                                                     |
-| `backup/`                     | The nightly backup container.                                                                                   |
+| Path                          | What it is                                                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `database/docker-compose.yml` | PostgreSQL, a Compose project of its own (`paperless-database`). Started first; left running across deploys.                    |
+| `database/.env`               | The database users' passwords: `migration_user` and `app_user`, and the superuser's until the database is set up.               |
+| `database/lib.sh`             | What `deploy.sh` and `restore.sh` use to start the database and run as `migration_user`.                                        |
+| `docker-compose.yml`          | Everything else (`paperless-production`): the app, queue worker, scheduler, Reverb, RustFS, ClamAV, Traefik, backups.           |
+| `.env`                        | Their settings. Holds `app_user`'s password, never the superuser's or `migration_user`'s.                                       |
+| `deploy.sh`, `restore.sh`     | Deploy a published image; restore a backup.                                                                                     |
+| `backup/`                     | The nightly backup container.                                                                                                   |
 | `../postgres/create-users.sh` | Creates and refreshes the two database users. Postgres runs it on a new volume; `deploy.sh` and `restore.sh` run it every time. |
 
 ## The database users
 
 The database is `paperless`, and the three logins have fixed names: only their passwords come from `database/.env`.
 
-| Login            | Password (`database/.env`)                        | Used by                                                    | Can                                                                                    |
-| ---------------- | ------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `paperless`      | `POSTGRES_PASSWORD`, only until set up            | Only the users script, through the container's socket      | Everything (the superuser).                                                            |
-| `migration_user` | `MIGRATION_USER_PASSWORD`                         | Migrations, `db:seed permissions` and restores             | Owns every table: create, alter, drop, truncate, triggers.                             |
-| `app_user`       | `APP_USER_PASSWORD`, also in `.env`               | The app, queue worker, scheduler, Reverb and nightly dumps | Read, add, change and delete rows in every table, including future ones. Owns nothing. |
+| Login            | Password (`database/.env`)             | Used by                                                    | Can                                                                                    |
+| ---------------- | -------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `paperless`      | `POSTGRES_PASSWORD`, only until set up | Only the users script, through the container's socket      | Everything (the superuser).                                                            |
+| `migration_user` | `MIGRATION_USER_PASSWORD`              | Migrations, `db:seed permissions` and restores             | Owns every table: create, alter, drop, truncate, triggers.                             |
+| `app_user`       | `APP_USER_PASSWORD`, also in `.env`    | The app, queue worker, scheduler, Reverb and nightly dumps | Read, add, change and delete rows in every table, including future ones. Owns nothing. |
 
 From another container on the `paperless-database` network, the host is `postgres` and the port 5432: `postgres://app_user:<password>@postgres:5432/paperless`.
 

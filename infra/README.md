@@ -4,15 +4,15 @@ The containers Paperless needs on your machine: PostgreSQL, RustFS (storage), Cl
 
 ## What's here
 
-| Path                             | What it is                                                                                              |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `docker-compose.yml`             | The containers above, plus a `migrate` service behind the `migrate` profile.                            |
-| `.env`                           | Their settings: the database's three passwords, RustFS's keys, ports. Copied from `.env.example`.       |
-| `setup-local-database-users.sh`  | Points the root `.env` at the two database users and makes them (below).                                |
-| `postgres/create-users.sh`       | Makes `migration_user` and `app_user`. Postgres runs it on a new volume; production runs it too.       |
-| `traefik/dynamic.yml`            | Traefik's routes to `laravel dev`'s processes and to RustFS.                                            |
-| `certs/`                         | The certificate `laravel dev:certs` writes for `paperless.localhost` and its subdomains.               |
-| `production/`                    | The server's setup. Not used locally.                                                                   |
+| Path                            | What it is                                                                                        |
+| ------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `docker-compose.yml`            | The containers above, plus a `migrate` service behind the `migrate` profile.                      |
+| `.env`                          | Their settings: the database's three passwords, RustFS's keys, ports. Copied from `.env.example`. |
+| `setup-local-database-users.sh` | Points the root `.env` at the two database users and makes them (below).                          |
+| `postgres/create-users.sh`      | Makes `migration_user` and `app_user`. Postgres runs it on a new volume; production runs it too.  |
+| `traefik/dynamic.yml`           | Traefik's routes to `laravel dev`'s processes and to RustFS.                                      |
+| `certs/`                        | The certificate `laravel dev:certs` writes for `paperless.localhost` and its subdomains.          |
+| `production/`                   | The server's setup. Not used locally.                                                             |
 
 ## The database users
 
