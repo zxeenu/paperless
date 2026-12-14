@@ -39,7 +39,9 @@ async fn a_server_error_tells_the_ops_group_once_an_hour(app: Application) -> la
     feature::fake(features::ops_telegram, true);
     let (tenant, user) = member().await?;
     // The folders page can't load its folders.
-    db::query!("DROP TABLE folders").statement().await?;
+    db::query!("ALTER TABLE folders RENAME TO folders_gone")
+        .statement()
+        .await?;
 
     let response = app
         .get("/folders")
@@ -75,7 +77,9 @@ async fn an_outage_sends_at_most_five_alerts_an_hour(app: Application) -> larave
     feature::fake(features::telegram, true);
     feature::fake(features::ops_telegram, true);
     let (tenant, user) = member().await?;
-    db::query!("DROP TABLE folders").statement().await?;
+    db::query!("ALTER TABLE folders RENAME TO folders_gone")
+        .statement()
+        .await?;
     for _ in 0..5 {
         rate_limit::attempt("ops-server-errors", Limit::per_hour(5)).await??;
     }
