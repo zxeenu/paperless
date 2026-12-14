@@ -1,0 +1,30 @@
+# Read by Traefik's file provider, which watches this folder; `maintenance.sh on` adds
+# maintenance.yml beside it.
+#
+# The app's router comes from its container's labels (../../docker-compose.yml), so it exists only
+# while a healthy app container does. This router, the lowest priority, catches every request
+# when it doesn't (the app stopped, starting or unhealthy), and `app-down`, on the app's router,
+# turns the app's own gateway errors into the same page.
+http:
+    routers:
+        fallback:
+            rule: HostRegexp(`.+`)
+            priority: 1
+            entryPoints: [websecure]
+            service: maintenance
+            tls: {}
+
+    middlewares:
+        app-down:
+            errors:
+                # Traefik's own answers when the app can't be reached or doesn't answer in time.
+                # Not 503: the app may answer it on purpose, with a page of its own.
+                status: ["502", "504"]
+                service: maintenance
+                query: /
+
+    services:
+        maintenance:
+            loadBalancer:
+                servers:
+                    - url: http://maintenance:8080

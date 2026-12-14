@@ -66,3 +66,46 @@ use_migration_user() {
     export DATABASE_URL="postgres://migration_user:$password@postgres:5432/paperless"
     export PGUSER=migration_user PGPASSWORD="$password"
 }
+
+# The maintenance page (proxy/maintenance/): while proxy/dynamic/maintenance.yml exists, Traefik
+# sends every request but storage's to it. Copied in under a name Traefik ignores, then renamed,
+# so Traefik never reads half a file.
+maintenance_on() {
+    cp proxy/maintenance/maintenance.yml proxy/dynamic/.maintenance.yml.partial
+    mv proxy/dynamic/.maintenance.yml.partial proxy/dynamic/maintenance.yml
+    if wait_for_maintenance_page on; then
+        echo "Maintenance page on."
+    else
+        echo "Maintenance is switched on, but Traefik didn't show the page within 20s; check ./compose.sh proxy ps." >&2
+    fi
+}
+
+maintenance_off() {
+    rm -f proxy/dynamic/maintenance.yml
+    if wait_for_maintenance_page off; then
+        echo "Maintenance page off."
+    else
+        echo "Maintenance is switched off, but the page still shows: the app isn't answering yet, and the page stays until it is." >&2
+    fi
+}
+
+# Whether the platform domain answers with the maintenance page, asked through Traefik on this
+# server, so DNS and the outside world don't matter.
+maintenance_page_shows() {
+    domain=$(sed -n 's/^DOMAIN=//p' .env)
+    curl -sk -o /dev/null -D - --max-time 5 --resolve "$domain:443:127.0.0.1" "https://$domain/up" 2>/dev/null \
+        | grep -qi '^x-paperless-maintenance: on'
+}
+
+# Waits up to 20 seconds for the page to show (on) or go (off).
+wait_for_maintenance_page() {
+    for _ in $(seq 20); do
+        if maintenance_page_shows; then
+            [ "$1" = on ] && return 0
+        else
+            [ "$1" = off ] && return 0
+        fi
+        sleep 1
+    done
+    return 1
+}

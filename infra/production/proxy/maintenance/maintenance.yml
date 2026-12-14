@@ -1,0 +1,12 @@
+# Copied to ../dynamic/maintenance.yml by `maintenance.sh on` (and deploy.sh and restore.sh),
+# removed by `off`. While it's there, this router outranks every other, so every request to the
+# platform, organizations and ws. gets the maintenance page. Not s3.: the app reaches storage
+# through it, and setup steps run while maintenance is on still need it.
+http:
+    routers:
+        maintenance:
+            rule: 'HostRegexp(`.+`) && !HostRegexp(`^s3\.`)'
+            priority: 10000
+            entryPoints: [websecure]
+            service: maintenance
+            tls: {}

@@ -112,8 +112,11 @@ services:
         labels:
             traefik.enable: "true"
             # Everything not claimed by ws. or s3.: the platform and every organization's subdomain.
+            # Above the maintenance page's fallback (proxy/dynamic/fallback.yml), which takes over
+            # while no healthy app container is there; app-down shows it when the app can't answer.
             traefik.http.routers.app.rule: HostRegexp(`.+`)
-            traefik.http.routers.app.priority: "1"
+            traefik.http.routers.app.priority: "2"
+            traefik.http.routers.app.middlewares: app-down@file
             traefik.http.routers.app.entrypoints: websecure
             traefik.http.routers.app.tls.certresolver: letsencrypt
             traefik.http.routers.app.tls.domains[0].main: ${DOMAIN}

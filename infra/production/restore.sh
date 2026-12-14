@@ -54,6 +54,8 @@ start_database
 )
 compose auxiliaries up -d
 compose proxy up -d --wait
+# Stays up through the checks below, and after them if they find problems.
+maintenance_on
 
 # As migration_user, so the restored tables are its own and db:grants can set app_user's share.
 step "Restoring snapshot $snapshot"
@@ -89,7 +91,9 @@ docker compose run --rm --no-deps app signing:check || checks=1
 step "Done"
 echo "Restored snapshot $snapshot and started $IMAGE_TAG in $(($(date +%s) - started))s."
 if [ "$checks" = 1 ]; then
-    echo "A check above found problems; look before letting anyone in." >&2
+    echo "A check above found problems, so the maintenance page stays up; look, then ./maintenance.sh off to let people in." >&2
+else
+    maintenance_off
 fi
 if [ "$rehearsal" = 1 ]; then
     echo "Rehearsal: the queue worker, scheduler and backups are stopped. Don't start them here." >&2

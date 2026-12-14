@@ -2,7 +2,10 @@
 # Built from the same Postgres image as the database, so pg_dump and pg_restore always match it.
 FROM postgres:19.0-alpine
 
-RUN apk add --no-cache restic rclone curl jq tzdata
+RUN apk add --no-cache restic rclone curl jq tzdata \
+    # The Postgres entrypoint's tool for dropping root, which this image never runs; its old Go
+    # runtime is most of what an image scan finds here.
+    && rm /usr/local/bin/gosu
 
 COPY --chmod=755 lib.sh /usr/local/lib/backup-lib.sh
 COPY --chmod=755 backup.sh /usr/local/bin/backup

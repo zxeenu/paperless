@@ -1,2 +1,8 @@
 # Image findings accepted on purpose, one CVE id a line, each with a comment saying why and
 # when. Remove a line once the base image or package is fixed. See docs/security.md.
+
+# Postgres images (the database's, infra/production/database): Go standard library advisories in
+# gosu, which the official image's entrypoint runs once at start, with no input from outside, to
+# drop from root to postgres. Docker's official images treat these as not exploitable there. The
+# backup image deletes gosu. Accepted 2026-12-15; check again on each Postgres update.
+# (publish.yml scans only the app's image; this documents the decision for scans run by hand.)

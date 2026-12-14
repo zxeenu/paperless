@@ -1,7 +1,9 @@
 #!/usr/bin/env sh
 # Rolls out a published image: pulls ghcr.io/…:<tag> (built by CI from a deploy-* tag), starts
-# the other projects (database, storage, auxiliaries, proxy) if they aren't running, runs
-# migrations, then replaces the app's containers. The tag goes into .env, so later `docker compose`
+# the other projects (database, storage, auxiliaries, proxy) if they aren't running, puts up the
+# maintenance page, stops the queue worker and scheduler, runs migrations, replaces the app's
+# containers and takes the page down once the new app is healthy. If anything fails on the way,
+# the page stays up, since the previous version can't be trusted on a half-migrated schema. The tag goes into .env, so later `docker compose`
 # commands use the same image, and rolling back is ./deploy.sh <an earlier tag>.
 #
 #   ./deploy.sh deploy-2026-12-09
@@ -29,6 +31,12 @@ docker image inspect "$image:$IMAGE_TAG" >/dev/null
 docker compose build backup
 
 start_dependencies
+
+maintenance_on
+trap 'echo "The deploy failed; the maintenance page stays up. Fix it and deploy again, or ./maintenance.sh off to let people back in." >&2' EXIT
+# No old code writes while the schema changes. Running jobs get a minute to finish.
+docker compose stop --timeout 60 queue scheduler
+
 # As migration_user, the only one that can change tables; the app keeps app_user.
 (
     use_migration_user
@@ -41,6 +49,8 @@ if ! docker compose up -d --remove-orphans --wait --wait-timeout 120; then
     echo "Migrations have run. To roll back: ./deploy.sh $previous" >&2
     exit 1
 fi
+trap - EXIT
+maintenance_off
 
 if grep -q '^IMAGE_TAG=' .env; then
     sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$IMAGE_TAG/" .env

@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A static maintenance page in production (`infra/production/proxy/maintenance/`): Traefik's file provider (`proxy/dynamic/`) shows it while `maintenance.sh on` is in effect and whenever the app is down or answers `502`/`504`. `deploy.sh` puts it up and stops the queue worker and scheduler before migrating, and takes it down once the new app is healthy; `restore.sh` uses it too. The app's router moves to priority 2 with the `app-down@file` middleware. Run `git pull` and `./compose.sh proxy up -d` to start it.
 - Security scanners in CI: a Dependencies job in `ci.yml` (`cargo deny --locked check` with the new `deny.toml`, and `npm audit --audit-level=high`), a Semgrep job (public rule packs for Rust, TypeScript, React, secrets, Dockerfiles and GitHub Actions), and a Trivy scan in `publish.yml` that stops the push on a fixable high or critical finding (`.trivyignore` for accepted ones). Every action is pinned to a commit.
 - Server errors alert the ops group (`alert_server_errors` on the `web` and `api` groups): every `500`, panics included, posts the route, the organization and the request id, once an hour per route and at most five an hour in all.
 - Active content stripped from PDFs (`src/active_content.rs`): scripts, actions that run on their own or reach outside the document, and attached files are removed in the sandbox (`paperless sandbox:clean`) when an upload passes its scan, replacing the stored file and its `sha256`, and again when building the signed copy, which is refused if any is left. Links stay. The uploader is told what was removed.
@@ -65,6 +66,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Traefik v3.8.2 (from v3.6.25; the image scan found 39 fixable advisories in the old one). The backup image deletes `gosu`, which it never runs.
 - Compose and CI images are pinned to exact versions (`postgres:19.0-alpine`, `traefik:v3.6.25`, `clamav/clamav:1.4.7`, `axllent/mailpit:v1.35.1`). The backup container runs as `postgres`, not root, with restic's cache at `/cache/restic` (`RESTIC_CACHE_DIR`); its volumes are new, so nothing to move before going live.
 - The `Dockerfile` pins exact base images (`node:26.14.0-bookworm-slim`, matching `.nvmrc` and CI where it had Node 24; `rust:1.100.1-bookworm`; `debian:bookworm-20261123-slim`) and runs `apt-get upgrade` in the runtime stage for Debian security fixes newer than the base image.
 - Upload links are signed for the file's declared size and type (`downloads::Links::upload`), so storage refuses a file of any other size before keeping it; `POST /signatures/upload/start` now takes `{ size_bytes }`. `uploads::finish` refuses a stored file of another size than signed (with an ops alert) or over its kind's limit, signatures and logos included.

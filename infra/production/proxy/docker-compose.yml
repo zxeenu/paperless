@@ -15,7 +15,7 @@ x-logging: &logging
 
 services:
     traefik:
-        image: traefik:v3.6.25
+        image: traefik:v3.8.2
         restart: unless-stopped
         logging: *logging
         deploy:
@@ -27,6 +27,9 @@ services:
             - --providers.docker.endpoint=tcp://docker-api:2375
             - --providers.docker.exposedbydefault=false
             - --providers.docker.network=paperless
+            # The maintenance page's routes (dynamic/), reloaded as soon as a file there changes.
+            - --providers.file.directory=/etc/traefik/dynamic
+            - --providers.file.watch=true
             - --entrypoints.web.address=:80
             - --entrypoints.web.http.redirections.entrypoint.to=websecure
             - --entrypoints.web.http.redirections.entrypoint.scheme=https
@@ -45,6 +48,8 @@ services:
             - "443:443"
         volumes:
             - letsencrypt:/letsencrypt
+            # The folder, not single files, so a file replaced by renaming is still seen.
+            - ./dynamic:/etc/traefik/dynamic:ro
         networks:
             docker-api:
             paperless:
@@ -52,6 +57,32 @@ services:
                 # inside the server.
                 aliases:
                     - s3.${DOMAIN:?}
+
+    # The maintenance page: maintenance/maintenance.html with a 503, for every request while
+    # maintenance is on (maintenance.sh) and whenever the app is down (dynamic/fallback.yml). Here
+    # rather than with the app, so it keeps serving while the app's containers are replaced.
+    maintenance:
+        image: ghcr.io/nginx/nginx-unprivileged:1.30.6-alpine-slim
+        restart: unless-stopped
+        logging: *logging
+        deploy:
+            resources:
+                limits:
+                    cpus: "0.25"
+                    memory: 32M
+        read_only: true
+        tmpfs: [/tmp]
+        cap_drop: [ALL]
+        security_opt: [no-new-privileges:true]
+        volumes:
+            - ./maintenance/nginx.conf:/etc/nginx/nginx.conf:ro
+            - ./maintenance/maintenance.html:/usr/share/nginx/maintenance/maintenance.html:ro
+        healthcheck:
+            test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+            interval: 10s
+            timeout: 3s
+            retries: 3
+        networks: [paperless]
 
     # Traefik faces the internet, so it never touches the Docker socket: a read-only mount still
     # exposes the whole Docker API, which is root on the host. This proxy answers only the read

@@ -4,20 +4,22 @@ How to operate this folder on the server. The main README's [Deploying to a serv
 
 ## What's here
 
-| Path                             | What it is                                                                                                                               |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `compose.sh`                     | Runs `docker compose` on one project (`database`, `storage`, `auxiliaries`, `proxy`, `app`) with its env file, or on `all` in order.     |
-| `database/docker-compose.yml`    | PostgreSQL (`paperless-database`). Started first; left running across deploys.                                                           |
-| `database/.env`                  | The database users' passwords: `migration_user` and `app_user`, and the superuser's until the database is set up.                        |
-| `storage/docker-compose.yml`     | RustFS (`paperless-storage`), holding every document. Left running across deploys.                                                       |
-| `auxiliaries/docker-compose.yml` | ClamAV (`paperless-auxiliaries`). Left running across deploys, since loading its signatures takes minutes.                               |
-| `proxy/docker-compose.yml`       | Traefik and its read-only Docker API proxy (`paperless-proxy`). Left running across deploys.                                             |
-| `docker-compose.yml`             | The app's project (`paperless-production`): the app, queue worker, scheduler, Reverb and backups, the only containers a deploy replaces. |
-| `.env`                           | The settings of every project but the database's. Holds `app_user`'s password, never the superuser's or `migration_user`'s.              |
-| `lib.sh`                         | What `compose.sh`, `deploy.sh` and `restore.sh` share: the projects' order, the `paperless` network, starting the database.              |
-| `deploy.sh`, `restore.sh`        | Deploy a published image; restore a backup.                                                                                              |
-| `backup/`                        | The nightly backup container.                                                                                                            |
-| `../postgres/create-users.sh`    | Creates and refreshes the two database users. Postgres runs it on a new volume; `deploy.sh` and `restore.sh` run it every time.          |
+| Path                                   | What it is                                                                                                                               |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `compose.sh`                           | Runs `docker compose` on one project (`database`, `storage`, `auxiliaries`, `proxy`, `app`) with its env file, or on `all` in order.     |
+| `database/docker-compose.yml`          | PostgreSQL (`paperless-database`). Started first; left running across deploys.                                                           |
+| `database/.env`                        | The database users' passwords: `migration_user` and `app_user`, and the superuser's until the database is set up.                        |
+| `storage/docker-compose.yml`           | RustFS (`paperless-storage`), holding every document. Left running across deploys.                                                       |
+| `auxiliaries/docker-compose.yml`       | ClamAV (`paperless-auxiliaries`). Left running across deploys, since loading its signatures takes minutes.                               |
+| `proxy/docker-compose.yml`             | Traefik, its read-only Docker API proxy and the maintenance page (`paperless-proxy`). Left running across deploys.                       |
+| `proxy/maintenance/`, `proxy/dynamic/` | The maintenance page and its nginx config; the Traefik routes that show it (see [The maintenance page](#the-maintenance-page)).          |
+| `docker-compose.yml`                   | The app's project (`paperless-production`): the app, queue worker, scheduler, Reverb and backups, the only containers a deploy replaces. |
+| `.env`                                 | The settings of every project but the database's. Holds `app_user`'s password, never the superuser's or `migration_user`'s.              |
+| `lib.sh`                               | What `compose.sh`, `deploy.sh` and `restore.sh` share: the projects' order, the `paperless` network, starting the database.              |
+| `deploy.sh`, `restore.sh`              | Deploy a published image; restore a backup.                                                                                              |
+| `maintenance.sh`                       | Puts the maintenance page up or takes it down: `on`, `off`, `status`.                                                                    |
+| `backup/`                              | The nightly backup container.                                                                                                            |
+| `../postgres/create-users.sh`          | Creates and refreshes the two database users. Postgres runs it on a new volume; `deploy.sh` and `restore.sh` run it every time.          |
 
 How the projects fit together, and the `paperless` and `paperless-database` networks between them, is in [`../README.md`](../README.md#the-projects).
 
@@ -116,10 +118,28 @@ cd paperless && git pull && infra/production/deploy.sh deploy-2026-12-09
 
 1. Pulls the image (or builds it with `BUILD_LOCALLY=1`).
 2. Creates the `paperless` network if it's missing, then starts the other projects in order: the database (waiting until it's healthy, then running the users script), storage, auxiliaries and the proxy. Those already running are left alone unless `git pull` changed their settings or image.
-3. Migrates and seeds the permissions as `migration_user`.
-4. Replaces the app's containers and waits until they're healthy, then records the tag as `IMAGE_TAG` in `.env`.
+3. Puts up the maintenance page, and stops the queue worker and scheduler (giving running jobs a minute), so no old code writes while the schema changes.
+4. Migrates, checks `app_user`'s grants and seeds the permissions as `migration_user`. (`--force` on `migrate` and `db:seed` only skips their "this is production, are you sure?" prompt.)
+5. Replaces the app's containers and waits until they're healthy, takes the page down, then records the tag as `IMAGE_TAG` in `.env`.
 
-If migrating fails, the app's containers aren't replaced, but migrations that finished before the failure stay. To go back to an earlier build: `./deploy.sh deploy-<an earlier day>`.
+If anything fails, the maintenance page stays up, since the previous version can't be trusted on a half-migrated schema; migrations that finished before the failure stay. Fix it and deploy again, or `./maintenance.sh off` to let people back in. To go back to an earlier build: `./deploy.sh deploy-<an earlier day>`.
+
+## The maintenance page
+
+A static page (`proxy/maintenance/maintenance.html`), served by a small unprivileged nginx in the proxy project with a `503` and `Retry-After`, so it keeps serving while the app's containers are replaced and needs neither the app nor the database. Traefik shows it:
+
+- **While maintenance is on:** `maintenance.sh on` copies `proxy/maintenance/maintenance.yml` into `proxy/dynamic/`, which Traefik watches; that router outranks every other and sends the platform, every organization and `ws.` to the page. Storage (`s3.`) carries on, since the app reaches it through Traefik and setup steps run while the page is up still need it. `deploy.sh` and `restore.sh` switch it on and off themselves.
+- **Whenever the app is down:** the app's router comes from its container's labels, so it's there only while a healthy app container is. `proxy/dynamic/fallback.yml`, the lowest-priority router, catches every request when it isn't (stopped, starting, unhealthy), and its `app-down` middleware turns the app's gateway errors (`502`, `504`) into the page too. The app's own `503`s pass through.
+
+```bash
+./maintenance.sh on        # for work by hand: a Postgres upgrade, migrations run yourself
+./maintenance.sh status    # whether it's switched on, and whether the page is what people see
+./maintenance.sh off
+```
+
+`on` and `off` wait up to 20 seconds for Traefik to show or drop the page, asking through Traefik on the server itself. The page reloads itself every 30 seconds, so people come back to the app on their own.
+
+**What it doesn't do:** platform admins are kept out too (an in-app maintenance mode that lets them through is on the roadmap), and the storage webhook reaches the app directly, not through Traefik, so an upload finished while the app is down waits for the stale-upload check (`CheckStaleUploads`).
 
 ## Day-to-day commands
 
