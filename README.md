@@ -328,10 +328,10 @@ Locally, Paperless runs over HTTPS behind [Traefik](https://traefik.io/), the sa
 
     ```bash
     cp .env.example .env
-    cp infra/.env.example infra/.env
+    cp infra/dev/.env.example infra/dev/.env
     ```
 
-    Give the database's three logins passwords in `infra/.env` (hex: `openssl rand -hex 16`), and put the same `APP_USER_PASSWORD` and `MIGRATION_USER_PASSWORD` in `.env`'s `DATABASE_URL` and `MIGRATION_DATABASE_URL`. See [Database users](#database-users).
+    Give the database's three logins passwords in `infra/dev/.env` (hex: `openssl rand -hex 16`), and put the same `APP_USER_PASSWORD` and `MIGRATION_USER_PASSWORD` in `.env`'s `DATABASE_URL` and `MIGRATION_DATABASE_URL`. See [Database users](#database-users).
 
 3. Create the certificate, before starting Traefik so it picks the certificate up:
 
@@ -339,12 +339,12 @@ Locally, Paperless runs over HTTPS behind [Traefik](https://traefik.io/), the sa
     laravel dev:certs
     ```
 
-    This trusts mkcert's local certificate authority (it may ask for your sudo password once) and writes a certificate for `paperless.localhost` and `*.paperless.localhost` to `infra/certs/`.
+    This trusts mkcert's local certificate authority (it may ask for your sudo password once) and writes a certificate for `paperless.localhost` and `*.paperless.localhost` to `infra/dev/proxy/certs/`.
 
-4. Start PostgreSQL, RustFS, Mailpit and Traefik:
+4. Start PostgreSQL, RustFS, ClamAV, Mailpit and Traefik, each a Compose project of its own ([`infra/README.md`](infra/README.md#the-projects)):
 
     ```bash
-    docker compose -f infra/docker-compose.yml up -d
+    infra/dev/compose.sh all up -d
     ```
 
 5. Migrate, provision storage, and seed the development data:
@@ -361,12 +361,12 @@ Locally, `MAIL_MAILER=mailpit` sends every email to the Mailpit container instea
 
 #### Database users
 
-[`infra/README.md`](infra/README.md) has the local setup step by step: setting up from scratch, starting again and migrating. Locally, as in production ([`infra/production/README.md`](infra/production/README.md)), the app logs in as `app_user`, which reads and writes rows in every table but can't create, alter, drop or truncate one, and migrations log in as `migration_user`, which owns every table. `infra/postgres/create-users.sh` makes both: Postgres runs it on a new volume, and on an existing one `docker compose -f infra/docker-compose.yml exec postgres /docker-entrypoint-initdb.d/create-users.sh` makes them and hands every existing table to `migration_user` (run it again after changing a password in `infra/.env`). To switch a setup made before the users existed, run `infra/setup-local-database-users.sh`: it adds the two passwords to `infra/.env` if missing, points `.env`'s `DATABASE_URL` at `app_user` and sets `MIGRATION_DATABASE_URL`, backing both files up to a temporary folder first, then recreates the Postgres container (the data stays) and runs the users script. `app_user` gets new tables through default privileges for what `migration_user` creates, so migrate as `migration_user`, never the superuser:
+[`infra/dev/README.md`](infra/dev/README.md) has the local setup step by step: setting up from scratch, starting again and migrating. Locally, as in production ([`infra/production/README.md`](infra/production/README.md)), the app logs in as `app_user`, which reads and writes rows in every table but can't create, alter, drop or truncate one, and migrations log in as `migration_user`, which owns every table. `infra/postgres/create-users.sh` makes both: Postgres runs it on a new volume, and on an existing one `infra/dev/compose.sh database exec postgres /docker-entrypoint-initdb.d/create-users.sh` makes them and hands every existing table to `migration_user` (run it again after changing a password in `infra/dev/.env`). To switch a setup made before the users existed, run `infra/dev/setup-local-database-users.sh`: it adds the two passwords to `infra/dev/.env` if missing, points `.env`'s `DATABASE_URL` at `app_user` and sets `MIGRATION_DATABASE_URL`, backing both files up to a temporary folder first, then recreates the Postgres container (the data stays) and runs the users script. `app_user` gets new tables through default privileges for what `migration_user` creates, so migrate as `migration_user`, never the superuser:
 
 ```bash
 scripts/migrate.sh                    # migrate, as MIGRATION_DATABASE_URL
 scripts/migrate.sh migrate:fresh      # or any command: migrate:status, db:seed permissions, ...
-docker compose -f infra/docker-compose.yml --profile migrate run --rm --build migrate   # from the production image, as production does
+infra/dev/compose.sh app --profile migrate run --rm --build migrate   # from the production image, as production does
 ```
 
 The last builds the production image, so it's slow. A table created as the superuser by mistake leaves the app with "permission denied" on it until the users script runs again. Tests (`TEST_DATABASE_URL`) still use the superuser, on databases of their own.
@@ -383,13 +383,13 @@ The last builds the production image, so it's slow. A table created as the super
 | `https://s3.paperless.localhost`     | RustFS, for signed upload and download URLs       |
 | `http://localhost:8025`              | Mailpit: every email the app sends, rendered      |
 
-Traefik (`infra/traefik/dynamic.yml`) forwards the app, Vite and Reverb to the processes `laravel dev` runs on your machine (ports 8000, 5173 and 8080), and `s3.` to the RustFS container. It routes on the first label of the host, so `vite`, `ws` and `s3` can't be organization subdomains. The certificate covers one level of subdomains: `acme.paperless.localhost` works, `a.b.paperless.localhost` doesn't.
+Traefik (`infra/dev/proxy/dynamic.yml`) forwards the app, Vite and Reverb to the processes `laravel dev` runs on your machine (ports 8000, 5173 and 8080), and `s3.` to the RustFS container. It routes on the first label of the host, so `vite`, `ws` and `s3` can't be organization subdomains. The certificate covers one level of subdomains: `acme.paperless.localhost` works, `a.b.paperless.localhost` doesn't.
 
 The app trusts the `X-Forwarded-*` headers Traefik sends only from the addresses in `TRUSTED_PROXIES`, so it knows requests used HTTPS and builds `https://` links.
 
 #### Troubleshooting
 
-- **Certificate warning:** the certificate was created after Traefik started. Run `docker compose -f infra/docker-compose.yml restart traefik`. If the warning stays, restart the browser so it reloads mkcert's authority.
+- **Certificate warning:** the certificate was created after Traefik started. Run `infra/dev/compose.sh proxy restart traefik`. If the warning stays, restart the browser so it reloads mkcert's authority.
 - **`502 Bad Gateway`:** Traefik can't reach the app or a dev server. Check that `laravel dev` is running, and that a firewall such as `ufw` allows connections from Docker to ports 8000, 5173 and 8080.
 - **Port 443 is in use**, or rootless Docker can't bind it: free the port. The URLs assume 443.
 - **Uploads or `laravel setup` fail to reach storage:** the app connects to `https://s3.paperless.localhost` itself, so your system resolver, not only the browser, must resolve `*.localhost`. Check with `getent hosts s3.paperless.localhost` (systemd-resolved does this by default).
@@ -417,7 +417,7 @@ Run any of these with `laravel <command>`, or `cargo run -- <command>` without t
 | `migrate`                                           | Applies the migrations in `database/migrations`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | After pulling changes that add migrations.                                                                                                                         |
 | `setup`                                             | Creates the storage bucket named by `AWS_BUCKET` if it's missing, and points its upload notifications at the app's webhook (`/api/webhooks/rustfs`).                                                                                                                                                                                                                                                                                                                                                                                                  | Once per environment, and again if the bucket or webhook changes.                                                                                                  |
 | `mail:test <address>`                               | Sends a test email through the configured mailer, straight away. Warns when the mailer is `log` or `mailpit`, which deliver to no real inbox.                                                                                                                                                                                                                                                                                                                                                                                                         | After setting up a mail provider, or when email seems not to arrive.                                                                                               |
-| `dev:certs`                                         | Trusts mkcert's local certificate authority and writes a certificate for `PLATFORM_DOMAIN` and its subdomains to `infra/certs/`, for Traefik. Skips if one exists; `--force` replaces it. Refuses to run outside `APP_ENV=local`.                                                                                                                                                                                                                                                                                                                     | Once per machine, before starting Traefik, or after changing `PLATFORM_DOMAIN`.                                                                                    |
+| `dev:certs`                                         | Trusts mkcert's local certificate authority and writes a certificate for `PLATFORM_DOMAIN` and its subdomains to `infra/dev/proxy/certs/`, for Traefik. Skips if one exists; `--force` replaces it. Refuses to run outside `APP_ENV=local`.                                                                                                                                                                                                                                                                                                                     | Once per machine, before starting Traefik, or after changing `PLATFORM_DOMAIN`.                                                                                    |
 | `dev:workflow-races`                                | Races workflow actions against each other on the real database (the last two approvals of a level, the same approval twice, an approval and a rejection, two starts, two new workflows for one document, discarding a draft while it starts, a recall and an approval, two recalls), each call committing on its own connection, and checks every outcome. Runs each race 20 times (`--rounds` to change), deletes everything it made, and exits `1` if any round failed. Refuses to run outside `APP_ENV=local`.                                     | After changing how workflows start or decide. Automated tests can't catch these races: each runs in one uncommitted transaction.                                   |
 | `setup:fresh:dev`                                   | Runs `dev:certs`, `migrate`, `setup`, `db:seed permissions`, `platform:admin`, `organization:create` for Eggbase and Acme, `user:create` and `demo:admin` for the eggbase.net accounts (password `password`), `demo:users` for Eggbase and Acme, `settings:defaults`, `settings:set two_factor_exempt_emails` (the demo accounts), `feature:enable` for `registration`, `telegram`, `ops_telegram` and `telegram_server_name`, and `settings:set telegram_server_name testing` in order, stopping at the first failure. Refuses to run in production. | To set up a new local environment.                                                                                                                                 |
 | `demo:admin <email> --tenant <slug>`                | Creates the demo account as the organization's Admin, points Prefilled sign-in at it with `--password` (or a random one, kept by later runs) and switches it on. The organization must be on the platform domain; platform admins are refused.                                                                                                                                                                                                                                                                                                        | Locally (through `setup:fresh:dev`) and on staging.                                                                                                                |
@@ -519,7 +519,7 @@ laravel mail:test you@example.com
 
 ## Deploying to a server
 
-`infra/production/` runs Paperless on one Linux server with Docker Compose. Traefik serves HTTPS with a wildcard Let's Encrypt certificate, and the stack includes the app, a queue worker, a scheduler, Reverb, PostgreSQL, RustFS and nightly backups. Email goes through Resend. The `Dockerfile` at the root builds one image whose command picks the role: no command serves the app, `queue:work` works the queue, `schedule:work` runs scheduled tasks (such as checking stalled uploads every five minutes) and `reverb:start` runs Reverb.
+`infra/production/` runs Paperless on one Linux server with Docker Compose. Traefik serves HTTPS with a wildcard Let's Encrypt certificate, and the stack includes the app, a queue worker, a scheduler, Reverb, PostgreSQL, RustFS, ClamAV and nightly backups, in Compose projects by how often they change: a deploy replaces only the app's ([`infra/README.md`](infra/README.md#the-projects)). Email goes through Resend. The `Dockerfile` at the root builds one image whose command picks the role: no command serves the app, `queue:work` works the queue, `schedule:work` runs scheduled tasks (such as checking stalled uploads every five minutes) and `reverb:start` runs Reverb.
 
 | Address                | Serves                                       |
 | ---------------------- | -------------------------------------------- |
@@ -542,7 +542,7 @@ git clone <this repository> paperless && cd paperless/infra/production
 cp database/.env.example database/.env # the database's three passwords: openssl rand -hex 32
 cp .env.example .env                   # fill in every value; APP_USER_PASSWORD as in database/.env
 ./deploy.sh deploy-2026-12-09          # a published tag (below): start the database, migrate, start
-docker compose logs -f traefik         # wait for the certificate: "Register..." then no ACME errors
+./compose.sh proxy logs -f traefik     # wait for the certificate: "Register..." then no ACME errors
 
 docker compose run --rm app setup:fresh:prod you@example.com --name "Your Name"
 docker compose run --rm app mail:test you@example.com
@@ -564,7 +564,7 @@ The **Publish** workflow builds that commit and pushes `ghcr.io/zxeenu/paperless
 cd paperless && git pull && infra/production/deploy.sh deploy-2026-12-09
 ```
 
-`git pull` only brings compose and Traefik changes; the code comes in the image. `deploy.sh` pulls the image, runs migrations and the permissions seeder, then restarts every container and waits for them to become healthy. Only then does it record the tag as `IMAGE_TAG` in `.env`, so later `docker compose` commands use the same image. It keeps the five newest images on disk; the registry keeps them all. Running uploads and in-flight requests get the server's shutdown grace period. Nothing about the domain is built into the image: Reverb's public address comes from `.env` at runtime, so changing `DOMAIN` or `REVERB_APP_KEY` needs only `docker compose up -d`.
+`git pull` only brings compose and Traefik changes; the code comes in the image. `deploy.sh` pulls the image, runs migrations and the permissions seeder, then replaces the app's containers and waits for them to become healthy; the database, storage, ClamAV and Traefik are projects of their own and keep running. Only then does it record the tag as `IMAGE_TAG` in `.env`, so later `docker compose` commands use the same image. It keeps the five newest images on disk; the registry keeps them all. Running uploads and in-flight requests get the server's shutdown grace period. Nothing about the domain is built into the image: Reverb's public address comes from `.env` at runtime, so changing `DOMAIN` or `REVERB_APP_KEY` needs only `docker compose up -d`.
 
 ### Rolling back
 
@@ -600,7 +600,7 @@ BUILD_LOCALLY=1 infra/production/deploy.sh deploy-<name>
 
 ### The database
 
-PostgreSQL runs in its own Compose project, `infra/production/database/`, set up before the rest and left running across deploys: `deploy.sh` and `restore.sh` start it first (`docker compose up -d --wait` there does the same by hand). Its settings are in `database/.env`, apart from the main `.env`, which never holds the superuser's password. The app's services reach it as `postgres` on the `paperless-database` network, which only they and the database are on and which has no internet access.
+PostgreSQL runs in its own Compose project, `infra/production/database/`, set up before the rest and left running across deploys: `deploy.sh` and `restore.sh` start it first (`./compose.sh database up -d --wait` from `infra/production` does the same by hand). Its settings are in `database/.env`, apart from the main `.env`, which never holds the superuser's password. The app's services reach it as `postgres` on the `paperless-database` network, which only they and the database are on and which has no internet access.
 
 Three logins, made by `infra/postgres/create-users.sh`, which Postgres runs by itself on a new volume:
 
@@ -674,8 +674,8 @@ The recovery point is up to a day (the nightly backup); the recovery time is wha
 RustFS authenticates each upload notification with `RUSTFS_WEBHOOK_TOKEN`, and the app checks it. Outside local development the app refuses to start if the token is shorter than 32 characters or still the `.env.example` value. To change it without missing an upload:
 
 1. In `infra/production/.env`, move the current token to `RUSTFS_WEBHOOK_TOKEN_PREVIOUS` and put a new one (`openssl rand -hex 32`) in `RUSTFS_WEBHOOK_TOKEN`.
-2. `docker compose up -d`. The app accepts both tokens, and RustFS restarts sending the new one; notifications it queued before restarting still carry the old one.
-3. Once uploads complete normally (a few minutes), empty `RUSTFS_WEBHOOK_TOKEN_PREVIOUS` and run `docker compose up -d` again. An upload whose notification was refused meanwhile is still finished by the stale-upload check within five minutes.
+2. From `infra/production`, `docker compose up -d && ./compose.sh storage up -d`. The app accepts both tokens, and RustFS restarts sending the new one; notifications it queued before restarting still carry the old one.
+3. Once uploads complete normally (a few minutes), empty `RUSTFS_WEBHOOK_TOKEN_PREVIOUS` and run `docker compose up -d` again (the app only; RustFS no longer uses the old token). An upload whose notification was refused meanwhile is still finished by the stale-upload check within five minutes.
 
 ### Malware scanning
 
@@ -773,29 +773,29 @@ Two checks run daily, each telling the ops group when it finds something:
 
 ### Backups
 
-Everything worth keeping is in two Docker volumes: `paperless-production_postgres-data` (records, audit trails; the database project's) and `rustfs-data` (every document, signed copy and signature). Each references the other, so back them up together, with the writers stopped for the minute it takes:
+Everything worth keeping is in two Docker volumes: `paperless-production_postgres-data` (records, audit trails; the database project's) and `paperless-storage_rustfs-data` (every document, signed copy and signature; the storage project's). Each references the other, so back them up together, with the writers stopped for the minute it takes:
 
 ```bash
 cd infra/production && day=$(date +%F)
-docker compose stop app queue scheduler rustfs
-docker compose -f database/docker-compose.yml exec -T postgres pg_dump -U paperless -Fc paperless > paperless-$day.dump
-docker run --rm -v paperless-production_rustfs-data:/data:ro -v "$PWD":/backup alpine \
+docker compose stop app queue scheduler && ./compose.sh storage stop
+./compose.sh database exec -T postgres pg_dump -U paperless -Fc paperless > paperless-$day.dump
+docker run --rm -v paperless-storage_rustfs-data:/data:ro -v "$PWD":/backup alpine \
     tar czf /backup/rustfs-$day.tar.gz -C /data .
-docker compose start rustfs app queue scheduler
+./compose.sh storage start && docker compose start app queue scheduler
 ```
 
 Copy both files off the server. To restore a pair:
 
 ```bash
-docker compose stop app queue scheduler reverb rustfs
+docker compose stop app queue scheduler reverb && ./compose.sh storage stop
 # As migration_user, so the tables are its own and app_user's grants apply (The database).
-docker compose -f database/docker-compose.yml exec -T postgres \
+./compose.sh database exec -T postgres \
     psql -U migration_user -d paperless -c 'DROP SCHEMA public CASCADE' -c 'CREATE SCHEMA public'
-docker compose -f database/docker-compose.yml exec -T postgres \
+./compose.sh database exec -T postgres \
     pg_restore -U migration_user -d paperless --no-owner --no-privileges < paperless-<day>.dump
-docker run --rm -v paperless-production_rustfs-data:/data -v "$PWD":/backup alpine \
+docker run --rm -v paperless-storage_rustfs-data:/data -v "$PWD":/backup alpine \
     sh -c 'find /data -mindepth 1 -delete && tar xzf /backup/rustfs-<day>.tar.gz -C /data'
-docker compose up -d
+./compose.sh storage up -d && docker compose up -d
 ```
 
 A backup is only proven once it has been restored. Rehearse a restore on a scratch server before storing documents you can't lose, then check that an old document still opens and downloads.

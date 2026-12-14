@@ -1,0 +1,35 @@
+# The services the app uses on the side, a Compose project of its own so deploys of the app never
+# restart them: ClamAV, whose signatures take minutes to load after every start. Settings come from
+# ../.env; run it from infra/production through compose.sh:
+#
+#   ./compose.sh auxiliaries up -d
+name: paperless-auxiliaries
+
+services:
+    # The malware scanner (clamd, with freshclam updating its signatures), on the private network
+    # only. Loading the signatures takes a few minutes after a start; uploads wait meanwhile.
+    clamav:
+        image: clamav/clamav:1.4
+        restart: unless-stopped
+        # Docker otherwise keeps every log line forever, on the same disk as the documents.
+        logging:
+            driver: json-file
+            options:
+                max-size: "10m"
+                max-file: "3"
+        deploy:
+            resources:
+                limits:
+                    memory: 2G
+        volumes:
+            - clamav-data:/var/lib/clamav
+        networks: [paperless]
+
+networks:
+    # Shared by every project but the database's; compose.sh creates it (see lib.sh).
+    paperless:
+        name: paperless
+        external: true
+
+volumes:
+    clamav-data:

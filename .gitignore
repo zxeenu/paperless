@@ -17,4 +17,4 @@
 /.cargo/config.local.toml
 
 # Local HTTPS certificates from `laravel dev:certs`
-/infra/certs
+/infra/dev/proxy/certs

@@ -1,0 +1,84 @@
+# Traefik, the only thing facing the internet, and the read-only Docker API proxy it routes with.
+# A Compose project of its own, so it keeps serving while the app's containers are replaced.
+# Traefik finds the app, Reverb and RustFS by their labels on the shared `paperless` network.
+# Settings come from ../.env; run it from infra/production through compose.sh:
+#
+#   ./compose.sh proxy up -d --wait
+name: paperless-proxy
+
+# Docker otherwise keeps every log line forever, on the same disk as the documents.
+x-logging: &logging
+    driver: json-file
+    options:
+        max-size: "10m"
+        max-file: "3"
+
+services:
+    traefik:
+        image: traefik:v3.6
+        restart: unless-stopped
+        logging: *logging
+        deploy:
+            resources:
+                limits:
+                    memory: 256M
+        command:
+            - --providers.docker=true
+            - --providers.docker.endpoint=tcp://docker-api:2375
+            - --providers.docker.exposedbydefault=false
+            - --providers.docker.network=paperless
+            - --entrypoints.web.address=:80
+            - --entrypoints.web.http.redirections.entrypoint.to=websecure
+            - --entrypoints.web.http.redirections.entrypoint.scheme=https
+            - --entrypoints.websecure.address=:443
+            # Organizations live on subdomains, so one wildcard certificate covers them all.
+            # Let's Encrypt issues wildcards only through DNS, here Cloudflare's API.
+            - --certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:?}
+            - --certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json
+            - --certificatesresolvers.letsencrypt.acme.dnschallenge.provider=cloudflare
+            - --certificatesresolvers.letsencrypt.acme.dnschallenge.resolvers=1.1.1.1:53,1.0.0.1:53
+            - --log.level=INFO
+        environment:
+            CF_DNS_API_TOKEN: ${CLOUDFLARE_DNS_API_TOKEN:?}
+        ports:
+            - "80:80"
+            - "443:443"
+        volumes:
+            - letsencrypt:/letsencrypt
+        networks:
+            docker-api:
+            paperless:
+                # The app signs and uses storage links on s3.DOMAIN; this keeps those requests
+                # inside the server.
+                aliases:
+                    - s3.${DOMAIN:?}
+
+    # Traefik faces the internet, so it never touches the Docker socket: a read-only mount still
+    # exposes the whole Docker API, which is root on the host. This proxy answers only the read
+    # requests Traefik's routing needs (container lists and events) and refuses every write.
+    docker-api:
+        image: tecnativa/docker-socket-proxy:v0.5.0
+        restart: unless-stopped
+        logging: *logging
+        deploy:
+            resources:
+                limits:
+                    cpus: "0.25"
+                    memory: 64M
+        environment:
+            CONTAINERS: "1"
+            POST: "0"
+        volumes:
+            - /var/run/docker.sock:/var/run/docker.sock:ro
+        networks: [docker-api]
+
+networks:
+    docker-api:
+        internal: true
+    # Shared by every project but the database's; compose.sh creates it (see lib.sh).
+    paperless:
+        name: paperless
+        external: true
+
+volumes:
+    letsencrypt:

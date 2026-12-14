@@ -1,5 +1,7 @@
-# A production-like Paperless on one server. Every setting comes from .env next to this file;
-# see README "Deploying to a server".
+# The app's own Compose project on the server: the app, queue worker, scheduler, Reverb and
+# backups, the only containers a deploy replaces. The database, storage, auxiliaries (ClamAV) and
+# the proxy (Traefik) are projects of their own, left running across deploys; deploy.sh starts
+# them first. Every setting comes from .env next to this file; see README "Deploying to a server".
 name: paperless-production
 
 # Docker otherwise keeps every log line forever, on the same disk as the documents.
@@ -91,7 +93,8 @@ x-app: &app
         OPS_TIMEZONE: ${OPS_TIMEZONE:-UTC}
         OPS_HEARTBEAT_HOUR: ${OPS_HEARTBEAT_HOUR:-9}
         APP_VERSION: ${IMAGE_TAG}
-    # Postgres runs in its own project, which deploy.sh starts first, so it isn't a dependency here.
+    # Postgres, RustFS, ClamAV and Traefik run in their own projects, which deploy.sh starts first,
+    # so they aren't dependencies here.
     networks: [paperless, database]
 
 services:
@@ -156,67 +159,6 @@ services:
             traefik.http.middlewares.reverb-headers.headers.contentTypeNosniff: "true"
             traefik.http.services.reverb.loadbalancer.server.port: "8080"
 
-    # The malware scanner (clamd, with freshclam updating its signatures), on the private network
-    # only. Loading the signatures takes a few minutes after a start; uploads wait meanwhile.
-    clamav:
-        image: clamav/clamav:1.4
-        restart: unless-stopped
-        logging: *logging
-        deploy:
-            resources:
-                limits:
-                    memory: 2G
-        volumes:
-            - clamav-data:/var/lib/clamav
-        networks: [paperless]
-
-    rustfs:
-        image: rustfs/rustfs:1.0.7
-        restart: unless-stopped
-        logging: *logging
-        deploy:
-            resources:
-                limits:
-                    memory: 768M
-        command: /data
-        environment:
-            RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?}
-            RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?}
-            RUSTFS_ADDRESS: ":9000"
-            RUSTFS_CONSOLE_ADDRESS: ":9001"
-            RUSTFS_CONSOLE_ENABLE: "true"
-            RUSTFS_OBS_LOGGER_LEVEL: info
-            # Browsers upload from the platform and every organization's subdomain. RustFS takes
-            # only exact origins or "*", and organizations are created at runtime, so it must be
-            # "*". That mode never sends credentials; the signed URL alone grants access.
-            RUSTFS_CORS_ALLOWED_ORIGINS: "*"
-            # restore.sh turns it off while it refills the bucket, so restored files don't each
-            # call the app.
-            RUSTFS_NOTIFY_ENABLE: ${RUSTFS_NOTIFY_ENABLE:-true}
-            RUSTFS_NOTIFY_WEBHOOK_ENABLE_PRIMARY: "on"
-            RUSTFS_NOTIFY_WEBHOOK_ENDPOINT_PRIMARY: http://app:8000/api/webhooks/rustfs
-            RUSTFS_NOTIFY_WEBHOOK_AUTH_TOKEN_PRIMARY: ${RUSTFS_WEBHOOK_TOKEN:?}
-            RUSTFS_NOTIFY_WEBHOOK_QUEUE_DIR_PRIMARY: /data/notify-primary
-            RUSTFS_OUTBOUND_ALLOW_ORIGINS: http://app:8000
-        volumes:
-            - rustfs-data:/data
-        # The console, only through an SSH tunnel: ssh -L 9001:127.0.0.1:9001 server
-        ports:
-            - "127.0.0.1:9001:9001"
-        labels:
-            traefik.enable: "true"
-            traefik.http.routers.storage.rule: Host(`s3.${DOMAIN}`)
-            traefik.http.routers.storage.priority: "30"
-            traefik.http.routers.storage.entrypoints: websecure
-            traefik.http.routers.storage.tls: "true"
-            traefik.http.routers.storage.middlewares: storage-headers
-            traefik.http.middlewares.storage-headers.headers.stsSeconds: "31536000"
-            traefik.http.middlewares.storage-headers.headers.stsIncludeSubdomains: "true"
-            traefik.http.middlewares.storage-headers.headers.contentTypeNosniff: "true"
-            traefik.http.middlewares.storage-headers.headers.referrerPolicy: no-referrer
-            traefik.http.services.storage.loadbalancer.server.port: "9000"
-        networks: [paperless]
-
     # Nightly at BACKUP_HOUR: pg_dump, then a mirror of the bucket, into one encrypted restic
     # snapshot at BACKUP_REPOSITORY. See README "Backups and restoring".
     backup:
@@ -253,85 +195,20 @@ services:
         volumes:
             - backup-staging:/staging
             - backup-cache:/root/.cache/restic
-        depends_on:
-            rustfs:
-                condition: service_started
         networks: [paperless, database]
-
-    traefik:
-        image: traefik:v3.6
-        restart: unless-stopped
-        logging: *logging
-        deploy:
-            resources:
-                limits:
-                    memory: 256M
-        command:
-            - --providers.docker=true
-            - --providers.docker.endpoint=tcp://docker-api:2375
-            - --providers.docker.exposedbydefault=false
-            - --providers.docker.network=paperless-production_paperless
-            - --entrypoints.web.address=:80
-            - --entrypoints.web.http.redirections.entrypoint.to=websecure
-            - --entrypoints.web.http.redirections.entrypoint.scheme=https
-            - --entrypoints.websecure.address=:443
-            # Organizations live on subdomains, so one wildcard certificate covers them all.
-            # Let's Encrypt issues wildcards only through DNS, here Cloudflare's API.
-            - --certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:?}
-            - --certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json
-            - --certificatesresolvers.letsencrypt.acme.dnschallenge.provider=cloudflare
-            - --certificatesresolvers.letsencrypt.acme.dnschallenge.resolvers=1.1.1.1:53,1.0.0.1:53
-            - --log.level=INFO
-        environment:
-            CF_DNS_API_TOKEN: ${CLOUDFLARE_DNS_API_TOKEN:?}
-        ports:
-            - "80:80"
-            - "443:443"
-        volumes:
-            - letsencrypt:/letsencrypt
-        networks:
-            docker-api:
-            paperless:
-                # The app signs and uses storage links on s3.DOMAIN; this keeps those requests
-                # inside the server.
-                aliases:
-                    - s3.${DOMAIN}
-
-    # Traefik faces the internet, so it never touches the Docker socket: a read-only mount still
-    # exposes the whole Docker API, which is root on the host. This proxy answers only the read
-    # requests Traefik's routing needs (container lists and events) and refuses every write.
-    docker-api:
-        image: tecnativa/docker-socket-proxy:v0.5.0
-        restart: unless-stopped
-        logging: *logging
-        deploy:
-            resources:
-                limits:
-                    cpus: "0.25"
-                    memory: 64M
-        environment:
-            CONTAINERS: "1"
-            POST: "0"
-        volumes:
-            - /var/run/docker.sock:/var/run/docker.sock:ro
-        networks: [docker-api]
 
 networks:
     # The database project's network (database/docker-compose.yml), which it must create first.
     database:
         name: paperless-database
         external: true
-    docker-api:
-        internal: true
+    # Shared with storage, auxiliaries and the proxy; compose.sh creates it, on 172.30.0.0/24
+    # (TRUSTED_PROXIES above). See lib.sh.
     paperless:
-        ipam:
-            config:
-                - subnet: 172.30.0.0/24
+        name: paperless
+        external: true
 
 volumes:
-    rustfs-data:
-    clamav-data:
-    letsencrypt:
     # Last night's dump and bucket mirror, kept so the next run copies only what changed.
     backup-staging:
     backup-cache:

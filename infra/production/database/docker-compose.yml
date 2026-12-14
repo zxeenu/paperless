@@ -10,7 +10,7 @@ name: paperless-database
 
 services:
     postgres:
-        image: postgres:17-alpine
+        image: postgres:19-alpine
         restart: unless-stopped
         # Docker otherwise keeps every log line forever, on the same disk as the documents.
         logging:
@@ -35,7 +35,9 @@ services:
             MIGRATION_USER_PASSWORD: ${MIGRATION_USER_PASSWORD:?}
             APP_USER_PASSWORD: ${APP_USER_PASSWORD:?}
         volumes:
-            - postgres-data:/var/lib/postgresql/data
+            # From Postgres 18 the data lives in a folder per major version (PGDATA is
+            # /var/lib/postgresql/19/docker), so the volume holds the parent.
+            - postgres-data:/var/lib/postgresql
             - ../../postgres/create-users.sh:/docker-entrypoint-initdb.d/create-users.sh:ro
         healthcheck:
             test: ["CMD-SHELL", "pg_isready -U paperless -d paperless"]

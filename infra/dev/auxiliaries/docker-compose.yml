@@ -1,0 +1,33 @@
+# The services the app uses on the side, for local development: ClamAV and Mailpit. Settings come
+# from infra/dev/.env; run them through infra/dev/compose.sh:
+#
+#   infra/dev/compose.sh auxiliaries up -d
+name: paperless-dev-auxiliaries
+
+services:
+    # The malware scanner. It needs 1-2 GB of memory and a few minutes to load its signatures after
+    # a start. Uploads are scanned only with CLAMAV_ADDRESS=127.0.0.1:3310 in .env; without it they
+    # complete unscanned in development.
+    clamav:
+        image: clamav/clamav:1.4
+        container_name: paperless-clamav
+        restart: unless-stopped
+        ports:
+            - "127.0.0.1:${CLAMAV_PORT:-3310}:3310"
+        volumes:
+            - clamav-data:/var/lib/clamav
+
+    # Catches every email the app sends with MAIL_MAILER=mailpit; read them at http://localhost:8025.
+    mailpit:
+        image: axllent/mailpit:latest
+        container_name: paperless-mailpit
+        restart: unless-stopped
+        environment:
+            MP_MAX_MESSAGES: 5000
+        ports:
+            - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
+volumes:
+    clamav-data:
+        # Named for the project it had before the split, so the signatures needn't download again.
+        name: paperless_clamav-data

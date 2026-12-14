@@ -1,0 +1,45 @@
+# PostgreSQL for local development, a project of its own as in production. Settings come from
+# infra/dev/.env; run it through infra/dev/compose.sh, which passes that file:
+#
+#   infra/dev/compose.sh database up -d --wait
+name: paperless-dev-database
+
+services:
+    postgres:
+        image: postgres:19-alpine
+        container_name: paperless-postgres
+        restart: unless-stopped
+        environment:
+            POSTGRES_DB: ${POSTGRES_DB}
+            # The superuser: only the users script and tests log in as it. Its password is only needed
+            # to create a new volume and for tests on Postgres (TEST_DATABASE_URL).
+            POSTGRES_USER: ${POSTGRES_USER}
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+            # For the users script (infra/README.md), on a new volume or when run again with
+            # `infra/dev/compose.sh database exec postgres /docker-entrypoint-initdb.d/create-users.sh`.
+            MIGRATION_USER_PASSWORD: ${MIGRATION_USER_PASSWORD:-}
+            APP_USER_PASSWORD: ${APP_USER_PASSWORD:-}
+        ports:
+            - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+        volumes:
+            # From Postgres 18 the data lives in a folder per major version (PGDATA is
+            # /var/lib/postgresql/19/docker), so the volume holds the parent.
+            - postgres-data:/var/lib/postgresql
+            - ../../postgres/create-users.sh:/docker-entrypoint-initdb.d/create-users.sh:ro
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+            interval: 5s
+            timeout: 5s
+            retries: 5
+        networks: [database]
+
+networks:
+    # For the `migrate` service (../docker-compose.yml). The app itself runs on your machine and
+    # uses the published port.
+    database:
+        name: paperless-dev-database
+
+volumes:
+    postgres-data:
+        # Named for the project it had before the split, so the data carries over.
+        name: paperless_postgres-data

@@ -1,0 +1,30 @@
+# The app's own project for local development. The app runs on your machine with `laravel dev`, so
+# this holds only a `migrate` service: migrations from the production image, as production runs
+# them, as migration_user on the database's network. A release build, so slow;
+# `scripts/migrate.sh` does the same from your machine.
+#
+#   infra/dev/compose.sh app --profile migrate run --rm --build migrate
+#   infra/dev/compose.sh app --profile migrate run --rm migrate migrate:status
+name: paperless-dev
+
+services:
+    migrate:
+        profiles: [migrate]
+        build:
+            context: ../..
+        image: paperless-local
+        command: ["migrate", "--force"]
+        restart: "no"
+        env_file:
+            - path: ../../.env
+              required: false
+        environment:
+            DB_CONNECTION: postgres
+            DATABASE_URL: postgres://migration_user:${MIGRATION_USER_PASSWORD:-}@postgres:5432/${POSTGRES_DB}
+        networks: [database]
+
+networks:
+    # The database project's (database/docker-compose.yml); start it first.
+    database:
+        name: paperless-dev-database
+        external: true

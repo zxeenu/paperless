@@ -1,13 +1,14 @@
 #!/usr/bin/env sh
-# Rolls out a published image: pulls ghcr.io/…:<tag> (built by CI from a deploy-* tag), runs
-# migrations, then restarts every container. The tag goes into .env, so later `docker compose`
+# Rolls out a published image: pulls ghcr.io/…:<tag> (built by CI from a deploy-* tag), starts
+# the other projects (database, storage, auxiliaries, proxy) if they aren't running, runs
+# migrations, then replaces the app's containers. The tag goes into .env, so later `docker compose`
 # commands use the same image, and rolling back is ./deploy.sh <an earlier tag>.
 #
 #   ./deploy.sh deploy-2026-12-09
 #   BUILD_LOCALLY=1 ./deploy.sh deploy-2026-12-09     # build here instead of pulling
 set -eu
 cd "$(dirname "$0")"
-. database/lib.sh
+. ./lib.sh
 
 if [ $# -ne 1 ]; then
     echo "Usage: $0 <tag>, such as deploy-2026-12-09 (see the repository's tags or GHCR)." >&2
@@ -27,8 +28,7 @@ fi
 docker image inspect "$image:$IMAGE_TAG" >/dev/null
 docker compose build backup
 
-start_database
-docker compose up -d rustfs docker-api traefik
+start_dependencies
 # As migration_user, the only one that can change tables; the app keeps app_user.
 (
     use_migration_user

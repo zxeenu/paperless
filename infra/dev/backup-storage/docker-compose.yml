@@ -1,0 +1,34 @@
+# A second RustFS that stands in for Cloudflare R2, for rehearsing backups and restores on your
+# machine: the production stack's `backup` container writes its restic repository here instead of
+# to the real bucket. Its own keys and volume, apart from the app's storage, and not part of
+# `compose.sh all`, since only a rehearsal needs it. See README "Rehearsing backups locally".
+#
+#   infra/dev/compose.sh backup-storage up -d
+name: paperless-dev-backup-storage
+
+services:
+    rustfs:
+        image: rustfs/rustfs:1.0.7
+        container_name: paperless-backup-storage
+        restart: unless-stopped
+        command: /data
+        environment:
+            RUSTFS_ACCESS_KEY: ${BACKUP_STORAGE_ACCESS_KEY:?set it in infra/dev/.env}
+            RUSTFS_SECRET_KEY: ${BACKUP_STORAGE_SECRET_KEY:?set it in infra/dev/.env}
+            RUSTFS_ADDRESS: ":9000"
+            RUSTFS_CONSOLE_ADDRESS: ":9001"
+            RUSTFS_CONSOLE_ENABLE: "true"
+            RUSTFS_OBS_LOGGER_LEVEL: info
+        ports:
+            # Other containers reach the API as host.docker.internal. With Docker Desktop that
+            # reaches ports published on 127.0.0.1; with Docker Engine on Linux it's the bridge's
+            # address (172.17.0.1, see `ip -4 addr show docker0`), so set BACKUP_STORAGE_HOST
+            # to that. Either way nothing outside this machine reaches it.
+            - "${BACKUP_STORAGE_HOST:-127.0.0.1}:${BACKUP_STORAGE_PORT:-9000}:9000"
+            - "127.0.0.1:${BACKUP_STORAGE_CONSOLE_PORT:-9004}:9001"
+        volumes:
+            - backup-storage-data:/data
+
+volumes:
+    backup-storage-data:
+        name: paperless-dev_backup-storage-data

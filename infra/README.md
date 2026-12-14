@@ -1,101 +1,61 @@
-# Local development infrastructure
+# Infrastructure
 
-The containers Paperless needs on your machine: PostgreSQL, RustFS (storage), ClamAV (malware scanning), Mailpit (email) and Traefik (HTTPS on `*.paperless.localhost`). The app itself runs on your machine with `laravel dev`, not in a container. Commands run from the repository root. For the server, see [`production/README.md`](production/README.md).
+The containers Paperless runs with, on your machine and on the server. Each environment has its own folder; what both share is here.
 
-## What's here
+| Path                       | What it is                                                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| [`dev/`](dev/README.md)    | Local development: the services `laravel dev` uses on your machine.                                                            |
+| [`production/`](production/README.md) | The server: the same services, plus the app itself, its queue worker, scheduler, Reverb and nightly backups.        |
+| `postgres/create-users.sh` | Makes `migration_user` and `app_user` (below). Postgres runs it on a new volume, in both environments.                         |
 
-| Path                            | What it is                                                                                        |
-| ------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `docker-compose.yml`            | The containers above, plus a `migrate` service behind the `migrate` profile.                      |
-| `.env`                          | Their settings: the database's three passwords, RustFS's keys, ports. Copied from `.env.example`. |
-| `setup-local-database-users.sh` | Points the root `.env` at the two database users and makes them (below).                          |
-| `postgres/create-users.sh`      | Makes `migration_user` and `app_user`. Postgres runs it on a new volume; production runs it too.  |
-| `traefik/dynamic.yml`           | Traefik's routes to `laravel dev`'s processes and to RustFS.                                      |
-| `certs/`                        | The certificate `laravel dev:certs` writes for `paperless.localhost` and its subdomains.          |
-| `production/`                   | The server's setup. Not used locally.                                                             |
+## The projects
+
+Both environments split the containers into Compose projects by how often they change, so restarting or redeploying one never recreates another. A deploy replaces only the app's containers; the database, the stored files, the scanner and the proxy keep running.
+
+| Project       | Folder         | Services                                                    | On the server            | Locally                      |
+| ------------- | -------------- | ----------------------------------------------------------- | ------------------------ | ---------------------------- |
+| `database`    | `database/`    | PostgreSQL                                                  | `paperless-database`     | `paperless-dev-database`     |
+| `storage`     | `storage/`     | RustFS (S3-compatible storage)                              | `paperless-storage`      | `paperless-dev-storage`      |
+| `auxiliaries` | `auxiliaries/` | ClamAV, and Mailpit locally                                 | `paperless-auxiliaries`  | `paperless-dev-auxiliaries`  |
+| `proxy`       | `proxy/`       | Traefik, and on the server the read-only Docker API it uses | `paperless-proxy`        | `paperless-dev-proxy`        |
+| `app`         | the folder     | On the server: app, queue, scheduler, Reverb, backup. Locally: only a `migrate` service, as the app runs on your machine. | `paperless-production` | `paperless-dev` |
+
+They start in that order, since each one needs those before it. Compose's `depends_on` doesn't reach across projects, so the order is kept by `compose.sh all …` (both environments) and by `deploy.sh` and `restore.sh` on the server.
+
+Locally there's also `backup-storage`, a second RustFS standing in for R2 when rehearsing backups ([`dev/README.md`](dev/README.md#rehearsing-backups-locally)); it isn't part of `all`. Local projects and networks are named `paperless-dev…`, so the production stack can run on the same machine for a rehearsal without either touching the other's.
+
+Each environment has a `compose.sh` that runs `docker compose` on one project, or on all of them in order (stopping in reverse), with the right env file:
+
+```bash
+infra/dev/compose.sh all up -d              # on your machine, from the repository root
+infra/production/compose.sh storage logs -f # on the server; from infra/production, ./compose.sh
+```
+
+### Networks
+
+Projects find each other on two networks, both made outside any one project, so taking a project down never disconnects the others (locally they're `paperless-dev` and `paperless-dev-database`):
+
+- **`paperless`**: everything but the database. Traefik routes to the app, Reverb and RustFS through their labels (production) or `dynamic.yml` (development), RustFS calls the app's upload webhook, and the app reaches ClamAV. `compose.sh` creates it when it's missing; on the server with the subnet `172.30.0.0/24`, which the app trusts as its proxies (`TRUSTED_PROXIES`).
+- **`paperless-database`**: the database and whatever logs in to it. The database project creates it (on the server it has no internet access), so start that project first.
+
+### Env files
+
+Every project in an environment reads that environment's one `.env`, except the server's database, which keeps its passwords in `production/database/.env`. Interpolation takes the shell's environment over the file, which is how `restore.sh` turns RustFS's upload notifications off for a while.
 
 ## The database users
 
-As in production, the app never logs in as the superuser:
+The app never logs in as the superuser. Three logins, with fixed names; only their passwords come from the env files:
 
-The two users' names are fixed; only their passwords come from `infra/.env`. The superuser and the database are named by `POSTGRES_USER` and `POSTGRES_DB` (`paperless` in the example). From your machine, the host is `localhost` and the port `POSTGRES_PORT` (5433).
+| Login            | Used by                                                                         | Can                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `paperless`      | The users script; locally also tests on Postgres (`TEST_DATABASE_URL`)          | Everything (the superuser).                                                            |
+| `migration_user` | Migrations, `db:seed permissions` and restores                                  | Owns every table: create, alter, drop, truncate, triggers.                             |
+| `app_user`       | The app, queue worker, scheduler, Reverb, nightly dumps and every other command | Read, add, change and delete rows in every table, including future ones. Owns nothing. |
 
-| Login            | Password (`infra/.env`)   | Used by                                                         | Can                                                                                    |
-| ---------------- | ------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `paperless`      | `POSTGRES_PASSWORD`       | The users script, and tests on Postgres (`TEST_DATABASE_URL`)   | Everything (the superuser).                                                            |
-| `migration_user` | `MIGRATION_USER_PASSWORD` | Migrations and `db:seed permissions` (`MIGRATION_DATABASE_URL`) | Owns every table: create, alter, drop, truncate, triggers.                             |
-| `app_user`       | `APP_USER_PASSWORD`       | The app, `laravel dev` and every other command (`DATABASE_URL`) | Read, add, change and delete rows in every table, including future ones. Owns nothing. |
+`app_user` gets new tables through default privileges for whatever `migration_user` creates. So anything that creates tables runs as `migration_user`, never the superuser: a table the superuser creates leaves the app with "permission denied" on it until the users script runs again. The script is safe to run again: it makes both users if they're missing, sets their passwords, hands `migration_user` anything the superuser owns and re-applies `app_user`'s grants.
 
-The superuser's password is only needed to create a new volume and for tests on Postgres. If you run tests on SQLite (the default), you can delete it from `infra/.env` once the database is set up, as in production; put it back before `docker compose down -v` and starting again, since a new volume needs one.
+Where each environment keeps the passwords, and how to set them up, is in [`dev/README.md`](dev/README.md) and [`production/README.md`](production/README.md).
 
-`app_user` gets new tables through default privileges for whatever `migration_user` creates. So migrate as `migration_user`, never the superuser: a table the superuser creates leaves the app with "permission denied" on it until the users script runs again.
+## PostgreSQL's version
 
-## Setting up from scratch
-
-1. Copy both env files and give the database's three logins passwords in `infra/.env` (`POSTGRES_PASSWORD`, `MIGRATION_USER_PASSWORD`, `APP_USER_PASSWORD`). Use hex, since they go into URLs: `openssl rand -hex 16`. Or leave the two users' passwords out and the next step makes them.
-
-    ```bash
-    cp .env.example .env
-    cp infra/.env.example infra/.env
-    ```
-
-2. Make the certificate, before Traefik starts, so it picks it up:
-
-    ```bash
-    laravel dev:certs
-    ```
-
-3. Point `.env` at the users and start PostgreSQL. Run this before any `docker compose up`: on a new volume Postgres runs the users script on its first start, which fails without the passwords.
-
-    ```bash
-    infra/setup-local-database-users.sh
-    ```
-
-    It adds the two users' passwords to `infra/.env` if they're missing (keeping any you set), points `.env`'s `DATABASE_URL` at `app_user` and sets `MIGRATION_DATABASE_URL` to `migration_user`, then starts Postgres and runs the users script. It backs both env files up to a temporary folder first, prints no passwords, and is safe to run again.
-
-4. Start the rest and fill the database:
-
-    ```bash
-    docker compose -f infra/docker-compose.yml up -d
-    laravel setup:fresh:dev
-    ```
-
-    `setup:fresh:dev` migrates and seeds the permissions as `migration_user`, then creates the organizations and accounts as `app_user`. Every account's password is `password`; the main README's [Setting Up](../README.md#setting-up) lists them.
-
-5. Run the app with `laravel dev` and open `https://paperless.localhost`.
-
-## Starting again
-
-```bash
-docker compose -f infra/docker-compose.yml down -v   # removes the containers and their volumes: the database and stored files
-infra/setup-local-database-users.sh
-docker compose -f infra/docker-compose.yml up -d
-laravel setup:fresh:dev
-```
-
-Without `-v`, `down` keeps the data. To empty only the database and keep the containers: `scripts/migrate.sh migrate:fresh`, then `laravel setup:fresh:dev`.
-
-## Migrating
-
-```bash
-scripts/migrate.sh                    # migrate, as migration_user
-scripts/migrate.sh migrate:fresh      # any command: migrate:status, db:seed permissions, ...
-docker compose -f infra/docker-compose.yml --profile migrate run --rm --build migrate   # from the production image
-```
-
-`scripts/migrate.sh` runs the command with `MIGRATION_DATABASE_URL` from `.env`. The `migrate` service builds the production image (a release build, so slow the first time) and migrates as `migration_user` on the Compose network, the way production does; pass a command after `migrate` to run something else, such as `migrate:status`.
-
-`laravel migrate` on its own runs as `app_user`, which can't create tables, so it fails with "permission denied for schema public".
-
-## Day to day
-
-```bash
-docker compose -f infra/docker-compose.yml ps                 # what's running
-docker compose -f infra/docker-compose.yml logs -f postgres   # or rustfs, clamav, mailpit, traefik
-docker compose -f infra/docker-compose.yml exec postgres psql -U app_user paperless         # what the app sees
-docker compose -f infra/docker-compose.yml exec postgres psql -U migration_user paperless   # to change tables by hand
-```
-
-Inside the container `psql` asks for no password. After changing a password in `infra/.env`, run `infra/setup-local-database-users.sh` again, which updates `.env` and the users to match.
-
-The main README's [Local URLs](../README.md#local-urls) lists every address, and its Troubleshooting covers certificate warnings, `502`s and storage that can't be reached.
+Both environments and CI (`.github/workflows/ci.yml`) run `postgres:19-alpine`, which pulls the latest 19.x. A new major version can't read the old one's data directory: locally, start a new volume; on a server, dump, start a new volume and restore. The backup image (`production/backup/Dockerfile`) is built from the same Postgres image, since `pg_dump` must be at least the server's version.

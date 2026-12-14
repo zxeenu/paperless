@@ -12,7 +12,7 @@
 # backups, so nothing restored is sent to real people and nothing is written to the repository.
 set -eu
 cd "$(dirname "$0")"
-. database/lib.sh
+. ./lib.sh
 
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then
     echo "Usage: $0 <tag> [snapshot]" >&2
@@ -45,9 +45,15 @@ step "Stopping everything that writes"
 docker compose stop app queue scheduler reverb backup
 
 # Traefik too: the app reaches storage at s3.DOMAIN through it.
-step "Starting the database, Traefik, and storage with upload notifications off"
+step "Starting the database, storage with upload notifications off, ClamAV and Traefik"
+ensure_network
 start_database
-RUSTFS_NOTIFY_ENABLE=false docker compose up -d --wait rustfs docker-api traefik
+(
+    export RUSTFS_NOTIFY_ENABLE=false
+    compose storage up -d --wait
+)
+compose auxiliaries up -d
+compose proxy up -d --wait
 
 # As migration_user, so the restored tables are its own and app_user's grants apply to them.
 step "Restoring snapshot $snapshot"
@@ -57,7 +63,7 @@ step "Restoring snapshot $snapshot"
 )
 
 step "Turning upload notifications back on"
-docker compose up -d rustfs
+compose storage up -d --wait
 
 step "Migrating and setting up storage"
 (

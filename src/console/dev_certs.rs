@@ -6,9 +6,9 @@ use laravel::console::{Console, command};
 
 use crate::config::domains::Domains;
 
-const CERTS_DIR: &str = "infra/certs";
-const CERT_FILE: &str = "infra/certs/local.pem";
-const KEY_FILE: &str = "infra/certs/local-key.pem";
+const CERTS_DIR: &str = "infra/dev/proxy/certs";
+const CERT_FILE: &str = "infra/dev/proxy/certs/local.pem";
+const KEY_FILE: &str = "infra/dev/proxy/certs/local-key.pem";
 
 /// Create a locally trusted HTTPS certificate for the platform domain and its tenant subdomains.
 #[command("dev:certs")]

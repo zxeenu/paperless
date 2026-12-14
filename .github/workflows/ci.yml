@@ -23,7 +23,7 @@ jobs:
         services:
             postgres:
                 # An empty image skips the service on the SQLite leg.
-                image: ${{ matrix.database == 'postgres' && 'postgres:18-alpine' || '' }}
+                image: ${{ matrix.database == 'postgres' && 'postgres:19-alpine' || '' }}
                 env:
                     POSTGRES_PASSWORD: password
                     POSTGRES_DB: laravel

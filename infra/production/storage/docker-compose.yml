@@ -1,0 +1,70 @@
+# RustFS (S3-compatible storage), a Compose project of its own, so deploys and restarts of the app
+# never touch it. Settings come from ../.env; run it from infra/production through compose.sh,
+# which passes that file:
+#
+#   ./compose.sh storage up -d --wait
+name: paperless-storage
+
+services:
+    rustfs:
+        image: rustfs/rustfs:1.0.7
+        restart: unless-stopped
+        # Docker otherwise keeps every log line forever, on the same disk as the documents.
+        logging:
+            driver: json-file
+            options:
+                max-size: "10m"
+                max-file: "3"
+        deploy:
+            resources:
+                limits:
+                    memory: 768M
+        command: /data
+        environment:
+            RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?}
+            RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?}
+            RUSTFS_ADDRESS: ":9000"
+            RUSTFS_CONSOLE_ADDRESS: ":9001"
+            RUSTFS_CONSOLE_ENABLE: "true"
+            RUSTFS_OBS_LOGGER_LEVEL: info
+            # Browsers upload from the platform and every organization's subdomain. RustFS takes
+            # only exact origins or "*", and organizations are created at runtime, so it must be
+            # "*". That mode never sends credentials; the signed URL alone grants access.
+            RUSTFS_CORS_ALLOWED_ORIGINS: "*"
+            # restore.sh turns it off while it refills the bucket, so restored files don't each
+            # call the app.
+            RUSTFS_NOTIFY_ENABLE: ${RUSTFS_NOTIFY_ENABLE:-true}
+            # The app's project, on the shared network. Uploads whose notification doesn't reach it
+            # are finished by the app's stale-upload check.
+            RUSTFS_NOTIFY_WEBHOOK_ENABLE_PRIMARY: "on"
+            RUSTFS_NOTIFY_WEBHOOK_ENDPOINT_PRIMARY: http://app:8000/api/webhooks/rustfs
+            RUSTFS_NOTIFY_WEBHOOK_AUTH_TOKEN_PRIMARY: ${RUSTFS_WEBHOOK_TOKEN:?}
+            RUSTFS_NOTIFY_WEBHOOK_QUEUE_DIR_PRIMARY: /data/notify-primary
+            RUSTFS_OUTBOUND_ALLOW_ORIGINS: http://app:8000
+        volumes:
+            - rustfs-data:/data
+        # The console, only through an SSH tunnel: ssh -L 9001:127.0.0.1:9001 server
+        ports:
+            - "127.0.0.1:9001:9001"
+        labels:
+            traefik.enable: "true"
+            traefik.http.routers.storage.rule: Host(`s3.${DOMAIN:?}`)
+            traefik.http.routers.storage.priority: "30"
+            traefik.http.routers.storage.entrypoints: websecure
+            traefik.http.routers.storage.tls: "true"
+            traefik.http.routers.storage.middlewares: storage-headers
+            traefik.http.middlewares.storage-headers.headers.stsSeconds: "31536000"
+            traefik.http.middlewares.storage-headers.headers.stsIncludeSubdomains: "true"
+            traefik.http.middlewares.storage-headers.headers.contentTypeNosniff: "true"
+            traefik.http.middlewares.storage-headers.headers.referrerPolicy: no-referrer
+            traefik.http.services.storage.loadbalancer.server.port: "9000"
+        networks: [paperless]
+
+networks:
+    # Shared by every project but the database's; compose.sh creates it (see lib.sh).
+    paperless:
+        name: paperless
+        external: true
+
+volumes:
+    rustfs-data:

@@ -6,14 +6,20 @@ How to operate this folder on the server. The main README's [Deploying to a serv
 
 | Path                          | What it is                                                                                                                      |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `database/docker-compose.yml` | PostgreSQL, a Compose project of its own (`paperless-database`). Started first; left running across deploys.                    |
+| `compose.sh`                  | Runs `docker compose` on one project (`database`, `storage`, `auxiliaries`, `proxy`, `app`) with its env file, or on `all` in order. |
+| `database/docker-compose.yml` | PostgreSQL (`paperless-database`). Started first; left running across deploys.                                                  |
 | `database/.env`               | The database users' passwords: `migration_user` and `app_user`, and the superuser's until the database is set up.               |
-| `database/lib.sh`             | What `deploy.sh` and `restore.sh` use to start the database and run as `migration_user`.                                        |
-| `docker-compose.yml`          | Everything else (`paperless-production`): the app, queue worker, scheduler, Reverb, RustFS, ClamAV, Traefik, backups.           |
-| `.env`                        | Their settings. Holds `app_user`'s password, never the superuser's or `migration_user`'s.                                       |
+| `storage/docker-compose.yml`  | RustFS (`paperless-storage`), holding every document. Left running across deploys.                                              |
+| `auxiliaries/docker-compose.yml` | ClamAV (`paperless-auxiliaries`). Left running across deploys, since loading its signatures takes minutes.                   |
+| `proxy/docker-compose.yml`    | Traefik and its read-only Docker API proxy (`paperless-proxy`). Left running across deploys.                                    |
+| `docker-compose.yml`          | The app's project (`paperless-production`): the app, queue worker, scheduler, Reverb and backups, the only containers a deploy replaces. |
+| `.env`                        | The settings of every project but the database's. Holds `app_user`'s password, never the superuser's or `migration_user`'s.    |
+| `lib.sh`                      | What `compose.sh`, `deploy.sh` and `restore.sh` share: the projects' order, the `paperless` network, starting the database.    |
 | `deploy.sh`, `restore.sh`     | Deploy a published image; restore a backup.                                                                                     |
 | `backup/`                     | The nightly backup container.                                                                                                   |
 | `../postgres/create-users.sh` | Creates and refreshes the two database users. Postgres runs it on a new volume; `deploy.sh` and `restore.sh` run it every time. |
+
+How the projects fit together, and the `paperless` and `paperless-database` networks between them, is in [`../README.md`](../README.md#the-projects).
 
 ## The database users
 
@@ -51,17 +57,17 @@ Do this once per server, before the first deploy. `deploy.sh` would start the da
 3. **Start it.** On a new volume, Postgres runs the users script during its first start, which creates `migration_user` and `app_user`:
 
     ```bash
-    docker compose -f database/docker-compose.yml up -d --wait
+    ./compose.sh database up -d --wait
     ```
 
 4. **Check it:**
 
     ```bash
-    docker compose -f database/docker-compose.yml ps    # postgres: healthy
-    docker compose -f database/docker-compose.yml exec postgres psql -U paperless paperless \
+    ./compose.sh database ps    # postgres: healthy
+    ./compose.sh database exec postgres psql -U paperless paperless \
         -c "select rolname from pg_roles where rolname in ('migration_user', 'app_user')" \
         -c "select pg_get_userbyid(datdba) as owner from pg_database where datname = current_database()"
-    docker run --rm --network paperless-database postgres:17-alpine pg_isready -h postgres -U app_user
+    docker run --rm --network paperless-database postgres:19-alpine pg_isready -h postgres -U app_user
     ```
 
     You should see both users, `migration_user` as the owner, and `accepting connections` from another container on the database's network, as the app's services will connect.
@@ -70,12 +76,12 @@ Do this once per server, before the first deploy. `deploy.sh` would start the da
 
     ```bash
     sed -i '/^POSTGRES_PASSWORD=/d' database/.env
-    docker compose -f database/docker-compose.yml up -d --wait    # recreated without it; the data stays
+    ./compose.sh database up -d --wait    # recreated without it; the data stays
     ```
 
     This only takes it off the disk: the `paperless` login still has that password. You need one again only to create a new volume (a new server, or a major PostgreSQL upgrade), and any new one will do.
 
-The database stays empty until the first deploy migrates it. If step 3 fails, `docker compose -f database/docker-compose.yml logs postgres` shows why, usually a password missing from `database/.env`. Fix it, then `docker compose -f database/docker-compose.yml down -v` (the volume is still empty) and start again: Postgres runs the users script only on a new volume.
+The database stays empty until the first deploy migrates it. If step 3 fails, `./compose.sh database logs postgres` shows why, usually a password missing from `database/.env`. Fix it, then `./compose.sh database down -v` (the volume is still empty) and start again: Postgres runs the users script only on a new volume.
 
 Keep a copy of `database/.env` somewhere safe too: every deploy and restore reads `MIGRATION_USER_PASSWORD` from it. If it's lost, write new passwords into it and follow [Changing a database password](#changing-a-database-password); `psql` inside the container needs none, so you can't lock yourself out.
 
@@ -109,28 +115,31 @@ cd paperless && git pull && infra/production/deploy.sh deploy-2026-12-09
 `deploy.sh`, in order:
 
 1. Pulls the image (or builds it with `BUILD_LOCALLY=1`).
-2. Starts the database project and waits until it's healthy, then runs the users script.
+2. Creates the `paperless` network if it's missing, then starts the other projects in order: the database (waiting until it's healthy, then running the users script), storage, auxiliaries and the proxy. Those already running are left alone unless `git pull` changed their settings or image.
 3. Migrates and seeds the permissions as `migration_user`.
-4. Restarts everything else and waits until it's healthy, then records the tag as `IMAGE_TAG` in `.env`.
+4. Replaces the app's containers and waits until they're healthy, then records the tag as `IMAGE_TAG` in `.env`.
 
-If migrating fails, nothing is restarted, but migrations that finished before the failure stay. To go back to an earlier build: `./deploy.sh deploy-<an earlier day>`.
+If migrating fails, the app's containers aren't replaced, but migrations that finished before the failure stay. To go back to an earlier build: `./deploy.sh deploy-<an earlier day>`.
 
 ## Day-to-day commands
 
 ```bash
-docker compose ps                                       # the app's services
-docker compose -f database/docker-compose.yml ps        # the database
-docker compose logs -f app                              # or queue, scheduler, reverb, traefik, backup
-docker compose run --rm app <command>                   # an app command, as app_user (feature:list, user:create, ...)
-docker compose exec backup backup                       # a backup now
+./compose.sh all ps                         # every project
+docker compose logs -f app                  # the app's project: or queue, scheduler, reverb, backup
+./compose.sh proxy logs -f traefik          # another project: database, storage, auxiliaries, proxy
+./compose.sh storage restart                # one project, leaving the others running
+docker compose run --rm app <command>       # an app command, as app_user (feature:list, user:create, ...)
+docker compose exec backup backup           # a backup now
 ```
+
+`docker compose` on its own, from `infra/production`, is the app's project; `./compose.sh app …` is the same. Restarting storage interrupts uploads and downloads for a moment, and restarting the proxy every request. Uploads whose notification doesn't reach the app while it's down are finished later by the stale-upload check (`CheckStaleUploads`).
 
 ### Getting into the database
 
 ```bash
-docker compose -f database/docker-compose.yml exec postgres psql -U app_user paperless        # what the app sees
-docker compose -f database/docker-compose.yml exec postgres psql -U migration_user paperless  # to change tables by hand
-docker compose -f database/docker-compose.yml exec postgres psql -U paperless paperless       # the superuser, rarely
+./compose.sh database exec postgres psql -U app_user paperless        # what the app sees
+./compose.sh database exec postgres psql -U migration_user paperless  # to change tables by hand
+./compose.sh database exec postgres psql -U paperless paperless       # the superuser, rarely
 ```
 
 Inside the container no password is asked (Postgres trusts its own socket); from other containers every login needs its password. Anything you create by hand as `migration_user` is covered by `app_user`'s grants; anything created as the superuser isn't until the users script next runs (every deploy, or by hand below).
@@ -141,16 +150,16 @@ Inside the container no password is asked (Postgres trusts its own socket); from
 2. Run the users script, which sets both users' passwords from `database/.env`:
 
     ```bash
-    docker compose -f database/docker-compose.yml up -d    # so the container has the new values
-    docker compose -f database/docker-compose.yml exec postgres /docker-entrypoint-initdb.d/create-users.sh
+    ./compose.sh database up -d    # so the container has the new values
+    ./compose.sh database exec postgres /docker-entrypoint-initdb.d/create-users.sh
     docker compose up -d                                   # the app's services reconnect with app_user's new password
     ```
 
-The superuser's password is set only when the volume is created, and needn't stay in `database/.env`. To change it: `docker compose -f database/docker-compose.yml exec postgres psql -U paperless paperless -c "ALTER ROLE paperless PASSWORD '<new>'"`.
+The superuser's password is set only when the volume is created, and needn't stay in `database/.env`. To change it: `./compose.sh database exec postgres psql -U paperless paperless -c "ALTER ROLE paperless PASSWORD '<new>'"`.
 
 ### Restarting or upgrading PostgreSQL
 
-`docker compose -f database/docker-compose.yml restart` restarts it; the app's services reconnect by themselves. A new minor version (`postgres:17-alpine` pulls the latest 17.x) needs only `docker compose -f database/docker-compose.yml pull && docker compose -f database/docker-compose.yml up -d`. A new major version (18) can't read 17's data directory: dump, start a new volume and restore (see Restoring), and rehearse it first.
+`./compose.sh database restart` restarts it; the app's services reconnect by themselves. A new minor version (`postgres:19-alpine` pulls the latest 19.x) needs only `./compose.sh database pull && ./compose.sh database up -d`. A new major version (20) can't read 19's data directory: dump, start a new volume and restore (see Restoring), and rehearse it first.
 
 ## Backups and restoring
 
@@ -189,7 +198,7 @@ The stack needs only three inbound ports. Close everything else.
 Nothing else needs to be reachable from outside:
 
 - **Let's Encrypt** proves the domain through Cloudflare's DNS API, not through an inbound connection, so port 80 isn't needed for certificates.
-- **The app, the queue worker, the scheduler, Reverb and RustFS** talk to each other on the Compose network, and to PostgreSQL on the internal `paperless-database` network, which has no internet access. None of them publishes a port.
+- **The app, the queue worker, the scheduler, Reverb, RustFS and ClamAV** talk to each other on the shared `paperless` network, and to PostgreSQL on the internal `paperless-database` network, which has no internet access. None of them publishes a port.
 - **The RustFS console** (9001) listens only on the server's loopback. Reach it through SSH: `ssh -L 9001:127.0.0.1:9001 server`, then open `http://localhost:9001`.
 - **HTTP/3 isn't enabled**, so UDP 443 can stay closed.
 
