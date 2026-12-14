@@ -281,6 +281,8 @@ async fn inspector(config: Section<SandboxConfig>) -> laravel::Result<Inspector>
     // The binary itself needs over 64 MB to start; below this every file would be refused.
     let memory_mb = config.memory_mb.max(MIN_MEMORY_MB);
     Ok(Inspector::process(
+        // The sandbox child is this same binary; whoever can replace it already runs code here.
+        // nosemgrep: rust.lang.security.current-exe.current-exe
         std::env::current_exe()?,
         memory_mb * 1024 * 1024,
         Duration::from_secs(config.seconds),
@@ -465,7 +467,8 @@ impl Inspector {
 #[cfg(unix)]
 fn limit(command: &mut Command, memory_bytes: u64, cpu_seconds: u64) {
     // SAFETY: the closure only calls setrlimit, which is async-signal-safe, between fork and
-    // exec.
+    // exec. `pre_exec` is unsafe by signature; there's no safe way to set a child's limits.
+    // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage
     unsafe {
         command.pre_exec(move || {
             let set = |resource, value: u64| {

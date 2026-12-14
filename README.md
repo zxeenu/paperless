@@ -838,7 +838,15 @@ npm run format:check
 npm run build
 ```
 
-The CI pipeline also runs formatting, linting, type checking, and automated tests.
+The CI pipeline also runs formatting, linting, type checking, and automated tests, plus security scanners: `cargo deny` and `npm audit` and Semgrep on every build, and a Trivy scan of the image before it's published. Run the dependency checks locally with:
+
+```bash
+cargo install --locked cargo-deny
+cargo deny check
+npm audit --audit-level=high
+```
+
+To accept an advisory that can't be fixed yet, add it to `ignore` in `deny.toml` (or `.trivyignore` for the image) with the reason and the date.
 
 ## Project Status
 

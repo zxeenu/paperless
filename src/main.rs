@@ -6,6 +6,8 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() -> ExitCode {
     // The upload sandbox's child process checks one file and exits, without the app.
+    // Picks the sandbox command; nothing trusts args[0].
+    // nosemgrep: rust.lang.security.args.args
     let args: Vec<String> = std::env::args().collect();
     if let Some(code) = app::sandbox::run_child(&args) {
         return code;

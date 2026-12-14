@@ -194,7 +194,7 @@ services:
             TELEGRAM_ALERTS_TOPIC_ID: ${TELEGRAM_ALERTS_TOPIC_ID:-}
         volumes:
             - backup-staging:/staging
-            - backup-cache:/root/.cache/restic
+            - backup-cache:/cache/restic
         networks: [paperless, database]
 
 networks:

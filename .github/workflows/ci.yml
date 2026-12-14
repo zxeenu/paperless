@@ -23,7 +23,7 @@ jobs:
         services:
             postgres:
                 # An empty image skips the service on the SQLite leg.
-                image: ${{ matrix.database == 'postgres' && 'postgres:19-alpine' || '' }}
+                image: ${{ matrix.database == 'postgres' && 'postgres:19.0-alpine' || '' }}
                 env:
                     POSTGRES_PASSWORD: password
                     POSTGRES_DB: laravel
@@ -41,17 +41,18 @@ jobs:
             CARGO_BUILD_BUILD_DIR: "{workspace-root}/target"
             TEST_DATABASE_URL: ${{ matrix.database == 'postgres' && 'postgres://postgres:password@127.0.0.1:5432/laravel' || '' }}
         steps:
-            - uses: actions/checkout@v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-            - uses: dtolnay/rust-toolchain@stable
+            - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12
               with:
+                  toolchain: stable
                   components: rustfmt, clippy
 
             - name: Check formatting
               if: matrix.database == 'sqlite'
               run: cargo fmt --check
 
-            - uses: Swatinem/rust-cache@v2
+            - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
               with:
                   key: ${{ matrix.database }}
                   cache-on-failure: true
@@ -63,13 +64,56 @@ jobs:
             - name: Test
               run: cargo test
 
+    dependencies:
+        name: Dependencies
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12
+              with:
+                  toolchain: stable
+
+            - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+              with:
+                  tool: cargo-deny
+
+            # RustSec advisories (unmaintained and yanked crates too), licences and sources, as
+            # deny.toml sets them. An accepted advisory is listed there with its reason.
+            - name: Rust dependencies
+              run: cargo deny --locked check
+
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: 26
+
+            # Reads package-lock.json; needs no install.
+            - name: npm dependencies
+              run: npm audit --audit-level=high
+
+    semgrep:
+        name: Semgrep
+        runs-on: ubuntu-latest
+        container:
+            image: semgrep/semgrep:1.189.0
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            # Public rule packs, and .semgrep/ for our own once it exists. A finding fails the
+            # build; one accepted on purpose gets `// nosemgrep: <rule id>` with the reason.
+            - name: Static analysis
+              run: >-
+                  semgrep scan --error --metrics=off
+                  --config p/rust --config p/typescript --config p/react --config p/secrets
+                  --config p/dockerfile --config p/github-actions
+
     frontend:
         name: Frontend
         runs-on: ubuntu-latest
         steps:
-            - uses: actions/checkout@v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-            - uses: actions/setup-node@v7
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version: 26
                   cache: npm

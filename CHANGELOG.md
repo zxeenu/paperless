@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Security scanners in CI: a Dependencies job in `ci.yml` (`cargo deny --locked check` with the new `deny.toml`, and `npm audit --audit-level=high`), a Semgrep job (public rule packs for Rust, TypeScript, React, secrets, Dockerfiles and GitHub Actions), and a Trivy scan in `publish.yml` that stops the push on a fixable high or critical finding (`.trivyignore` for accepted ones). Every action is pinned to a commit.
 - Server errors alert the ops group (`alert_server_errors` on the `web` and `api` groups): every `500`, panics included, posts the route, the organization and the request id, once an hour per route and at most five an hour in all.
 - Active content stripped from PDFs (`src/active_content.rs`): scripts, actions that run on their own or reach outside the document, and attached files are removed in the sandbox (`paperless sandbox:clean`) when an upload passes its scan, replacing the stored file and its `sha256`, and again when building the signed copy, which is refused if any is left. Links stay. The uploader is told what was removed.
 - `db:grants`, run as `migration_user` after every migration (in `deploy.sh`, `restore.sh`, `setup:fresh:dev` and `scripts/migrate.sh`): sets `app_user`'s privileges table by table (`SELECT` and `INSERT` only on the audit tables, `SELECT` only on `migrations`, never `TRUNCATE`) and fails, naming the table, where they differ. New tables give `app_user` only `SELECT` until it runs.
@@ -64,6 +65,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Compose and CI images are pinned to exact versions (`postgres:19.0-alpine`, `traefik:v3.6.25`, `clamav/clamav:1.4.7`, `axllent/mailpit:v1.35.1`). The backup container runs as `postgres`, not root, with restic's cache at `/cache/restic` (`RESTIC_CACHE_DIR`); its volumes are new, so nothing to move before going live.
+- The `Dockerfile` pins exact base images (`node:26.14.0-bookworm-slim`, matching `.nvmrc` and CI where it had Node 24; `rust:1.100.1-bookworm`; `debian:bookworm-20261123-slim`) and runs `apt-get upgrade` in the runtime stage for Debian security fixes newer than the base image.
 - Upload links are signed for the file's declared size and type (`downloads::Links::upload`), so storage refuses a file of any other size before keeping it; `POST /signatures/upload/start` now takes `{ size_bytes }`. `uploads::finish` refuses a stored file of another size than signed (with an ops alert) or over its kind's limit, signatures and logos included.
 - Tenant-first object keys: everything of an organization's is under `tenants/<id>/` in the bucket, uploads in `documents/` (with `signed/`, `logos/` and `signatures/`) and infected files in `quarantine/`. The upload webhook and `storage:audit` take only `tenants/<uuid>/documents/…` (`Document::is_document_key`). Files under the old `documents/<id>/` and `quarantine/` keys are no longer found: locally, empty the bucket (`infra/dev/compose.sh storage down -v`, then `up -d` and `laravel setup`) along with the database.
 - PostgreSQL 19 (`postgres:19-alpine`) locally, in production, in the backup image (so `pg_dump` matches) and in CI, which ran 18. From Postgres 18 the image keeps its data under `/var/lib/postgresql/<major>/docker`, so the volume now mounts at `/var/lib/postgresql`. 17's data directory can't be read by 19: locally, `infra/dev/compose.sh database down -v`, then `infra/dev/setup-local-database-users.sh`, `infra/dev/compose.sh all up -d` and `laravel setup:fresh:dev`.
@@ -104,6 +107,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Dependency advisories: `ecdsa` 0.17.1, `serde_json` 1.0.157 and `serde` 1.0.230 (yanked 1.0.229), and `aws-sdk-s3` without its default `rustls` feature, which dropped the legacy hyper 0.14 / `rustls` 0.21 / `h2` 0.3 stack and its seven advisories.
 - An ops alert whose Telegram post failed no longer stays silent for an hour: `ops::alert` releases its once-an-hour key on failure, so the next health check posts it.
 - `dev:workflow-races` cleans up again: it no longer tries to delete its audit entries, which the audit-table lock refuses, and leaves them in place.
 - Dashboard activity names who acted as they were called then, like the approvals page, rather than by their current name.

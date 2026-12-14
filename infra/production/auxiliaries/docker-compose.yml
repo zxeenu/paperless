@@ -9,7 +9,7 @@ services:
     # The malware scanner (clamd, with freshclam updating its signatures), on the private network
     # only. Loading the signatures takes a few minutes after a start; uploads wait meanwhile.
     clamav:
-        image: clamav/clamav:1.4
+        image: clamav/clamav:1.4.7
         restart: unless-stopped
         # Docker otherwise keeps every log line forever, on the same disk as the documents.
         logging:

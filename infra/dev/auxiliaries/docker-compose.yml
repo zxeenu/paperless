@@ -9,7 +9,7 @@ services:
     # a start. Uploads are scanned only with CLAMAV_ADDRESS=127.0.0.1:3310 in .env; without it they
     # complete unscanned in development.
     clamav:
-        image: clamav/clamav:1.4
+        image: clamav/clamav:1.4.7
         container_name: paperless-clamav
         restart: unless-stopped
         ports:
@@ -19,7 +19,7 @@ services:
 
     # Catches every email the app sends with MAIL_MAILER=mailpit; read them at http://localhost:8025.
     mailpit:
-        image: axllent/mailpit:latest
+        image: axllent/mailpit:v1.35.1
         container_name: paperless-mailpit
         restart: unless-stopped
         environment:

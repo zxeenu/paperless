@@ -151,13 +151,13 @@ Grouped by attacker. **Control** is in the code today; **Gap** points at the wor
 
 ### A careless operator
 
-| Threat                           | Control or gap                                                                                                                                                          |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A secret leaks                   | **Control:** secrets only in `.env`, required at boot. **Gap:** rotation written down, `*_FILE` secrets (Secrets and cryptography); the Telegram token in logs (below). |
-| A port or bucket left open       | **Control:** the production compose publishes only Traefik. **Gap:** `storage:check` for bucket policy, public access and CORS (Object storage).                        |
-| Losing the data                  | **Gap:** encrypted off-server backups and a rehearsed restore (Before a pilot).                                                                                         |
-| Wrong time on the server         | **Control:** timestamps come from the server, stored in UTC. **Gap:** NTP and clock authority written down (Audit evidence).                                            |
-| A vulnerable dependency or image | **Gap:** `cargo audit`, `cargo deny`, `npm audit` and an image scan in CI (Application security).                                                                       |
+| Threat                           | Control or gap                                                                                                                                                            |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A secret leaks                   | **Control:** secrets only in `.env`, required at boot. **Gap:** rotation written down, `*_FILE` secrets (Secrets and cryptography); the Telegram token in logs (below).   |
+| A port or bucket left open       | **Control:** the production compose publishes only Traefik. **Gap:** `storage:check` for bucket policy, public access and CORS (Object storage).                          |
+| Losing the data                  | **Gap:** encrypted off-server backups and a rehearsed restore (Before a pilot).                                                                                           |
+| Wrong time on the server         | **Control:** timestamps come from the server, stored in UTC. **Gap:** NTP and clock authority written down (Audit evidence).                                              |
+| A vulnerable dependency or image | **Control:** `cargo deny` (advisories, licences, sources), `npm audit`, Semgrep and a Trivy scan before an image is pushed, all in CI (Operations in `docs/features.md`). |
 
 ## Accepted risks
 

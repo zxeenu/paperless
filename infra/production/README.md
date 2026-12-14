@@ -67,7 +67,7 @@ Do this once per server, before the first deploy. `deploy.sh` would start the da
     ./compose.sh database exec postgres psql -U paperless paperless \
         -c "select rolname from pg_roles where rolname in ('migration_user', 'app_user')" \
         -c "select pg_get_userbyid(datdba) as owner from pg_database where datname = current_database()"
-    docker run --rm --network paperless-database postgres:19-alpine pg_isready -h postgres -U app_user
+    docker run --rm --network paperless-database postgres:19.0-alpine pg_isready -h postgres -U app_user
     ```
 
     You should see both users, `migration_user` as the owner, and `accepting connections` from another container on the database's network, as the app's services will connect.
@@ -159,7 +159,7 @@ The superuser's password is set only when the volume is created, and needn't sta
 
 ### Restarting or upgrading PostgreSQL
 
-`./compose.sh database restart` restarts it; the app's services reconnect by themselves. A new minor version (`postgres:19-alpine` pulls the latest 19.x) needs only `./compose.sh database pull && ./compose.sh database up -d`. A new major version (20) can't read 19's data directory: dump, start a new volume and restore (see Restoring), and rehearse it first.
+`./compose.sh database restart` restarts it; the app's services reconnect by themselves. A new minor version needs only its tag changed (`postgres:19.0-alpine` to `19.1-alpine`, here, in the backup image and in CI), then `./compose.sh database pull && ./compose.sh database up -d`. A new major version (20) can't read 19's data directory: dump, start a new volume and restore (see Restoring), and rehearse it first.
 
 ## Backups and restoring
 

@@ -220,6 +220,8 @@ fn is_production() -> bool {
 /// Runs each command in turn through this binary, stopping at the first failure, logging in to
 /// the database as `database_url` instead of `DATABASE_URL` when one is given.
 async fn run_steps(console: &mut Console, steps: &[&[&str]], database_url: Option<&str>) -> laravel::Result<()> {
+    // Only to run this same binary again; whoever can replace it already runs code here.
+    // nosemgrep: rust.lang.security.current-exe.current-exe
     let binary = env::current_exe()?.to_string_lossy().into_owned();
 
     for step in steps {

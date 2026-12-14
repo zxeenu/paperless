@@ -58,4 +58,4 @@ Where each environment keeps the passwords, and how to set them up, is in [`dev/
 
 ## PostgreSQL's version
 
-Both environments and CI (`.github/workflows/ci.yml`) run `postgres:19-alpine`, which pulls the latest 19.x. A new major version can't read the old one's data directory: locally, start a new volume; on a server, dump, start a new volume and restore. The backup image (`production/backup/Dockerfile`) is built from the same Postgres image, since `pg_dump` must be at least the server's version.
+Both environments and CI (`.github/workflows/ci.yml`) run `postgres:19.0-alpine`. Every image is pinned to an exact version (the app's base images in the `Dockerfile` too), so a pull never changes what runs: updating one means changing its tag everywhere it appears, `.github/workflows/ci.yml` and `production/backup/Dockerfile` included for Postgres. A new major version can't read the old one's data directory: locally, start a new volume; on a server, dump, start a new volume and restore. The backup image (`production/backup/Dockerfile`) is built from the same Postgres image, since `pg_dump` must be at least the server's version.

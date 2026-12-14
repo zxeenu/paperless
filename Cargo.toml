@@ -11,7 +11,8 @@ name = "app"
 
 [dependencies]
 aws-config = "1.13.4"
-aws-sdk-s3 = "1.163.0"
+# Without the SDK's default `rustls` feature, which pulls in the legacy hyper 0.14 and rustls 0.21 stack.
+aws-sdk-s3 = { version = "1.163.0", default-features = false, features = ["sigv4a", "http-1x", "default-https-client", "rt-tokio"] }
 laravel-rust = { version = "0.1", features = [
     "database-postgres",
     "redis",

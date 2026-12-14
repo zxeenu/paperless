@@ -10,7 +10,7 @@ name: paperless-database
 
 services:
     postgres:
-        image: postgres:19-alpine
+        image: postgres:19.0-alpine
         restart: unless-stopped
         # Docker otherwise keeps every log line forever, on the same disk as the documents.
         logging:

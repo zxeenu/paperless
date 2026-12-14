@@ -15,7 +15,7 @@ x-logging: &logging
 
 services:
     traefik:
-        image: traefik:v3.6
+        image: traefik:v3.6.25
         restart: unless-stopped
         logging: *logging
         deploy:

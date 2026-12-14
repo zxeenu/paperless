@@ -1,0 +1,2 @@
+# Image findings accepted on purpose, one CVE id a line, each with a comment saying why and
+# when. Remove a line once the base image or package is fixed. See docs/security.md.

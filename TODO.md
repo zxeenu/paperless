@@ -32,11 +32,9 @@ The security work goes in this order: the scanners green, then the gaps already 
     - [ ] Protect the backups from a compromised server, whose token can delete them: an R2 bucket lock, with retention that restic's prune can live with, or a second copy the server can't reach.
     - [ ] Rehearse on a separate machine with `REHEARSAL=1 ./restore.sh`, following the README's steps; record each step's time, and state the recovery point and time we commit to.
 - [ ] **Clear electronic-signature limits,** written for the organization: what a Paperless signature proves and what it doesn't, that it's an electronic signature (a record of an authenticated person's decision, with an audit trail and a hashed copy) and not a certificate-based digital signature (PAdES, in `docs/backlog.md`), and where that difference matters legally.
-- [ ] **Security scanners in CI,** deterministic and run on every build (dependency scanning moved from Security in `docs/backlog.md`). `cargo clippy --all-targets -- -D warnings` already runs and stays.
-    - [ ] `cargo audit` (Rust advisories), `cargo deny` (advisories, licences, sources) and `npm audit` in `.github/workflows/ci.yml`, failing on high-severity findings with a documented way to accept one.
-    - [ ] An image scan (Trivy or Grype) of the published image in `publish.yml`.
-    - [ ] Static analysis with web-vulnerability rules: Semgrep, and/or GitHub CodeQL (free for this repository).
-    - [ ] TLS and security headers on a deployment: testssl.sh or Mozilla Observatory, run after deploys rather than on every build.
+- [ ] **Semgrep rules of our own** in `.semgrep/` (the CI job picks them up), each with a test file of code it must and mustn't flag, for mistakes no public rule knows: a tenant-owned model queried without a `tenant_id` filter (until Tenant scoping in the types makes it a compile error), `format!` inside `db::query!`, a route binding a tenant-owned model without `EnsureTenantOwnership`, a bare status number in `abort!` or `responses(...)`.
+- [ ] **CodeQL once it's free here:** it follows data across files, which Semgrep's free version doesn't, but on a private repository it needs GitHub Code Security. Add `codeql.yml` (Rust, JavaScript/TypeScript, Actions; `security-extended`) when the repository goes public or that's enabled.
+- [ ] **TLS and security headers on a deployment:** testssl.sh or Mozilla Observatory against the server, run after deploys rather than on every build (the rest of the security scanners are in CI).
 - [ ] **A security audit with Claude's `security-review` skill,** before the independent review so it starts from a cleaner app. The skill reviews a branch's pending changes, so run it over the whole app area by area (sign-in and two-factor, tenant isolation, uploads and the webhook, workflows and signing, the platform and impersonation, notifications and Telegram, the frontend), each against the threat model in `docs/security.md`. Findings go here as items, fixed or recorded as accepted risks in `docs/security.md`.
 - [ ] **An independent security review** (a human penetration test, the one thing no tool replaces) of the app and a deployment, starting from the threat model (`docs/security.md`), with findings tracked here and the fixes released before the pilot starts.
 
@@ -299,6 +297,9 @@ The full design is in [`docs/workflow-actions.md`](docs/workflow-actions.md). Si
 
 ## Deployment and operations
 
+- [ ] **Replace the unmaintained crates `deny.toml` accepts,** then drop their `ignore` entries:
+    - [ ] `rustybuzz` and `ttf-parser` in `src/signing/fonts.rs` (Thaana shaping and font parsing): move to `harfrust` and `skrifa`, keeping the fonts tests passing (fili on their letters, copyable text).
+    - [ ] `chrono`, which comes in through `lopdf` only: update `lopdf` once a release drops it.
 - [ ] **Enforce the Content-Security-Policy.** It goes out report-only (`CSP_MODE=report`); after a deploy, use every page (sign-in, upload, the PDF viewer and signature placement, signing, live updates), fix what the ops group is alerted to (each kind is in `csp_violations`), then set `CSP_MODE=enforce` in production. Real AWS S3 (no `AWS_ENDPOINT_URL_S3`) would need its bucket origin added to the policy.
 - [ ] **Changelog in the app.** A "What's new" item in the sidebar opens `/changelog`, showing `resources/changelog/whats-new.md` (what people using the app notice, in plain words), so people learn what changed in words written for them, not commit messages. `CHANGELOG.md` holds every change for developers and operators; both files exist and are kept by the `updating-roadmap` skill.
     - [ ] Platform admins also get a "Technical changes" tab on the page showing `CHANGELOG.md`, for operations and platform settings.
