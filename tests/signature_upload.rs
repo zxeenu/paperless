@@ -24,11 +24,21 @@ async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
 }
 
 async fn start_upload(app: &Application, tenant: &Tenant, user: &User) -> laravel::Result<Document> {
+    start_upload_of(app, tenant, user, png_bytes().len()).await
+}
+
+/// Starts uploading an image of `size_bytes`, the only size storage then keeps.
+async fn start_upload_of(
+    app: &Application,
+    tenant: &Tenant,
+    user: &User,
+    size_bytes: usize,
+) -> laravel::Result<Document> {
     let response = app
         .post("/signatures/upload/start")
         .header("Host", &tenant.domain)
         .acting_as(user)
-        .json(json!({}))
+        .json(json!({ "size_bytes": size_bytes }))
         .await;
 
     response.assert_created();
@@ -148,8 +158,9 @@ async fn a_file_that_is_not_a_png_is_thrown_away(app: Application) -> laravel::R
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
 
-    let document = start_upload(&app, &tenant, &user).await?;
-    storage::put(&document.storage_key, "%PDF-1.7 definitely not a picture").await?;
+    let not_a_picture = "%PDF-1.7 definitely not a picture";
+    let document = start_upload_of(&app, &tenant, &user, not_a_picture.len()).await?;
+    storage::put(&document.storage_key, not_a_picture).await?;
 
     notify_uploaded(&app, &document.storage_key).await;
 
@@ -238,7 +249,7 @@ async fn a_signature_cannot_be_uploaded_while_impersonating(app: Application) ->
         .header("Accept", "application/json")
         .acting_as(&user)
         .with_session(json!({ "impersonator_id": impersonator.id }))
-        .json(json!({}))
+        .json(json!({ "size_bytes": png_bytes().len() }))
         .await
         .assert_forbidden();
 
@@ -261,7 +272,7 @@ async fn starting_signature_uploads_is_throttled(app: Application) -> laravel::R
             .header("Host", &tenant.domain)
             .header("Accept", "application/json")
             .acting_as(&user)
-            .json(json!({}))
+            .json(json!({ "size_bytes": png_bytes().len() }))
     };
 
     for _ in 0..5 {
@@ -279,8 +290,9 @@ async fn a_signature_larger_than_the_resolution_limit_is_thrown_away(app: Applic
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
 
-    let document = start_upload(&app, &tenant, &user).await?;
-    storage::put(&document.storage_key, app::testing::png(4001, 10)).await?;
+    let too_wide = app::testing::png(4001, 10);
+    let document = start_upload_of(&app, &tenant, &user, too_wide.len()).await?;
+    storage::put(&document.storage_key, too_wide).await?;
 
     notify_uploaded(&app, &document.storage_key).await;
 
@@ -292,6 +304,32 @@ async fn a_signature_larger_than_the_resolution_limit_is_thrown_away(app: Applic
                 reason.contains("4001 × 10 pixels") && reason.contains("4000 pixels wide or tall")
             })
     });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_signatures_of_a_megabyte_or_less_are_started(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3")?;
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+
+    for size_bytes in [0, 1024 * 1024 + 1] {
+        app.post("/signatures/upload/start")
+            .header("Host", &tenant.domain)
+            .header("Accept", "application/json")
+            .acting_as(&user)
+            .json(json!({ "size_bytes": size_bytes }))
+            .await
+            .assert_invalid(&["size_bytes"]);
+    }
+    assert_eq!(
+        Document::query()
+            .filter(Document::kind.eq(DocumentKind::Signature))
+            .count()
+            .await?,
+        0
+    );
 
     Ok(())
 }

@@ -3,6 +3,7 @@
 //! doesn't carry every byte of a big file. Either way the caller has checked access and logged
 //! the request first.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use aws_sdk_s3::config::{BehaviorVersion, Credentials, Region};
@@ -75,7 +76,19 @@ pub fn content_disposition(name: &str, download: bool) -> String {
     format!("{kind}; filename=\"{fallback}\"; filename*=UTF-8''{exact}")
 }
 
-/// Signs storage links for large downloads.
+/// How long an upload link works: the browser starts the upload as soon as it has it.
+pub const UPLOAD_LINK_LIFETIME: Duration = Duration::from_secs(300);
+
+/// Where and how the browser uploads a file straight to storage.
+#[derive(Debug)]
+pub struct SignedUpload {
+    pub url: String,
+    pub method: String,
+    /// What the browser must send with it. Not `Content-Length`, which browsers set themselves.
+    pub headers: BTreeMap<String, String>,
+}
+
+/// Signs storage links for large downloads, and for uploads.
 pub struct Links {
     s3: Option<(aws_sdk_s3::Client, String)>,
 }
@@ -131,6 +144,49 @@ impl Links {
 
         Ok(request.uri().to_string())
     }
+
+    /// A link that uploads exactly `size_bytes` of `content_type` to `key`, valid for
+    /// [`UPLOAD_LINK_LIFETIME`]. Both are signed, so storage refuses a file of any other size
+    /// before it keeps a byte, whatever the browser says.
+    pub async fn upload(&self, key: &str, content_type: &str, size_bytes: i64) -> laravel::Result<SignedUpload> {
+        let Some((client, bucket)) = &self.s3 else {
+            let upload = storage::temporary_upload_url(key, (UPLOAD_LINK_LIFETIME.as_secs() as i64).seconds()).await?;
+            let mut headers: BTreeMap<String, String> = upload
+                .headers
+                .iter()
+                .map(|(name, value)| (name.to_string(), value.to_str().unwrap_or_default().to_string()))
+                .collect();
+            headers.insert("content-type".to_string(), content_type.to_string());
+            return Ok(SignedUpload {
+                url: upload.url,
+                method: upload.method.to_string(),
+                headers,
+            });
+        };
+
+        let request = client
+            .put_object()
+            .bucket(bucket)
+            .key(key)
+            .content_type(content_type)
+            .content_length(size_bytes)
+            .presigned(
+                PresigningConfig::expires_in(UPLOAD_LINK_LIFETIME)
+                    .map_err(|error| laravel::Error::msg(error.to_string()))?,
+            )
+            .await
+            .map_err(|error| laravel::Error::msg(format!("Couldn't sign an upload link: {error}")))?;
+
+        Ok(SignedUpload {
+            url: request.uri().to_string(),
+            method: request.method().to_string(),
+            headers: request
+                .headers()
+                .filter(|(name, _)| !name.eq_ignore_ascii_case("content-length") && !name.eq_ignore_ascii_case("host"))
+                .map(|(name, value)| (name.to_lowercase(), value.to_string()))
+                .collect(),
+        })
+    }
 }
 
 #[cfg(test)]
@@ -174,5 +230,40 @@ mod tests {
         assert!(url.contains("response-content-disposition=attachment"), "{url}");
         assert!(url.contains("Big%2520report.pdf"), "{url}");
         assert!(url.contains("response-cache-control=private"), "{url}");
+    }
+
+    #[tokio::test]
+    async fn upload_links_are_signed_for_one_size_and_type() {
+        let links = Links::new(&ObjectStorage {
+            access_key_id: Some("AKIDEXAMPLE".to_string()),
+            secret_access_key: Some("wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY".to_string()),
+            region: "us-east-1".to_string(),
+            bucket: "paperless".to_string(),
+            endpoint: Some("https://s3.paperless.test".to_string()),
+            path_style: true,
+        });
+
+        let upload = links
+            .upload("tenants/t/documents/d", "application/pdf", 1234)
+            .await
+            .unwrap();
+
+        assert_eq!(upload.method, "PUT");
+        assert!(upload.url.contains("X-Amz-Expires=300"), "{}", upload.url);
+        let signed = upload
+            .url
+            .split("X-Amz-SignedHeaders=")
+            .nth(1)
+            .unwrap()
+            .split('&')
+            .next()
+            .unwrap();
+        assert!(signed.contains("content-length"), "{signed}");
+        assert!(signed.contains("content-type"), "{signed}");
+        assert_eq!(
+            upload.headers.get("content-type").map(String::as_str),
+            Some("application/pdf")
+        );
+        assert!(!upload.headers.contains_key("content-length"));
     }
 }

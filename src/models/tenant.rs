@@ -69,7 +69,7 @@ impl Tenant {
     /// Records a logo about to be uploaded straight to storage, as a `logo` document with no
     /// file yet. It becomes the organization's logo once storage has it and it's been checked
     /// (`listeners::logos`).
-    pub async fn start_logo(&self, content_type: &str, by: &User) -> laravel::Result<Document> {
+    pub async fn start_logo(&self, content_type: &str, size_bytes: i64, by: &User) -> laravel::Result<Document> {
         let extension = content_type.strip_prefix("image/").unwrap_or("png");
         let key = Document::storage_key_for(self.id, &format!("logos/{}.{extension}", str::uuid()))?;
 
@@ -80,7 +80,7 @@ impl Tenant {
             storage_key: key,
             original_filename: format!("logo.{extension}"),
             content_type: content_type.to_string(),
-            size_bytes: None::<i64>,
+            size_bytes: Some(size_bytes),
             sha256: None::<String>,
             upload_started: Timestamp::now(),
             upload_ended: None,

@@ -18045,6 +18045,16 @@
             "post": {
                 "operationId": "signatures.uploadStartAction.handler",
                 "tags": ["UploadStartAction"],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SignatureUploadRequest"
+                            }
+                        }
+                    }
+                },
                 "responses": {
                     "201": {
                         "description": "",
@@ -29193,6 +29203,17 @@
                 },
                 "required": ["waiting", "upcoming", "completed"]
             },
+            "SignatureUploadRequest": {
+                "type": "object",
+                "properties": {
+                    "size_bytes": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "The image's size, at most 1 MB. The upload link is signed for exactly this size, so\nstorage refuses any other."
+                    }
+                },
+                "required": ["size_bytes"]
+            },
             "SignaturesPageProps": {
                 "type": "object",
                 "properties": {
@@ -29969,7 +29990,7 @@
                     "size_bytes": {
                         "type": "integer",
                         "format": "int64",
-                        "description": "The file's size, checked against the platform's limit before storage accepts it. Storage\ncan't enforce it, so the uploaded file is measured again once it arrives."
+                        "description": "The file's size, checked against the platform's limit. The upload link is signed for\nexactly this size, so storage refuses any other."
                     }
                 },
                 "required": ["original_filename", "content_type", "size_bytes"]

@@ -187,12 +187,6 @@ Nothing that was committed should lose its message because a send failed. Email 
 
 ## Documents and uploads
 
-- [ ] **Oversized files are stored before they're refused.** The presigned `PUT` binds no content length, so a file of any size lands in the bucket, and `uploads::finish` refuses an oversized document only afterwards (it does delete the object, through `refuse`). Until then it fills RustFS's disk.
-    - [ ] Cap the request body on Traefik's `storage` router (`s3.${DOMAIN}`, a buffering middleware's `maxRequestBodyBytes`), and on the bucket too if RustFS supports a limit. The cap is the largest of the upload limits, since one presigned host serves them all.
-    - [ ] Signatures and logos have no byte limit at finish (`is_document` in `uploads::finish` checks documents only); give them one, below the documents' limit.
-    - [ ] A test that a refused oversized upload leaves nothing in the bucket.
-    - [ ] Alert the ops group when one member keeps uploading oversized files, as a sign of abuse.
-    - [ ] Add it to "A hostile file" in `docs/security.md`, with the cost of storage abuse.
 - [ ] **Decide: an HMAC tag on each upload** (optional, extra to the webhook secret, not instead of it). At upload start Paperless signs the upload's claims (tenant, document id, storage key, expiry) with its own key, kept server-side and separate from the webhook secret (`UPLOAD_SIGNING_KEY`), and the presigned `PUT` requires it as object metadata (`x-amz-meta-paperless-tag`). `FinishUpload` reads the object's metadata and refuses an object whose tag is missing or doesn't match its document, before reading the file.
     - What it adds: proof that an object in `documents/` is one Paperless authorized, with these claims. The key-to-record lookup already gives most of that (an object with no matching `pending` document is ignored), so it's worth it only if something else can write to the bucket.
     - What it doesn't do: the tag is visible, so it's evidence, not a secret. It doesn't authenticate the webhook, and it doesn't prove the contents. The file checks and Paperless's own SHA-256 stay. A tag over the claims doesn't stop the body being replaced while the presigned URL is still valid; binding a digest would, but the browser would have to hash the file before asking for the URL.

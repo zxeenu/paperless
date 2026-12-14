@@ -255,8 +255,10 @@ async function uploadSignature(file: File) {
     }
     await checkImageSize(file, "Your signature");
 
+    // Storage takes exactly this many bytes: the upload link is signed for the size.
     const { data: upload, error } = await api.POST("/signatures/upload/start", {
         headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
+        body: { size_bytes: file.size },
     });
 
     if (error || !upload) {

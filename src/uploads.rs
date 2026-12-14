@@ -17,6 +17,8 @@ use crate::events::document_uploaded::{DocumentRefused, DocumentScanning, Docume
 use crate::events::logos::{LogoProcessed, LogoUploaded};
 use crate::events::signatures::{SignatureProcessed, SignatureUploaded};
 use crate::jobs::ScanUpload;
+use crate::listeners::logos::MAX_LOGO_BYTES;
+use crate::listeners::signatures::MAX_SIGNATURE_BYTES;
 use crate::malware::{Scan, Scanner, Verdict};
 use crate::messages::Message;
 use crate::models::{Document, DocumentKind, DynamicPlatformConfig, NotificationType, ScanStatus, UserLog};
@@ -44,10 +46,18 @@ pub async fn finish(document: Document) -> laravel::Result<()> {
     let mut file = storage::read_stream(&document.storage_key).await?;
     let size_bytes = i64::try_from(file.metadata.size).map_err(|_| laravel::abort(StatusCode::PAYLOAD_TOO_LARGE))?;
 
-    // The size declared when the upload started isn't binding on storage, so check it again.
-    let is_document = document.kind == DocumentKind::Document;
-    let max_bytes = DynamicPlatformConfig::max_pdf_upload_bytes().await?;
-    if is_document && size_bytes > max_bytes {
+    // The upload link was signed for the declared size, so storage refuses any other. A
+    // different one means storage isn't checking the signature: refuse it and tell ops.
+    if let Some(declared) = document.size_bytes
+        && declared != size_bytes
+    {
+        size_mismatch_alert(&document, declared, size_bytes).await?;
+        return refuse(document, "isn't the size its upload was signed for".to_string()).await;
+    }
+    // Checked again, in case the limit was lowered since the upload started.
+    if let Some(max_bytes) = max_bytes(document.kind).await?
+        && size_bytes > max_bytes
+    {
         return refuse(document, format!("is larger than {} MB", max_bytes / 1024 / 1024)).await;
     }
 
@@ -97,6 +107,33 @@ pub async fn finish(document: Document) -> laravel::Result<()> {
     }
     ScanUpload { document_id }.dispatch().await?;
     Ok(())
+}
+
+/// The largest file of `kind` people may upload; signed copies are the app's own.
+async fn max_bytes(kind: DocumentKind) -> laravel::Result<Option<i64>> {
+    Ok(match kind {
+        DocumentKind::Document => Some(DynamicPlatformConfig::max_pdf_upload_bytes().await?),
+        DocumentKind::Signature => Some(MAX_SIGNATURE_BYTES),
+        DocumentKind::Logo => Some(MAX_LOGO_BYTES),
+        DocumentKind::Signed => None,
+    })
+}
+
+async fn size_mismatch_alert(document: &Document, declared: i64, stored: i64) -> laravel::Result<()> {
+    tracing::error!(
+        key = document.storage_key,
+        declared,
+        stored,
+        "Storage kept an upload of another size than signed"
+    );
+    crate::ops::alert(
+        "upload-size-mismatch",
+        &format!(
+            "🚨 <b>Storage kept an upload of the wrong size</b>\n<code>{}</code>: signed for {declared} bytes, stored {stored}. Storage should refuse it; check that it verifies upload signatures.",
+            crate::telegram::escape(&document.storage_key)
+        ),
+    )
+    .await
 }
 
 /// Completes a scanned upload once the scanner found it clean and the sandbox found it's a PDF,

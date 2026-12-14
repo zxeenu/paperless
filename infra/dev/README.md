@@ -4,27 +4,27 @@ The containers Paperless needs on your machine: PostgreSQL, RustFS (storage), Cl
 
 ## What's here
 
-| Path                            | What it is                                                                                                        |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `compose.sh`                    | Runs `docker compose` on one project (`database`, `storage`, `auxiliaries`, `proxy`, `app`) or on `all` in order.  |
-| `database/`                     | PostgreSQL, on `127.0.0.1:5433`.                                                                                  |
-| `storage/`                      | RustFS: the API on `127.0.0.1:9002`, the console on `9003`.                                                       |
-| `auxiliaries/`                  | ClamAV on `127.0.0.1:3310` and Mailpit on `http://localhost:8025`.                                                |
+| Path                            | What it is                                                                                                                                       |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `compose.sh`                    | Runs `docker compose` on one project (`database`, `storage`, `auxiliaries`, `proxy`, `app`) or on `all` in order.                                |
+| `database/`                     | PostgreSQL, on `127.0.0.1:5433`.                                                                                                                 |
+| `storage/`                      | RustFS: the API on `127.0.0.1:9002`, the console on `9003`.                                                                                      |
+| `auxiliaries/`                  | ClamAV on `127.0.0.1:3310` and Mailpit on `http://localhost:8025`.                                                                               |
 | `proxy/`                        | Traefik on port 443. `dynamic.yml` routes to `laravel dev`'s processes and to RustFS; `certs/` holds the certificate `laravel dev:certs` writes. |
-| `backup-storage/`               | A second RustFS standing in for R2, for [rehearsing backups](#rehearsing-backups-locally). Not part of `all`. |
-| `docker-compose.yml`            | The app's project: only a `migrate` service, behind the `migrate` profile.                                       |
-| `.env`                          | Every project's settings: the database's three passwords, RustFS's keys, ports. Copied from `.env.example`.      |
-| `setup-local-database-users.sh` | Points the root `.env` at the two database users and makes them (below).                                         |
+| `backup-storage/`               | A second RustFS standing in for R2, for [rehearsing backups](#rehearsing-backups-locally). Not part of `all`.                                    |
+| `docker-compose.yml`            | The app's project: only a `migrate` service, behind the `migrate` profile.                                                                       |
+| `.env`                          | Every project's settings: the database's three passwords, RustFS's keys, ports. Copied from `.env.example`.                                      |
+| `setup-local-database-users.sh` | Points the root `.env` at the two database users and makes them (below).                                                                         |
 
 ## The database users
 
 The two users' names are fixed; only their passwords come from `infra/dev/.env`. The superuser and the database are named by `POSTGRES_USER` and `POSTGRES_DB` (`paperless` in the example). From your machine, the host is `localhost` and the port `POSTGRES_PORT` (5433).
 
-| Login            | Password (`infra/dev/.env`) | In the root `.env`        |
-| ---------------- | --------------------------- | ------------------------- |
+| Login            | Password (`infra/dev/.env`) | In the root `.env`                           |
+| ---------------- | --------------------------- | -------------------------------------------- |
 | `paperless`      | `POSTGRES_PASSWORD`         | `TEST_DATABASE_URL`, if you test on Postgres |
-| `migration_user` | `MIGRATION_USER_PASSWORD`   | `MIGRATION_DATABASE_URL`  |
-| `app_user`       | `APP_USER_PASSWORD`         | `DATABASE_URL`            |
+| `migration_user` | `MIGRATION_USER_PASSWORD`   | `MIGRATION_DATABASE_URL`                     |
+| `app_user`       | `APP_USER_PASSWORD`         | `DATABASE_URL`                               |
 
 The superuser's password is only needed to create a new volume and for tests on Postgres. If you run tests on SQLite (the default), you can delete it from `infra/dev/.env` once the database is set up, as in production; put it back before `infra/dev/compose.sh all down -v` and starting again, since a new volume needs one.
 

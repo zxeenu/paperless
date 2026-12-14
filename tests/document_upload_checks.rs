@@ -5,7 +5,7 @@ use app::models::{Document, DynamicPlatformConfig, PlatformConfigKey, Tenant, Te
 use app::testing::pdf;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel::{broadcast, storage};
+use laravel::{broadcast, cache, storage};
 use serde_json::{Value, json};
 
 const MB: i64 = 1024 * 1024;
@@ -210,17 +210,43 @@ async fn files_that_arent_usable_pdfs_are_refused(app: Application) -> laravel::
 }
 
 #[laravel::test]
-async fn files_over_the_limit_are_refused_even_if_declared_smaller(app: Application) -> laravel::Result<()> {
+async fn a_file_of_another_size_than_signed_is_refused_and_ops_hear(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("s3")?;
     let broadcasts = broadcast::fake();
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
-    DynamicPlatformConfig::set(PlatformConfigKey::MaxPdfUploadMb, json!(1), user.id).await?;
 
+    // Storage should have refused it: the upload link was signed for 1024 bytes.
     let document = pending_document(&app, &tenant, &user, "contract.pdf", 1024).await?;
-    let mut oversized = pdf();
-    oversized.resize(MB as usize + 1, b' ');
-    storage::put(&document.storage_key, oversized).await?;
+    let mut bigger = pdf();
+    bigger.resize(MB as usize, b' ');
+    storage::put(&document.storage_key, bigger).await?;
+
+    notify_uploaded(&app, &document.storage_key).await;
+
+    assert!(Document::find_or_fail(document.id).await?.deleted_at.is_some());
+    disk.assert_missing(&document.storage_key).await;
+    broadcasts.assert_broadcasted_where::<UserNotified>(|event| {
+        event.payload["message"] == "contract.pdf isn't the size its upload was signed for, so it wasn't uploaded."
+    });
+    assert!(cache::has("ops:alert:upload-size-mismatch").await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn files_over_a_limit_lowered_since_they_started_are_refused(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("s3")?;
+    let broadcasts = broadcast::fake();
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    DynamicPlatformConfig::set(PlatformConfigKey::MaxPdfUploadMb, json!(2), user.id).await?;
+
+    let mut large = pdf();
+    large.resize(MB as usize + 1, b' ');
+    let document = pending_document(&app, &tenant, &user, "contract.pdf", large.len()).await?;
+    DynamicPlatformConfig::set(PlatformConfigKey::MaxPdfUploadMb, json!(1), user.id).await?;
+    storage::put(&document.storage_key, large).await?;
 
     notify_uploaded(&app, &document.storage_key).await;
 

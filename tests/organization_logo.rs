@@ -58,9 +58,16 @@ async fn pending_logo(response: &TestResponse) -> laravel::Result<Document> {
         .expect("the upload should create a pending logo"))
 }
 
-/// Puts `bytes` where the logo was to be uploaded, and tells the app as storage would.
+/// Puts `bytes` where the logo was to be uploaded, and tells the app as storage would. Real
+/// storage keeps only the size the upload was signed for, so that's made `bytes`'s size first.
 async fn arrive(app: &Application, logo: &Document, bytes: impl Into<Vec<u8>>) -> laravel::Result<()> {
-    storage::put(&logo.storage_key, bytes.into()).await?;
+    let bytes = bytes.into();
+    Document::find_or_fail(logo.id)
+        .await?
+        .versioned_update()
+        .size_bytes(Some(bytes.len() as i64))
+        .await?;
+    storage::put(&logo.storage_key, bytes).await?;
 
     let config = laravel::config();
     let domains = config.section::<Domains>();

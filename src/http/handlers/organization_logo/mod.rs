@@ -2,14 +2,11 @@ pub mod destroy_action;
 pub mod show_action;
 pub mod store_action;
 
-use std::collections::BTreeMap;
-
 use laravel::http::{Json, StatusCode};
-use laravel::storage;
-use laravel::time::ToSpan;
 use laravel::validation::{InvalidInput, Validate};
 use serde::Deserialize;
 
+use crate::downloads::Links;
 use crate::http::handlers::documents::upload_start_action::UploadResponse;
 use crate::listeners::logos::{LOGO_TYPES, MAX_LOGO_BYTES};
 use crate::models::{Tenant, User};
@@ -44,26 +41,13 @@ pub async fn start_upload(
         return Err(errors.into());
     }
 
-    let logo = tenant.start_logo(&request.content_type, by).await?;
-    let upload = storage::temporary_upload_url(&logo.storage_key, 5.minutes()).await?;
-
-    let mut headers: BTreeMap<String, String> = upload
-        .headers
-        .iter()
-        .map(|(name, value)| (name.to_string(), value.to_str().unwrap_or_default().to_string()))
-        .collect();
+    let logo = tenant.start_logo(&request.content_type, request.size_bytes, by).await?;
     // Storage keeps the type the upload declares, and the check compares the file with it.
-    headers.insert("content-type".to_string(), request.content_type.clone());
+    let upload = laravel::resolve::<Links>()
+        .await?
+        .upload(&logo.storage_key, &request.content_type, request.size_bytes)
+        .await?;
 
     // Created: the logo's document record exists, waiting for its image.
-    Ok((
-        StatusCode::CREATED,
-        Json(UploadResponse {
-            key: logo.storage_key,
-            url: upload.url,
-            method: upload.method.to_string(),
-            headers,
-            expires_in: 300,
-        }),
-    ))
+    Ok((StatusCode::CREATED, Json(UploadResponse::new(logo.storage_key, upload))))
 }

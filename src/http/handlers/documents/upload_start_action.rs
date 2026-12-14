@@ -1,3 +1,4 @@
+use crate::downloads::{Links, SignedUpload, UPLOAD_LINK_LIFETIME};
 use crate::models::{Document, DynamicPlatformConfig, User};
 use crate::tenancy::current_tenant_id;
 use crate::text;
@@ -9,8 +10,7 @@ use laravel::str;
 use laravel::{
     http::Json,
     model::create,
-    storage,
-    time::{Timestamp, ToSpan},
+    time::Timestamp,
     validation::{InvalidInput, ValidRequest, Validate},
 };
 use route_macros::post;
@@ -23,8 +23,8 @@ pub struct UploadRequest {
     #[validate(required, max_length(255))]
     pub original_filename: String,
     pub content_type: String,
-    /// The file's size, checked against the platform's limit before storage accepts it. Storage
-    /// can't enforce it, so the uploaded file is measured again once it arrives.
+    /// The file's size, checked against the platform's limit. The upload link is signed for
+    /// exactly this size, so storage refuses any other.
     pub size_bytes: i64,
 }
 
@@ -35,6 +35,18 @@ pub struct UploadResponse {
     pub method: String,
     pub headers: BTreeMap<String, String>,
     pub expires_in: u64,
+}
+
+impl UploadResponse {
+    pub fn new(key: String, upload: SignedUpload) -> Self {
+        Self {
+            key,
+            url: upload.url,
+            method: upload.method,
+            headers: upload.headers,
+            expires_in: UPLOAD_LINK_LIFETIME.as_secs(),
+        }
+    }
 }
 
 #[post(
@@ -78,16 +90,17 @@ pub async fn handler(
     let key = Document::storage_key_for(tenant_id, &id.to_string())?;
     tracing::debug!(key);
 
-    let expires_in = 300;
-
-    let upload = storage::temporary_upload_url(&key, 5.minutes()).await?;
+    let upload = laravel::resolve::<Links>()
+        .await?
+        .upload(&key, &request.content_type, request.size_bytes)
+        .await?;
 
     let document = create!(Document {
         created_by_user_id: Some(user.id),
         storage_key: key.clone(),
         original_filename: text::clean_pdf_filename(&request.original_filename),
         content_type: request.content_type.clone(),
-        size_bytes: None::<i64>,
+        size_bytes: Some(request.size_bytes),
         sha256: None::<String>,
         upload_started: Timestamp::now(),
         upload_ended: None,
@@ -98,23 +111,9 @@ pub async fn handler(
     })
     .await?;
 
-    let mut headers: BTreeMap<String, String> = upload
-        .headers
-        .iter()
-        .map(|(name, value)| (name.to_string(), value.to_str().unwrap_or_default().to_string()))
-        .collect();
-
-    headers.insert("content-type".to_string(), request.content_type.clone());
-
     // Created: the document's record exists, waiting for its file.
     Ok((
         StatusCode::CREATED,
-        Json(UploadResponse {
-            key: document.storage_key,
-            url: upload.url,
-            method: upload.method.to_string(),
-            headers,
-            expires_in,
-        }),
+        Json(UploadResponse::new(document.storage_key, upload)),
     ))
 }

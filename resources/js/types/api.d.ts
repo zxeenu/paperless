@@ -4340,6 +4340,14 @@ export interface components {
             /** Format: uint64 */
             completed: number;
         };
+        SignatureUploadRequest: {
+            /**
+             * Format: int64
+             * @description The image's size, at most 1 MB. The upload link is signed for exactly this size, so
+             *     storage refuses any other.
+             */
+            size_bytes: number;
+        };
         SignaturesPageProps: {
             title: string;
             tab: components["schemas"]["SignatureTab"];
@@ -4626,8 +4634,8 @@ export interface components {
             content_type: string;
             /**
              * Format: int64
-             * @description The file's size, checked against the platform's limit before storage accepts it. Storage
-             *     can't enforce it, so the uploaded file is measured again once it arrives.
+             * @description The file's size, checked against the platform's limit. The upload link is signed for
+             *     exactly this size, so storage refuses any other.
              */
             size_bytes: number;
         };
@@ -20602,7 +20610,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignatureUploadRequest"];
+            };
+        };
         responses: {
             201: {
                 headers: {

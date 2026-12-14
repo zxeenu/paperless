@@ -4,20 +4,20 @@ How to operate this folder on the server. The main README's [Deploying to a serv
 
 ## What's here
 
-| Path                          | What it is                                                                                                                      |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `compose.sh`                  | Runs `docker compose` on one project (`database`, `storage`, `auxiliaries`, `proxy`, `app`) with its env file, or on `all` in order. |
-| `database/docker-compose.yml` | PostgreSQL (`paperless-database`). Started first; left running across deploys.                                                  |
-| `database/.env`               | The database users' passwords: `migration_user` and `app_user`, and the superuser's until the database is set up.               |
-| `storage/docker-compose.yml`  | RustFS (`paperless-storage`), holding every document. Left running across deploys.                                              |
-| `auxiliaries/docker-compose.yml` | ClamAV (`paperless-auxiliaries`). Left running across deploys, since loading its signatures takes minutes.                   |
-| `proxy/docker-compose.yml`    | Traefik and its read-only Docker API proxy (`paperless-proxy`). Left running across deploys.                                    |
-| `docker-compose.yml`          | The app's project (`paperless-production`): the app, queue worker, scheduler, Reverb and backups, the only containers a deploy replaces. |
-| `.env`                        | The settings of every project but the database's. Holds `app_user`'s password, never the superuser's or `migration_user`'s.    |
-| `lib.sh`                      | What `compose.sh`, `deploy.sh` and `restore.sh` share: the projects' order, the `paperless` network, starting the database.    |
-| `deploy.sh`, `restore.sh`     | Deploy a published image; restore a backup.                                                                                     |
-| `backup/`                     | The nightly backup container.                                                                                                   |
-| `../postgres/create-users.sh` | Creates and refreshes the two database users. Postgres runs it on a new volume; `deploy.sh` and `restore.sh` run it every time. |
+| Path                             | What it is                                                                                                                               |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `compose.sh`                     | Runs `docker compose` on one project (`database`, `storage`, `auxiliaries`, `proxy`, `app`) with its env file, or on `all` in order.     |
+| `database/docker-compose.yml`    | PostgreSQL (`paperless-database`). Started first; left running across deploys.                                                           |
+| `database/.env`                  | The database users' passwords: `migration_user` and `app_user`, and the superuser's until the database is set up.                        |
+| `storage/docker-compose.yml`     | RustFS (`paperless-storage`), holding every document. Left running across deploys.                                                       |
+| `auxiliaries/docker-compose.yml` | ClamAV (`paperless-auxiliaries`). Left running across deploys, since loading its signatures takes minutes.                               |
+| `proxy/docker-compose.yml`       | Traefik and its read-only Docker API proxy (`paperless-proxy`). Left running across deploys.                                             |
+| `docker-compose.yml`             | The app's project (`paperless-production`): the app, queue worker, scheduler, Reverb and backups, the only containers a deploy replaces. |
+| `.env`                           | The settings of every project but the database's. Holds `app_user`'s password, never the superuser's or `migration_user`'s.              |
+| `lib.sh`                         | What `compose.sh`, `deploy.sh` and `restore.sh` share: the projects' order, the `paperless` network, starting the database.              |
+| `deploy.sh`, `restore.sh`        | Deploy a published image; restore a backup.                                                                                              |
+| `backup/`                        | The nightly backup container.                                                                                                            |
+| `../postgres/create-users.sh`    | Creates and refreshes the two database users. Postgres runs it on a new volume; `deploy.sh` and `restore.sh` run it every time.          |
 
 How the projects fit together, and the `paperless` and `paperless-database` networks between them, is in [`../README.md`](../README.md#the-projects).
 
@@ -25,11 +25,11 @@ How the projects fit together, and the `paperless` and `paperless-database` netw
 
 The database is `paperless`, and the three logins have fixed names: only their passwords come from `database/.env`.
 
-| Login            | Password (`database/.env`)             | Used by                                                    | Can                                                                                    |
-| ---------------- | -------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `paperless`      | `POSTGRES_PASSWORD`, only until set up | Only the users script, through the container's socket      | Everything (the superuser).                                                            |
-| `migration_user` | `MIGRATION_USER_PASSWORD` | Migrations, `db:grants`, `db:seed permissions` and restores | Owns every table: create, alter, drop, truncate. No limits. |
-| `app_user` | `APP_USER_PASSWORD`, also in `.env` | The app, queue worker, scheduler, Reverb and nightly dumps | Read every table. Add, change and delete rows in the rest, but only add to the audit tables and only read `migrations` (`db:grants`). Owns nothing. Its statements time out after 30s, locks after 5s, idle transactions after 60s, and it has at most 50 connections. |
+| Login            | Password (`database/.env`)             | Used by                                                     | Can                                                                                                                                                                                                                                                                    |
+| ---------------- | -------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `paperless`      | `POSTGRES_PASSWORD`, only until set up | Only the users script, through the container's socket       | Everything (the superuser).                                                                                                                                                                                                                                            |
+| `migration_user` | `MIGRATION_USER_PASSWORD`              | Migrations, `db:grants`, `db:seed permissions` and restores | Owns every table: create, alter, drop, truncate. No limits.                                                                                                                                                                                                            |
+| `app_user`       | `APP_USER_PASSWORD`, also in `.env`    | The app, queue worker, scheduler, Reverb and nightly dumps  | Read every table. Add, change and delete rows in the rest, but only add to the audit tables and only read `migrations` (`db:grants`). Owns nothing. Its statements time out after 30s, locks after 5s, idle transactions after 60s, and it has at most 50 connections. |
 
 From another container on the `paperless-database` network, the host is `postgres` and the port 5432: `postgres://app_user:<password>@postgres:5432/paperless`.
 
