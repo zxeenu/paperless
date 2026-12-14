@@ -58,7 +58,7 @@ One item per area, for what isn't covered elsewhere. Each links to its own secti
 
 ## Someday
 
-Ideas for making Paperless fit real internal approval processes. Probably most valuable first: dynamic approvers, single sign-on, and document versioning. Templates, delegation, reminders, escalation and deadlines, search and mobile signing have moved to `TODO.md`.
+Ideas for making Paperless fit real internal approval processes. Probably most valuable first: dynamic approvers, single sign-on, and document versioning. Templates, delegation, and reminders and deadlines have moved to `TODO.md`.
 
 ### Approvers and routing
 
@@ -72,6 +72,11 @@ Ideas for making Paperless fit real internal approval processes. Probably most v
 
 ### Running approvals
 
+- [ ] **Mobile-friendly review and signing,** on phone-sized screens: the document viewer, placing and drawing a signature, and the decision buttons.
+- [ ] **Escalation,** on top of reminders and deadlines (Signatory SLAs in `TODO.md`): once a level is overdue, notify beyond its signatories, through the notification outbox like the reminders.
+    - [ ] Decide who: the workflow's creator only, the organization's admins, or a role the organization chooses; and whether it repeats.
+    - [ ] It only notifies: it never approves or rejects for anyone. Reassigning stays manual (adding a signatory in someone's place and removing them).
+    - [ ] Recorded in the workflow's audit log and the signed copy's audit trail, sent once however often the scheduler reruns.
 - [ ] Attachments on workflows, alongside comments (see Workflows).
 - [ ] Bulk actions on documents and workflows.
 - [ ] External or guest signatories, with careful identity checks and access limited to their one document.
@@ -80,22 +85,45 @@ Ideas for making Paperless fit real internal approval processes. Probably most v
 
 ### Documents
 
-- [ ] Seal signed copies with a certificate-based digital signature (PAdES), the organization's or the platform's, so any PDF reader shows tampering: now "Cryptographic PDF signatures through a replaceable signing provider" in `TODO.md` (Workflows), where one Paperless key is one of the options, along with key custody. A trusted issuer's certificate, the step towards advanced electronic signatures (see the README's "Signature type"), plugs into its provider later.
+- [ ] **Cryptographic PDF signatures through a replaceable signing provider** (PAdES, so any PDF reader shows tampering; moved back from `TODO.md`). A trusted issuer's certificate, the step towards advanced electronic signatures (see the README's "Signature type"), plugs into its provider later. Keep today's approval flow, identity confirmation, visible stamps and audit pages unchanged; once the finished copy is rendered, Paperless applies a standards-compatible PDF signature (PAdES/CMS) with a key it holds. Self-signed certificates to start, behind a provider boundary so a certificate from a trusted issuer (or a signing service) plugs in later without changing workflows or the audit trail. No change to what Paperless claims a signature is.
+    - [ ] Decide whose key signs: one custodial key per signatory (a distinct signature per person, applied in level order) or one Paperless key attesting the finished copy. The provider boundary supports either; per signatory also needs a choice of per person or per membership, and what happens to a key when someone leaves or is anonymized (past signatures still verify, the key stops signing).
+    - [ ] Choose the implementation: the RustCrypto `cms` crates and a hand-written lopdf incremental update, or an external signer. It must support several signatures, each added as an incremental update that leaves earlier ones valid.
+    - [ ] Keys are encrypted at rest behind the key provider, never sent to the browser, with backup, rotation and revocation written down.
+    - [ ] Order in `signing::sign`: render with audit pages, then encrypt if "Encrypt the signed copy" is on, then sign; encrypting rewrites the file, so it can't come after. The recorded SHA-256 and the verify page are of the file after the last signature.
+    - [ ] The signed-copy Retry reuses existing keys and certificates; it never provisions new ones.
+    - [ ] The audit log records the signatures (`workflow.signed_document_created` metadata: certificate fingerprints, signing order, when Paperless signed, distinct from the approval times).
+    - [ ] Readers show a self-signed signature as "validity unknown": say so in the electronic-signature limits (Before a pilot in `TODO.md`). RFC 3161 timestamps (Audit evidence, above) come through the same provider later.
+    - [ ] Tests: every signature verifies independently; a changed PDF is detected; several signatories; encrypted and unencrypted copies; a retry and a signing failure leave the recorded approvals unchanged.
 - [ ] Document versioning and supersession: a new version of an approved document, linked to the one it replaces.
 - [ ] Retention and legal-hold policies: how long documents and their history are kept, and holds that stop deletion.
 
 ### Reporting and integration
 
+- [ ] **WhatsApp as a notification channel,** alongside in-app, email and Telegram, through Meta's WhatsApp Business Platform (Cloud API). Built like Telegram: a platform switch (`whatsapp`), each organization opting in (`whatsapp_notifications`), members connecting their own number, and the usual per-notification settings and `notification_deliveries` records.
+    - [ ] Unlike Telegram, a business can only start a conversation with a message template Meta has approved. Each `NotificationType` needs its template, with the organization, title and link as parameters, and a type without one can't use WhatsApp.
+    - [ ] Connecting: the member enters their number (E.164), Paperless sends a one-time code by template, and they enter it under Settings → WhatsApp. That records their opt-in, which WhatsApp requires; store the number, when it was verified, and when they opted out.
+    - [ ] Messages are queued (`SendWhatsAppNotification`) and recorded like every channel (see Reliable communication), with Meta's delivery and failure statuses taken from its webhook.
+    - [ ] Messages cost money per template message, unlike the other channels: decide who pays, and whether `tenant_configs` limits them per organization.
+    - [ ] Setup: a Meta business account, a verified sender number and templates per environment; add a `whatsapp:setup` command like `telegram:setup`, and ops alerts when sending fails.
+- [ ] **SMS as a notification channel,** once there's a reason, through the framework's SMS support (its `log` sender works the same way for development). Same shape as WhatsApp: platform switch, organization opt-in, a number verified by one-time code, queued and recorded deliveries. Messages cost money here too, so the same question of who pays applies; one verified number could serve both channels.
+- [ ] **Search across documents, workflows and audit history.**
 - [ ] CSV exports and reports.
 - [ ] Saved filters and dashboard views.
 - [ ] Webhooks and an API for integrations.
 
 ### Organizations and accounts
 
+- [ ] **Passkeys (WebAuthn)** as a second kind of factor beside the authenticator app (see Two-factor sign-in under Users and accounts in `docs/features.md`): registering and naming keys under Settings → Security, signing in with one at the challenge, removing them, and what an admin's reset clears.
 - [ ] Single sign-on (SAML, OIDC) and SCIM provisioning for larger organizations.
 - [ ] Organization branding beyond the logo, and its own landing page.
 - [ ] More per-organization settings: sign-in, notifications, PDF size limits and storage, building on `tenant_configs` and the Sign-in features.
 
 ### Quality and operations
 
+- [ ] **Run several app instances behind the load balancer.** Sessions, the cache (rate limits, `Lockable` and `LockModel` locks, `on_one_runner`) and the queue already live in Postgres (`SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION` are `database`), and production already runs `queue`, `scheduler` and `reverb` as their own containers, so no request state is kept in one process. Untested with more than one instance. In order:
+    - [ ] Load test first (many sign-ins, page loads and decisions at once) to see whether the app or Postgres runs out first, and whether more instances help at all.
+    - [ ] Run two `app` instances (Compose `deploy.replicas`, or several hosts) on Postgres, with Traefik balancing between them: sign in on one and act on the other, and run `dev:workflow-races` against both. Migrations run once per deploy in `deploy.sh`, not once per instance. Check nothing writes to the container's own disk.
+    - [ ] Only if the load test shows Postgres struggling: move the cache, locks and rate limits to Redis (`CACHE_STORE=redis`; the `redis` feature is already on), then sessions (`SESSION_DRIVER=redis`) if their reads show up too. Keep the queue in Postgres, so jobs survive restarts and can be enqueued in the same transaction as the change that caused them. Adding Redis means revisiting Scheduled maintenance (`TODO.md`), which assumes there's none.
+    - [ ] Reverb: one instance is fine; several need its Redis scaling so a broadcast reaches every connection, and would make moving the cache to Redis nearly free.
+    - [ ] Optionally a local Compose profile that runs the queue worker and scheduler on their own, like production.
 - [ ] An operational health page for platform admins.
