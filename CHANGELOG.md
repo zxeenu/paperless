@@ -66,7 +66,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- Traefik v3.8.2 (from v3.6.25; the image scan found 39 fixable advisories in the old one). The backup image deletes `gosu`, which it never runs.
+- Traefik v3.8.2 (from v3.6.25; the image scan found 39 fixable advisories in the old one), with the `websecure` entry point hardened: `aliasHeadersStrategy=delete` drops headers whose names alias another (`X_Auth_User` for `X-Auth-User`), and encoded `/`, `\`, NUL, `;`, `%`, `?` and `#` in a path are refused with a `400` (query strings aren't checked). The backup image deletes `gosu`, which it never runs.
 - Compose and CI images are pinned to exact versions (`postgres:19.0-alpine`, `traefik:v3.6.25`, `clamav/clamav:1.4.7`, `axllent/mailpit:v1.35.1`). The backup container runs as `postgres`, not root, with restic's cache at `/cache/restic` (`RESTIC_CACHE_DIR`); its volumes are new, so nothing to move before going live.
 - The `Dockerfile` pins exact base images (`node:26.14.0-bookworm-slim`, matching `.nvmrc` and CI where it had Node 24; `rust:1.100.1-bookworm`; `debian:bookworm-20261123-slim`) and runs `apt-get upgrade` in the runtime stage for Debian security fixes newer than the base image.
 - Upload links are signed for the file's declared size and type (`downloads::Links::upload`), so storage refuses a file of any other size before keeping it; `POST /signatures/upload/start` now takes `{ size_bytes }`. `uploads::finish` refuses a stored file of another size than signed (with an ops alert) or over its kind's limit, signatures and logos included.

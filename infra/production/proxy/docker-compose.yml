@@ -34,6 +34,19 @@ services:
             - --entrypoints.web.http.redirections.entrypoint.to=websecure
             - --entrypoints.web.http.redirections.entrypoint.scheme=https
             - --entrypoints.websecure.address=:443
+            # A header whose name could stand for another (X_Auth_User for X-Auth-User) is dropped
+            # before it reaches a backend that might read the two as one.
+            - --entrypoints.websecure.http.aliasHeadersStrategy=delete
+            # Encoded /, \, NUL, ;, %, ? and # in a path are refused with a 400: the app's paths and
+            # storage keys never contain them, and they are how paths get past routing and
+            # path checks. Query strings, where presigned links carry their signatures, aren't checked.
+            - --entrypoints.websecure.http.encodedCharacters.allowEncodedSlash=false
+            - --entrypoints.websecure.http.encodedCharacters.allowEncodedBackSlash=false
+            - --entrypoints.websecure.http.encodedCharacters.allowEncodedNullCharacter=false
+            - --entrypoints.websecure.http.encodedCharacters.allowEncodedSemicolon=false
+            - --entrypoints.websecure.http.encodedCharacters.allowEncodedPercent=false
+            - --entrypoints.websecure.http.encodedCharacters.allowEncodedQuestionMark=false
+            - --entrypoints.websecure.http.encodedCharacters.allowEncodedHash=false
             # Organizations live on subdomains, so one wildcard certificate covers them all.
             # Let's Encrypt issues wildcards only through DNS, here Cloudflare's API.
             - --certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:?}
