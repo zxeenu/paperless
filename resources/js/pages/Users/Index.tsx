@@ -22,6 +22,8 @@ import {
     IconHistory,
     IconKey,
     IconLink,
+    IconMailForward,
+    IconMailOff,
     IconPencil,
     IconSearch,
     IconShieldLock,
@@ -42,6 +44,10 @@ import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["UsersPageProps"];
 type User = PageProps["users"][number];
+type Invitation = PageProps["invitations"][number];
+
+const INVITATION_LINK_NOTE =
+    "It works once, for 7 days. Anyone with it can join as this email, so send it only to them.";
 
 function initials(name: string) {
     return name
@@ -104,37 +110,12 @@ function AccessButton({ user }: { user: User }) {
 
 const SHARED_ACCOUNT = "Their account is shared with other organizations; ask a platform admin";
 
-function UserForm({ user, onDone }: { user: User | null; onDone: () => void }) {
-    const form = useForm({ name: user?.name ?? "", email: user?.email ?? "" });
-    const [passwordLink, setPasswordLink] = useState<string | null>(null);
+function UserForm({ user, onDone }: { user: User; onDone: () => void }) {
+    const form = useForm({ name: user.name, email: user.email });
 
     function submit(event: FormEvent) {
         event.preventDefault();
-
-        if (user) {
-            form.patch(`/users/${user.id}`, { preserveScroll: true, onSuccess: onDone });
-            return;
-        }
-
-        form.post("/users", {
-            preserveScroll: true,
-            onSuccess: (page) => {
-                // Only a new account gets one; someone who already had an account just joins.
-                const link = page.flash.password_reset_link;
-                if (typeof link === "string") setPasswordLink(link);
-                else onDone();
-            },
-        });
-    }
-
-    if (passwordLink) {
-        return (
-            <PasswordLink
-                message={`${form.data.name.trim()} was added, and a link to choose a password is on its way to them. You can also share it yourself:`}
-                link={passwordLink}
-                onDone={onDone}
-            />
-        );
+        form.patch(`/users/${user.id}`, { preserveScroll: true, onSuccess: onDone });
     }
 
     return (
@@ -152,11 +133,6 @@ function UserForm({ user, onDone }: { user: User | null; onDone: () => void }) {
                     label="Email"
                     type="email"
                     required
-                    description={
-                        user
-                            ? undefined
-                            : "They'll get an email to choose a password. If they already have an account, they just join this organization."
-                    }
                     value={form.data.email}
                     onChange={(event) => form.setData("email", event.currentTarget.value)}
                     error={form.errors.email}
@@ -166,11 +142,147 @@ function UserForm({ user, onDone }: { user: User | null; onDone: () => void }) {
                         Cancel
                     </Button>
                     <Button type="submit" loading={form.processing}>
-                        {user ? "Save" : "Add user"}
+                        Save
                     </Button>
                 </Group>
             </Stack>
         </form>
+    );
+}
+
+function AddUserForm({ onDone }: { onDone: () => void }) {
+    const form = useForm({ email: "" });
+    const [invitationLink, setInvitationLink] = useState<string | null>(null);
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+
+        form.post("/users", {
+            preserveScroll: true,
+            onSuccess: (page) => {
+                // Only a new email is invited; someone who already has an account just joins.
+                const link = page.flash.invitation_link;
+                if (typeof link === "string") setInvitationLink(link);
+                else onDone();
+            },
+        });
+    }
+
+    if (invitationLink) {
+        return (
+            <PasswordLink
+                message={`An invitation is on its way to ${form.data.email.trim()}. They'll give their name and choose a password when they accept. You can also share the link yourself:`}
+                link={invitationLink}
+                note={INVITATION_LINK_NOTE}
+                onDone={onDone}
+            />
+        );
+    }
+
+    return (
+        <form onSubmit={submit}>
+            <Stack gap="md">
+                <TextInput
+                    label="Email"
+                    type="email"
+                    required
+                    data-autofocus
+                    description="They'll get an invitation to give their name and choose a password. If they already have an account, they just join this organization."
+                    value={form.data.email}
+                    onChange={(event) => form.setData("email", event.currentTarget.value)}
+                    error={form.errors.email}
+                />
+                <Group justify="flex-end">
+                    <Button variant="default" onClick={onDone}>
+                        Cancel
+                    </Button>
+                    <Button type="submit" loading={form.processing}>
+                        Add user
+                    </Button>
+                </Group>
+            </Stack>
+        </form>
+    );
+}
+
+function resendInvitation(invitation: Invitation) {
+    router.post(
+        `/user-creation-requests/${invitation.id}/email`,
+        {},
+        {
+            preserveScroll: true,
+            onSuccess: (page) => {
+                const link = page.flash.invitation_link;
+                if (typeof link !== "string") return;
+
+                const id = modals.open({
+                    title: `Invitation for ${invitation.email}`,
+                    children: (
+                        <PasswordLink
+                            message="It's on its way again, with a new link; the old one no longer works. You can also share it yourself:"
+                            link={link}
+                            note={INVITATION_LINK_NOTE}
+                            onDone={() => modals.close(id)}
+                        />
+                    ),
+                });
+            },
+        },
+    );
+}
+
+function revokeInvitation(invitation: Invitation) {
+    modals.openConfirmModal({
+        title: `Revoke the invitation to ${invitation.email}?`,
+        children: "Its link stops working. You can invite them again later.",
+        labels: { confirm: "Revoke", cancel: "Cancel" },
+        confirmProps: { color: "red" },
+        onConfirm: () =>
+            router.delete(`/user-creation-requests/${invitation.id}`, { preserveScroll: true }),
+    });
+}
+
+function Invitations({ invitations }: { invitations: Invitation[] }) {
+    if (invitations.length === 0) return null;
+
+    return (
+        <Paper withBorder radius="sm" p="md">
+            <Stack gap="sm">
+                <Text fw={500} size="sm">
+                    Invited, not yet joined
+                </Text>
+                {invitations.map((invitation) => (
+                    <Group key={invitation.id} justify="space-between" wrap="wrap" gap="xs">
+                        <Stack gap={0}>
+                            <Text size="sm">{invitation.email}</Text>
+                            <Text size="xs" c="dimmed">
+                                Invited {formatDate(invitation.invited_at)}, link works until{" "}
+                                {formatDate(invitation.expires_at)}
+                            </Text>
+                        </Stack>
+                        <Group gap="xs">
+                            <Button
+                                size="xs"
+                                variant="default"
+                                leftSection={<IconMailForward size={14} />}
+                                onClick={() => resendInvitation(invitation)}
+                            >
+                                Resend
+                            </Button>
+                            <Button
+                                size="xs"
+                                variant="subtle"
+                                color="red"
+                                leftSection={<IconMailOff size={14} />}
+                                onClick={() => revokeInvitation(invitation)}
+                            >
+                                Revoke
+                            </Button>
+                        </Group>
+                    </Group>
+                ))}
+            </Stack>
+        </Paper>
     );
 }
 
@@ -375,6 +487,8 @@ export default function UsersIndex(props: PageProps) {
                 />
             </Group>
 
+            <Invitations invitations={props.invitations} />
+
             {props.users.length === 0 ? (
                 <Paper withBorder radius="sm">
                     <Stack align="center" py="xl" px="md" gap="xs">
@@ -486,12 +600,9 @@ export default function UsersIndex(props: PageProps) {
                 onClose={() => setEditing(null)}
                 title={editing === "new" ? "Add user" : `Edit ${editing?.name ?? "user"}`}
             >
-                {editing !== null && (
-                    <UserForm
-                        key={editing === "new" ? "new" : editing.id}
-                        user={editing === "new" ? null : editing}
-                        onDone={() => setEditing(null)}
-                    />
+                {editing === "new" && <AddUserForm onDone={() => setEditing(null)} />}
+                {editing !== null && editing !== "new" && (
+                    <UserForm key={editing.id} user={editing} onDone={() => setEditing(null)} />
                 )}
             </Modal>
 

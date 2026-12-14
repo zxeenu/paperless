@@ -6,7 +6,7 @@ use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
 
-use crate::models::{NotificationSettingPolicy, TenantUser, User, UserPolicy, UserRole};
+use crate::models::{NotificationSettingPolicy, TenantUser, User, UserCreationRequest, UserPolicy, UserRole};
 use crate::tenancy::current_tenant_id;
 
 #[laravel::query]
@@ -25,6 +25,8 @@ pub struct UsersQuery {
 pub struct UsersPageProps {
     pub title: String,
     pub users: Vec<UserListItem>,
+    /// Invitations waiting to be accepted; empty unless the viewer may add people.
+    pub invitations: Vec<InvitationListItem>,
     pub filters: UsersQuery,
     /// Whether the viewer may impersonate the users listed.
     pub can_impersonate: bool,
@@ -66,7 +68,16 @@ pub struct UserListItem {
     pub two_factor: bool,
 }
 
-/// The organization's members, alphabetically.
+/// An invitation waiting to be accepted, known only by its email until then.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct InvitationListItem {
+    pub id: uuid::Uuid,
+    pub email: String,
+    pub invited_at: String,
+    pub expires_at: String,
+}
+
+/// The organization's members, alphabetically, and the invitations waiting to be accepted.
 #[get(path = "/users", group = Web, props = UsersPageProps, query = UsersQuery)]
 pub async fn handler(viewer: Authenticated<User>, Query(filters): Query<UsersQuery>) -> laravel::Result<Page> {
     viewer.authorize(UserPolicy::view_any, ()).await?;
@@ -141,15 +152,32 @@ pub async fn handler(viewer: Authenticated<User>, Query(filters): Query<UsersQue
         })
         .collect();
 
+    let can_manage_users = viewer.can(UserPolicy::manage, ()).await?;
+    let invitations = if can_manage_users {
+        UserCreationRequest::open_in(tenant_id)
+            .await?
+            .into_iter()
+            .map(|invitation| InvitationListItem {
+                id: invitation.id,
+                invited_at: invitation.created_at.to_string(),
+                expires_at: invitation.expires_at.to_string(),
+                email: invitation.email,
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+
     Ok(inertia::render(
         "Users/Index",
         UsersPageProps {
             title: "Users".to_string(),
             users,
+            invitations,
             filters,
             can_impersonate,
             can_manage_access: viewer.can(UserPolicy::manage_access, ()).await?,
-            can_manage_users: viewer.can(UserPolicy::manage, ()).await?,
+            can_manage_users,
             can_view_notifications: viewer.can(NotificationSettingPolicy::manage, ()).await?,
             current_page,
             last_page,

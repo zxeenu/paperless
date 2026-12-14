@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Adding someone new now sends them an invitation: you only enter their email, and they give their own name and choose a password when they accept. Invitations waiting to be accepted are listed on the Users page, where you can send one again or revoke it.
 - Messages now pop up in the bottom left corner, so they no longer cover the buttons of a confirmation or a side panel.
 - Notification emails and Telegram messages that can't be sent straight away are tried again for several hours. The Notifications page shows which are still waiting, which are being retried and why, and which couldn't be sent, with a Retry button for those. It also says why a notification wasn't sent to Telegram, such as the person not having connected it.
 - The home page now shows the three ways to use Paperless: our shared instance, a dedicated instance of your own, or on your own servers.

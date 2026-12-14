@@ -12,15 +12,20 @@ import {
 import { modals } from "@mantine/modals";
 import { IconCheck, IconCopy } from "@tabler/icons-react";
 
-/** A password link that was just emailed, to hand over directly too. */
+const PASSWORD_LINK_NOTE =
+    "It works once. Anyone with it can choose this account's password, so send it only to them.";
+
+/** A password or invitation link that was just emailed, to hand over directly too. */
 export function PasswordLink({
     message,
     link,
     onDone,
+    note = PASSWORD_LINK_NOTE,
 }: {
     message: string;
     link: string;
     onDone: () => void;
+    note?: string;
 }) {
     return (
         <Stack gap="md">
@@ -29,7 +34,7 @@ export function PasswordLink({
                 readOnly
                 value={link}
                 onFocus={(event) => event.currentTarget.select()}
-                aria-label="Password link"
+                aria-label="Link"
                 styles={{ input: { fontFamily: "var(--mantine-font-family-monospace)" } }}
                 rightSection={
                     <CopyButton value={link} timeout={2000}>
@@ -49,8 +54,7 @@ export function PasswordLink({
                 }
             />
             <Text size="xs" c="dimmed">
-                It works once. Anyone with it can choose this account's password, so send it only to
-                them.
+                {note}
             </Text>
             <Group justify="flex-end">
                 <Button onClick={onDone}>Done</Button>

@@ -23,6 +23,7 @@ const PagesForNoLayout = [
     "Login",
     "ForgotPassword",
     "ResetPassword",
+    "AcceptInvitation",
     "Error",
     "Landing",
     "FindOrganization",

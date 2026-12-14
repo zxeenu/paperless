@@ -1,4 +1,7 @@
-use app::models::{PermissionAssignment, PermissionName, Role, RoleAssignment, Tenant, TenantUser, User};
+use app::http::invitations::InvitationEmail;
+use app::models::{
+    PermissionAssignment, PermissionName, Role, RoleAssignment, Tenant, TenantUser, User, UserCreationRequest,
+};
 use app::testing::grant;
 use laravel::auth::ResetPasswordEmail;
 use laravel::mail;
@@ -36,45 +39,6 @@ fn request(app: &Application, method: &str, path: String, tenant: &Tenant, user:
 }
 
 #[laravel::test]
-async fn managers_add_new_people_who_choose_their_own_password(app: Application) -> laravel::Result<()> {
-    let mail = mail::fake();
-    let tenant = Tenant::factory().create().await?;
-    let manager = user_manager(&tenant).await?;
-
-    let added = request(&app, "POST", "/users".into(), &tenant, &manager)
-        .json(json!({ "name": "Ada Lovelace", "email": "Ada@Example.com" }))
-        .await;
-    added.assert_redirect();
-
-    let user = User::query()
-        .filter(User::email.eq("ada@example.com"))
-        .first()
-        .await?
-        .expect("the account was created");
-    assert!(!user.is_platform_admin());
-    assert!(TenantUser::is_member(tenant.id, user.id).await?);
-
-    let sent = mail.queued::<ResetPasswordEmail>();
-    assert_eq!(sent.len(), 1);
-    assert!(sent[0].mailable().url.contains(&tenant.domain));
-
-    // The page that added them gets the same link, to hand over directly.
-    request(&app, "GET", "/users".into(), &tenant, &manager)
-        .with_cookies_from(&added)
-        .await
-        .assert_inertia()
-        .flash("password_reset_link", &sent[0].mailable().url);
-
-    // Adding them again is refused.
-    request(&app, "POST", "/users".into(), &tenant, &manager)
-        .json(json!({ "name": "Ada", "email": "ada@example.com" }))
-        .await
-        .assert_unprocessable();
-
-    Ok(())
-}
-
-#[laravel::test]
 async fn adding_someone_with_an_account_elsewhere_just_adds_them(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let tenant = Tenant::factory().create().await?;
@@ -83,18 +47,25 @@ async fn adding_someone_with_an_account_elsewhere_just_adds_them(app: Applicatio
     let existing = member_of(&elsewhere, User::factory().create().await?).await?;
 
     let added = request(&app, "POST", "/users".into(), &tenant, &manager)
-        .json(json!({ "name": "Someone else", "email": existing.email }))
+        .json(json!({ "email": existing.email }))
         .await;
     added.assert_redirect();
 
     assert!(TenantUser::is_member(tenant.id, existing.id).await?);
     assert_eq!(User::find_or_fail(existing.id).await?.name, existing.name);
-    assert!(mail.queued::<ResetPasswordEmail>().is_empty());
+    assert!(mail.queued::<InvitationEmail>().is_empty());
+    assert!(UserCreationRequest::query().get().await?.is_empty());
     request(&app, "GET", "/users".into(), &tenant, &manager)
         .with_cookies_from(&added)
         .await
         .assert_inertia()
-        .missing_flash("password_reset_link");
+        .missing_flash("invitation_link");
+
+    // Adding them again is refused.
+    request(&app, "POST", "/users".into(), &tenant, &manager)
+        .json(json!({ "email": existing.email }))
+        .await
+        .assert_invalid(&["email"]);
 
     Ok(())
 }

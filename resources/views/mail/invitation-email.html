@@ -1,0 +1,17 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Join {{ organization }} on Paperless</h1>
+    <p>{{ inviter }} has invited you to join {{ organization }} on Paperless, where its documents are shared, approved and signed.</p>
+
+    {{ mail.button("Accept the invitation", url) }}
+
+    <p>You'll give your name and choose a password. The link works for 7 days.</p>
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}
+        If you weren't expecting this, you can ignore this email: no account is made unless you accept.
+    {% endcall %}
+{% endblock %}
