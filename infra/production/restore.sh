@@ -55,7 +55,7 @@ start_database
 compose auxiliaries up -d
 compose proxy up -d --wait
 
-# As migration_user, so the restored tables are its own and app_user's grants apply to them.
+# As migration_user, so the restored tables are its own and db:grants can set app_user's share.
 step "Restoring snapshot $snapshot"
 (
     use_migration_user
@@ -69,6 +69,7 @@ step "Migrating and setting up storage"
 (
     use_migration_user
     docker compose run --rm --no-deps -e DATABASE_URL app migrate --force
+    docker compose run --rm --no-deps -e DATABASE_URL app db:grants
     docker compose run --rm --no-deps -e DATABASE_URL app db:seed permissions --force
 )
 docker compose run --rm --no-deps app setup

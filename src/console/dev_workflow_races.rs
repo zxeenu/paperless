@@ -526,7 +526,7 @@ impl Fixture {
 }
 
 /// Deletes the organizations, people and documents the races made, children first. Their audit
-/// entries stay: audit tables refuse deletes (`forbid_changes`), and they name only these
+/// entries stay: the app can't delete from audit tables (`db:grants`), and they name only these
 /// throwaway workflows.
 async fn clean_up(fixtures: &[Fixture]) -> laravel::Result<()> {
     let tenant_ids: Vec<uuid::Uuid> = fixtures.iter().map(|fixture| fixture.tenant_id).collect();

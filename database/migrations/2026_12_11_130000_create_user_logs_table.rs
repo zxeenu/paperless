@@ -1,7 +1,5 @@
 use laravel::db::AnyTransaction;
 
-use crate::models::forbid_changes;
-
 /// Every change to a person's account, append-only: who changed it (and who was impersonating
 /// them), in which organization, what changed, and when.
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
@@ -9,7 +7,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .create("user_logs", |table| {
             table.uuid("id").primary();
             // No foreign keys: an audit entry keeps the ids and names as they were, and deleting
-            // an organization, a person or a document never changes it (see `forbid_changes`).
+            // an organization, a person or a document never changes it (app_user may only add to it: `db:grants`).
 
             // The account it's about.
             table.uuid("user_id");
@@ -35,7 +33,5 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.index(["user_id", "created_at"]);
             table.index(["tenant_id", "user_id", "created_at"]);
         })
-        .await?;
-
-    forbid_changes(tx, "user_logs").await
+        .await
 }

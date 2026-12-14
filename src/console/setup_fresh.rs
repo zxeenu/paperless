@@ -35,11 +35,11 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
     let acme = format!("acme.{platform}");
     let exempt = [DEMO_USER, DEMO_ADMIN, DEMO_PLATFORM_ADMIN].join(", ");
     run_steps(console, &[&["dev:certs"]], None).await?;
-    // As migration_user when it's set up, so app_user's grants cover the tables (README "Database users").
+    // As migration_user when it's set up: it owns the tables, so it can grant app_user its share.
     let migration_url = laravel::config().section::<MigrationDatabase>().url.clone();
     run_steps(
         console,
-        &[&["migrate"], &["db:seed", "permissions"]],
+        &[&["migrate"], &["db:grants"], &["db:seed", "permissions"]],
         migration_url.as_deref().filter(|url| !url.is_empty()),
     )
     .await?;

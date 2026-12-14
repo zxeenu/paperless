@@ -81,7 +81,7 @@ scripts/migrate.sh migrate:fresh      # any command: migrate:status, db:seed per
 infra/dev/compose.sh app --profile migrate run --rm --build migrate   # from the production image
 ```
 
-`scripts/migrate.sh` runs the command with `MIGRATION_DATABASE_URL` from `.env`. The `migrate` service builds the production image (a release build, so slow the first time) and migrates as `migration_user` on the database's network, the way production does; pass a command after `migrate` to run something else, such as `migrate:status`.
+`scripts/migrate.sh` runs the command with `MIGRATION_DATABASE_URL` from `.env`, and after a `migrate` command runs `db:grants`, which gives `app_user` its share of new tables (only `SELECT` until then). The `migrate` service builds the production image (a release build, so slow the first time) and migrates as `migration_user` on the database's network, the way production does; pass a command after `migrate` to run something else, such as `migrate:status`, and run `db:grants` with it after migrating.
 
 `laravel migrate` on its own runs as `app_user`, which can't create tables, so it fails with "permission denied for schema public".
 

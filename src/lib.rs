@@ -4,6 +4,7 @@ mod console;
 pub mod downloads;
 pub mod events;
 pub mod features;
+pub mod grants;
 pub mod http;
 pub mod impersonation;
 pub mod jobs;

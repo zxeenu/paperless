@@ -1,13 +1,11 @@
 use laravel::db::AnyTransaction;
 
-use crate::models::forbid_changes;
-
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("document_workflow_audit_logs", |table| {
             table.uuid("id").primary();
             // No foreign keys: an audit entry keeps the ids and names as they were, and deleting
-            // an organization, a person or a document never changes it (see `forbid_changes`).
+            // an organization, a person or a document never changes it (app_user may only add to it: `db:grants`).
 
             table.uuid("tenant_id");
             table.uuid("document_workflow_id");
@@ -49,7 +47,5 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.index(["action"]);
             table.index(["subject_type", "subject_id"]);
         })
-        .await?;
-
-    forbid_changes(tx, "document_workflow_audit_logs").await
+        .await
 }

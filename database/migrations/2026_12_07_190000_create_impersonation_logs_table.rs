@@ -1,7 +1,5 @@
 use laravel::db::AnyTransaction;
 
-use crate::models::forbid_changes;
-
 /// Every request made while someone impersonates another user, so their actions can be traced
 /// back to the real person.
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
@@ -9,7 +7,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .create("impersonation_logs", |table| {
             table.uuid("id").primary();
             // No foreign keys: an audit entry keeps the ids and names as they were, and deleting
-            // an organization, a person or a document never changes it (see `forbid_changes`).
+            // an organization, a person or a document never changes it (app_user may only add to it: `db:grants`).
 
             table.uuid("tenant_id").nullable();
             table.uuid("impersonator_id");
@@ -36,7 +34,5 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.index(["user_id", "created_at"]);
             table.index(["tenant_id", "created_at"]);
         })
-        .await?;
-
-    forbid_changes(tx, "impersonation_logs").await
+        .await
 }

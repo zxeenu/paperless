@@ -28,12 +28,12 @@ The database is `paperless`, and the three logins have fixed names: only their p
 | Login            | Password (`database/.env`)             | Used by                                                    | Can                                                                                    |
 | ---------------- | -------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `paperless`      | `POSTGRES_PASSWORD`, only until set up | Only the users script, through the container's socket      | Everything (the superuser).                                                            |
-| `migration_user` | `MIGRATION_USER_PASSWORD`              | Migrations, `db:seed permissions` and restores             | Owns every table: create, alter, drop, truncate, triggers.                             |
-| `app_user`       | `APP_USER_PASSWORD`, also in `.env`    | The app, queue worker, scheduler, Reverb and nightly dumps | Read, add, change and delete rows in every table, including future ones. Owns nothing. |
+| `migration_user` | `MIGRATION_USER_PASSWORD` | Migrations, `db:grants`, `db:seed permissions` and restores | Owns every table: create, alter, drop, truncate. No limits. |
+| `app_user` | `APP_USER_PASSWORD`, also in `.env` | The app, queue worker, scheduler, Reverb and nightly dumps | Read every table. Add, change and delete rows in the rest, but only add to the audit tables and only read `migrations` (`db:grants`). Owns nothing. Its statements time out after 30s, locks after 5s, idle transactions after 60s, and it has at most 50 connections. |
 
 From another container on the `paperless-database` network, the host is `postgres` and the port 5432: `postgres://app_user:<password>@postgres:5432/paperless`.
 
-`app_user` gets future tables through default privileges for what `migration_user` creates, so anything that creates tables must run as `migration_user`. Never migrate or restore as the superuser.
+New tables give `app_user` only `SELECT`, through default privileges for whatever `migration_user` creates. `db:grants`, run as `migration_user` after every migration (`deploy.sh`, `restore.sh`, `setup:fresh:dev`, `scripts/migrate.sh`), gives it the rest table by table, then checks every table and fails, naming it, where `app_user`'s privileges differ. A table the superuser created is one it can't fix, so anything that creates tables runs as `migration_user`. Never migrate or restore as the superuser.
 
 ## Setting up the database
 
@@ -142,7 +142,7 @@ docker compose exec backup backup           # a backup now
 ./compose.sh database exec postgres psql -U paperless paperless       # the superuser, rarely
 ```
 
-Inside the container no password is asked (Postgres trusts its own socket); from other containers every login needs its password. Anything you create by hand as `migration_user` is covered by `app_user`'s grants; anything created as the superuser isn't until the users script next runs (every deploy, or by hand below).
+Inside the container no password is asked (Postgres trusts its own socket); from other containers every login needs its password. A table you create by hand, as `migration_user`, gives `app_user` only `SELECT` until `db:grants` runs (every deploy, or `docker compose run --rm --no-deps -e DATABASE_URL app db:grants` as `migration_user`); create none as the superuser.
 
 ### Changing a database password
 

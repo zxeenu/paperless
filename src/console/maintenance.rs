@@ -1,5 +1,7 @@
 use laravel::console::{Console, command};
+use laravel::db::{self, Driver};
 
+use crate::grants::{self, APP_USER};
 use crate::maintenance::{self, organization_name};
 use crate::models::SigningSource;
 use crate::signing::{self, Trigger};
@@ -107,4 +109,31 @@ async fn signing_check(
         console.error(format!("{still_missing} approved workflow(s) have no signed copy."));
         Ok(1)
     }
+}
+
+/// Sets what `app_user` may do with each table and checks it: rows in every table, only adding to
+/// and reading audit tables, and only reading `migrations`. Run as `migration_user` after every
+/// migration, since new tables give `app_user` only `SELECT` until it runs.
+#[command("db:grants")]
+async fn db_grants(console: &mut Console) -> laravel::Result<u8> {
+    if db::default_connection()?.driver() != Driver::Postgres {
+        console.info("Only PostgreSQL has database users; nothing to grant.");
+        return Ok(0);
+    }
+
+    let differences = grants::apply().await?;
+    if differences.is_empty() {
+        console.success(format!("{APP_USER}'s privileges are as intended on every table."));
+        return Ok(0);
+    }
+
+    for difference in &differences {
+        console.error(format!(
+            "{}: {APP_USER} lacks [{}] and has [{}] it shouldn't. Is the table migration_user's?",
+            difference.table,
+            difference.missing.join(", "),
+            difference.extra.join(", ")
+        ));
+    }
+    Ok(1)
 }

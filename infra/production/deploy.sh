@@ -33,6 +33,7 @@ start_dependencies
 (
     use_migration_user
     docker compose run --rm --no-deps -e DATABASE_URL app migrate --force
+    docker compose run --rm --no-deps -e DATABASE_URL app db:grants
     docker compose run --rm --no-deps -e DATABASE_URL app db:seed permissions --force
 )
 if ! docker compose up -d --remove-orphans --wait --wait-timeout 120; then

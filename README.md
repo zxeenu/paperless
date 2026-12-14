@@ -606,12 +606,12 @@ Three logins, made by `infra/postgres/create-users.sh`, which Postgres runs by i
 | Login            | Used by                                                                                 | Can                                                                                                                                                                                        |
 | ---------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `paperless`      | Only the users script                                                                   | Everything (the superuser).                                                                                                                                                                |
-| `migration_user` | Migrations and `db:seed permissions` in `deploy.sh`, and restores                       | Owns the database and every table, so it can create, alter, drop and truncate them and manage their triggers.                                                                              |
-| `app_user`       | The app, queue worker, scheduler, Reverb and nightly backups (`DATABASE_URL`, `PGUSER`) | Read, add, change and delete rows in every table, including those made later. Owns nothing, so it can't create, alter, drop or truncate a table, or switch off the audit tables' triggers. |
+| `migration_user` | Migrations, `db:grants` and `db:seed permissions` in `deploy.sh`, and restores | Owns the database and every table, so it can create, alter, drop and truncate them. No limits, so long migrations finish. |
+| `app_user` | The app, queue worker, scheduler, Reverb and nightly backups (`DATABASE_URL`, `PGUSER`) | Read every table. Add, change and delete rows in the rest, but only add to the audit tables and only read `migrations` (`db:grants`). Owns nothing. Its statements time out after 30s, locks after 5s, idle transactions after 60s, and it has at most 50 connections. |
 
-`app_user`'s grants on future tables come from default privileges for whatever `migration_user` creates, so migrations and restores must run as `migration_user`, never the superuser. `deploy.sh` and `restore.sh` read its password from `database/.env` and pass it to one command at a time; no running container holds it.
+New tables give `app_user` only `SELECT`, through default privileges for whatever `migration_user` creates. `db:grants`, run as `migration_user` after every migration (`deploy.sh`, `restore.sh`, `setup:fresh:dev`, `scripts/migrate.sh`), gives it the rest table by table, then checks every table and fails, naming it, where `app_user`'s privileges differ. A table the superuser created is one it can't fix, so anything that creates tables runs as `migration_user`. Migrations and restores never run as the superuser. `deploy.sh` and `restore.sh` read its password from `database/.env` and pass it to one command at a time; no running container holds it.
 
-`deploy.sh` and `restore.sh` also run the users script every time, after starting the database: it's safe to repeat, so both users always exist with the passwords in `database/.env`, `migration_user` owns anything the superuser made, and `app_user`'s grants are re-applied. To change a password, change it in `database/.env` (and `APP_USER_PASSWORD` in `.env` to match) and deploy; or run the script by hand with `docker compose -f database/docker-compose.yml exec postgres /docker-entrypoint-initdb.d/create-users.sh`, then `docker compose up -d`.
+`deploy.sh` and `restore.sh` also run the users script every time, after starting the database: it's safe to repeat, so both users always exist with the passwords in `database/.env`, `migration_user` owns anything the superuser made, and `app_user` has its limits; `db:grants` follows the migration. To change a password, change it in `database/.env` (and `APP_USER_PASSWORD` in `.env` to match) and deploy; or run the script by hand with `docker compose -f database/docker-compose.yml exec postgres /docker-entrypoint-initdb.d/create-users.sh`, then `docker compose up -d`.
 
 **On a server set up before the database had its own project:** create `database/.env` with two new passwords (the old `POSTGRES_PASSWORD` isn't needed, since the volume exists), put `APP_USER_PASSWORD` in `.env` in place of `POSTGRES_PASSWORD`, and run `./deploy.sh` as usual. It stops the main project's old Postgres container first (two servers on one volume would corrupt it), the database project takes over the same volume, `paperless-production_postgres-data`, and the users script creates both users and hands the existing tables to `migration_user` before migrating. Compose warns once that the volume wasn't created by the database project; that's expected.
 
@@ -787,13 +787,14 @@ Copy both files off the server. To restore a pair:
 
 ```bash
 docker compose stop app queue scheduler reverb && ./compose.sh storage stop
-# As migration_user, so the tables are its own and app_user's grants apply (The database).
+# As migration_user, so the tables are its own and db:grants can set app_user's share (The database).
 ./compose.sh database exec -T postgres \
     psql -U migration_user -d paperless -c 'DROP SCHEMA public CASCADE' -c 'CREATE SCHEMA public'
 ./compose.sh database exec -T postgres \
     pg_restore -U migration_user -d paperless --no-owner --no-privileges < paperless-<day>.dump
 docker run --rm -v paperless-storage_rustfs-data:/data -v "$PWD":/backup alpine \
     sh -c 'find /data -mindepth 1 -delete && tar xzf /backup/rustfs-<day>.tar.gz -C /data'
+(. ./lib.sh && use_migration_user && docker compose run --rm --no-deps -e DATABASE_URL app db:grants)
 ./compose.sh storage up -d && docker compose up -d
 ```
 

@@ -1,7 +1,5 @@
 use laravel::db::AnyTransaction;
 
-use crate::models::forbid_changes;
-
 /// Every time someone opened or downloaded a document or a signed copy, append-only: who (and who
 /// was impersonating them), from where, and when.
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
@@ -9,7 +7,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .create("document_downloads", |table| {
             table.uuid("id").primary();
             // No foreign keys: an audit entry keeps the ids and names as they were, and deleting
-            // an organization, a person or a document never changes it (see `forbid_changes`).
+            // an organization, a person or a document never changes it (app_user may only add to it: `db:grants`).
 
             table.uuid("tenant_id");
             // The file that went out: the original, or a signed copy.
@@ -38,7 +36,5 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.index(["original_document_id", "created_at"]);
             table.index(["tenant_id", "created_at"]);
         })
-        .await?;
-
-    forbid_changes(tx, "document_downloads").await
+        .await
 }

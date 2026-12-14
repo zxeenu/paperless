@@ -4,6 +4,7 @@
 # `scripts/migrate.sh` does the same from your machine.
 #
 #   infra/dev/compose.sh app --profile migrate run --rm --build migrate
+#   infra/dev/compose.sh app --profile migrate run --rm migrate db:grants   # after migrating
 #   infra/dev/compose.sh app --profile migrate run --rm migrate migrate:status
 name: paperless-dev
 
