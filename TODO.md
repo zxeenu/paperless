@@ -46,6 +46,10 @@ The security work goes in this order: the scanners green, then the gaps already 
     - [ ] Decide who exports: organization admins (a new permission), platform admins, or both.
     - [ ] Decide how an outsider checks it wasn't altered: a summary signed with a Paperless key (and where that key lives), or a SHA-256 published alongside.
     - [ ] Decide the format: CSV or JSON of the audit entries, or a ZIP with the entries, the original and signed PDFs and the summary.
+- [ ] **Server-error alerts that hold up in an outage** (`alert_server_errors`, see Telegram ops group in `docs/features.md`):
+    - [ ] Test that a panic alerts: a route that panics, registered only for the test, and the alert it sends. Only a `500` from a returned error is tested now.
+    - [ ] Alert while the database is down. The once-an-hour and five-an-hour limits live in the database cache, so with Postgres down the alert itself fails. Fall back to limits kept in memory when the cache can't be reached, and post anyway.
+    - [ ] Keep error logs in object storage when the database isn't available: each error's route, request id, organization, message and causes, written as one object per error (or batched per minute) under a prefix of its own, so an outage's errors survive the containers' log rotation. Decide where: the app's bucket (RustFS on the same server, so lost with it) or R2 (off the server, beside the backups). Telegram says where to find them.
 - [ ] **A runbook for every ops alert,** in `docs/runbook.md`: what each alert means, how to check it and what to do, plus deploy rollback, restore and what to do when the server or Postgres is down. Written so someone other than its author can follow it.
 - [ ] **Signatory SLAs: reminders, escalation and deadlines** (pulled forward from `docs/backlog.md`, merging "Reminders and escalation" with "Deadlines and SLA indicators"). Sent through the notification outbox and its usual channels and settings, checked by a scheduler task. If the pilot needs something sooner, a first cut can only remind pending signatories after a set time.
     - [ ] **Behaviour:**
@@ -147,7 +151,7 @@ Behind an organization flag (`dhivehi_interface`, `Tenant`-scoped like `telegram
     - [ ] Emails and notifications translated too, not only the screens.
 - [ ] **Checks and decisions:**
     - [ ] Mixed Dhivehi and English text (names, numbers) through the input cleaning: `text::clean_line` drops format characters, LRM and RLM among them, so check that doesn't scramble the order they display in.
-    - [ ] Decide the language of the signed PDF's audit trail: English only, the interface language, or both. Kept separate from the interface setting.
+    - [ ] The signed PDF's audit trail in Dhivehi, rendered with Typst inside the signing sandbox and merged after the stamped original (design note: `docs/audit-trail-typst.md`). First decide its open questions: English only, Dhivehi, or both (side by side or stacked), per organization or always, whether comments are included, and who reviews the legal wording. Kept separate from the interface language setting.
     - [ ] Turn it on for one pilot organization first, and use their feedback to choose what to translate next.
 
 ## Reliable communication
@@ -223,6 +227,20 @@ Nothing that was committed should lose its message because a send failed. Email 
 - [ ] Decide whether status transitions (workflow, level, participant) are enforced by a database trigger, like `require_version_increments`, or left to the conditional updates (see Foundation in `docs/features.md`).
 
 ## Access control
+
+- [ ] **Tenant isolation enforced by the database (Postgres row-level security),** a third lock under the route scoping and `ensure_belongs_to` (Tenancy and deployment in `docs/features.md`), so a handler that forgets its `tenant_id` filter gets nothing instead of another organization's rows.
+    - [ ] `ENABLE` and `FORCE ROW LEVEL SECURITY` on every tenant-owned table, with a policy per table: `USING (tenant_id = current_setting('app.tenant_id', true)::uuid)`, and `WITH CHECK` the same for writes. Decide the tables without one: the framework's (`jobs`, `cache`, `sessions` and the like), `users`, and audit tables whose `tenant_id` is null for platform entries.
+    - [ ] Set the organization per transaction with `SET LOCAL app.tenant_id`, never a session-wide `SET`, so it can't carry over to the next request on a pooled connection. Check what the framework offers first: its pool's `initialize` runs once per connection, not per checkout, so this may mean running each request and job in a transaction, or setting and resetting the value around each checkout.
+    - [ ] Fail closed: with no organization set, tenant-owned tables return no rows and refuse writes. A test on Postgres proves it, and one that a forgotten filter returns only the current organization's rows.
+    - [ ] A separate role with `BYPASSRLS` for platform-admin pages and jobs that work across organizations (the health check, storage audit, purges), used only on those paths, never in a normal request. Its grants come from `db:grants` like `app_user`'s.
+    - [ ] Queued jobs set the organization from the context they were dispatched with (`tenant_id` is already carried as hidden context), and fail closed without it.
+    - [ ] Do it with the rest of `app_user`'s grants (`DELETE` only where the app needs it, under Deployment and operations), since both change what `app_user` can reach and `db:grants` applies both.
+
+- [ ] **Tenant scoping in the types,** so an unscoped query of a tenant-owned model doesn't compile by accident, beside row-level security above (that catches it at runtime, this at review).
+    - [ ] `#[tenant_owned]` (`crates/model-macros`) generates `Model::scoped(tenant_id)`, a query already filtered to the organization, for each of the 24 tenant-owned models.
+    - [ ] Keep the unscoped `query()` out of reach. It comes from the framework's `#[model]`, not our macro, so it can't simply be dropped: check whether `#[model]` can make it private, or else forbid `query()` on tenant-owned models with clippy's `disallowed-methods` or a CI check.
+    - [ ] One deliberately named way around it, such as `unscoped_for_platform()`, for platform pages and jobs that work across organizations; easy to grep for in review, and paired with the `BYPASSRLS` role.
+    - [ ] Load with scoped queries where code now loads and then checks, such as `owned_by` in `src/signing/mod.rs`. Keep its refusal, though: a record of another organization there is a bug that must stop the signed copy and alert ops, not a row to filter out silently and leave a signatory off the copy.
 
 - [ ] Rename a document through a policy: `documents/rename_action.rs` is the last handler checking `Document::is_uploaded_by` directly.
 - [ ] Department-head access to workflows and documents: define who counts as a department head, then widen the policies (`src/models/document_workflow.rs` notes where).
