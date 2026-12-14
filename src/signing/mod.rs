@@ -17,6 +17,7 @@ use laravel::str;
 use laravel::time::Timestamp;
 use sha2::{Digest, Sha256};
 
+use crate::active_content;
 use crate::models::{
     AuditActorType, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
     DocumentWorkflowFieldValue, DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowSigningAttempt,
@@ -96,7 +97,7 @@ pub async fn attempt(workflow_id: uuid::Uuid, trigger: Trigger) -> laravel::Resu
 }
 
 /// The signed copy itself: `pdf` with each stamp drawn on its page, showing `images` by index,
-/// and the trail's pages after it. Parses `pdf` and the images, so it runs in the sandbox (see
+/// and the trail's pages after it, with no active content. Parses `pdf` and the images, so it runs in the sandbox (see
 /// [`Inspector::sign`]), never on its own in the worker.
 pub fn render(pdf: &[u8], images: &[Vec<u8>], stamps: &[Stamp], trail: &Trail) -> laravel::Result<Vec<u8>> {
     let pdf_error = |error: lopdf::Error| laravel::Error::msg(format!("{error}"));
@@ -104,9 +105,12 @@ pub fn render(pdf: &[u8], images: &[Vec<u8>], stamps: &[Stamp], trail: &Trail) -
     if document.is_encrypted() {
         return Err(laravel::Error::msg("Encrypted PDFs can't be signed."));
     }
+    // Uploads are cleaned when they arrive; again here, for anything stored before that.
+    active_content::strip(&mut document);
 
     stamp::stamp(&mut document, stamps, images)?;
     audit_trail::append(&mut document, trail)?;
+    active_content::ensure_none(&document)?;
 
     let mut signed = Vec::new();
     document.save_to(&mut signed)?;

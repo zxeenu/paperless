@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Uploaded PDFs are made safe to open: scripts, actions that run on their own or reach outside the document, and attached files are removed, and you're told when something was. Pages and links stay as they were, and signed copies never carry any of it.
 - Adding someone new now sends them an invitation: you only enter their email, and they give their own name and choose a password when they accept. Invitations waiting to be accepted are listed on the Users page, where you can send one again or revoke it.
 - Messages now pop up in the bottom left corner, so they no longer cover the buttons of a confirmation or a side panel.
 - Notification emails and Telegram messages that can't be sent straight away are tried again for several hours. The Notifications page shows which are still waiting, which are being retried and why, and which couldn't be sent, with a Retry button for those. It also says why a notification wasn't sent to Telegram, such as the person not having connected it.

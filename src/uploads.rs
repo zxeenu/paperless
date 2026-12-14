@@ -11,6 +11,7 @@ use laravel::storage;
 use laravel::stream::StreamExt;
 use sha2::{Digest, Sha256};
 
+use crate::active_content::{Cleaned, Removed};
 use crate::config::clamav::ClamAv;
 use crate::events::document_uploaded::{DocumentRefused, DocumentScanning, DocumentUploaded};
 use crate::events::logos::{LogoProcessed, LogoUploaded};
@@ -73,13 +74,17 @@ pub async fn finish(document: Document) -> laravel::Result<()> {
     // for one, unusable, and the scan job tells ops why.
     let scanner = laravel::resolve::<Scanner>().await?;
     if !scanner.is_configured() && !laravel::config().app.env.is_production() {
-        if let Some(reason) = inspection_refusal(&document, &sha256).await? {
-            return refuse(document, reason).await;
-        }
+        let (size_bytes, sha256, removed) = match inspect(&document, &sha256).await? {
+            Inspection::Refused(reason) => return refuse(document, reason).await,
+            Inspection::Passed(cleaned) => store_cleaned(&key, cleaned, size_bytes, sha256).await?,
+        };
+        let uploader = document.created_by_user_id;
+        let filename = document.original_filename.clone();
         if !complete_upload(document, size_bytes, sha256).await? {
             tracing::info!(key, "Document already completed");
             return Ok(());
         }
+        tell_about_removed(uploader, &filename, &removed).await?;
         return announce(document_id, tenant_id, kind, &key).await;
     }
 
@@ -101,12 +106,6 @@ pub async fn finish_scan(document: Document, scan: Scan) -> laravel::Result<()> 
     if document.sha256.as_deref() != Some(scan.sha256.as_str()) {
         return refuse(document, CHANGED.to_string()).await;
     }
-    if scan.verdict == Verdict::Clean
-        && let Some(reason) = inspection_refusal(&document, &scan.sha256).await?
-    {
-        return refuse(document, reason).await;
-    }
-
     let (document_id, tenant_id, kind, key) = (
         document.id,
         document.tenant_id,
@@ -115,8 +114,17 @@ pub async fn finish_scan(document: Document, scan: Scan) -> laravel::Result<()> 
     );
     match scan.verdict {
         Verdict::Clean => {
+            let size_bytes = document.size_bytes.unwrap_or_default();
+            let (size_bytes, sha256, removed) = match inspect(&document, &scan.sha256).await? {
+                Inspection::Refused(reason) => return refuse(document, reason).await,
+                Inspection::Passed(cleaned) => store_cleaned(&key, cleaned, size_bytes, scan.sha256).await?,
+            };
+            let uploader = document.created_by_user_id;
+            let filename = document.original_filename.clone();
             if !settle_scan(document, |update| {
                 update
+                    .size_bytes(Some(size_bytes))
+                    .sha256(Some(sha256.clone()))
                     .scan_status(ScanStatus::Clean)
                     .scan_result(None::<String>)
                     .scanned_at(Some(laravel::now()))
@@ -126,28 +134,83 @@ pub async fn finish_scan(document: Document, scan: Scan) -> laravel::Result<()> 
             {
                 return Ok(());
             }
+            tell_about_removed(uploader, &filename, &removed).await?;
             announce(document_id, tenant_id, kind, &key).await
         }
         Verdict::Infected(name) => quarantine(document, name).await,
     }
 }
 
-/// Why a clean document can't be one, from the sandbox; signatures and logos are inspected by
-/// their own listeners once they're announced. The file is read again, and refused if it isn't
-/// the one hashed on arrival.
-async fn inspection_refusal(document: &Document, sha256: &str) -> laravel::Result<Option<String>> {
+/// What the sandbox made of an upload that passed its malware scan.
+enum Inspection {
+    /// Why it can't be a document.
+    Refused(String),
+    /// It can, with its active content removed if it had any.
+    Passed(Option<Cleaned>),
+}
+
+/// Checks in the sandbox that a document is a PDF it can take, and strips its active content;
+/// signatures and logos are inspected by their own listeners once they're announced. The file is
+/// read again, and refused if it isn't the one hashed on arrival.
+async fn inspect(document: &Document, sha256: &str) -> laravel::Result<Inspection> {
     if document.kind != DocumentKind::Document {
-        return Ok(None);
+        return Ok(Inspection::Passed(None));
     }
 
     let bytes = storage::get(&document.storage_key).await?;
     let mut hasher = Sha256::new();
     hasher.update(&bytes);
     if hex(hasher) != sha256 {
-        return Ok(Some(CHANGED.to_string()));
+        return Ok(Inspection::Refused(CHANGED.to_string()));
     }
 
-    laravel::resolve::<Inspector>().await?.inspect(Kind::Pdf, &bytes).await
+    let inspector = laravel::resolve::<Inspector>().await?;
+    if let Some(reason) = inspector.inspect(Kind::Pdf, &bytes).await? {
+        return Ok(Inspection::Refused(reason));
+    }
+    Ok(Inspection::Passed(inspector.clean(&bytes).await?))
+}
+
+/// Replaces the stored file with its cleaned copy, if there is one, and returns the size and hash
+/// the document should have, and what was removed. Storage's webhook fires again for the key, but
+/// finishing skips a document that's already being checked.
+async fn store_cleaned(
+    key: &str,
+    cleaned: Option<Cleaned>,
+    size_bytes: i64,
+    sha256: String,
+) -> laravel::Result<(i64, String, Vec<Removed>)> {
+    let Some(cleaned) = cleaned else {
+        return Ok((size_bytes, sha256, Vec::new()));
+    };
+
+    let mut hasher = Sha256::new();
+    hasher.update(&cleaned.pdf);
+    let (size_bytes, sha256) = (i64::try_from(cleaned.pdf.len())?, hex(hasher));
+    storage::put(key, cleaned.pdf).await?;
+    tracing::info!(key, removed = ?cleaned.removed, "Removed a PDF's active content");
+
+    Ok((size_bytes, sha256, cleaned.removed))
+}
+
+/// Tells the uploader what was taken out of their PDF, if anything.
+async fn tell_about_removed(uploader: Option<uuid::Uuid>, filename: &str, removed: &[Removed]) -> laravel::Result<()> {
+    let Some(user_id) = uploader.filter(|_| !removed.is_empty()) else {
+        return Ok(());
+    };
+
+    let kinds: Vec<&str> = removed.iter().map(|kind| kind.describe()).collect();
+    let list = match kinds.split_last() {
+        Some((last, [])) => last.to_string(),
+        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
+        None => return Ok(()),
+    };
+    Message::info(format!(
+        "We removed {list} from {filename}, so it can't run anything when it's opened. Its pages are unchanged."
+    ))
+    .title("PDF made safe")
+    .send_to(user_id)
+    .await
 }
 
 fn hex(hasher: Sha256) -> String {

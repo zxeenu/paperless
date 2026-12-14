@@ -1,3 +1,4 @@
+use app::active_content;
 use app::models::{
     Document, DocumentDownload, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
     DocumentWorkflowFieldValue, DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowSigningAttempt,
@@ -5,7 +6,7 @@ use app::models::{
     User, UserSignatureDocument, WorkflowFieldType, WorkflowStatus,
 };
 use app::signing::{self, Trigger, fonts};
-use app::testing::{grant, pdf};
+use app::testing::{grant, pdf, pdf_with_active_content};
 use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
@@ -50,11 +51,15 @@ async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
 
 /// An approved workflow whose one signatory signed a signature box and a date box.
 async fn approved_workflow() -> laravel::Result<Approved> {
+    approved_workflow_of(pdf()).await
+}
+
+/// [`approved_workflow`], of a document that's `original_bytes`.
+async fn approved_workflow_of(original_bytes: Vec<u8>) -> laravel::Result<Approved> {
     let tenant = Tenant::factory().create().await?;
     let owner = member_of(&tenant).await?;
     let signatory = member_of(&tenant).await?;
 
-    let original_bytes = pdf();
     let original_sha256 = sha256(&original_bytes);
     let original = Document::factory()
         .for_tenant(tenant.id)
@@ -128,6 +133,23 @@ async fn approved_workflow() -> laravel::Result<Approved> {
         signatory,
         signature,
     })
+}
+
+#[laravel::test]
+async fn the_signed_copy_carries_no_active_content(_app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3")?;
+    // Stored before uploads were cleaned, say.
+    let approved = approved_workflow_of(pdf_with_active_content()).await?;
+
+    signing::sign(approved.workflow.id).await?;
+
+    let workflow = DocumentWorkflow::find_or_fail(approved.workflow.id).await?;
+    let signed = Document::find_or_fail(workflow.signed_document_id.expect("the signed copy was made")).await?;
+    let signed_pdf = lopdf::Document::load_mem(&storage::get(&signed.storage_key).await?).expect("it opens");
+    assert!(active_content::find(&signed_pdf).is_empty());
+    assert_eq!(signed_pdf.get_pages().len(), 2, "the page and the audit trail");
+
+    Ok(())
 }
 
 #[laravel::test]

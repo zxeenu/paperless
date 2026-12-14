@@ -1,7 +1,8 @@
 //! Parsing untrusted files in a separate, limited process. The queue worker never parses an
 //! uploaded file itself: it runs this binary as `paperless sandbox:inspect <kind>`, which reads the
-//! file on stdin, checks it, and answers on stdout, and as `paperless sandbox:sign` to make a
-//! signed copy from the original PDF and the signature images. The child gets no environment (so
+//! file on stdin, checks it, and answers on stdout, as `paperless sandbox:clean` to strip a PDF's
+//! active content, and as `paperless sandbox:sign` to make a signed copy from the original PDF and
+//! the signature images. The child gets no environment (so
 //! no secrets), a cap on memory, CPU time and open files, and is killed if it runs too long. Any
 //! way it fails to answer counts as a damaged file, never as a good one, and as a failed signing.
 
@@ -15,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 
+use crate::active_content::{self, Cleaned, Removed};
 use crate::config::sandbox::Sandbox as SandboxConfig;
 use crate::models::Document;
 use crate::signing::{self, audit_trail::Trail, stamp::Stamp};
@@ -22,6 +24,7 @@ use crate::signing::{self, audit_trail::Trail, stamp::Stamp};
 /// The child's subcommands. They run before the app is configured.
 pub const COMMAND: &str = "sandbox:inspect";
 pub const SIGN_COMMAND: &str = "sandbox:sign";
+pub const CLEAN_COMMAND: &str = "sandbox:clean";
 
 /// What a file that couldn't be checked is refused as.
 pub const DAMAGED: &str = "is damaged and can't be opened";
@@ -89,6 +92,14 @@ struct ReceivedSigning {
     trail: Trail,
     pdf_length: usize,
     image_lengths: Vec<usize>,
+}
+
+/// What `sandbox:clean` answers: this as one line of JSON, then the cleaned PDF when something was
+/// removed.
+#[derive(Serialize, Deserialize)]
+struct CleaningAnswer {
+    error: Option<String>,
+    removed: Vec<Removed>,
 }
 
 /// What `sandbox:sign` answers: this as one line of JSON, then the signed PDF when there's no
@@ -178,6 +189,7 @@ pub fn run_child(args: &[String]) -> Option<ExitCode> {
     let answer: fn(&[String], &[u8]) -> Option<Vec<u8>> = match args.get(1).map(String::as_str) {
         Some(COMMAND) => inspect_answer,
         Some(SIGN_COMMAND) => sign_answer,
+        Some(CLEAN_COMMAND) => clean_answer,
         _ => return None,
     };
 
@@ -204,6 +216,18 @@ fn inspect_answer(args: &[String], bytes: &[u8]) -> Option<Vec<u8>> {
         refusal: refusal(kind, bytes),
     })
     .ok()
+}
+
+fn clean_answer(_args: &[String], bytes: &[u8]) -> Option<Vec<u8>> {
+    let (error, removed, pdf) = match active_content::clean(bytes) {
+        Ok(Some(cleaned)) => (None, cleaned.removed, cleaned.pdf),
+        Ok(None) => (None, Vec::new(), Vec::new()),
+        Err(error) => (Some(error.to_string()), Vec::new(), Vec::new()),
+    };
+    let mut answer = serde_json::to_vec(&CleaningAnswer { error, removed }).ok()?;
+    answer.push(b'\n');
+    answer.extend(pdf);
+    Some(answer)
 }
 
 fn sign_answer(_args: &[String], bytes: &[u8]) -> Option<Vec<u8>> {
@@ -344,6 +368,35 @@ impl Inspector {
             Some(error) => Err(laravel::Error::msg(error)),
             None => Ok(answer[split + 1..].to_vec()),
         }
+    }
+
+    /// `pdf` without its active content (see [`active_content::clean`]), made in the child, or
+    /// `None` when it has none. A child that gives no answer is an error, so the upload is tried
+    /// again rather than kept with its active content.
+    pub async fn clean(&self, pdf: &[u8]) -> laravel::Result<Option<Cleaned>> {
+        if matches!(self.mode, Mode::InPlace) {
+            return active_content::clean(pdf);
+        }
+
+        let failed = || laravel::Error::msg("The sandbox gave no answer while removing the PDF's active content.");
+        let most = 2 * pdf.len() as u64 + MAX_SIGNED_GROWTH_BYTES;
+        let answer = self
+            .run(&[CLEAN_COMMAND], pdf.to_vec(), most)
+            .await?
+            .ok_or_else(failed)?;
+        let split = answer.iter().position(|byte| *byte == b'\n').ok_or_else(failed)?;
+        let header: CleaningAnswer = serde_json::from_slice(&answer[..split]).map_err(|_| failed())?;
+        if let Some(error) = header.error {
+            return Err(laravel::Error::msg(error));
+        }
+        if header.removed.is_empty() {
+            return Ok(None);
+        }
+
+        Ok(Some(Cleaned {
+            pdf: answer[split + 1..].to_vec(),
+            removed: header.removed,
+        }))
     }
 
     /// Runs the child with `args`, sends it `input` and returns what it answered, up to

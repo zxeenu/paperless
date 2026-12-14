@@ -4,11 +4,12 @@
 use std::os::unix::fs::PermissionsExt;
 use std::time::Duration;
 
+use app::active_content;
 use app::sandbox::{DAMAGED, Inspector, Kind};
 use app::signing::audit_trail::{Entry, Section, Trail};
 use app::signing::fonts;
 use app::signing::stamp::{Stamp, StampContent};
-use app::testing::{pdf, png};
+use app::testing::{pdf, pdf_with_active_content, png};
 use laravel::testing::prelude::*;
 
 const MB: u64 = 1024 * 1024;
@@ -56,6 +57,25 @@ async fn the_child_checks_each_kind_of_file(_app: Application) -> laravel::Resul
     assert!(sandbox.inspect(Kind::Logo, b"GIF89a broken").await?.is_some());
     let refused = sandbox.inspect(Kind::Logo, &claimed(30_000, 30_000)).await?;
     assert!(refused.is_some_and(|reason| reason.contains("4000 pixels")));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_child_strips_active_content(_app: Application) -> laravel::Result<()> {
+    let cleaned = sandbox()
+        .clean(&pdf_with_active_content())
+        .await?
+        .expect("there was something to remove");
+
+    assert_eq!(cleaned.removed.len(), 4);
+    let saved = lopdf::Document::load_mem(&cleaned.pdf).expect("the cleaned copy opens");
+    assert!(active_content::find(&saved).is_empty());
+    assert!(sandbox().clean(&pdf()).await?.is_none());
+
+    // A child that gives no answer is an error, never the file kept as it was.
+    let silent = Inspector::process(stand_in("silent", "exit 0"), 512 * MB, Duration::from_secs(1));
+    assert!(silent.clean(&pdf_with_active_content()).await.is_err());
 
     Ok(())
 }

@@ -1,3 +1,4 @@
+pub mod active_content;
 mod app;
 pub mod config;
 mod console;
