@@ -335,6 +335,11 @@ pub async fn missing_signed_copies(after_minutes: i64) -> laravel::Result<Vec<Do
         .await
 }
 
+/// Whether an alert with `key` would go out now, not having gone out within the last hour.
+pub async fn alert_is_due(key: &str) -> laravel::Result<bool> {
+    Ok(!cache::has(&format!("ops:alert:{key}")).await?)
+}
+
 /// Sends an alert unless the same one went out within the last hour. The hour starts only once
 /// the post goes through: the key is claimed first, so two checks running at once don't both
 /// post, and let go if the post fails, so the next check tries again.

@@ -703,7 +703,7 @@ Every page carries a Content-Security-Policy with a fresh nonce for its scripts,
 
 ### Telegram ops group
 
-Paperless can report to a Telegram group: a daily heartbeat (sent through the queue, so its arrival shows the scheduler, queue worker and database all work) and alerts within five minutes of failed jobs or a stuck queue, at most one an hour per problem. Every message starts with the app name and `APP_ENV`, so one group can serve production and test servers alike. It can't tell you the whole server is down; for that, point an outside check such as UptimeRobot at `https://DOMAIN/up`.
+Paperless can report to a Telegram group: a daily heartbeat (sent through the queue, so its arrival shows the scheduler, queue worker and database all work) and alerts within five minutes of failed jobs or a stuck queue, at most one an hour per problem. A request that fails with a server error alerts at once, naming the route, the organization and the request id to search the logs for: once an hour per route, and at most five an hour in all. Every message starts with the app name and `APP_ENV`, so one group can serve production and test servers alike. It can't tell you the whole server is down; for that, point an outside check such as UptimeRobot at `https://DOMAIN/up`.
 
 1. Create a bot with [@BotFather](https://t.me/BotFather) (`/newbot`) and keep its token.
 2. Create a group, turn on **Topics** in its settings, and add topics such as _Heartbeat_ and _Alerts_.

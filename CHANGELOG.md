@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Server errors alert the ops group (`alert_server_errors` on the `web` and `api` groups): every `500`, panics included, posts the route, the organization and the request id, once an hour per route and at most five an hour in all.
 - Active content stripped from PDFs (`src/active_content.rs`): scripts, actions that run on their own or reach outside the document, and attached files are removed in the sandbox (`paperless sandbox:clean`) when an upload passes its scan, replacing the stored file and its `sha256`, and again when building the signed copy, which is refused if any is left. Links stay. The uploader is told what was removed.
 - `db:grants`, run as `migration_user` after every migration (in `deploy.sh`, `restore.sh`, `setup:fresh:dev` and `scripts/migrate.sh`): sets `app_user`'s privileges table by table (`SELECT` and `INSERT` only on the audit tables, `SELECT` only on `migrations`, never `TRUNCATE`) and fails, naming the table, where they differ. New tables give `app_user` only `SELECT` until it runs.
 - Limits on `app_user` in the users script: `statement_timeout` 30s, `lock_timeout` 5s, `idle_in_transaction_session_timeout` 60s, `CONNECTION LIMIT 50`. Re-run it (`deploy.sh` does) to apply them.

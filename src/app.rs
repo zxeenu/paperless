@@ -3,6 +3,7 @@ use crate::config::mailpit::Mailpit;
 use crate::config::rustfs::RustFs;
 use crate::config::trusted_external_domains::TrustedExternalDomains;
 use crate::config::trusted_proxies::TrustedProxies;
+use crate::http::middleware::alert_server_errors::alert_server_errors;
 use crate::http::middleware::clean_text_input::clean_text_input;
 use crate::http::middleware::remember_origin::remember_origin;
 use crate::http::middleware::security_headers::security_headers;
@@ -108,10 +109,14 @@ pub fn configure() -> ApplicationBuilder {
             middleware.web(|web| {
                 // Before anything reads the input, so validation and handlers see it clean.
                 web.prepend(clean_text_input)
+                    .prepend(alert_server_errors)
                     .append(remember_origin)
                     .append(security_headers)
                     .append(inertia::middleware(HandleInertiaRequests))
                     .append(example_middleware);
+            });
+            middleware.api(|api| {
+                api.prepend(alert_server_errors);
             });
         })
 }
