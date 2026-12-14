@@ -160,10 +160,13 @@ mod tests {
             path_style: true,
         });
 
-        let url = links.pdf("documents/t/d", "Big report.pdf", true).await.unwrap();
+        let url = links
+            .pdf("tenants/t/documents/d", "Big report.pdf", true)
+            .await
+            .unwrap();
 
         assert!(
-            url.starts_with("https://s3.paperless.test/paperless/documents/t/d?"),
+            url.starts_with("https://s3.paperless.test/paperless/tenants/t/documents/d?"),
             "{url}"
         );
         assert!(url.contains("X-Amz-Expires=60"), "{url}");

@@ -122,8 +122,8 @@ impl Hooks for Document {
 }
 
 impl Document {
-    /// Where a file of the organization's is stored: `name` in its own folder under `documents/`.
-    /// Storage tells the webhook about everything under `documents/`.
+    /// Where a file of the organization's is stored: `name` in its folder,
+    /// `tenants/<tenant>/documents/`, which is what the webhook finishes uploads from.
     ///
     /// Keys are built from ids and fixed words only, never from anything a person typed, so
     /// `name` is refused unless it's lowercase letters, digits, `/`, `.`, `_` and `-`, with no
@@ -143,15 +143,39 @@ impl Document {
         Ok(format!("{}{name}", Self::storage_folder(tenant_id)))
     }
 
-    /// Where an infected file is kept until it's deleted: outside `documents/`, so storage never
-    /// sends the webhook for it and nothing serves it.
+    /// Where an infected file is kept until it's deleted: `tenants/<tenant>/quarantine/` and the
+    /// rest of its key, outside the organization's `documents/`, so the webhook never finishes it
+    /// and nothing serves it.
     pub fn quarantine_key(&self) -> String {
-        format!("quarantine/{}", self.storage_key)
+        let tenant_prefix = Self::tenant_prefix(self.tenant_id);
+        let rest = self
+            .storage_key
+            .strip_prefix(&tenant_prefix)
+            .unwrap_or(&self.storage_key);
+
+        format!("{tenant_prefix}quarantine/{rest}")
     }
 
-    /// The organization's folder in storage.
+    /// The organization's documents folder in storage.
     pub fn storage_folder(tenant_id: uuid::Uuid) -> String {
-        format!("documents/{tenant_id}/")
+        format!("{}documents/", Self::tenant_prefix(tenant_id))
+    }
+
+    /// Everything of the organization's in storage is under this prefix, so its usage, export and
+    /// deletion each read one place.
+    pub fn tenant_prefix(tenant_id: uuid::Uuid) -> String {
+        format!("tenants/{tenant_id}/")
+    }
+
+    /// Whether `key` is in an organization's documents folder, `tenants/<uuid>/documents/…`, as
+    /// every stored document is. Quarantine and anything else under `tenants/` isn't.
+    pub fn is_document_key(key: &str) -> bool {
+        let Some((tenant, rest)) = key.strip_prefix("tenants/").and_then(|rest| rest.split_once('/')) else {
+            return false;
+        };
+
+        uuid::Uuid::parse_str(tenant).is_ok_and(|id| id.hyphenated().to_string() == tenant)
+            && rest.strip_prefix("documents/").is_some_and(|name| !name.is_empty())
     }
 
     /// Refuses a document whose file isn't in its organization's folder, so a wrong key can never
@@ -295,7 +319,7 @@ impl DocumentFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Document> {
         create!(Document {
             tenant: Tenant::factory(),
-            storage_key: format!("documents/{}", fake.uuid()),
+            storage_key: format!("tenants/{}/documents/{}", fake.uuid(), fake.uuid()),
             original_filename: "document.pdf",
             content_type: "application/pdf",
             size_bytes: None::<i64>,

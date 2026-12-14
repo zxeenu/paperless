@@ -9,7 +9,6 @@ This file is near-term work. The security and compliance backlog, and ideas for 
 ## Next up
 
 - [ ] **Tighten `app_user`, the part that doesn't wait for soft deletes** (under Deployment and operations): its timeouts and connection limit, the grants check, and only `SELECT` and `INSERT` on the audit tables. It builds on the database users that just landed.
-- [ ] **Tenant-first object keys** (under Before a pilot → Must have to start), ahead of the restore rehearsal, since it changes the bucket's layout a restore refills.
 - [ ] **Rehearse the restore locally against the stand-in for R2** (`infra/dev/backup-storage/`, the first step of A rehearsed restore), which needs neither the bucket nor a second machine.
 - [ ] **Then the real thing:** the R2 bucket and token, the server and the staging instance, and the rehearsal on a separate machine. Then the rest of Must have to start, then shared-instance operations.
 
@@ -27,19 +26,6 @@ The security work goes in this order: the scanners green, then the gaps already 
     - [ ] Firewall rules at the provider, not only ufw, which Docker bypasses (`infra/production/README.md`, "Server firewall").
     - [ ] Turn on the provider's snapshots.
 - [ ] **A staging instance,** with test organizations and accounts only: a second, smaller copy of production (its own server, or its own Compose projects, database and bucket on the same one). For checking a release before production, rehearsing deploys and restores, and Strix's grey-box runs (below).
-- [ ] **Tenant-first object keys,** before the first deploy, so nothing needs moving. Today files are under `documents/<tenant>/` and quarantine under `quarantine/documents/<tenant>/`; with everything of an organization under one prefix, its usage, export and deletion each read one place.
-    - [ ] The new layout:
-        - `tenants/<tenant>/documents/<id>`
-        - `tenants/<tenant>/documents/signed/<uuid>.pdf`
-        - `tenants/<tenant>/documents/signatures/<uuid>.png`
-        - `tenants/<tenant>/documents/logos/<uuid>.<ext>`
-        - `tenants/<tenant>/quarantine/<rest of the original key>`
-    - [ ] `Document::storage_folder` and `Document::quarantine_key` (`src/models/document.rs`): the quarantine key swaps the prefix rather than prepending one, so it's never `tenants/x/quarantine/tenants/x/…`.
-    - [ ] The webhook filter in `documents/upload_end_action.rs` (`key.starts_with("documents/")`) matches `tenants/<uuid>/documents/` exactly, so a move into quarantine never triggers it.
-    - [ ] `storage:organize` (`src/maintenance.rs`, its `strip_prefix("documents/")`) only moved files from the old flat layout; delete it rather than update it, since the reset leaves nothing to move.
-    - [ ] `Document::ensure_stored_in_its_folder`, `storage:audit` (lists `documents/`), the factory's `documents/<uuid>` keys and the tests that build keys (`documents/t/d` in `src/downloads.rs`, and others).
-    - [ ] Docs naming the layout: Storage and the storage audit in `docs/features.md`, `storage:audit` in the README, and the bucket lifecycle rules in `docs/backlog.md`. A lifecycle rule filters on one prefix, so expiring quarantine per tenant (`tenants/*/quarantine/`) needs an object tag set when a file is quarantined.
-    - [ ] Wipe the local RustFS volume along with Postgres's.
 - [ ] **A rehearsed restore.** Nightly encrypted backups and `restore.sh` exist (Backups and restoring in the README); what's left:
     - [ ] Rehearse locally first, against the stand-in for R2 (`infra/dev/backup-storage/`), which needs neither the bucket nor a second machine. The steps are in `infra/dev/README.md`, "Rehearsing backups locally": start it, create the `paperless-backups` bucket, point `BACKUP_*` at it, then `docker compose exec backup backup` and `REHEARSAL=1 ./restore.sh <tag>`.
         - [ ] The failure path: with wrong keys, the ops group gets the Telegram alert. Only the daily loop in `schedule.sh` alerts, not `exec backup backup`, so set `BACKUP_HOUR` to the current hour and restart the container.

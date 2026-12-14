@@ -19,7 +19,7 @@ pub const SIGNED_COPY_GRACE_MINUTES: i64 = 15;
 /// Where storage and the documents table disagree.
 #[derive(Debug, Default)]
 pub struct StorageAudit {
-    /// Files under `documents/` that no document points at.
+    /// Files in organizations' documents folders that no document points at.
     pub unknown_files: Vec<String>,
     /// Uploaded documents, not deleted, whose file is gone.
     pub missing_files: Vec<Document>,
@@ -33,9 +33,13 @@ impl StorageAudit {
     }
 }
 
-/// Compares every file under `documents/` with the documents table.
+/// Compares every file in organizations' documents folders (`tenants/<tenant>/documents/`) with
+/// the documents table. Quarantined files have no document, and are left out.
 pub async fn audit_storage() -> laravel::Result<StorageAudit> {
-    let files: Vec<String> = storage::all_files("documents")?.try_collect().await?;
+    let files: Vec<String> = storage::all_files("tenants")?
+        .try_filter(|key| std::future::ready(Document::is_document_key(key)))
+        .try_collect()
+        .await?;
     let documents = Document::query().get().await?;
     let keys: HashSet<&str> = documents.iter().map(|document| document.storage_key.as_str()).collect();
     let stored: HashSet<&str> = files.iter().map(String::as_str).collect();
@@ -120,51 +124,6 @@ pub async fn alert_signed_copies(missing: &[MissingSignedCopy]) -> laravel::Resu
         ),
     )
     .await
-}
-
-/// How moving files into their organization's folder went.
-#[derive(Debug, Default)]
-pub struct Organized {
-    pub moved: usize,
-    pub already_there: usize,
-    /// Documents whose file was in neither place; their key is left as it was.
-    pub missing: Vec<Document>,
-}
-
-/// Moves every document's file into its organization's folder, `documents/<tenant id>/`, and
-/// points the document at it. Safe to run again: files already there are left alone.
-pub async fn organize_storage(dry_run: bool) -> laravel::Result<Organized> {
-    let mut organized = Organized::default();
-
-    for document in Document::query().get().await? {
-        let folder = Document::storage_folder(document.tenant_id);
-        if document.storage_key.starts_with(&folder) {
-            organized.already_there += 1;
-            continue;
-        }
-
-        let name = document
-            .storage_key
-            .strip_prefix("documents/")
-            .unwrap_or(&document.storage_key);
-        let key = Document::storage_key_for(document.tenant_id, name)?;
-
-        let source_exists = storage::exists(&document.storage_key).await?;
-        if !source_exists && !storage::exists(&key).await? {
-            organized.missing.push(document);
-            continue;
-        }
-        if !dry_run {
-            if source_exists {
-                storage::move_to(&document.storage_key, &key).await?;
-            }
-            // Changed meanwhile, its file already moved: a later run points it at the file.
-            document.versioned_update().storage_key(key).await?;
-        }
-        organized.moved += 1;
-    }
-
-    Ok(organized)
 }
 
 /// The organization's name, for listing a document or workflow.

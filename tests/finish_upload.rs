@@ -71,7 +71,7 @@ async fn a_file_storage_cant_read_fails_the_attempt_for_a_retry(app: Application
 #[laravel::test]
 async fn a_file_with_no_document_is_ignored(app: Application) -> laravel::Result<()> {
     app.job(FinishUpload {
-        key: "documents/nobody/unknown.pdf".to_string(),
+        key: "tenants/nobody/documents/unknown.pdf".to_string(),
     })
     .await
     .assert_succeeded();

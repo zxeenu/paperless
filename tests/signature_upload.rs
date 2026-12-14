@@ -85,7 +85,7 @@ async fn starting_an_upload_creates_a_pending_signature(app: Application) -> lar
     assert!(
         document
             .storage_key
-            .starts_with(&format!("documents/{}/signatures/", tenant.id))
+            .starts_with(&format!("tenants/{}/documents/signatures/", tenant.id))
     );
     assert!(document.upload_ended.is_none());
     assert!(linked_signatures(&user).await?.is_empty());

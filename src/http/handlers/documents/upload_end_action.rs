@@ -5,6 +5,7 @@ use crate::{
         ensure_rs_webhook_api_key::ensure_rs_webhook_api_key,
     },
     jobs::FinishUpload,
+    models::Document,
 };
 use laravel::http::StatusCode;
 use laravel::{
@@ -77,7 +78,7 @@ pub async fn handler(
             .map_err(|_| laravel::abort(StatusCode::BAD_REQUEST))?
             .into_owned();
 
-        if !key.starts_with("documents/") {
+        if !Document::is_document_key(&key) {
             continue;
         }
 

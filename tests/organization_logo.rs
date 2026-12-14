@@ -109,7 +109,10 @@ async fn starting_an_upload_creates_a_pending_logo(app: Application) -> laravel:
     assert_eq!(logo.tenant_id, tenant.id);
     assert_eq!(logo.created_by_user_id, Some(manager.id));
     assert_eq!(logo.content_type, "image/png");
-    assert!(logo.storage_key.starts_with(&format!("documents/{}/logos/", tenant.id)));
+    assert!(
+        logo.storage_key
+            .starts_with(&format!("tenants/{}/documents/logos/", tenant.id))
+    );
     assert!(logo.upload_ended.is_none());
 
     // Not the organization's logo until the file has arrived and been checked.

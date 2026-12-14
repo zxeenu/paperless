@@ -108,29 +108,3 @@ async fn signing_check(
         Ok(1)
     }
 }
-
-/// Moves documents' files from before each organization had its own folder into
-/// `documents/<organization id>/`, and points the documents at them. Safe to run again.
-#[command("storage:organize")]
-async fn storage_organize(
-    /// Only say what would move.
-    #[arg(long)]
-    dry_run: bool,
-    console: &mut Console,
-) -> laravel::Result<u8> {
-    let organized = maintenance::organize_storage(dry_run).await?;
-    let verb = if dry_run { "Would move" } else { "Moved" };
-    console.info(format!(
-        "{verb} {} file(s); {} already in their organization's folder.",
-        organized.moved, organized.already_there
-    ));
-
-    for document in &organized.missing {
-        console.warn(format!(
-            "No file for document {} ({}): {}",
-            document.id, document.original_filename, document.storage_key
-        ));
-    }
-
-    Ok(if organized.missing.is_empty() { 0 } else { 1 })
-}
