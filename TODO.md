@@ -226,6 +226,16 @@ Nothing that was committed should lose its message because a send failed. Email 
 
 ## Sign-in
 
+- [ ] **A proper password policy.** Every form that sets a password (registration, invitations, reset, Settings → Password) uses the framework's `password` rule, which only asks for 8 characters: no upper limit, and nothing refuses `password1`, a breached password or one built from the person's email. Set it once with a `PasswordRule` in `src/app.rs` (`with_services`), so every form and `platform:admin --password` get the same rule. Following NIST SP 800-63B:
+    - [ ] Length over composition: at least 12 characters (decide 15 for accounts without two-factor), at most 128, any characters including spaces and Thaana, and no rules for digits or symbols, which make passwords worse rather than stronger.
+    - [ ] Refuse common and breached passwords. Decide how: Have I Been Pwned's range API (only the first 5 characters of the password's SHA-1 leave the server; decide what happens when it can't be reached) or a bundled list of the most common passwords, checked offline.
+    - [ ] Refuse passwords made from the person's own email, name or "paperless".
+    - [ ] No forced periodic changes; change only on suspicion of compromise. A platform admin can require a reset for one account.
+    - [ ] Say the rules on the form before someone types (the length, and that common passwords are refused), with errors that say what to change.
+    - [ ] Tests on each form that sets a password, and that a refused password shows the reason on the field.
+- [ ] **User auth in its own module.** Sign-in and its logic are spread around: `src/two_factor.rs`, `src/registration.rs`, `src/http/invitations.rs`, `src/console/two_factor_reset.rs`, and the login, reset, two-factor, invitation and sign-in-link handlers. Gather the logic under `src/auth/` (sign-in and throttling, passwords and the policy above, two-factor and recovery codes, password resets and sign-in links, registration and invitations), with the handlers staying in `src/http/handlers/` as the conventions require and calling into it.
+    - [ ] Move without changing behaviour: one commit per area, the full test suite green after each.
+    - [ ] Document the module in `docs/features.md` (Users and accounts) and update the `auth-and-authorization` skill if it names old paths.
 - [ ] **Required email domains per organization.** A platform-admin setting listing the email domains an organization's members must use (for example `acme.com`), or none for any address. Platform admins are exempt.
     - [ ] Enforce it wherever someone joins or changes email: adding members (`users.manage`), adding to an organization on the platform, the first admin when creating one, and editing a member's email (on the organization's Users page and the platform's All users page).
     - [ ] Existing members whose email is outside the domains stay members, but can't sign in until an admin changes their email to match. Their sign-in fails after the password is checked, with a message to contact their organization's admin, so it reveals nothing to anyone without the password. Turning the rule on or adding domains isn't refused because of them.
