@@ -129,7 +129,9 @@ async fn only_the_uploader_renames_or_starts_a_workflow_on_a_document_by_default
 }
 
 #[laravel::test]
-async fn the_start_workflows_permission_allows_a_workflow_on_anyones_document(app: Application) -> laravel::Result<()> {
+async fn the_start_workflows_permission_allows_a_workflow_on_documents_they_can_see(
+    app: Application,
+) -> laravel::Result<()> {
     let setup = setup().await?;
     let document = Document::factory()
         .for_tenant(setup.tenant.id)
@@ -137,13 +139,24 @@ async fn the_start_workflows_permission_allows_a_workflow_on_anyones_document(ap
         .create()
         .await?;
     grant(setup.tenant.id, &setup.bystander, PermissionName::StartWorkflows).await?;
+    let start = || {
+        app.post(format!("/documents/{}/workflows", document.id))
+            .header("Host", &setup.tenant.domain)
+            .acting_as(&setup.bystander)
+            .json(json!({ "name": "Approval", "levels": [{ "name": "Review", "user_ids": [setup.signatory.id] }] }))
+    };
 
-    app.post(format!("/documents/{}/workflows", document.id))
-        .header("Host", &setup.tenant.domain)
-        .acting_as(&setup.bystander)
-        .json(json!({ "name": "Approval", "levels": [{ "name": "Review", "user_ids": [setup.signatory.id] }] }))
-        .await
-        .assert_ok();
+    // A draft would make them involved, and so able to download a document they couldn't see.
+    start().await.assert_forbidden();
+    assert!(
+        !DocumentWorkflow::query()
+            .filter(DocumentWorkflow::original_document_id.eq(document.id))
+            .exists()
+            .await?
+    );
+
+    grant(setup.tenant.id, &setup.bystander, PermissionName::DownloadAnyDocument).await?;
+    start().await.assert_ok();
 
     let workflow = DocumentWorkflow::query()
         .filter(DocumentWorkflow::original_document_id.eq(document.id))

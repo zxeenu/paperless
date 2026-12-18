@@ -300,7 +300,7 @@ impl DocumentWorkflow {
     }
 
     /// Refuses with `409` unless `participant` can be removed from `level`, their level: they're
-    /// still to decide, it hasn't finished, and someone else is in it. Needs their `user` loaded,
+    /// still to decide, it hasn't finished, and someone else in it is still to decide too. Needs their `user` loaded,
     /// to name them.
     pub async fn ensure_can_remove(
         &self,
@@ -315,19 +315,22 @@ impl DocumentWorkflow {
             );
         }
 
-        let others = DocumentWorkflowParticipant::query()
+        // Removing the last one waiting would finish the level without them, as if they'd
+        // approved: one person could then push a workflow through alone.
+        let others_waiting = DocumentWorkflowParticipant::query()
             .filter(
                 DocumentWorkflowParticipant::document_workflow_level_id.eq(level.id)
                     & DocumentWorkflowParticipant::id.ne(participant.id)
+                    & DocumentWorkflowParticipant::status.eq(ParticipantStatus::Pending)
                     & DocumentWorkflowParticipant::deleted_at.is_null(),
             )
             .exists()
             .await?;
-        if !others {
+        if !others_waiting {
             laravel::abort!(
                 StatusCode::CONFLICT,
                 format!(
-                    "{name} is the only signatory in {}. Add someone to it first.",
+                    "{name} is the last one {} waits for. Choose someone to sign in their place.",
                     level.display_name()
                 )
             );

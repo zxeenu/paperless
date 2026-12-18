@@ -296,18 +296,21 @@ impl DocumentPolicy {
     }
 
     /// The uploader may start a workflow on their own document; anyone holding
-    /// `workflows.start` in the document's tenant may start one on any document there.
+    /// `workflows.start` in the document's tenant may start one on any document there they may
+    /// already download. Starting one makes them involved, so it must not be a way to see a
+    /// document they couldn't otherwise.
     pub async fn start_workflow(user: &User, document: &Document) -> laravel::Result<Access> {
         if document.is_uploaded_by(user.id)
-            || user
+            || (user
                 .has_permission(document.tenant_id, PermissionName::StartWorkflows)
                 .await?
+                && Self::download(user, document).await?.allowed())
         {
             return Ok(Access::allow());
         }
 
         Ok(Access::deny(
-            "Only the document's uploader, or someone allowed to start workflows, can start a workflow on it.",
+            "Only the document's uploader, or someone allowed to start workflows who can see the document, can start a workflow on it.",
         ))
     }
 }

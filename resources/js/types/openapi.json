@@ -27655,6 +27655,11 @@
                     "reason": {
                         "type": "string",
                         "description": "Why they're being removed. They and the workflow's creator are told."
+                    },
+                    "replacement_user_id": {
+                        "type": ["string", "null"],
+                        "format": "uuid",
+                        "description": "Who signs in their place, in the same level. Needed when they're the last one their level\nwaits for, as a level is never finished by removing people."
                     }
                 },
                 "required": ["reason"]

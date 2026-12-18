@@ -101,7 +101,9 @@ impl PermissionName {
 
     pub fn description(self) -> &'static str {
         match self {
-            PermissionName::StartWorkflows => "Start a workflow on any document, not only their own uploads.",
+            PermissionName::StartWorkflows => {
+                "Start a workflow on any document they can see, not only their own uploads."
+            }
             PermissionName::ViewUsers => "See the organization's users.",
             PermissionName::ManageUsers => "Add people to the organization and remove them.",
             PermissionName::ImpersonateUsers => "Sign in as another member to see what they see.",

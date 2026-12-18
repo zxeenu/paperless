@@ -66,6 +66,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- `DELETE /workflows/{document_workflow}/signatories/{participant}` takes an optional `replacement_user_id`, who takes the signatory's place in the same level (`workflow_signatories::replace`). The last one a level waits for can only be replaced (`409` when removed), so removing people never finishes a level; `dev:workflow-races` expects that.
+- `workflows.start` (`DocumentPolicy::start_workflow`) only covers documents the person may already download (`DocumentPolicy::download`): creating a draft made them involved, so it let them read any document whose id they had.
 - Sign-in limits: `POST /login` also allows 30 wrong passwords in 10 minutes per IP and 20 tries an hour per email, and `POST /two-factor-challenge` 10 tries an hour per person, counted before the code is checked so parallel requests can't pass the limit. Running out logs `two_factor.wrong_codes` and emails the person, at most once a day. `TwoFactorNoticeEmail`'s subject is now its headline.
 - Changing a user's email on the platform (`PATCH /platform/users/{user}`) emails the old address (`EmailChangedEmail`).
 - Traefik v3.8.2 (from v3.6.25; the image scan found 39 fixable advisories in the old one), with the `websecure` entry point hardened: `aliasHeadersStrategy=delete` drops headers whose names alias another (`X_Auth_User` for `X-Auth-User`), and encoded `/`, `\`, NUL, `;`, `%`, `?` and `#` in a path are refused with a `400` (query strings aren't checked). The backup image deletes `gosu`, which it never runs.
@@ -111,6 +113,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Nobody adds themselves as a signatory to a running workflow (`403`, directly, as a replacement, or when removing a member). With `workflows.ongoing.change_signatories`, one person could add themselves, remove everyone still waiting and approve each level alone.
 - A two-factor code or recovery code sent twice at the same moment could be accepted both times; using one is now atomic (`two_factor::use_code`, `use_recovery_code`).
 - Dependency advisories: `ecdsa` 0.17.1, `serde_json` 1.0.157 and `serde` 1.0.230 (yanked 1.0.229), and `aws-sdk-s3` without its default `rustls` feature, which dropped the legacy hyper 0.14 / `rustls` 0.21 / `h2` 0.3 stack and its seven advisories.
 - An ops alert whose Telegram post failed no longer stays silent for an hour: `ops::alert` releases its once-an-hour key on failure, so the next health check posts it.

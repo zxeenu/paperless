@@ -323,6 +323,7 @@ function ApprovedDocuments({ workflow }: Pick<PageProps, "workflow">) {
 export default function WorkflowApprovals({ workflow, levels, history }: PageProps) {
     type Level = PageProps["levels"][number];
     type Approver = Level["approvers"][number];
+    const signing = levels.flatMap((level) => level.approvers.map((approver) => approver.user_id));
     const [removing, setRemoving] = useState<{ approver: Approver; level: Level } | null>(null);
     const [adding, setAdding] = useState<Level | null>(null);
     const changing = workflow.can.change_signatories;
@@ -419,14 +420,13 @@ export default function WorkflowApprovals({ workflow, levels, history }: PagePro
             <RemoveSignatoryModal
                 workflowId={workflow.id}
                 removing={removing}
+                signing={signing}
                 onClose={() => setRemoving(null)}
             />
             <AddSignatoryModal
                 workflowId={workflow.id}
                 level={adding}
-                signing={levels.flatMap((level) =>
-                    level.approvers.map((approver) => approver.user_id),
-                )}
+                signing={signing}
                 onClose={() => setAdding(null)}
             />
         </Stack>

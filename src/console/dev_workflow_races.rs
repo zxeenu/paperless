@@ -334,18 +334,20 @@ async fn removal_and_other_approval(fixture: &Fixture) -> laravel::Result<Option
         fixture.remove(&removed),
         approval::decide(fixture.workflow_id, &fixture.first, Decision::Approve),
     );
-    if let Err(error) = removal.and(approval) {
-        return Ok(Some(format!("a call failed: {error}")));
+    if let Err(error) = approval {
+        return Ok(Some(format!("the approval failed: {error}")));
     }
 
-    // Whichever came first, the level is finished once both are in, and moves on exactly once.
+    // Removed first, the approval finishes the level and it moves on exactly once. Approved first,
+    // the removal is refused, since it would finish the level without them, and the level waits.
     let workflow = DocumentWorkflow::find_or_fail(fixture.workflow_id).await?;
     let activations = fixture.audit_count("level.activated").await?;
+    let expected = if removal.is_ok() { (Some(2), 1) } else { (Some(1), 0) };
 
-    Ok((workflow.current_level != Some(2) || activations != 1).then(|| {
+    Ok(((workflow.current_level, activations) != expected).then(|| {
         format!(
-            "level {:?} is current after {activations} activations; expected level 2 after 1",
-            workflow.current_level
+            "level {:?} is current after {activations} activations; expected level {:?} after {}",
+            workflow.current_level, expected.0, expected.1
         )
     }))
 }

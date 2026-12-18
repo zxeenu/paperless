@@ -15,7 +15,6 @@ use laravel::http::StatusCode;
 use laravel::model::create;
 use serde_json::json;
 
-use super::workflows::approval::{advance, made_progress};
 use crate::models::{
     DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
     DocumentWorkflowParticipant, NotificationType, ParticipantStatus, TenantUser, User, WorkflowAction,
@@ -48,6 +47,14 @@ async fn add_in_transaction(
         .ok_or_else(|| laravel::abort_with(StatusCode::UNPROCESSABLE_ENTITY, "This workflow has no such level."))?;
     level.ensure_can_join()?;
 
+    // Otherwise whoever may change signatories could put themselves in place of those the creator
+    // chose, and sign the workflow through alone.
+    if user_id == actor.id {
+        laravel::abort!(
+            StatusCode::FORBIDDEN,
+            "You can't add yourself as a signatory. Choose someone else."
+        );
+    }
     if !TenantUser::is_member(workflow.tenant_id, user_id).await? {
         laravel::abort!(StatusCode::UNPROCESSABLE_ENTITY, "Choose a member of the organization.");
     }
@@ -139,18 +146,18 @@ pub async fn replace(
         .await
     })
     .await
-    .map(|_| ())
 }
 
-/// Removes a signatory who hasn't decided, with a reason they're told. When everyone else in
-/// the active level has approved, the workflow moves on as if they had.
+/// Removes a signatory who hasn't decided, with a reason they're told. Someone else in their
+/// level must still be waiting: a level is never finished by removing people, only by approvals,
+/// so the last one waiting is replaced instead.
 pub async fn remove(
     workflow_id: uuid::Uuid,
     actor: &User,
     participant_id: uuid::Uuid,
     reason: String,
 ) -> laravel::Result<()> {
-    let workflow = db::transaction(async |_| {
+    db::transaction(async |_| {
         Box::pin(remove_in_transaction(
             workflow_id,
             actor,
@@ -159,11 +166,7 @@ pub async fn remove(
         ))
         .await
     })
-    .await?;
-
-    made_progress(&workflow).await;
-
-    Ok(())
+    .await
 }
 
 async fn remove_in_transaction(
@@ -171,7 +174,7 @@ async fn remove_in_transaction(
     actor: &User,
     participant_id: uuid::Uuid,
     reason: String,
-) -> laravel::Result<DocumentWorkflow> {
+) -> laravel::Result<()> {
     let workflow = locked(workflow_id).await?;
 
     let participant = DocumentWorkflowParticipant::query()
@@ -222,10 +225,6 @@ async fn remove_in_transaction(
     )
     .await?;
 
-    if level.status == WorkflowLevelStatus::Active {
-        Box::pin(advance(&workflow, &level, actor)).await?;
-    }
-
     notify(
         workflow.tenant_id,
         &[user.id],
@@ -252,9 +251,7 @@ async fn remove_in_transaction(
             level.display_name()
         ),
     )
-    .await?;
-
-    DocumentWorkflow::find_or_fail(workflow.id).await
+    .await
 }
 
 async fn locked(workflow_id: uuid::Uuid) -> laravel::Result<DocumentWorkflow> {

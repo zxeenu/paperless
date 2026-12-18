@@ -247,26 +247,47 @@ async fn removing_a_signatory_keeps_their_row_drops_their_boxes_and_tells_them(
     Ok(())
 }
 
+fn replace(app: &Application, running: &Running, by: &User, participant_id: Uuid, with: &User) -> TestRequest {
+    app.delete(format!(
+        "/workflows/{}/signatories/{participant_id}",
+        running.workflow.id
+    ))
+    .header("Host", &running.tenant.domain)
+    .acting_as(by)
+    .json(json!({ "reason": "They left the organization.", "replacement_user_id": with.id }))
+}
+
 #[laravel::test]
-async fn removing_the_last_one_waiting_moves_the_workflow_on(app: Application) -> laravel::Result<()> {
+async fn the_last_one_a_level_waits_for_is_replaced_not_removed(app: Application) -> laravel::Result<()> {
     let running = running_workflow().await?;
+    let newcomer = member_of(&running.tenant, "Nia New").await?;
     approve(&app, &running, &running.first).await.assert_ok();
 
+    // Removing Sam would finish level 1 with only Fay's approval.
     let second = participant(&running, &running.second).await?;
     remove(&app, &running, &running.admin, second.id)
         .await
+        .assert_status(StatusCode::CONFLICT);
+    assert!(participant(&running, &running.second).await?.deleted_at.is_none());
+
+    replace(&app, &running, &running.admin, second.id, &newcomer)
+        .await
         .assert_redirect();
 
-    let levels = levels(&running).await?;
-    assert_eq!(levels[0].status, WorkflowLevelStatus::Approved);
-    assert_eq!(levels[1].status, WorkflowLevelStatus::Active);
-    assert!(notified(&running.last, NotificationType::SignatureRequested).await?);
+    assert!(participant(&running, &running.second).await?.deleted_at.is_some());
+    let joined = participant(&running, &newcomer).await?;
+    assert_eq!(joined.status, ParticipantStatus::Pending);
+    assert_eq!(joined.document_workflow_level_id, second.document_workflow_level_id);
+    // The level waits for the replacement to approve.
+    assert_eq!(levels(&running).await?[0].status, WorkflowLevelStatus::Active);
+    assert!(notified(&newcomer, NotificationType::SignatureRequested).await?);
+    assert!(notified(&running.second, NotificationType::SignatoriesChanged).await?);
 
     Ok(())
 }
 
 #[laravel::test]
-async fn removing_the_last_one_waiting_at_the_end_approves_the_workflow(app: Application) -> laravel::Result<()> {
+async fn nobody_finishes_a_workflow_by_removing_its_last_signatory(app: Application) -> laravel::Result<()> {
     let events = event::fake().only::<WorkflowApproved>();
     let running = running_workflow().await?;
     let extra = member_of(&running.tenant, "Eve Extra").await?;
@@ -275,13 +296,57 @@ async fn removing_the_last_one_waiting_at_the_end_approves_the_workflow(app: App
     approve(&app, &running, &running.second).await.assert_ok();
     approve(&app, &running, &running.last).await.assert_ok();
 
-    // Eve never got boxes; removing her leaves nobody waiting.
+    // Eve never got boxes, but she's the last one level 2 waits for.
     let eve = participant(&running, &extra).await?;
-    remove(&app, &running, &running.admin, eve.id).await.assert_redirect();
+    remove(&app, &running, &running.admin, eve.id)
+        .await
+        .assert_status(StatusCode::CONFLICT);
 
     let workflow = DocumentWorkflow::find_or_fail(running.workflow.id).await?;
-    assert_eq!(workflow.status, WorkflowStatus::Approved);
-    events.assert_dispatched_where::<WorkflowApproved>(|event| event.workflow_id == workflow.id);
+    assert_eq!(workflow.status, WorkflowStatus::Pending);
+    events.assert_not_dispatched::<WorkflowApproved>();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn nobody_adds_themselves_to_a_running_workflow(app: Application) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+    grant(running.tenant.id, &running.admin, PermissionName::ManageUsers).await?;
+    let second = participant(&running, &running.second).await?;
+
+    add(&app, &running, &running.admin, 1, &running.admin)
+        .await
+        .assert_forbidden();
+    replace(&app, &running, &running.admin, second.id, &running.admin)
+        .await
+        .assert_forbidden();
+    remove_member(
+        &app,
+        &running,
+        &running.admin,
+        &running.second,
+        json!({ "replacements": [{ "participant_id": second.id, "user_id": running.admin.id }] }),
+    )
+    .await
+    .assert_forbidden();
+
+    // Nothing changed: Sam still signs, still a member, and the admin signs nowhere.
+    assert!(participant(&running, &running.second).await?.deleted_at.is_none());
+    assert!(TenantUser::is_member(running.tenant.id, running.second.id).await?);
+    let level_ids = DocumentWorkflowLevel::query()
+        .filter(DocumentWorkflowLevel::document_workflow_id.eq(running.workflow.id))
+        .pluck(DocumentWorkflowLevel::id)
+        .await?;
+    assert!(
+        !DocumentWorkflowParticipant::query()
+            .filter(
+                DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
+                    & DocumentWorkflowParticipant::user_id.eq(running.admin.id)
+            )
+            .exists()
+            .await?
+    );
 
     Ok(())
 }

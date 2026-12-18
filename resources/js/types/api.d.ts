@@ -3875,6 +3875,12 @@ export interface components {
         RemoveSignatoryRequest: {
             /** @description Why they're being removed. They and the workflow's creator are told. */
             reason: string;
+            /**
+             * Format: uuid
+             * @description Who signs in their place, in the same level. Needed when they're the last one their level
+             *     waits for, as a level is never finished by removing people.
+             */
+            replacement_user_id?: string | null;
         };
         /** @description Someone removed from the organization who isn't a member again. */
         RemovedUser: {
