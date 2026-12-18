@@ -33,10 +33,12 @@ import {
     IconWorld,
 } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
+import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import PageHeader from "@/components/PageHeader";
 import { WorkflowStatusBadge } from "@/components/WorkflowBadges";
 import WorkflowProgress from "@/components/WorkflowProgress";
+import i18n from "@/i18n";
 import { openDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
@@ -59,6 +61,8 @@ function AddDocumentsForm({
     documents: DocumentOption[];
     onDone: () => void;
 }) {
+    const { t } = useTranslation("folders");
+
     const form = useForm({ document_ids: [] as string[] });
 
     function submit(event: FormEvent) {
@@ -70,9 +74,9 @@ function AddDocumentsForm({
         <form onSubmit={submit}>
             <Stack gap="md">
                 <MultiSelect
-                    label="Documents"
-                    description="Everyone who can see the folder can see and download them. You can add your own uploads."
-                    placeholder={documents.length === 0 ? "No documents left to add" : undefined}
+                    label={t("show.documents")}
+                    description={t("show.everyoneWhoCanSee")}
+                    placeholder={documents.length === 0 ? t("show.noDocumentsLeftTo") : undefined}
                     data={documents.map((document) => ({
                         value: document.id,
                         label: document.original_filename,
@@ -86,14 +90,14 @@ function AddDocumentsForm({
                 />
                 <Group justify="flex-end">
                     <Button variant="default" onClick={onDone}>
-                        Cancel
+                        {t("show.cancel")}
                     </Button>
                     <Button
                         type="submit"
                         loading={form.processing}
                         disabled={form.data.document_ids.length === 0}
                     >
-                        Add to folder
+                        {t("show.addToFolder")}
                     </Button>
                 </Group>
             </Stack>
@@ -110,6 +114,8 @@ function ShareForm({
     sharing: Sharing;
     onDone: () => void;
 }) {
+    const { t } = useTranslation("folders");
+
     const form = useForm({
         visibility: folder.visibility,
         user_ids: sharing.user_ids,
@@ -136,7 +142,7 @@ function ShareForm({
         <form onSubmit={submit}>
             <Stack gap="md">
                 <Radio.Group
-                    label="Who can see it"
+                    label={t("show.whoCanSeeIt")}
                     value={form.data.visibility}
                     onChange={(value) => form.setData("visibility", value as Folder["visibility"])}
                     error={form.errors.visibility}
@@ -144,23 +150,19 @@ function ShareForm({
                     <Stack gap="xs" mt="xs">
                         <Radio
                             value="private"
-                            label="Only the people and groups below"
-                            description="And you."
+                            label={t("show.onlyThePeopleAnd")}
+                            description={t("show.andYou")}
                         />
                         <Radio
                             value="organization"
-                            label="Everyone in the organization"
-                            description={
-                                organizationLocked
-                                    ? "You aren't allowed to share folders with the whole organization."
-                                    : undefined
-                            }
+                            label={t("show.everyoneInTheOrganization")}
+                            description={organizationLocked ? t("show.youArenTAllowed") : undefined}
                             disabled={organizationLocked}
                         />
                     </Stack>
                 </Radio.Group>
                 <MultiSelect
-                    label="People"
+                    label={t("show.people")}
                     data={sharing.members.map((member) => ({
                         value: member.id,
                         label: `${member.name} (${member.email})`,
@@ -180,12 +182,8 @@ function ShareForm({
                     error={form.errors.user_ids}
                 />
                 <MultiSelect
-                    label="Groups"
-                    description={
-                        sharing.groups.length === 0
-                            ? "You haven't been allowed to share with any groups."
-                            : undefined
-                    }
+                    label={t("show.groups")}
+                    description={sharing.groups.length === 0 ? t("show.youHavenTBeen") : undefined}
                     data={sharing.groups.map((group) => ({
                         value: group.id,
                         label: group.name,
@@ -207,11 +205,11 @@ function ShareForm({
                     error={form.errors.group_ids}
                 />
                 <MultiSelect
-                    label="Who can add documents"
-                    description="Of the people and groups above, those who may add their own documents. Everyone else can only see them."
+                    label={t("show.whoCanAddDocuments")}
+                    description={t("show.ofThePeopleAnd")}
                     placeholder={
                         form.data.user_ids.length + form.data.group_ids.length === 0
-                            ? "Share it with someone first"
+                            ? t("show.shareItWithSomeone")
                             : undefined
                     }
                     data={[
@@ -221,7 +219,7 @@ function ShareForm({
                         })),
                         ...form.data.group_ids.map((id) => ({
                             value: `group:${id}`,
-                            label: `${groupLabel(id)} (group)`,
+                            label: t("show.group", { id: groupLabel(id) }),
                         })),
                     ]}
                     value={[
@@ -245,8 +243,8 @@ function ShareForm({
                     error={form.errors.adding_user_ids ?? form.errors.adding_group_ids}
                 />
                 <Switch
-                    label="Show workflows"
-                    description="Everyone who can see the folder can also see the approvals of workflows on its documents: who signed, who it's waiting on, comments and rejection reasons. They can't act on them."
+                    label={t("show.showWorkflows")}
+                    description={t("show.everyoneWhoCanSee2")}
                     checked={form.data.show_workflows}
                     onChange={(event) =>
                         form.setData("show_workflows", event.currentTarget.checked)
@@ -254,10 +252,10 @@ function ShareForm({
                 />
                 <Group justify="flex-end">
                     <Button variant="default" onClick={onDone}>
-                        Cancel
+                        {t("show.cancel")}
                     </Button>
                     <Button type="submit" loading={form.processing}>
-                        Save sharing
+                        {t("show.saveSharing")}
                     </Button>
                 </Group>
             </Stack>
@@ -266,6 +264,8 @@ function ShareForm({
 }
 
 function RenameForm({ folder, onDone }: { folder: Folder; onDone: () => void }) {
+    const { t } = useTranslation("folders");
+
     const form = useForm({ name: folder.name });
 
     function submit(event: FormEvent) {
@@ -277,7 +277,7 @@ function RenameForm({ folder, onDone }: { folder: Folder; onDone: () => void }) 
         <form onSubmit={submit}>
             <Stack gap="md">
                 <TextInput
-                    label="Name"
+                    label={t("show.name")}
                     required
                     data-autofocus
                     value={form.data.name}
@@ -286,10 +286,10 @@ function RenameForm({ folder, onDone }: { folder: Folder; onDone: () => void }) 
                 />
                 <Group justify="flex-end">
                     <Button variant="default" onClick={onDone}>
-                        Cancel
+                        {t("show.cancel")}
                     </Button>
                     <Button type="submit" loading={form.processing}>
-                        Rename
+                        {t("show.rename")}
                     </Button>
                 </Group>
             </Stack>
@@ -299,10 +299,12 @@ function RenameForm({ folder, onDone }: { folder: Folder; onDone: () => void }) 
 
 function deleteFolder(folder: Folder) {
     modals.openConfirmModal({
-        title: `Delete the ${folder.name} folder?`,
-        children:
-            "Its documents aren't deleted, but nobody it's shared with sees them through it any more.",
-        labels: { confirm: "Delete folder", cancel: "Cancel" },
+        title: i18n.t("folders:show.deleteTheFolder", { name: folder.name }),
+        children: i18n.t("folders:show.itsDocumentsArenT"),
+        labels: {
+            confirm: i18n.t("folders:show.deleteFolder"),
+            cancel: i18n.t("folders:show.cancel"),
+        },
         confirmProps: { color: "red" },
         onConfirm: () => router.delete(`/folders/${folder.id}`),
     });
@@ -313,17 +315,19 @@ function sharedWithLabel({ people, groups }: PageProps["shared_with"]): string {
 }
 
 function WorkflowsTable({ workflows }: { workflows: FolderWorkflow[] }) {
+    const { t } = useTranslation("folders");
+
     return (
         <Paper withBorder radius="sm">
             <ScrollArea>
                 <Table highlightOnHover verticalSpacing="sm" horizontalSpacing="md" miw={760}>
                     <Table.Thead>
                         <Table.Tr>
-                            <Table.Th>Workflow</Table.Th>
-                            <Table.Th>Status</Table.Th>
-                            <Table.Th>Progress</Table.Th>
-                            <Table.Th>Started by</Table.Th>
-                            <Table.Th>Started</Table.Th>
+                            <Table.Th>{t("show.workflow")}</Table.Th>
+                            <Table.Th>{t("show.status")}</Table.Th>
+                            <Table.Th>{t("show.progress")}</Table.Th>
+                            <Table.Th>{t("show.startedBy")}</Table.Th>
+                            <Table.Th>{t("show.started")}</Table.Th>
                         </Table.Tr>
                     </Table.Thead>
                     <Table.Tbody>
@@ -372,7 +376,7 @@ function WorkflowsTable({ workflows }: { workflows: FolderWorkflow[] }) {
                 <Stack align="center" py="xl" gap="xs">
                     <IconListCheck size={32} stroke={1.5} color="gray" />
                     <Text size="sm" c="dimmed">
-                        No workflows on this folder's documents yet.
+                        {t("show.noWorkflowsOnThis")}
                     </Text>
                 </Stack>
             )}
@@ -389,6 +393,8 @@ export default function FoldersShow({
     sharing,
     addable_documents,
 }: PageProps) {
+    const { t } = useTranslation("folders");
+
     const sharedCount = shared_with.people.length + shared_with.groups.length;
 
     const [dialog, setDialog] = useState<Dialog>(null);
@@ -401,7 +407,7 @@ export default function FoldersShow({
             actions: [
                 {
                     key: "open",
-                    label: "Open",
+                    label: t("show.open"),
                     icon: <IconExternalLink size={16} />,
                     run: (document) => openDocument(document.id),
                 },
@@ -412,7 +418,7 @@ export default function FoldersShow({
             actions: [
                 {
                     key: "remove",
-                    label: "Take out of folder",
+                    label: t("show.takeOutOfFolder"),
                     icon: <IconFolderMinus size={16} />,
                     color: "red",
                     run: (document) =>
@@ -428,7 +434,7 @@ export default function FoldersShow({
         <Stack gap="lg">
             <Breadcrumbs>
                 <Anchor component={Link} href="/folders" size="sm">
-                    Folders
+                    {t("show.folders")}
                 </Anchor>
                 <Text size="sm" fw={500}>
                     {folder.name}
@@ -438,7 +444,9 @@ export default function FoldersShow({
             <PageHeader
                 title={folder.name}
                 description={
-                    folder.owned ? "Your folder." : `Shared with you by ${folder.owner_name}.`
+                    folder.owned
+                        ? t("show.yourFolder")
+                        : t("show.sharedWithYouBy", { ownerName: folder.owner_name })
                 }
                 actions={
                     <Group gap="xs">
@@ -448,7 +456,7 @@ export default function FoldersShow({
                                 leftSection={<IconPlus size={16} />}
                                 onClick={() => setDialog("add")}
                             >
-                                Add documents
+                                {t("show.addDocuments")}
                             </Button>
                         )}
                         {can.view_history && (
@@ -459,7 +467,7 @@ export default function FoldersShow({
                                 href={`/folders/${folder.id}/history`}
                                 leftSection={<IconHistory size={16} />}
                             >
-                                History
+                                {t("show.history")}
                             </Button>
                         )}
                         {folder.owned && (
@@ -470,7 +478,7 @@ export default function FoldersShow({
                                     leftSection={<IconShare size={16} />}
                                     onClick={() => setDialog("share")}
                                 >
-                                    Share
+                                    {t("show.share")}
                                 </Button>
                                 <Button
                                     size="sm"
@@ -478,7 +486,7 @@ export default function FoldersShow({
                                     leftSection={<IconPencil size={16} />}
                                     onClick={() => setDialog("rename")}
                                 >
-                                    Rename
+                                    {t("show.rename")}
                                 </Button>
                                 <Button
                                     size="sm"
@@ -487,7 +495,7 @@ export default function FoldersShow({
                                     leftSection={<IconTrash size={16} />}
                                     onClick={() => deleteFolder(folder)}
                                 >
-                                    Delete
+                                    {t("show.delete")}
                                 </Button>
                             </>
                         )}
@@ -498,7 +506,7 @@ export default function FoldersShow({
             <Group gap="xs">
                 {folder.visibility === "organization" ? (
                     <Badge variant="light" leftSection={<IconWorld size={12} />} tt="none">
-                        Everyone in the organization
+                        {t("show.everyoneInTheOrganization")}
                     </Badge>
                 ) : sharedCount > 0 ? (
                     <Tooltip label={sharedWithLabel(shared_with)} multiline maw={360}>
@@ -508,7 +516,7 @@ export default function FoldersShow({
                             leftSection={<IconLock size={12} />}
                             tt="none"
                         >
-                            Shared with {sharedCount}
+                            {t("show.sharedWith", { sharedCount })}
                         </Badge>
                     </Tooltip>
                 ) : (
@@ -518,7 +526,7 @@ export default function FoldersShow({
                         leftSection={<IconLock size={12} />}
                         tt="none"
                     >
-                        Private
+                        {t("show.private")}
                     </Badge>
                 )}
                 {sharedCount > 0 && folder.visibility !== "organization" && (
@@ -533,8 +541,14 @@ export default function FoldersShow({
                     value={mode}
                     onChange={(value) => setMode(value as typeof mode)}
                     data={[
-                        { value: "documents", label: `Documents · ${documents.length}` },
-                        { value: "workflows", label: `Workflows · ${workflows.length}` },
+                        {
+                            value: "documents",
+                            label: t("show.documents2", { length: documents.length }),
+                        },
+                        {
+                            value: "workflows",
+                            label: t("show.workflows", { length: workflows.length }),
+                        },
                     ]}
                     w="fit-content"
                 />
@@ -548,9 +562,9 @@ export default function FoldersShow({
                         <Table verticalSpacing="sm" horizontalSpacing="md" miw={560}>
                             <Table.Thead>
                                 <Table.Tr>
-                                    <Table.Th>Document</Table.Th>
-                                    <Table.Th>Uploaded by</Table.Th>
-                                    <Table.Th>Added</Table.Th>
+                                    <Table.Th>{t("show.document")}</Table.Th>
+                                    <Table.Th>{t("show.uploadedBy")}</Table.Th>
+                                    <Table.Th>{t("show.added")}</Table.Th>
                                     <Table.Th />
                                 </Table.Tr>
                             </Table.Thead>
@@ -590,14 +604,19 @@ export default function FoldersShow({
                         <Stack align="center" py="xl" gap="xs">
                             <IconFileText size={32} stroke={1.5} color="gray" />
                             <Text size="sm" c="dimmed">
-                                No documents in this folder yet.
+                                {t("show.noDocumentsInThis")}
                             </Text>
                         </Stack>
                     )}
                 </Paper>
             )}
 
-            <Modal opened={dialog === "add"} onClose={close} title="Add documents" size="lg">
+            <Modal
+                opened={dialog === "add"}
+                onClose={close}
+                title={t("show.addDocuments")}
+                size="lg"
+            >
                 {dialog === "add" && (
                     <AddDocumentsForm
                         folder={folder}
@@ -609,14 +628,14 @@ export default function FoldersShow({
             <Modal
                 opened={dialog === "share"}
                 onClose={close}
-                title={`Share ${folder.name}`}
+                title={t("show.share2", { name: folder.name })}
                 size="lg"
             >
                 {dialog === "share" && sharing && (
                     <ShareForm folder={folder} sharing={sharing} onDone={close} />
                 )}
             </Modal>
-            <Modal opened={dialog === "rename"} onClose={close} title="Rename folder">
+            <Modal opened={dialog === "rename"} onClose={close} title={t("show.renameFolder")}>
                 {dialog === "rename" && <RenameForm folder={folder} onDone={close} />}
             </Modal>
         </Stack>

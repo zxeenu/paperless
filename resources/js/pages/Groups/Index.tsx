@@ -17,8 +17,10 @@ import {
 import { modals } from "@mantine/modals";
 import { IconPencil, IconPlus, IconTrash, IconUserCircle } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
+import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import PageHeader from "@/components/PageHeader";
+import i18n from "@/i18n";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["GroupsPageProps"];
@@ -34,6 +36,8 @@ function GroupForm({
     members: Member[];
     onDone: () => void;
 }) {
+    const { t } = useTranslation("groups");
+
     const form = useForm({
         name: group?.name ?? "",
         description: group?.description ?? "",
@@ -57,7 +61,7 @@ function GroupForm({
         <form onSubmit={submit}>
             <Stack gap="md">
                 <TextInput
-                    label="Name"
+                    label={t("index.name")}
                     required
                     data-autofocus
                     value={form.data.name}
@@ -65,7 +69,7 @@ function GroupForm({
                     error={form.errors.name}
                 />
                 <Textarea
-                    label="Description"
+                    label={t("index.description")}
                     autosize
                     minRows={2}
                     value={form.data.description}
@@ -73,8 +77,8 @@ function GroupForm({
                     error={form.errors.description}
                 />
                 <MultiSelect
-                    label="Members"
-                    description="They can see every folder that's shared with this group."
+                    label={t("index.members")}
+                    description={t("index.theyCanSeeEvery")}
                     data={options}
                     value={form.data.member_ids}
                     onChange={(value) => form.setData("member_ids", value)}
@@ -83,8 +87,8 @@ function GroupForm({
                     error={form.errors.member_ids}
                 />
                 <MultiSelect
-                    label="Can share folders with this group"
-                    description="These people can pick this group when sharing their own folders. They don't have to be members. People who manage groups can always share with any group."
+                    label={t("index.canShareFoldersWith")}
+                    description={t("index.thesePeopleCanPick")}
                     data={options}
                     value={form.data.sharer_ids}
                     onChange={(value) => form.setData("sharer_ids", value)}
@@ -94,10 +98,10 @@ function GroupForm({
                 />
                 <Group justify="flex-end">
                     <Button variant="default" onClick={onDone}>
-                        Cancel
+                        {t("index.cancel")}
                     </Button>
                     <Button type="submit" loading={form.processing}>
-                        {group ? "Save group" : "Create group"}
+                        {group ? t("index.saveGroup") : t("index.createGroup")}
                     </Button>
                 </Group>
             </Stack>
@@ -106,10 +110,12 @@ function GroupForm({
 }
 
 function People({ people }: { people: Member[] }) {
+    const { t } = useTranslation("groups");
+
     if (people.length === 0) {
         return (
             <Text size="sm" c="dimmed">
-                Nobody
+                {t("index.nobody")}
             </Text>
         );
     }
@@ -128,15 +134,20 @@ function People({ people }: { people: Member[] }) {
 
 function deleteGroup(group: GroupItem) {
     modals.openConfirmModal({
-        title: `Delete the ${group.name} group?`,
-        children: "Folders shared with it stop being shown to its members.",
-        labels: { confirm: "Delete group", cancel: "Cancel" },
+        title: i18n.t("groups:index.deleteTheGroup", { name: group.name }),
+        children: i18n.t("groups:index.foldersSharedWithIt"),
+        labels: {
+            confirm: i18n.t("groups:index.deleteGroup"),
+            cancel: i18n.t("groups:index.cancel"),
+        },
         confirmProps: { color: "red" },
         onConfirm: () => router.delete(`/groups/${group.id}`, { preserveScroll: true }),
     });
 }
 
 export default function GroupsIndex(props: PageProps) {
+    const { t } = useTranslation("groups");
+
     const [editing, setEditing] = useState<GroupItem | "new" | null>(null);
 
     const sections: ActionSection<GroupItem>[] = [
@@ -144,7 +155,7 @@ export default function GroupsIndex(props: PageProps) {
             actions: [
                 {
                     key: "edit",
-                    label: "Edit",
+                    label: t("index.edit"),
                     icon: <IconPencil size={16} />,
                     run: (group) => setEditing(group),
                 },
@@ -154,7 +165,7 @@ export default function GroupsIndex(props: PageProps) {
             actions: [
                 {
                     key: "delete",
-                    label: "Delete",
+                    label: t("index.delete"),
                     icon: <IconTrash size={16} />,
                     color: "red",
                     run: deleteGroup,
@@ -167,14 +178,14 @@ export default function GroupsIndex(props: PageProps) {
         <Stack gap="lg">
             <PageHeader
                 title={props.title}
-                description="Groups of people, such as HR, that folders can be shared with."
+                description={t("index.groupsOfPeopleSuch")}
                 actions={
                     <Button
                         size="sm"
                         leftSection={<IconPlus size={16} />}
                         onClick={() => setEditing("new")}
                     >
-                        New group
+                        {t("index.newGroup")}
                     </Button>
                 }
             />
@@ -184,9 +195,9 @@ export default function GroupsIndex(props: PageProps) {
                     <Table verticalSpacing="sm" horizontalSpacing="md" miw={640}>
                         <Table.Thead>
                             <Table.Tr>
-                                <Table.Th>Group</Table.Th>
-                                <Table.Th>Members</Table.Th>
-                                <Table.Th>Can share folders with it</Table.Th>
+                                <Table.Th>{t("index.group")}</Table.Th>
+                                <Table.Th>{t("index.members")}</Table.Th>
+                                <Table.Th>{t("index.canShareFoldersWith2")}</Table.Th>
                                 <Table.Th />
                             </Table.Tr>
                         </Table.Thead>
@@ -223,7 +234,7 @@ export default function GroupsIndex(props: PageProps) {
                     <Stack align="center" py="xl" gap="xs">
                         <IconUserCircle size={32} stroke={1.5} color="gray" />
                         <Text size="sm" c="dimmed">
-                            No groups yet.
+                            {t("index.noGroupsYet")}
                         </Text>
                     </Stack>
                 )}
@@ -232,7 +243,11 @@ export default function GroupsIndex(props: PageProps) {
             <Modal
                 opened={editing !== null}
                 onClose={() => setEditing(null)}
-                title={editing === "new" ? "New group" : `Edit ${editing?.name ?? "group"}`}
+                title={
+                    editing === "new"
+                        ? t("index.newGroup")
+                        : t("index.editGroup", { name: editing?.name ?? "" })
+                }
                 size="lg"
             >
                 {editing !== null && (

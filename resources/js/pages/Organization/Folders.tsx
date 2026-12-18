@@ -25,6 +25,7 @@ import {
     IconWorld,
 } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
+import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import OwnerCell from "@/components/OwnerCell";
 import PageHeader from "@/components/PageHeader";
@@ -44,6 +45,8 @@ function ChangeOwnerForm({
     members: Member[];
     onDone: () => void;
 }) {
+    const { t } = useTranslation("folders");
+
     const form = useForm({ user_id: "" });
 
     function submit(event: FormEvent) {
@@ -54,14 +57,10 @@ function ChangeOwnerForm({
     return (
         <form onSubmit={submit}>
             <Stack gap="md">
-                <Text size="sm">
-                    The new owner can rename, share and delete it. {folder.owner.name} loses it,
-                    keeping only what other shares show them. This is recorded in the folder's
-                    history.
-                </Text>
+                <Text size="sm">{t("folders.theNewOwnerCan", { name: folder.owner.name })}</Text>
                 <Select
-                    label="New owner"
-                    placeholder="Choose a member"
+                    label={t("folders.newOwner")}
+                    placeholder={t("folders.chooseAMember")}
                     data={members
                         .filter((member) => member.id !== folder.owner.id)
                         .map((member) => ({
@@ -76,10 +75,10 @@ function ChangeOwnerForm({
                 />
                 <Group justify="flex-end">
                     <Button variant="default" onClick={onDone}>
-                        Cancel
+                        {t("folders.cancel")}
                     </Button>
                     <Button type="submit" loading={form.processing} disabled={!form.data.user_id}>
-                        Change owner
+                        {t("folders.changeOwner")}
                     </Button>
                 </Group>
             </Stack>
@@ -88,15 +87,17 @@ function ChangeOwnerForm({
 }
 
 function Sharing({ folder }: { folder: Folder }) {
+    const { t } = useTranslation("folders");
+
     return (
         <Group gap={4}>
             {folder.visibility === "organization" ? (
                 <Badge variant="light" leftSection={<IconWorld size={12} />} tt="none">
-                    Everyone
+                    {t("folders.everyone")}
                 </Badge>
             ) : (
                 <Badge variant="light" color="gray" leftSection={<IconLock size={12} />} tt="none">
-                    Chosen people
+                    {t("folders.chosenPeople")}
                 </Badge>
             )}
             {folder.show_workflows && (
@@ -106,7 +107,7 @@ function Sharing({ folder }: { folder: Folder }) {
                     leftSection={<IconListCheck size={12} />}
                     tt="none"
                 >
-                    Shows workflows
+                    {t("folders.showsWorkflows")}
                 </Badge>
             )}
         </Group>
@@ -114,6 +115,8 @@ function Sharing({ folder }: { folder: Folder }) {
 }
 
 export default function OrganizationFolders(props: PageProps) {
+    const { t } = useTranslation("folders");
+
     const { filters } = props;
     const [search, setSearch] = useState(filters.search);
     const [changing, setChanging] = useState<Folder | null>(null);
@@ -123,13 +126,13 @@ export default function OrganizationFolders(props: PageProps) {
             actions: [
                 {
                     key: "owner",
-                    label: "Change owner",
+                    label: t("folders.changeOwner"),
                     icon: <IconUserShare size={16} />,
                     run: (folder) => setChanging(folder),
                 },
                 {
                     key: "history",
-                    label: "History",
+                    label: t("folders.history"),
                     icon: <IconHistory size={16} />,
                     run: (folder) => router.visit(`/folders/${folder.id}/history`),
                 },
@@ -157,19 +160,16 @@ export default function OrganizationFolders(props: PageProps) {
 
     return (
         <Stack gap="lg">
-            <PageHeader
-                title={props.title}
-                description="Every folder in the organization and who owns it. Give a folder a new owner when its owner leaves or moves on."
-            />
+            <PageHeader title={props.title} description={t("folders.everyFolderInThe")} />
 
             <Group justify="space-between" gap="sm">
                 <Switch
-                    label="Only folders whose owner has left"
+                    label={t("folders.onlyFoldersWhoseOwner")}
                     checked={filters.orphaned}
                     onChange={(event) => applyFilters({ orphaned: event.currentTarget.checked })}
                 />
                 <TextInput
-                    placeholder="Search by name"
+                    placeholder={t("folders.searchByName")}
                     leftSection={<IconSearch size={16} />}
                     value={search}
                     onChange={(event) => {
@@ -177,7 +177,7 @@ export default function OrganizationFolders(props: PageProps) {
                         searchLater(event.currentTarget.value);
                     }}
                     w={{ base: "100%", sm: 260 }}
-                    aria-label="Search folders"
+                    aria-label={t("folders.searchFolders")}
                 />
             </Group>
 
@@ -186,7 +186,7 @@ export default function OrganizationFolders(props: PageProps) {
                     <Stack align="center" py="xl" px="md" gap="xs">
                         <IconFolder size={32} stroke={1.5} color="gray" />
                         <Text size="sm" fw={500}>
-                            {filtered ? "No folders match" : "No folders yet"}
+                            {filtered ? t("folders.noFoldersMatch") : t("folders.noFoldersYet")}
                         </Text>
                     </Stack>
                 ) : (
@@ -194,11 +194,11 @@ export default function OrganizationFolders(props: PageProps) {
                         <Table verticalSpacing="sm" horizontalSpacing="md" miw={760}>
                             <Table.Thead>
                                 <Table.Tr>
-                                    <Table.Th>Folder</Table.Th>
-                                    <Table.Th>Owner</Table.Th>
-                                    <Table.Th>Shared with</Table.Th>
-                                    <Table.Th>Documents</Table.Th>
-                                    <Table.Th>Created</Table.Th>
+                                    <Table.Th>{t("folders.folder")}</Table.Th>
+                                    <Table.Th>{t("folders.owner")}</Table.Th>
+                                    <Table.Th>{t("folders.sharedWith")}</Table.Th>
+                                    <Table.Th>{t("folders.documents")}</Table.Th>
+                                    <Table.Th>{t("folders.created")}</Table.Th>
                                     <Table.Th w={60} />
                                 </Table.Tr>
                             </Table.Thead>
@@ -218,7 +218,7 @@ export default function OrganizationFolders(props: PageProps) {
                                                 <OwnerCell owner={folder.owner} />
                                                 {!folder.owner_is_member && (
                                                     <Badge color="orange" variant="light" tt="none">
-                                                        Left the organization
+                                                        {t("folders.leftTheOrganization")}
                                                     </Badge>
                                                 )}
                                             </Stack>
@@ -239,7 +239,7 @@ export default function OrganizationFolders(props: PageProps) {
                                                 <ActionMenu
                                                     item={folder}
                                                     sections={actions}
-                                                    label="Folder actions"
+                                                    label={t("folders.folderActions")}
                                                 />
                                             </Group>
                                         </Table.Td>
@@ -253,7 +253,7 @@ export default function OrganizationFolders(props: PageProps) {
 
             <Group justify="space-between" align="center">
                 <Text size="xs" c="dimmed">
-                    {props.total} folder{props.total === 1 ? "" : "s"}
+                    {t("count", { count: props.total })}
                 </Text>
                 <Pagination
                     size="sm"
@@ -267,7 +267,9 @@ export default function OrganizationFolders(props: PageProps) {
             <Modal
                 opened={changing !== null}
                 onClose={() => setChanging(null)}
-                title={changing ? `Change the owner of ${changing.name}` : undefined}
+                title={
+                    changing ? t("folders.changeTheOwnerOf", { name: changing.name }) : undefined
+                }
             >
                 {changing && (
                     <ChangeOwnerForm

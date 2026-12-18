@@ -11,6 +11,7 @@ import {
     Text,
 } from "@mantine/core";
 import { IconHistory } from "@tabler/icons-react";
+import { useTranslation } from "react-i18next";
 import PageHeader from "@/components/PageHeader";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
@@ -18,13 +19,15 @@ import type { components } from "@/types/api";
 type PageProps = components["schemas"]["FolderHistoryPageProps"];
 
 export default function FolderHistory(props: PageProps) {
+    const { t } = useTranslation("folders");
+
     const { folder } = props;
 
     return (
         <Stack gap="lg">
             <Breadcrumbs>
                 <Anchor component={Link} href="/folders" size="sm">
-                    Folders
+                    {t("history.folders")}
                 </Anchor>
                 {folder.deleted ? (
                     <Text size="sm">{folder.name}</Text>
@@ -34,16 +37,14 @@ export default function FolderHistory(props: PageProps) {
                     </Anchor>
                 )}
                 <Text size="sm" fw={500}>
-                    History
+                    {t("history.history")}
                 </Text>
             </Breadcrumbs>
 
             <PageHeader
                 title={props.title}
                 description={
-                    folder.deleted
-                        ? "Every change to the folder, newest first. It has been deleted."
-                        : "Every change to the folder, newest first: renaming, sharing, its owner, and documents added and taken out."
+                    folder.deleted ? t("history.everyChangeToThe") : t("history.everyChangeToThe2")
                 }
             />
 
@@ -52,7 +53,7 @@ export default function FolderHistory(props: PageProps) {
                     <Stack align="center" py="xl" px="md" gap="xs">
                         <IconHistory size={32} stroke={1.5} color="gray" />
                         <Text size="sm" c="dimmed" ta="center">
-                            Nothing has been recorded for this folder yet.
+                            {t("history.nothingHasBeenRecorded")}
                         </Text>
                     </Stack>
                 </Paper>
@@ -62,9 +63,9 @@ export default function FolderHistory(props: PageProps) {
                         <Table verticalSpacing="sm" horizontalSpacing="md" miw={560}>
                             <Table.Thead>
                                 <Table.Tr>
-                                    <Table.Th>When</Table.Th>
-                                    <Table.Th>What</Table.Th>
-                                    <Table.Th>By</Table.Th>
+                                    <Table.Th>{t("history.when")}</Table.Th>
+                                    <Table.Th>{t("history.what")}</Table.Th>
+                                    <Table.Th>{t("history.by")}</Table.Th>
                                 </Table.Tr>
                             </Table.Thead>
                             <Table.Tbody>
@@ -87,7 +88,9 @@ export default function FolderHistory(props: PageProps) {
                                             <Text size="sm">{entry.actor_name ?? "Paperless"}</Text>
                                             {entry.impersonator_name && (
                                                 <Text size="xs" c="orange">
-                                                    impersonated by {entry.impersonator_name}
+                                                    {t("history.impersonatedBy", {
+                                                        impersonatorName: entry.impersonator_name,
+                                                    })}
                                                 </Text>
                                             )}
                                         </Table.Td>

@@ -1,0 +1,25 @@
+{
+    "index": {
+        "name": "Name",
+        "description": "Description",
+        "members": "Members",
+        "theyCanSeeEvery": "They can see every folder that's shared with this group.",
+        "canShareFoldersWith": "Can share folders with this group",
+        "thesePeopleCanPick": "These people can pick this group when sharing their own folders. They don't have to be members. People who manage groups can always share with any group.",
+        "cancel": "Cancel",
+        "saveGroup": "Save group",
+        "createGroup": "Create group",
+        "nobody": "Nobody",
+        "deleteTheGroup": "Delete the {{name}} group?",
+        "foldersSharedWithIt": "Folders shared with it stop being shown to its members.",
+        "deleteGroup": "Delete group",
+        "edit": "Edit",
+        "delete": "Delete",
+        "groupsOfPeopleSuch": "Groups of people, such as HR, that folders can be shared with.",
+        "newGroup": "New group",
+        "group": "Group",
+        "canShareFoldersWith2": "Can share folders with it",
+        "noGroupsYet": "No groups yet.",
+        "editGroup": "Edit {{name}}"
+    }
+}

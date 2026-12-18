@@ -14,13 +14,17 @@ import {
 } from "@mantine/core";
 import { IconFolder, IconFolderPlus, IconUsers, IconWorld } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
+import { useTranslation } from "react-i18next";
 import PageHeader from "@/components/PageHeader";
+import i18n from "@/i18n";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["FoldersPageProps"];
 type FolderItem = PageProps["folders"][number];
 
 function NewFolderForm({ onDone }: { onDone: () => void }) {
+    const { t } = useTranslation("folders");
+
     const form = useForm({ name: "" });
 
     function submit(event: FormEvent) {
@@ -32,8 +36,8 @@ function NewFolderForm({ onDone }: { onDone: () => void }) {
         <form onSubmit={submit}>
             <Stack gap="md">
                 <TextInput
-                    label="Name"
-                    description="New folders are private until you share them."
+                    label={t("index.name")}
+                    description={t("index.newFoldersArePrivate")}
                     required
                     data-autofocus
                     value={form.data.name}
@@ -42,10 +46,10 @@ function NewFolderForm({ onDone }: { onDone: () => void }) {
                 />
                 <Group justify="flex-end">
                     <Button variant="default" onClick={onDone}>
-                        Cancel
+                        {t("index.cancel")}
                     </Button>
                     <Button type="submit" loading={form.processing}>
-                        Create folder
+                        {t("index.createFolder")}
                     </Button>
                 </Group>
             </Stack>
@@ -55,12 +59,15 @@ function NewFolderForm({ onDone }: { onDone: () => void }) {
 
 function sharingLabel(folder: FolderItem) {
     if (folder.visibility === "organization") return "Everyone";
-    if (!folder.owned) return `Shared by ${folder.owner_name}`;
-    if (folder.share_count) return `Shared with ${folder.share_count}`;
+    if (!folder.owned) return i18n.t("folders:index.sharedBy", { ownerName: folder.owner_name });
+    if (folder.share_count)
+        return i18n.t("folders:index.sharedWith", { shareCount: folder.share_count });
     return "Private";
 }
 
 function FolderCard({ folder }: { folder: FolderItem }) {
+    const { t } = useTranslation("folders");
+
     const shared = folder.visibility === "organization" || !!folder.share_count;
 
     return (
@@ -81,8 +88,7 @@ function FolderCard({ folder }: { folder: FolderItem }) {
                         {folder.name}
                     </Text>
                     <Text size="xs" c="dimmed">
-                        {folder.document_count}{" "}
-                        {folder.document_count === 1 ? "document" : "documents"}
+                        {t("index.documentCount", { count: folder.document_count })}
                     </Text>
                     <Badge
                         size="xs"
@@ -121,27 +127,32 @@ function FolderSection({ title, folders }: { title: string; folders: FolderItem[
 }
 
 export default function FoldersIndex({ title, folders }: PageProps) {
+    const { t } = useTranslation("folders");
+
     const [creating, setCreating] = useState(false);
 
     return (
         <Stack gap="lg">
             <PageHeader
                 title={title}
-                description="Organize documents into folders you can share with people, groups, or everyone."
+                description={t("index.organizeDocumentsIntoFolders")}
                 actions={
                     <Button
                         size="sm"
                         leftSection={<IconFolderPlus size={16} stroke={1.5} />}
                         onClick={() => setCreating(true)}
                     >
-                        New folder
+                        {t("index.newFolder")}
                     </Button>
                 }
             />
 
-            <FolderSection title="My folders" folders={folders.filter((folder) => folder.owned)} />
             <FolderSection
-                title="Shared with me"
+                title={t("index.myFolders")}
+                folders={folders.filter((folder) => folder.owned)}
+            />
+            <FolderSection
+                title={t("index.sharedWithMe")}
                 folders={folders.filter((folder) => !folder.owned)}
             />
 
@@ -150,13 +161,17 @@ export default function FoldersIndex({ title, folders }: PageProps) {
                     <Stack align="center" py="xl" gap="xs">
                         <IconFolder size={32} stroke={1.5} color="gray" />
                         <Text size="sm" c="dimmed">
-                            No folders yet.
+                            {t("index.noFoldersYet")}
                         </Text>
                     </Stack>
                 </Paper>
             )}
 
-            <Modal opened={creating} onClose={() => setCreating(false)} title="New folder">
+            <Modal
+                opened={creating}
+                onClose={() => setCreating(false)}
+                title={t("index.newFolder")}
+            >
                 {creating && <NewFolderForm onDone={() => setCreating(false)} />}
             </Modal>
         </Stack>
