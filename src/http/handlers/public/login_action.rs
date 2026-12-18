@@ -35,10 +35,23 @@ pub struct Login {
     body = Login,
 )]
 pub async fn handler(auth: Auth<User>, session: Session, login: ValidRequest<Login>) -> laravel::Result<Redirect> {
-    let limit = Limit::per_minute(5);
-    let key = format!("login:{}|{}", login.email.to_lowercase(), login.request().ip());
+    let email = login.email.to_lowercase();
+    let ip = login.request().ip();
 
+    let limit = Limit::per_minute(5);
+    let key = format!("login:{email}|{ip}");
     rate_limit::check(&key, limit).await??;
+
+    // One address trying a common password on many accounts. Never cleared, or signing in to an
+    // account of their own would give them more tries.
+    let ip_limit = Limit::per(30, 10.minutes());
+    let ip_key = format!("login-ip:{ip}");
+    rate_limit::check(&ip_key, ip_limit).await??;
+
+    // Many addresses trying one account. Counted before the password is checked, so requests sent
+    // at once don't all get in under the limit.
+    let account_key = format!("login-account:{email}");
+    rate_limit::attempt(&account_key, Limit::per_hour(20)).await??;
 
     // Checked without signing in, so someone with two-factor isn't signed in until their code.
     let user = match auth.validate(&login.email, &login.password).await? {
@@ -47,6 +60,7 @@ pub async fn handler(auth: Auth<User>, session: Session, login: ValidRequest<Log
         Some(user) if may_sign_in_at(&user, &login.request().host()).await? => user,
         _ => {
             rate_limit::hit(&key, limit).await?;
+            rate_limit::hit(&ip_key, ip_limit).await?;
 
             let mut errors = InvalidInput::new();
             errors.add("email", "These credentials do not match our records.");
@@ -55,6 +69,7 @@ pub async fn handler(auth: Auth<User>, session: Session, login: ValidRequest<Log
     };
 
     rate_limit::clear(&key).await?;
+    rate_limit::clear(&account_key).await?;
 
     if user.is_disabled() {
         let mut errors = InvalidInput::new();

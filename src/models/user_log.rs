@@ -106,6 +106,7 @@ impl UserLog {
             "two_factor.disabled" => "Two-factor sign-in turned off".to_string(),
             "two_factor.reset" => "Two-factor sign-in reset".to_string(),
             "two_factor.recovery_codes_replaced" => "New recovery codes made".to_string(),
+            "two_factor.wrong_codes" => "Several wrong sign-in codes after the right password".to_string(),
             "two_factor.recovery_code_used" => "Signed in with a recovery code".to_string(),
             "role.assigned" => format!("Given the {} role", named("role")),
             "role.updated" => format!("{} role changed", named("role")),

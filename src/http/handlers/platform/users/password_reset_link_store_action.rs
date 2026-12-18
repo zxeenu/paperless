@@ -6,9 +6,8 @@ use route_macros::post;
 
 use super::reset_link_domain;
 use crate::config::domains::Domains;
-use crate::http::handlers::users::password_reset_link_store_action::too_soon;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
-use crate::http::password_resets::{PASSWORD_RESET_LINK, create_reset_link};
+use crate::http::password_resets::{PASSWORD_RESET_LINK, create_reset_link, too_soon};
 use crate::messages::Message;
 use crate::models::{User, UserLog};
 

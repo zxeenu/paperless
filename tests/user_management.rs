@@ -71,84 +71,29 @@ async fn adding_someone_with_an_account_elsewhere_just_adds_them(app: Applicatio
 }
 
 #[laravel::test]
-async fn managers_only_change_accounts_that_belong_to_their_organization_alone(
-    app: Application,
-) -> laravel::Result<()> {
+async fn members_accounts_are_their_own(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let tenant = Tenant::factory().create().await?;
-    let elsewhere = Tenant::factory().create().await?;
     let manager = user_manager(&tenant).await?;
-    let local = member_of(&tenant, User::factory().create().await?).await?;
-    let shared = member_of(&tenant, User::factory().create().await?).await?;
-    member_of(&elsewhere, shared.clone()).await?;
-    let outsider = member_of(&elsewhere, User::factory().create().await?).await?;
+    let member = member_of(&tenant, User::factory().create().await?).await?;
 
-    request(&app, "PATCH", format!("/users/{}", local.id), &tenant, &manager)
-        .json(json!({ "name": "Renamed", "email": "Renamed@Example.com" }))
-        .await
-        .assert_redirect();
-    let renamed = User::find_or_fail(local.id).await?;
-    assert_eq!(
-        (renamed.name.as_str(), renamed.email.as_str()),
-        ("Renamed", "renamed@example.com")
-    );
-
-    request(&app, "PATCH", format!("/users/{}", local.id), &tenant, &manager)
-        .json(json!({ "name": "Renamed", "email": shared.email }))
-        .await
-        .assert_unprocessable();
-
-    request(&app, "PATCH", format!("/users/{}", shared.id), &tenant, &manager)
-        .json(json!({ "name": "Hijacked", "email": shared.email }))
-        .await
-        .assert_forbidden();
-    request(
-        &app,
-        "POST",
-        format!("/users/{}/password-reset", shared.id),
-        &tenant,
-        &manager,
-    )
-    .await
-    .assert_forbidden();
-    request(&app, "PATCH", format!("/users/{}", outsider.id), &tenant, &manager)
-        .json(json!({ "name": "Hijacked", "email": outsider.email }))
-        .await
-        .assert_not_found();
-
-    let reset = request(
-        &app,
-        "POST",
-        format!("/users/{}/password-reset", local.id),
-        &tenant,
-        &manager,
-    )
-    .await;
-    reset.assert_redirect();
-    let sent = mail.queued::<ResetPasswordEmail>();
-    assert_eq!(sent.len(), 1);
-    request(&app, "GET", "/users".into(), &tenant, &manager)
-        .with_cookies_from(&reset)
-        .await
-        .assert_inertia()
-        .flash("password_reset_link", &sent[0].mailable().url);
-
-    request(&app, "GET", "/users".into(), &tenant, &manager)
-        .await
-        .assert_ok()
-        .assert_inertia()
-        .equals("can_manage_users", true);
-
-    // Each row says whether the manager may change that account.
-    for (user, can_update) in [(&local, true), (&shared, false)] {
-        let email = User::find_or_fail(user.id).await?.email;
-        request(&app, "GET", format!("/users?search={email}"), &tenant, &manager)
+    // Not even someone who manages users, and not only for members with more access than them.
+    for (method, path) in [
+        ("PATCH", ""),
+        ("POST", "/password-reset"),
+        ("POST", "/password-reset-link"),
+        ("DELETE", "/two-factor"),
+    ] {
+        request(&app, method, format!("/users/{}{path}", member.id), &tenant, &manager)
+            .json(json!({ "name": "Hijacked", "email": "hijacked@example.com" }))
             .await
-            .assert_ok()
-            .assert_inertia()
-            .equals("users.0.id", user.id.to_string())
-            .equals("users.0.can.update", can_update);
+            .assert_not_found();
     }
+
+    let unchanged = User::find_or_fail(member.id).await?;
+    assert_eq!((unchanged.name, unchanged.email), (member.name, member.email));
+    assert!(unchanged.two_factor_confirmed_at.is_some());
+    assert!(mail.queued::<ResetPasswordEmail>().is_empty());
 
     Ok(())
 }
@@ -223,19 +168,6 @@ async fn managing_users_needs_the_permission(app: Application) -> laravel::Resul
         .json(json!({ "name": "Eve", "email": "eve@example.com" }))
         .await
         .assert_forbidden();
-    request(&app, "PATCH", format!("/users/{}", member.id), &tenant, &viewer)
-        .json(json!({ "name": "Eve", "email": member.email }))
-        .await
-        .assert_forbidden();
-    request(
-        &app,
-        "POST",
-        format!("/users/{}/password-reset", member.id),
-        &tenant,
-        &viewer,
-    )
-    .await
-    .assert_forbidden();
     request(
         &app,
         "DELETE",
@@ -245,91 +177,6 @@ async fn managing_users_needs_the_permission(app: Application) -> laravel::Resul
     )
     .await
     .assert_forbidden();
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn managers_create_password_links_to_send_themselves(app: Application) -> laravel::Result<()> {
-    let mail = mail::fake();
-    let tenant = Tenant::factory().create().await?;
-    let manager = user_manager(&tenant).await?;
-    let member = member_of(&tenant, User::factory().create().await?).await?;
-    let path = format!("/users/{}/password-reset-link", member.id);
-
-    let created = request(&app, "POST", path.clone(), &tenant, &manager).await;
-    created.assert_redirect();
-    assert!(mail.queued::<ResetPasswordEmail>().is_empty());
-
-    let page = request(&app, "GET", "/users".into(), &tenant, &manager)
-        .with_cookies_from(&created)
-        .await;
-    let link = page
-        .assert_inertia()
-        .page()
-        .flash
-        .get("password_reset_link")
-        .and_then(|link| link.as_str())
-        .expect("the page gets the link")
-        .to_string();
-
-    // Another within the minute isn't made.
-    let again = request(&app, "POST", path.clone(), &tenant, &manager).await;
-    again.assert_redirect();
-    request(&app, "GET", "/users".into(), &tenant, &manager)
-        .with_cookies_from(&again)
-        .await
-        .assert_inertia()
-        .missing_flash("password_reset_link");
-
-    // It's a working link on the organization's domain.
-    let prefix = format!("http://{}/reset-password/", tenant.domain);
-    let token = link
-        .strip_prefix(&prefix)
-        .and_then(|rest| rest.split('?').next())
-        .unwrap_or_else(|| panic!("a reset link on the organization's domain: {link}"));
-    app.post("/reset-password")
-        .header("Host", &tenant.domain)
-        .json(json!({
-            "token": token,
-            "email": member.email,
-            "password": "a-new-password",
-            "password_confirmation": "a-new-password",
-        }))
-        .await
-        .assert_redirect_to("/login");
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn managers_are_told_a_disabled_member_needs_enabling_before_a_reset(app: Application) -> laravel::Result<()> {
-    let mail = mail::fake();
-    let tenant = Tenant::factory().create().await?;
-    let manager = user_manager(&tenant).await?;
-    let disabled = member_of(&tenant, User::factory().disabled().create().await?).await?;
-
-    for action in ["password-reset", "password-reset-link"] {
-        let refused = request(
-            &app,
-            "POST",
-            format!("/users/{}/{action}", disabled.id),
-            &tenant,
-            &manager,
-        )
-        .await;
-        refused.assert_redirect();
-
-        let page = request(&app, "GET", "/users".into(), &tenant, &manager)
-            .with_cookies_from(&refused)
-            .await;
-        let inertia = page.assert_inertia();
-        inertia.missing_flash("password_reset_link");
-        let message = inertia.page().flash.get("message").expect("a message").to_string();
-        assert!(message.contains("Contact support"), "{action}: {message}");
-    }
-
-    assert!(mail.queued::<ResetPasswordEmail>().is_empty());
 
     Ok(())
 }

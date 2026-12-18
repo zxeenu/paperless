@@ -22,7 +22,7 @@ One item per area, for what isn't covered elsewhere. Each links to its own secti
     - [ ] Impersonation controls: reason required, time-limited, never while signing, shown to the impersonated person afterwards (in their notifications and sign-in history), and an organization setting to forbid it outside support requests.
 - [ ] **Application security.** CSRF is on everywhere (the framework's `PreventRequestForgery`), and sign-in, registration and presigned URLs are throttled; add:
     - [ ] Review CORS: only the app's own origins, and RustFS's bucket CORS limited to the platform domain and organization domains, for the presigned `PUT`.
-    - [ ] Brute-force protection beyond rate limits: back off per account after repeated failures, and alert the person on a sign-in from somewhere new.
+    - [ ] Brute-force protection beyond rate limits: let a browser the person has signed in from before past the 20 tries an hour per email, so someone guessing can't keep them out, and alert the person on a sign-in from somewhere new.
     - [ ] SSRF: the app only calls Telegram's API and Mailpit, never a URL a person typed. Keep it that way, and when webhooks for integrations arrive (Someday), refuse private and link-local addresses and follow no redirects.
 - [ ] **Workflow integrity.** Most is in Workflows and Data integrity; also write the state invariants down in `docs/workflow-design.md` as rules (for example "an approved workflow has every level completed and a signed copy, or a failed attempt being retried"), each enforced by a constraint or a guard and named by a test. Plus replay and idempotency tests for every action (a repeated request or job changes nothing), and the notification outbox (Reliable communication).
 - [ ] **Audit evidence.**

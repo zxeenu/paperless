@@ -32,7 +32,7 @@ pub struct UsersPageProps {
     pub can_impersonate: bool,
     /// Whether the viewer may open users' access pages.
     pub can_manage_access: bool,
-    /// Whether the viewer may add, edit and remove members.
+    /// Whether the viewer may add and remove members.
     pub can_manage_users: bool,
     /// See what was sent to members: `NotificationSettingPolicy::manage`.
     pub can_view_notifications: bool,
@@ -40,13 +40,6 @@ pub struct UsersPageProps {
     pub last_page: u64,
     pub per_page: u64,
     pub total: u64,
-}
-
-/// What the viewer may do with the member, from the policies its actions are authorized by.
-#[derive(Serialize, schemars::JsonSchema)]
-pub struct UserAbilities {
-    /// Edit their details and send them a password reset: `UserPolicy::update_member`.
-    pub update: bool,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -60,12 +53,9 @@ pub struct UserListItem {
     pub joined_at: String,
     /// The signed-in user's own row, who can't impersonate themselves.
     pub is_you: bool,
-    pub can: UserAbilities,
     /// Why the viewer can't impersonate this user, or `null` when they can. Only filled in when
     /// the viewer may impersonate at all.
     pub impersonation_refusal: Option<String>,
-    /// Whether signing in asks them for a code from an authenticator app.
-    pub two_factor: bool,
 }
 
 /// An invitation waiting to be accepted, known only by its email until then.
@@ -112,11 +102,7 @@ pub async fn handler(viewer: Authenticated<User>, Query(filters): Query<UsersQue
 
     let can_impersonate = viewer.can(UserPolicy::impersonate, ()).await?;
     let mut refusals = Vec::with_capacity(users.len());
-    let mut abilities = Vec::with_capacity(users.len());
     for user in &users {
-        abilities.push(UserAbilities {
-            update: viewer.can(UserPolicy::update_member, user).await?,
-        });
         refusals.push(if can_impersonate {
             viewer.impersonation_refusal(user, tenant_id).await?.map(str::to_string)
         } else {
@@ -127,8 +113,7 @@ pub async fn handler(viewer: Authenticated<User>, Query(filters): Query<UsersQue
     let users = users
         .into_iter()
         .zip(refusals)
-        .zip(abilities)
-        .filter_map(|((user, impersonation_refusal), can)| {
+        .filter_map(|(user, impersonation_refusal)| {
             let memberships: Vec<&TenantUser> = all_memberships
                 .iter()
                 .filter(|membership| membership.user_id == user.id)
@@ -140,9 +125,7 @@ pub async fn handler(viewer: Authenticated<User>, Query(filters): Query<UsersQue
             Some(UserListItem {
                 id: user.id,
                 is_you: user.id == viewer.id,
-                can,
                 impersonation_refusal,
-                two_factor: user.has_two_factor(),
                 platform_admin: user.role == UserRole::PlatformAdmin,
                 role: membership.role.clone(),
                 joined_at: membership.created_at.to_string(),

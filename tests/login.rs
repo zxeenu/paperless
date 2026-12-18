@@ -77,3 +77,52 @@ async fn platform_admins_sign_in_at_the_platform_domain_and_where_they_are_membe
 
     Ok(())
 }
+
+fn guess(app: &Application, tenant: &Tenant, email: &str, ip: [u8; 4]) -> laravel::testing::TestRequest {
+    app.post("/login")
+        .header("Host", &tenant.domain)
+        .with_ip(ip)
+        .json(json!({ "email": email, "password": "wrong" }))
+}
+
+#[laravel::test]
+async fn guessing_one_accounts_password_from_many_addresses_is_throttled(app: Application) -> laravel::Result<()> {
+    let acme = Tenant::factory().create().await?;
+    let user = member_of(&acme).await?;
+
+    for i in 0..20 {
+        guess(&app, &acme, &user.email, [203, 0, 113, i])
+            .await
+            .assert_invalid(&["email"]);
+    }
+    guess(&app, &acme, &user.email, [203, 0, 113, 200])
+        .await
+        .assert_status(StatusCode::TOO_MANY_REQUESTS);
+
+    // Someone else is unaffected.
+    guess(&app, &acme, "someone@example.com", [203, 0, 113, 200])
+        .await
+        .assert_invalid(&["email"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn trying_many_accounts_from_one_address_is_throttled(app: Application) -> laravel::Result<()> {
+    let acme = Tenant::factory().create().await?;
+    let user = member_of(&acme).await?;
+
+    for i in 0..30 {
+        guess(&app, &acme, &format!("person{i}@example.com"), [203, 0, 113, 1])
+            .await
+            .assert_invalid(&["email"]);
+    }
+    guess(&app, &acme, &user.email, [203, 0, 113, 1])
+        .await
+        .assert_status(StatusCode::TOO_MANY_REQUESTS);
+    guess(&app, &acme, &user.email, [203, 0, 113, 2])
+        .await
+        .assert_invalid(&["email"]);
+
+    Ok(())
+}

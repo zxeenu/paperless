@@ -20,14 +20,10 @@ import { modals } from "@mantine/modals";
 import {
     IconBell,
     IconHistory,
-    IconKey,
-    IconLink,
     IconMailForward,
     IconMailOff,
-    IconPencil,
     IconSearch,
     IconShieldLock,
-    IconShieldOff,
     IconUserMinus,
     IconUserPlus,
     IconUserShare,
@@ -36,7 +32,7 @@ import {
 import { type FormEvent, useState } from "react";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import PageHeader from "@/components/PageHeader";
-import { createPasswordLink, PasswordLink, showPasswordLink } from "@/components/PasswordLink";
+import { PasswordLink } from "@/components/PasswordLink";
 import RemoveMemberModal from "@/components/RemoveMemberModal";
 import UsersTabs from "@/components/UsersTabs";
 import { formatDate } from "@/lib/format";
@@ -105,48 +101,6 @@ function AccessButton({ user }: { user: User }) {
         >
             Access
         </Button>
-    );
-}
-
-const SHARED_ACCOUNT = "Their account is shared with other organizations; ask a platform admin";
-
-function UserForm({ user, onDone }: { user: User; onDone: () => void }) {
-    const form = useForm({ name: user.name, email: user.email });
-
-    function submit(event: FormEvent) {
-        event.preventDefault();
-        form.patch(`/users/${user.id}`, { preserveScroll: true, onSuccess: onDone });
-    }
-
-    return (
-        <form onSubmit={submit}>
-            <Stack gap="md">
-                <TextInput
-                    label="Name"
-                    required
-                    data-autofocus
-                    value={form.data.name}
-                    onChange={(event) => form.setData("name", event.currentTarget.value)}
-                    error={form.errors.name}
-                />
-                <TextInput
-                    label="Email"
-                    type="email"
-                    required
-                    value={form.data.email}
-                    onChange={(event) => form.setData("email", event.currentTarget.value)}
-                    error={form.errors.email}
-                />
-                <Group justify="flex-end">
-                    <Button variant="default" onClick={onDone}>
-                        Cancel
-                    </Button>
-                    <Button type="submit" loading={form.processing}>
-                        Save
-                    </Button>
-                </Group>
-            </Stack>
-        </form>
     );
 }
 
@@ -286,31 +240,6 @@ function Invitations({ invitations }: { invitations: Invitation[] }) {
     );
 }
 
-function sendPasswordReset(user: User) {
-    modals.openConfirmModal({
-        title: `Send ${user.name} a password reset link?`,
-        children: `They'll get an email at ${user.email} with a link to choose a new password.`,
-        labels: { confirm: "Send link", cancel: "Cancel" },
-        onConfirm: () =>
-            router.post(
-                `/users/${user.id}/password-reset`,
-                {},
-                { preserveScroll: true, onSuccess: (page) => showPasswordLink(page.flash, user) },
-            ),
-    });
-}
-
-function resetTwoFactor(user: User) {
-    modals.openConfirmModal({
-        title: `Reset ${user.name}'s two-factor sign-in?`,
-        children:
-            "Only do this once you're sure it's really them asking, outside Paperless. Two-factor sign-in is turned off for them and they're signed out everywhere; they get an email saying so, and set it up again when they next sign in where it's required.",
-        labels: { confirm: "Reset", cancel: "Cancel" },
-        confirmProps: { color: "red" },
-        onConfirm: () => router.delete(`/users/${user.id}/two-factor`, { preserveScroll: true }),
-    });
-}
-
 function RoleBadges({ user }: { user: User }) {
     return (
         <Group gap={4}>
@@ -353,51 +282,10 @@ function Identity({ user }: { user: User }) {
 export default function UsersIndex(props: PageProps) {
     const { filters } = props;
     const [search, setSearch] = useState(filters.search);
-    const [editing, setEditing] = useState<User | "new" | null>(null);
+    const [adding, setAdding] = useState(false);
     const [removing, setRemoving] = useState<User | null>(null);
 
     const sections: ActionSection<User>[] = [
-        {
-            actions: [
-                {
-                    key: "edit",
-                    label: "Edit details",
-                    icon: <IconPencil size={16} />,
-                    disabled: (user) => (user.can.update ? false : SHARED_ACCOUNT),
-                    run: (user) => setEditing(user),
-                },
-                {
-                    key: "password-reset",
-                    label: "Send password reset",
-                    icon: <IconKey size={16} />,
-                    disabled: (user) => (user.can.update ? false : SHARED_ACCOUNT),
-                    run: sendPasswordReset,
-                },
-                {
-                    key: "password-reset-link",
-                    label: "Create password reset link",
-                    icon: <IconLink size={16} />,
-                    disabled: (user) => (user.can.update ? false : SHARED_ACCOUNT),
-                    run: (user) =>
-                        createPasswordLink(`/users/${user.id}/password-reset-link`, user),
-                },
-                {
-                    key: "two-factor-reset",
-                    label: "Reset two-factor sign-in",
-                    icon: <IconShieldOff size={16} />,
-                    hidden: (user) => !user.two_factor,
-                    disabled: (user) =>
-                        user.is_you
-                            ? "Turn your own off under Settings"
-                            : user.platform_admin
-                              ? "A platform admin's is reset on the server"
-                              : user.can.update
-                                ? false
-                                : SHARED_ACCOUNT,
-                    run: resetTwoFactor,
-                },
-            ],
-        },
         {
             hidden: () => !props.can_manage_users,
             actions: [
@@ -464,7 +352,7 @@ export default function UsersIndex(props: PageProps) {
                         <Button
                             size="sm"
                             leftSection={<IconUserPlus size={16} />}
-                            onClick={() => setEditing("new")}
+                            onClick={() => setAdding(true)}
                         >
                             Add user
                         </Button>
@@ -595,15 +483,8 @@ export default function UsersIndex(props: PageProps) {
                 />
             </Group>
 
-            <Modal
-                opened={editing !== null}
-                onClose={() => setEditing(null)}
-                title={editing === "new" ? "Add user" : `Edit ${editing?.name ?? "user"}`}
-            >
-                {editing === "new" && <AddUserForm onDone={() => setEditing(null)} />}
-                {editing !== null && editing !== "new" && (
-                    <UserForm key={editing.id} user={editing} onDone={() => setEditing(null)} />
-                )}
+            <Modal opened={adding} onClose={() => setAdding(false)} title="Add user">
+                <AddUserForm onDone={() => setAdding(false)} />
             </Modal>
 
             <RemoveMemberModal member={removing} onClose={() => setRemoving(null)} />

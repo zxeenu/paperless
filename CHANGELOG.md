@@ -66,6 +66,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Sign-in limits: `POST /login` also allows 30 wrong passwords in 10 minutes per IP and 20 tries an hour per email, and `POST /two-factor-challenge` 10 tries an hour per person, counted before the code is checked so parallel requests can't pass the limit. Running out logs `two_factor.wrong_codes` and emails the person, at most once a day. `TwoFactorNoticeEmail`'s subject is now its headline.
+- Changing a user's email on the platform (`PATCH /platform/users/{user}`) emails the old address (`EmailChangedEmail`).
 - Traefik v3.8.2 (from v3.6.25; the image scan found 39 fixable advisories in the old one), with the `websecure` entry point hardened: `aliasHeadersStrategy=delete` drops headers whose names alias another (`X_Auth_User` for `X-Auth-User`), and encoded `/`, `\`, NUL, `;`, `%`, `?` and `#` in a path are refused with a `400` (query strings aren't checked). The backup image deletes `gosu`, which it never runs.
 - Compose and CI images are pinned to exact versions (`postgres:19.0-alpine`, `traefik:v3.6.25`, `clamav/clamav:1.4.7`, `axllent/mailpit:v1.35.1`). The backup container runs as `postgres`, not root, with restic's cache at `/cache/restic` (`RESTIC_CACHE_DIR`); its volumes are new, so nothing to move before going live.
 - The `Dockerfile` pins exact base images (`node:26.14.0-bookworm-slim`, matching `.nvmrc` and CI where it had Node 24; `rust:1.100.1-bookworm`; `debian:bookworm-20261123-slim`) and runs `apt-get upgrade` in the runtime stage for Debian security fixes newer than the base image.
@@ -109,6 +111,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A two-factor code or recovery code sent twice at the same moment could be accepted both times; using one is now atomic (`two_factor::use_code`, `use_recovery_code`).
 - Dependency advisories: `ecdsa` 0.17.1, `serde_json` 1.0.157 and `serde` 1.0.230 (yanked 1.0.229), and `aws-sdk-s3` without its default `rustls` feature, which dropped the legacy hyper 0.14 / `rustls` 0.21 / `h2` 0.3 stack and its seven advisories.
 - An ops alert whose Telegram post failed no longer stays silent for an hour: `ops::alert` releases its once-an-hour key on failure, so the next health check posts it.
 - `dev:workflow-races` cleans up again: it no longer tries to delete its audit entries, which the audit-table lock refuses, and leaves them in place.
@@ -125,6 +128,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Removed
 
+- Organization admins can no longer change members' accounts: `PATCH /users/{user}`, `POST /users/{user}/password-reset`, `POST /users/{user}/password-reset-link` and `DELETE /users/{user}/two-factor` are gone, with `UserPolicy::update_member` and `can` and `two_factor` on the Users page's members. With only `users.manage`, they let someone reset a more privileged member's account and sign in as them. The platform's own routes stay; members who lose both their phone and their recovery codes now need a platform admin.
 - The audit tables' triggers (`forbid_changes`): `app_user`'s grants keep the app from changing audit entries instead. Locally, rebuild the database (`laravel setup:fresh:dev`) to drop them.
 - `storage:organize`, which moved files from the flat layout before organizations had folders; nothing is stored in that layout any more.
 - `GET /documents/{document}/download-link` and `GET /workflows/{document_workflow}/signed-document/download-link`, replaced by the `/file` routes; the review page's preview no longer carries a 30-minute storage link.

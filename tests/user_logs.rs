@@ -50,10 +50,6 @@ async fn changes_made_in_an_organization_are_logged_with_who_made_them(app: Appl
     let as_manager =
         |request: laravel::testing::TestRequest| request.header("Host", &tenant.domain).acting_as(&manager);
 
-    as_manager(app.patch(format!("/users/{}", member.id)))
-        .json(json!({ "name": "Ada Lovelace", "email": member.email }))
-        .await
-        .assert_redirect();
     as_manager(app.post(format!("/users/{}/role-assignments", member.id)))
         .json(json!({ "role_id": role.id }))
         .await
@@ -67,30 +63,20 @@ async fn changes_made_in_an_organization_are_logged_with_who_made_them(app: Appl
         .json(json!({ "expires_at": null, "active": false }))
         .await
         .assert_redirect();
-    // Saving without a change records nothing.
-    as_manager(app.patch(format!("/users/{}", member.id)))
-        .json(json!({ "name": "Ada Lovelace", "email": member.email }))
-        .await
-        .assert_redirect();
 
-    assert_eq!(
-        actions(&member).await?,
-        ["account.updated", "role.assigned", "role.updated"]
-    );
+    assert_eq!(actions(&member).await?, ["role.assigned", "role.updated"]);
 
     as_manager(app.get(format!("/users/{}/log", member.id)))
         .await
         .assert_ok()
         .assert_inertia()
         .component("Users/Log")
-        .has_count("entries", 3)
+        .has_count("entries", 2)
         .equals("entries.0.summary", "Reviewer role changed")
         .equals("entries.0.details", json!(["Active: yes → no"]))
         .equals("entries.0.actor_name", "Max Manager")
         .equals("entries.0.organization", tenant.name.clone())
-        .equals("entries.1.summary", "Given the Reviewer role")
-        .equals("entries.2.summary", "Details changed")
-        .equals("entries.2.details", json!(["Name: Ada → Ada Lovelace"]));
+        .equals("entries.1.summary", "Given the Reviewer role");
 
     Ok(())
 }
@@ -145,12 +131,15 @@ async fn platform_changes_and_leaving_and_rejoining_are_logged(app: Application)
     let member = member_of(&tenant, "Ada").await?;
     let platform_admin = User::factory().admin().create().await?;
 
-    app.patch(format!("/platform/users/{}", member.id))
-        .header("Host", PLATFORM)
-        .acting_as(&platform_admin)
-        .json(json!({ "name": "Ada", "email": member.email, "platform_admin": false, "disabled": true }))
-        .await
-        .assert_redirect();
+    // Saving again without a change records nothing.
+    for _ in 0..2 {
+        app.patch(format!("/platform/users/{}", member.id))
+            .header("Host", PLATFORM)
+            .acting_as(&platform_admin)
+            .json(json!({ "name": "Ada Lovelace", "email": member.email, "platform_admin": false, "disabled": true }))
+            .await
+            .assert_redirect();
+    }
     app.delete(format!("/platform/users/{}/two-factor", member.id))
         .header("Host", PLATFORM)
         .acting_as(&platform_admin)
@@ -170,6 +159,7 @@ async fn platform_changes_and_leaving_and_rejoining_are_logged(app: Application)
     assert_eq!(
         actions(&member).await?,
         [
+            "account.updated",
             "sign_in.disabled",
             "two_factor.reset",
             "membership.removed",
@@ -183,6 +173,12 @@ async fn platform_changes_and_leaving_and_rejoining_are_logged(app: Application)
         .expect("logged");
     assert_eq!(reset.actor_id, Some(platform_admin.id));
     assert_eq!(reset.tenant_id, None);
+    let updated = UserLog::query()
+        .filter(UserLog::user_id.eq(member.id) & UserLog::action.eq("account.updated"))
+        .first()
+        .await?
+        .expect("logged");
+    assert_eq!(updated.details(), ["Name: Ada → Ada Lovelace"]);
 
     Ok(())
 }

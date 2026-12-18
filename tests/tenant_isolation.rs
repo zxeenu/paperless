@@ -241,15 +241,8 @@ async fn nothing_of_another_organization_is_reachable_by_id(app: Application) ->
             format!("/permission-assignments/{}", w.permission_assignment.id),
             json!({}),
         ),
-        (
-            "PATCH",
-            format!("/users/{}", w.bea.id),
-            json!({ "name": "Taken", "email": "taken@example.com" }),
-        ),
         ("GET", format!("/users/{}/access", w.bea.id), json!({})),
         ("POST", format!("/users/{}/impersonation", w.bea.id), json!({})),
-        ("POST", format!("/users/{}/password-reset", w.bea.id), json!({})),
-        ("POST", format!("/users/{}/password-reset-link", w.bea.id), json!({})),
         (
             "POST",
             format!("/users/{}/permission-assignments", w.bea.id),

@@ -247,7 +247,7 @@ function ProfileForm({ profile }: { profile: PageProps["profile"] }) {
                 />
                 <TextInput
                     label="Email"
-                    description="You sign in with it, so it can't be changed here. An administrator can change it."
+                    description="You sign in with it, so it can't be changed. To use another address, ask your organization's administrator to remove this account and invite the new one."
                     value={profile.email}
                     readOnly
                     disabled

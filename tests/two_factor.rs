@@ -141,6 +141,64 @@ async fn guessing_codes_is_throttled(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
+async fn guessing_codes_for_long_stops_and_tells_the_person_once(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant, User::factory().create().await?).await?;
+    let password = app
+        .post("/login")
+        .header("Host", &tenant.domain)
+        .json(json!({ "email": user.email, "password": "password" }))
+        .await;
+    let guess = || {
+        app.post("/two-factor-challenge")
+            .header("Host", &tenant.domain)
+            .with_cookies_from(&password)
+            .json(json!({ "code": "000000" }))
+    };
+
+    for _ in 0..2 {
+        for _ in 0..5 {
+            guess().await.assert_invalid(&["code"]);
+        }
+        app.travel(1.minutes());
+    }
+
+    // A minute later they'd have more tries, but not this hour.
+    guess().await.assert_status(StatusCode::TOO_MANY_REQUESTS);
+    app.travel(6.minutes());
+    guess().await.assert_invalid(&["code"]);
+    guess().await.assert_status(StatusCode::TOO_MANY_REQUESTS);
+
+    let sent = mail.queued::<TwoFactorNoticeEmail>();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].mailable().headline, "Someone is entering wrong sign-in codes");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_code_read_before_it_was_used_elsewhere_is_refused(_app: Application) -> laravel::Result<()> {
+    let mut user = User::factory().create().await?;
+    let (codes, hashed) = two_factor::new_recovery_codes();
+    user.update().two_factor_recovery_codes(Some(hashed)).await?;
+    // Two requests that read the person at the same moment.
+    let (mut first, mut second) = (fresh(&user).await?, fresh(&user).await?);
+
+    let code = two_factor_code(&user, 0);
+    assert!(two_factor::use_code(&mut first, &code).await?);
+    assert!(!two_factor::use_code(&mut second, &code).await?);
+
+    assert!(two_factor::use_recovery_code(&mut first, &codes[0]).await?);
+    assert!(!two_factor::use_recovery_code(&mut second, &codes[0]).await?);
+    // Nor does using another code bring the first back.
+    assert!(two_factor::use_recovery_code(&mut second, &codes[1]).await?);
+    assert_eq!(two_factor::recovery_codes_left(&fresh(&user).await?), 8);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_recovery_code_signs_in_once_and_tells_the_person(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let tenant = Tenant::factory().create().await?;
@@ -313,39 +371,6 @@ async fn it_cant_be_turned_off_where_its_required(app: Application) -> laravel::
         .await
         .assert_status(StatusCode::CONFLICT);
     assert!(fresh(&manager).await?.has_two_factor());
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn managers_reset_a_members_two_factor_but_not_their_own(app: Application) -> laravel::Result<()> {
-    let mail = mail::fake();
-    let tenant = Tenant::factory().create().await?;
-    let manager = member_of(&tenant, User::factory().create().await?).await?;
-    grant(tenant.id, &manager, PermissionName::ManageUsers).await?;
-    let member = member_of(&tenant, User::factory().create().await?).await?;
-    let admin = member_of(&tenant, User::factory().admin().create().await?).await?;
-
-    let reset = |user: &User| {
-        app.delete(format!("/users/{}/two-factor", user.id))
-            .header("Host", &tenant.domain)
-            .acting_as(&manager)
-    };
-    reset(&manager).await.assert_forbidden();
-    reset(&admin).await.assert_forbidden();
-    reset(&member).await.assert_redirect();
-
-    assert!(!fresh(&member).await?.has_two_factor());
-    assert!(fresh(&manager).await?.has_two_factor());
-    assert!(fresh(&admin).await?.has_two_factor());
-    assert_eq!(mail.queued::<TwoFactorNoticeEmail>().len(), 1);
-
-    // Members without the permission can't.
-    app.delete(format!("/users/{}/two-factor", manager.id))
-        .header("Host", &tenant.domain)
-        .acting_as(&member)
-        .await
-        .assert_forbidden();
 
     Ok(())
 }

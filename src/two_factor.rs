@@ -142,27 +142,38 @@ pub async fn use_code(user: &mut User, code: &str) -> laravel::Result<bool> {
     let Some(step) = matching_step(&secret, &user.email, code)? else {
         return Ok(false);
     };
-    // A code already used, or an older one, is refused: someone who saw it can't reuse it.
-    if user.two_factor_last_step.is_some_and(|last| step <= last) {
-        return Ok(false);
-    }
+    // A code already used, or an older one, is refused: someone who saw it can't reuse it. Checked
+    // as it's saved, so of two requests sending the same code at once, only one is accepted.
+    let accepted = User::query()
+        .filter(User::id.eq(user.id) & (User::two_factor_last_step.is_null() | User::two_factor_last_step.lt(step)))
+        .update()
+        .two_factor_last_step(Some(step))
+        .await?;
 
-    user.update().two_factor_last_step(Some(step)).await?;
-    Ok(true)
+    Ok(accepted > 0)
 }
 
-/// Checks a recovery code and, if it's one of theirs, uses it up.
+/// Checks a recovery code and, if it's one of theirs, uses it up. The row is locked meanwhile, so
+/// two requests at once can't both use one code.
 pub async fn use_recovery_code(user: &mut User, code: &str) -> laravel::Result<bool> {
     let hashed = hash_recovery_code(code);
-    let Some(codes) = user.two_factor_recovery_codes.as_deref() else {
+    let updated = db::transaction(async |_| {
+        let mut user = User::query().lock_for_update().find_or_fail(user.id).await?;
+        let codes = user.two_factor_recovery_codes.as_deref().cloned().unwrap_or_default();
+        if !codes.contains(&hashed) {
+            return Ok(None);
+        }
+
+        let left: Vec<String> = codes.into_iter().filter(|code| *code != hashed).collect();
+        user.update().two_factor_recovery_codes(Some(left)).await?;
+        Ok(Some(user))
+    })
+    .await?;
+
+    let Some(updated) = updated else {
         return Ok(false);
     };
-    if !codes.contains(&hashed) {
-        return Ok(false);
-    }
-
-    let left: Vec<String> = codes.iter().filter(|code| **code != hashed).cloned().collect();
-    user.update().two_factor_recovery_codes(Some(left)).await?;
+    *user = updated;
     Ok(true)
 }
 
@@ -242,17 +253,17 @@ pub async fn turn_off(user: &mut User) -> laravel::Result<()> {
     Ok(())
 }
 
-/// Tells a person their two-factor sign-in changed, so a change they didn't make doesn't go
-/// unnoticed.
+/// Tells a person their two-factor sign-in changed, or that someone is guessing their codes, so
+/// what they didn't do themselves doesn't go unnoticed.
 #[derive(Mailable)]
-#[mail(subject = "Your two-factor sign-in changed")]
+#[mail(subject = "{headline}")]
 pub struct TwoFactorNoticeEmail {
     pub name: String,
     pub headline: String,
     pub message: String,
 }
 
-/// What changed about someone's two-factor sign-in.
+/// What happened to someone's two-factor sign-in.
 pub enum Change {
     TurnedOn,
     TurnedOff,
@@ -265,6 +276,8 @@ pub enum Change {
         left: usize,
     },
     NewRecoveryCodes,
+    /// Someone with the right password keeps entering wrong codes.
+    WrongCodes,
 }
 
 /// Records a change to `user`'s two-factor sign-in in their log, and emails them about it.
@@ -279,6 +292,8 @@ pub async fn tell(user: &User, change: Change) -> laravel::Result<()> {
         ),
         Change::RecoveryCodeUsed { .. } => ("two_factor.recovery_code_used", Some(user.id), None),
         Change::NewRecoveryCodes => ("two_factor.recovery_codes_replaced", Some(user.id), None),
+        // Whoever it is hasn't shown they're the person.
+        Change::WrongCodes => ("two_factor.wrong_codes", None, None),
     };
     UserLog::record(user.id, None, actor_id, action, metadata).await?;
 
@@ -307,6 +322,11 @@ pub async fn tell(user: &User, change: Change) -> laravel::Result<()> {
         Change::NewRecoveryCodes => (
             "You have new recovery codes".to_string(),
             "New recovery codes were made for your account, and the old ones no longer work.".to_string(),
+        ),
+        Change::WrongCodes => (
+            "Someone is entering wrong sign-in codes".to_string(),
+            "Someone entered your password correctly, then several wrong two-factor codes. They weren't signed in. If it was you, wait a few minutes and try again."
+                .to_string(),
         ),
     };
 

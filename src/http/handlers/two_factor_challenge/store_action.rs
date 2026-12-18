@@ -40,10 +40,13 @@ pub async fn handler(
         return Ok(Redirect::to("/login").with("status", "That took too long. Sign in again."));
     };
 
-    // Per person, so guessing the six digits from several places doesn't get more tries.
-    let limit = Limit::per_minute(5);
-    let key = format!("two-factor:{}", user.id);
-    rate_limit::check(&key, limit).await??;
+    // Per person, so guessing the six digits from several places doesn't get more tries, and hourly
+    // too, so it can't go on for weeks. Counted before the code is checked, so requests sent at once
+    // don't all get in under the limit.
+    let minute_key = format!("two-factor:{}", user.id);
+    let hour_key = format!("two-factor-hour:{}", user.id);
+    rate_limit::attempt(&minute_key, Limit::per_minute(5)).await??;
+    let hourly = rate_limit::attempt(&hour_key, Limit::per_hour(10)).await??;
 
     let recovery = request.recovery_code.as_deref().filter(|code| !code.trim().is_empty());
     let accepted = match (recovery, request.code.as_deref()) {
@@ -53,7 +56,14 @@ pub async fn handler(
     };
 
     if !accepted {
-        rate_limit::hit(&key, limit).await?;
+        // They have the password, so the person should know, but once a day is enough.
+        if hourly.remaining() == 0
+            && rate_limit::attempt(&format!("two-factor-wrong-codes:{}", user.id), Limit::per_day(1))
+                .await?
+                .is_ok()
+        {
+            two_factor::tell(&user, Change::WrongCodes).await?;
+        }
 
         let mut errors = InvalidInput::new();
         match recovery {
@@ -66,7 +76,8 @@ pub async fn handler(
         return Err(errors.into());
     }
 
-    rate_limit::clear(&key).await?;
+    rate_limit::clear(&minute_key).await?;
+    rate_limit::clear(&hour_key).await?;
     two_factor::end_challenge(&session);
 
     // Disabled while they were finding their code.

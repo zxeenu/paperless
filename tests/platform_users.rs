@@ -1,3 +1,4 @@
+use app::http::email_changes::EmailChangedEmail;
 use app::models::{PermissionName, Role, Tenant, TenantUser, User};
 use app::testing::two_factor_code;
 use laravel::auth::ResetPasswordEmail;
@@ -80,6 +81,7 @@ async fn platform_admins_see_every_user_on_the_platform_domain(app: Application)
 
 #[laravel::test]
 async fn platform_admins_edit_and_disable_users(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
     let admin = User::factory().admin().create().await?;
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant, named("Ada").await?).await?;
@@ -111,6 +113,19 @@ async fn platform_admins_edit_and_disable_users(app: Application) -> laravel::Re
     assert_eq!(saved.email, "ada@example.com");
     assert!(saved.is_platform_admin());
     assert_eq!(saved.disabled_by_user_id, Some(admin.id));
+    // They're told at the address they had.
+    let told = mail.queued::<EmailChangedEmail>();
+    assert_eq!(told.len(), 1);
+    assert!(told[0].has_to(&user.email));
+    assert_eq!(told[0].mailable().new_email, "ada@example.com");
+
+    update(
+        &saved,
+        json!({ "name": "Ada", "email": saved.email, "platform_admin": true, "disabled": true }),
+    )
+    .await
+    .assert_redirect();
+    assert_eq!(mail.queued::<EmailChangedEmail>().len(), 1);
 
     // A disabled user is signed out of the session they had, and can't sign back in.
     app.get("/documents")

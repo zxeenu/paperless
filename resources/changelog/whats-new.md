@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Your account is now yours alone: your organization's administrators can no longer change your name or email, or reset your password or two-factor sign-in. Use "Forgot password" for a new password, and contact support if you lose both your phone and your recovery codes.
+- To move someone to a new email address, remove them from the organization and invite the new address. They start with a new account.
+- You're emailed if someone who knows your password keeps entering wrong sign-in codes, and at your old address if your sign-in email is changed. Repeated wrong passwords are now also limited for longer.
 - Uploaded PDFs are made safe to open: scripts, actions that run on their own or reach outside the document, and attached files are removed, and you're told when something was. Pages and links stay as they were, and signed copies never carry any of it.
 - Adding someone new now sends them an invitation: you only enter their email, and they give their own name and choose a password when they accept. Invitations waiting to be accepted are listed on the Users page, where you can send one again or revoke it.
 - Messages now pop up in the bottom left corner, so they no longer cover the buttons of a confirmation or a side panel.

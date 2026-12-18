@@ -103,9 +103,7 @@ impl PermissionName {
         match self {
             PermissionName::StartWorkflows => "Start a workflow on any document, not only their own uploads.",
             PermissionName::ViewUsers => "See the organization's users.",
-            PermissionName::ManageUsers => {
-                "Add people to the organization, edit their details, send password resets and remove them."
-            }
+            PermissionName::ManageUsers => "Add people to the organization and remove them.",
             PermissionName::ImpersonateUsers => "Sign in as another member to see what they see.",
             PermissionName::DownloadAnyDocument => "Download any document, not only ones they're involved with.",
             PermissionName::ManageRoles => "Create, change and deactivate roles and the permissions they grant.",

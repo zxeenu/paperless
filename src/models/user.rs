@@ -104,22 +104,6 @@ impl User {
             .unwrap_or_else(|| "UTC".to_string())
     }
 
-    /// Whether an organization's admins may change the user's name, email and password: only
-    /// when the user belongs to that organization alone, as the account is shared otherwise.
-    /// Platform admins are only managed on the platform.
-    pub async fn is_managed_by(&self, tenant_id: uuid::Uuid) -> laravel::Result<bool> {
-        if self.is_platform_admin() {
-            return Ok(false);
-        }
-
-        let tenant_ids = TenantUser::query()
-            .filter(TenantUser::user_id.eq(self.id))
-            .pluck(TenantUser::tenant_id)
-            .await?;
-
-        Ok(tenant_ids == [tenant_id])
-    }
-
     /// Why the user may not impersonate `target` in the tenant, or `None` when they may. Beyond
     /// `users.impersonate`, impersonating must never gain the user anything: platform admins
     /// can only be impersonated by platform admins, and nobody can impersonate someone holding a
@@ -274,8 +258,8 @@ impl UserPolicy {
         allow_with(user, PermissionName::ViewUsers, "You aren't allowed to view users.").await
     }
 
-    /// Adding people to the organization, editing their details, sending them password resets
-    /// and removing them.
+    /// Adding people to the organization and removing them. Their account is their own: nobody in
+    /// the organization changes their name, email, password or two-factor sign-in.
     pub async fn manage(user: &User) -> laravel::Result<Access> {
         allow_with(user, PermissionName::ManageUsers, "You aren't allowed to manage users.").await
     }
@@ -287,24 +271,6 @@ impl UserPolicy {
             "You aren't allowed to impersonate users.",
         )
         .await
-    }
-
-    /// Changing a member's name, email or password in the current tenant: needs `users.manage`,
-    /// and only for accounts that belong to this organization alone, since the account is shared
-    /// otherwise.
-    pub async fn update_member(user: &User, member: &User) -> laravel::Result<Access> {
-        let Some(tenant_id) = current_tenant_id() else {
-            return Ok(Access::deny("You aren't allowed to manage users."));
-        };
-        if !user.has_permission(tenant_id, PermissionName::ManageUsers).await? {
-            return Ok(Access::deny("You aren't allowed to manage users."));
-        }
-
-        Ok(if member.is_managed_by(tenant_id).await? {
-            Access::allow()
-        } else {
-            Access::deny("Their account is shared with other organizations, so only platform admins can change it.")
-        })
     }
 
     /// Impersonating one particular member of the current tenant. See

@@ -7,6 +7,7 @@ use laravel::validation::{InvalidInput, ValidRequest};
 use route_macros::patch;
 
 use crate::events::workflows::WorkflowChanged;
+use crate::http::email_changes::tell_old_address;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::live_updates;
 use crate::messages::Message;
@@ -69,6 +70,13 @@ pub async fn handler(
     let admin_changed = user.is_platform_admin() != request.platform_admin;
     db::transaction(async |_| {
         UserLog::record_details(&user, request.name.trim(), &request.email, None, admin.id).await?;
+        tell_old_address(
+            &user,
+            &request.email,
+            format!("{}, a platform administrator,", admin.name),
+            None,
+        )
+        .await?;
         if admin_changed {
             let action = if request.platform_admin {
                 "platform_admin.granted"
