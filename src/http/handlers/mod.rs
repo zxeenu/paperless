@@ -4,6 +4,8 @@ pub mod document_files;
 pub mod document_folders;
 pub mod documents;
 pub mod folder_documents;
+pub mod folder_history;
+pub mod folder_ownership;
 pub mod folder_sharing;
 pub mod folders;
 pub mod groups;

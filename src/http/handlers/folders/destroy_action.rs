@@ -1,4 +1,5 @@
 use laravel::auth::{Authenticated, Authorizable};
+use laravel::db;
 use laravel::inertia::Inertia;
 use laravel::prelude::*;
 use laravel::routing::Bound;
@@ -24,7 +25,7 @@ pub async fn handler(
     folder.ensure_exists()?;
     user.authorize(FolderPolicy::manage, &folder).await?;
 
-    folder.soft_delete(user.id).await?;
+    db::transaction(async |_| folder.soft_delete(user.id).await).await?;
 
     inertia.flash(
         "message",

@@ -10,7 +10,9 @@ import {
     Paper,
     Radio,
     ScrollArea,
+    SegmentedControl,
     Stack,
+    Switch,
     Table,
     Text,
     TextInput,
@@ -21,6 +23,8 @@ import {
     IconExternalLink,
     IconFileText,
     IconFolderMinus,
+    IconHistory,
+    IconListCheck,
     IconLock,
     IconPencil,
     IconPlus,
@@ -31,6 +35,8 @@ import {
 import { type FormEvent, useState } from "react";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import PageHeader from "@/components/PageHeader";
+import { WorkflowStatusBadge } from "@/components/WorkflowBadges";
+import WorkflowProgress from "@/components/WorkflowProgress";
 import { openDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
@@ -40,6 +46,7 @@ type Folder = PageProps["folder"];
 type FolderDocument = PageProps["documents"][number];
 type Sharing = components["schemas"]["FolderSharing"];
 type DocumentOption = PageProps["addable_documents"][number];
+type FolderWorkflow = PageProps["workflows"][number];
 
 type Dialog = "add" | "share" | "rename" | null;
 
@@ -64,7 +71,7 @@ function AddDocumentsForm({
             <Stack gap="md">
                 <MultiSelect
                     label="Documents"
-                    description="Everyone who can see the folder can see and download them."
+                    description="Everyone who can see the folder can see and download them. You can add your own uploads."
                     placeholder={documents.length === 0 ? "No documents left to add" : undefined}
                     data={documents.map((document) => ({
                         value: document.id,
@@ -107,7 +114,16 @@ function ShareForm({
         visibility: folder.visibility,
         user_ids: sharing.user_ids,
         group_ids: sharing.group_ids,
+        adding_user_ids: sharing.adding_user_ids,
+        adding_group_ids: sharing.adding_group_ids,
+        show_workflows: folder.show_workflows,
     });
+    const memberLabel = (id: string) => {
+        const member = sharing.members.find((option) => option.id === id);
+        return member ? `${member.name} (${member.email})` : id;
+    };
+    const groupLabel = (id: string) =>
+        sharing.groups.find((option) => option.id === id)?.name ?? id;
     const organizationLocked =
         !sharing.can_share_with_organization && folder.visibility !== "organization";
 
@@ -150,7 +166,15 @@ function ShareForm({
                         label: `${member.name} (${member.email})`,
                     }))}
                     value={form.data.user_ids}
-                    onChange={(value) => form.setData("user_ids", value)}
+                    onChange={(value) =>
+                        form.setData((data) => ({
+                            ...data,
+                            user_ids: value,
+                            adding_user_ids: data.adding_user_ids.filter((id) =>
+                                value.includes(id),
+                            ),
+                        }))
+                    }
                     searchable
                     clearable
                     error={form.errors.user_ids}
@@ -168,11 +192,65 @@ function ShareForm({
                         disabled: !group.shareable && !form.data.group_ids.includes(group.id),
                     }))}
                     value={form.data.group_ids}
-                    onChange={(value) => form.setData("group_ids", value)}
+                    onChange={(value) =>
+                        form.setData((data) => ({
+                            ...data,
+                            group_ids: value,
+                            adding_group_ids: data.adding_group_ids.filter((id) =>
+                                value.includes(id),
+                            ),
+                        }))
+                    }
                     disabled={sharing.groups.length === 0}
                     searchable
                     clearable
                     error={form.errors.group_ids}
+                />
+                <MultiSelect
+                    label="Who can add documents"
+                    description="Of the people and groups above, those who may add their own documents. Everyone else can only see them."
+                    placeholder={
+                        form.data.user_ids.length + form.data.group_ids.length === 0
+                            ? "Share it with someone first"
+                            : undefined
+                    }
+                    data={[
+                        ...form.data.user_ids.map((id) => ({
+                            value: `user:${id}`,
+                            label: memberLabel(id),
+                        })),
+                        ...form.data.group_ids.map((id) => ({
+                            value: `group:${id}`,
+                            label: `${groupLabel(id)} (group)`,
+                        })),
+                    ]}
+                    value={[
+                        ...form.data.adding_user_ids.map((id) => `user:${id}`),
+                        ...form.data.adding_group_ids.map((id) => `group:${id}`),
+                    ]}
+                    onChange={(value) =>
+                        form.setData((data) => ({
+                            ...data,
+                            adding_user_ids: value
+                                .filter((entry) => entry.startsWith("user:"))
+                                .map((entry) => entry.slice("user:".length)),
+                            adding_group_ids: value
+                                .filter((entry) => entry.startsWith("group:"))
+                                .map((entry) => entry.slice("group:".length)),
+                        }))
+                    }
+                    disabled={form.data.user_ids.length + form.data.group_ids.length === 0}
+                    searchable
+                    clearable
+                    error={form.errors.adding_user_ids ?? form.errors.adding_group_ids}
+                />
+                <Switch
+                    label="Show workflows"
+                    description="Everyone who can see the folder can also see the approvals of workflows on its documents: who signed, who it's waiting on, comments and rejection reasons. They can't act on them."
+                    checked={form.data.show_workflows}
+                    onChange={(event) =>
+                        form.setData("show_workflows", event.currentTarget.checked)
+                    }
                 />
                 <Group justify="flex-end">
                     <Button variant="default" onClick={onDone}>
@@ -234,9 +312,79 @@ function sharedWithLabel({ people, groups }: PageProps["shared_with"]): string {
     return [...people, ...groups.map((group) => `${group} (group)`)].join(", ");
 }
 
+function WorkflowsTable({ workflows }: { workflows: FolderWorkflow[] }) {
+    return (
+        <Paper withBorder radius="sm">
+            <ScrollArea>
+                <Table highlightOnHover verticalSpacing="sm" horizontalSpacing="md" miw={760}>
+                    <Table.Thead>
+                        <Table.Tr>
+                            <Table.Th>Workflow</Table.Th>
+                            <Table.Th>Status</Table.Th>
+                            <Table.Th>Progress</Table.Th>
+                            <Table.Th>Started by</Table.Th>
+                            <Table.Th>Started</Table.Th>
+                        </Table.Tr>
+                    </Table.Thead>
+                    <Table.Tbody>
+                        {workflows.map((workflow) => (
+                            <Table.Tr key={workflow.id}>
+                                <Table.Td>
+                                    <Stack gap={2}>
+                                        <Anchor
+                                            component={Link}
+                                            href={`/workflows/${workflow.id}/approvals`}
+                                            size="sm"
+                                            fw={500}
+                                            lineClamp={1}
+                                            c="inherit"
+                                        >
+                                            {workflow.name}
+                                        </Anchor>
+                                        <Group gap={4} wrap="nowrap">
+                                            <IconFileText size={14} stroke={1.5} color="gray" />
+                                            <Text size="xs" c="dimmed" lineClamp={1}>
+                                                {workflow.document.original_filename}
+                                            </Text>
+                                        </Group>
+                                    </Stack>
+                                </Table.Td>
+                                <Table.Td>
+                                    <WorkflowStatusBadge status={workflow.status} />
+                                </Table.Td>
+                                <Table.Td>
+                                    <WorkflowProgress workflow={workflow} />
+                                </Table.Td>
+                                <Table.Td>
+                                    <Text size="sm">{workflow.created_by.name}</Text>
+                                </Table.Td>
+                                <Table.Td>
+                                    <Text size="sm" style={{ whiteSpace: "nowrap" }}>
+                                        {formatDate(workflow.started_at ?? workflow.created_at)}
+                                    </Text>
+                                </Table.Td>
+                            </Table.Tr>
+                        ))}
+                    </Table.Tbody>
+                </Table>
+            </ScrollArea>
+            {workflows.length === 0 && (
+                <Stack align="center" py="xl" gap="xs">
+                    <IconListCheck size={32} stroke={1.5} color="gray" />
+                    <Text size="sm" c="dimmed">
+                        No workflows on this folder's documents yet.
+                    </Text>
+                </Stack>
+            )}
+        </Paper>
+    );
+}
+
 export default function FoldersShow({
     folder,
     documents,
+    workflows,
+    can,
     shared_with,
     sharing,
     addable_documents,
@@ -244,6 +392,8 @@ export default function FoldersShow({
     const sharedCount = shared_with.people.length + shared_with.groups.length;
 
     const [dialog, setDialog] = useState<Dialog>(null);
+    const [mode, setMode] = useState<"documents" | "workflows">("documents");
+    const showingWorkflows = folder.show_workflows && mode === "workflows";
     const close = () => setDialog(null);
 
     const sections: ActionSection<FolderDocument>[] = [
@@ -258,7 +408,7 @@ export default function FoldersShow({
             ],
         },
         {
-            hidden: () => !folder.owned,
+            hidden: (document) => !document.removable,
             actions: [
                 {
                     key: "remove",
@@ -291,8 +441,8 @@ export default function FoldersShow({
                     folder.owned ? "Your folder." : `Shared with you by ${folder.owner_name}.`
                 }
                 actions={
-                    folder.owned && (
-                        <Group gap="xs">
+                    <Group gap="xs">
+                        {can.add_documents && (
                             <Button
                                 size="sm"
                                 leftSection={<IconPlus size={16} />}
@@ -300,33 +450,48 @@ export default function FoldersShow({
                             >
                                 Add documents
                             </Button>
+                        )}
+                        {can.view_history && (
                             <Button
                                 size="sm"
                                 variant="default"
-                                leftSection={<IconShare size={16} />}
-                                onClick={() => setDialog("share")}
+                                component={Link}
+                                href={`/folders/${folder.id}/history`}
+                                leftSection={<IconHistory size={16} />}
                             >
-                                Share
+                                History
                             </Button>
-                            <Button
-                                size="sm"
-                                variant="default"
-                                leftSection={<IconPencil size={16} />}
-                                onClick={() => setDialog("rename")}
-                            >
-                                Rename
-                            </Button>
-                            <Button
-                                size="sm"
-                                variant="default"
-                                color="red"
-                                leftSection={<IconTrash size={16} />}
-                                onClick={() => deleteFolder(folder)}
-                            >
-                                Delete
-                            </Button>
-                        </Group>
-                    )
+                        )}
+                        {folder.owned && (
+                            <>
+                                <Button
+                                    size="sm"
+                                    variant="default"
+                                    leftSection={<IconShare size={16} />}
+                                    onClick={() => setDialog("share")}
+                                >
+                                    Share
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    variant="default"
+                                    leftSection={<IconPencil size={16} />}
+                                    onClick={() => setDialog("rename")}
+                                >
+                                    Rename
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    variant="default"
+                                    color="red"
+                                    leftSection={<IconTrash size={16} />}
+                                    onClick={() => deleteFolder(folder)}
+                                >
+                                    Delete
+                                </Button>
+                            </>
+                        )}
+                    </Group>
                 }
             />
 
@@ -363,58 +528,74 @@ export default function FoldersShow({
                 )}
             </Group>
 
-            <Paper withBorder radius="sm">
-                <ScrollArea>
-                    <Table verticalSpacing="sm" horizontalSpacing="md" miw={560}>
-                        <Table.Thead>
-                            <Table.Tr>
-                                <Table.Th>Document</Table.Th>
-                                <Table.Th>Uploaded by</Table.Th>
-                                <Table.Th>Added</Table.Th>
-                                <Table.Th />
-                            </Table.Tr>
-                        </Table.Thead>
-                        <Table.Tbody>
-                            {documents.map((document) => (
-                                <Table.Tr key={document.id}>
-                                    <Table.Td>
-                                        <Group gap="sm" wrap="nowrap">
-                                            <IconFileText
-                                                size={20}
-                                                stroke={1.5}
-                                                color="gray"
-                                                style={{ flexShrink: 0 }}
-                                            />
-                                            <Text size="sm" fw={500} truncate>
-                                                {document.original_filename}
-                                            </Text>
-                                        </Group>
-                                    </Table.Td>
-                                    <Table.Td>
-                                        <Text size="sm">{document.uploader_name ?? "—"}</Text>
-                                    </Table.Td>
-                                    <Table.Td>
-                                        <Text size="sm">{formatDate(document.filed_at)}</Text>
-                                    </Table.Td>
-                                    <Table.Td>
-                                        <Group justify="flex-end">
-                                            <ActionMenu item={document} sections={sections} />
-                                        </Group>
-                                    </Table.Td>
+            {folder.show_workflows && (
+                <SegmentedControl
+                    value={mode}
+                    onChange={(value) => setMode(value as typeof mode)}
+                    data={[
+                        { value: "documents", label: `Documents · ${documents.length}` },
+                        { value: "workflows", label: `Workflows · ${workflows.length}` },
+                    ]}
+                    w="fit-content"
+                />
+            )}
+
+            {showingWorkflows ? (
+                <WorkflowsTable workflows={workflows} />
+            ) : (
+                <Paper withBorder radius="sm">
+                    <ScrollArea>
+                        <Table verticalSpacing="sm" horizontalSpacing="md" miw={560}>
+                            <Table.Thead>
+                                <Table.Tr>
+                                    <Table.Th>Document</Table.Th>
+                                    <Table.Th>Uploaded by</Table.Th>
+                                    <Table.Th>Added</Table.Th>
+                                    <Table.Th />
                                 </Table.Tr>
-                            ))}
-                        </Table.Tbody>
-                    </Table>
-                </ScrollArea>
-                {documents.length === 0 && (
-                    <Stack align="center" py="xl" gap="xs">
-                        <IconFileText size={32} stroke={1.5} color="gray" />
-                        <Text size="sm" c="dimmed">
-                            No documents in this folder yet.
-                        </Text>
-                    </Stack>
-                )}
-            </Paper>
+                            </Table.Thead>
+                            <Table.Tbody>
+                                {documents.map((document) => (
+                                    <Table.Tr key={document.id}>
+                                        <Table.Td>
+                                            <Group gap="sm" wrap="nowrap">
+                                                <IconFileText
+                                                    size={20}
+                                                    stroke={1.5}
+                                                    color="gray"
+                                                    style={{ flexShrink: 0 }}
+                                                />
+                                                <Text size="sm" fw={500} truncate>
+                                                    {document.original_filename}
+                                                </Text>
+                                            </Group>
+                                        </Table.Td>
+                                        <Table.Td>
+                                            <Text size="sm">{document.uploader_name ?? "—"}</Text>
+                                        </Table.Td>
+                                        <Table.Td>
+                                            <Text size="sm">{formatDate(document.filed_at)}</Text>
+                                        </Table.Td>
+                                        <Table.Td>
+                                            <Group justify="flex-end">
+                                                <ActionMenu item={document} sections={sections} />
+                                            </Group>
+                                        </Table.Td>
+                                    </Table.Tr>
+                                ))}
+                            </Table.Tbody>
+                        </Table>
+                    </ScrollArea>
+                    {documents.length === 0 && (
+                        <Stack align="center" py="xl" gap="xs">
+                            <IconFileText size={32} stroke={1.5} color="gray" />
+                            <Text size="sm" c="dimmed">
+                                No documents in this folder yet.
+                            </Text>
+                        </Stack>
+                    )}
+                </Paper>
+            )}
 
             <Modal opened={dialog === "add"} onClose={close} title="Add documents" size="lg">
                 {dialog === "add" && (

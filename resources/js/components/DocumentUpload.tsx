@@ -2,6 +2,7 @@ import {
     ActionIcon,
     Alert,
     Button,
+    Checkbox,
     FileButton,
     Group,
     Overlay,
@@ -20,6 +21,8 @@ interface DocumentUploadProps {
     maxBytes: number;
     /** Files to start with, such as ones dropped on the page. */
     initialFiles?: File[];
+    /** The folders the uploader may add documents to, offered to add every upload to. */
+    folders?: { id: string; name: string }[];
     /** Called as each file finishes uploading. */
     onUploaded?: (key: string) => void;
     /** Called a moment after every file uploaded, so the ticks are seen before the drawer closes. */
@@ -86,6 +89,7 @@ function uploadFile({ url, method, headers, file, onProgress }: UploadFileOption
 /** Starts an upload with the server, sends the file to storage and returns its storage key. */
 export async function uploadDocument(
     file: File,
+    folderIds: string[],
     onProgress: (progress: number) => void,
 ): Promise<string> {
     const { data: upload, error } = await api.POST("/documents/upload/start", {
@@ -97,6 +101,7 @@ export async function uploadDocument(
             original_filename: file.name,
             content_type: file.type || "application/octet-stream",
             size_bytes: file.size,
+            folder_ids: folderIds,
         },
     });
 
@@ -160,6 +165,7 @@ function isSameFile(a: File, b: File): boolean {
 export default function DocumentUpload({
     maxBytes,
     initialFiles = [],
+    folders = [],
     onUploaded,
     onFinished,
 }: DocumentUploadProps) {
@@ -172,6 +178,7 @@ export default function DocumentUpload({
         tooMany ? tooManyFiles(initialFiles.length) : null,
     );
     const [phase, setPhase] = useState<"choosing" | "uploading" | "finished">("choosing");
+    const [folderIds, setFolderIds] = useState<string[]>([]);
     const started = phase !== "choosing";
     const uploadable = pending.filter((item) => item.refusal === null);
     const count = uploadable.length === 1 ? "1 PDF" : `${uploadable.length} PDFs`;
@@ -211,7 +218,7 @@ export default function DocumentUpload({
         for (const item of uploadable) {
             change(item.id, { status: "uploading" });
             try {
-                const key = await uploadDocument(item.file, (progress) =>
+                const key = await uploadDocument(item.file, folderIds, (progress) =>
                     change(item.id, { progress }),
                 );
                 change(item.id, { status: "uploaded", progress: 100 });
@@ -278,6 +285,26 @@ export default function DocumentUpload({
                     </Stack>
                 )}
             </FileDropZone>
+
+            {folders.length > 0 && (
+                <Checkbox.Group
+                    label="Add to folders"
+                    description="Everyone who can see a folder can see and download what's in it."
+                    value={folderIds}
+                    onChange={setFolderIds}
+                >
+                    <Stack gap="xs" mt="xs" mah={180} style={{ overflowY: "auto" }}>
+                        {folders.map((folder) => (
+                            <Checkbox
+                                key={folder.id}
+                                value={folder.id}
+                                label={folder.name}
+                                disabled={started}
+                            />
+                        ))}
+                    </Stack>
+                </Checkbox.Group>
+            )}
 
             {refusal && (
                 <Alert color="red" title="Not added">

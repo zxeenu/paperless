@@ -36,7 +36,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
 
     let mut folders = Folder::scoped(tenant_id)
         .filter(Folder::visible_to(tenant_id, user.id))
-        .with(Folder::created_by_user)
+        .with(Folder::owner)
         .order_by(Folder::name.asc())
         .get()
         .await?;
@@ -61,7 +61,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
             FolderListItem {
                 id: folder.id,
                 visibility: folder.visibility,
-                owner_name: folder.created_by_user.name.clone(),
+                owner_name: folder.owner.name.clone(),
                 owned,
                 document_count: count(&filed, folder.id),
                 share_count: owned.then(|| count(&shared, folder.id)),

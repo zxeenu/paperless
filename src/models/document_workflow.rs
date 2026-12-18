@@ -10,7 +10,7 @@ use crate::models::permission::allow_with;
 use crate::models::tenant_owned::TenantOwned;
 use crate::models::{
     Document, DocumentWorkflowAuditLog, DocumentWorkflowComment, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowRecall, ParticipantStatus, PermissionName, RecallStatus, Tenant, User, WorkflowLevelStatus,
+    DocumentWorkflowRecall, Folder, ParticipantStatus, PermissionName, RecallStatus, Tenant, User, WorkflowLevelStatus,
 };
 use model_macros::{tenant_owned, versioned};
 
@@ -199,7 +199,7 @@ pub struct DocumentWorkflow {
     pub audit_logs: HasMany<DocumentWorkflowAuditLog>,
 }
 
-// Who may see or act on a workflow. Policies will widen these, such as for department heads.
+// Who may see or act on a workflow; `DocumentWorkflowPolicy` widens these, such as through folders that show workflows.
 impl DocumentWorkflow {
     pub fn allows(&self, action: WorkflowAction) -> bool {
         self.status.allows(action)
@@ -495,8 +495,9 @@ impl DocumentWorkflowPolicy {
     }
 
     /// The creator and signatories may see a workflow's approvals; so may anyone holding
-    /// `workflows.view_any` in its tenant, and anyone who may decide recalls, once someone asked
-    /// to recall it.
+    /// `workflows.view_any` in its tenant, anyone who may decide recalls, once someone asked
+    /// to recall it, and, once it has started, anyone who can see a folder its document is in
+    /// that shows its documents' workflows.
     pub async fn view(user: &User, workflow: &DocumentWorkflow) -> laravel::Result<Access> {
         if workflow.involves(user.id).await?
             || user
@@ -506,6 +507,14 @@ impl DocumentWorkflowPolicy {
                 && user
                     .has_permission(workflow.tenant_id, PermissionName::DecideRecalls)
                     .await?)
+            || (workflow.status != WorkflowStatus::Draft
+                && Folder::shows_workflows_of(
+                    &Document::scoped(workflow.tenant_id)
+                        .find_or_fail(workflow.original_document_id)
+                        .await?,
+                    user.id,
+                )
+                .await?)
         {
             return Ok(Access::allow());
         }

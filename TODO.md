@@ -199,18 +199,6 @@ Nothing that was committed should lose its message because a send failed. Email 
 - [ ] **More scripts in the signed PDF.** Latin, Greek, Cyrillic and Thaana print (see Signing in `docs/features.md`); others, such as Chinese, Arabic or Devanagari, still print as `?`. Add a font for each script organizations need (`src/signing/fonts.rs`), with a licence that allows embedding.
 - [ ] Decide whether status transitions (workflow, level, participant) are enforced by a database trigger, like `require_version_increments`, or left to the conditional updates (see Foundation in `docs/features.md`).
 
-## Access control
-
-- [ ] **Tenant isolation enforced by the database (Postgres row-level security),** a third lock under the route scoping and `ensure_belongs_to` (Tenancy and deployment in `docs/features.md`), so a handler that forgets its `tenant_id` filter gets nothing instead of another organization's rows.
-    - [ ] `ENABLE` and `FORCE ROW LEVEL SECURITY` on every tenant-owned table, with a policy per table: `USING (tenant_id = current_setting('app.tenant_id', true)::uuid)`, and `WITH CHECK` the same for writes. Decide the tables without one: the framework's (`jobs`, `cache`, `sessions` and the like), `users`, and audit tables whose `tenant_id` is null for platform entries.
-    - [ ] Set the organization per transaction with `SET LOCAL app.tenant_id`, never a session-wide `SET`, so it can't carry over to the next request on a pooled connection. Check what the framework offers first: its pool's `initialize` runs once per connection, not per checkout, so this may mean running each request and job in a transaction, or setting and resetting the value around each checkout.
-    - [ ] Fail closed: with no organization set, tenant-owned tables return no rows and refuse writes. A test on Postgres proves it, and one that a forgotten filter returns only the current organization's rows.
-    - [ ] A separate role with `BYPASSRLS` for platform-admin pages and jobs that work across organizations (the health check, storage audit, purges), used only on those paths, never in a normal request. The `unscoped()` calls mark them; those that only start from an id (jobs, listeners, the storage webhook, the creating hooks) can set the organization instead once they know it. Its grants come from `db:grants` like `app_user`'s.
-    - [ ] Queued jobs set the organization from the context they were dispatched with (`tenant_id` is already carried as hidden context), and fail closed without it.
-    - [ ] Do it with the rest of `app_user`'s grants (`DELETE` only where the app needs it, under Deployment and operations), since both change what `app_user` can reach and `db:grants` applies both.
-
-- [ ] Department-head access to workflows and documents: define who counts as a department head, then widen the policies (`src/models/document_workflow.rs` notes where).
-
 ## Sign-in
 
 - [ ] **A proper password policy.** Every form that sets a password (registration, invitations, reset, Settings → Password) uses the framework's `password` rule, which only asks for 8 characters: no upper limit, and nothing refuses `password1`, a breached password or one built from the person's email. Set it once with a `PasswordRule` in `src/app.rs` (`with_services`), so every form and `platform:admin --password` get the same rule. Following NIST SP 800-63B:

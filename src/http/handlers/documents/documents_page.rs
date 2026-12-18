@@ -68,11 +68,11 @@ pub struct DocumentListItem {
     pub draft_signatories_without_boxes: Vec<String>,
 
     pub workflow_counts: DocumentWorkflowCounts,
-    /// Which of the viewer's own folders the document is in.
+    /// Which of the folders the viewer may add to the document is in.
     pub folder_ids: Vec<uuid::Uuid>,
 }
 
-/// One of the viewer's own folders, to file documents in.
+/// A folder the viewer may add documents to: their own, or one shared with them with leave to add.
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct FolderOption {
     pub id: uuid::Uuid,
@@ -89,7 +89,7 @@ pub struct DocumentsPageProps {
     pub total: u64,
     /// The largest PDF that can be uploaded, so the browser can say so before uploading.
     pub max_upload_bytes: i64,
-    /// The viewer's own folders, by name.
+    /// The folders the viewer may add documents to, by name.
     pub folders: Vec<FolderOption>,
 }
 
@@ -152,7 +152,7 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
     let mut workflow_counts = workflow_counts_by_document(tenant_id, &document_ids).await?;
 
     let folders = Folder::scoped(tenant_id)
-        .filter(Folder::created_by_user_id.eq(user.id) & Folder::deleted_at.is_null())
+        .filter(Folder::addable_by(tenant_id, user.id))
         .order_by(Folder::name.asc())
         .get()
         .await?;

@@ -127,6 +127,11 @@ const organizationWorkflows: NavigationItem = {
     icon: IconGalaxy,
     href: "/organization/workflows",
 };
+const organizationFolders: NavigationItem = {
+    label: "All folders",
+    icon: IconFolder,
+    href: "/organization/folders",
+};
 const organizationImpersonationLogs: NavigationItem = {
     label: "Impersonation logs",
     icon: IconUserShare,
@@ -264,6 +269,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         can_manage_organization: canManageOrganization,
         can_view_all_documents: canViewAllDocuments,
         can_view_all_workflows: canViewAllWorkflows,
+        can_reassign_folders: canReassignFolders,
         can_view_impersonation_logs: canViewImpersonationLogs,
         can_manage_notifications: canManageNotifications,
         show_folders: showFolders,
@@ -285,6 +291,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         ...(canManageOrganization ? [organizationOverview] : []),
         ...(canViewAllDocuments ? [organizationDocuments] : []),
         ...(canViewAllWorkflows ? [organizationWorkflows] : []),
+        ...(canReassignFolders ? [organizationFolders] : []),
         ...(canViewImpersonationLogs ? [organizationImpersonationLogs] : []),
         ...(canManageNotifications ? [organizationNotifications] : []),
     ];

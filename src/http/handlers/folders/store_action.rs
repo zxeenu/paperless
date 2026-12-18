@@ -7,7 +7,7 @@ use route_macros::post;
 
 use super::SaveFolderRequest;
 use crate::messages::Message;
-use crate::models::{Folder, User};
+use crate::models::{Folder, FolderLog, User};
 use crate::tenancy::current_tenant_id;
 
 /// Creates a private folder. Anyone may.
@@ -21,10 +21,11 @@ pub async fn handler(
 
     let folder = create!(Folder {
         tenant_id: tenant_id,
-        created_by_user_id: user.id,
+        owner_user_id: user.id,
         name: request.name.trim(),
     })
     .await?;
+    FolderLog::record(&folder, user.id, "folder.created", None).await?;
 
     Ok(inertia
         .flash(

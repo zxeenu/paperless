@@ -2,8 +2,8 @@
 #![allow(clippy::disallowed_methods)]
 
 use app::models::{
-    Document, DocumentWorkflow, Folder, FolderDocument, FolderShare, FolderVisibility, Group, PermissionName, Tenant,
-    TenantUser, User, WorkflowStatus,
+    Document, DocumentWorkflow, Folder, FolderDocument, FolderShare, FolderVisibility, Group, PermissionName, Shares,
+    Tenant, TenantUser, User, WorkflowStatus,
 };
 use app::testing::grant;
 use laravel::model::create;
@@ -56,7 +56,7 @@ async fn file(folder: &Folder, document: &Document) -> laravel::Result<()> {
         tenant_id: folder.tenant_id,
         folder_id: folder.id,
         document_id: document.id,
-        added_by_user_id: Some(folder.created_by_user_id),
+        added_by_user_id: Some(folder.owner_user_id),
     })
     .await?;
 
@@ -79,7 +79,7 @@ async fn anyone_creates_private_folders(app: Application) -> laravel::Result<()>
         .first()
         .await?
         .expect("the folder was created");
-    assert_eq!(folder.created_by_user_id, owner.id);
+    assert_eq!(folder.owner_user_id, owner.id);
     assert_eq!(folder.visibility, FolderVisibility::Private);
 
     request(&app, "GET", "/folders".into(), &tenant, &owner)
@@ -431,7 +431,15 @@ async fn deleted_groups_and_folders_share_nothing(app: Application) -> laravel::
     let mut folder = folder_of(&tenant, &owner).await?;
     let mut group = Group::factory().for_tenant(tenant.id).create().await?;
     group.sync_members(&[hr_member.id]).await?;
-    folder.sync_shares(&[], &[group.id], owner.id).await?;
+    folder
+        .sync_shares(
+            &Shares {
+                group_ids: vec![group.id],
+                ..Shares::default()
+            },
+            owner.id,
+        )
+        .await?;
 
     assert!(folder.is_visible_to(hr_member.id).await?);
     group.soft_delete(owner.id).await?;

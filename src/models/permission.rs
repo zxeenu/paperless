@@ -50,10 +50,12 @@ pub enum PermissionName {
     ManageGroups,
     #[serde(rename = "folders.share_organization")]
     ShareFoldersWithOrganization,
+    #[serde(rename = "folders.reassign")]
+    ReassignFolders,
 }
 
 impl PermissionName {
-    pub const ALL: [PermissionName; 19] = [
+    pub const ALL: [PermissionName; 20] = [
         PermissionName::StartWorkflows,
         PermissionName::ViewUsers,
         PermissionName::ManageUsers,
@@ -71,6 +73,7 @@ impl PermissionName {
         PermissionName::ManageNotifications,
         PermissionName::ManageGroups,
         PermissionName::ShareFoldersWithOrganization,
+        PermissionName::ReassignFolders,
         PermissionName::CancelAnyWorkflow,
         PermissionName::ChangeOngoingSignatories,
     ];
@@ -96,6 +99,7 @@ impl PermissionName {
             PermissionName::ManageNotifications => "Manage notifications",
             PermissionName::ManageGroups => "Manage groups",
             PermissionName::ShareFoldersWithOrganization => "Share folders with the organization",
+            PermissionName::ReassignFolders => "Reassign folders",
         }
     }
 
@@ -141,6 +145,9 @@ impl PermissionName {
             }
             PermissionName::ShareFoldersWithOrganization => {
                 "Make their folders visible to everyone in the organization."
+            }
+            PermissionName::ReassignFolders => {
+                "See every folder in the organization and its history, and give any folder a new owner, such as when its owner leaves."
             }
         }
     }

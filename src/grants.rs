@@ -8,11 +8,12 @@ pub const APP_USER: &str = "app_user";
 /// Tables that only grow: the app adds entries and reads them, but can't change or remove one, so
 /// the history can't be quietly edited. They have no foreign keys, keeping ids and names as they
 /// were, so deleting an organization or a person never has to change them.
-pub const AUDIT_TABLES: [&str; 4] = [
+pub const AUDIT_TABLES: [&str; 5] = [
     "document_workflow_audit_logs",
     "user_logs",
     "impersonation_logs",
     "document_downloads",
+    "folder_logs",
 ];
 
 /// Every table privilege PostgreSQL has, so a check also catches one granted by mistake.

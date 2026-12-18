@@ -35,10 +35,12 @@ pub enum NotificationType {
     /// The person was added to or removed from a running workflow's signatories, or someone
     /// changed the signatories of a workflow they started.
     SignatoriesChanged,
+    /// A folder was given to the person, or a folder they owned was given to someone else.
+    FolderOwnerChanged,
 }
 
 impl NotificationType {
-    pub const ALL: [NotificationType; 10] = [
+    pub const ALL: [NotificationType; 11] = [
         NotificationType::SignatureRequested,
         NotificationType::WorkflowApproved,
         NotificationType::WorkflowRejected,
@@ -49,6 +51,7 @@ impl NotificationType {
         NotificationType::UploadFailed,
         NotificationType::WorkflowCancelled,
         NotificationType::SignatoriesChanged,
+        NotificationType::FolderOwnerChanged,
     ];
 
     pub fn name(self) -> &'static str {
@@ -63,6 +66,7 @@ impl NotificationType {
             NotificationType::UploadFailed => "upload_failed",
             NotificationType::WorkflowCancelled => "workflow_cancelled",
             NotificationType::SignatoriesChanged => "signatories_changed",
+            NotificationType::FolderOwnerChanged => "folder_owner_changed",
         }
     }
 
@@ -82,6 +86,7 @@ impl NotificationType {
             NotificationType::UploadFailed => "Upload failed",
             NotificationType::WorkflowCancelled => "Workflow cancelled",
             NotificationType::SignatoriesChanged => "Signatories changed",
+            NotificationType::FolderOwnerChanged => "Folder owner changed",
         }
     }
 
@@ -102,6 +107,9 @@ impl NotificationType {
             }
             NotificationType::SignatoriesChanged => {
                 "You were added to or removed from a running workflow, or someone changed who signs a workflow you started."
+            }
+            NotificationType::FolderOwnerChanged => {
+                "A folder was given to you, or a folder you owned was given to someone else."
             }
         }
     }
@@ -128,6 +136,7 @@ impl NotificationType {
                     | RecallDecided
                     | WorkflowCancelled
                     | SignatoriesChanged
+                    | FolderOwnerChanged
             ),
             NotificationChannel::Telegram => matches!(self, SignatureRequested | RecallRequested | WorkflowRejected),
         }

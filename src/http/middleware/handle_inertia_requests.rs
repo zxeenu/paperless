@@ -45,6 +45,8 @@ pub struct SharedPageProps {
     pub can_view_all_documents: bool,
     /// Whether to offer the organization's Workflows page; mirrors `DocumentWorkflowPolicy::view_any`.
     pub can_view_all_workflows: bool,
+    /// Whether to offer the organization's Folders page; mirrors `FolderPolicy::reassign`.
+    pub can_reassign_folders: bool,
     /// Whether to offer the organization's impersonation logs; mirrors `ImpersonationLogPolicy::view_any`.
     pub can_view_impersonation_logs: bool,
     /// Whether to offer the organization's Notifications page; mirrors `NotificationSettingPolicy::manage`.
@@ -163,6 +165,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             can_manage_organization => held.contains(&PermissionName::ManageOrganization),
             can_view_all_documents => held.contains(&PermissionName::ViewAnyDocument),
             can_view_all_workflows => held.contains(&PermissionName::ViewAnyWorkflow),
+            can_reassign_folders => held.contains(&PermissionName::ReassignFolders),
             can_view_impersonation_logs => held.contains(&PermissionName::ViewImpersonationLogs),
             can_manage_notifications => held.contains(&PermissionName::ManageNotifications),
             unread_notifications => unread_notifications,

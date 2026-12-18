@@ -114,7 +114,7 @@ function workflowBlockedReason(document: Document): string | false {
     return false;
 }
 
-/** Files the document in some of the user's folders. Taking it out is done from the folder. */
+/** Files the document in some of the folders the user may add to. Taking it out is done from the folder. */
 function AddToFolderForm({
     document,
     folders,
@@ -393,7 +393,7 @@ export default function Documents(props: PageProps) {
                         if (
                             props.folders.every((folder) => document.folder_ids.includes(folder.id))
                         ) {
-                            return "It's in all of your folders.";
+                            return "It's in every folder you can add to.";
                         }
                         return false;
                     },
@@ -680,6 +680,7 @@ export default function Documents(props: PageProps) {
                     <DocumentUpload
                         maxBytes={props.max_upload_bytes}
                         initialFiles={droppedFiles}
+                        folders={props.folders}
                         onUploaded={() => router.reload()}
                         onFinished={closeUpload}
                     />

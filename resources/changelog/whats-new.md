@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Folders can now work for a whole department. When you share a folder, choose who may add their own documents to it, and turn on "Show workflows" to let everyone who sees the folder follow the approvals of its documents. The folder page then switches between its documents and their workflows.
+- Add a document to folders while you upload it: tick the folders in the upload panel.
+- Administrators can give a folder a new owner, such as when someone leaves, from the new All folders page. Both the new and the previous owner are told. Every change to a folder is kept in its history, which its owner and those administrators can see.
 - Everyone a folder is shared with can now see who else it's shared with: the people and groups are listed beside its "Shared with" badge.
 - The Notifications page says when a notification wasn't sent to someone because they're no longer a member of the organization.
 - Changing who signs a running workflow: you can't add yourself, and the last person a level is waiting for can only be replaced by someone else, not removed, so a level always finishes with real approvals. Removing someone now lets you choose who signs in their place.

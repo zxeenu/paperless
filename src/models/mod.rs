@@ -15,6 +15,7 @@ pub mod dynamic_platform_config;
 pub mod dynamic_tenant_config;
 pub mod feature_change;
 pub mod folder;
+pub mod folder_log;
 pub mod group;
 pub mod impersonation_log;
 mod lockable;
@@ -62,7 +63,10 @@ pub use dynamic_tenant_config::{
     PlatformConfigRule, ResolvedConfig, RuleSetting, TenantConfigItem, TenantConfigRule,
 };
 pub use feature_change::FeatureChange;
-pub use folder::{Folder, FolderDocument, FolderFactory, FolderPolicy, FolderShare, FolderVisibility};
+pub use folder::{
+    Folder, FolderDocument, FolderFactory, FolderPolicy, FolderShare, FolderVisibility, Shares, SharingSnapshot,
+};
+pub use folder_log::FolderLog;
 pub use group::{Group, GroupFactory, GroupMember, GroupPolicy, GroupShareGrant};
 pub use impersonation_log::{ImpersonationLog, ImpersonationLogPolicy};
 pub use lockable::Lockable;

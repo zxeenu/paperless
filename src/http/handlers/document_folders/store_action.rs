@@ -19,8 +19,8 @@ pub struct FileInFoldersRequest {
     pub folder_ids: Vec<uuid::Uuid>,
 }
 
-/// Files a document in some of the user's own folders, skipping ones it's in already. Taking it
-/// out is done from the folder.
+/// Files a document in some of the folders the user may add to, skipping ones it's in already.
+/// Taking it out is done from the folder.
 #[post(
     path = "/documents/{document}/folders",
     group = Web,
@@ -45,16 +45,12 @@ pub async fn handler(
     }
 
     let folders = Folder::scoped(document.tenant_id)
-        .filter(
-            Folder::id.is_in(&request.folder_ids)
-                & Folder::created_by_user_id.eq(user.id)
-                & Folder::deleted_at.is_null(),
-        )
+        .filter(Folder::id.is_in(&request.folder_ids) & Folder::addable_by(document.tenant_id, user.id))
         .get()
         .await?;
     if folders.len() != request.folder_ids.len() {
         let mut errors = InvalidInput::new();
-        errors.add("folder_ids", "You can only file documents in your own folders.");
+        errors.add("folder_ids", "You can only file documents in folders you may add to.");
         return Err(errors.into());
     }
 

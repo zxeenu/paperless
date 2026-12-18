@@ -1,4 +1,5 @@
 use laravel::auth::{Authenticated, Authorizable};
+use laravel::db;
 use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
@@ -8,7 +9,8 @@ use crate::http::middleware::EnsureTenantOwnership;
 use crate::messages::Message;
 use crate::models::{Document, Folder, FolderDocument, FolderPolicy, User};
 
-/// Takes a document out of a folder; the document itself stays. Only the folder's owner may.
+/// Takes a document out of a folder; the document itself stays. Its owner may, and whoever added
+/// it while they may still add documents.
 #[delete(
     path = "/folders/{folder}/documents/{document}",
     group = Web,
@@ -23,20 +25,20 @@ pub async fn handler(
     Bound(document): Bound<Document>,
 ) -> laravel::Result<HttpResponse> {
     folder.ensure_exists()?;
-    user.authorize(FolderPolicy::manage, &folder).await?;
 
-    let taken_out = FolderDocument::scoped(folder.tenant_id)
+    let filing = FolderDocument::scoped(folder.tenant_id)
         .filter(
             FolderDocument::folder_id.eq(folder.id)
                 & FolderDocument::document_id.eq(document.id)
                 & FolderDocument::deleted_at.is_null(),
         )
-        .update()
-        .deleted_at(Some(laravel::now().timestamp()))
-        .deleted_by_user_id(Some(user.id))
-        .await?;
+        .first()
+        .await?
+        .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
+    user.authorize(FolderPolicy::take_out, &filing).await?;
 
-    if taken_out == 0 {
+    let taken_out = db::transaction(async |_| folder.take_out(&document, user.id).await).await?;
+    if !taken_out {
         laravel::abort!(StatusCode::NOT_FOUND);
     }
 

@@ -2,19 +2,23 @@ use laravel::db::{AnyTransaction, col};
 
 /// Folders people make to share documents. A document can be in many folders; a folder is seen by
 /// its owner, by everyone in the organization when its visibility is `organization`, and by the
-/// people and groups in `folder_shares`. Folders, and documents taken out of them, are soft-deleted.
+/// people and groups in `folder_shares`, some of whom may add documents to it. Folders, and
+/// documents taken out of them, are soft-deleted.
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("folders", |table| {
             table.uuid("id").primary();
             table.foreign_uuid("tenant_id").references("tenants");
             table
-                .foreign_uuid("created_by_user_id")
+                .foreign_uuid("owner_user_id")
                 .references("users")
                 .restrict_on_delete();
 
             table.string("name");
             table.string("visibility").default("private");
+            // Whether everyone who can see the folder may also see the approvals of workflows on
+            // its documents.
+            table.boolean("show_workflows").default(false);
 
             table.timestamp("deleted_at").nullable();
             table
@@ -27,7 +31,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
             table.unique(["id", "tenant_id"]);
 
-            table.index(["tenant_id", "created_by_user_id"]);
+            table.index(["tenant_id", "owner_user_id"]);
             table.index(["tenant_id", "visibility"]);
             table.index(["tenant_id", "deleted_at"]);
         })
@@ -85,6 +89,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
                 .nullable()
                 .references("users")
                 .restrict_on_delete();
+            // Whether they may add their own documents to it too.
+            table.boolean("can_add_documents").default(false);
 
             table.timestamps();
 

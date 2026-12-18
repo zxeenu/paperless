@@ -18,8 +18,8 @@ pub struct FileDocumentsRequest {
     pub document_ids: Vec<uuid::Uuid>,
 }
 
-/// Files documents in a folder, skipping ones already there. Only the folder's owner may, and
-/// only with their own uploads, unless they may see every document.
+/// Files documents in a folder, skipping ones already there. Its owner may, and those it's
+/// shared with who may add, only with their own uploads unless they may see every document.
 #[post(
     path = "/folders/{folder}/documents",
     group = Web,
@@ -34,7 +34,7 @@ pub async fn handler(
     request: ValidRequest<FileDocumentsRequest>,
 ) -> laravel::Result<HttpResponse> {
     folder.ensure_exists()?;
-    user.authorize(FolderPolicy::manage, &folder).await?;
+    user.authorize(FolderPolicy::add_documents, &folder).await?;
 
     let document_ids = Document::scoped(folder.tenant_id)
         .filter(Folder::fileable_by(&user, folder.tenant_id).await? & Document::id.is_in(&request.document_ids))

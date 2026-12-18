@@ -1,8 +1,10 @@
 use crate::downloads::{Links, SignedUpload, UPLOAD_LINK_LIFETIME};
-use crate::models::{Document, DynamicPlatformConfig, User};
+use crate::models::{Document, DynamicPlatformConfig, Folder, User};
 use crate::tenancy::current_tenant_id;
 use crate::text;
 use laravel::auth::Auth;
+use laravel::db;
+use laravel::db::sqlx::types::uuid;
 use laravel::http::StatusCode;
 use laravel::http::middleware::Throttle;
 use laravel::rate_limit::Limit;
@@ -26,6 +28,11 @@ pub struct UploadRequest {
     /// The file's size, checked against the platform's limit. The upload link is signed for
     /// exactly this size, so storage refuses any other.
     pub size_bytes: i64,
+    /// Folders to add the document to, among those the uploader may add to. It shows in them
+    /// once its upload finishes.
+    #[serde(default)]
+    #[validate(distinct)]
+    pub folder_ids: Vec<uuid::Uuid>,
 }
 
 #[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
@@ -81,12 +88,19 @@ pub async fn handler(
             format!("PDFs can be at most {} MB.", max_bytes / 1024 / 1024),
         );
     }
+    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
+    let folders = Folder::scoped(tenant_id)
+        .filter(Folder::id.is_in(&request.folder_ids) & Folder::addable_by(tenant_id, user.id))
+        .get()
+        .await?;
+    if folders.len() != request.folder_ids.len() {
+        errors.add("folder_ids", "You can only add documents to folders you may add to.");
+    }
     if !errors.is_empty() {
         return Err(errors.into());
     }
 
     let id = str::uuid();
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     let key = Document::storage_key_for(tenant_id, &id.to_string())?;
     tracing::debug!(key);
 
@@ -95,19 +109,27 @@ pub async fn handler(
         .upload(&key, &request.content_type, request.size_bytes)
         .await?;
 
-    let document = create!(Document {
-        created_by_user_id: Some(user.id),
-        storage_key: key.clone(),
-        original_filename: text::clean_pdf_filename(&request.original_filename),
-        content_type: request.content_type.clone(),
-        size_bytes: Some(request.size_bytes),
-        sha256: None::<String>,
-        upload_started: Timestamp::now(),
-        upload_ended: None,
-        deactivated_at: None,
-        deactivated_by_user_id: None,
-        deleted_at: None,
-        deleted_by_user_id: None,
+    let document = db::transaction(async |_| {
+        let document = create!(Document {
+            created_by_user_id: Some(user.id),
+            storage_key: key.clone(),
+            original_filename: text::clean_pdf_filename(&request.original_filename),
+            content_type: request.content_type.clone(),
+            size_bytes: Some(request.size_bytes),
+            sha256: None::<String>,
+            upload_started: Timestamp::now(),
+            upload_ended: None,
+            deactivated_at: None,
+            deactivated_by_user_id: None,
+            deleted_at: None,
+            deleted_by_user_id: None,
+        })
+        .await?;
+        for folder in &folders {
+            folder.file(&[document.id], user.id).await?;
+        }
+
+        Ok(document)
     })
     .await?;
 

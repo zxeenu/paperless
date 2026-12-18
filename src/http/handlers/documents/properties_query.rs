@@ -109,14 +109,14 @@ pub async fn handler(
         .select_column(FolderDocument::folder_id);
     let folders = Folder::scoped(document.tenant_id)
         .filter(Folder::id.is_in(filed_in) & Folder::visible_to(document.tenant_id, user.id))
-        .with(Folder::created_by_user)
+        .with(Folder::owner)
         .order_by(Folder::name.asc())
         .get()
         .await?
         .into_iter()
         .map(|folder| DocumentFolderSummary {
             owned: folder.is_owned_by(user.id),
-            owner_name: folder.created_by_user.name.clone(),
+            owner_name: folder.owner.name.clone(),
             id: folder.id,
             name: folder.name,
         })

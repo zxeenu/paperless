@@ -2137,7 +2137,7 @@
         },
         "/folders": {
             "get": {
-                "operationId": "foldersPage.handler",
+                "operationId": "folders.foldersPage.handler",
                 "tags": ["FoldersPage"],
                 "responses": {
                     "200": {
@@ -2939,6 +2939,282 @@
                         }
                     }
                 ],
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/folders/{folder}/history": {
+            "get": {
+                "operationId": "historyPage.handler",
+                "tags": ["HistoryPage"],
+                "parameters": [
+                    {
+                        "name": "folder",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "format": "uint64",
+                            "minimum": 0,
+                            "default": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "403": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FolderHistoryPageProps"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FolderHistoryPageProps"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/folders/{folder}/owner": {
+            "put": {
+                "operationId": "folderOwnership.updateAction.handler",
+                "tags": ["UpdateAction"],
+                "parameters": [
+                    {
+                        "name": "folder",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateFolderOwnerRequest"
+                            }
+                        }
+                    }
+                },
                 "responses": {
                     "400": {
                         "description": "The request failed.",
@@ -5863,6 +6139,154 @@
                         }
                     },
                     "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/organization/folders": {
+            "get": {
+                "operationId": "organization.foldersPage.handler",
+                "tags": ["FoldersPage"],
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "format": "uint64",
+                            "minimum": 0,
+                            "default": 1
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "description": "Matches the folder's name.",
+                        "schema": {
+                            "type": "string",
+                            "default": ""
+                        }
+                    },
+                    {
+                        "name": "orphaned",
+                        "in": "query",
+                        "description": "Only folders whose owner is no longer a member.",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
+                    }
+                ],
+                "responses": {
+                    "403": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrganizationFoldersPageProps"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
                         "description": "The request failed.",
                         "content": {
                             "application/json": {
@@ -24286,7 +24710,7 @@
                             "type": "string",
                             "format": "uuid"
                         },
-                        "description": "Which of the viewer's own folders the document is in."
+                        "description": "Which of the folders the viewer may add to the document is in."
                     }
                 },
                 "required": [
@@ -24494,7 +24918,7 @@
                         "items": {
                             "$ref": "#/components/schemas/FolderOption"
                         },
-                        "description": "The viewer's own folders, by name."
+                        "description": "The folders the viewer may add documents to, by name."
                     }
                 },
                 "required": [
@@ -24701,6 +25125,21 @@
                 },
                 "required": ["email"]
             },
+            "FolderAbilities": {
+                "type": "object",
+                "properties": {
+                    "add_documents": {
+                        "type": "boolean",
+                        "description": "Add their documents: `FolderPolicy::add_documents`."
+                    },
+                    "view_history": {
+                        "type": "boolean",
+                        "description": "See its history: `FolderPolicy::view_history`."
+                    }
+                },
+                "required": ["add_documents", "view_history"],
+                "description": "What the viewer may do with the folder, from `FolderPolicy`."
+            },
             "FolderDocumentItem": {
                 "type": "object",
                 "properties": {
@@ -24717,9 +25156,58 @@
                     },
                     "filed_at": {
                         "type": "string"
+                    },
+                    "removable": {
+                        "type": "boolean",
+                        "description": "Whether the viewer may take it out: `FolderPolicy::take_out`."
                     }
                 },
-                "required": ["id", "original_filename", "filed_at"]
+                "required": ["id", "original_filename", "filed_at", "removable"]
+            },
+            "FolderHistoryPageProps": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "folder": {
+                        "$ref": "#/components/schemas/FolderHistorySubject"
+                    },
+                    "entries": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FolderLogEntry"
+                        }
+                    },
+                    "current_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "last_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    }
+                },
+                "required": ["title", "folder", "entries", "current_page", "last_page"]
+            },
+            "FolderHistorySubject": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "deleted": {
+                        "type": "boolean",
+                        "description": "Whether it's been deleted, so there's no folder page to go back to."
+                    }
+                },
+                "required": ["id", "name", "deleted"]
             },
             "FolderListItem": {
                 "type": "object",
@@ -24766,6 +25254,43 @@
                     "updated_at"
                 ]
             },
+            "FolderLogEntry": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "action": {
+                        "type": "string",
+                        "description": "Such as `document.added`."
+                    },
+                    "summary": {
+                        "type": "string",
+                        "description": "What happened, in a few words."
+                    },
+                    "details": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "What changed, one line each."
+                    },
+                    "actor_name": {
+                        "type": ["string", "null"],
+                        "description": "Who did it, as they were called then."
+                    },
+                    "impersonator_name": {
+                        "type": ["string", "null"],
+                        "description": "Who really did it, while impersonating `actor_name`."
+                    },
+                    "created_at": {
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "action", "summary", "details", "created_at"],
+                "description": "One change to the folder, as it was recorded."
+            },
             "FolderOption": {
                 "type": "object",
                 "properties": {
@@ -24778,7 +25303,7 @@
                     }
                 },
                 "required": ["id", "name"],
-                "description": "One of the viewer's own folders, to file documents in."
+                "description": "A folder the viewer may add documents to: their own, or one shared with them with leave to add."
             },
             "FolderPageProps": {
                 "type": "object",
@@ -24794,6 +25319,16 @@
                         "items": {
                             "$ref": "#/components/schemas/FolderDocumentItem"
                         }
+                    },
+                    "workflows": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WorkflowListItem"
+                        },
+                        "description": "The started workflows on its documents, newest first, when the folder shows them; empty\notherwise."
+                    },
+                    "can": {
+                        "$ref": "#/components/schemas/FolderAbilities"
                     },
                     "shared_with": {
                         "$ref": "#/components/schemas/SharedWith",
@@ -24815,10 +25350,18 @@
                         "items": {
                             "$ref": "#/components/schemas/DocumentOption"
                         },
-                        "description": "The documents its owner can file in it; empty for everyone else."
+                        "description": "The documents the viewer can add to it; empty for those who may not add."
                     }
                 },
-                "required": ["title", "folder", "documents", "shared_with", "addable_documents"]
+                "required": [
+                    "title",
+                    "folder",
+                    "documents",
+                    "workflows",
+                    "can",
+                    "shared_with",
+                    "addable_documents"
+                ]
             },
             "FolderSharing": {
                 "type": "object",
@@ -24836,6 +25379,22 @@
                             "type": "string",
                             "format": "uuid"
                         }
+                    },
+                    "adding_user_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "Of `user_ids`, those who may add their own documents."
+                    },
+                    "adding_group_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "Of `group_ids`, those whose members may add their own documents."
                     },
                     "members": {
                         "type": "array",
@@ -24858,6 +25417,8 @@
                 "required": [
                     "user_ids",
                     "group_ids",
+                    "adding_user_ids",
+                    "adding_group_ids",
                     "members",
                     "groups",
                     "can_share_with_organization"
@@ -24876,6 +25437,10 @@
                     "visibility": {
                         "$ref": "#/components/schemas/FolderVisibility"
                     },
+                    "show_workflows": {
+                        "type": "boolean",
+                        "description": "Whether everyone who can see it may also see the approvals of workflows on its documents."
+                    },
                     "owner_name": {
                         "type": "string"
                     },
@@ -24884,7 +25449,7 @@
                         "description": "Whether the viewer owns it, and so may change it."
                     }
                 },
-                "required": ["id", "name", "visibility", "owner_name", "owned"]
+                "required": ["id", "name", "visibility", "show_workflows", "owner_name", "owned"]
             },
             "FolderVisibility": {
                 "oneOf": [
@@ -24961,7 +25526,8 @@
                             "electronic_signatures.retry",
                             "notifications.manage",
                             "groups.manage",
-                            "folders.share_organization"
+                            "folders.share_organization",
+                            "folders.reassign"
                         ],
                         "description": "Everything a role or a direct grant can allow. The `permissions` table mirrors this list;\nthe `permissions` seeder keeps it in step."
                     },
@@ -25705,6 +26271,11 @@
                         "type": "string",
                         "const": "signatories_changed",
                         "description": "The person was added to or removed from a running workflow's signatories, or someone\nchanged the signatories of a workflow they started."
+                    },
+                    {
+                        "type": "string",
+                        "const": "folder_owner_changed",
+                        "description": "A folder was given to the person, or a folder they owned was given to someone else."
                     }
                 ],
                 "description": "Everything Paperless notifies people about. Platform admins, organizations and members choose\nwhich of these go out, and where."
@@ -25985,6 +26556,118 @@
                     }
                 },
                 "required": ["tenant", "active"]
+            },
+            "OrganizationFolderItem": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "owner": {
+                        "$ref": "#/components/schemas/Owner"
+                    },
+                    "owner_is_member": {
+                        "type": "boolean",
+                        "description": "Whether its owner is still a member; if not, nobody can manage it until it's given to\nsomeone."
+                    },
+                    "visibility": {
+                        "$ref": "#/components/schemas/FolderVisibility"
+                    },
+                    "show_workflows": {
+                        "type": "boolean"
+                    },
+                    "document_count": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "created_at": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "owner",
+                    "owner_is_member",
+                    "visibility",
+                    "show_workflows",
+                    "document_count",
+                    "created_at"
+                ]
+            },
+            "OrganizationFoldersPageProps": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "folders": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OrganizationFolderItem"
+                        }
+                    },
+                    "members": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Owner"
+                        },
+                        "description": "The organization's members, to give a folder to."
+                    },
+                    "filters": {
+                        "$ref": "#/components/schemas/OrganizationFoldersQuery"
+                    },
+                    "current_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "last_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "total": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    }
+                },
+                "required": [
+                    "title",
+                    "folders",
+                    "members",
+                    "filters",
+                    "current_page",
+                    "last_page",
+                    "total"
+                ]
+            },
+            "OrganizationFoldersQuery": {
+                "type": "object",
+                "properties": {
+                    "page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0,
+                        "default": 1
+                    },
+                    "search": {
+                        "type": "string",
+                        "description": "Matches the folder's name.",
+                        "default": ""
+                    },
+                    "orphaned": {
+                        "type": "boolean",
+                        "description": "Only folders whose owner is no longer a member.",
+                        "default": false
+                    }
+                }
             },
             "OrganizationNotificationsPageProps": {
                 "type": "object",
@@ -26473,7 +27156,8 @@
                     "electronic_signatures.retry",
                     "notifications.manage",
                     "groups.manage",
-                    "folders.share_organization"
+                    "folders.share_organization",
+                    "folders.reassign"
                 ],
                 "description": "Everything a role or a direct grant can allow. The `permissions` table mirrors this list;\nthe `permissions` seeder keeps it in step."
             },
@@ -26700,7 +27384,8 @@
                             "electronic_signatures.retry",
                             "notifications.manage",
                             "groups.manage",
-                            "folders.share_organization"
+                            "folders.share_organization",
+                            "folders.reassign"
                         ],
                         "description": "Everything a role or a direct grant can allow. The `permissions` table mirrors this list;\nthe `permissions` seeder keeps it in step."
                     },
@@ -28404,6 +29089,10 @@
                         "description": "Whether to offer the organization's Workflows page; mirrors `DocumentWorkflowPolicy::view_any`.",
                         "type": "boolean"
                     },
+                    "can_reassign_folders": {
+                        "description": "Whether to offer the organization's Folders page; mirrors `FolderPolicy::reassign`.",
+                        "type": "boolean"
+                    },
                     "can_view_impersonation_logs": {
                         "description": "Whether to offer the organization's impersonation logs; mirrors `ImpersonationLogPolicy::view_any`.",
                         "type": "boolean"
@@ -28473,6 +29162,7 @@
                     "can_manage_organization",
                     "can_view_all_documents",
                     "can_view_all_workflows",
+                    "can_reassign_folders",
                     "can_view_impersonation_logs",
                     "can_manage_notifications",
                     "unread_notifications",
@@ -29263,6 +29953,17 @@
                 },
                 "required": ["fields"]
             },
+            "UpdateFolderOwnerRequest": {
+                "type": "object",
+                "properties": {
+                    "user_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": ["user_id"],
+                "description": "Who a folder goes to, as the change-owner form sends it."
+            },
             "UpdateFolderSharingRequest": {
                 "type": "object",
                 "properties": {
@@ -29284,6 +29985,29 @@
                             "format": "uuid"
                         },
                         "default": []
+                    },
+                    "adding_user_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "Of `user_ids`, those who may add their own documents.",
+                        "default": []
+                    },
+                    "adding_group_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "Of `group_ids`, those whose members may add their own documents.",
+                        "default": []
+                    },
+                    "show_workflows": {
+                        "type": "boolean",
+                        "description": "Whether everyone who can see it may also see the approvals of workflows on its documents.",
+                        "default": false
                     }
                 },
                 "required": ["visibility"],
@@ -29489,6 +30213,15 @@
                         "type": "integer",
                         "format": "int64",
                         "description": "The file's size, checked against the platform's limit. The upload link is signed for\nexactly this size, so storage refuses any other."
+                    },
+                    "folder_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "Folders to add the document to, among those the uploader may add to. It shows in them\nonce its upload finishes.",
+                        "default": []
                     }
                 },
                 "required": ["original_filename", "content_type", "size_bytes"]

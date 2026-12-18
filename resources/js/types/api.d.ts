@@ -251,7 +251,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["foldersPage.handler"];
+        get: operations["folders.foldersPage.handler"];
         put?: never;
         post: operations["folders.storeAction.handler"];
         delete?: never;
@@ -303,6 +303,38 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["folderDocuments.destroyAction.handler"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/folders/{folder}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["historyPage.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/folders/{folder}/owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["folderOwnership.updateAction.handler"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -556,6 +588,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["organization.documentsPage.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organization/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["organization.foldersPage.handler"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2599,7 +2647,7 @@ export interface components {
             /** @description Signatories of the draft who still need a signature box before it can start. */
             draft_signatories_without_boxes: string[];
             workflow_counts: components["schemas"]["DocumentWorkflowCounts"];
-            /** @description Which of the viewer's own folders the document is in. */
+            /** @description Which of the folders the viewer may add to the document is in. */
             folder_ids: string[];
         };
         DocumentOption: {
@@ -2671,7 +2719,7 @@ export interface components {
              * @description The largest PDF that can be uploaded, so the browser can say so before uploading.
              */
             max_upload_bytes: number;
-            /** @description The viewer's own folders, by name. */
+            /** @description The folders the viewer may add documents to, by name. */
             folders: components["schemas"]["FolderOption"][];
         };
         /** @description What a signatory reviews before signing. */
@@ -2749,6 +2797,13 @@ export interface components {
             /** Format: email */
             email: string;
         };
+        /** @description What the viewer may do with the folder, from `FolderPolicy`. */
+        FolderAbilities: {
+            /** @description Add their documents: `FolderPolicy::add_documents`. */
+            add_documents: boolean;
+            /** @description See its history: `FolderPolicy::view_history`. */
+            view_history: boolean;
+        };
         FolderDocumentItem: {
             /**
              * Format: uuid
@@ -2758,6 +2813,24 @@ export interface components {
             original_filename: string;
             uploader_name?: string | null;
             filed_at: string;
+            /** @description Whether the viewer may take it out: `FolderPolicy::take_out`. */
+            removable: boolean;
+        };
+        FolderHistoryPageProps: {
+            title: string;
+            folder: components["schemas"]["FolderHistorySubject"];
+            entries: components["schemas"]["FolderLogEntry"][];
+            /** Format: uint64 */
+            current_page: number;
+            /** Format: uint64 */
+            last_page: number;
+        };
+        FolderHistorySubject: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Whether it's been deleted, so there's no folder page to go back to. */
+            deleted: boolean;
         };
         FolderListItem: {
             /** Format: uuid */
@@ -2776,7 +2849,23 @@ export interface components {
             share_count?: number | null;
             updated_at: string;
         };
-        /** @description One of the viewer's own folders, to file documents in. */
+        /** @description One change to the folder, as it was recorded. */
+        FolderLogEntry: {
+            /** Format: uuid */
+            id: string;
+            /** @description Such as `document.added`. */
+            action: string;
+            /** @description What happened, in a few words. */
+            summary: string;
+            /** @description What changed, one line each. */
+            details: string[];
+            /** @description Who did it, as they were called then. */
+            actor_name?: string | null;
+            /** @description Who really did it, while impersonating `actor_name`. */
+            impersonator_name?: string | null;
+            created_at: string;
+        };
+        /** @description A folder the viewer may add documents to: their own, or one shared with them with leave to add. */
         FolderOption: {
             /** Format: uuid */
             id: string;
@@ -2786,16 +2875,26 @@ export interface components {
             title: string;
             folder: components["schemas"]["FolderSummary"];
             documents: components["schemas"]["FolderDocumentItem"][];
+            /**
+             * @description The started workflows on its documents, newest first, when the folder shows them; empty
+             *     otherwise.
+             */
+            workflows: components["schemas"]["WorkflowListItem"][];
+            can: components["schemas"]["FolderAbilities"];
             /** @description Who the folder is shared with, for everyone who can see it. */
             shared_with: components["schemas"]["SharedWith"];
             /** @description Who the folder is shared with and what it can be shared with; only for its owner. */
             sharing?: components["schemas"]["FolderSharing"] | null;
-            /** @description The documents its owner can file in it; empty for everyone else. */
+            /** @description The documents the viewer can add to it; empty for those who may not add. */
             addable_documents: components["schemas"]["DocumentOption"][];
         };
         FolderSharing: {
             user_ids: string[];
             group_ids: string[];
+            /** @description Of `user_ids`, those who may add their own documents. */
+            adding_user_ids: string[];
+            /** @description Of `group_ids`, those whose members may add their own documents. */
+            adding_group_ids: string[];
             /** @description The organization's other members, to share with. */
             members: components["schemas"]["MemberOption"][];
             /** @description The groups the owner may share with, and those it's shared with already. */
@@ -2807,6 +2906,8 @@ export interface components {
             id: string;
             name: string;
             visibility: components["schemas"]["FolderVisibility"];
+            /** @description Whether everyone who can see it may also see the approvals of workflows on its documents. */
+            show_workflows: boolean;
             owner_name: string;
             /** @description Whether the viewer owns it, and so may change it. */
             owned: boolean;
@@ -2854,7 +2955,8 @@ export interface components {
                 | "electronic_signatures.retry"
                 | "notifications.manage"
                 | "groups.manage"
-                | "folders.share_organization";
+                | "folders.share_organization"
+                | "folders.reassign";
             /** @description When the grant lapses; `None` keeps it until it is deactivated. */
             expires_at?: string | null;
         };
@@ -3142,7 +3244,8 @@ export interface components {
             | "workflow_recalled"
             | "upload_failed"
             | "workflow_cancelled"
-            | "signatories_changed";
+            | "signatories_changed"
+            | "folder_owner_changed";
         /** @description A notification type, for the lists' filters. */
         NotificationTypeOption: {
             value: components["schemas"]["NotificationType"];
@@ -3238,6 +3341,52 @@ export interface components {
             tenant: components["schemas"]["TenantOption"];
             active: boolean;
             last_change?: components["schemas"]["LastChange"] | null;
+        };
+        OrganizationFolderItem: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            owner: components["schemas"]["Owner"];
+            /**
+             * @description Whether its owner is still a member; if not, nobody can manage it until it's given to
+             *     someone.
+             */
+            owner_is_member: boolean;
+            visibility: components["schemas"]["FolderVisibility"];
+            show_workflows: boolean;
+            /** Format: uint64 */
+            document_count: number;
+            created_at: string;
+        };
+        OrganizationFoldersPageProps: {
+            title: string;
+            folders: components["schemas"]["OrganizationFolderItem"][];
+            /** @description The organization's members, to give a folder to. */
+            members: components["schemas"]["Owner"][];
+            filters: components["schemas"]["OrganizationFoldersQuery"];
+            /** Format: uint64 */
+            current_page: number;
+            /** Format: uint64 */
+            last_page: number;
+            /** Format: uint64 */
+            total: number;
+        };
+        OrganizationFoldersQuery: {
+            /**
+             * Format: uint64
+             * @default 1
+             */
+            page: number;
+            /**
+             * @description Matches the folder's name.
+             * @default
+             */
+            search: string;
+            /**
+             * @description Only folders whose owner is no longer a member.
+             * @default false
+             */
+            orphaned: boolean;
         };
         OrganizationNotificationsPageProps: {
             title: string;
@@ -3430,7 +3579,8 @@ export interface components {
             | "electronic_signatures.retry"
             | "notifications.manage"
             | "groups.manage"
-            | "folders.share_organization";
+            | "folders.share_organization"
+            | "folders.reassign";
         /** @description A permission as forms offer it. */
         PermissionOption: {
             name: components["schemas"]["PermissionName"];
@@ -3533,7 +3683,8 @@ export interface components {
                 | "electronic_signatures.retry"
                 | "notifications.manage"
                 | "groups.manage"
-                | "folders.share_organization";
+                | "folders.share_organization"
+                | "folders.reassign";
             expires_at?: string | null;
         };
         PlatformImpersonationLogItem: {
@@ -4183,6 +4334,8 @@ export interface components {
             can_view_all_documents: boolean;
             /** @description Whether to offer the organization's Workflows page; mirrors `DocumentWorkflowPolicy::view_any`. */
             can_view_all_workflows: boolean;
+            /** @description Whether to offer the organization's Folders page; mirrors `FolderPolicy::reassign`. */
+            can_reassign_folders: boolean;
             /** @description Whether to offer the organization's impersonation logs; mirrors `ImpersonationLogPolicy::view_any`. */
             can_view_impersonation_logs: boolean;
             /** @description Whether to offer the organization's Notifications page; mirrors `NotificationSettingPolicy::manage`. */
@@ -4502,6 +4655,11 @@ export interface components {
             fields: components["schemas"]["PlacementField"][];
             message?: components["schemas"]["Message"] | null;
         };
+        /** @description Who a folder goes to, as the change-owner form sends it. */
+        UpdateFolderOwnerRequest: {
+            /** Format: uuid */
+            user_id: string;
+        };
         /** @description Who a folder is shared with, as the sharing form sends it. */
         UpdateFolderSharingRequest: {
             visibility: components["schemas"]["FolderVisibility"];
@@ -4509,6 +4667,21 @@ export interface components {
             user_ids: string[];
             /** @default [] */
             group_ids: string[];
+            /**
+             * @description Of `user_ids`, those who may add their own documents.
+             * @default []
+             */
+            adding_user_ids: string[];
+            /**
+             * @description Of `group_ids`, those whose members may add their own documents.
+             * @default []
+             */
+            adding_group_ids: string[];
+            /**
+             * @description Whether everyone who can see it may also see the approvals of workflows on its documents.
+             * @default false
+             */
+            show_workflows: boolean;
         };
         /** @description Changes a role assignment or direct grant, as the access screens send it. */
         UpdateGrantRequest: {
@@ -4585,6 +4758,12 @@ export interface components {
              *     exactly this size, so storage refuses any other.
              */
             size_bytes: number;
+            /**
+             * @description Folders to add the document to, among those the uploader may add to. It shows in them
+             *     once its upload finishes.
+             * @default []
+             */
+            folder_ids: string[];
         };
         UploadResponse: {
             key: string;
@@ -6772,7 +6951,7 @@ export interface operations {
             };
         };
     };
-    "foldersPage.handler": {
+    "folders.foldersPage.handler": {
         parameters: {
             query?: never;
             header?: never;
@@ -7469,6 +7648,234 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "historyPage.handler": {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path: {
+                folder: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderHistoryPageProps"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderHistoryPageProps"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "folderOwnership.updateAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                folder: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateFolderOwnerRequest"];
+            };
+        };
         responses: {
             /** @description The request failed. */
             400: {
@@ -10048,6 +10455,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "organization.foldersPage.handler": {
+        parameters: {
+            query?: {
+                page?: number;
+                /** @description Matches the folder's name. */
+                search?: string;
+                /** @description Only folders whose owner is no longer a member. */
+                orphaned?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationFoldersPageProps"];
                 };
             };
             /** @description The request failed. */

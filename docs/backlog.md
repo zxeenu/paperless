@@ -24,6 +24,11 @@ One item per area, for what isn't covered elsewhere. Each links to its own secti
     - [ ] Review CORS: only the app's own origins, and RustFS's bucket CORS limited to the platform domain and organization domains, for the presigned `PUT`.
     - [ ] Brute-force protection beyond rate limits: let a browser the person has signed in from before past the 20 tries an hour per email, so someone guessing can't keep them out, and alert the person on a sign-in from somewhere new.
     - [ ] SSRF: the app only calls Telegram's API and Mailpit, never a URL a person typed. Keep it that way, and when webhooks for integrations arrive (Someday), refuse private and link-local addresses and follow no redirects.
+- [ ] **Tenant isolation enforced by the database (Postgres row-level security),** a third lock under `Model::scoped`, the clippy rule on unscoped reads and `ensure_belongs_to` (Tenancy and deployment in `docs/features.md`), so a forgotten filter returns nothing instead of another organization's rows. Moved here from the roadmap: the app's own checks were judged enough for now.
+    - [ ] A policy per tenant-owned table (`ENABLE` and `FORCE ROW LEVEL SECURITY`, `USING` and `WITH CHECK` on `tenant_id = current_setting('app.tenant_id', true)::uuid`), failing closed with no organization set. Decide the tables without one: the framework's (`jobs`, `cache`, `sessions`), `users`, `tenant_users`, and audit tables whose `tenant_id` is null for platform entries.
+    - [ ] The blocker: setting the organization for each query. The framework's pool has no checkout hook the app can use (`before_acquire` in `laravel-rust-database`'s `pools.rs` is fixed, `init_sql` runs once per connection) and transactions are passed explicitly, so `SET LOCAL` has nowhere to live. The preferred fix is a checkout hook (patched or upstream) that sets `app.tenant_id` from the request's hidden `tenant_id` context and resets it on release; a transaction per request would mean threading `tx` through every query.
+    - [ ] A `platform` connection as a role with `BYPASSRLS` (granted by `db:grants`) for the cross-organization paths the `unscoped()` calls mark; those that only start from an id (jobs, listeners, the storage webhook, the creating hooks) set the organization once they know it instead.
+    - [ ] Tests on Postgres: nothing visible with no organization set, a missing filter still returns only the current organization's rows, a write into another organization is refused.
 - [ ] **Workflow integrity.** Most is in Workflows and Data integrity; also write the state invariants down in `docs/workflow-design.md` as rules (for example "an approved workflow has every level completed and a signed copy, or a failed attempt being retried"), each enforced by a constraint or a guard and named by a test. Plus replay and idempotency tests for every action (a repeated request or job changes nothing), and the notification outbox (Reliable communication).
 - [ ] **Audit evidence.**
     - [ ] An immutable audit export with a signed summary (moved here from Someday): a workflow's history, its documents' hashes and the signed copy's, in a documented format (JSON plus a readable PDF), with a summary signed by the platform's key so it can be checked offline.
@@ -67,7 +72,7 @@ Ideas for making Paperless fit real internal approval processes. Probably most v
     - [ ] Resolution deduplicates, refuses disabled accounts and non-members, and refuses an empty level; decide whether one person may appear in several levels.
     - [ ] Keep resolving approvers separate from guards that decide whether a workflow may start, advance or be recalled.
 - [ ] Conditional levels: a level that applies only when a condition holds (amount, department, document type).
-- [ ] Department or group-based routing, building on the dynamic approvers and on department-head access (see Access control).
+- [ ] Department or group-based routing, building on the dynamic approvers and on folders that show workflows (Folders and groups in `docs/features.md`).
 - [ ] Document templates: reusable documents to start from.
 
 ### Running approvals

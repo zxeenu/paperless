@@ -7,20 +7,37 @@ use serde::Serialize;
 
 use super::filed_in;
 use crate::http::handlers::groups::{MemberOption, member_options};
+use crate::http::handlers::workflows::workflows_page::{WorkflowListItem, list_item, with_list_details};
 use crate::http::middleware::EnsureTenantOwnership;
-use crate::models::{Document, Folder, FolderDocument, FolderPolicy, FolderShare, FolderVisibility, Group, User};
+use crate::models::{
+    Document, DocumentWorkflow, Folder, FolderDocument, FolderPolicy, FolderShare, FolderVisibility, Group, User,
+    WorkflowStatus,
+};
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct FolderPageProps {
     pub title: String,
     pub folder: FolderSummary,
     pub documents: Vec<FolderDocumentItem>,
+    /// The started workflows on its documents, newest first, when the folder shows them; empty
+    /// otherwise.
+    pub workflows: Vec<WorkflowListItem>,
+    pub can: FolderAbilities,
     /// Who the folder is shared with, for everyone who can see it.
     pub shared_with: SharedWith,
     /// Who the folder is shared with and what it can be shared with; only for its owner.
     pub sharing: Option<FolderSharing>,
-    /// The documents its owner can file in it; empty for everyone else.
+    /// The documents the viewer can add to it; empty for those who may not add.
     pub addable_documents: Vec<DocumentOption>,
+}
+
+/// What the viewer may do with the folder, from `FolderPolicy`.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct FolderAbilities {
+    /// Add their documents: `FolderPolicy::add_documents`.
+    pub add_documents: bool,
+    /// See its history: `FolderPolicy::view_history`.
+    pub view_history: bool,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -28,6 +45,8 @@ pub struct FolderSummary {
     pub id: uuid::Uuid,
     pub name: String,
     pub visibility: FolderVisibility,
+    /// Whether everyone who can see it may also see the approvals of workflows on its documents.
+    pub show_workflows: bool,
     pub owner_name: String,
     /// Whether the viewer owns it, and so may change it.
     pub owned: bool,
@@ -40,6 +59,8 @@ pub struct FolderDocumentItem {
     pub original_filename: String,
     pub uploader_name: Option<String>,
     pub filed_at: String,
+    /// Whether the viewer may take it out: `FolderPolicy::take_out`.
+    pub removable: bool,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -60,6 +81,10 @@ pub struct SharedWith {
 pub struct FolderSharing {
     pub user_ids: Vec<uuid::Uuid>,
     pub group_ids: Vec<uuid::Uuid>,
+    /// Of `user_ids`, those who may add their own documents.
+    pub adding_user_ids: Vec<uuid::Uuid>,
+    /// Of `group_ids`, those whose members may add their own documents.
+    pub adding_group_ids: Vec<uuid::Uuid>,
     /// The organization's other members, to share with.
     pub members: Vec<MemberOption>,
     /// The groups the owner may share with, and those it's shared with already.
@@ -76,8 +101,9 @@ pub struct GroupOption {
     pub shareable: bool,
 }
 
-/// A folder and its documents, for anyone who can see it. Its owner also gets what they need to
-/// file documents in it and share it.
+/// A folder and its documents, for anyone who can see it, with the workflows on them when the
+/// folder shows them. Those who may add get the documents they can add; its owner also gets what
+/// they need to share it.
 #[get(
     path = "/folders/{folder}",
     group = Web,
@@ -90,7 +116,7 @@ pub async fn handler(user: Authenticated<User>, Bound(folder): Bound<Folder>) ->
     user.authorize(FolderPolicy::view, &folder).await?;
 
     let owned = folder.is_owned_by(user.id);
-    let owner = User::find_or_fail(folder.created_by_user_id).await?;
+    let owner = User::find_or_fail(folder.owner_user_id).await?;
 
     let filings = FolderDocument::scoped(folder.tenant_id)
         .filter(filed_in(&[folder.id]))
@@ -104,6 +130,11 @@ pub async fn handler(user: Authenticated<User>, Bound(folder): Bound<Folder>) ->
         .collect();
     let uploaders = User::query().filter(User::id.is_in(&uploader_ids)).get().await?;
 
+    let can = FolderAbilities {
+        add_documents: user.can(FolderPolicy::add_documents, &folder).await?,
+        view_history: user.can(FolderPolicy::view_history, &folder).await?,
+    };
+
     let documents = filings
         .iter()
         .map(|filing| FolderDocumentItem {
@@ -114,17 +145,26 @@ pub async fn handler(user: Authenticated<User>, Bound(folder): Bound<Folder>) ->
                 .find(|uploader| Some(uploader.id) == filing.document.created_by_user_id)
                 .map(|uploader| uploader.name.clone()),
             filed_at: filing.created_at.to_string(),
+            // As `FolderPolicy::take_out` decides, without loading the folder again for each.
+            removable: owned || (can.add_documents && filing.added_by_user_id == Some(user.id)),
         })
         .collect();
 
-    let (sharing, addable_documents) = if owned {
-        let filed: Vec<uuid::Uuid> = filings.iter().map(|filing| filing.document_id).collect();
-        (
-            Some(sharing(&user, &folder).await?),
-            addable_documents(&user, &folder, &filed).await?,
-        )
+    let filed: Vec<uuid::Uuid> = filings.iter().map(|filing| filing.document_id).collect();
+    let workflows = if folder.show_workflows {
+        workflows(&user, &folder, &filed).await?
     } else {
-        (None, Vec::new())
+        Vec::new()
+    };
+    let addable_documents = if can.add_documents {
+        addable_documents(&user, &folder, &filed).await?
+    } else {
+        Vec::new()
+    };
+    let sharing = if owned {
+        Some(sharing(&user, &folder).await?)
+    } else {
+        None
     };
 
     let shared_with = shared_with(&folder).await?;
@@ -137,10 +177,13 @@ pub async fn handler(user: Authenticated<User>, Bound(folder): Bound<Folder>) ->
                 id: folder.id,
                 name: folder.name,
                 visibility: folder.visibility,
+                show_workflows: folder.show_workflows,
                 owner_name: owner.name,
                 owned,
             },
             documents,
+            workflows,
+            can,
             shared_with,
             sharing,
             addable_documents,
@@ -194,6 +237,16 @@ async fn sharing(user: &User, folder: &Folder) -> laravel::Result<FolderSharing>
 
     Ok(FolderSharing {
         user_ids: shares.iter().filter_map(|share| share.user_id).collect(),
+        adding_user_ids: shares
+            .iter()
+            .filter(|share| share.can_add_documents)
+            .filter_map(|share| share.user_id)
+            .collect(),
+        adding_group_ids: shares
+            .iter()
+            .filter(|share| share.can_add_documents)
+            .filter_map(|share| share.group_id)
+            .collect(),
         group_ids,
         members: member_options(folder.tenant_id)
             .await?
@@ -205,7 +258,28 @@ async fn sharing(user: &User, folder: &Folder) -> laravel::Result<FolderSharing>
     })
 }
 
-/// The documents the owner may file in the folder that aren't in it yet: their own uploads, or
+/// The started workflows on the folder's documents, newest first. Drafts stay their creator's.
+async fn workflows(user: &User, folder: &Folder, filed: &[uuid::Uuid]) -> laravel::Result<Vec<WorkflowListItem>> {
+    let started = DocumentWorkflow::scoped(folder.tenant_id).filter(
+        DocumentWorkflow::original_document_id.is_in(filed)
+            & DocumentWorkflow::status.ne(WorkflowStatus::Draft)
+            & DocumentWorkflow::deleted_at.is_null(),
+    );
+
+    let mut items = Vec::new();
+    for workflow in with_list_details(started)
+        .order_by(DocumentWorkflow::created_at.desc())
+        .order_by(DocumentWorkflow::id.desc())
+        .get()
+        .await?
+    {
+        items.push(list_item(user, &workflow).await?);
+    }
+
+    Ok(items)
+}
+
+/// The documents the viewer may add to the folder that aren't in it yet: their own uploads, or
 /// every document for those who may see every document.
 async fn addable_documents(user: &User, folder: &Folder, filed: &[uuid::Uuid]) -> laravel::Result<Vec<DocumentOption>> {
     let documents = Document::scoped(folder.tenant_id)
