@@ -15,6 +15,7 @@ use laravel::http::StatusCode;
 use laravel::model::create;
 use serde_json::json;
 
+use crate::models::TenantOwned;
 use crate::models::{
     AuditActorType, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
     DocumentWorkflowRecall, NotificationType, PermissionName, RecallApprovalPolicy, RecallPolicy, RecallStatus,
@@ -248,6 +249,7 @@ async fn locked_with_pending(recall_id: uuid::Uuid) -> laravel::Result<(Document
     workflow.ensure_allows(WorkflowAction::DecideRecall)?;
 
     let recall = DocumentWorkflowRecall::find_or_fail(recall_id).await?;
+    recall.ensure_belongs_to(workflow.tenant_id)?;
     if recall.status != RecallStatus::Pending {
         laravel::abort!(StatusCode::CONFLICT, "This recall request was already settled.");
     }

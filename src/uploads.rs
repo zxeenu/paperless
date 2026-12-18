@@ -42,6 +42,8 @@ pub async fn finish(document: Document) -> laravel::Result<()> {
         tracing::info!(key = document.storage_key, "Document already completed");
         return Ok(());
     }
+    // It's read by its key, so the key must be in its own organization's folder.
+    document.ensure_stored_in_its_folder()?;
 
     let mut file = storage::read_stream(&document.storage_key).await?;
     let size_bytes = i64::try_from(file.metadata.size).map_err(|_| laravel::abort(StatusCode::PAYLOAD_TOO_LARGE))?;
@@ -140,6 +142,7 @@ async fn size_mismatch_alert(document: &Document, declared: i64, stored: i64) ->
 /// if the bytes they saw are the ones hashed on arrival. A file that changed in between is
 /// refused.
 pub async fn finish_scan(document: Document, scan: Scan) -> laravel::Result<()> {
+    document.ensure_stored_in_its_folder()?;
     if document.sha256.as_deref() != Some(scan.sha256.as_str()) {
         return refuse(document, CHANGED.to_string()).await;
     }

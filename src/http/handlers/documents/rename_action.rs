@@ -1,4 +1,4 @@
-use laravel::auth::Authenticated;
+use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
 use laravel::http::Json;
 use laravel::http::StatusCode;
@@ -8,8 +8,8 @@ use route_macros::patch;
 use serde::{Deserialize, Serialize};
 
 use crate::http::middleware::{EnsureTenantOwnership, EnsureVersion, LockModel};
-use crate::models::Document;
 use crate::models::User;
+use crate::models::{Document, DocumentPolicy};
 use crate::text;
 
 #[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
@@ -44,9 +44,7 @@ pub async fn handler(
 ) -> laravel::Result<Json<RenameDocumentResponse>> {
     document.ensure_is_document()?;
 
-    if !document.is_uploaded_by(user.id) {
-        laravel::abort!(StatusCode::FORBIDDEN, "Only the document's uploader can rename it.");
-    }
+    user.authorize(DocumentPolicy::rename, &document).await?;
 
     let original_filename = text::clean_pdf_filename(&request.original_filename);
 

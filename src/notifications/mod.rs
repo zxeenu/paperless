@@ -21,7 +21,7 @@ use crate::features;
 use crate::http::cross_domain::url_on;
 use crate::models::{
     DeliveryStatus, NotificationChannel, NotificationDelivery, NotificationSettings, NotificationType, SkipReason,
-    TelegramAccount, Tenant, User,
+    TelegramAccount, Tenant, TenantUser, User,
 };
 use crate::telegram::escape;
 
@@ -103,6 +103,10 @@ pub async fn notify(tenant_id: uuid::Uuid, user_ids: &[uuid::Uuid], notification
 
     let tenant = Tenant::find_or_fail(tenant_id).await?;
     let users = User::query().filter(User::id.is_in(&user_ids)).get().await?;
+    let members = TenantUser::query()
+        .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.is_in(&user_ids))
+        .pluck(TenantUser::user_id)
+        .await?;
     let settings = NotificationSettings::load(Some(tenant_id), &user_ids).await?;
     let telegram_off = telegram_unavailable(&tenant).await?;
     let on_telegram: Vec<uuid::Uuid> = if telegram_off.is_none() {
@@ -112,12 +116,18 @@ pub async fn notify(tenant_id: uuid::Uuid, user_ids: &[uuid::Uuid], notification
     };
 
     for user in &users {
-        // Telegram is skipped, and says why, for people it can't reach.
-        let unreachable = |channel: NotificationChannel| match channel {
-            NotificationChannel::Telegram => {
-                telegram_off.or((!on_telegram.contains(&user.id)).then_some(SkipReason::NotConnected))
+        // Nothing reaches someone outside the organization, and Telegram is skipped for people it
+        // can't reach. Each is kept as skipped, saying why.
+        let unreachable = |channel: NotificationChannel| {
+            if !members.contains(&user.id) {
+                return Some(SkipReason::NotMember);
             }
-            _ => None,
+            match channel {
+                NotificationChannel::Telegram => {
+                    telegram_off.or((!on_telegram.contains(&user.id)).then_some(SkipReason::NotConnected))
+                }
+                _ => None,
+            }
         };
 
         for &channel in notification.r#type.channels() {

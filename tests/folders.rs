@@ -267,7 +267,10 @@ async fn sharing_with_people_shows_them_the_folder_and_its_documents(app: Applic
         .assert_ok()
         .assert_inertia()
         .has_count("documents", 1)
-        .equals("sharing", json!(null));
+        .equals("sharing", json!(null))
+        // Who else it's shared with shows to everyone it's shared with.
+        .equals("shared_with.people", json!([colleague.name]))
+        .equals("shared_with.groups", json!([]));
     request(&app, "GET", download.clone(), &tenant, &colleague)
         .await
         .assert_ok();

@@ -66,6 +66,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The folder page's props carry `shared_with` (the names of the people and groups it's shared with) for everyone who can see it, not only the owner.
 - `DELETE /workflows/{document_workflow}/signatories/{participant}` takes an optional `replacement_user_id`, who takes the signatory's place in the same level (`workflow_signatories::replace`). The last one a level waits for can only be replaced (`409` when removed), so removing people never finishes a level; `dev:workflow-races` expects that.
 - `workflows.start` (`DocumentPolicy::start_workflow`) only covers documents the person may already download (`DocumentPolicy::download`): creating a draft made them involved, so it let them read any document whose id they had.
 - Sign-in limits: `POST /login` also allows 30 wrong passwords in 10 minutes per IP and 20 tries an hour per email, and `POST /two-factor-challenge` 10 tries an hour per person, counted before the code is checked so parallel requests can't pass the limit. Running out logs `two_factor.wrong_codes` and emails the person, at most once a day. `TwoFactorNoticeEmail`'s subject is now its headline.
@@ -113,6 +114,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Background code that follows ids checks the organization of what it loads (`ensure_belongs_to`, `ensure_stored_in_its_folder`): approvals (levels, participants, the next level's signatories, the saved signature image), recall decisions, `uploads::finish` and `finish_scan`, and the signature and logo upload listeners.
+- Replacing a signatory through another workflow's URL is `404` (`workflow_signatories::replace` checks the participant belongs to the workflow in the path; removing already did).
+- `notify` records people who aren't members of the organization as `skipped` with the new `SkipReason::NotMember` (`not_member`), instead of delivering to them.
+- Renaming a document goes through `DocumentPolicy::rename`, like every other document action.
 - Nobody adds themselves as a signatory to a running workflow (`403`, directly, as a replacement, or when removing a member). With `workflows.ongoing.change_signatories`, one person could add themselves, remove everyone still waiting and approve each level alone.
 - A two-factor code or recovery code sent twice at the same moment could be accepted both times; using one is now atomic (`two_factor::use_code`, `use_recovery_code`).
 - Dependency advisories: `ecdsa` 0.17.1, `serde_json` 1.0.157 and `serde` 1.0.230 (yanked 1.0.229), and `aws-sdk-s3` without its default `rustls` feature, which dropped the legacy hyper 0.14 / `rustls` 0.21 / `h2` 0.3 stack and its seven advisories.

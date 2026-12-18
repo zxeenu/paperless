@@ -15,6 +15,8 @@ pub struct FolderPageProps {
     pub title: String,
     pub folder: FolderSummary,
     pub documents: Vec<FolderDocumentItem>,
+    /// Who the folder is shared with, for everyone who can see it.
+    pub shared_with: SharedWith,
     /// Who the folder is shared with and what it can be shared with; only for its owner.
     pub sharing: Option<FolderSharing>,
     /// The documents its owner can file in it; empty for everyone else.
@@ -44,6 +46,14 @@ pub struct FolderDocumentItem {
 pub struct DocumentOption {
     pub id: uuid::Uuid,
     pub original_filename: String,
+}
+
+/// The people and groups a folder is shared with directly, by name, alphabetically. A folder
+/// shared with the whole organization says so in its `visibility` instead.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct SharedWith {
+    pub people: Vec<String>,
+    pub groups: Vec<String>,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -117,6 +127,8 @@ pub async fn handler(user: Authenticated<User>, Bound(folder): Bound<Folder>) ->
         (None, Vec::new())
     };
 
+    let shared_with = shared_with(&folder).await?;
+
     Ok(inertia::render(
         "Folders/Show",
         FolderPageProps {
@@ -129,10 +141,33 @@ pub async fn handler(user: Authenticated<User>, Bound(folder): Bound<Folder>) ->
                 owned,
             },
             documents,
+            shared_with,
             sharing,
             addable_documents,
         },
     ))
+}
+
+async fn shared_with(folder: &Folder) -> laravel::Result<SharedWith> {
+    let shares = FolderShare::query()
+        .filter(FolderShare::folder_id.eq(folder.id) & FolderShare::live())
+        .get()
+        .await?;
+    let user_ids: Vec<uuid::Uuid> = shares.iter().filter_map(|share| share.user_id).collect();
+    let group_ids: Vec<uuid::Uuid> = shares.iter().filter_map(|share| share.group_id).collect();
+
+    Ok(SharedWith {
+        people: User::query()
+            .filter(User::id.is_in(&user_ids))
+            .order_by(User::name.asc())
+            .pluck(User::name)
+            .await?,
+        groups: Group::query()
+            .filter(Group::id.is_in(&group_ids))
+            .order_by(Group::name.asc())
+            .pluck(Group::name)
+            .await?,
+    })
 }
 
 async fn sharing(user: &User, folder: &Folder) -> laravel::Result<FolderSharing> {

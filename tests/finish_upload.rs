@@ -78,3 +78,18 @@ async fn a_file_with_no_document_is_ignored(app: Application) -> laravel::Result
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_document_stored_in_another_organizations_folder_is_never_read(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3")?;
+    let document = pending_upload().await?;
+    let elsewhere = Tenant::factory().create().await?;
+    let key = Document::storage_key_for(elsewhere.id, "stray.pdf")?;
+    document.versioned_update().storage_key(key.clone()).await?;
+    storage::put(&key, pdf()).await?;
+
+    app.job(FinishUpload { key }).await.assert_failed();
+    assert!(Document::find_or_fail(document.id).await?.upload_ended.is_none());
+
+    Ok(())
+}

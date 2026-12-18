@@ -33,6 +33,8 @@ pub enum SkipReason {
     NotOptedIn,
     /// The person hasn't connected Telegram, or disconnected it.
     NotConnected,
+    /// The person isn't a member of the organization it's about, such as after being removed.
+    NotMember,
 }
 
 /// One notification for one person on one channel: what it said, and whether it went out. Sent

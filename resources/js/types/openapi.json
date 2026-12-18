@@ -24795,6 +24795,10 @@
                             "$ref": "#/components/schemas/FolderDocumentItem"
                         }
                     },
+                    "shared_with": {
+                        "$ref": "#/components/schemas/SharedWith",
+                        "description": "Who the folder is shared with, for everyone who can see it."
+                    },
                     "sharing": {
                         "anyOf": [
                             {
@@ -24814,7 +24818,7 @@
                         "description": "The documents its owner can file in it; empty for everyone else."
                     }
                 },
-                "required": ["title", "folder", "documents", "addable_documents"]
+                "required": ["title", "folder", "documents", "shared_with", "addable_documents"]
             },
             "FolderSharing": {
                 "type": "object",
@@ -28481,6 +28485,25 @@
                     "reverb_scheme"
                 ]
             },
+            "SharedWith": {
+                "type": "object",
+                "properties": {
+                    "people": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "groups": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": ["people", "groups"],
+                "description": "The people and groups a folder is shared with directly, by name, alphabetically. A folder\nshared with the whole organization says so in its `visibility` instead."
+            },
             "SignatoryReplacement": {
                 "type": "object",
                 "properties": {
@@ -28802,6 +28825,11 @@
                         "type": "string",
                         "const": "not_connected",
                         "description": "The person hasn't connected Telegram, or disconnected it."
+                    },
+                    {
+                        "type": "string",
+                        "const": "not_member",
+                        "description": "The person isn't a member of the organization it's about, such as after being removed."
                     }
                 ],
                 "description": "Why a delivery was skipped."

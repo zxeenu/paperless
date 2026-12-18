@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Everyone a folder is shared with can now see who else it's shared with: the people and groups are listed beside its "Shared with" badge.
+- The Notifications page says when a notification wasn't sent to someone because they're no longer a member of the organization.
 - Changing who signs a running workflow: you can't add yourself, and the last person a level is waiting for can only be replaced by someone else, not removed, so a level always finishes with real approvals. Removing someone now lets you choose who signs in their place.
 - Starting a workflow on someone else's document now needs you to be able to see that document.
 - Your account is now yours alone: your organization's administrators can no longer change your name or email, or reset your password or two-factor sign-in. Use "Forgot password" for a new password, and contact support if you lose both your phone and your recovery codes.

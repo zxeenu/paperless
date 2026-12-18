@@ -451,3 +451,24 @@ async fn by_default_only_what_needs_people_is_emailed(_app: Application) -> lara
 
     Ok(())
 }
+
+#[laravel::test]
+async fn nothing_reaches_someone_outside_the_organization(_app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let tenant = Tenant::factory().create().await?;
+    let elsewhere = Tenant::factory().create().await?;
+    let outsider = member_of(&elsewhere).await?;
+
+    notify(tenant.id, &[outsider.id], signature_requested()).await?;
+
+    for channel in [NotificationChannel::InApp, NotificationChannel::Email] {
+        let delivery = delivery(&outsider, channel).await?;
+        assert_eq!(delivery.status, DeliveryStatus::Skipped);
+        assert_eq!(delivery.skip_reason, Some(SkipReason::NotMember));
+    }
+    outbox::relay().await?;
+    assert!(mail.queued::<NotificationEmail>().is_empty());
+    assert!(mail.sent::<NotificationEmail>().is_empty());
+
+    Ok(())
+}

@@ -9,6 +9,7 @@ use laravel::model::{Relation as _, create};
 use serde_json::json;
 
 use crate::events::workflows::WorkflowApproved;
+use crate::models::TenantOwned;
 use crate::models::{
     AuditActorType, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
     IdentityConfirmation, NotificationType, ParticipantStatus, User, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
@@ -184,6 +185,9 @@ pub async fn advance(workflow: &DocumentWorkflow, level: &DocumentWorkflowLevel,
         .first()
         .await?;
 
+    if let Some(next_level) = &next_level {
+        next_level.ensure_belongs_to(workflow.tenant_id)?;
+    }
     match next_level {
         Some(next_level) => Box::pin(activate(workflow, next_level, actor)).await,
         None => Box::pin(complete(workflow, actor)).await,
@@ -221,11 +225,11 @@ async fn activate(workflow: &DocumentWorkflow, mut level: DocumentWorkflowLevel,
 
     let level_name = level.name.clone().unwrap_or_else(|| format!("Level {}", level.level));
 
-    let signatories: Vec<_> = level
-        .participants
-        .iter()
-        .map(|participant| participant.user_id)
-        .collect();
+    let mut signatories = Vec::with_capacity(level.participants.len());
+    for participant in &level.participants {
+        participant.ensure_belongs_to(workflow.tenant_id)?;
+        signatories.push(participant.user_id);
+    }
     notify(
         workflow.tenant_id,
         &signatories,

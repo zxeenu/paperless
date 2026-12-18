@@ -8,6 +8,7 @@ use serde::Serialize;
 
 use crate::http::handlers::signatures::saved::{SavedSignature, saved_signature};
 use crate::http::handlers::workflows::readiness::SIGNING_BOXES;
+use crate::models::TenantOwned;
 use crate::models::{
     Document, DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowFieldValue, DocumentWorkflowParticipant,
     UserSignatureDocument, WorkflowFieldType,
@@ -111,7 +112,11 @@ pub async fn approve(
 
     let typed = keep_texts(participant, texts).await?;
 
+    // The signed copy checks the image against this hash, so it must be the signatory's own, in
+    // this organization's folder.
     let image = Document::find_or_fail(signature.document_id).await?;
+    image.ensure_belongs_to(participant.tenant_id)?;
+    image.ensure_stored_in_its_folder()?;
 
     DocumentWorkflowParticipant::query()
         .filter(DocumentWorkflowParticipant::id.eq(participant.id))

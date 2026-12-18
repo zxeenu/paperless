@@ -2786,6 +2786,8 @@ export interface components {
             title: string;
             folder: components["schemas"]["FolderSummary"];
             documents: components["schemas"]["FolderDocumentItem"][];
+            /** @description Who the folder is shared with, for everyone who can see it. */
+            shared_with: components["schemas"]["SharedWith"];
             /** @description Who the folder is shared with and what it can be shared with; only for its owner. */
             sharing?: components["schemas"]["FolderSharing"] | null;
             /** @description The documents its owner can file in it; empty for everyone else. */
@@ -4211,6 +4213,14 @@ export interface components {
             reverb_port: number;
             reverb_scheme: string;
         };
+        /**
+         * @description The people and groups a folder is shared with directly, by name, alphabetically. A folder
+         *     shared with the whole organization says so in its `visibility` instead.
+         */
+        SharedWith: {
+            people: string[];
+            groups: string[];
+        };
         SignatoryReplacement: {
             /**
              * Format: uuid
@@ -4316,7 +4326,7 @@ export interface components {
             created_at: string;
         };
         /** @description Why a delivery was skipped. */
-        SkipReason: "setting" | "telegram_off" | "not_opted_in" | "not_connected";
+        SkipReason: "setting" | "telegram_off" | "not_opted_in" | "not_connected" | "not_member";
         StartWorkflowResponse: {
             /** Format: uuid */
             id: string;

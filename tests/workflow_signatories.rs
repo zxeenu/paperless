@@ -887,3 +887,41 @@ async fn the_approvals_page_offers_changes_where_the_actions_allow_them(app: App
 
     Ok(())
 }
+
+#[laravel::test]
+async fn another_workflows_signatory_is_never_replaced_through_this_one(app: Application) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+    let other = running_workflow().await?;
+    grant(
+        other.tenant.id,
+        &running.admin,
+        PermissionName::ChangeOngoingSignatories,
+    )
+    .await?;
+    let newcomer = member_of(&running.tenant, "Nia New").await?;
+    let theirs = participant(&other, &other.second).await?;
+
+    replace(&app, &running, &running.admin, theirs.id, &newcomer)
+        .await
+        .assert_not_found();
+    remove(&app, &running, &running.admin, theirs.id)
+        .await
+        .assert_not_found();
+
+    assert!(participant(&other, &other.second).await?.deleted_at.is_none());
+    let level_ids = DocumentWorkflowLevel::query()
+        .filter(DocumentWorkflowLevel::document_workflow_id.eq(running.workflow.id))
+        .pluck(DocumentWorkflowLevel::id)
+        .await?;
+    assert!(
+        !DocumentWorkflowParticipant::query()
+            .filter(
+                DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
+                    & DocumentWorkflowParticipant::user_id.eq(newcomer.id)
+            )
+            .exists()
+            .await?
+    );
+
+    Ok(())
+}

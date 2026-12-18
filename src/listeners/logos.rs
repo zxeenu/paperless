@@ -35,6 +35,9 @@ pub async fn use_uploaded_logo(event: Event<LogoUploaded>) -> laravel::Result<()
         return Ok(());
     }
 
+    // Read from storage by its key, which must be in its organization's folder.
+    document.ensure_stored_in_its_folder()?;
+
     if let Some(reason) = refusal(&document).await? {
         // Changed since it was loaded: fail, so the retry looks at it again.
         if document.versioned_update().deleted_at(Some(laravel::now())).await? == 0 {

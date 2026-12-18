@@ -35,6 +35,7 @@ const SKIP_REASONS: Record<Exclude<NonNullable<Delivery["skip_reason"]>, "settin
     telegram_off: "Telegram is turned off for the platform",
     not_opted_in: "The organization doesn't send notifications to Telegram",
     not_connected: "They haven't connected Telegram",
+    not_member: "They aren't a member of the organization",
 };
 
 function skippedBecause(delivery: Delivery): string {

@@ -133,6 +133,10 @@ pub async fn replace(
         .first()
         .await?
         .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
+    // Another workflow's signatory is as good as missing, before anyone is added in their place.
+    if participant.document_workflow_level.document_workflow_id != workflow_id {
+        laravel::abort!(StatusCode::NOT_FOUND);
+    }
     let level = participant.document_workflow_level.level;
 
     db::transaction(async |_| {

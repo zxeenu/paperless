@@ -14,6 +14,7 @@ import {
     Table,
     Text,
     TextInput,
+    Tooltip,
 } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import {
@@ -229,7 +230,19 @@ function deleteFolder(folder: Folder) {
     });
 }
 
-export default function FoldersShow({ folder, documents, sharing, addable_documents }: PageProps) {
+function sharedWithLabel({ people, groups }: PageProps["shared_with"]): string {
+    return [...people, ...groups.map((group) => `${group} (group)`)].join(", ");
+}
+
+export default function FoldersShow({
+    folder,
+    documents,
+    shared_with,
+    sharing,
+    addable_documents,
+}: PageProps) {
+    const sharedCount = shared_with.people.length + shared_with.groups.length;
+
     const [dialog, setDialog] = useState<Dialog>(null);
     const close = () => setDialog(null);
 
@@ -322,6 +335,17 @@ export default function FoldersShow({ folder, documents, sharing, addable_docume
                     <Badge variant="light" leftSection={<IconWorld size={12} />} tt="none">
                         Everyone in the organization
                     </Badge>
+                ) : sharedCount > 0 ? (
+                    <Tooltip label={sharedWithLabel(shared_with)} multiline maw={360}>
+                        <Badge
+                            variant="light"
+                            color="gray"
+                            leftSection={<IconLock size={12} />}
+                            tt="none"
+                        >
+                            Shared with {sharedCount}
+                        </Badge>
+                    </Tooltip>
                 ) : (
                     <Badge
                         variant="light"
@@ -329,12 +353,13 @@ export default function FoldersShow({ folder, documents, sharing, addable_docume
                         leftSection={<IconLock size={12} />}
                         tt="none"
                     >
-                        {sharing && (sharing.user_ids.length > 0 || sharing.group_ids.length > 0)
-                            ? `Shared with ${sharing.user_ids.length + sharing.group_ids.length}`
-                            : folder.owned
-                              ? "Private"
-                              : "Shared"}
+                        Private
                     </Badge>
+                )}
+                {sharedCount > 0 && folder.visibility !== "organization" && (
+                    <Text size="xs" c="dimmed">
+                        {sharedWithLabel(shared_with)}
+                    </Text>
                 )}
             </Group>
 

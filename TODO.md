@@ -215,14 +215,7 @@ Nothing that was committed should lose its message because a send failed. Email 
     - [ ] One deliberately named way around it, such as `unscoped_for_platform()`, for platform pages and jobs that work across organizations; easy to grep for in review, and paired with the `BYPASSRLS` role.
     - [ ] Load with scoped queries where code now loads and then checks, such as `owned_by` in `src/signing/mod.rs`. Keep its refusal, though: a record of another organization there is a bug that must stop the signed copy and alert ops, not a row to filter out silently and leave a signatory off the copy.
 
-- [ ] Rename a document through a policy: `documents/rename_action.rs` is the last handler checking `Document::is_uploaded_by` directly.
 - [ ] Department-head access to workflows and documents: define who counts as a department head, then widen the policies (`src/models/document_workflow.rs` notes where).
-- [ ] Use the organization checks (`ensure_belongs_to`, `ensure_stored_in_its_folder`) wherever code follows ids outside a request, as the signed copy does.
-    - [ ] `notify` loads recipients by id and never checks they're members of the organization it notifies for.
-    - [ ] Files read in the background: the signature upload listener, `uploads::finish` (webhook and `CheckStaleUploads`), logos.
-    - [ ] Approvals and recalls, which load levels and participants through the workflow.
-- [ ] Route-level tenant scoping for workflow children (levels, participants, fields) through their parent workflow.
-- [ ] Let people see who else a shared folder is shared with (only the owner sees it now).
 
 ## Sign-in
 

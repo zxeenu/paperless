@@ -295,6 +295,15 @@ impl DocumentPolicy {
         ))
     }
 
+    /// Only the uploader renames a document.
+    pub fn rename(user: &User, document: &Document) -> Access {
+        if document.is_uploaded_by(user.id) {
+            Access::allow()
+        } else {
+            Access::deny("Only the document's uploader can rename it.")
+        }
+    }
+
     /// The uploader may start a workflow on their own document; anyone holding
     /// `workflows.start` in the document's tenant may start one on any document there they may
     /// already download. Starting one makes them involved, so it must not be a way to see a

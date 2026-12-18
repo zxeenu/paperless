@@ -7,6 +7,7 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::models::permission::allow_with;
+use crate::models::tenant_owned::TenantOwned;
 use crate::models::{
     Document, DocumentWorkflowAuditLog, DocumentWorkflowComment, DocumentWorkflowLevel, DocumentWorkflowParticipant,
     DocumentWorkflowRecall, ParticipantStatus, PermissionName, RecallStatus, Tenant, User, WorkflowLevelStatus,
@@ -287,6 +288,7 @@ impl DocumentWorkflow {
         else {
             return Ok(None);
         };
+        level.ensure_belongs_to(self.tenant_id)?;
         let participant = DocumentWorkflowParticipant::query()
             .filter(
                 DocumentWorkflowParticipant::document_workflow_level_id.eq(level.id)
@@ -295,13 +297,16 @@ impl DocumentWorkflow {
             )
             .first()
             .await?;
+        if let Some(participant) = &participant {
+            participant.ensure_belongs_to(self.tenant_id)?;
+        }
 
         Ok(participant.map(|participant| (level, participant)))
     }
 
     /// Refuses with `409` unless `participant` can be removed from `level`, their level: they're
-    /// still to decide, it hasn't finished, and someone else in it is still to decide too. Needs their `user` loaded,
-    /// to name them.
+    /// still to decide, it hasn't finished, and someone else in it is still to decide too. Needs
+    /// their `user` loaded, to name them.
     pub async fn ensure_can_remove(
         &self,
         level: &DocumentWorkflowLevel,
