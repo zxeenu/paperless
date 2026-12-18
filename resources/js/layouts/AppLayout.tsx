@@ -37,6 +37,7 @@ import {
     IconUsersGroup,
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import ImpersonationBanner, {
     IMPERSONATION_BANNER_HEIGHT,
@@ -59,7 +60,10 @@ const STORAGE_KEY = "paperless.sidebar.collapsed";
 
 /** `external` links leave this domain, such as to the platform domain, so they skip Inertia. */
 type NavigationItem = {
-    label: string;
+    /** A key under `layout:nav`; local tools give their own `name` instead. */
+    labelKey?: NavigationKey;
+    /** A name shown as given, such as a local tool's from the server. */
+    name?: string;
     icon: typeof IconHome;
     href: string;
     external?: boolean;
@@ -70,6 +74,7 @@ type NavigationItem = {
 };
 
 type LocalTool = { label: string; url: string };
+type NavigationKey = keyof typeof import("@/i18n/en/layout.json")["nav"];
 
 /** The local tools that answer, so a stopped container isn't linked. */
 function useRunningTools(tools: LocalTool[]): LocalTool[] {
@@ -101,74 +106,78 @@ function useRunningTools(tools: LocalTool[]): LocalTool[] {
 }
 
 const navigation: NavigationItem[] = [
-    { label: "Overview", icon: IconHome, href: "/dashboard" },
-    { label: "Documents", icon: IconFiles, href: "/documents" },
-    { label: "Workflows", icon: IconGalaxy, href: "/workflows" },
-    { label: "Signatures", icon: IconSignature, href: "/signatures" },
-    { label: "Folders", icon: IconFolder, href: "/folders" },
+    { labelKey: "overview", icon: IconHome, href: "/dashboard" },
+    { labelKey: "documents", icon: IconFiles, href: "/documents" },
+    { labelKey: "workflows", icon: IconGalaxy, href: "/workflows" },
+    { labelKey: "signatures", icon: IconSignature, href: "/signatures" },
+    { labelKey: "folders", icon: IconFolder, href: "/folders" },
 ];
 
-const usersNavigation: NavigationItem = { label: "Users", icon: IconUsers, href: "/users" };
-const rolesNavigation: NavigationItem = { label: "Roles", icon: IconShieldLock, href: "/roles" };
-const groupsNavigation: NavigationItem = { label: "Groups", icon: IconUserCircle, href: "/groups" };
+const usersNavigation: NavigationItem = { labelKey: "users", icon: IconUsers, href: "/users" };
+const rolesNavigation: NavigationItem = { labelKey: "roles", icon: IconShieldLock, href: "/roles" };
+const groupsNavigation: NavigationItem = {
+    labelKey: "groups",
+    icon: IconUserCircle,
+    href: "/groups",
+};
 const organizationOverview: NavigationItem = {
-    label: "Overview",
+    labelKey: "organizationOverview",
     icon: IconBuilding,
     href: "/organization",
     exact: true,
 };
 const organizationDocuments: NavigationItem = {
-    label: "All documents",
+    labelKey: "allDocuments",
     icon: IconFiles,
     href: "/organization/documents",
 };
 const organizationWorkflows: NavigationItem = {
-    label: "All workflows",
+    labelKey: "allWorkflows",
     icon: IconGalaxy,
     href: "/organization/workflows",
 };
 const organizationFolders: NavigationItem = {
-    label: "All folders",
+    labelKey: "allFolders",
     icon: IconFolder,
     href: "/organization/folders",
 };
 const organizationImpersonationLogs: NavigationItem = {
-    label: "Impersonation logs",
+    labelKey: "impersonationLogs",
     icon: IconUserShare,
     href: "/organization/impersonation-logs",
 };
 const organizationNotifications: NavigationItem = {
-    label: "Notifications",
+    labelKey: "notifications",
     icon: IconBell,
     href: "/organization/notifications",
 };
 const platformNotificationsNavigation: NavigationItem = {
-    label: "Notifications",
+    labelKey: "notifications",
     icon: IconBell,
     href: "/platform/notifications",
 };
 const platformImpersonationLogsNavigation: NavigationItem = {
-    label: "Impersonation logs",
+    labelKey: "impersonationLogs",
     icon: IconUserShare,
     href: "/platform/impersonation-logs",
 };
 const platformUsersNavigation: NavigationItem = {
-    label: "All users",
+    labelKey: "allUsers",
     icon: IconUsersGroup,
     href: "/platform/users",
 };
 const platformTenantsNavigation: NavigationItem = {
-    label: "Organizations",
+    labelKey: "organizations",
     icon: IconBuilding,
     href: "/platform/tenants",
 };
 const platformFeaturesNavigation: NavigationItem = {
-    label: "Features",
+    labelKey: "features",
     icon: IconFlag,
     href: "/platform/features",
 };
 const platformSettingsNavigation: NavigationItem = {
-    label: "Platform settings",
+    labelKey: "platformSettings",
     icon: IconSettings,
     href: "/platform/settings",
 };
@@ -182,7 +191,7 @@ const platformNavigation = [
 ];
 
 const preferences: NavigationItem[] = [
-    { label: "Settings", icon: IconSettings, href: "/settings" },
+    { labelKey: "settings", icon: IconSettings, href: "/settings" },
 ];
 
 function isActive(url: string, href: string) {
@@ -203,6 +212,7 @@ function getInitialSidebarState() {
 
 /** The product, with the organization it's serving underneath. */
 function Brand({ logoUrl, subtitle }: { logoUrl?: string | null; subtitle?: string }) {
+    const { t } = useTranslation("layout");
     const mark = logoUrl ? (
         <Box
             w={36}
@@ -230,7 +240,7 @@ function Brand({ logoUrl, subtitle }: { logoUrl?: string | null; subtitle?: stri
     );
 
     return (
-        <UnstyledButton component={Link} href="/dashboard" aria-label="Paperless home">
+        <UnstyledButton component={Link} href="/dashboard" aria-label={t("home")}>
             <Group gap="sm" wrap="nowrap">
                 {mark}
                 <Stack gap={2} style={{ minWidth: 0 }}>
@@ -258,6 +268,7 @@ function Brand({ logoUrl, subtitle }: { logoUrl?: string | null; subtitle?: stri
 }
 
 export default function AppLayout({ children, title = "Paperless" }: AppLayoutProps) {
+    const { t } = useTranslation("layout");
     const [opened, { toggle, close }] = useDisclosure();
     const [collapsed, setCollapsed] = useState(getInitialSidebarState);
 
@@ -297,7 +308,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
     ];
 
     const localToolsNavigation: NavigationItem[] = useRunningTools(localTools).map((tool) => ({
-        label: tool.label,
+        name: tool.label,
         icon: tool.label === "Mailpit" ? IconMail : IconDatabase,
         href: tool.url,
         external: true,
@@ -325,6 +336,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
 
     function renderNavLink(item: NavigationItem) {
         const Icon = item.icon;
+        const label = item.labelKey ? t(`nav.${item.labelKey}`) : (item.name ?? "");
         const active =
             !item.external &&
             (item.exact ? url.split("?")[0] === item.href : isActive(url, item.href));
@@ -340,7 +352,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                 <NavLink
                     key={item.href}
                     {...linkProps}
-                    label={item.label}
+                    label={label}
                     leftSection={<Icon size={20} stroke={1.5} />}
                     active={active}
                     onClick={close}
@@ -350,7 +362,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         }
 
         return (
-            <Tooltip key={item.href} label={item.label} position="right" withArrow>
+            <Tooltip key={item.href} label={label} position="right" withArrow>
                 <ActionIcon
                     {...linkProps}
                     onClick={close}
@@ -358,7 +370,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                     radius="md"
                     variant={active ? "light" : "subtle"}
                     color={active ? undefined : "gray"}
-                    aria-label={item.label}
+                    aria-label={label}
                     aria-current={active ? "page" : undefined}
                 >
                     <Icon size={20} stroke={1.5} />
@@ -415,13 +427,16 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                             <Brand
                                 logoUrl={organizationLogoUrl}
                                 subtitle={
-                                    onPlatform ? "Platform admin" : (organizationName ?? undefined)
+                                    onPlatform
+                                        ? t("groups.platformAdmin")
+                                        : (organizationName ?? undefined)
                                 }
                             />
                         </Group>
 
                         <Group gap="sm">
                             <Text size="sm" c="dimmed">
+                                {/* i18n-ignore: a version number */}
                                 v0.0.1
                             </Text>
 
@@ -446,7 +461,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                         <Stack gap={compact ? 6 : 2} align={compact ? "center" : "stretch"}>
                             {!compact && (
                                 <Text size="xs" fw={700} c="dimmed" tt="uppercase" mb={6}>
-                                    {onPlatform ? "Platform admin" : "Workspace"}
+                                    {onPlatform ? t("groups.platformAdmin") : t("groups.workspace")}
                                 </Text>
                             )}
 
@@ -465,7 +480,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                         {!onPlatform &&
                             platformUrl &&
                             renderGroup(
-                                "Platform admin",
+                                t("groups.platformAdmin"),
                                 platformNavigation.map((item) => ({
                                     ...item,
                                     href: new URL(item.href, platformUrl).toString(),
@@ -475,18 +490,18 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
 
                         {!onPlatform &&
                             organizationNavigation.length > 0 &&
-                            renderGroup("Organization", organizationNavigation)}
+                            renderGroup(t("groups.organization"), organizationNavigation)}
 
-                        {!onPlatform && renderGroup("Preferences", preferences)}
+                        {!onPlatform && renderGroup(t("groups.preferences"), preferences)}
 
                         {localToolsNavigation.length > 0 &&
-                            renderGroup("Local tools", localToolsNavigation)}
+                            renderGroup(t("groups.localTools"), localToolsNavigation)}
                     </AppShell.Section>
 
                     <AppShell.Section visibleFrom="sm" pt="sm">
                         <Group justify={compact ? "center" : "flex-end"}>
                             <Tooltip
-                                label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                                label={collapsed ? t("sidebar.expand") : t("sidebar.collapse")}
                                 position="right"
                                 withArrow
                             >
@@ -496,7 +511,9 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                                     color="gray"
                                     size={compact ? 44 : "lg"}
                                     radius="md"
-                                    aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                                    aria-label={
+                                        collapsed ? t("sidebar.expand") : t("sidebar.collapse")
+                                    }
                                 >
                                     {collapsed ? (
                                         <IconLayoutSidebarLeftExpand size={20} stroke={1.5} />

@@ -38,11 +38,23 @@ Put reusable components in `resources/js/components/`, layouts in `resources/js/
 - If SSR is enabled, keep initial server and client renders identical—pass timestamps, locale, or random values from Rust props, or initialize browser-only state inside `useEffect`.
 - If frontend changes aren't appearing or you hit a Vite manifest error, run `npm run build` (or ensure `npm run dev` is running).
 
+## Interface text (translations)
+
+Every word people read lives in `resources/js/i18n/en/<namespace>.json`, never in a component. English is the source and the fallback, so a key missing from another language shows in English.
+
+- One namespace per area (`layout`, `documents`, `folders`…); text used across areas, such as Cancel, goes in `common`. A new namespace is imported and added to `resources` in `resources/js/i18n/index.ts`.
+- In components, `const { t } = useTranslation("folders")` and `t("share.title")`. Outside React (a helper that shows a notification), `import i18n from "@/i18n"` and `i18n.t(...)`. Keys are typed against the English files, so a missing or misspelled key, or a missing value, fails `npm run types:check`.
+- Values go through interpolation (`"acting": "Impersonating {{name}}"`, `t("impersonation.acting", { name })`), never by joining translated pieces, since word order differs between languages. Counts use plurals (`"documents_one"`, `"documents_other"`, `t("documents", { count })`).
+- Text with a link or emphasis inside it is one string with tags, rendered with `<Trans t={t} i18nKey="…" components={{ settings: <Anchor … /> }} />`.
+- Keys name what the text is for (`share.title`, `bell.markAllRead`), not its words. Fields that hold a key rather than text are named for it (`labelKey`), so they aren't mistaken for text.
+- Text the server sends (flash messages, validation errors, notification titles, page titles from props) is shown as it comes; it's translated on the server's side separately.
+- `npm run i18n:check` (part of `npm run check`, so CI) fails on words written into components: between tags, in text props (`label`, `title`, `placeholder`, `aria-label`…) and object keys of the same names, and in literals that read like a sentence. Names that never change, such as Paperless and Telegram, are allowed in `scripts/check-i18n.mjs`; anything else that must stay (a version number) gets `// i18n-ignore` with the reason on the line before. Files not yet translated are listed in `resources/js/i18n/untranslated.json`; take a file off once it's translated (the check fails if a listed file has no text left). Never add a file to that list.
+
 ## Verification Commands
 
 ```sh
 npm run types:check   # TypeScript typecheck (tsc --noEmit)
-npm run check         # Vite Plus lint/format check
+npm run check         # Biome lint/format, the typecheck and the translation check
 npm run build         # Production frontend build
 npm run build:ssr     # Production client + SSR build
 ```

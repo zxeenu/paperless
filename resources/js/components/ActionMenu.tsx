@@ -2,6 +2,8 @@ import { ActionIcon, type MantineColor, Menu, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconCheck, IconDots } from "@tabler/icons-react";
 import { Fragment, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 
 /**
  * One entry in an action menu. Whether it shows, and whether it can run, are expressions
@@ -43,8 +45,8 @@ async function runAction<T>(action: Action<T>, item: T) {
     } catch (error) {
         notifications.show({
             color: "red",
-            title: `${action.label} failed`,
-            message: error instanceof Error ? error.message : "Please try again.",
+            title: i18n.t("actions.failed", { action: action.label }),
+            message: error instanceof Error ? error.message : i18n.t("actions.tryAgain"),
         });
     }
 }
@@ -53,16 +55,17 @@ async function runAction<T>(action: Action<T>, item: T) {
 export function ActionMenuItems<T>({
     sections,
     item,
-    emptyLabel = "No actions are available.",
+    emptyLabel,
 }: {
     sections: ActionSection<T>[];
     item: T;
     emptyLabel?: string;
 }) {
+    const { t } = useTranslation();
     const visible = visibleSections(sections, item);
 
     if (visible.length === 0) {
-        return <Menu.Label>{emptyLabel}</Menu.Label>;
+        return <Menu.Label>{emptyLabel ?? t("actions.none")}</Menu.Label>;
     }
 
     return visible.map((section, index) => {
@@ -105,16 +108,23 @@ export function ActionMenuItems<T>({
 export default function ActionMenu<T>({
     item,
     sections,
-    label = "Actions",
+    label,
 }: {
     item: T;
     sections: ActionSection<T>[];
     label?: string;
 }) {
+    const { t } = useTranslation();
+
     return (
         <Menu shadow="md" position="bottom-end" width={270} withinPortal>
             <Menu.Target>
-                <ActionIcon variant="subtle" color="gray" size="lg" aria-label={label}>
+                <ActionIcon
+                    variant="subtle"
+                    color="gray"
+                    size="lg"
+                    aria-label={label ?? t("actions.label")}
+                >
                     <IconDots size={18} stroke={1.5} />
                 </ActionIcon>
             </Menu.Target>

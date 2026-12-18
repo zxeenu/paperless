@@ -103,6 +103,7 @@ export default function GroupsIndex({ title, groups }: PageProps) {
 - Type props with the generated schema; never write the shape by hand.
 - Data every page has (the user, the organization, permissions such as `can_manage_groups`, the flashed `status`) comes from `useSharedPageProps()` (`@/hooks/use-shared-page-props`), not from the page's props.
 - Internal links use Inertia's `Link`; forms use `useForm` or `<Form>`; actions flash a `message` that `AppLayout` shows.
+- Every word on the page comes from the translation files: add a namespace for the area, or use its existing one, and read it with `useTranslation` (see "Interface text" in `inertia-frontend`). `npm run check` fails on text written into the component.
 
 ### 4. The sidebar
 

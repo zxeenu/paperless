@@ -1,0 +1,20 @@
+{
+    "actions": {
+        "label": "Actions",
+        "none": "No actions are available.",
+        "failed": "{{action}} failed",
+        "tryAgain": "Please try again."
+    },
+    "colorScheme": {
+        "toLight": "Switch to light mode",
+        "toDark": "Switch to dark mode"
+    },
+    "copy": {
+        "copied": "Copied",
+        "documentId": "document ID",
+        "copyLabel": "Copy {{label}}",
+        "copyValue": "Copy {{label}} {{value}}"
+    },
+    "unknown": "Unknown",
+    "dismiss": "Dismiss"
+}

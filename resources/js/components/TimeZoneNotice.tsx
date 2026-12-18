@@ -2,6 +2,7 @@ import { Link } from "@inertiajs/react";
 import { Alert, Anchor, Text } from "@mantine/core";
 import { IconWorldPin } from "@tabler/icons-react";
 import { useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { deviceTimeZone, getDisplayTimeZone } from "@/lib/format";
 
@@ -27,6 +28,7 @@ function wasDismissed(key: string): boolean {
  * Dismissed until either timezone changes.
  */
 export default function TimeZoneNotice() {
+    const { t } = useTranslation("layout");
     const { timezone, organization_timezone: organizationZone } = useSharedPageProps();
     const shown = timezone ?? getDisplayTimeZone();
     const key = `paperless.timezone-notice.${shown}.${deviceTimeZone}`;
@@ -37,8 +39,7 @@ export default function TimeZoneNotice() {
     const deviceOffset = offsetOf(deviceTimeZone);
     if (!timezone || dismissed || shownOffset === deviceOffset) return null;
 
-    const whose =
-        shown === organizationZone ? "your organization's timezone" : "the timezone you chose";
+    const whose = shown === organizationZone ? t("timezone.organizations") : t("timezone.chosen");
 
     return (
         <Alert
@@ -46,7 +47,7 @@ export default function TimeZoneNotice() {
             variant="light"
             icon={<IconWorldPin size={18} />}
             withCloseButton
-            closeButtonLabel="Dismiss"
+            closeButtonLabel={t("dismiss", { ns: "common" })}
             onClose={() => {
                 try {
                     window.localStorage.setItem(key, "dismissed");
@@ -58,11 +59,20 @@ export default function TimeZoneNotice() {
             mb="md"
         >
             <Text size="sm">
-                Times are shown in {shown} ({shownOffset}), {whose}. This device is set to{" "}
-                {deviceTimeZone} ({deviceOffset}).{" "}
-                <Anchor component={Link} href="/settings" size="sm">
-                    Change it in Settings
-                </Anchor>
+                <Trans
+                    t={t}
+                    i18nKey="timezone.notice"
+                    values={{
+                        shown,
+                        shownOffset,
+                        whose,
+                        device: deviceTimeZone,
+                        deviceOffset,
+                    }}
+                    components={{
+                        settings: <Anchor component={Link} href="/settings" size="sm" />,
+                    }}
+                />
             </Text>
         </Alert>
     );

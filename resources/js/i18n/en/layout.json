@@ -1,0 +1,62 @@
+{
+    "nav": {
+        "overview": "Overview",
+        "documents": "Documents",
+        "workflows": "Workflows",
+        "signatures": "Signatures",
+        "folders": "Folders",
+        "users": "Users",
+        "roles": "Roles",
+        "groups": "Groups",
+        "organizationOverview": "Overview",
+        "allDocuments": "All documents",
+        "allWorkflows": "All workflows",
+        "allFolders": "All folders",
+        "impersonationLogs": "Impersonation logs",
+        "notifications": "Notifications",
+        "allUsers": "All users",
+        "organizations": "Organizations",
+        "features": "Features",
+        "platformSettings": "Platform settings",
+        "settings": "Settings"
+    },
+    "groups": {
+        "workspace": "Workspace",
+        "platformAdmin": "Platform admin",
+        "organization": "Organization",
+        "preferences": "Preferences",
+        "localTools": "Local tools"
+    },
+    "home": "Paperless home",
+    "sidebar": {
+        "expand": "Expand sidebar",
+        "collapse": "Collapse sidebar"
+    },
+    "userMenu": {
+        "label": "Account menu",
+        "profile": "Profile",
+        "logOut": "Log out"
+    },
+    "impersonation": {
+        "acting": "Impersonating {{name}}",
+        "anotherUser": "another user",
+        "doneAsThem": " · everything you do is done as them",
+        "switchBack": "Switch back",
+        "toWhom": " to {{name}}"
+    },
+    "bell": {
+        "title": "Notifications",
+        "label": "Notifications",
+        "labelUnread": "Notifications, {{count}} unread",
+        "markAllRead": "Mark all read",
+        "empty": "Nothing yet.",
+        "seeAll": "See all notifications",
+        "emailed": "Emailed · ",
+        "sentToTelegram": "Sent to Telegram · "
+    },
+    "timezone": {
+        "organizations": "your organization's timezone",
+        "chosen": "the timezone you chose",
+        "notice": "Times are shown in {{shown}} ({{shownOffset}}), {{whose}}. This device is set to {{device}} ({{deviceOffset}}). <settings>Change it in Settings</settings>"
+    }
+}

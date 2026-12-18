@@ -16,6 +16,7 @@ import {
 } from "@mantine/core";
 import { IconBell, IconChecks } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
@@ -44,6 +45,7 @@ export function InboxEntry({
     item: InboxItem;
     onOpen: (item: InboxItem) => void;
 }) {
+    const { t } = useTranslation("layout");
     // Email has no read state here; it's listed for reference.
     const unread = item.channel === "in_app" && !item.read_at;
 
@@ -73,8 +75,8 @@ export function InboxEntry({
                         {item.body}
                     </Text>
                     <Text size="xs" c="dimmed">
-                        {item.channel === "email" ? "Emailed · " : ""}
-                        {item.channel === "telegram" ? "Sent to Telegram · " : ""}
+                        {item.channel === "email" ? t("bell.emailed") : ""}
+                        {item.channel === "telegram" ? t("bell.sentToTelegram") : ""}
                         {formatDate(item.created_at)}
                     </Text>
                 </Stack>
@@ -108,6 +110,7 @@ function Bell({
     tenantId: string;
     initialUnread: number;
 }) {
+    const { t } = useTranslation("layout");
     const [unread, setUnread] = useState(initialUnread);
     const [items, setItems] = useState<InboxItem[] | null>(null);
     const [opened, setOpened] = useState(false);
@@ -180,7 +183,9 @@ function Bell({
                         variant="subtle"
                         color="gray"
                         size="lg"
-                        aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+                        aria-label={
+                            unread ? t("bell.labelUnread", { count: unread }) : t("bell.label")
+                        }
                         onClick={() => {
                             if (!opened) void load();
                             setOpened((current) => !current);
@@ -194,7 +199,7 @@ function Bell({
             <Popover.Dropdown p={0}>
                 <Group justify="space-between" px="sm" py="xs">
                     <Text fw={600} size="sm">
-                        Notifications
+                        {t("bell.title")}
                     </Text>
                     <Button
                         size="compact-xs"
@@ -203,7 +208,7 @@ function Bell({
                         disabled={unread === 0}
                         onClick={() => void markRead()}
                     >
-                        Mark all read
+                        {t("bell.markAllRead")}
                     </Button>
                 </Group>
                 <Divider />
@@ -216,7 +221,7 @@ function Bell({
                             </Group>
                         ) : items.length === 0 ? (
                             <Text size="sm" c="dimmed" ta="center" p="md">
-                                Nothing yet.
+                                {t("bell.empty")}
                             </Text>
                         ) : (
                             items.map((item) => (
@@ -235,7 +240,7 @@ function Bell({
                     radius={0}
                     onClick={() => setOpened(false)}
                 >
-                    See all notifications
+                    {t("bell.seeAll")}
                 </Button>
             </Popover.Dropdown>
         </Popover>

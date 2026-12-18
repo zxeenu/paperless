@@ -1,6 +1,7 @@
 import { Link, router } from "@inertiajs/react";
 import { Avatar, Group, Menu, Text, UnstyledButton } from "@mantine/core";
 import { IconChevronDown, IconLogout, IconUserCircle } from "@tabler/icons-react";
+import { useTranslation } from "react-i18next";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 
 function initials(name: string) {
@@ -14,6 +15,7 @@ function initials(name: string) {
 
 /** The signed-in user, with their profile and a way to log out. */
 export default function UserMenu() {
+    const { t } = useTranslation("layout");
     const { user_name: name, tenant_id: tenantId } = useSharedPageProps();
 
     if (!name) return null;
@@ -21,7 +23,7 @@ export default function UserMenu() {
     return (
         <Menu position="bottom-end" width={200} withArrow>
             <Menu.Target>
-                <UnstyledButton aria-label="Account menu">
+                <UnstyledButton aria-label={t("userMenu.label")}>
                     <Group gap={6} wrap="nowrap">
                         <Avatar size="sm" radius="xl">
                             {initials(name)}
@@ -43,7 +45,7 @@ export default function UserMenu() {
                         href="/profile"
                         leftSection={<IconUserCircle size={16} />}
                     >
-                        Profile
+                        {t("userMenu.profile")}
                     </Menu.Item>
                 )}
                 <Menu.Item
@@ -51,7 +53,7 @@ export default function UserMenu() {
                     leftSection={<IconLogout size={16} />}
                     onClick={() => router.post("/logout")}
                 >
-                    Log out
+                    {t("userMenu.logOut")}
                 </Menu.Item>
             </Menu.Dropdown>
         </Menu>

@@ -14,6 +14,8 @@ import "@mantine/dates/styles.css";
 import "@mantine/notifications/styles.css";
 import "@mantine/nprogress/styles.css";
 
+import "./i18n";
+
 import type { components } from "@/types/api";
 import AppLayout from "./layouts/AppLayout";
 

@@ -1,6 +1,7 @@
 import { router } from "@inertiajs/react";
 import { Button, Group, Text } from "@mantine/core";
 import { IconUserShare } from "@tabler/icons-react";
+import { useTranslation } from "react-i18next";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 
 /** The strip's height, which the header grows by while impersonating. */
@@ -12,6 +13,7 @@ export function useImpersonating() {
 
 /** Keeps an impersonating user aware of who they're acting as, and lets them switch back. */
 export default function ImpersonationBanner() {
+    const { t } = useTranslation("layout");
     const { impersonator_name: impersonator, user_name: userName } = useSharedPageProps();
 
     if (!impersonator) return null;
@@ -30,10 +32,11 @@ export default function ImpersonationBanner() {
             <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
                 <IconUserShare size={18} style={{ flexShrink: 0 }} />
                 <Text size="sm" fw={500} lineClamp={1}>
-                    Impersonating {userName ?? "another user"}
+                    {t("impersonation.acting", {
+                        name: userName ?? t("impersonation.anotherUser"),
+                    })}
                     <Text span size="sm" visibleFrom="sm" inherit fw={400}>
-                        {" "}
-                        · everything you do is done as them
+                        {t("impersonation.doneAsThem")}
                     </Text>
                 </Text>
             </Group>
@@ -44,9 +47,9 @@ export default function ImpersonationBanner() {
                 style={{ flexShrink: 0 }}
                 onClick={() => router.delete("/impersonation")}
             >
-                Switch back
+                {t("impersonation.switchBack")}
                 <Text span size="xs" visibleFrom="sm" inherit>
-                    &nbsp;to {impersonator}
+                    {t("impersonation.toWhom", { name: impersonator })}
                 </Text>
             </Button>
         </Group>
