@@ -170,11 +170,8 @@ pub(crate) async fn participations(
     tenant_id: uuid::Uuid,
     user_id: uuid::Uuid,
 ) -> laravel::Result<db::Builder<DocumentWorkflowParticipant>> {
-    let mine = DocumentWorkflowParticipant::query().filter(
-        DocumentWorkflowParticipant::tenant_id.eq(tenant_id)
-            & DocumentWorkflowParticipant::user_id.eq(user_id)
-            & DocumentWorkflowParticipant::deleted_at.is_null(),
-    );
+    let mine = DocumentWorkflowParticipant::scoped(tenant_id)
+        .filter(DocumentWorkflowParticipant::user_id.eq(user_id) & DocumentWorkflowParticipant::deleted_at.is_null());
 
     // A recall pauses a workflow, so nobody is waited on, but later levels may still come.
     let (workflow_statuses, level_status) = match tab {
@@ -190,16 +187,12 @@ pub(crate) async fn participations(
         ),
     };
 
-    let workflow_ids = DocumentWorkflow::query()
-        .filter(
-            DocumentWorkflow::tenant_id.eq(tenant_id)
-                & DocumentWorkflow::status.is_in(workflow_statuses)
-                & DocumentWorkflow::deleted_at.is_null(),
-        )
+    let workflow_ids = DocumentWorkflow::scoped(tenant_id)
+        .filter(DocumentWorkflow::status.is_in(workflow_statuses) & DocumentWorkflow::deleted_at.is_null())
         .pluck(DocumentWorkflow::id)
         .await?;
 
-    let level_ids = DocumentWorkflowLevel::query()
+    let level_ids = DocumentWorkflowLevel::scoped(tenant_id)
         .filter(
             DocumentWorkflowLevel::document_workflow_id.is_in(&workflow_ids)
                 & DocumentWorkflowLevel::status.eq(level_status)

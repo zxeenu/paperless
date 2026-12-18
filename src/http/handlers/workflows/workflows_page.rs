@@ -116,12 +116,8 @@ pub async fn handler(user: Authenticated<User>, Query(filters): Query<WorkflowsQ
         None
     } else {
         Some(
-            Document::query()
-                .filter(
-                    Document::tenant_id.eq(tenant_id)
-                        & Document::kind.eq(DocumentKind::Document)
-                        & Document::original_filename.contains(search),
-                )
+            Document::scoped(tenant_id)
+                .filter(Document::kind.eq(DocumentKind::Document) & Document::original_filename.contains(search))
                 .pluck(Document::id)
                 .await?,
         )
@@ -129,8 +125,8 @@ pub async fn handler(user: Authenticated<User>, Query(filters): Query<WorkflowsQ
     // A pasted workflow or document ID finds it too, as shared from the approvals page.
     let pasted_id: Vec<uuid::Uuid> = uuid::Uuid::parse_str(search).into_iter().collect();
 
-    let visible = DocumentWorkflow::query()
-        .filter(DocumentWorkflow::tenant_id.eq(tenant_id) & DocumentWorkflow::deleted_at.is_null())
+    let visible = DocumentWorkflow::scoped(tenant_id)
+        .filter(DocumentWorkflow::deleted_at.is_null())
         .filter(DocumentWorkflow::created_by_user_id.eq(user.id) | DocumentWorkflow::id.is_in(&participating))
         .filter(filters.status.map(|status| DocumentWorkflow::status.eq(status)))
         .filter(matching_documents.as_ref().map(|document_ids| {
@@ -251,16 +247,12 @@ pub(crate) async fn participating_workflow_ids(
     tenant_id: uuid::Uuid,
     user_id: uuid::Uuid,
 ) -> laravel::Result<Vec<uuid::Uuid>> {
-    let level_ids = DocumentWorkflowParticipant::query()
-        .filter(
-            DocumentWorkflowParticipant::tenant_id.eq(tenant_id)
-                & DocumentWorkflowParticipant::user_id.eq(user_id)
-                & DocumentWorkflowParticipant::deleted_at.is_null(),
-        )
+    let level_ids = DocumentWorkflowParticipant::scoped(tenant_id)
+        .filter(DocumentWorkflowParticipant::user_id.eq(user_id) & DocumentWorkflowParticipant::deleted_at.is_null())
         .pluck(DocumentWorkflowParticipant::document_workflow_level_id)
         .await?;
 
-    DocumentWorkflowLevel::query()
+    DocumentWorkflowLevel::scoped(tenant_id)
         .filter(DocumentWorkflowLevel::id.is_in(&level_ids) & DocumentWorkflowLevel::deleted_at.is_null())
         .pluck(DocumentWorkflowLevel::document_workflow_id)
         .await

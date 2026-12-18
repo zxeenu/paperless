@@ -70,12 +70,8 @@ pub async fn handler(
         None
     } else {
         Some(
-            Document::query()
-                .filter(
-                    Document::tenant_id.eq(tenant_id)
-                        & Document::kind.eq(DocumentKind::Document)
-                        & Document::original_filename.contains(search),
-                )
+            Document::scoped(tenant_id)
+                .filter(Document::kind.eq(DocumentKind::Document) & Document::original_filename.contains(search))
                 .pluck(Document::id)
                 .await?,
         )
@@ -83,8 +79,8 @@ pub async fn handler(
     // A pasted workflow or document ID finds it too, as shared from the approvals page.
     let pasted_id: Vec<uuid::Uuid> = uuid::Uuid::parse_str(search).into_iter().collect();
 
-    let visible = DocumentWorkflow::query()
-        .filter(DocumentWorkflow::tenant_id.eq(tenant_id) & DocumentWorkflow::deleted_at.is_null())
+    let visible = DocumentWorkflow::scoped(tenant_id)
+        .filter(DocumentWorkflow::deleted_at.is_null())
         .filter(filters.status.map(|status| DocumentWorkflow::status.eq(status)))
         .filter(
             filters

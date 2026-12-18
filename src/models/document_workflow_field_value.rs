@@ -28,7 +28,11 @@ impl Hooks for DocumentWorkflowFieldValue {
         if value.get(DocumentWorkflowFieldValue::tenant_id).is_none()
             && let Some(&field_id) = value.get(DocumentWorkflowFieldValue::document_workflow_field_id)
         {
-            let tenant_id = DocumentWorkflowField::find_or_fail(field_id).await?.tenant_id;
+            // A value takes its organization from its box, so this is how it learns it.
+            let tenant_id = DocumentWorkflowField::unscoped()
+                .find_or_fail(field_id)
+                .await?
+                .tenant_id;
             value.set(DocumentWorkflowFieldValue::tenant_id, tenant_id);
         }
 

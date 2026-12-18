@@ -1,3 +1,6 @@
+// Tests read what's stored directly, across organizations, to check it.
+#![allow(clippy::disallowed_methods)]
+
 use app::models::{Permission, PermissionAssignment, PermissionName, Role, RoleAssignment, Tenant, TenantUser, User};
 use app::testing::{allow, grant};
 use laravel::testing::prelude::*;

@@ -39,7 +39,8 @@ impl Hooks for RoleAssignment {
         if assignment.get(RoleAssignment::tenant_id).is_none()
             && let Some(&role_id) = assignment.get(RoleAssignment::role_id)
         {
-            let tenant_id = Role::find_or_fail(role_id).await?.tenant_id;
+            // An assignment takes its organization from its role, so this is how it learns it.
+            let tenant_id = Role::unscoped().find_or_fail(role_id).await?.tenant_id;
             assignment.set(RoleAssignment::tenant_id, tenant_id);
         }
 

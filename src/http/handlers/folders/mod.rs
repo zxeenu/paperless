@@ -21,7 +21,8 @@ pub struct SaveFolderRequest {
 /// Matches the documents filed in the folders that are still there to see: filed and not taken
 /// out, finished uploading, and not deleted.
 pub(crate) fn filed_in(folder_ids: &[uuid::Uuid]) -> Condition {
-    let documents = Document::query()
+    // Only narrows filings that callers have already scoped to their folders.
+    let documents = Document::unscoped()
         .filter(
             Document::kind.eq(DocumentKind::Document)
                 & Document::upload_ended.is_not_null()

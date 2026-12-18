@@ -59,9 +59,11 @@ pub async fn handler(
     workflow.ensure_exists()?;
     user.authorize(DocumentWorkflowPolicy::view, &workflow).await?;
 
-    let levels = approval_levels(workflow.id).await?;
+    let levels = approval_levels(workflow.tenant_id, workflow.id).await?;
 
-    let document = Document::find_or_fail(workflow.original_document_id).await?;
+    let document = Document::scoped(workflow.tenant_id)
+        .find_or_fail(workflow.original_document_id)
+        .await?;
     let created_by = User::find_or_fail(workflow.created_by_user_id).await?;
 
     Ok(Json(WorkflowProperties {
@@ -77,14 +79,14 @@ pub async fn handler(
             .map(|approver| approver.box_count)
             .sum(),
         levels,
-        comment_count: DocumentWorkflowComment::query()
+        comment_count: DocumentWorkflowComment::scoped(workflow.tenant_id)
             .filter(
                 DocumentWorkflowComment::document_workflow_id.eq(workflow.id)
                     & DocumentWorkflowComment::deleted_at.is_null(),
             )
             .count()
             .await?,
-        recall_count: DocumentWorkflowRecall::query()
+        recall_count: DocumentWorkflowRecall::scoped(workflow.tenant_id)
             .filter(DocumentWorkflowRecall::document_workflow_id.eq(workflow.id))
             .count()
             .await?,

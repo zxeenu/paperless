@@ -1,3 +1,6 @@
+// Tests read what's stored directly, across organizations, to check it.
+#![allow(clippy::disallowed_methods)]
+
 use app::models::{
     AuditActorType, Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowComment,
     DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowRecall, RecallStatus,

@@ -18,7 +18,8 @@ const PNG_MAGIC: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
 /// The browser uploads straight to storage, so this is the first time the app sees the file.
 #[listener(queued, tries = 3)]
 pub async fn link_uploaded_signature(event: Event<SignatureUploaded>) -> laravel::Result<()> {
-    let Some(document) = Document::find(event.document_id).await? else {
+    // The event carries only the document's id; its file is checked to be in its organization's folder.
+    let Some(document) = Document::unscoped().find(event.document_id).await? else {
         return Ok(());
     };
 
@@ -27,7 +28,7 @@ pub async fn link_uploaded_signature(event: Event<SignatureUploaded>) -> laravel
     };
 
     // A retry after the link was made has nothing left to do.
-    let already_linked = UserSignatureDocument::query()
+    let already_linked = UserSignatureDocument::scoped(document.tenant_id)
         .filter(UserSignatureDocument::document_id.eq(document.id))
         .exists()
         .await?;
@@ -63,12 +64,8 @@ pub async fn link_uploaded_signature(event: Event<SignatureUploaded>) -> laravel
 
     db::transaction(async |_| {
         // The old signature is kept for workflows that were already signed with it.
-        UserSignatureDocument::query()
-            .filter(
-                UserSignatureDocument::tenant_id.eq(document.tenant_id)
-                    & UserSignatureDocument::user_id.eq(user_id)
-                    & UserSignatureDocument::deleted_at.is_null(),
-            )
+        UserSignatureDocument::scoped(document.tenant_id)
+            .filter(UserSignatureDocument::user_id.eq(user_id) & UserSignatureDocument::deleted_at.is_null())
             .update()
             .deleted_at(Some(laravel::now()))
             .await?;

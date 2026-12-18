@@ -46,7 +46,9 @@ pub async fn handler(
     Bound(recall): Bound<DocumentWorkflowRecall>,
     Valid(request): Valid<RecallDecisionRequest>,
 ) -> laravel::Result<HttpResponse> {
-    let workflow = DocumentWorkflow::find_or_fail(recall.document_workflow_id).await?;
+    let workflow = DocumentWorkflow::scoped(recall.tenant_id)
+        .find_or_fail(recall.document_workflow_id)
+        .await?;
     workflow.ensure_exists()?;
     user.authorize(DocumentWorkflowPolicy::decide_recall, &workflow).await?;
 

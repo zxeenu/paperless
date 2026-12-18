@@ -12,9 +12,10 @@ pub const SIGNING_BOXES: [WorkflowFieldType; 2] = [WorkflowFieldType::Signature,
 /// The names of the signatories who don't have a signature box yet, by workflow. Workflows
 /// where everyone has a box are left out.
 pub async fn signatories_without_boxes(
+    tenant_id: uuid::Uuid,
     workflow_ids: &[uuid::Uuid],
 ) -> laravel::Result<HashMap<uuid::Uuid, Vec<String>>> {
-    let levels = DocumentWorkflowLevel::query()
+    let levels = DocumentWorkflowLevel::scoped(tenant_id)
         .filter(
             DocumentWorkflowLevel::document_workflow_id.is_in(workflow_ids)
                 & DocumentWorkflowLevel::deleted_at.is_null(),
@@ -29,7 +30,7 @@ pub async fn signatories_without_boxes(
         .map(|level| (level.id, level.document_workflow_id))
         .collect();
 
-    let participants = DocumentWorkflowParticipant::query()
+    let participants = DocumentWorkflowParticipant::scoped(tenant_id)
         .filter(
             DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
                 & DocumentWorkflowParticipant::deleted_at.is_null(),
@@ -41,7 +42,7 @@ pub async fn signatories_without_boxes(
 
     let participant_ids: Vec<uuid::Uuid> = participants.iter().map(|participant| participant.id).collect();
 
-    let with_boxes: HashSet<uuid::Uuid> = DocumentWorkflowField::query()
+    let with_boxes: HashSet<uuid::Uuid> = DocumentWorkflowField::scoped(tenant_id)
         .filter(
             DocumentWorkflowField::document_workflow_participant_id.is_in(&participant_ids)
                 & DocumentWorkflowField::r#type.is_in(SIGNING_BOXES)

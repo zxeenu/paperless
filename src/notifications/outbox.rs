@@ -37,7 +37,8 @@ pub fn retry_delay(attempts: i32) -> laravel::time::Span {
 /// claiming each so it's queued once. Run by the scheduler every few seconds.
 pub async fn relay() -> laravel::Result<()> {
     let now = laravel::now();
-    let due = NotificationDelivery::query()
+    // Relays due deliveries for every organization.
+    let due = NotificationDelivery::unscoped()
         .filter(due_at(now.timestamp()))
         .order_by(NotificationDelivery::next_attempt_at.asc())
         .limit(BATCH)
@@ -46,7 +47,7 @@ pub async fn relay() -> laravel::Result<()> {
 
     for delivery in due {
         let claim_id = laravel::str::uuid();
-        let claimed = NotificationDelivery::query()
+        let claimed = NotificationDelivery::scoped(delivery.tenant_id)
             .filter(NotificationDelivery::id.eq(delivery.id) & due_at(now.timestamp()))
             .update()
             .claim_id(Some(claim_id))
@@ -74,7 +75,8 @@ fn due_at(now: laravel::time::Timestamp) -> laravel::db::Condition {
 /// The delivery, if `claim_id` still holds it and it's still to be sent, with the claim renewed
 /// for the send. `None` when it was sent already or the relay queued it again since.
 pub async fn take(delivery_id: uuid::Uuid, claim_id: uuid::Uuid) -> laravel::Result<Option<NotificationDelivery>> {
-    let renewed = NotificationDelivery::query()
+    // The job carries only the delivery's id.
+    let renewed = NotificationDelivery::unscoped()
         .filter(held(delivery_id, claim_id))
         .update()
         .claimed_until(Some(laravel::now().plus(CLAIM_MINUTES.minutes())))
@@ -83,7 +85,7 @@ pub async fn take(delivery_id: uuid::Uuid, claim_id: uuid::Uuid) -> laravel::Res
         return Ok(None);
     }
 
-    NotificationDelivery::query()
+    NotificationDelivery::unscoped()
         .filter(NotificationDelivery::id.eq(delivery_id))
         .with((NotificationDelivery::tenant, NotificationDelivery::user))
         .first()
@@ -109,7 +111,7 @@ pub enum Failure {
 pub async fn settle(delivery: &NotificationDelivery, outcome: Result<(), Failure>) -> laravel::Result<()> {
     let now = laravel::now();
     let attempts = delivery.attempts + 1;
-    let update = NotificationDelivery::query()
+    let update = NotificationDelivery::scoped(delivery.tenant_id)
         .filter(held(delivery.id, delivery.claim_id.unwrap_or_default()))
         .update()
         .attempts(attempts)

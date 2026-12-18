@@ -106,8 +106,8 @@ pub async fn handler(
 
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
     let known_here = TenantUser::is_member(tenant_id, user.id).await?
-        || TenantUserRemoval::query()
-            .filter(TenantUserRemoval::tenant_id.eq(tenant_id) & TenantUserRemoval::user_id.eq(user.id))
+        || TenantUserRemoval::scoped(tenant_id)
+            .filter(TenantUserRemoval::user_id.eq(user.id))
             .exists()
             .await?;
     if !known_here {

@@ -95,7 +95,7 @@ impl Tenant {
             let previous = tenant.logo_document_id;
 
             tenant.update().logo_document_id(Some(logo_document_id)).await?;
-            retire_logo(previous, by_user_id).await
+            retire_logo(self.id, previous, by_user_id).await
         })
         .await
     }
@@ -110,18 +110,22 @@ impl Tenant {
                 tenant.update().logo_document_id(None::<uuid::Uuid>).await?;
             }
 
-            retire_logo(previous, by.id).await
+            retire_logo(self.id, previous, by.id).await
         })
         .await
     }
 }
 
-async fn retire_logo(logo_document_id: Option<uuid::Uuid>, by_user_id: uuid::Uuid) -> laravel::Result<()> {
+async fn retire_logo(
+    tenant_id: uuid::Uuid,
+    logo_document_id: Option<uuid::Uuid>,
+    by_user_id: uuid::Uuid,
+) -> laravel::Result<()> {
     let Some(document_id) = logo_document_id else {
         return Ok(());
     };
 
-    let logo = Document::find_or_fail(document_id).await?;
+    let logo = Document::scoped(tenant_id).find_or_fail(document_id).await?;
 
     if logo
         .versioned_update()

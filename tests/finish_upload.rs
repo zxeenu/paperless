@@ -1,3 +1,6 @@
+// Tests read what's stored directly, across organizations, to check it.
+#![allow(clippy::disallowed_methods)]
+
 use app::events::document_uploaded::DocumentUploaded;
 use app::jobs::FinishUpload;
 use app::models::{Document, Tenant, TenantUser, User};

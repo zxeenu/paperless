@@ -34,7 +34,7 @@ pub struct FolderListItem {
 pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
 
-    let mut folders = Folder::query()
+    let mut folders = Folder::scoped(tenant_id)
         .filter(Folder::visible_to(tenant_id, user.id))
         .with(Folder::created_by_user)
         .order_by(Folder::name.asc())
@@ -43,11 +43,11 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
     folders.sort_by_key(|folder| !folder.is_owned_by(user.id));
     let folder_ids: Vec<uuid::Uuid> = folders.iter().map(|folder| folder.id).collect();
 
-    let filed = FolderDocument::query()
+    let filed = FolderDocument::scoped(tenant_id)
         .filter(filed_in(&folder_ids))
         .pluck(FolderDocument::folder_id)
         .await?;
-    let shared = FolderShare::query()
+    let shared = FolderShare::scoped(tenant_id)
         .filter(FolderShare::folder_id.is_in(&folder_ids) & FolderShare::live())
         .pluck(FolderShare::folder_id)
         .await?;

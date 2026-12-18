@@ -356,12 +356,8 @@ impl TenantNotificationSetting {
         rule: Rule,
         by_user_id: uuid::Uuid,
     ) -> laravel::Result<()> {
-        let existing = TenantNotificationSetting::query()
-            .filter(
-                TenantNotificationSetting::tenant_id.eq(tenant_id)
-                    & TenantNotificationSetting::r#type.eq(r#type)
-                    & TenantNotificationSetting::channel.eq(channel),
-            )
+        let existing = TenantNotificationSetting::scoped(tenant_id)
+            .filter(TenantNotificationSetting::r#type.eq(r#type) & TenantNotificationSetting::channel.eq(channel))
             .first()
             .await?;
 
@@ -395,12 +391,8 @@ impl TenantNotificationSetting {
         r#type: NotificationType,
         channel: NotificationChannel,
     ) -> laravel::Result<()> {
-        TenantNotificationSetting::query()
-            .filter(
-                TenantNotificationSetting::tenant_id.eq(tenant_id)
-                    & TenantNotificationSetting::r#type.eq(r#type)
-                    & TenantNotificationSetting::channel.eq(channel),
-            )
+        TenantNotificationSetting::scoped(tenant_id)
+            .filter(TenantNotificationSetting::r#type.eq(r#type) & TenantNotificationSetting::channel.eq(channel))
             .delete()
             .await?;
 
@@ -416,10 +408,9 @@ impl UserNotificationSetting {
         channel: NotificationChannel,
         enabled: bool,
     ) -> laravel::Result<()> {
-        let existing = UserNotificationSetting::query()
+        let existing = UserNotificationSetting::scoped(tenant_id)
             .filter(
-                UserNotificationSetting::tenant_id.eq(tenant_id)
-                    & UserNotificationSetting::user_id.eq(user_id)
+                UserNotificationSetting::user_id.eq(user_id)
                     & UserNotificationSetting::r#type.eq(r#type)
                     & UserNotificationSetting::channel.eq(channel),
             )
@@ -451,10 +442,9 @@ impl UserNotificationSetting {
         r#type: NotificationType,
         channel: NotificationChannel,
     ) -> laravel::Result<()> {
-        UserNotificationSetting::query()
+        UserNotificationSetting::scoped(tenant_id)
             .filter(
-                UserNotificationSetting::tenant_id.eq(tenant_id)
-                    & UserNotificationSetting::user_id.eq(user_id)
+                UserNotificationSetting::user_id.eq(user_id)
                     & UserNotificationSetting::r#type.eq(r#type)
                     & UserNotificationSetting::channel.eq(channel),
             )
@@ -478,15 +468,9 @@ impl NotificationSettings {
         let platform = PlatformNotificationSetting::query().get().await?;
         let (tenant, user) = match tenant_id {
             Some(tenant_id) => (
-                TenantNotificationSetting::query()
-                    .filter(TenantNotificationSetting::tenant_id.eq(tenant_id))
-                    .get()
-                    .await?,
-                UserNotificationSetting::query()
-                    .filter(
-                        UserNotificationSetting::tenant_id.eq(tenant_id)
-                            & UserNotificationSetting::user_id.is_in(user_ids),
-                    )
+                TenantNotificationSetting::scoped(tenant_id).get().await?,
+                UserNotificationSetting::scoped(tenant_id)
+                    .filter(UserNotificationSetting::user_id.is_in(user_ids))
                     .get()
                     .await?,
             ),

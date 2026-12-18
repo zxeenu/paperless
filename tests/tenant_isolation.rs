@@ -2,6 +2,8 @@
 //! both. Ada is an admin with every permission in organization A, and also a member of B who
 //! uploaded, created or asked for everything of B's used here. On A's domain her own permissions
 //! would allow every request, so only the organization scoping can refuse them.
+// Tests read what's stored directly, across organizations, to check it.
+#![allow(clippy::disallowed_methods)]
 
 use app::models::{
     Document, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowRecall,

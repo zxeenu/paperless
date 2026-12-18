@@ -74,10 +74,9 @@ pub async fn handler(
 
     let reason = format!("{} was removed from the organization.", user.name);
     for replacement in &request.replacements {
-        let participant = DocumentWorkflowParticipant::query()
+        let participant = DocumentWorkflowParticipant::scoped(tenant_id)
             .filter(
                 DocumentWorkflowParticipant::id.eq(replacement.participant_id)
-                    & DocumentWorkflowParticipant::tenant_id.eq(tenant_id)
                     & DocumentWorkflowParticipant::user_id.eq(user.id)
                     & DocumentWorkflowParticipant::deleted_at.is_null(),
             )

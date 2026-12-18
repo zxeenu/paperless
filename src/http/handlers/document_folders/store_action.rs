@@ -36,7 +36,7 @@ pub async fn handler(
 ) -> laravel::Result<HttpResponse> {
     document.ensure_is_document()?;
 
-    let fileable = Document::query()
+    let fileable = Document::scoped(document.tenant_id)
         .filter(Folder::fileable_by(&user, document.tenant_id).await? & Document::id.eq(document.id))
         .exists()
         .await?;
@@ -44,10 +44,9 @@ pub async fn handler(
         laravel::abort!(StatusCode::FORBIDDEN, "You can only file your own documents.");
     }
 
-    let folders = Folder::query()
+    let folders = Folder::scoped(document.tenant_id)
         .filter(
-            Folder::tenant_id.eq(document.tenant_id)
-                & Folder::id.is_in(&request.folder_ids)
+            Folder::id.is_in(&request.folder_ids)
                 & Folder::created_by_user_id.eq(user.id)
                 & Folder::deleted_at.is_null(),
         )

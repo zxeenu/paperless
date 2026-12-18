@@ -163,10 +163,9 @@ impl User {
     pub async fn active_grants(&self, tenant_id: uuid::Uuid) -> laravel::Result<Vec<ActiveGrant>> {
         let now = laravel::now();
 
-        let mut grants: Vec<ActiveGrant> = PermissionAssignment::query()
+        let mut grants: Vec<ActiveGrant> = PermissionAssignment::scoped(tenant_id)
             .filter(
-                PermissionAssignment::tenant_id.eq(tenant_id)
-                    & PermissionAssignment::user_id.eq(self.id)
+                PermissionAssignment::user_id.eq(self.id)
                     & PermissionAssignment::deactivated_at.is_null()
                     & PermissionAssignment::deleted_at.is_null()
                     & (PermissionAssignment::expires_at.is_null() | PermissionAssignment::expires_at.gt(now.clone())),
@@ -182,10 +181,9 @@ impl User {
             })
             .collect();
 
-        let assignments: Vec<RoleAssignment> = RoleAssignment::query()
+        let assignments: Vec<RoleAssignment> = RoleAssignment::scoped(tenant_id)
             .filter(
-                RoleAssignment::tenant_id.eq(tenant_id)
-                    & RoleAssignment::user_id.eq(self.id)
+                RoleAssignment::user_id.eq(self.id)
                     & RoleAssignment::deactivated_at.is_null()
                     & RoleAssignment::deleted_at.is_null()
                     & (RoleAssignment::expires_at.is_null() | RoleAssignment::expires_at.gt(now)),
@@ -203,7 +201,7 @@ impl User {
 
         if !assignments.is_empty() {
             let role_ids: Vec<uuid::Uuid> = assignments.iter().map(|assignment| assignment.role_id).collect();
-            let role_grants = RolePermission::query()
+            let role_grants = RolePermission::scoped(tenant_id)
                 .filter(
                     RolePermission::role_id.is_in(&role_ids)
                         & RolePermission::deactivated_at.is_null()

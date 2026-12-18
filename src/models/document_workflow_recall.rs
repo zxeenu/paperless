@@ -51,7 +51,8 @@ impl Hooks for DocumentWorkflowRecall {
         if recall.get(DocumentWorkflowRecall::tenant_id).is_none()
             && let Some(&parent_id) = recall.get(DocumentWorkflowRecall::document_workflow_id)
         {
-            let tenant_id = DocumentWorkflow::find_or_fail(parent_id).await?.tenant_id;
+            // A recall takes its organization from its workflow, so this is how it learns it.
+            let tenant_id = DocumentWorkflow::unscoped().find_or_fail(parent_id).await?.tenant_id;
             recall.set(DocumentWorkflowRecall::tenant_id, tenant_id);
         }
 

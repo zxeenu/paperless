@@ -1,3 +1,6 @@
+// Tests read what's stored directly, across organizations, to check it.
+#![allow(clippy::disallowed_methods)]
+
 use app::models::{Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User};
 use laravel::testing::prelude::*;
 use serde_json::json;

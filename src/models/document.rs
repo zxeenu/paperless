@@ -228,7 +228,7 @@ impl Document {
             return Ok(true);
         }
 
-        let workflows = DocumentWorkflow::query()
+        let workflows = DocumentWorkflow::scoped(self.tenant_id)
             .filter(DocumentWorkflow::original_document_id.eq(self.id) & DocumentWorkflow::deleted_at.is_null())
             .get()
             .await?;
@@ -239,7 +239,7 @@ impl Document {
 
         let workflow_ids: Vec<uuid::Uuid> = workflows.iter().map(|workflow| workflow.id).collect();
 
-        signs_in_any(&workflow_ids, user_id).await
+        signs_in_any(self.tenant_id, &workflow_ids, user_id).await
     }
 
     pub async fn rename(&self, original_filename: String) -> laravel::Result<bool> {

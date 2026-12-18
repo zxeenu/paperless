@@ -40,6 +40,9 @@ pub fn versioned(args: TokenStream, input: TokenStream) -> TokenStream {
 /// Applied to a struct, this:
 /// - Validates that the struct has a `tenant_id: Uuid` field.
 /// - Generates its `TenantOwned` implementation.
+/// - Generates `scoped(tenant_id)`, a query already filtered to one organization, and
+///   `unscoped()`, the deliberately named way around it. `clippy.toml` forbids the model's own
+///   `query()`, `find()` and the like, so every read says which of the two it is.
 #[proc_macro_attribute]
 pub fn tenant_owned(args: TokenStream, input: TokenStream) -> TokenStream {
     if !args.is_empty() {
@@ -133,19 +136,62 @@ fn tenant_owned_struct(item: ItemStruct) -> TokenStream {
     }
 
     let (impl_generics, ty_generics, where_clause) = item.generics.split_for_impl();
+    let vis = &item.vis;
+    let module = quote::format_ident!("__tenant_owned_{}", snake_case(&name.to_string()));
 
+    // `#[model]` writes `find()`, `all()` and the like on top of `query()`, which `clippy.toml`
+    // forbids for tenant-owned models. Lint levels follow where code sits, so the model and
+    // everything generated for it live in a module that allows them, re-exported as if they
+    // were declared here; the code written by hand around it keeps the lint.
     quote! {
-        #item
+        #[allow(clippy::disallowed_methods)]
+        #[doc(hidden)]
+        mod #module {
+            #[allow(unused_imports)]
+            use super::*;
 
-        impl #impl_generics crate::models::TenantOwned
+            #item
+
+            impl #impl_generics crate::models::TenantOwned
             for #name #ty_generics #where_clause
         {
             fn tenant_id(&self) -> ::laravel::db::sqlx::types::uuid::Uuid {
                 self.tenant_id
             }
         }
+
+        impl #impl_generics #name #ty_generics #where_clause {
+            /// Starts a query of this organization's rows only.
+            pub fn scoped(
+                tenant_id: ::laravel::db::sqlx::types::uuid::Uuid,
+            ) -> ::laravel::db::Builder<Self> {
+                Self::query().filter(Self::tenant_id.eq(tenant_id))
+            }
+
+            /// Starts a query of every organization's rows. Only for code that works across
+            /// organizations (platform pages, jobs over every organization), code that has only
+            /// an id to start from and checks what it loads, and tests. Say why where it's used.
+            pub fn unscoped() -> ::laravel::db::Builder<Self> {
+                Self::query()
+            }
+        }
+        }
+
+        #[allow(unused_imports)]
+        #vis use self::#module::*;
     }
     .into()
+}
+
+fn snake_case(name: &str) -> String {
+    let mut snake = String::new();
+    for (index, character) in name.chars().enumerate() {
+        if character.is_uppercase() && index > 0 {
+            snake.push('_');
+        }
+        snake.extend(character.to_lowercase());
+    }
+    snake
 }
 
 fn validate_version_field(item: &ItemStruct) -> syn::Result<()> {

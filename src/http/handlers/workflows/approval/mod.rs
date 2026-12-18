@@ -80,7 +80,8 @@ async fn decide_in_transaction(
     decided: Decided,
 ) -> laravel::Result<DocumentWorkflow> {
     // Locked, so two signatories finishing a level at once can't both advance it.
-    let workflow = DocumentWorkflow::query()
+    // Re-read under a lock; the id is of a workflow the route already checked is this organization's.
+    let workflow = DocumentWorkflow::unscoped()
         .filter(DocumentWorkflow::id.eq(workflow_id))
         .lock_for_update()
         .first()
@@ -108,7 +109,9 @@ async fn decide_in_transaction(
         Decision::Reject { reason } => Box::pin(reject(&workflow, &participant, actor, reason, confirmed_with)).await?,
     }
 
-    DocumentWorkflow::find_or_fail(workflow.id).await
+    DocumentWorkflow::scoped(workflow.tenant_id)
+        .find_or_fail(workflow.id)
+        .await
 }
 
 async fn approve(
@@ -123,7 +126,7 @@ async fn approve(
         WorkflowType::ElectronicSignature => electronic_signature::approve(workflow, participant, texts).await?,
     };
 
-    let updated = DocumentWorkflowParticipant::query()
+    let updated = DocumentWorkflowParticipant::scoped(participant.tenant_id)
         .filter(
             DocumentWorkflowParticipant::id.eq(participant.id)
                 & DocumentWorkflowParticipant::status.eq(ParticipantStatus::Pending),
@@ -154,7 +157,7 @@ async fn approve(
 /// next level, or to approved after the last. Run under the workflow's row lock, after a
 /// signatory approved or one still to decide was removed. Nothing happens while anyone's waiting.
 pub async fn advance(workflow: &DocumentWorkflow, level: &DocumentWorkflowLevel, actor: &User) -> laravel::Result<()> {
-    let still_waiting = DocumentWorkflowParticipant::query()
+    let still_waiting = DocumentWorkflowParticipant::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowParticipant::document_workflow_level_id.eq(level.id)
                 & DocumentWorkflowParticipant::status.eq(ParticipantStatus::Pending)
@@ -167,7 +170,7 @@ pub async fn advance(workflow: &DocumentWorkflow, level: &DocumentWorkflowLevel,
         return Ok(());
     }
 
-    let updated = DocumentWorkflowLevel::query()
+    let updated = DocumentWorkflowLevel::scoped(workflow.tenant_id)
         .filter(DocumentWorkflowLevel::id.eq(level.id) & DocumentWorkflowLevel::status.eq(WorkflowLevelStatus::Active))
         .update()
         .status(WorkflowLevelStatus::Approved)
@@ -175,7 +178,8 @@ pub async fn advance(workflow: &DocumentWorkflow, level: &DocumentWorkflowLevel,
         .await?;
     laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
-    let next_level = DocumentWorkflowLevel::query()
+    // Checked below, so a wrong level fails loudly.
+    let next_level = DocumentWorkflowLevel::unscoped()
         .filter(
             DocumentWorkflowLevel::document_workflow_id.eq(workflow.id)
                 & DocumentWorkflowLevel::level.gt(level.level)
@@ -195,7 +199,7 @@ pub async fn advance(workflow: &DocumentWorkflow, level: &DocumentWorkflowLevel,
 }
 
 async fn activate(workflow: &DocumentWorkflow, mut level: DocumentWorkflowLevel, actor: &User) -> laravel::Result<()> {
-    let updated = DocumentWorkflowLevel::query()
+    let updated = DocumentWorkflowLevel::scoped(workflow.tenant_id)
         .filter(DocumentWorkflowLevel::id.eq(level.id) & DocumentWorkflowLevel::status.eq(WorkflowLevelStatus::Pending))
         .update()
         .status(WorkflowLevelStatus::Active)
@@ -284,7 +288,7 @@ async fn reject(
 ) -> laravel::Result<()> {
     let now = laravel::now();
 
-    let updated = DocumentWorkflowParticipant::query()
+    let updated = DocumentWorkflowParticipant::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowParticipant::id.eq(participant.id)
                 & DocumentWorkflowParticipant::status.eq(ParticipantStatus::Pending),
@@ -299,7 +303,7 @@ async fn reject(
         .await?;
     laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
-    DocumentWorkflowLevel::query()
+    DocumentWorkflowLevel::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowLevel::document_workflow_id.eq(workflow.id)
                 & DocumentWorkflowLevel::level.gt(workflow.current_level.unwrap_or_default())

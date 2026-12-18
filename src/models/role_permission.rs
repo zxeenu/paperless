@@ -36,7 +36,8 @@ impl Hooks for RolePermission {
         if grant.get(RolePermission::tenant_id).is_none()
             && let Some(&role_id) = grant.get(RolePermission::role_id)
         {
-            let tenant_id = Role::find_or_fail(role_id).await?.tenant_id;
+            // A grant takes its organization from its role, so this is how it learns it.
+            let tenant_id = Role::unscoped().find_or_fail(role_id).await?.tenant_id;
             grant.set(RolePermission::tenant_id, tenant_id);
         }
 

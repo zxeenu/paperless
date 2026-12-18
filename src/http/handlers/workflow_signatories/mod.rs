@@ -36,7 +36,7 @@ async fn add_in_transaction(
 ) -> laravel::Result<()> {
     let workflow = locked(workflow_id).await?;
 
-    let level = DocumentWorkflowLevel::query()
+    let level = DocumentWorkflowLevel::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowLevel::document_workflow_id.eq(workflow.id)
                 & DocumentWorkflowLevel::level.eq(number)
@@ -127,7 +127,8 @@ pub async fn replace(
     user_id: uuid::Uuid,
     reason: String,
 ) -> laravel::Result<()> {
-    let participant = DocumentWorkflowParticipant::query()
+    // Checked below against the workflow, which the route already checked is this organization's.
+    let participant = DocumentWorkflowParticipant::unscoped()
         .filter(DocumentWorkflowParticipant::id.eq(participant_id))
         .with(DocumentWorkflowParticipant::document_workflow_level)
         .first()
@@ -181,13 +182,13 @@ async fn remove_in_transaction(
 ) -> laravel::Result<()> {
     let workflow = locked(workflow_id).await?;
 
-    let participant = DocumentWorkflowParticipant::query()
+    let participant = DocumentWorkflowParticipant::scoped(workflow.tenant_id)
         .filter(DocumentWorkflowParticipant::id.eq(participant_id) & DocumentWorkflowParticipant::deleted_at.is_null())
         .with(DocumentWorkflowParticipant::user)
         .first()
         .await?
         .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
-    let level = DocumentWorkflowLevel::query()
+    let level = DocumentWorkflowLevel::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowLevel::id.eq(participant.document_workflow_level_id)
                 & DocumentWorkflowLevel::document_workflow_id.eq(workflow.id)
@@ -201,11 +202,11 @@ async fn remove_in_transaction(
     workflow.ensure_can_remove(&level, &participant).await?;
 
     // They never signed, so their boxes hold nothing to keep.
-    DocumentWorkflowField::query()
+    DocumentWorkflowField::scoped(workflow.tenant_id)
         .filter(DocumentWorkflowField::document_workflow_participant_id.eq(participant.id))
         .delete()
         .await?;
-    let updated = DocumentWorkflowParticipant::query()
+    let updated = DocumentWorkflowParticipant::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowParticipant::id.eq(participant.id)
                 & DocumentWorkflowParticipant::status.eq(ParticipantStatus::Pending)
@@ -259,7 +260,8 @@ async fn remove_in_transaction(
 }
 
 async fn locked(workflow_id: uuid::Uuid) -> laravel::Result<DocumentWorkflow> {
-    let workflow = DocumentWorkflow::query()
+    // Re-read under a lock; the id is of a workflow the route already checked is this organization's.
+    let workflow = DocumentWorkflow::unscoped()
         .filter(DocumentWorkflow::id.eq(workflow_id))
         .lock_for_update()
         .first()
@@ -272,14 +274,14 @@ async fn locked(workflow_id: uuid::Uuid) -> laravel::Result<DocumentWorkflow> {
 
 /// Whether `user_id` has a place in the workflow, at any level, decided or not.
 async fn signs_in(workflow: &DocumentWorkflow, user_id: uuid::Uuid) -> laravel::Result<bool> {
-    let level_ids = DocumentWorkflowLevel::query()
+    let level_ids = DocumentWorkflowLevel::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowLevel::document_workflow_id.eq(workflow.id) & DocumentWorkflowLevel::deleted_at.is_null(),
         )
         .pluck(DocumentWorkflowLevel::id)
         .await?;
 
-    DocumentWorkflowParticipant::query()
+    DocumentWorkflowParticipant::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
                 & DocumentWorkflowParticipant::user_id.eq(user_id)

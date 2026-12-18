@@ -60,7 +60,8 @@ pub async fn handler(
 ) -> laravel::Result<Page> {
     let settings = NotificationSettings::load(None, &[]).await?;
     let paginator = deliveries(narrowed(
-        NotificationDelivery::query().filter(
+        // The platform's page lists deliveries in every organization.
+        NotificationDelivery::unscoped().filter(
             filters
                 .tenant_id
                 .map(|tenant_id| NotificationDelivery::tenant_id.eq(tenant_id)),

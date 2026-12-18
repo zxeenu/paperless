@@ -56,8 +56,8 @@ pub async fn handler(
 /// "Copy of {name}", numbered when that is taken.
 async fn free_copy_name(tenant_id: uuid::Uuid, name: &str) -> laravel::Result<String> {
     let base = format!("Copy of {name}");
-    let taken = Role::query()
-        .filter(Role::tenant_id.eq(tenant_id) & Role::deleted_at.is_null() & Role::name.starts_with(&base))
+    let taken = Role::scoped(tenant_id)
+        .filter(Role::deleted_at.is_null() & Role::name.starts_with(&base))
         .pluck(Role::name)
         .await?;
 

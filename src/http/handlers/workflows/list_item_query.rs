@@ -22,7 +22,7 @@ pub async fn handler(
     workflow.ensure_exists()?;
     user.authorize(DocumentWorkflowPolicy::view, &workflow).await?;
 
-    let workflow = with_list_details(DocumentWorkflow::query())
+    let workflow = with_list_details(DocumentWorkflow::scoped(workflow.tenant_id))
         .filter(DocumentWorkflow::id.eq(workflow.id))
         .first_or_fail()
         .await?;

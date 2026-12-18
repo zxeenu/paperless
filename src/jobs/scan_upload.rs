@@ -45,7 +45,9 @@ impl ScanUpload {
 
 /// The document, if it still waits for a scan.
 async fn waiting(document_id: uuid::Uuid) -> laravel::Result<Option<Document>> {
-    Ok(Document::find(document_id)
+    // The job carries only the document's id.
+    Ok(Document::unscoped()
+        .find(document_id)
         .await?
         .filter(|document| document.deleted_at.is_none() && document.scan_status.awaits_scan()))
 }

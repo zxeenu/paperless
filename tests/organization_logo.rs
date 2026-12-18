@@ -1,3 +1,6 @@
+// Tests read what's stored directly, across organizations, to check it.
+#![allow(clippy::disallowed_methods)]
+
 use app::config::{domains::Domains, rustfs::RustFs};
 use app::events::logos::LogoProcessed;
 use app::events::user_notified::UserNotified;

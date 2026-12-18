@@ -82,8 +82,8 @@ pub(crate) async fn ensure_name_is_free(
     name: &str,
     except: Option<uuid::Uuid>,
 ) -> laravel::Result<()> {
-    let taken = Role::query()
-        .filter(Role::tenant_id.eq(tenant_id) & Role::name.eq(name) & Role::deleted_at.is_null())
+    let taken = Role::scoped(tenant_id)
+        .filter(Role::name.eq(name) & Role::deleted_at.is_null())
         .filter(except.map(|id| Role::id.ne(id)))
         .exists()
         .await?;

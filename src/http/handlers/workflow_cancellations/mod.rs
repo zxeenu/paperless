@@ -25,7 +25,8 @@ pub async fn cancel(workflow_id: uuid::Uuid, actor: &User, reason: String) -> la
 }
 
 async fn cancel_in_transaction(workflow_id: uuid::Uuid, actor: &User, reason: String) -> laravel::Result<()> {
-    let workflow = DocumentWorkflow::query()
+    // Re-read under a lock; the id is of a workflow the route already checked is this organization's.
+    let workflow = DocumentWorkflow::unscoped()
         .filter(DocumentWorkflow::id.eq(workflow_id))
         .lock_for_update()
         .first()
@@ -34,7 +35,7 @@ async fn cancel_in_transaction(workflow_id: uuid::Uuid, actor: &User, reason: St
     workflow.ensure_allows(WorkflowAction::Cancel)?;
     let now = laravel::now();
 
-    DocumentWorkflowRecall::query()
+    DocumentWorkflowRecall::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowRecall::document_workflow_id.eq(workflow.id)
                 & DocumentWorkflowRecall::status.eq(RecallStatus::Pending),
@@ -45,7 +46,7 @@ async fn cancel_in_transaction(workflow_id: uuid::Uuid, actor: &User, reason: St
         .await?;
 
     // A recall request leaves `current_level` alone, so it's where the workflow stopped either way.
-    DocumentWorkflowLevel::query()
+    DocumentWorkflowLevel::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowLevel::document_workflow_id.eq(workflow.id)
                 & DocumentWorkflowLevel::level.gt(workflow.current_level.unwrap_or_default())
@@ -85,13 +86,13 @@ async fn cancel_in_transaction(workflow_id: uuid::Uuid, actor: &User, reason: St
 
 /// Tells the creator and every signatory, at any level, that it was cancelled and why.
 async fn tell_everyone_involved(workflow: &DocumentWorkflow, actor: &User, reason: &str) -> laravel::Result<()> {
-    let level_ids = DocumentWorkflowLevel::query()
+    let level_ids = DocumentWorkflowLevel::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowLevel::document_workflow_id.eq(workflow.id) & DocumentWorkflowLevel::deleted_at.is_null(),
         )
         .pluck(DocumentWorkflowLevel::id)
         .await?;
-    let mut people = DocumentWorkflowParticipant::query()
+    let mut people = DocumentWorkflowParticipant::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
                 & DocumentWorkflowParticipant::deleted_at.is_null(),

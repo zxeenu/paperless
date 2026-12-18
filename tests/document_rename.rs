@@ -1,3 +1,6 @@
+// Tests read what's stored directly, across organizations, to check it.
+#![allow(clippy::disallowed_methods)]
+
 use std::time::Duration;
 
 use app::models::{Document, Lockable, Tenant, TenantUser, User};

@@ -24,7 +24,8 @@ pub struct CheckStaleUploads;
 #[job]
 impl CheckStaleUploads {
     pub async fn handle(self) -> laravel::Result<()> {
-        let stale = Document::query()
+        // Looks for stalled uploads in every organization.
+        let stale = Document::unscoped()
             .filter(
                 Document::kind.is_in([DocumentKind::Document, DocumentKind::Signature, DocumentKind::Logo])
                     & Document::upload_ended.is_null()
@@ -58,7 +59,8 @@ pub const RESCAN_FAILED_AFTER_MINUTES: i64 = 30;
 /// Queues scans again: ones queued long ago that never answered, and failed ones, so uploads
 /// become available once the scanner is back.
 async fn rescan() -> laravel::Result<()> {
-    let waiting = Document::query()
+    // Looks for uploads waiting on the scanner in every organization.
+    let waiting = Document::unscoped()
         .filter(
             Document::deleted_at.is_null()
                 & ((Document::scan_status.eq(ScanStatus::Pending)

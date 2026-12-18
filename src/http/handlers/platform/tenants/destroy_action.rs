@@ -38,15 +38,7 @@ pub async fn handler(
             "Remove its members before deleting the organization."
         );
     }
-    if Document::query()
-        .filter(Document::tenant_id.eq(tenant.id))
-        .exists()
-        .await?
-        || UserSignatureDocument::query()
-            .filter(UserSignatureDocument::tenant_id.eq(tenant.id))
-            .exists()
-            .await?
-    {
+    if Document::scoped(tenant.id).exists().await? || UserSignatureDocument::scoped(tenant.id).exists().await? {
         laravel::abort!(
             StatusCode::CONFLICT,
             "The organization has documents or signatures, so it can't be deleted."
@@ -55,41 +47,17 @@ pub async fn handler(
 
     let id = tenant.id;
     db::transaction(async |_| {
-        PermissionAssignment::query()
-            .filter(PermissionAssignment::tenant_id.eq(id))
-            .delete()
-            .await?;
-        RoleAssignment::query()
-            .filter(RoleAssignment::tenant_id.eq(id))
-            .delete()
-            .await?;
-        RolePermission::query()
-            .filter(RolePermission::tenant_id.eq(id))
-            .delete()
-            .await?;
-        Role::query().filter(Role::tenant_id.eq(id)).delete().await?;
-        TenantPermission::query()
-            .filter(TenantPermission::tenant_id.eq(id))
-            .delete()
-            .await?;
-        FolderShare::query()
-            .filter(FolderShare::tenant_id.eq(id))
-            .delete()
-            .await?;
-        FolderDocument::query()
-            .filter(FolderDocument::tenant_id.eq(id))
-            .delete()
-            .await?;
-        Folder::query().filter(Folder::tenant_id.eq(id)).delete().await?;
-        GroupMember::query()
-            .filter(GroupMember::tenant_id.eq(id))
-            .delete()
-            .await?;
-        GroupShareGrant::query()
-            .filter(GroupShareGrant::tenant_id.eq(id))
-            .delete()
-            .await?;
-        Group::query().filter(Group::tenant_id.eq(id)).delete().await?;
+        PermissionAssignment::scoped(id).delete().await?;
+        RoleAssignment::scoped(id).delete().await?;
+        RolePermission::scoped(id).delete().await?;
+        Role::scoped(id).delete().await?;
+        TenantPermission::scoped(id).delete().await?;
+        FolderShare::scoped(id).delete().await?;
+        FolderDocument::scoped(id).delete().await?;
+        Folder::scoped(id).delete().await?;
+        GroupMember::scoped(id).delete().await?;
+        GroupShareGrant::scoped(id).delete().await?;
+        Group::scoped(id).delete().await?;
         FeatureChange::query()
             .filter(FeatureChange::tenant_id.eq(id))
             .delete()

@@ -41,8 +41,8 @@ impl Group {
 
     /// Matches the tenant's groups that haven't been deleted and that the user is in.
     pub fn with_member(tenant_id: uuid::Uuid, user_id: uuid::Uuid) -> Condition {
-        let memberships = GroupMember::query()
-            .filter(GroupMember::tenant_id.eq(tenant_id) & GroupMember::user_id.eq(user_id))
+        let memberships = GroupMember::scoped(tenant_id)
+            .filter(GroupMember::user_id.eq(user_id))
             .select_column(GroupMember::group_id);
 
         Group::active_in(tenant_id) & Group::id.is_in(memberships)
@@ -60,10 +60,10 @@ impl Group {
     /// The groups in the tenant the user may share things with: every group for those who manage
     /// groups, otherwise the ones an admin granted them.
     pub async fn shareable_by(user: &User, tenant_id: uuid::Uuid) -> laravel::Result<Vec<Group>> {
-        let mut groups = Group::query().filter(Group::active_in(tenant_id));
+        let mut groups = Group::scoped(tenant_id).filter(Group::active_in(tenant_id));
         if !user.has_permission(tenant_id, PermissionName::ManageGroups).await? {
-            let granted = GroupShareGrant::query()
-                .filter(GroupShareGrant::tenant_id.eq(tenant_id) & GroupShareGrant::user_id.eq(user.id))
+            let granted = GroupShareGrant::scoped(tenant_id)
+                .filter(GroupShareGrant::user_id.eq(user.id))
                 .pluck(GroupShareGrant::group_id)
                 .await?;
             groups = groups.filter(Group::id.is_in(&granted));
@@ -74,11 +74,11 @@ impl Group {
 
     /// Makes exactly `user_ids` the group's members.
     pub async fn sync_members(&self, user_ids: &[uuid::Uuid]) -> laravel::Result<()> {
-        GroupMember::query()
+        GroupMember::scoped(self.tenant_id)
             .filter(GroupMember::group_id.eq(self.id) & GroupMember::user_id.is_not_in(user_ids))
             .delete()
             .await?;
-        let current = GroupMember::query()
+        let current = GroupMember::scoped(self.tenant_id)
             .filter(GroupMember::group_id.eq(self.id))
             .pluck(GroupMember::user_id)
             .await?;
@@ -97,11 +97,11 @@ impl Group {
 
     /// Makes exactly `user_ids` the people who may share with the group.
     pub async fn sync_share_grants(&self, user_ids: &[uuid::Uuid]) -> laravel::Result<()> {
-        GroupShareGrant::query()
+        GroupShareGrant::scoped(self.tenant_id)
             .filter(GroupShareGrant::group_id.eq(self.id) & GroupShareGrant::user_id.is_not_in(user_ids))
             .delete()
             .await?;
-        let current = GroupShareGrant::query()
+        let current = GroupShareGrant::scoped(self.tenant_id)
             .filter(GroupShareGrant::group_id.eq(self.id))
             .pluck(GroupShareGrant::user_id)
             .await?;

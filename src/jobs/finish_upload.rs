@@ -16,7 +16,8 @@ pub struct FinishUpload {
 #[job(tries = 4, backoff = [10.seconds(), 1.minutes(), 5.minutes()], timeout = 2.minutes())]
 impl FinishUpload {
     pub async fn handle(self) -> laravel::Result<()> {
-        let Some(document) = Document::query()
+        // Storage's webhook knows only the file's key; finishing checks the key is in its organization's folder.
+        let Some(document) = Document::unscoped()
             .filter(Document::storage_key.eq(&self.key))
             .first()
             .await?

@@ -17,7 +17,8 @@ pub struct PurgeQuarantine;
 impl PurgeQuarantine {
     pub async fn handle(self) -> laravel::Result<()> {
         let days = laravel::config().section::<ClamAv>().quarantine_retention_days;
-        let expired = Document::query()
+        // Purges quarantined files in every organization.
+        let expired = Document::unscoped()
             .filter(
                 Document::quarantined_at.lt(laravel::now().minus(days.days()))
                     & Document::quarantine_deleted_at.is_null(),

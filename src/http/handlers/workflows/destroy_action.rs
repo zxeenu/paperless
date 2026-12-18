@@ -43,7 +43,8 @@ pub async fn handler(
 pub(crate) async fn discard(workflow_id: uuid::Uuid, actor: &User) -> laravel::Result<()> {
     db::transaction(async |_| {
         // Locked and checked again, so a start that got in first wins and this answers 409.
-        let workflow = DocumentWorkflow::query()
+        // Re-read under a lock; the id is of a workflow the route already checked is this organization's.
+        let workflow = DocumentWorkflow::unscoped()
             .filter(DocumentWorkflow::id.eq(workflow_id))
             .lock_for_update()
             .first()

@@ -205,15 +205,9 @@ Nothing that was committed should lose its message because a send failed. Email 
     - [ ] `ENABLE` and `FORCE ROW LEVEL SECURITY` on every tenant-owned table, with a policy per table: `USING (tenant_id = current_setting('app.tenant_id', true)::uuid)`, and `WITH CHECK` the same for writes. Decide the tables without one: the framework's (`jobs`, `cache`, `sessions` and the like), `users`, and audit tables whose `tenant_id` is null for platform entries.
     - [ ] Set the organization per transaction with `SET LOCAL app.tenant_id`, never a session-wide `SET`, so it can't carry over to the next request on a pooled connection. Check what the framework offers first: its pool's `initialize` runs once per connection, not per checkout, so this may mean running each request and job in a transaction, or setting and resetting the value around each checkout.
     - [ ] Fail closed: with no organization set, tenant-owned tables return no rows and refuse writes. A test on Postgres proves it, and one that a forgotten filter returns only the current organization's rows.
-    - [ ] A separate role with `BYPASSRLS` for platform-admin pages and jobs that work across organizations (the health check, storage audit, purges), used only on those paths, never in a normal request. Its grants come from `db:grants` like `app_user`'s.
+    - [ ] A separate role with `BYPASSRLS` for platform-admin pages and jobs that work across organizations (the health check, storage audit, purges), used only on those paths, never in a normal request. The `unscoped()` calls mark them; those that only start from an id (jobs, listeners, the storage webhook, the creating hooks) can set the organization instead once they know it. Its grants come from `db:grants` like `app_user`'s.
     - [ ] Queued jobs set the organization from the context they were dispatched with (`tenant_id` is already carried as hidden context), and fail closed without it.
     - [ ] Do it with the rest of `app_user`'s grants (`DELETE` only where the app needs it, under Deployment and operations), since both change what `app_user` can reach and `db:grants` applies both.
-
-- [ ] **Tenant scoping in the types,** so an unscoped query of a tenant-owned model doesn't compile by accident, beside row-level security above (that catches it at runtime, this at review).
-    - [ ] `#[tenant_owned]` (`crates/model-macros`) generates `Model::scoped(tenant_id)`, a query already filtered to the organization, for each of the 24 tenant-owned models.
-    - [ ] Keep the unscoped `query()` out of reach. It comes from the framework's `#[model]`, not our macro, so it can't simply be dropped: check whether `#[model]` can make it private, or else forbid `query()` on tenant-owned models with clippy's `disallowed-methods` or a CI check.
-    - [ ] One deliberately named way around it, such as `unscoped_for_platform()`, for platform pages and jobs that work across organizations; easy to grep for in review, and paired with the `BYPASSRLS` role.
-    - [ ] Load with scoped queries where code now loads and then checks, such as `owned_by` in `src/signing/mod.rs`. Keep its refusal, though: a record of another organization there is a bug that must stop the signed copy and alert ops, not a row to filter out silently and leave a signatory off the copy.
 
 - [ ] Department-head access to workflows and documents: define who counts as a department head, then widen the policies (`src/models/document_workflow.rs` notes where).
 
@@ -274,7 +268,7 @@ The full design is in [`docs/workflow-actions.md`](docs/workflow-actions.md). Si
 
 ## Deployment and operations
 
-- [ ] **Semgrep rules of our own** in `.semgrep/` (the CI job picks them up), each with a test file of code it must and mustn't flag, for mistakes no public rule knows: a tenant-owned model queried without a `tenant_id` filter (until Tenant scoping in the types makes it a compile error), `format!` inside `db::query!`, a route binding a tenant-owned model without `EnsureTenantOwnership`, a bare status number in `abort!` or `responses(...)`.
+- [ ] **Semgrep rules of our own** in `.semgrep/` (the CI job picks them up), each with a test file of code it must and mustn't flag, for mistakes no public rule knows: `format!` inside `db::query!`, a route binding a tenant-owned model without `EnsureTenantOwnership`, a bare status number in `abort!` or `responses(...)`.
 - [ ] **CodeQL once it's free here:** it follows data across files, which Semgrep's free version doesn't, but on a private repository it needs GitHub Code Security. Add `codeql.yml` (Rust, JavaScript/TypeScript, Actions; `security-extended`) when the repository goes public or that's enabled.
 - [ ] **Replace the unmaintained crates `deny.toml` accepts,** then drop their `ignore` entries:
     - [ ] `rustybuzz` and `ttf-parser` in `src/signing/fonts.rs` (Thaana shaping and font parsing): move to `harfrust` and `skrifa`, keeping the fonts tests passing (fili on their letters, copyable text).

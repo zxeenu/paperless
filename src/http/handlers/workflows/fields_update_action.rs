@@ -99,7 +99,7 @@ pub async fn handler(
 
     replace_fields(&workflow, &user, placing, &placeable, &request.fields).await?;
 
-    let every_box = DocumentWorkflowField::query()
+    let every_box = DocumentWorkflowField::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowField::document_workflow_participant_id.is_in(
                 participants
@@ -182,14 +182,14 @@ pub async fn authorize_placing(user: &User, workflow: &DocumentWorkflow) -> lara
 }
 
 async fn participants(workflow: &DocumentWorkflow) -> laravel::Result<Vec<DocumentWorkflowParticipant>> {
-    let level_ids = DocumentWorkflowLevel::query()
+    let level_ids = DocumentWorkflowLevel::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowLevel::document_workflow_id.eq(workflow.id) & DocumentWorkflowLevel::deleted_at.is_null(),
         )
         .pluck(DocumentWorkflowLevel::id)
         .await?;
 
-    DocumentWorkflowParticipant::query()
+    DocumentWorkflowParticipant::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
                 & DocumentWorkflowParticipant::deleted_at.is_null(),
@@ -245,7 +245,7 @@ async fn replace_fields(
 ) -> laravel::Result<Vec<DocumentWorkflowField>> {
     db::transaction(async |_| {
         // Checked again under the lock that starting takes, so boxes never change once it starts.
-        DocumentWorkflow::query()
+        DocumentWorkflow::scoped(workflow.tenant_id)
             .filter(DocumentWorkflow::id.eq(workflow.id))
             .lock_for_update()
             .first()
@@ -253,10 +253,10 @@ async fn replace_fields(
             .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?
             .ensure_allows(placing.action())?;
 
-        let before = box_counts(participant_ids).await?;
+        let before = box_counts(workflow.tenant_id, participant_ids).await?;
 
         // A draft has no decisions to preserve, so its boxes are replaced rather than soft-deleted.
-        DocumentWorkflowField::query()
+        DocumentWorkflowField::scoped(workflow.tenant_id)
             .filter(DocumentWorkflowField::document_workflow_participant_id.is_in(participant_ids))
             .delete()
             .await?;
@@ -291,9 +291,12 @@ async fn replace_fields(
     .await
 }
 
-async fn box_counts(participant_ids: &[uuid::Uuid]) -> laravel::Result<HashMap<uuid::Uuid, usize>> {
+async fn box_counts(
+    tenant_id: uuid::Uuid,
+    participant_ids: &[uuid::Uuid],
+) -> laravel::Result<HashMap<uuid::Uuid, usize>> {
     let mut counts = HashMap::new();
-    for participant_id in DocumentWorkflowField::query()
+    for participant_id in DocumentWorkflowField::scoped(tenant_id)
         .filter(DocumentWorkflowField::document_workflow_participant_id.is_in(participant_ids))
         .pluck(DocumentWorkflowField::document_workflow_participant_id)
         .await?
@@ -312,8 +315,8 @@ async fn record_placement(
     participant_ids: &[uuid::Uuid],
     before: &HashMap<uuid::Uuid, usize>,
 ) -> laravel::Result<()> {
-    let after = box_counts(participant_ids).await?;
-    let participants = DocumentWorkflowParticipant::query()
+    let after = box_counts(workflow.tenant_id, participant_ids).await?;
+    let participants = DocumentWorkflowParticipant::scoped(workflow.tenant_id)
         .filter(DocumentWorkflowParticipant::id.is_in(participant_ids))
         .with(DocumentWorkflowParticipant::user)
         .order_by(DocumentWorkflowParticipant::created_at.asc())
@@ -356,8 +359,8 @@ async fn tell_who_can_sign_now(
     participant_ids: &[uuid::Uuid],
     before: &HashMap<uuid::Uuid, usize>,
 ) -> laravel::Result<()> {
-    let after = box_counts(participant_ids).await?;
-    let Some(active) = DocumentWorkflowLevel::query()
+    let after = box_counts(workflow.tenant_id, participant_ids).await?;
+    let Some(active) = DocumentWorkflowLevel::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowLevel::document_workflow_id.eq(workflow.id)
                 & DocumentWorkflowLevel::status.eq(WorkflowLevelStatus::Active)
@@ -369,7 +372,7 @@ async fn tell_who_can_sign_now(
         return Ok(());
     };
 
-    let ready: Vec<uuid::Uuid> = DocumentWorkflowParticipant::query()
+    let ready: Vec<uuid::Uuid> = DocumentWorkflowParticipant::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowParticipant::id.is_in(participant_ids)
                 & DocumentWorkflowParticipant::document_workflow_level_id.eq(active.id),

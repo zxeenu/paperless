@@ -68,12 +68,8 @@ impl UserCreationRequest {
 
     /// The organization's invitations still waiting to be accepted, soonest to expire first.
     pub async fn open_in(tenant_id: uuid::Uuid) -> laravel::Result<Vec<Self>> {
-        Self::query()
-            .filter(
-                Self::tenant_id.eq(tenant_id)
-                    & Self::status.eq(CreationRequestStatus::Pending)
-                    & Self::expires_at.gt(laravel::now().timestamp()),
-            )
+        Self::scoped(tenant_id)
+            .filter(Self::status.eq(CreationRequestStatus::Pending) & Self::expires_at.gt(laravel::now().timestamp()))
             .order_by(Self::expires_at.asc())
             .get()
             .await
@@ -81,10 +77,9 @@ impl UserCreationRequest {
 
     /// Whether `email` has an invitation to the organization still waiting to be accepted.
     pub async fn is_open_for(tenant_id: uuid::Uuid, email: &str) -> laravel::Result<bool> {
-        Self::query()
+        Self::scoped(tenant_id)
             .filter(
-                Self::tenant_id.eq(tenant_id)
-                    & Self::email.eq(email)
+                Self::email.eq(email)
                     & Self::status.eq(CreationRequestStatus::Pending)
                     & Self::expires_at.gt(laravel::now().timestamp()),
             )
@@ -95,7 +90,8 @@ impl UserCreationRequest {
     /// The open invitation a link's token belongs to, or `None` for one that's unknown, used,
     /// revoked or expired, which are all told apart from nothing.
     pub async fn find_open(token: &str) -> laravel::Result<Option<Self>> {
-        let invitation = Self::query()
+        // Invitations are found by their token, before anyone is signed in or in an organization.
+        let invitation = Self::unscoped()
             .filter(Self::token_hash.eq(token_hash(token)))
             .first()
             .await?;
@@ -113,7 +109,7 @@ impl UserCreationRequest {
         let token = new_token();
         self.token_hash = token_hash(&token);
         self.expires_at = new_expiry();
-        Self::query()
+        Self::scoped(self.tenant_id)
             .filter(Self::id.eq(self.id))
             .update()
             .token_hash(self.token_hash.clone())
@@ -124,7 +120,7 @@ impl UserCreationRequest {
     }
 
     pub async fn revoke(&self, by_user_id: uuid::Uuid) -> laravel::Result<()> {
-        Self::query()
+        Self::scoped(self.tenant_id)
             .filter(Self::id.eq(self.id))
             .update()
             .status(CreationRequestStatus::Revoked)
@@ -151,7 +147,7 @@ impl UserCreationRequest {
                 return Ok(None);
             }
 
-            let claimed = Self::query()
+            let claimed = Self::scoped(self.tenant_id)
                 .filter(Self::id.eq(self.id) & Self::status.eq(CreationRequestStatus::Pending))
                 .update()
                 .status(CreationRequestStatus::Accepted)
@@ -176,7 +172,7 @@ impl UserCreationRequest {
                 }
                 (None, None) => unreachable!("checked above"),
             };
-            Self::query()
+            Self::scoped(self.tenant_id)
                 .filter(Self::id.eq(self.id))
                 .update()
                 .accepted_user_id(Some(user.id))

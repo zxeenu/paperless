@@ -29,7 +29,9 @@ pub async fn handler(
     }
     user.authorize(UserSignatureDocumentPolicy::view, &signature).await?;
 
-    let image = Document::find_or_fail(signature.document_id).await?;
+    let image = Document::scoped(signature.tenant_id)
+        .find_or_fail(signature.document_id)
+        .await?;
     if fetches_from_the_start(&request) {
         DocumentDownload::record(&user, &image, &image, None, DownloadAction::Opened).await?;
     }

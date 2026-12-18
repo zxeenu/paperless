@@ -54,14 +54,12 @@ impl RecallApprovalPolicy {
     /// The organization's scope, and the members it lists. The list is kept while the scope is
     /// something else, so switching back to `selected` restores it.
     pub async fn of(tenant_id: uuid::Uuid) -> laravel::Result<(RecallApprovalScope, Vec<uuid::Uuid>)> {
-        let scope = RecallApprovalPolicy::query()
-            .filter(RecallApprovalPolicy::tenant_id.eq(tenant_id))
+        let scope = RecallApprovalPolicy::scoped(tenant_id)
             .first()
             .await?
             .map(|policy| policy.scope)
             .unwrap_or_default();
-        let members = RecallApprovalMember::query()
-            .filter(RecallApprovalMember::tenant_id.eq(tenant_id))
+        let members = RecallApprovalMember::scoped(tenant_id)
             .pluck(RecallApprovalMember::user_id)
             .await?;
 
@@ -87,13 +85,9 @@ impl RecallApprovalPolicy {
         by_user_id: uuid::Uuid,
     ) -> laravel::Result<()> {
         db::transaction(async |_| {
-            match RecallApprovalPolicy::query()
-                .filter(RecallApprovalPolicy::tenant_id.eq(tenant_id))
-                .first()
-                .await?
-            {
+            match RecallApprovalPolicy::scoped(tenant_id).first().await? {
                 Some(policy) => {
-                    RecallApprovalPolicy::query()
+                    RecallApprovalPolicy::scoped(tenant_id)
                         .filter(RecallApprovalPolicy::id.eq(policy.id))
                         .update()
                         .scope(scope)
@@ -110,10 +104,7 @@ impl RecallApprovalPolicy {
                 }
             }
 
-            RecallApprovalMember::query()
-                .filter(RecallApprovalMember::tenant_id.eq(tenant_id))
-                .delete()
-                .await?;
+            RecallApprovalMember::scoped(tenant_id).delete().await?;
             for &user_id in user_ids {
                 create!(RecallApprovalMember {
                     tenant_id: tenant_id,

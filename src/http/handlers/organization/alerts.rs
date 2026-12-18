@@ -55,11 +55,8 @@ const MALWARE_ALERT_DAYS: i64 = 7;
 /// Uploads quarantined for malware this past week, linked to each uploader's log: their computer
 /// or account may be compromised.
 async fn recent_malware(tenant_id: uuid::Uuid) -> laravel::Result<Option<OrganizationAlert>> {
-    let found = Document::query()
-        .filter(
-            Document::tenant_id.eq(tenant_id)
-                & Document::quarantined_at.ge(laravel::now().minus(MALWARE_ALERT_DAYS.days())),
-        )
+    let found = Document::scoped(tenant_id)
+        .filter(Document::quarantined_at.ge(laravel::now().minus(MALWARE_ALERT_DAYS.days())))
         .with(Document::created_by_user)
         .order_by(Document::quarantined_at.desc())
         .get()

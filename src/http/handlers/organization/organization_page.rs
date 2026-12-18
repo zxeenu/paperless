@@ -79,20 +79,16 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     let tenant = Tenant::find_or_fail(tenant_id).await?;
 
-    let workflows = || {
-        DocumentWorkflow::query()
-            .filter(DocumentWorkflow::tenant_id.eq(tenant_id) & DocumentWorkflow::deleted_at.is_null())
-    };
+    let workflows = || DocumentWorkflow::scoped(tenant_id).filter(DocumentWorkflow::deleted_at.is_null());
 
     let stats = OrganizationStats {
         members: TenantUser::query()
             .filter(TenantUser::tenant_id.eq(tenant_id))
             .count()
             .await?,
-        documents: Document::query()
+        documents: Document::scoped(tenant_id)
             .filter(
-                Document::tenant_id.eq(tenant_id)
-                    & Document::kind.eq(DocumentKind::Document)
+                Document::kind.eq(DocumentKind::Document)
                     & Document::deactivated_at.is_null()
                     & Document::deleted_at.is_null(),
             )
@@ -106,8 +102,8 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
             .filter(DocumentWorkflow::status.eq(WorkflowStatus::Approved))
             .count()
             .await?,
-        active_roles: Role::query()
-            .filter(Role::tenant_id.eq(tenant_id) & Role::deactivated_at.is_null() & Role::deleted_at.is_null())
+        active_roles: Role::scoped(tenant_id)
+            .filter(Role::deactivated_at.is_null() & Role::deleted_at.is_null())
             .count()
             .await?,
     };

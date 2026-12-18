@@ -45,11 +45,13 @@ pub async fn handler(_admin: Authenticated<User>) -> laravel::Result<Page> {
     let platform_rules = PlatformConfigRule::all().await?;
     let tenants = Tenant::query().order_by(Tenant::name.asc()).get().await?;
     let tenant_ids: Vec<_> = tenants.iter().map(|tenant| tenant.id).collect();
-    let tenant_rules = TenantConfigRule::query()
+    // The platform's page shows every organization's rules.
+    let tenant_rules = TenantConfigRule::unscoped()
         .filter(TenantConfigRule::tenant_id.is_in(&tenant_ids))
         .get()
         .await?;
-    let own = DynamicTenantConfig::query()
+    // The platform's page shows every organization's settings.
+    let own = DynamicTenantConfig::unscoped()
         .filter(DynamicTenantConfig::tenant_id.is_in(&tenant_ids))
         .get()
         .await?;

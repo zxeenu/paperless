@@ -79,7 +79,7 @@ pub async fn handler(
 ) -> laravel::Result<Page> {
     workflow.ensure_exists()?;
 
-    let levels = DocumentWorkflowLevel::query()
+    let levels = DocumentWorkflowLevel::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowLevel::document_workflow_id.eq(workflow.id) & DocumentWorkflowLevel::deleted_at.is_null(),
         )
@@ -89,7 +89,7 @@ pub async fn handler(
 
     let level_ids: Vec<uuid::Uuid> = levels.iter().map(|level| level.id).collect();
 
-    let participations = DocumentWorkflowParticipant::query()
+    let participations = DocumentWorkflowParticipant::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
                 & DocumentWorkflowParticipant::user_id.eq(user.id)
@@ -110,7 +110,9 @@ pub async fn handler(
         .max_by_key(|(_, level)| level.status == WorkflowLevelStatus::Active)
         .ok_or_else(|| laravel::abort_with(StatusCode::FORBIDDEN, "You aren't a signatory in this workflow."))?;
 
-    let document = Document::find_or_fail(workflow.original_document_id).await?;
+    let document = Document::scoped(workflow.tenant_id)
+        .find_or_fail(workflow.original_document_id)
+        .await?;
     let requested_by = User::find_or_fail(workflow.created_by_user_id).await?;
 
     let can_decide = workflow.can_decide(Some((level, participant)));
@@ -152,7 +154,7 @@ pub async fn handler(
                 confirms_identity_with: two_factor::confirms_with(&user),
             },
             electronic_signature,
-            levels: approval_levels(workflow.id).await?,
+            levels: approval_levels(workflow.tenant_id, workflow.id).await?,
         },
     ))
 }

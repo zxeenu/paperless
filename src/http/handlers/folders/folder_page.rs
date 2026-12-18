@@ -92,7 +92,7 @@ pub async fn handler(user: Authenticated<User>, Bound(folder): Bound<Folder>) ->
     let owned = folder.is_owned_by(user.id);
     let owner = User::find_or_fail(folder.created_by_user_id).await?;
 
-    let filings = FolderDocument::query()
+    let filings = FolderDocument::scoped(folder.tenant_id)
         .filter(filed_in(&[folder.id]))
         .with(FolderDocument::document)
         .order_by(FolderDocument::created_at.desc())
@@ -149,7 +149,7 @@ pub async fn handler(user: Authenticated<User>, Bound(folder): Bound<Folder>) ->
 }
 
 async fn shared_with(folder: &Folder) -> laravel::Result<SharedWith> {
-    let shares = FolderShare::query()
+    let shares = FolderShare::scoped(folder.tenant_id)
         .filter(FolderShare::folder_id.eq(folder.id) & FolderShare::live())
         .get()
         .await?;
@@ -162,7 +162,7 @@ async fn shared_with(folder: &Folder) -> laravel::Result<SharedWith> {
             .order_by(User::name.asc())
             .pluck(User::name)
             .await?,
-        groups: Group::query()
+        groups: Group::scoped(folder.tenant_id)
             .filter(Group::id.is_in(&group_ids))
             .order_by(Group::name.asc())
             .pluck(Group::name)
@@ -171,14 +171,14 @@ async fn shared_with(folder: &Folder) -> laravel::Result<SharedWith> {
 }
 
 async fn sharing(user: &User, folder: &Folder) -> laravel::Result<FolderSharing> {
-    let shares = FolderShare::query()
+    let shares = FolderShare::scoped(folder.tenant_id)
         .filter(FolderShare::folder_id.eq(folder.id) & FolderShare::live())
         .get()
         .await?;
     let group_ids: Vec<uuid::Uuid> = shares.iter().filter_map(|share| share.group_id).collect();
 
     let shareable = Group::shareable_by(user, folder.tenant_id).await?;
-    let mut groups: Vec<GroupOption> = Group::query()
+    let mut groups: Vec<GroupOption> = Group::scoped(folder.tenant_id)
         .filter(Group::id.is_in(&group_ids))
         .get()
         .await?
@@ -208,8 +208,8 @@ async fn sharing(user: &User, folder: &Folder) -> laravel::Result<FolderSharing>
 /// The documents the owner may file in the folder that aren't in it yet: their own uploads, or
 /// every document for those who may see every document.
 async fn addable_documents(user: &User, folder: &Folder, filed: &[uuid::Uuid]) -> laravel::Result<Vec<DocumentOption>> {
-    let documents =
-        Document::query().filter(Folder::fileable_by(user, folder.tenant_id).await? & Document::id.is_not_in(filed));
+    let documents = Document::scoped(folder.tenant_id)
+        .filter(Folder::fileable_by(user, folder.tenant_id).await? & Document::id.is_not_in(filed));
 
     Ok(documents
         .order_by(Document::original_filename.asc())

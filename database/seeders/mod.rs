@@ -41,10 +41,7 @@ pub async fn permissions() -> laravel::Result<()> {
         .await?;
 
     for tenant_id in Tenant::query().pluck(Tenant::id).await? {
-        let configured = TenantPermission::query()
-            .filter(TenantPermission::tenant_id.eq(tenant_id))
-            .exists()
-            .await?;
+        let configured = TenantPermission::scoped(tenant_id).exists().await?;
         if !configured {
             TenantPermission::sync(tenant_id, &PermissionName::ALL, None).await?;
         }

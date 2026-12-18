@@ -1,3 +1,6 @@
+// Tests read what's stored directly, across organizations, to check it.
+#![allow(clippy::disallowed_methods)]
+
 use app::features;
 use app::models::{PermissionName, Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User};
 use app::registration::RegistrationCodeEmail;

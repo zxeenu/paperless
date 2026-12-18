@@ -151,7 +151,7 @@ impl DocumentWorkflowParticipant {
     pub async fn awaiting(tenant_id: uuid::Uuid, user_id: uuid::Uuid) -> laravel::Result<Vec<Self>> {
         let level_ids = running_levels(tenant_id, &[WorkflowLevelStatus::Active, WorkflowLevelStatus::Pending]).await?;
 
-        Self::query()
+        Self::scoped(tenant_id)
             .filter(
                 Self::document_workflow_level_id.is_in(&level_ids)
                     & Self::user_id.eq(user_id)
@@ -168,7 +168,7 @@ impl DocumentWorkflowParticipant {
     /// With the user, level and workflow loaded.
     pub async fn stranded(tenant_id: uuid::Uuid) -> laravel::Result<Vec<(Self, CantSign)>> {
         let level_ids = running_levels(tenant_id, &[WorkflowLevelStatus::Active]).await?;
-        let waiting = Self::query()
+        let waiting = Self::scoped(tenant_id)
             .filter(
                 Self::document_workflow_level_id.is_in(&level_ids)
                     & Self::status.eq(ParticipantStatus::Pending)
@@ -196,16 +196,15 @@ impl DocumentWorkflowParticipant {
 
 /// The levels, in one of `statuses`, of the organization's running workflows.
 async fn running_levels(tenant_id: uuid::Uuid, statuses: &[WorkflowLevelStatus]) -> laravel::Result<Vec<uuid::Uuid>> {
-    let workflow_ids = DocumentWorkflow::query()
+    let workflow_ids = DocumentWorkflow::scoped(tenant_id)
         .filter(
-            DocumentWorkflow::tenant_id.eq(tenant_id)
-                & DocumentWorkflow::deleted_at.is_null()
+            DocumentWorkflow::deleted_at.is_null()
                 & DocumentWorkflow::status.is_in([WorkflowStatus::Pending, WorkflowStatus::RecallPending]),
         )
         .pluck(DocumentWorkflow::id)
         .await?;
 
-    DocumentWorkflowLevel::query()
+    DocumentWorkflowLevel::scoped(tenant_id)
         .filter(
             DocumentWorkflowLevel::document_workflow_id.is_in(&workflow_ids)
                 & DocumentWorkflowLevel::status.is_in(statuses.iter().copied())
@@ -220,7 +219,11 @@ impl Hooks for DocumentWorkflowParticipant {
         if participant.get(DocumentWorkflowParticipant::tenant_id).is_none()
             && let Some(&parent_id) = participant.get(DocumentWorkflowParticipant::document_workflow_level_id)
         {
-            let tenant_id = DocumentWorkflowLevel::find_or_fail(parent_id).await?.tenant_id;
+            // A signatory takes its organization from its level, so this is how it learns it.
+            let tenant_id = DocumentWorkflowLevel::unscoped()
+                .find_or_fail(parent_id)
+                .await?
+                .tenant_id;
             participant.set(DocumentWorkflowParticipant::tenant_id, tenant_id);
         }
 

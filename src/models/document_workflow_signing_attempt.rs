@@ -52,7 +52,7 @@ impl DocumentWorkflowSigningAttempt {
             return Ok(None);
         }
 
-        let latest = Self::query()
+        let latest = Self::scoped(workflow.tenant_id)
             .filter(Self::document_workflow_id.eq(workflow.id))
             .order_by(Self::created_at.desc())
             .first()
@@ -69,7 +69,8 @@ impl Hooks for DocumentWorkflowSigningAttempt {
         if attempt.get(DocumentWorkflowSigningAttempt::tenant_id).is_none()
             && let Some(&parent_id) = attempt.get(DocumentWorkflowSigningAttempt::document_workflow_id)
         {
-            let tenant_id = DocumentWorkflow::find_or_fail(parent_id).await?.tenant_id;
+            // An attempt takes its organization from its workflow, so this is how it learns it.
+            let tenant_id = DocumentWorkflow::unscoped().find_or_fail(parent_id).await?.tenant_id;
             attempt.set(DocumentWorkflowSigningAttempt::tenant_id, tenant_id);
         }
 

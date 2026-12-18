@@ -219,7 +219,8 @@ impl Hooks for DocumentWorkflowAuditLog {
         if log.get(DocumentWorkflowAuditLog::tenant_id).is_none()
             && let Some(&parent_id) = log.get(DocumentWorkflowAuditLog::document_workflow_id)
         {
-            let tenant_id = DocumentWorkflow::find_or_fail(parent_id).await?.tenant_id;
+            // An entry takes its organization from its workflow, so this is how it learns it.
+            let tenant_id = DocumentWorkflow::unscoped().find_or_fail(parent_id).await?.tenant_id;
             log.set(DocumentWorkflowAuditLog::tenant_id, tenant_id);
         }
 

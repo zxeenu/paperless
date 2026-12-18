@@ -74,10 +74,9 @@ pub async fn handler(
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     let search = filters.search.trim();
 
-    let paginator = Document::query()
+    let paginator = Document::scoped(tenant_id)
         .filter(
-            Document::tenant_id.eq(tenant_id)
-                & Document::kind.eq(DocumentKind::Document)
+            Document::kind.eq(DocumentKind::Document)
                 & Document::deactivated_at.is_null()
                 & Document::deleted_at.is_null(),
         )

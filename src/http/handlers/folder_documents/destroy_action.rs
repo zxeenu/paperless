@@ -25,7 +25,7 @@ pub async fn handler(
     folder.ensure_exists()?;
     user.authorize(FolderPolicy::manage, &folder).await?;
 
-    let taken_out = FolderDocument::query()
+    let taken_out = FolderDocument::scoped(folder.tenant_id)
         .filter(
             FolderDocument::folder_id.eq(folder.id)
                 & FolderDocument::document_id.eq(document.id)

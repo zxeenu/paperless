@@ -75,12 +75,8 @@ pub struct RoleOption {
 }
 
 pub async fn tenant_access(tenant_id: uuid::Uuid, user: &User) -> laravel::Result<TenantAccess> {
-    let roles = RoleAssignment::query()
-        .filter(
-            RoleAssignment::tenant_id.eq(tenant_id)
-                & RoleAssignment::user_id.eq(user.id)
-                & RoleAssignment::deleted_at.is_null(),
-        )
+    let roles = RoleAssignment::scoped(tenant_id)
+        .filter(RoleAssignment::user_id.eq(user.id) & RoleAssignment::deleted_at.is_null())
         .with(RoleAssignment::role)
         .order_by(RoleAssignment::created_at.asc())
         .get()
@@ -99,12 +95,8 @@ pub async fn tenant_access(tenant_id: uuid::Uuid, user: &User) -> laravel::Resul
         .collect();
 
     let allowed = TenantPermission::allowed(tenant_id).await?;
-    let permissions = PermissionAssignment::query()
-        .filter(
-            PermissionAssignment::tenant_id.eq(tenant_id)
-                & PermissionAssignment::user_id.eq(user.id)
-                & PermissionAssignment::deleted_at.is_null(),
-        )
+    let permissions = PermissionAssignment::scoped(tenant_id)
+        .filter(PermissionAssignment::user_id.eq(user.id) & PermissionAssignment::deleted_at.is_null())
         .with(PermissionAssignment::permission)
         .order_by(PermissionAssignment::created_at.asc())
         .get()
@@ -122,8 +114,8 @@ pub async fn tenant_access(tenant_id: uuid::Uuid, user: &User) -> laravel::Resul
         .collect();
 
     let mut role_options = Vec::new();
-    for role in Role::query()
-        .filter(Role::tenant_id.eq(tenant_id) & Role::deleted_at.is_null())
+    for role in Role::scoped(tenant_id)
+        .filter(Role::deleted_at.is_null())
         .order_by(Role::name.asc())
         .get()
         .await?
@@ -179,15 +171,15 @@ pub async fn assign_role(
 ) -> laravel::Result<Role> {
     ensure_expiry_ahead(expires_at.as_ref(), None)?;
 
-    let role = Role::query()
-        .filter(Role::id.eq(role_id) & Role::tenant_id.eq(tenant_id) & Role::deleted_at.is_null())
+    let role = Role::scoped(tenant_id)
+        .filter(Role::id.eq(role_id) & Role::deleted_at.is_null())
         .first()
         .await?;
     let Some(role) = role else {
         return Err(invalid("role_id", "Choose one of the organization's roles."));
     };
 
-    let already = RoleAssignment::query()
+    let already = RoleAssignment::scoped(role.tenant_id)
         .filter(
             RoleAssignment::role_id.eq(role.id)
                 & RoleAssignment::user_id.eq(user_id)
@@ -249,10 +241,9 @@ pub async fn grant_permission(
             )
         })?;
 
-    let already = PermissionAssignment::query()
+    let already = PermissionAssignment::scoped(tenant_id)
         .filter(
-            PermissionAssignment::tenant_id.eq(tenant_id)
-                & PermissionAssignment::user_id.eq(user_id)
+            PermissionAssignment::user_id.eq(user_id)
                 & PermissionAssignment::permission_id.eq(permission.id)
                 & PermissionAssignment::deleted_at.is_null(),
         )
@@ -316,7 +307,9 @@ pub async fn update_role_assignment(
         .deactivated_by_user_id(deactivated_by_user_id)
         .await?;
     if let Some(changes) = changes {
-        let role = Role::find_or_fail(assignment.role_id).await?;
+        let role = Role::scoped(assignment.tenant_id)
+            .find_or_fail(assignment.role_id)
+            .await?;
         UserLog::record(
             assignment.user_id,
             Some(assignment.tenant_id),
@@ -384,7 +377,9 @@ pub async fn delete_role_assignment(assignment: &mut RoleAssignment, by_user_id:
         .deleted_at(Some(laravel::now().timestamp()))
         .deleted_by_user_id(Some(by_user_id))
         .await?;
-    let role = Role::find_or_fail(assignment.role_id).await?;
+    let role = Role::scoped(assignment.tenant_id)
+        .find_or_fail(assignment.role_id)
+        .await?;
     UserLog::record(
         assignment.user_id,
         Some(assignment.tenant_id),
@@ -477,7 +472,8 @@ fn invalid(field: &str, message: &str) -> laravel::Error {
 
 /// Taking a protected role from its last holder would lock the organization out.
 async fn ensure_role_still_held(assignment: &RoleAssignment) -> laravel::Result<()> {
-    Role::find_or_fail(assignment.role_id)
+    Role::scoped(assignment.tenant_id)
+        .find_or_fail(assignment.role_id)
         .await?
         .ensure_held_without(assignment.user_id)
         .await

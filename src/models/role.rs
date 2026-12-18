@@ -87,7 +87,7 @@ impl Role {
             return Ok(());
         }
 
-        let holder_ids = RoleAssignment::query()
+        let holder_ids = RoleAssignment::scoped(self.tenant_id)
             .filter(
                 RoleAssignment::role_id.eq(self.id)
                     & RoleAssignment::user_id.ne(user_id)
@@ -120,17 +120,16 @@ impl Role {
     /// Refuses with `409` when the user is the last holder of any protected role in the tenant,
     /// such as before they leave the organization.
     pub async fn ensure_not_last_protected_holder(tenant_id: uuid::Uuid, user_id: uuid::Uuid) -> laravel::Result<()> {
-        let held_role_ids = RoleAssignment::query()
+        let held_role_ids = RoleAssignment::scoped(tenant_id)
             .filter(
-                RoleAssignment::tenant_id.eq(tenant_id)
-                    & RoleAssignment::user_id.eq(user_id)
+                RoleAssignment::user_id.eq(user_id)
                     & RoleAssignment::deactivated_at.is_null()
                     & RoleAssignment::deleted_at.is_null(),
             )
             .pluck(RoleAssignment::role_id)
             .await?;
 
-        for role in Role::query()
+        for role in Role::scoped(tenant_id)
             .filter(Role::id.is_in(&held_role_ids) & Role::protected.eq(true) & Role::deleted_at.is_null())
             .get()
             .await?
@@ -143,7 +142,7 @@ impl Role {
 
     /// The permissions the role grants, counting only grants that are active.
     pub async fn granted_permissions(&self) -> laravel::Result<Vec<PermissionName>> {
-        let permission_ids = RolePermission::query()
+        let permission_ids = RolePermission::scoped(self.tenant_id)
             .filter(
                 RolePermission::role_id.eq(self.id)
                     & RolePermission::deactivated_at.is_null()
@@ -175,7 +174,7 @@ impl Role {
             .filter(Permission::name.is_in(names.iter().copied()))
             .get()
             .await?;
-        let grants = RolePermission::query()
+        let grants = RolePermission::scoped(self.tenant_id)
             .filter(RolePermission::role_id.eq(self.id) & RolePermission::deleted_at.is_null())
             .get()
             .await?;
@@ -218,8 +217,8 @@ impl Role {
 
     /// The tenant's Admin role, if it has one.
     pub async fn admin(tenant_id: uuid::Uuid) -> laravel::Result<Option<Role>> {
-        Role::query()
-            .filter(Role::tenant_id.eq(tenant_id) & Role::name.eq(Role::ADMIN) & Role::deleted_at.is_null())
+        Role::scoped(tenant_id)
+            .filter(Role::name.eq(Role::ADMIN) & Role::deleted_at.is_null())
             .first()
             .await
     }
@@ -260,7 +259,7 @@ impl Role {
     /// Assigns the role to the user, unless they already hold it. A deactivated or expired
     /// assignment counts as held, so an admin's decision to revoke it stands.
     pub async fn ensure_assigned(&self, user_id: uuid::Uuid) -> laravel::Result<()> {
-        let assigned = RoleAssignment::query()
+        let assigned = RoleAssignment::scoped(self.tenant_id)
             .filter(
                 RoleAssignment::role_id.eq(self.id)
                     & RoleAssignment::user_id.eq(user_id)

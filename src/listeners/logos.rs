@@ -17,7 +17,8 @@ pub const LOGO_TYPES: [&str; 5] = ["image/png", "image/jpeg", "image/gif", "imag
 /// The browser uploads straight to storage, so this is the first time the app sees the file.
 #[listener(queued, tries = 3)]
 pub async fn use_uploaded_logo(event: Event<LogoUploaded>) -> laravel::Result<()> {
-    let Some(document) = Document::find(event.document_id).await? else {
+    // The event carries only the document's id; its file is checked to be in its organization's folder.
+    let Some(document) = Document::unscoped().find(event.document_id).await? else {
         return Ok(());
     };
 

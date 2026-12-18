@@ -1,3 +1,6 @@
+// Tests read what's stored directly, across organizations, to check it.
+#![allow(clippy::disallowed_methods)]
+
 use app::events::notifications::InboxNotificationArrived;
 use app::events::user_notified::UserNotified;
 use app::models::PermissionName;

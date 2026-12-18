@@ -53,9 +53,9 @@ pub async fn handler(
 
 async fn update_draft(workflow: &DocumentWorkflow, actor: &User, request: &SaveWorkflowRequest) -> laravel::Result<()> {
     db::transaction(async |_| {
-        let before = snapshot(workflow.id).await?;
+        let before = snapshot(workflow.tenant_id, workflow.id).await?;
 
-        let existing_levels = DocumentWorkflowLevel::query()
+        let existing_levels = DocumentWorkflowLevel::scoped(workflow.tenant_id)
             .filter(
                 DocumentWorkflowLevel::document_workflow_id.eq(workflow.id)
                     & DocumentWorkflowLevel::deleted_at.is_null(),
@@ -67,7 +67,7 @@ async fn update_draft(workflow: &DocumentWorkflow, actor: &User, request: &SaveW
         let existing_level_ids: Vec<uuid::Uuid> = existing_levels.iter().map(|level| level.id).collect();
 
         let mut participants_by_user: HashMap<uuid::Uuid, DocumentWorkflowParticipant> =
-            DocumentWorkflowParticipant::query()
+            DocumentWorkflowParticipant::scoped(workflow.tenant_id)
                 .filter(DocumentWorkflowParticipant::document_workflow_level_id.is_in(&existing_level_ids))
                 .get()
                 .await?
@@ -82,7 +82,7 @@ async fn update_draft(workflow: &DocumentWorkflow, actor: &User, request: &SaveW
 
             let level_id = match existing_levels.get(index) {
                 Some(existing) => {
-                    DocumentWorkflowLevel::query()
+                    DocumentWorkflowLevel::scoped(workflow.tenant_id)
                         .filter(DocumentWorkflowLevel::id.eq(existing.id))
                         .update()
                         .name(name)
@@ -106,7 +106,7 @@ async fn update_draft(workflow: &DocumentWorkflow, actor: &User, request: &SaveW
             for user_id in &level.user_ids {
                 match participants_by_user.remove(user_id) {
                     Some(participant) if participant.document_workflow_level_id != level_id => {
-                        DocumentWorkflowParticipant::query()
+                        DocumentWorkflowParticipant::scoped(workflow.tenant_id)
                             .filter(DocumentWorkflowParticipant::id.eq(participant.id))
                             .update()
                             .document_workflow_level_id(level_id)
@@ -132,11 +132,11 @@ async fn update_draft(workflow: &DocumentWorkflow, actor: &User, request: &SaveW
             .map(|participant| participant.id)
             .collect();
 
-        DocumentWorkflowField::query()
+        DocumentWorkflowField::scoped(workflow.tenant_id)
             .filter(DocumentWorkflowField::document_workflow_participant_id.is_in(&removed))
             .delete()
             .await?;
-        DocumentWorkflowParticipant::query()
+        DocumentWorkflowParticipant::scoped(workflow.tenant_id)
             .filter(DocumentWorkflowParticipant::id.is_in(&removed))
             .delete()
             .await?;
@@ -147,7 +147,7 @@ async fn update_draft(workflow: &DocumentWorkflow, actor: &User, request: &SaveW
             .map(|level| level.id)
             .collect();
 
-        DocumentWorkflowLevel::query()
+        DocumentWorkflowLevel::scoped(workflow.tenant_id)
             .filter(DocumentWorkflowLevel::id.is_in(&surplus_levels))
             .delete()
             .await?;
@@ -161,7 +161,7 @@ async fn update_draft(workflow: &DocumentWorkflow, actor: &User, request: &SaveW
         laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
         // Only what changed, and nothing when saving changed nothing.
-        let after = snapshot(workflow.id).await?;
+        let after = snapshot(workflow.tenant_id, workflow.id).await?;
         if let Some(changes) = changes(&workflow.name, request.name.trim(), &before, &after) {
             DocumentWorkflowAuditLog::record(workflow, actor, "workflow.updated", Some(changes)).await?;
         }

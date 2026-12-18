@@ -1,3 +1,6 @@
+// Tests read what's stored directly, across organizations, to check it.
+#![allow(clippy::disallowed_methods)]
+
 use app::events::document_uploaded::{DocumentRefused, DocumentUploaded};
 use app::jobs::{CheckStaleUploads, MAX_UPLOAD_CHECKS};
 use app::models::{Document, NotificationDelivery, NotificationType, Tenant, TenantUser, User};

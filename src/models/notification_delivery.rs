@@ -85,11 +85,8 @@ impl NotificationDelivery {
 
     /// Everything sent to the person in the organization, on any channel.
     pub fn received(tenant_id: uuid::Uuid, user_id: uuid::Uuid) -> laravel::db::Builder<NotificationDelivery> {
-        NotificationDelivery::query().filter(
-            NotificationDelivery::tenant_id.eq(tenant_id)
-                & NotificationDelivery::user_id.eq(user_id)
-                & NotificationDelivery::status.eq(DeliveryStatus::Sent),
-        )
+        NotificationDelivery::scoped(tenant_id)
+            .filter(NotificationDelivery::user_id.eq(user_id) & NotificationDelivery::status.eq(DeliveryStatus::Sent))
     }
 
     pub async fn unread_count(tenant_id: uuid::Uuid, user_id: uuid::Uuid) -> laravel::Result<u64> {
@@ -103,7 +100,7 @@ impl NotificationDelivery {
     /// relay's next run. `false` when it isn't failed (any more).
     pub async fn retry(&self) -> laravel::Result<bool> {
         let now = laravel::now();
-        let updated = NotificationDelivery::query()
+        let updated = NotificationDelivery::scoped(self.tenant_id)
             .filter(NotificationDelivery::id.eq(self.id) & NotificationDelivery::status.eq(DeliveryStatus::Failed))
             .update()
             .status(DeliveryStatus::Pending)

@@ -25,13 +25,17 @@ pub async fn handler(
     Query(query): Query<FileQuery>,
     request: Request,
 ) -> laravel::Result<Response> {
-    let original = Document::find_or_fail(workflow.original_document_id).await?;
+    let original = Document::scoped(workflow.tenant_id)
+        .find_or_fail(workflow.original_document_id)
+        .await?;
     user.authorize(DocumentPolicy::download, &original).await?;
 
     let signed_document_id = workflow
         .signed_document_id
         .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
-    let signed = Document::find_or_fail(signed_document_id).await?;
+    let signed = Document::scoped(workflow.tenant_id)
+        .find_or_fail(signed_document_id)
+        .await?;
 
     if fetches_from_the_start(&request) {
         let action = DownloadAction::from(query.download);

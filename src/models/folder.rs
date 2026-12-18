@@ -71,14 +71,11 @@ impl Folder {
     /// Matches the tenant's folders the user can see: their own, the organization's, and those
     /// shared with them or with a group they're in. Deleted folders and groups count for nothing.
     pub fn visible_to(tenant_id: uuid::Uuid, user_id: uuid::Uuid) -> Condition {
-        let groups = Group::query()
+        let groups = Group::scoped(tenant_id)
             .filter(Group::with_member(tenant_id, user_id))
             .select_column(Group::id);
-        let shared = FolderShare::query()
-            .filter(
-                FolderShare::tenant_id.eq(tenant_id)
-                    & (FolderShare::user_id.eq(user_id) | FolderShare::group_id.is_in(groups)),
-            )
+        let shared = FolderShare::scoped(tenant_id)
+            .filter(FolderShare::user_id.eq(user_id) | FolderShare::group_id.is_in(groups))
             .select_column(FolderShare::folder_id);
 
         Folder::tenant_id.eq(tenant_id)
@@ -89,7 +86,7 @@ impl Folder {
     }
 
     pub async fn is_visible_to(&self, user_id: uuid::Uuid) -> laravel::Result<bool> {
-        Folder::query()
+        Folder::scoped(self.tenant_id)
             .filter(Folder::id.eq(self.id) & Folder::visible_to(self.tenant_id, user_id))
             .exists()
             .await
@@ -97,11 +94,11 @@ impl Folder {
 
     /// Whether the document is in a folder the user can see.
     pub async fn shares_document_with(document: &Document, user_id: uuid::Uuid) -> laravel::Result<bool> {
-        let folders = FolderDocument::query()
+        let folders = FolderDocument::scoped(document.tenant_id)
             .filter(FolderDocument::document_id.eq(document.id) & FolderDocument::deleted_at.is_null())
             .select_column(FolderDocument::folder_id);
 
-        Folder::query()
+        Folder::scoped(document.tenant_id)
             .filter(Folder::id.is_in(folders) & Folder::visible_to(document.tenant_id, user_id))
             .exists()
             .await
@@ -125,7 +122,7 @@ impl Folder {
 
     /// Files the documents in the folder, by `by_user_id`, skipping ones already in it.
     pub async fn file(&self, document_ids: &[uuid::Uuid], by_user_id: uuid::Uuid) -> laravel::Result<()> {
-        let filed = FolderDocument::query()
+        let filed = FolderDocument::scoped(self.tenant_id)
             .filter(FolderDocument::folder_id.eq(self.id) & FolderDocument::deleted_at.is_null())
             .pluck(FolderDocument::document_id)
             .await?;
@@ -150,7 +147,7 @@ impl Folder {
         group_ids: &[uuid::Uuid],
         by_user_id: uuid::Uuid,
     ) -> laravel::Result<()> {
-        let current = FolderShare::query()
+        let current = FolderShare::scoped(self.tenant_id)
             .filter(FolderShare::folder_id.eq(self.id))
             .get()
             .await?;
@@ -242,7 +239,8 @@ pub struct FolderShare {
 impl FolderShare {
     /// Matches shares that still count: with a person, or with a group that hasn't been deleted.
     pub fn live() -> Condition {
-        let groups = Group::query()
+        // Only narrows shares that callers have already scoped to one folder.
+        let groups = Group::unscoped()
             .filter(Group::deleted_at.is_null())
             .select_column(Group::id);
 

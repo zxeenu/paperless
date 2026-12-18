@@ -15,12 +15,8 @@ pub struct SavedSignature {
 
 /// The user's current signature in the organization, if they've saved one.
 pub async fn saved_signature(tenant_id: uuid::Uuid, user_id: uuid::Uuid) -> laravel::Result<Option<SavedSignature>> {
-    let Some(signature) = UserSignatureDocument::query()
-        .filter(
-            UserSignatureDocument::tenant_id.eq(tenant_id)
-                & UserSignatureDocument::user_id.eq(user_id)
-                & UserSignatureDocument::deleted_at.is_null(),
-        )
+    let Some(signature) = UserSignatureDocument::scoped(tenant_id)
+        .filter(UserSignatureDocument::user_id.eq(user_id) & UserSignatureDocument::deleted_at.is_null())
         .order_by(UserSignatureDocument::created_at.desc())
         .first()
         .await?

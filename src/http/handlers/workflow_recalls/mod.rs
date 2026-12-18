@@ -154,7 +154,7 @@ async fn decide_in_transaction(
     };
     let now = laravel::now();
 
-    let updated = DocumentWorkflowRecall::query()
+    let updated = DocumentWorkflowRecall::scoped(recall.tenant_id)
         .filter(DocumentWorkflowRecall::id.eq(recall.id) & DocumentWorkflowRecall::status.eq(RecallStatus::Pending))
         .update()
         .status(status)
@@ -201,7 +201,9 @@ async fn decide_in_transaction(
     )
     .await?;
 
-    DocumentWorkflow::find_or_fail(workflow.id).await
+    DocumentWorkflow::scoped(workflow.tenant_id)
+        .find_or_fail(workflow.id)
+        .await
 }
 
 /// Withdraws the actor's own pending request, putting the workflow back where it was.
@@ -216,7 +218,7 @@ pub async fn withdraw(recall_id: uuid::Uuid, actor: &User) -> laravel::Result<()
             );
         }
 
-        let updated = DocumentWorkflowRecall::query()
+        let updated = DocumentWorkflowRecall::scoped(recall.tenant_id)
             .filter(DocumentWorkflowRecall::id.eq(recall.id) & DocumentWorkflowRecall::status.eq(RecallStatus::Pending))
             .update()
             .status(RecallStatus::Cancelled)
@@ -231,7 +233,8 @@ pub async fn withdraw(recall_id: uuid::Uuid, actor: &User) -> laravel::Result<()
 }
 
 async fn locked(workflow_id: uuid::Uuid) -> laravel::Result<DocumentWorkflow> {
-    DocumentWorkflow::query()
+    // Re-read under a lock; the id is of a workflow the route already checked is this organization's.
+    DocumentWorkflow::unscoped()
         .filter(DocumentWorkflow::id.eq(workflow_id))
         .lock_for_update()
         .first()
@@ -242,13 +245,16 @@ async fn locked(workflow_id: uuid::Uuid) -> laravel::Result<DocumentWorkflow> {
 /// The recall's workflow, locked, and the recall read again under that lock, so it's still
 /// pending and the workflow still waits on it.
 async fn locked_with_pending(recall_id: uuid::Uuid) -> laravel::Result<(DocumentWorkflow, DocumentWorkflowRecall)> {
-    let workflow_id = DocumentWorkflowRecall::find_or_fail(recall_id)
+    // The id is of a recall the route already checked is this organization's.
+    let workflow_id = DocumentWorkflowRecall::unscoped()
+        .find_or_fail(recall_id)
         .await?
         .document_workflow_id;
     let workflow = locked(workflow_id).await?;
     workflow.ensure_allows(WorkflowAction::DecideRecall)?;
 
-    let recall = DocumentWorkflowRecall::find_or_fail(recall_id).await?;
+    // Read again under the workflow's lock, and checked below.
+    let recall = DocumentWorkflowRecall::unscoped().find_or_fail(recall_id).await?;
     recall.ensure_belongs_to(workflow.tenant_id)?;
     if recall.status != RecallStatus::Pending {
         laravel::abort!(StatusCode::CONFLICT, "This recall request was already settled.");
@@ -267,7 +273,7 @@ async fn recall_workflow(
     // A pending request leaves `current_level` alone, so it's where the workflow stopped.
     let level = workflow.current_level;
 
-    DocumentWorkflowLevel::query()
+    DocumentWorkflowLevel::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowLevel::document_workflow_id.eq(workflow.id)
                 & DocumentWorkflowLevel::level.gt(level.unwrap_or_default())
@@ -327,13 +333,13 @@ async fn deciders(tenant_id: uuid::Uuid, requester_id: uuid::Uuid) -> laravel::R
 
 /// Tells everyone who signs in the workflow, at any level, that it was recalled.
 async fn tell_signatories(workflow: &DocumentWorkflow, recalled_by: &User, reason: &str) -> laravel::Result<()> {
-    let level_ids = DocumentWorkflowLevel::query()
+    let level_ids = DocumentWorkflowLevel::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowLevel::document_workflow_id.eq(workflow.id) & DocumentWorkflowLevel::deleted_at.is_null(),
         )
         .pluck(DocumentWorkflowLevel::id)
         .await?;
-    let signatories = DocumentWorkflowParticipant::query()
+    let signatories = DocumentWorkflowParticipant::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
                 & DocumentWorkflowParticipant::deleted_at.is_null(),

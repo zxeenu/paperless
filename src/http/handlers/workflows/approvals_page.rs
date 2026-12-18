@@ -214,7 +214,7 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
         ))
         .await?;
 
-    let levels = approval_levels(workflow.id).await?;
+    let levels = approval_levels(workflow.tenant_id, workflow.id).await?;
 
     let history = workflow
         .audit_logs
@@ -232,13 +232,16 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
         .collect();
 
     let signed_document = match workflow.signed_document_id {
-        Some(id) => Document::find(id).await?.map(|document| SignedDocument {
-            id: document.id,
-            original_filename: document.original_filename,
-            sha256: document.sha256,
-            size_bytes: document.size_bytes,
-            created_at: document.created_at.to_string(),
-        }),
+        Some(id) => Document::scoped(workflow.tenant_id)
+            .find(id)
+            .await?
+            .map(|document| SignedDocument {
+                id: document.id,
+                original_filename: document.original_filename,
+                sha256: document.sha256,
+                size_bytes: document.size_bytes,
+                created_at: document.created_at.to_string(),
+            }),
         None => None,
     };
     let recall = current_recall(&workflow).await?;
@@ -342,7 +345,7 @@ async fn current_recall(workflow: &DocumentWorkflow) -> laravel::Result<Option<A
         _ => return Ok(None),
     };
 
-    let Some(recall) = DocumentWorkflowRecall::query()
+    let Some(recall) = DocumentWorkflowRecall::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowRecall::document_workflow_id.eq(workflow.id) & DocumentWorkflowRecall::status.eq(status),
         )
@@ -375,8 +378,8 @@ async fn current_recall(workflow: &DocumentWorkflow) -> laravel::Result<Option<A
 }
 
 /// The workflow's levels in order, with who approves in each and what they decided.
-pub async fn approval_levels(workflow_id: uuid::Uuid) -> laravel::Result<Vec<ApprovalLevel>> {
-    let levels = DocumentWorkflowLevel::query()
+pub async fn approval_levels(tenant_id: uuid::Uuid, workflow_id: uuid::Uuid) -> laravel::Result<Vec<ApprovalLevel>> {
+    let levels = DocumentWorkflowLevel::scoped(tenant_id)
         .filter(
             DocumentWorkflowLevel::document_workflow_id.eq(workflow_id) & DocumentWorkflowLevel::deleted_at.is_null(),
         )

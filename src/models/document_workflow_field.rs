@@ -61,7 +61,11 @@ impl Hooks for DocumentWorkflowField {
         if field.get(DocumentWorkflowField::tenant_id).is_none()
             && let Some(&parent_id) = field.get(DocumentWorkflowField::document_workflow_participant_id)
         {
-            let tenant_id = DocumentWorkflowParticipant::find_or_fail(parent_id).await?.tenant_id;
+            // A box takes its organization from its signatory, so this is how it learns it.
+            let tenant_id = DocumentWorkflowParticipant::unscoped()
+                .find_or_fail(parent_id)
+                .await?
+                .tenant_id;
             field.set(DocumentWorkflowField::tenant_id, tenant_id);
         }
 

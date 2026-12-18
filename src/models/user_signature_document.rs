@@ -32,7 +32,8 @@ impl Hooks for UserSignatureDocument {
         if signature.get(UserSignatureDocument::tenant_id).is_none()
             && let Some(&document_id) = signature.get(UserSignatureDocument::document_id)
         {
-            let tenant_id = Document::find_or_fail(document_id).await?.tenant_id;
+            // A signature takes its organization from its document, so this is how it learns it.
+            let tenant_id = Document::unscoped().find_or_fail(document_id).await?.tenant_id;
             signature.set(UserSignatureDocument::tenant_id, tenant_id);
         }
 

@@ -36,7 +36,7 @@ pub async fn handler(
     folder.ensure_exists()?;
     user.authorize(FolderPolicy::manage, &folder).await?;
 
-    let document_ids = Document::query()
+    let document_ids = Document::scoped(folder.tenant_id)
         .filter(Folder::fileable_by(&user, folder.tenant_id).await? & Document::id.is_in(&request.document_ids))
         .pluck(Document::id)
         .await?;

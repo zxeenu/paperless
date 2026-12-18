@@ -47,36 +47,28 @@ impl TenantUser {
             .pop()
             .unwrap_or_else(|| "member".to_string());
         db::transaction(async |_| {
-            RoleAssignment::query()
-                .filter(
-                    RoleAssignment::tenant_id.eq(tenant_id)
-                        & RoleAssignment::user_id.eq(user_id)
-                        & RoleAssignment::deactivated_at.is_null(),
-                )
+            RoleAssignment::scoped(tenant_id)
+                .filter(RoleAssignment::user_id.eq(user_id) & RoleAssignment::deactivated_at.is_null())
                 .update()
                 .deactivated_at(Some(now))
                 .deactivated_by_user_id(Some(by_user_id))
                 .await?;
-            PermissionAssignment::query()
-                .filter(
-                    PermissionAssignment::tenant_id.eq(tenant_id)
-                        & PermissionAssignment::user_id.eq(user_id)
-                        & PermissionAssignment::deactivated_at.is_null(),
-                )
+            PermissionAssignment::scoped(tenant_id)
+                .filter(PermissionAssignment::user_id.eq(user_id) & PermissionAssignment::deactivated_at.is_null())
                 .update()
                 .deactivated_at(Some(now))
                 .deactivated_by_user_id(Some(by_user_id))
                 .await?;
-            GroupMember::query()
-                .filter(GroupMember::tenant_id.eq(tenant_id) & GroupMember::user_id.eq(user_id))
+            GroupMember::scoped(tenant_id)
+                .filter(GroupMember::user_id.eq(user_id))
                 .delete()
                 .await?;
-            GroupShareGrant::query()
-                .filter(GroupShareGrant::tenant_id.eq(tenant_id) & GroupShareGrant::user_id.eq(user_id))
+            GroupShareGrant::scoped(tenant_id)
+                .filter(GroupShareGrant::user_id.eq(user_id))
                 .delete()
                 .await?;
-            FolderShare::query()
-                .filter(FolderShare::tenant_id.eq(tenant_id) & FolderShare::user_id.eq(user_id))
+            FolderShare::scoped(tenant_id)
+                .filter(FolderShare::user_id.eq(user_id))
                 .delete()
                 .await?;
             TenantUser::query()
@@ -134,7 +126,7 @@ impl TenantUser {
                 .deactivated_at(None::<Timestamp>)
                 .deactivated_by_user_id(None::<uuid::Uuid>)
                 .await?;
-            TenantUserRemoval::query()
+            TenantUserRemoval::scoped(removal.tenant_id)
                 .filter(TenantUserRemoval::id.eq(removal.id))
                 .update()
                 .reactivated_at(Some(laravel::now().timestamp()))

@@ -42,14 +42,14 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
 
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
 
-    let roles = Role::query()
-        .filter(Role::tenant_id.eq(tenant_id) & Role::deleted_at.is_null())
+    let roles = Role::scoped(tenant_id)
+        .filter(Role::deleted_at.is_null())
         .order_by(Role::name.asc())
         .get()
         .await?;
     let role_ids: Vec<uuid::Uuid> = roles.iter().map(|role| role.id).collect();
 
-    let grants = RolePermission::query()
+    let grants = RolePermission::scoped(tenant_id)
         .filter(
             RolePermission::role_id.is_in(&role_ids)
                 & RolePermission::deactivated_at.is_null()
@@ -60,7 +60,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
         .await?;
 
     let now = laravel::now();
-    let assignments = RoleAssignment::query()
+    let assignments = RoleAssignment::scoped(tenant_id)
         .filter(
             RoleAssignment::role_id.is_in(&role_ids)
                 & RoleAssignment::deactivated_at.is_null()

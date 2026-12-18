@@ -89,7 +89,7 @@ pub async fn handler(
     };
 
     let mut workflows = Vec::new();
-    for workflow in DocumentWorkflow::query()
+    for workflow in DocumentWorkflow::scoped(document.tenant_id)
         .filter(DocumentWorkflow::original_document_id.eq(document.id) & DocumentWorkflow::deleted_at.is_null())
         .order_by(DocumentWorkflow::created_at.desc())
         .get()
@@ -104,10 +104,10 @@ pub async fn handler(
         });
     }
 
-    let filed_in = FolderDocument::query()
+    let filed_in = FolderDocument::scoped(document.tenant_id)
         .filter(FolderDocument::document_id.eq(document.id) & FolderDocument::deleted_at.is_null())
         .select_column(FolderDocument::folder_id);
-    let folders = Folder::query()
+    let folders = Folder::scoped(document.tenant_id)
         .filter(Folder::id.is_in(filed_in) & Folder::visible_to(document.tenant_id, user.id))
         .with(Folder::created_by_user)
         .order_by(Folder::name.asc())

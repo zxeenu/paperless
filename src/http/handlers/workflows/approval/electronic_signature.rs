@@ -49,7 +49,7 @@ pub struct ReviewField {
 }
 
 pub async fn review(participant: &DocumentWorkflowParticipant) -> laravel::Result<ElectronicSignatureReview> {
-    let fields = DocumentWorkflowField::query()
+    let fields = DocumentWorkflowField::scoped(participant.tenant_id)
         .filter(
             DocumentWorkflowField::document_workflow_participant_id.eq(participant.id)
                 & DocumentWorkflowField::deleted_at.is_null(),
@@ -85,7 +85,7 @@ pub async fn approve(
     texts: &[(uuid::Uuid, String)],
 ) -> laravel::Result<Vec<Typed>> {
     // Someone added while it runs has none until they're placed, and a signature needs a place.
-    let has_a_box = DocumentWorkflowField::query()
+    let has_a_box = DocumentWorkflowField::scoped(participant.tenant_id)
         .filter(
             DocumentWorkflowField::document_workflow_participant_id.eq(participant.id)
                 & DocumentWorkflowField::r#type.is_in(SIGNING_BOXES),
@@ -99,12 +99,8 @@ pub async fn approve(
         );
     }
 
-    let signature = UserSignatureDocument::query()
-        .filter(
-            UserSignatureDocument::tenant_id.eq(participant.tenant_id)
-                & UserSignatureDocument::user_id.eq(participant.user_id)
-                & UserSignatureDocument::deleted_at.is_null(),
-        )
+    let signature = UserSignatureDocument::scoped(participant.tenant_id)
+        .filter(UserSignatureDocument::user_id.eq(participant.user_id) & UserSignatureDocument::deleted_at.is_null())
         .order_by(UserSignatureDocument::created_at.desc())
         .first()
         .await?
@@ -114,11 +110,12 @@ pub async fn approve(
 
     // The signed copy checks the image against this hash, so it must be the signatory's own, in
     // this organization's folder.
-    let image = Document::find_or_fail(signature.document_id).await?;
+    // Checked below, so a signature in another organization fails loudly.
+    let image = Document::unscoped().find_or_fail(signature.document_id).await?;
     image.ensure_belongs_to(participant.tenant_id)?;
     image.ensure_stored_in_its_folder()?;
 
-    DocumentWorkflowParticipant::query()
+    DocumentWorkflowParticipant::scoped(participant.tenant_id)
         .filter(DocumentWorkflowParticipant::id.eq(participant.id))
         .update()
         .user_signature_document_id(Some(signature.id))
@@ -134,7 +131,7 @@ async fn keep_texts(
     participant: &DocumentWorkflowParticipant,
     texts: &[(uuid::Uuid, String)],
 ) -> laravel::Result<Vec<Typed>> {
-    let boxes = DocumentWorkflowField::query()
+    let boxes = DocumentWorkflowField::scoped(participant.tenant_id)
         .filter(
             DocumentWorkflowField::document_workflow_participant_id.eq(participant.id)
                 & DocumentWorkflowField::r#type.eq(WorkflowFieldType::Text)

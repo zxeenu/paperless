@@ -74,7 +74,8 @@ pub async fn attempt(workflow_id: uuid::Uuid, trigger: Trigger) -> laravel::Resu
         Err(error) => (false, Some(reason(error))),
     };
 
-    if DocumentWorkflow::find(workflow_id).await?.is_some() {
+    // The job carries only the workflow's id.
+    if DocumentWorkflow::unscoped().find(workflow_id).await?.is_some() {
         create!(DocumentWorkflowSigningAttempt {
             document_workflow_id: workflow_id,
             source: trigger.source,
@@ -120,7 +121,8 @@ pub fn render(pdf: &[u8], images: &[Vec<u8>], stamps: &[Stamp], trail: &Trail) -
 /// Makes the signed copy of an approved workflow's document, once, and says whether it did.
 /// Anything else is left alone.
 pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
-    let Some(workflow) = DocumentWorkflow::find(workflow_id).await? else {
+    // The job carries only the workflow's id; everything loaded from it is checked to be its organization's.
+    let Some(workflow) = DocumentWorkflow::unscoped().find(workflow_id).await? else {
         return Ok(false);
     };
     if !workflow.allows(WorkflowAction::MakeSignedCopy)
@@ -130,7 +132,8 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
         return Ok(false);
     }
 
-    let original = Document::find_or_fail(workflow.original_document_id).await?;
+    // Checked below, so a document of another organization stops the signed copy.
+    let original = Document::unscoped().find_or_fail(workflow.original_document_id).await?;
     original.ensure_belongs_to(workflow.tenant_id)?;
     original.ensure_stored_in_its_folder()?;
     if !original.scan_status.is_usable() {
@@ -173,7 +176,7 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
     storage::put(&key, signed_pdf.clone()).await?;
 
     let stored = db::transaction(async |_| {
-        let workflow = DocumentWorkflow::query()
+        let workflow = DocumentWorkflow::scoped(workflow.tenant_id)
             .lock_for_update()
             .find_or_fail(workflow.id)
             .await?;
@@ -247,7 +250,8 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
 /// with the error in its metadata, and the ops group hears which workflow it was. The latest
 /// try stops counting as one the queue will repeat. Nothing changes once a copy exists.
 pub async fn give_up(workflow_id: uuid::Uuid, error: &laravel::Error) -> laravel::Result<()> {
-    let Some(workflow) = DocumentWorkflow::find(workflow_id).await? else {
+    // The job carries only the workflow's id.
+    let Some(workflow) = DocumentWorkflow::unscoped().find(workflow_id).await? else {
         return Ok(());
     };
     if workflow.signed_document_id.is_some() {
@@ -255,7 +259,7 @@ pub async fn give_up(workflow_id: uuid::Uuid, error: &laravel::Error) -> laravel
     }
 
     let reason = reason(error);
-    DocumentWorkflowSigningAttempt::query()
+    DocumentWorkflowSigningAttempt::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowSigningAttempt::document_workflow_id.eq(workflow.id)
                 & DocumentWorkflowSigningAttempt::will_retry.eq(true),
@@ -309,7 +313,8 @@ async fn trail(
     let clock = Clock::of(&Tenant::find_or_fail(workflow.tenant_id).await?);
     let when = |timestamp: Option<&Timestamp>| timestamp.map_or_else(|| "—".to_string(), |at| clock.both(at));
 
-    let logs = DocumentWorkflowAuditLog::query()
+    // Checked below, so an entry of another organization stops the signed copy.
+    let logs = DocumentWorkflowAuditLog::unscoped()
         .filter(
             DocumentWorkflowAuditLog::document_workflow_id.eq(workflow.id)
                 & DocumentWorkflowAuditLog::action.ne(FAILED_ACTION),
@@ -351,7 +356,8 @@ async fn trail(
         ],
     };
 
-    let levels = DocumentWorkflowLevel::query()
+    // Checked below, so a level of another organization stops the signed copy.
+    let levels = DocumentWorkflowLevel::unscoped()
         .filter(
             DocumentWorkflowLevel::document_workflow_id.eq(workflow.id) & DocumentWorkflowLevel::deleted_at.is_null(),
         )
@@ -366,7 +372,8 @@ async fn trail(
             None => format!("Level {}", level.level),
         }));
 
-        let participants = DocumentWorkflowParticipant::query()
+        // Checked below, so a signatory of another organization stops the signed copy.
+        let participants = DocumentWorkflowParticipant::unscoped()
             .filter(
                 DocumentWorkflowParticipant::document_workflow_level_id.eq(level.id)
                     & DocumentWorkflowParticipant::deleted_at.is_null(),
@@ -568,13 +575,14 @@ struct RecordedSignature {
 }
 
 async fn recorded_signatures(workflow: &DocumentWorkflow) -> laravel::Result<Vec<RecordedSignature>> {
-    let level_ids = DocumentWorkflowLevel::query()
+    let level_ids = DocumentWorkflowLevel::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowLevel::document_workflow_id.eq(workflow.id) & DocumentWorkflowLevel::deleted_at.is_null(),
         )
         .pluck(DocumentWorkflowLevel::id)
         .await?;
-    let participants = DocumentWorkflowParticipant::query()
+    // Checked below, so a signatory of another organization stops the signed copy.
+    let participants = DocumentWorkflowParticipant::unscoped()
         .filter(
             DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
                 & DocumentWorkflowParticipant::status.eq(ParticipantStatus::Approved)
@@ -593,11 +601,14 @@ async fn recorded_signatures(workflow: &DocumentWorkflow) -> laravel::Result<Vec
             ))
         };
 
-        let link = UserSignatureDocument::find(participant.user_signature_document_id.ok_or_else(missing)?)
+        // Checked below, so a signature of another organization stops the signed copy.
+        let link = UserSignatureDocument::unscoped()
+            .find(participant.user_signature_document_id.ok_or_else(missing)?)
             .await?
             .ok_or_else(missing)?;
         link.ensure_belongs_to(workflow.tenant_id)?;
-        let document = Document::find_or_fail(link.document_id).await?;
+        // Checked below, so an image of another organization stops the signed copy.
+        let document = Document::unscoped().find_or_fail(link.document_id).await?;
         document.ensure_belongs_to(workflow.tenant_id)?;
         document.ensure_stored_in_its_folder()?;
         let image = storage::get(&document.storage_key).await?.to_vec();
@@ -610,7 +621,8 @@ async fn recorded_signatures(workflow: &DocumentWorkflow) -> laravel::Result<Vec
             )));
         }
 
-        let fields = DocumentWorkflowField::query()
+        // Checked below, so a box of another organization stops the signed copy.
+        let fields = DocumentWorkflowField::unscoped()
             .filter(
                 DocumentWorkflowField::document_workflow_participant_id.eq(participant.id)
                     & DocumentWorkflowField::deleted_at.is_null(),
@@ -620,7 +632,8 @@ async fn recorded_signatures(workflow: &DocumentWorkflow) -> laravel::Result<Vec
         let fields = owned_by(fields, workflow.tenant_id)?;
 
         let field_ids: Vec<uuid::Uuid> = fields.iter().map(|field| field.id).collect();
-        let values = DocumentWorkflowFieldValue::query()
+        // Checked below, so a value of another organization stops the signed copy.
+        let values = DocumentWorkflowFieldValue::unscoped()
             .filter(DocumentWorkflowFieldValue::document_workflow_field_id.is_in(&field_ids))
             .get()
             .await?;

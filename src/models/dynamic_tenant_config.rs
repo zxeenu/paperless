@@ -228,12 +228,12 @@ impl DynamicTenantConfig {
             .filter(PlatformConfigRule::key.eq(key.name()))
             .first()
             .await?;
-        let for_organization = TenantConfigRule::query()
-            .filter(TenantConfigRule::tenant_id.eq(tenant_id) & TenantConfigRule::key.eq(key.name()))
+        let for_organization = TenantConfigRule::scoped(tenant_id)
+            .filter(TenantConfigRule::key.eq(key.name()))
             .first()
             .await?;
-        let own = DynamicTenantConfig::query()
-            .filter(DynamicTenantConfig::tenant_id.eq(tenant_id) & DynamicTenantConfig::key.eq(key.name()))
+        let own = DynamicTenantConfig::scoped(tenant_id)
+            .filter(DynamicTenantConfig::key.eq(key.name()))
             .first()
             .await?;
 
@@ -336,10 +336,7 @@ impl DynamicTenantConfig {
 
     /// Every key the organization has stored a value for.
     pub async fn stored(tenant_id: uuid::Uuid) -> laravel::Result<Vec<DynamicTenantConfig>> {
-        DynamicTenantConfig::query()
-            .filter(DynamicTenantConfig::tenant_id.eq(tenant_id))
-            .get()
-            .await
+        DynamicTenantConfig::scoped(tenant_id).get().await
     }
 
     /// Stores `value` for `key`, which the caller has checked with [`ConfigKeyDefinition::check`].
@@ -349,8 +346,8 @@ impl DynamicTenantConfig {
         value: Value,
         by_user_id: uuid::Uuid,
     ) -> laravel::Result<()> {
-        let existing = DynamicTenantConfig::query()
-            .filter(DynamicTenantConfig::tenant_id.eq(tenant_id) & DynamicTenantConfig::key.eq(key.name()))
+        let existing = DynamicTenantConfig::scoped(tenant_id)
+            .filter(DynamicTenantConfig::key.eq(key.name()))
             .first()
             .await?;
 
@@ -378,8 +375,8 @@ impl DynamicTenantConfig {
 
     /// Goes back to the key's default.
     pub async fn reset(tenant_id: uuid::Uuid, key: ConfigKey) -> laravel::Result<()> {
-        DynamicTenantConfig::query()
-            .filter(DynamicTenantConfig::tenant_id.eq(tenant_id) & DynamicTenantConfig::key.eq(key.name()))
+        DynamicTenantConfig::scoped(tenant_id)
+            .filter(DynamicTenantConfig::key.eq(key.name()))
             .delete()
             .await?;
 
@@ -722,8 +719,8 @@ impl TenantConfigRule {
             hidden,
         } = setting;
         let overridable = overridable && !hidden;
-        match TenantConfigRule::query()
-            .filter(TenantConfigRule::tenant_id.eq(tenant_id) & TenantConfigRule::key.eq(key.name()))
+        match TenantConfigRule::scoped(tenant_id)
+            .filter(TenantConfigRule::key.eq(key.name()))
             .first()
             .await?
         {
@@ -753,8 +750,8 @@ impl TenantConfigRule {
 
     /// Takes the platform's rule for `key` in the organization away.
     pub async fn reset(tenant_id: uuid::Uuid, key: ConfigKey) -> laravel::Result<()> {
-        TenantConfigRule::query()
-            .filter(TenantConfigRule::tenant_id.eq(tenant_id) & TenantConfigRule::key.eq(key.name()))
+        TenantConfigRule::scoped(tenant_id)
+            .filter(TenantConfigRule::key.eq(key.name()))
             .delete()
             .await?;
 

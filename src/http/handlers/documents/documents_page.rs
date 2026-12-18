@@ -103,10 +103,9 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
 
     // Each member sees only what they uploaded; documents reach others through workflows.
-    let paginator = Document::query()
+    let paginator = Document::scoped(tenant_id)
         .filter(
-            Document::tenant_id.eq(tenant_id)
-                & Document::created_by_user_id.eq(Some(user.id))
+            Document::created_by_user_id.eq(Some(user.id))
                 & Document::kind.eq(DocumentKind::Document)
                 & Document::deactivated_at.is_null()
                 & Document::deleted_at.is_null(),
@@ -125,10 +124,9 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
 
     let document_ids: Vec<uuid::Uuid> = page_documents.iter().map(|document| document.id).collect();
 
-    let drafts = DocumentWorkflow::query()
+    let drafts = DocumentWorkflow::scoped(tenant_id)
         .filter(
-            DocumentWorkflow::tenant_id.eq(tenant_id)
-                & DocumentWorkflow::original_document_id.is_in(&document_ids)
+            DocumentWorkflow::original_document_id.is_in(&document_ids)
                 & DocumentWorkflow::status.eq(WorkflowStatus::Draft)
                 & DocumentWorkflow::deleted_at.is_null(),
         )
@@ -149,17 +147,17 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
         .collect();
 
     let draft_ids: Vec<uuid::Uuid> = draft_workflow_ids.values().copied().collect();
-    let mut missing_boxes = signatories_without_boxes(&draft_ids).await?;
+    let mut missing_boxes = signatories_without_boxes(tenant_id, &draft_ids).await?;
 
     let mut workflow_counts = workflow_counts_by_document(tenant_id, &document_ids).await?;
 
-    let folders = Folder::query()
-        .filter(Folder::tenant_id.eq(tenant_id) & Folder::created_by_user_id.eq(user.id) & Folder::deleted_at.is_null())
+    let folders = Folder::scoped(tenant_id)
+        .filter(Folder::created_by_user_id.eq(user.id) & Folder::deleted_at.is_null())
         .order_by(Folder::name.asc())
         .get()
         .await?;
     let folder_ids: Vec<uuid::Uuid> = folders.iter().map(|folder| folder.id).collect();
-    let filings = FolderDocument::query()
+    let filings = FolderDocument::scoped(tenant_id)
         .filter(
             FolderDocument::folder_id.is_in(&folder_ids)
                 & FolderDocument::document_id.is_in(&document_ids)

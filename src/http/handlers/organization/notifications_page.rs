@@ -62,7 +62,7 @@ pub async fn handler(
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     let settings = NotificationSettings::load(Some(tenant_id), &[]).await?;
     let paginator = deliveries(narrowed(
-        NotificationDelivery::query().filter(NotificationDelivery::tenant_id.eq(tenant_id)),
+        NotificationDelivery::scoped(tenant_id),
         filters.user_id,
         filters.channel,
         filters.r#type,

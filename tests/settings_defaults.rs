@@ -1,3 +1,6 @@
+// Tests read what's stored directly, across organizations, to check it.
+#![allow(clippy::disallowed_methods)]
+
 use app::models::{
     ConfigKeyDefinition, DynamicPlatformConfig, DynamicTenantConfig, NotificationChannel, NotificationType,
     PlatformConfigKey, PlatformNotificationSetting, Rule, Tenant, TenantNotificationSetting, User,

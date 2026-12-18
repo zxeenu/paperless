@@ -40,7 +40,8 @@ pub async fn audit_storage() -> laravel::Result<StorageAudit> {
         .try_filter(|key| std::future::ready(Document::is_document_key(key)))
         .try_collect()
         .await?;
-    let documents = Document::query().get().await?;
+    // Audits storage for every organization.
+    let documents = Document::unscoped().get().await?;
     let keys: HashSet<&str> = documents.iter().map(|document| document.storage_key.as_str()).collect();
     let stored: HashSet<&str> = files.iter().map(String::as_str).collect();
 

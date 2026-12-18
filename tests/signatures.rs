@@ -1,3 +1,6 @@
+// Tests read what's stored directly, across organizations, to check it.
+#![allow(clippy::disallowed_methods)]
+
 use app::models::{
     Document, DocumentDownload, DocumentKind, DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel,
     DocumentWorkflowParticipant, ParticipantStatus, Tenant, TenantUser, User, UserSignatureDocument,

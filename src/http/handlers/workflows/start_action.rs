@@ -55,7 +55,8 @@ pub(crate) async fn start(workflow_id: uuid::Uuid, actor: &User) -> laravel::Res
 
 async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel::Result<DocumentWorkflow> {
     // Every check reads what's committed now, under a lock, so two starts can't both pass.
-    let workflow = DocumentWorkflow::query()
+    // Re-read under a lock; the id is of a workflow the route already checked is this organization's.
+    let workflow = DocumentWorkflow::unscoped()
         .filter(DocumentWorkflow::id.eq(workflow_id))
         .lock_for_update()
         .first()
@@ -64,17 +65,22 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
 
     workflow.ensure_allows(WorkflowAction::Start)?;
 
-    if let Some(names) = signatories_without_boxes(&[workflow.id]).await?.remove(&workflow.id) {
+    if let Some(names) = signatories_without_boxes(workflow.tenant_id, &[workflow.id])
+        .await?
+        .remove(&workflow.id)
+    {
         laravel::abort!(StatusCode::UNPROCESSABLE_ENTITY, "{}", describe_missing_boxes(&names));
     }
 
-    let document = Document::find_or_fail(workflow.original_document_id).await?;
+    let document = Document::scoped(workflow.tenant_id)
+        .find_or_fail(workflow.original_document_id)
+        .await?;
 
     if document.upload_ended.is_none() || document.deleted_at.is_some() || document.deactivated_at.is_some() {
         laravel::abort!(StatusCode::CONFLICT, "The document is no longer available to sign.");
     }
 
-    let mut first_level = DocumentWorkflowLevel::query()
+    let mut first_level = DocumentWorkflowLevel::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowLevel::document_workflow_id.eq(workflow.id) & DocumentWorkflowLevel::deleted_at.is_null(),
         )
@@ -115,7 +121,7 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
         .await?;
     laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
-    let updated = DocumentWorkflowLevel::query()
+    let updated = DocumentWorkflowLevel::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowLevel::id.eq(first_level.id)
                 & DocumentWorkflowLevel::status.eq(WorkflowLevelStatus::Pending),
@@ -175,5 +181,7 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
     .send_to(actor.id)
     .await?;
 
-    DocumentWorkflow::find_or_fail(workflow.id).await
+    DocumentWorkflow::scoped(workflow.tenant_id)
+        .find_or_fail(workflow.id)
+        .await
 }

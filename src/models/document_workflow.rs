@@ -277,7 +277,8 @@ impl DocumentWorkflow {
         let Some(current_level) = self.current_level else {
             return Ok(None);
         };
-        let Some(level) = DocumentWorkflowLevel::query()
+        // Loaded through the workflow and checked below, so a wrong level fails loudly.
+        let Some(level) = DocumentWorkflowLevel::unscoped()
             .filter(
                 DocumentWorkflowLevel::document_workflow_id.eq(self.id)
                     & DocumentWorkflowLevel::level.eq(current_level)
@@ -289,7 +290,8 @@ impl DocumentWorkflow {
             return Ok(None);
         };
         level.ensure_belongs_to(self.tenant_id)?;
-        let participant = DocumentWorkflowParticipant::query()
+        // Loaded through the level and checked below, so a wrong signatory fails loudly.
+        let participant = DocumentWorkflowParticipant::unscoped()
             .filter(
                 DocumentWorkflowParticipant::document_workflow_level_id.eq(level.id)
                     & DocumentWorkflowParticipant::user_id.eq(user_id)
@@ -322,7 +324,7 @@ impl DocumentWorkflow {
 
         // Removing the last one waiting would finish the level without them, as if they'd
         // approved: one person could then push a workflow through alone.
-        let others_waiting = DocumentWorkflowParticipant::query()
+        let others_waiting = DocumentWorkflowParticipant::scoped(level.tenant_id)
             .filter(
                 DocumentWorkflowParticipant::document_workflow_level_id.eq(level.id)
                     & DocumentWorkflowParticipant::id.ne(participant.id)
@@ -350,7 +352,7 @@ impl DocumentWorkflow {
 
     /// Whether anyone ever asked for approval to recall it.
     pub async fn has_recall_requests(&self) -> laravel::Result<bool> {
-        DocumentWorkflowRecall::query()
+        DocumentWorkflowRecall::scoped(self.tenant_id)
             .filter(
                 DocumentWorkflowRecall::document_workflow_id.eq(self.id)
                     // A direct recall is approved at once, with nobody reviewing it.
@@ -363,7 +365,7 @@ impl DocumentWorkflow {
 
     /// Whether the user started the workflow or signs in it, at any level.
     pub async fn involves(&self, user_id: uuid::Uuid) -> laravel::Result<bool> {
-        Ok(self.is_started_by(user_id) || signs_in_any(&[self.id], user_id).await?)
+        Ok(self.is_started_by(user_id) || signs_in_any(self.tenant_id, &[self.id], user_id).await?)
     }
 }
 
@@ -515,13 +517,17 @@ impl DocumentWorkflowPolicy {
 }
 
 /// Whether the user is a signatory in any of the workflows.
-pub(crate) async fn signs_in_any(workflow_ids: &[uuid::Uuid], user_id: uuid::Uuid) -> laravel::Result<bool> {
-    let level_ids = DocumentWorkflowParticipant::query()
+pub(crate) async fn signs_in_any(
+    tenant_id: uuid::Uuid,
+    workflow_ids: &[uuid::Uuid],
+    user_id: uuid::Uuid,
+) -> laravel::Result<bool> {
+    let level_ids = DocumentWorkflowParticipant::scoped(tenant_id)
         .filter(DocumentWorkflowParticipant::user_id.eq(user_id) & DocumentWorkflowParticipant::deleted_at.is_null())
         .pluck(DocumentWorkflowParticipant::document_workflow_level_id)
         .await?;
 
-    DocumentWorkflowLevel::query()
+    DocumentWorkflowLevel::scoped(tenant_id)
         .filter(
             DocumentWorkflowLevel::id.is_in(&level_ids)
                 & DocumentWorkflowLevel::document_workflow_id.is_in(workflow_ids)
@@ -537,7 +543,8 @@ impl Hooks for DocumentWorkflow {
         if workflow.get(DocumentWorkflow::tenant_id).is_none()
             && let Some(&document_id) = workflow.get(DocumentWorkflow::original_document_id)
         {
-            let tenant_id = Document::find_or_fail(document_id).await?.tenant_id;
+            // A workflow takes its organization from its document, so this is how it learns it.
+            let tenant_id = Document::unscoped().find_or_fail(document_id).await?.tenant_id;
             workflow.set(DocumentWorkflow::tenant_id, tenant_id);
         }
 

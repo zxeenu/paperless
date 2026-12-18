@@ -1,3 +1,6 @@
+// Tests read what's stored directly, across organizations, to check it.
+#![allow(clippy::disallowed_methods)]
+
 use app::http::invitations::InvitationEmail;
 use app::models::{CreationRequestStatus, PermissionName, Tenant, TenantUser, User, UserCreationRequest, UserLog};
 use app::testing::grant;

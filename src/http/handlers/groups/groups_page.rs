@@ -34,18 +34,18 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
 
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
 
-    let groups = Group::query()
+    let groups = Group::scoped(tenant_id)
         .filter(Group::active_in(tenant_id))
         .order_by(Group::name.asc())
         .get()
         .await?;
     let group_ids: Vec<uuid::Uuid> = groups.iter().map(|group| group.id).collect();
 
-    let memberships = GroupMember::query()
+    let memberships = GroupMember::scoped(tenant_id)
         .filter(GroupMember::group_id.is_in(&group_ids))
         .get()
         .await?;
-    let grants = GroupShareGrant::query()
+    let grants = GroupShareGrant::scoped(tenant_id)
         .filter(GroupShareGrant::group_id.is_in(&group_ids))
         .get()
         .await?;

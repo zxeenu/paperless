@@ -28,8 +28,8 @@ pub struct TenantPermission {
 impl TenantPermission {
     /// The permissions the organization may use, in [`PermissionName::ALL`] order.
     pub async fn allowed(tenant_id: uuid::Uuid) -> laravel::Result<Vec<PermissionName>> {
-        let permission_ids = TenantPermission::query()
-            .filter(TenantPermission::tenant_id.eq(tenant_id) & TenantPermission::deleted_at.is_null())
+        let permission_ids = TenantPermission::scoped(tenant_id)
+            .filter(TenantPermission::deleted_at.is_null())
             .pluck(TenantPermission::permission_id)
             .await?;
 
@@ -55,8 +55,8 @@ impl TenantPermission {
             .filter(Permission::name.is_in(names.iter().copied()))
             .get()
             .await?;
-        let current = TenantPermission::query()
-            .filter(TenantPermission::tenant_id.eq(tenant_id) & TenantPermission::deleted_at.is_null())
+        let current = TenantPermission::scoped(tenant_id)
+            .filter(TenantPermission::deleted_at.is_null())
             .get()
             .await?;
 

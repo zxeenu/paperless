@@ -4,6 +4,8 @@
 //! made "at once" there run one after another and can't show a race. Here each call commits on its
 //! own pooled connection, as concurrent requests do. The handlers' `LockModel` request lock is
 //! bypassed on purpose: these check the database locks underneath it.
+// Like the tests, this reads what's stored directly, across organizations, to check it.
+#![allow(clippy::disallowed_methods)]
 
 use laravel::console::{Console, command};
 use laravel::db::{self, col, sqlx::types::uuid};

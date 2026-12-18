@@ -32,7 +32,7 @@ impl SaveGroupRequest {
     pub(crate) async fn ensure_valid(&self, tenant_id: uuid::Uuid, except: Option<uuid::Uuid>) -> laravel::Result<()> {
         let mut errors = InvalidInput::new();
 
-        let taken = Group::query()
+        let taken = Group::scoped(tenant_id)
             .filter(Group::active_in(tenant_id) & Group::name.eq(self.name.trim()))
             .filter(except.map(|id| Group::id.ne(id)))
             .exists()

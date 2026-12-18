@@ -50,7 +50,7 @@ pub async fn handler(
         user.authorize(FolderPolicy::share_with_organization, ()).await?;
     }
 
-    let shared_groups = FolderShare::query()
+    let shared_groups = FolderShare::scoped(folder.tenant_id)
         .filter(FolderShare::folder_id.eq(folder.id))
         .pluck(FolderShare::group_id)
         .await?;

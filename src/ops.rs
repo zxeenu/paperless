@@ -42,17 +42,18 @@ pub async fn is_heartbeat_hour() -> laravel::Result<bool> {
 pub async fn heartbeat() -> laravel::Result<String> {
     let since = laravel::now().minus(1.days());
 
-    let uploads = Document::query()
+    // Counts for the platform across every organization.
+    let uploads = Document::unscoped()
         .filter(Document::kind.eq(DocumentKind::Document) & Document::upload_ended.ge(since.clone()))
         .count()
         .await?;
-    let signed = DocumentWorkflow::query()
+    let signed = DocumentWorkflow::unscoped()
         .filter(
             DocumentWorkflow::status.eq(WorkflowStatus::Approved) & DocumentWorkflow::completed_at.ge(since.clone()),
         )
         .count()
         .await?;
-    let abandoned = Document::query()
+    let abandoned = Document::unscoped()
         .filter(
             Document::upload_ended.is_null()
                 & Document::deleted_at.ge(since.clone())
@@ -79,11 +80,11 @@ pub async fn heartbeat() -> laravel::Result<String> {
     )];
     lines.push(format!("Last 24h: {uploads} uploads, {signed} workflows signed"));
     lines.push(format!("Queue: {waiting} waiting · {failed} failed"));
-    let unsent = NotificationDelivery::query()
+    let unsent = NotificationDelivery::unscoped()
         .filter(NotificationDelivery::status.eq(DeliveryStatus::Pending))
         .count()
         .await?;
-    let undelivered = NotificationDelivery::query()
+    let undelivered = NotificationDelivery::unscoped()
         .filter(
             NotificationDelivery::status.eq(DeliveryStatus::Failed)
                 & NotificationDelivery::updated_at.ge(laravel::now().minus(1.days())),
@@ -242,7 +243,8 @@ pub async fn check_health() -> laravel::Result<()> {
 async fn alert_notifications() -> laravel::Result<()> {
     let now = laravel::now();
 
-    let failed = NotificationDelivery::query()
+    // Alerts ops about deliveries in every organization.
+    let failed = NotificationDelivery::unscoped()
         .filter(
             NotificationDelivery::status.eq(DeliveryStatus::Failed)
                 & NotificationDelivery::updated_at.ge(now.minus(ALERT_EVERY_MINUTES.minutes())),
@@ -259,7 +261,7 @@ async fn alert_notifications() -> laravel::Result<()> {
         .await?;
     }
 
-    let waiting = NotificationDelivery::query()
+    let waiting = NotificationDelivery::unscoped()
         .filter(
             NotificationDelivery::status.eq(DeliveryStatus::Pending)
                 & NotificationDelivery::next_attempt_at
@@ -323,7 +325,8 @@ async fn alert_new_csp_violations() -> laravel::Result<()> {
 /// Approved workflows still without a signed copy this many minutes after approval, oldest
 /// first.
 pub async fn missing_signed_copies(after_minutes: i64) -> laravel::Result<Vec<DocumentWorkflow>> {
-    DocumentWorkflow::query()
+    // Looks for missing signed copies in every organization.
+    DocumentWorkflow::unscoped()
         .filter(
             DocumentWorkflow::status.eq(WorkflowStatus::Approved)
                 & DocumentWorkflow::signed_document_id.is_null()

@@ -80,8 +80,8 @@ pub struct LevelSnapshot {
 }
 
 /// The draft's levels and signatories as they stand, for its audit entries.
-pub async fn snapshot(workflow_id: uuid::Uuid) -> laravel::Result<Vec<LevelSnapshot>> {
-    let levels = DocumentWorkflowLevel::query()
+pub async fn snapshot(tenant_id: uuid::Uuid, workflow_id: uuid::Uuid) -> laravel::Result<Vec<LevelSnapshot>> {
+    let levels = DocumentWorkflowLevel::scoped(tenant_id)
         .filter(
             DocumentWorkflowLevel::document_workflow_id.eq(workflow_id) & DocumentWorkflowLevel::deleted_at.is_null(),
         )
@@ -89,7 +89,7 @@ pub async fn snapshot(workflow_id: uuid::Uuid) -> laravel::Result<Vec<LevelSnaps
         .get()
         .await?;
     let level_ids: Vec<uuid::Uuid> = levels.iter().map(|level| level.id).collect();
-    let participants = DocumentWorkflowParticipant::query()
+    let participants = DocumentWorkflowParticipant::scoped(tenant_id)
         .filter(
             DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
                 & DocumentWorkflowParticipant::deleted_at.is_null(),

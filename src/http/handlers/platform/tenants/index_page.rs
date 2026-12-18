@@ -109,19 +109,20 @@ pub async fn handler(
         .filter(TenantUser::tenant_id.is_in(&tenant_ids))
         .pluck(TenantUser::tenant_id)
         .await?;
-    let allowances = TenantPermission::query()
+    // The platform's page lists every organization.
+    let allowances = TenantPermission::unscoped()
         .filter(TenantPermission::tenant_id.is_in(&tenant_ids) & TenantPermission::deleted_at.is_null())
         .with(TenantPermission::permission)
         .get()
         .await?;
-    let roles = Role::query()
+    let roles = Role::unscoped()
         .filter(Role::tenant_id.is_in(&tenant_ids) & Role::deleted_at.is_null())
         .order_by(Role::name.asc())
         .get()
         .await?;
     let role_ids: Vec<uuid::Uuid> = roles.iter().map(|role| role.id).collect();
     let now = laravel::now();
-    let held = RoleAssignment::query()
+    let held = RoleAssignment::unscoped()
         .filter(
             RoleAssignment::role_id.is_in(&role_ids)
                 & RoleAssignment::deactivated_at.is_null()
@@ -130,12 +131,12 @@ pub async fn handler(
         )
         .pluck(RoleAssignment::role_id)
         .await?;
-    let mut with_documents = Document::query()
+    let mut with_documents = Document::unscoped()
         .filter(Document::tenant_id.is_in(&tenant_ids))
         .pluck(Document::tenant_id)
         .await?;
     with_documents.extend(
-        UserSignatureDocument::query()
+        UserSignatureDocument::unscoped()
             .filter(UserSignatureDocument::tenant_id.is_in(&tenant_ids))
             .pluck(UserSignatureDocument::tenant_id)
             .await?,
@@ -143,7 +144,7 @@ pub async fn handler(
 
     let mut features_by_tenant = organization_features(&tenants).await?;
     let platform_rules = PlatformConfigRule::all().await?;
-    let tenant_rules = TenantConfigRule::query()
+    let tenant_rules = TenantConfigRule::unscoped()
         .filter(TenantConfigRule::tenant_id.is_in(&tenant_ids))
         .get()
         .await?;

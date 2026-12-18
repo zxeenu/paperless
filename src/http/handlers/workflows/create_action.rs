@@ -65,7 +65,7 @@ pub(crate) async fn create(
 }
 
 async fn has_blocking_workflow(document: &Document) -> laravel::Result<bool> {
-    DocumentWorkflow::query()
+    DocumentWorkflow::scoped(document.tenant_id)
         .filter(
             DocumentWorkflow::original_document_id.eq(document.id)
                 & DocumentWorkflow::status.is_in(WorkflowStatus::BLOCKS_NEW_WORKFLOW)
@@ -118,7 +118,7 @@ async fn create_draft(
             "workflow.created",
             Some(serde_json::json!({
                 "name": workflow.name,
-                "level_signatories": snapshot(workflow.id).await?,
+                "level_signatories": snapshot(workflow.tenant_id, workflow.id).await?,
             })),
         )
         .await?;

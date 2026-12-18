@@ -88,11 +88,8 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
         .map(signature_request)
         .collect();
 
-    let started = DocumentWorkflow::query().filter(
-        DocumentWorkflow::tenant_id.eq(tenant_id)
-            & DocumentWorkflow::created_by_user_id.eq(user.id)
-            & DocumentWorkflow::deleted_at.is_null(),
-    );
+    let started = DocumentWorkflow::scoped(tenant_id)
+        .filter(DocumentWorkflow::created_by_user_id.eq(user.id) & DocumentWorkflow::deleted_at.is_null());
     let running = started
         .clone()
         .filter(DocumentWorkflow::status.is_in([WorkflowStatus::Pending, WorkflowStatus::RecallPending]));
@@ -128,7 +125,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
     let mut involved = started.pluck(DocumentWorkflow::id).await?;
     involved.extend(participating_workflow_ids(tenant_id, user.id).await?);
 
-    let activity = DocumentWorkflowAuditLog::query()
+    let activity = DocumentWorkflowAuditLog::scoped(tenant_id)
         .filter(DocumentWorkflowAuditLog::document_workflow_id.is_in(&involved))
         .with((
             DocumentWorkflowAuditLog::user,
@@ -152,10 +149,9 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
         })
         .collect();
 
-    let recent_documents = Document::query()
+    let recent_documents = Document::scoped(tenant_id)
         .filter(
-            Document::tenant_id.eq(tenant_id)
-                & Document::created_by_user_id.eq(Some(user.id))
+            Document::created_by_user_id.eq(Some(user.id))
                 & Document::kind.eq(DocumentKind::Document)
                 & Document::deactivated_at.is_null()
                 & Document::deleted_at.is_null(),

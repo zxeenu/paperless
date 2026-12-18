@@ -496,7 +496,7 @@ pub async fn complete_upload(mut document: Document, size_bytes: i64, sha256: St
             return Ok(true);
         }
 
-        let Some(fresh) = Document::find(document.id).await? else {
+        let Some(fresh) = Document::scoped(document.tenant_id).find(document.id).await? else {
             return Ok(false);
         };
 
@@ -525,7 +525,7 @@ async fn await_scan(mut document: Document, size_bytes: i64, sha256: String) -> 
             return Ok(true);
         }
 
-        match Document::find(document.id).await? {
+        match Document::scoped(document.tenant_id).find(document.id).await? {
             Some(fresh)
                 if fresh.deleted_at.is_none()
                     && fresh.upload_ended.is_none()
@@ -551,7 +551,7 @@ async fn settle_scan(
             return Ok(true);
         }
 
-        match Document::find(document.id).await? {
+        match Document::scoped(document.tenant_id).find(document.id).await? {
             Some(fresh) if fresh.deleted_at.is_none() && fresh.scan_status.awaits_scan() => document = fresh,
             _ => return Ok(false),
         }
@@ -568,7 +568,7 @@ async fn delete_unfinished(mut document: Document) -> laravel::Result<Option<Doc
             return Ok(Some(document));
         }
 
-        match Document::find(document.id).await? {
+        match Document::scoped(document.tenant_id).find(document.id).await? {
             Some(fresh) if fresh.deleted_at.is_none() && fresh.upload_ended.is_none() => document = fresh,
             _ => return Ok(None),
         }

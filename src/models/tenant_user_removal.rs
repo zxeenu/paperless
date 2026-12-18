@@ -41,10 +41,8 @@ impl TenantUserRemoval {
             .filter(TenantUser::tenant_id.eq(tenant_id))
             .pluck(TenantUser::user_id)
             .await?;
-        let removals = Self::query()
-            .filter(
-                Self::tenant_id.eq(tenant_id) & Self::reactivated_at.is_null() & Self::user_id.is_not_in(&member_ids),
-            )
+        let removals = Self::scoped(tenant_id)
+            .filter(Self::reactivated_at.is_null() & Self::user_id.is_not_in(&member_ids))
             .order_by(Self::removed_at.desc())
             .with((Self::user, Self::removed_by_user))
             .get()
@@ -67,8 +65,8 @@ impl TenantUserRemoval {
             return Ok(None);
         }
 
-        Self::query()
-            .filter(Self::tenant_id.eq(tenant_id) & Self::user_id.eq(user_id) & Self::reactivated_at.is_null())
+        Self::scoped(tenant_id)
+            .filter(Self::user_id.eq(user_id) & Self::reactivated_at.is_null())
             .order_by(Self::removed_at.desc())
             .first()
             .await
@@ -76,9 +74,8 @@ impl TenantUserRemoval {
 
     /// The role assignments this removal deactivated, which reactivating switches back on.
     pub fn roles_taken(&self) -> laravel::db::Builder<RoleAssignment> {
-        RoleAssignment::query().filter(
-            RoleAssignment::tenant_id.eq(self.tenant_id)
-                & RoleAssignment::user_id.eq(self.user_id)
+        RoleAssignment::scoped(self.tenant_id).filter(
+            RoleAssignment::user_id.eq(self.user_id)
                 & RoleAssignment::deactivated_at.eq(self.removed_at)
                 & RoleAssignment::deleted_at.is_null(),
         )
@@ -86,9 +83,8 @@ impl TenantUserRemoval {
 
     /// The direct grants this removal deactivated, which reactivating switches back on.
     pub fn grants_taken(&self) -> laravel::db::Builder<PermissionAssignment> {
-        PermissionAssignment::query().filter(
-            PermissionAssignment::tenant_id.eq(self.tenant_id)
-                & PermissionAssignment::user_id.eq(self.user_id)
+        PermissionAssignment::scoped(self.tenant_id).filter(
+            PermissionAssignment::user_id.eq(self.user_id)
                 & PermissionAssignment::deactivated_at.eq(self.removed_at)
                 & PermissionAssignment::deleted_at.is_null(),
         )

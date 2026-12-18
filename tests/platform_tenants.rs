@@ -1,3 +1,6 @@
+// Tests read what's stored directly, across organizations, to check it.
+#![allow(clippy::disallowed_methods)]
+
 use app::models::{Document, PermissionName, Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User};
 use app::testing::grant;
 use laravel::auth::ResetPasswordEmail;

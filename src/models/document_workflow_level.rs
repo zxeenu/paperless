@@ -73,7 +73,8 @@ impl Hooks for DocumentWorkflowLevel {
         if level.get(DocumentWorkflowLevel::tenant_id).is_none()
             && let Some(&parent_id) = level.get(DocumentWorkflowLevel::document_workflow_id)
         {
-            let tenant_id = DocumentWorkflow::find_or_fail(parent_id).await?.tenant_id;
+            // A level takes its organization from its workflow, so this is how it learns it.
+            let tenant_id = DocumentWorkflow::unscoped().find_or_fail(parent_id).await?.tenant_id;
             level.set(DocumentWorkflowLevel::tenant_id, tenant_id);
         }
 
