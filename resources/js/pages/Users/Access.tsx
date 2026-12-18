@@ -1,6 +1,7 @@
 import { Link } from "@inertiajs/react";
 import { Anchor, Group, Stack } from "@mantine/core";
 import { IconArrowLeft } from "@tabler/icons-react";
+import { useTranslation } from "react-i18next";
 import AccessManager from "@/components/AccessManager";
 import PageHeader from "@/components/PageHeader";
 import type { components } from "@/types/api";
@@ -8,12 +9,14 @@ import type { components } from "@/types/api";
 type PageProps = components["schemas"]["UserAccessPageProps"];
 
 export default function UserAccess(props: PageProps) {
+    const { t } = useTranslation("users");
+
     return (
         <Stack gap="lg">
             <Anchor component={Link} href="/users" size="sm">
                 <Group gap={4}>
                     <IconArrowLeft size={14} />
-                    Users
+                    {t("access.backToUsers")}
                 </Group>
             </Anchor>
 

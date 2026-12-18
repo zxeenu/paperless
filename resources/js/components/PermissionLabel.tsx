@@ -1,11 +1,14 @@
 import { Badge, Group, Stack, Text, Tooltip } from "@mantine/core";
 import { IconShieldLock } from "@tabler/icons-react";
 
-export const TWO_FACTOR_NOTE =
-    "Anyone holding this must sign in with two-factor (a code from an authenticator app), and is asked to set it up first.";
+import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
+export const TWO_FACTOR_NOTE = i18n.t("users:permissionLabel.anyoneHoldingThisMust");
 
 /** Marks a permission whose holders must sign in with two-factor. */
 export function TwoFactorBadge() {
+    const { t } = useTranslation("users");
+
     return (
         <Tooltip label={TWO_FACTOR_NOTE} multiline w={260} withArrow>
             <Badge
@@ -15,7 +18,7 @@ export function TwoFactorBadge() {
                 tt="none"
                 leftSection={<IconShieldLock size={10} />}
             >
-                Two-factor
+                {t("permissionLabel.twoFactor")}
             </Badge>
         </Tooltip>
     );

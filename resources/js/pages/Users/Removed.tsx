@@ -2,62 +2,68 @@ import { Link, router } from "@inertiajs/react";
 import { Badge, Button, Group, Paper, ScrollArea, Stack, Table, Text } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { IconHistory, IconUserCheck, IconUserOff } from "@tabler/icons-react";
+import { useTranslation } from "react-i18next";
 import PageHeader from "@/components/PageHeader";
 import UsersTabs from "@/components/UsersTabs";
+import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["RemovedUsersPageProps"];
 type RemovedUser = PageProps["users"][number];
 
-function plural(count: number, one: string, many: string) {
-    return `${count} ${count === 1 ? one : many}`;
-}
-
 function whatComesBack(user: RemovedUser) {
-    const restored = [
-        user.roles_to_restore > 0 && plural(user.roles_to_restore, "role", "roles"),
-        user.grants_to_restore > 0 &&
-            plural(user.grants_to_restore, "direct permission", "direct permissions"),
-    ].filter(Boolean);
+    const roles = i18n.t("users:removed.roleCount", { count: user.roles_to_restore });
+    const grants = i18n.t("users:removed.grantCount", { count: user.grants_to_restore });
+    const restored =
+        user.roles_to_restore > 0 && user.grants_to_restore > 0
+            ? i18n.t("users:removed.rolesAndGrants", { roles, grants })
+            : user.roles_to_restore > 0
+              ? roles
+              : user.grants_to_restore > 0
+                ? grants
+                : null;
 
-    return restored.length > 0
-        ? `Their ${restored.join(" and ")} switch back on, as they were when removed.`
-        : "They had no roles or direct permissions when removed, so they come back with none.";
+    return restored
+        ? i18n.t("users:removed.theirSwitchBackOn", { what: restored })
+        : i18n.t("users:removed.theyHadNoRoles");
 }
 
 function reactivate(user: RemovedUser) {
     modals.openConfirmModal({
-        title: `Reactivate ${user.name}?`,
+        title: i18n.t("users:removed.reactivate", { name: user.name }),
         children: (
             <Stack gap="xs">
                 <Text size="sm">
-                    {user.name} becomes a member again and can sign in here. {whatComesBack(user)}
+                    {i18n.t("users:removed.becomesAMemberAgain", {
+                        name: user.name,
+                        user: whatComesBack(user),
+                    })}
                 </Text>
                 <Text size="sm" c="dimmed">
-                    Groups, and folders shared with them, aren't restored: add those again if they
-                    need them.
+                    {i18n.t("users:removed.groupsAndFoldersShared")}
                 </Text>
                 {user.disabled && (
                     <Text size="sm" c="orange">
-                        Their account is disabled, so they can't sign in until the platform enables
-                        it.
+                        {i18n.t("users:removed.theirAccountIsDisabled")}
                     </Text>
                 )}
             </Stack>
         ),
-        labels: { confirm: "Reactivate", cancel: "Cancel" },
+        labels: {
+            confirm: i18n.t("users:removed.reactivate2"),
+            cancel: i18n.t("users:removed.cancel"),
+        },
         onConfirm: () => router.post(`/users/${user.id}/membership`, {}, { preserveScroll: true }),
     });
 }
 
 export default function UsersRemoved(props: PageProps) {
+    const { t } = useTranslation("users");
+
     return (
         <Stack gap="lg">
-            <PageHeader
-                title={props.title}
-                description="People removed from your organization, who can be let back in."
-            />
+            <PageHeader title={props.title} description={t("removed.peopleRemovedFromYour")} />
 
             <UsersTabs current="removed" />
 
@@ -66,7 +72,7 @@ export default function UsersRemoved(props: PageProps) {
                     <Stack align="center" py="xl" px="md" gap="xs">
                         <IconUserOff size={32} stroke={1.5} color="gray" />
                         <Text size="sm" c="dimmed" ta="center">
-                            Nobody has been removed from the organization.
+                            {t("removed.nobodyHasBeenRemoved")}
                         </Text>
                     </Stack>
                 </Paper>
@@ -76,9 +82,9 @@ export default function UsersRemoved(props: PageProps) {
                         <Table verticalSpacing="sm" horizontalSpacing="md" highlightOnHover>
                             <Table.Thead>
                                 <Table.Tr>
-                                    <Table.Th>Name</Table.Th>
-                                    <Table.Th>Removed</Table.Th>
-                                    <Table.Th>Comes back with</Table.Th>
+                                    <Table.Th>{t("removed.name")}</Table.Th>
+                                    <Table.Th>{t("removed.removed")}</Table.Th>
+                                    <Table.Th>{t("removed.comesBackWith")}</Table.Th>
                                     {props.can_reactivate && <Table.Th />}
                                 </Table.Tr>
                             </Table.Thead>
@@ -90,7 +96,7 @@ export default function UsersRemoved(props: PageProps) {
                                                 {user.name}{" "}
                                                 {user.disabled && (
                                                     <Badge size="xs" color="red" variant="light">
-                                                        Disabled
+                                                        {t("removed.disabled")}
                                                     </Badge>
                                                 )}
                                             </Text>
@@ -102,7 +108,9 @@ export default function UsersRemoved(props: PageProps) {
                                             <Text size="sm">{formatDate(user.removed_at)}</Text>
                                             {user.removed_by && (
                                                 <Text size="xs" c="dimmed">
-                                                    by {user.removed_by}
+                                                    {t("removed.by", {
+                                                        removedBy: user.removed_by,
+                                                    })}
                                                 </Text>
                                             )}
                                         </Table.Td>
@@ -110,20 +118,16 @@ export default function UsersRemoved(props: PageProps) {
                                             <Text size="sm">
                                                 {user.roles_to_restore === 0 &&
                                                 user.grants_to_restore === 0
-                                                    ? "No roles or permissions"
+                                                    ? t("removed.noRolesOrPermissions")
                                                     : [
                                                           user.roles_to_restore > 0 &&
-                                                              plural(
-                                                                  user.roles_to_restore,
-                                                                  "role",
-                                                                  "roles",
-                                                              ),
+                                                              t("removed.roleCount", {
+                                                                  count: user.roles_to_restore,
+                                                              }),
                                                           user.grants_to_restore > 0 &&
-                                                              plural(
-                                                                  user.grants_to_restore,
-                                                                  "permission",
-                                                                  "permissions",
-                                                              ),
+                                                              t("removed.permissionCount", {
+                                                                  count: user.grants_to_restore,
+                                                              }),
                                                       ]
                                                           .filter(Boolean)
                                                           .join(", ")}
@@ -139,7 +143,7 @@ export default function UsersRemoved(props: PageProps) {
                                                         component={Link}
                                                         href={`/users/${user.id}/log`}
                                                     >
-                                                        Log
+                                                        {t("removed.log")}
                                                     </Button>
                                                     <Button
                                                         size="xs"
@@ -147,7 +151,7 @@ export default function UsersRemoved(props: PageProps) {
                                                         leftSection={<IconUserCheck size={14} />}
                                                         onClick={() => reactivate(user)}
                                                     >
-                                                        Reactivate
+                                                        {t("removed.reactivate2")}
                                                     </Button>
                                                 </Group>
                                             </Table.Td>

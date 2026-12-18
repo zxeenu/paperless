@@ -14,6 +14,7 @@ import {
 import { useDebouncedValue } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
 import type { components } from "@/types/api";
 
@@ -32,6 +33,8 @@ export default function RemoveMemberModal({
     member: { id: string; name: string } | null;
     onClose: () => void;
 }) {
+    const { t } = useTranslation("users");
+
     const [replacements, setReplacements] = useState<Record<string, string>>({});
     const [sending, setSending] = useState(false);
 
@@ -43,7 +46,7 @@ export default function RemoveMemberModal({
                 params: { path: { user: member?.id ?? "" } },
                 headers: JSON_HEADERS,
             });
-            if (error || !data) throw new Error("Could not load their workflows.");
+            if (error || !data) throw new Error(t("removeMemberModal.couldNotLoadTheir"));
 
             return data.signatures;
         },
@@ -79,31 +82,28 @@ export default function RemoveMemberModal({
             opened={member !== null}
             onClose={close}
             size="lg"
-            title={member ? `Remove ${member.name} from the organization?` : undefined}
+            title={
+                member
+                    ? t("removeMemberModal.removeFromTheOrganization", { name: member.name })
+                    : undefined
+            }
         >
             {member && (
                 <Stack gap="md">
-                    <Text size="sm">
-                        They lose access straight away, and their roles and permissions here are
-                        deactivated. Their account and any other organizations they belong to are
-                        untouched.
-                    </Text>
+                    <Text size="sm">{t("removeMemberModal.theyLoseAccessStraight")}</Text>
 
                     {pending.isPending && <Loader size="sm" />}
                     {pending.isError && (
-                        <Alert color="red">
-                            Could not load the workflows they still have to sign.
-                        </Alert>
+                        <Alert color="red">{t("removeMemberModal.couldNotLoadThe")}</Alert>
                     )}
 
                     {signatures.length > 0 && (
                         <Stack gap="sm">
                             <Text size="sm" fw={500}>
-                                {member.name} still has to sign{" "}
-                                {signatures.length === 1
-                                    ? "a running workflow"
-                                    : `${signatures.length} running workflows`}
-                                . Choose who signs in their place.
+                                {t("removeMemberModal.stillHasToSign", {
+                                    name: member.name,
+                                    count: signatures.length,
+                                })}
                             </Text>
                             {signatures.map((signature) => (
                                 <ReplacementRow
@@ -124,11 +124,7 @@ export default function RemoveMemberModal({
                             ))}
                             {leftWaiting.length > 0 && (
                                 <Alert color="orange">
-                                    {leftWaiting.length === 1
-                                        ? "One workflow will wait on them"
-                                        : `${leftWaiting.length} workflows will wait on them`}{" "}
-                                    and can't move on until someone adds a signatory in their place,
-                                    or removes them, from its approvals page.
+                                    {t("removeMemberModal.willWait", { count: leftWaiting.length })}
                                 </Alert>
                             )}
                         </Stack>
@@ -136,7 +132,7 @@ export default function RemoveMemberModal({
 
                     <Group justify="flex-end">
                         <Button variant="default" onClick={close}>
-                            Cancel
+                            {t("removeMemberModal.cancel")}
                         </Button>
                         <Button
                             color="red"
@@ -144,7 +140,9 @@ export default function RemoveMemberModal({
                             disabled={pending.isPending}
                             onClick={submit}
                         >
-                            {Object.keys(replacements).length > 0 ? "Replace and remove" : "Remove"}
+                            {Object.keys(replacements).length > 0
+                                ? t("removeMemberModal.replaceAndRemove")
+                                : t("removeMemberModal.remove")}
                         </Button>
                     </Group>
                 </Stack>
@@ -164,6 +162,8 @@ function ReplacementRow({
     value: string | null;
     onChange: (userId: string | null) => void;
 }) {
+    const { t } = useTranslation("users");
+
     return (
         <Stack gap={4}>
             <Group gap="xs" wrap="nowrap">
@@ -180,7 +180,7 @@ function ReplacementRow({
                 </Text>
                 {signature.active && (
                     <Badge size="xs" variant="light" color="blue">
-                        Their turn now
+                        {t("removeMemberModal.theirTurnNow")}
                     </Badge>
                 )}
             </Group>
@@ -188,7 +188,7 @@ function ReplacementRow({
                 <MemberSelect excluded={excluded} value={value} onChange={onChange} />
             ) : (
                 <Text size="xs" c="dimmed">
-                    You can't change this workflow's signatories, so it will wait on them.
+                    {t("removeMemberModal.youCanTChange")}
                 </Text>
             )}
         </Stack>
@@ -204,6 +204,8 @@ function MemberSelect({
     value: string | null;
     onChange: (userId: string | null) => void;
 }) {
+    const { t } = useTranslation("users");
+
     const [search, setSearch] = useState("");
     const [debouncedSearch] = useDebouncedValue(search.trim(), 250);
     const [chosen, setChosen] = useState<{ value: string; label: string } | null>(null);
@@ -215,7 +217,7 @@ function MemberSelect({
                 params: { query: { search: debouncedSearch || undefined, page: 1 } },
                 headers: JSON_HEADERS,
             });
-            if (error || !data) throw new Error("Could not load members.");
+            if (error || !data) throw new Error(t("removeMemberModal.couldNotLoadMembers"));
 
             return data.signatories;
         },
@@ -229,14 +231,18 @@ function MemberSelect({
     return (
         <Select
             size="xs"
-            placeholder="Leave them in place"
+            placeholder={t("removeMemberModal.leaveThemInPlace")}
             searchable
             clearable
             data={options}
             value={value}
             searchValue={search}
             onSearchChange={setSearch}
-            nothingFoundMessage={people.isFetching ? "Searching…" : "No members found"}
+            nothingFoundMessage={
+                people.isFetching
+                    ? t("removeMemberModal.searching")
+                    : t("removeMemberModal.noMembersFound")
+            }
             onChange={(userId, option) => {
                 setChosen(userId ? option : null);
                 onChange(userId);

@@ -167,7 +167,11 @@ function findings(path) {
                       "{}",
                   )
                 : value;
-            if (/^\p{Lu}\p{L}*[\s,']+[\p{L}{]/u.test(shape.trim())) report(node, value);
+            // In other props, a capital then lowercase, so formats such as `DD MMM YYYY` pass.
+            const sentence = ts.isJsxAttribute(node.parent)
+                ? /^\p{Lu}\p{Ll}*[\s,']+[\p{L}{]/u
+                : /^\p{Lu}\p{L}*[\s,']+[\p{L}{]/u;
+            if (sentence.test(shape.trim())) report(node, value);
         }
 
         ts.forEachChild(node, visit);

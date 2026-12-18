@@ -26,9 +26,11 @@ import dayjs from "dayjs";
 import timezonePlugin from "dayjs/plugin/timezone";
 import utc from "dayjs/plugin/utc";
 import { type FormEvent, type ReactNode, useState } from "react";
+import { useTranslation } from "react-i18next";
 import AccessStatusBadge from "@/components/AccessStatusBadge";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import { PermissionBadge, TwoFactorBadge } from "@/components/PermissionLabel";
+import i18n from "@/i18n";
 import { formatDate, getDisplayTimeZone } from "@/lib/format";
 import type { components } from "@/types/api";
 
@@ -86,11 +88,13 @@ function ExpiryPicker({
     onChange: (value: string | null) => void;
     error?: string;
 }) {
+    const { t } = useTranslation("users");
+
     return (
         <DateTimePicker
-            label="Expires"
-            description={`In ${getDisplayTimeZone()} time. Leave empty to keep it until it's deactivated.`}
-            placeholder="Never"
+            label={t("accessManager.expires")}
+            description={t("accessManager.inTimeLeaveEmpty", { timeZone: getDisplayTimeZone() })}
+            placeholder={t("accessManager.never")}
             clearable
             minDate={new Date()}
             valueFormat="DD MMM YYYY HH:mm"
@@ -104,19 +108,21 @@ function ExpiryPicker({
 
 /** For a role or permission whose holders must sign in with two-factor. */
 function TwoFactorNote({ setUp }: { setUp: boolean }) {
+    const { t } = useTranslation("users");
+
     return (
         <Group gap={6} wrap="nowrap" align="flex-start">
             <TwoFactorBadge />
             <Text size="xs" c={setUp ? "orange" : "dimmed"}>
-                {setUp
-                    ? "They don't have two-factor sign-in yet, so they'll be asked to set it up before they can carry on."
-                    : "Holders must sign in with two-factor. They won't need to set anything up."}
+                {setUp ? t("accessManager.theyDonTHave") : t("accessManager.holdersMustSignIn")}
             </Text>
         </Group>
     );
 }
 
 function AssignRoleForm({ context, onDone }: { context: Context; onDone: () => void }) {
+    const { t } = useTranslation("users");
+
     const form = useForm({ role_id: "", expires_at: null as string | null });
     const held = new Set(context.access.roles.map((assignment) => assignment.role_id));
 
@@ -137,19 +143,21 @@ function AssignRoleForm({ context, onDone }: { context: Context; onDone: () => v
         <form onSubmit={submit}>
             <Stack gap="md">
                 <Select
-                    label="Role"
+                    label={t("accessManager.role")}
                     required
                     searchable
                     data={context.access.role_options
                         .filter((role) => !held.has(role.id))
                         .map((role) => ({
                             value: role.id,
-                            label: role.active ? role.name : `${role.name} (deactivated)`,
+                            label: role.active
+                                ? role.name
+                                : t("accessManager.deactivated", { name: role.name }),
                         }))}
                     value={form.data.role_id || null}
                     onChange={(value) => form.setData("role_id", value ?? "")}
                     error={form.errors.role_id}
-                    nothingFoundMessage="They already have every role."
+                    nothingFoundMessage={t("accessManager.theyAlreadyHaveEvery")}
                 />
                 {context.access.role_options.find((role) => role.id === form.data.role_id)
                     ?.requires_two_factor && (
@@ -162,10 +170,10 @@ function AssignRoleForm({ context, onDone }: { context: Context; onDone: () => v
                 />
                 <Group justify="flex-end">
                     <Button variant="default" onClick={onDone}>
-                        Cancel
+                        {t("accessManager.cancel")}
                     </Button>
                     <Button type="submit" loading={form.processing}>
-                        Assign role
+                        {t("accessManager.assignRole")}
                     </Button>
                 </Group>
             </Stack>
@@ -174,6 +182,8 @@ function AssignRoleForm({ context, onDone }: { context: Context; onDone: () => v
 }
 
 function GrantPermissionForm({ context, onDone }: { context: Context; onDone: () => void }) {
+    const { t } = useTranslation("users");
+
     const form = useForm({ permission: "", expires_at: null as string | null });
     const held = new Set(context.access.permissions.map((grant) => grant.permission));
     const chosen = context.access.permission_options.find(
@@ -197,7 +207,7 @@ function GrantPermissionForm({ context, onDone }: { context: Context; onDone: ()
         <form onSubmit={submit}>
             <Stack gap="md">
                 <Select
-                    label="Permission"
+                    label={t("accessManager.permission")}
                     required
                     data={context.access.permission_options
                         .filter((permission) => !held.has(permission.name))
@@ -205,7 +215,7 @@ function GrantPermissionForm({ context, onDone }: { context: Context; onDone: ()
                     value={form.data.permission || null}
                     onChange={(value) => form.setData("permission", value ?? "")}
                     error={form.errors.permission}
-                    nothingFoundMessage="They already have every permission directly."
+                    nothingFoundMessage={t("accessManager.theyAlreadyHaveEvery2")}
                 />
                 {chosen && (
                     <Stack gap={4}>
@@ -224,10 +234,10 @@ function GrantPermissionForm({ context, onDone }: { context: Context; onDone: ()
                 />
                 <Group justify="flex-end">
                     <Button variant="default" onClick={onDone}>
-                        Cancel
+                        {t("accessManager.cancel")}
                     </Button>
                     <Button type="submit" loading={form.processing}>
-                        Grant permission
+                        {t("accessManager.grantPermission")}
                     </Button>
                 </Group>
             </Stack>
@@ -236,6 +246,8 @@ function GrantPermissionForm({ context, onDone }: { context: Context; onDone: ()
 }
 
 function ExpiryForm({ grant, onDone }: { grant: Grant; onDone: () => void }) {
+    const { t } = useTranslation("users");
+
     const form = useForm({
         expires_at: toPickerTime(grant.expires_at),
         active: grant.status !== "deactivated",
@@ -257,10 +269,10 @@ function ExpiryForm({ grant, onDone }: { grant: Grant; onDone: () => void }) {
                 />
                 <Group justify="flex-end">
                     <Button variant="default" onClick={onDone}>
-                        Cancel
+                        {t("accessManager.cancel")}
                     </Button>
                     <Button type="submit" loading={form.processing}>
-                        Save expiry
+                        {t("accessManager.saveExpiry")}
                     </Button>
                 </Group>
             </Stack>
@@ -278,9 +290,12 @@ function setActive(grant: Grant, active: boolean) {
 
 function deleteGrant(grant: Grant) {
     modals.openConfirmModal({
-        title: `Delete ${grant.name}?`,
-        children: "This can't be undone; deactivate it instead to keep a record.",
-        labels: { confirm: "Delete", cancel: "Cancel" },
+        title: i18n.t("users:accessManager.delete", { name: grant.name }),
+        children: i18n.t("users:accessManager.thisCanTBe"),
+        labels: {
+            confirm: i18n.t("users:accessManager.delete2"),
+            cancel: i18n.t("users:accessManager.cancel"),
+        },
         confirmProps: { color: "red" },
         onConfirm: () => router.delete(grant.url, { preserveScroll: true }),
     });
@@ -301,6 +316,8 @@ function GrantTable({
     sections: ActionSection<Grant>[];
     describe?: (grant: Grant) => ReactNode;
 }) {
+    const { t } = useTranslation("users");
+
     return (
         <Paper withBorder radius="sm" p="md">
             <Group justify="space-between" mb="sm">
@@ -316,9 +333,9 @@ function GrantTable({
                     <Table verticalSpacing="sm" miw={520}>
                         <Table.Thead>
                             <Table.Tr>
-                                <Table.Th>Name</Table.Th>
-                                <Table.Th>Status</Table.Th>
-                                <Table.Th>Since</Table.Th>
+                                <Table.Th>{t("accessManager.name")}</Table.Th>
+                                <Table.Th>{t("accessManager.status")}</Table.Th>
+                                <Table.Th>{t("accessManager.since")}</Table.Th>
                                 <Table.Th />
                             </Table.Tr>
                         </Table.Thead>
@@ -370,6 +387,8 @@ export default function AccessManager({
     canDelete: boolean;
     routes: AccessRoutes;
 }) {
+    const { t } = useTranslation("users");
+
     const [dialog, setDialog] = useState<Dialog>(null);
     const context = { access, routes };
     const close = () => setDialog(null);
@@ -401,27 +420,27 @@ export default function AccessManager({
             actions: [
                 {
                     key: "expiry",
-                    label: "Change expiry",
+                    label: t("accessManager.changeExpiry"),
                     icon: <IconCalendarTime size={16} />,
                     run: (grant) => setDialog({ kind: "expiry", grant }),
                 },
                 {
                     key: "deactivate",
-                    label: "Deactivate",
+                    label: t("accessManager.deactivate"),
                     icon: <IconBan size={16} />,
                     hidden: (grant) => grant.status === "deactivated",
                     run: (grant) => setActive(grant, false),
                 },
                 {
                     key: "reactivate",
-                    label: "Reactivate",
+                    label: t("accessManager.reactivate"),
                     icon: <IconCircleCheck size={16} />,
                     hidden: (grant) => grant.status !== "deactivated",
                     disabled: (grant) =>
                         grant.status === "deactivated" &&
                         grant.expires_at &&
                         dayjs(grant.expires_at).isBefore(dayjs())
-                            ? "Its expiry has passed; change the expiry first."
+                            ? t("accessManager.itsExpiryHasPassed")
                             : false,
                     run: (grant) => setActive(grant, true),
                 },
@@ -432,7 +451,7 @@ export default function AccessManager({
             actions: [
                 {
                     key: "delete",
-                    label: "Delete",
+                    label: t("accessManager.delete2"),
                     icon: <IconTrash size={16} />,
                     color: "red",
                     run: deleteGrant,
@@ -445,12 +464,12 @@ export default function AccessManager({
         <Stack gap="lg">
             <Paper withBorder radius="sm" p="md">
                 <Text size="sm" fw={500} mb="xs">
-                    What {userName} can do right now
+                    {t("accessManager.whatCanDoRight", { userName })}
                 </Text>
                 <Group gap={4}>
                     {access.held.length === 0 ? (
                         <Text size="sm" c="dimmed">
-                            Nothing beyond what every member can do.
+                            {t("accessManager.nothingBeyondWhatEvery")}
                         </Text>
                     ) : (
                         access.held.map((name) => {
@@ -469,14 +488,14 @@ export default function AccessManager({
             </Paper>
 
             <GrantTable
-                title="Roles"
-                empty="No roles assigned."
+                title={t("accessManager.roles")}
+                empty={t("accessManager.noRolesAssigned")}
                 grants={roles}
                 sections={sections}
                 describe={(grant) =>
                     inactiveRoles.has(grant.id) && (
                         <Text size="xs" c="dimmed">
-                            The role itself is deactivated, so it grants nothing.
+                            {t("accessManager.theRoleItselfIs")}
                         </Text>
                     )
                 }
@@ -487,14 +506,14 @@ export default function AccessManager({
                         leftSection={<IconShieldLock size={14} />}
                         onClick={() => setDialog({ kind: "role" })}
                     >
-                        Assign role
+                        {t("accessManager.assignRole")}
                     </Button>
                 }
             />
 
             <GrantTable
-                title="Direct permissions"
-                empty="No permissions granted directly."
+                title={t("accessManager.directPermissions")}
+                empty={t("accessManager.noPermissionsGrantedDirectly")}
                 grants={permissions}
                 sections={sections}
                 action={
@@ -504,7 +523,7 @@ export default function AccessManager({
                         leftSection={<IconPlus size={14} />}
                         onClick={() => setDialog({ kind: "permission" })}
                     >
-                        Grant permission
+                        {t("accessManager.grantPermission")}
                     </Button>
                 }
             />
@@ -514,10 +533,10 @@ export default function AccessManager({
                 onClose={close}
                 title={
                     dialog?.kind === "role"
-                        ? "Assign a role"
+                        ? t("accessManager.assignARole")
                         : dialog?.kind === "permission"
-                          ? "Grant a permission"
-                          : `Expiry for ${dialog?.grant.name ?? ""}`
+                          ? t("accessManager.grantAPermission")
+                          : t("accessManager.expiryFor", { name: dialog?.grant.name ?? "" })
                 }
             >
                 {dialog?.kind === "role" && <AssignRoleForm context={context} onDone={close} />}

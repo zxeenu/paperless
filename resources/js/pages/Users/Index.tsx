@@ -30,11 +30,13 @@ import {
     IconUsers,
 } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
+import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import PageHeader from "@/components/PageHeader";
 import { PasswordLink } from "@/components/PasswordLink";
 import RemoveMemberModal from "@/components/RemoveMemberModal";
 import UsersTabs from "@/components/UsersTabs";
+import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
@@ -42,8 +44,7 @@ type PageProps = components["schemas"]["UsersPageProps"];
 type User = PageProps["users"][number];
 type Invitation = PageProps["invitations"][number];
 
-const INVITATION_LINK_NOTE =
-    "It works once, for 7 days. Anyone with it can join as this email, so send it only to them.";
+const INVITATION_LINK_NOTE = i18n.t("users:index.itWorksOnceFor");
 
 function initials(name: string) {
     return name
@@ -56,15 +57,20 @@ function initials(name: string) {
 
 function impersonate(user: User) {
     modals.openConfirmModal({
-        title: `Impersonate ${user.name}?`,
-        children: `You'll see Paperless as ${user.name} does, and anything you do is done as them. Switch back from the banner at the top of the page.`,
-        labels: { confirm: "Impersonate", cancel: "Cancel" },
+        title: i18n.t("users:index.impersonate", { name: user.name }),
+        children: i18n.t("users:index.youLlSeePaperless", { name: user.name }),
+        labels: {
+            confirm: i18n.t("users:index.impersonate2"),
+            cancel: i18n.t("users:index.cancel"),
+        },
         confirmProps: { color: "orange" },
         onConfirm: () => router.post(`/users/${user.id}/impersonation`),
     });
 }
 
 function ImpersonateButton({ user }: { user: User }) {
+    const { t } = useTranslation("users");
+
     const reason = user.impersonation_refusal;
 
     const button = (
@@ -76,7 +82,7 @@ function ImpersonateButton({ user }: { user: User }) {
             disabled={Boolean(reason)}
             onClick={() => impersonate(user)}
         >
-            Impersonate
+            {t("index.impersonate2")}
         </Button>
     );
 
@@ -91,6 +97,8 @@ function ImpersonateButton({ user }: { user: User }) {
 }
 
 function AccessButton({ user }: { user: User }) {
+    const { t } = useTranslation("users");
+
     return (
         <Button
             component={Link}
@@ -99,12 +107,14 @@ function AccessButton({ user }: { user: User }) {
             variant="default"
             leftSection={<IconShieldLock size={14} />}
         >
-            Access
+            {t("index.access")}
         </Button>
     );
 }
 
 function AddUserForm({ onDone }: { onDone: () => void }) {
+    const { t } = useTranslation("users");
+
     const form = useForm({ email: "" });
     const [invitationLink, setInvitationLink] = useState<string | null>(null);
 
@@ -125,7 +135,7 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
     if (invitationLink) {
         return (
             <PasswordLink
-                message={`An invitation is on its way to ${form.data.email.trim()}. They'll give their name and choose a password when they accept. You can also share the link yourself:`}
+                message={t("index.anInvitationIsOn", { email: form.data.email.trim() })}
                 link={invitationLink}
                 note={INVITATION_LINK_NOTE}
                 onDone={onDone}
@@ -137,21 +147,21 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
         <form onSubmit={submit}>
             <Stack gap="md">
                 <TextInput
-                    label="Email"
+                    label={t("index.email")}
                     type="email"
                     required
                     data-autofocus
-                    description="They'll get an invitation to give their name and choose a password. If they already have an account, they just join this organization."
+                    description={t("index.theyLlGetAn")}
                     value={form.data.email}
                     onChange={(event) => form.setData("email", event.currentTarget.value)}
                     error={form.errors.email}
                 />
                 <Group justify="flex-end">
                     <Button variant="default" onClick={onDone}>
-                        Cancel
+                        {t("index.cancel")}
                     </Button>
                     <Button type="submit" loading={form.processing}>
-                        Add user
+                        {t("index.addUser")}
                     </Button>
                 </Group>
             </Stack>
@@ -170,10 +180,10 @@ function resendInvitation(invitation: Invitation) {
                 if (typeof link !== "string") return;
 
                 const id = modals.open({
-                    title: `Invitation for ${invitation.email}`,
+                    title: i18n.t("users:index.invitationFor", { email: invitation.email }),
                     children: (
                         <PasswordLink
-                            message="It's on its way again, with a new link; the old one no longer works. You can also share it yourself:"
+                            message={i18n.t("users:index.itSOnIts")}
                             link={link}
                             note={INVITATION_LINK_NOTE}
                             onDone={() => modals.close(id)}
@@ -187,9 +197,9 @@ function resendInvitation(invitation: Invitation) {
 
 function revokeInvitation(invitation: Invitation) {
     modals.openConfirmModal({
-        title: `Revoke the invitation to ${invitation.email}?`,
-        children: "Its link stops working. You can invite them again later.",
-        labels: { confirm: "Revoke", cancel: "Cancel" },
+        title: i18n.t("users:index.revokeTheInvitationTo", { email: invitation.email }),
+        children: i18n.t("users:index.itsLinkStopsWorking"),
+        labels: { confirm: i18n.t("users:index.revoke"), cancel: i18n.t("users:index.cancel") },
         confirmProps: { color: "red" },
         onConfirm: () =>
             router.delete(`/user-creation-requests/${invitation.id}`, { preserveScroll: true }),
@@ -197,21 +207,25 @@ function revokeInvitation(invitation: Invitation) {
 }
 
 function Invitations({ invitations }: { invitations: Invitation[] }) {
+    const { t } = useTranslation("users");
+
     if (invitations.length === 0) return null;
 
     return (
         <Paper withBorder radius="sm" p="md">
             <Stack gap="sm">
                 <Text fw={500} size="sm">
-                    Invited, not yet joined
+                    {t("index.invitedNotYetJoined")}
                 </Text>
                 {invitations.map((invitation) => (
                     <Group key={invitation.id} justify="space-between" wrap="wrap" gap="xs">
                         <Stack gap={0}>
                             <Text size="sm">{invitation.email}</Text>
                             <Text size="xs" c="dimmed">
-                                Invited {formatDate(invitation.invited_at)}, link works until{" "}
-                                {formatDate(invitation.expires_at)}
+                                {t("index.invitedLinkWorksUntil", {
+                                    invitedAt: formatDate(invitation.invited_at),
+                                    expiresAt: formatDate(invitation.expires_at),
+                                })}
                             </Text>
                         </Stack>
                         <Group gap="xs">
@@ -221,7 +235,7 @@ function Invitations({ invitations }: { invitations: Invitation[] }) {
                                 leftSection={<IconMailForward size={14} />}
                                 onClick={() => resendInvitation(invitation)}
                             >
-                                Resend
+                                {t("index.resend")}
                             </Button>
                             <Button
                                 size="xs"
@@ -230,7 +244,7 @@ function Invitations({ invitations }: { invitations: Invitation[] }) {
                                 leftSection={<IconMailOff size={14} />}
                                 onClick={() => revokeInvitation(invitation)}
                             >
-                                Revoke
+                                {t("index.revoke")}
                             </Button>
                         </Group>
                     </Group>
@@ -241,6 +255,8 @@ function Invitations({ invitations }: { invitations: Invitation[] }) {
 }
 
 function RoleBadges({ user }: { user: User }) {
+    const { t } = useTranslation("users");
+
     return (
         <Group gap={4}>
             <Badge variant="light" color="gray" tt="capitalize">
@@ -248,7 +264,7 @@ function RoleBadges({ user }: { user: User }) {
             </Badge>
             {user.platform_admin && (
                 <Badge variant="light" color="violet">
-                    Platform admin
+                    {t("index.platformAdmin")}
                 </Badge>
             )}
         </Group>
@@ -256,6 +272,8 @@ function RoleBadges({ user }: { user: User }) {
 }
 
 function Identity({ user }: { user: User }) {
+    const { t } = useTranslation("users");
+
     return (
         <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
             <Avatar size="md" radius="xl" color="initials" name={user.name}>
@@ -266,8 +284,7 @@ function Identity({ user }: { user: User }) {
                     {user.name}
                     {user.is_you && (
                         <Text span size="xs" c="dimmed">
-                            {" "}
-                            (you)
+                            {t("index.you")}
                         </Text>
                     )}
                 </Text>
@@ -280,6 +297,8 @@ function Identity({ user }: { user: User }) {
 }
 
 export default function UsersIndex(props: PageProps) {
+    const { t } = useTranslation("users");
+
     const { filters } = props;
     const [search, setSearch] = useState(filters.search);
     const [adding, setAdding] = useState(false);
@@ -291,7 +310,7 @@ export default function UsersIndex(props: PageProps) {
             actions: [
                 {
                     key: "log",
-                    label: "View log",
+                    label: t("index.viewLog"),
                     icon: <IconHistory size={16} />,
                     run: (user) => router.get(`/users/${user.id}/log`),
                 },
@@ -302,7 +321,7 @@ export default function UsersIndex(props: PageProps) {
             actions: [
                 {
                     key: "notifications",
-                    label: "View notifications",
+                    label: t("index.viewNotifications"),
                     icon: <IconBell size={16} />,
                     run: (user) => router.get("/organization/notifications", { user_id: user.id }),
                 },
@@ -312,14 +331,14 @@ export default function UsersIndex(props: PageProps) {
             actions: [
                 {
                     key: "remove",
-                    label: "Remove from organization",
+                    label: t("index.removeFromOrganization"),
                     icon: <IconUserMinus size={16} />,
                     color: "red",
                     disabled: (user) =>
                         user.is_you
-                            ? "This is you"
+                            ? t("index.thisIsYou")
                             : user.platform_admin
-                              ? "Platform admins are removed on the platform"
+                              ? t("index.platformAdminsAreRemoved")
                               : false,
                     run: setRemoving,
                 },
@@ -346,7 +365,7 @@ export default function UsersIndex(props: PageProps) {
         <Stack gap="lg">
             <PageHeader
                 title={props.title}
-                description="Everyone in your organization."
+                description={t("index.everyoneInYourOrganization")}
                 actions={
                     props.can_manage_users && (
                         <Button
@@ -354,7 +373,7 @@ export default function UsersIndex(props: PageProps) {
                             leftSection={<IconUserPlus size={16} />}
                             onClick={() => setAdding(true)}
                         >
-                            Add user
+                            {t("index.addUser")}
                         </Button>
                     )
                 }
@@ -363,7 +382,7 @@ export default function UsersIndex(props: PageProps) {
             <Group justify="space-between" align="flex-end">
                 <UsersTabs current="members" />
                 <TextInput
-                    placeholder="Search by name or email"
+                    placeholder={t("index.searchByNameOr")}
                     leftSection={<IconSearch size={16} />}
                     value={search}
                     onChange={(event) => {
@@ -371,7 +390,7 @@ export default function UsersIndex(props: PageProps) {
                         searchLater(event.currentTarget.value);
                     }}
                     w={{ base: "100%", sm: 280 }}
-                    aria-label="Search users"
+                    aria-label={t("index.searchUsers")}
                 />
             </Group>
 
@@ -382,7 +401,7 @@ export default function UsersIndex(props: PageProps) {
                     <Stack align="center" py="xl" px="md" gap="xs">
                         <IconUsers size={32} stroke={1.5} color="gray" />
                         <Text size="sm" c="dimmed" ta="center">
-                            {filters.search ? "No users match your search." : "No users yet."}
+                            {filters.search ? t("index.noUsersMatchYour") : t("index.noUsersYet")}
                         </Text>
                     </Stack>
                 </Paper>
@@ -398,9 +417,9 @@ export default function UsersIndex(props: PageProps) {
                             >
                                 <Table.Thead>
                                     <Table.Tr>
-                                        <Table.Th>User</Table.Th>
-                                        <Table.Th>Role</Table.Th>
-                                        <Table.Th>Joined</Table.Th>
+                                        <Table.Th>{t("index.user")}</Table.Th>
+                                        <Table.Th>{t("index.role")}</Table.Th>
+                                        <Table.Th>{t("index.joined")}</Table.Th>
                                         <Table.Th />
                                     </Table.Tr>
                                 </Table.Thead>
@@ -461,7 +480,9 @@ export default function UsersIndex(props: PageProps) {
                                         </Group>
                                     </Group>
                                     <Text size="xs" c="dimmed">
-                                        Joined {formatDate(user.joined_at)}
+                                        {t("index.joined2", {
+                                            joinedAt: formatDate(user.joined_at),
+                                        })}
                                     </Text>
                                 </Stack>
                             </Paper>
@@ -472,7 +493,7 @@ export default function UsersIndex(props: PageProps) {
 
             <Group justify="space-between" align="center">
                 <Text size="xs" c="dimmed">
-                    {props.total} user{props.total === 1 ? "" : "s"}
+                    {t("count", { count: props.total })}
                 </Text>
                 <Pagination
                     size="sm"
@@ -483,7 +504,7 @@ export default function UsersIndex(props: PageProps) {
                 />
             </Group>
 
-            <Modal opened={adding} onClose={() => setAdding(false)} title="Add user">
+            <Modal opened={adding} onClose={() => setAdding(false)} title={t("index.addUser")}>
                 <AddUserForm onDone={() => setAdding(false)} />
             </Modal>
 

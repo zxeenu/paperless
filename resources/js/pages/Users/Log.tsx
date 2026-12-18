@@ -1,13 +1,16 @@
+import { useTranslation } from "react-i18next";
 import UserLog from "@/components/UserLog";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["UserLogPageProps"];
 
 export default function UsersLog(props: PageProps) {
+    const { t } = useTranslation("users");
+
     return (
         <UserLog
             props={props}
-            description={`Changes to ${props.user.email} made in this organization, and to their account itself.`}
+            description={t("log.changesToMadeIn", { email: props.user.email })}
         />
     );
 }
