@@ -131,12 +131,12 @@ Behind an organization flag (`dhivehi_interface`, `Tenant`-scoped like `telegram
     - [ ] Move every interface string in `resources/js/` into the translation files (react-i18next, `resources/js/i18n/`; the layout, header, sidebar, shared components and documents are done). The files left are listed in `resources/js/i18n/untranslated.json`, by area: workflows and signing, folders and groups, users and roles, organization, platform, settings and profile, and the public pages (landing, sign-in, registration).
     - [ ] Text the server sends (flash messages, validation errors, refusals, page titles, notification titles and bodies) as keys with values, translated on the server or in the browser.
     - [ ] The same for emails, Telegram messages and notifications.
-- [ ] **Behind the flag:**
+- [ ] **Behind the flag:** (a local-development preview exists: the language button in the header, `canPreviewDhivehi` in `resources/js/i18n/index.ts`, with Dhivehi for `common`, `layout` and `documents` in `resources/js/i18n/dv/`)
     - [ ] A language setting per person, with an organization default, the way timezones work (their own choice, else the organization's).
     - [ ] With the flag off, Dhivehi isn't offered and any saved choice is ignored, so they see English.
     - [ ] Right-to-left layout through Mantine's `DirectionProvider`; check icons, spacing and tables.
     - [ ] Signature placement in right-to-left (`PdfSignaturePlacement.tsx`), the hardest part.
-    - [ ] An interface font: Noto Sans Thaana (OFL), or Faruma once its permission is confirmed (signed PDFs already embed Faruma, and the README lists its licence as to check before going live).
+    - [ ] An interface font: Faseyha (regular and bold, in `resources/fonts`; the local preview uses it, loaded by the development server only) once its licence is confirmed, else Noto Sans Thaana (OFL). Faruma has no bold, and signed PDFs already embed it; the README lists its licence as to check before going live.
 - [ ] **Translation:**
     - [ ] A glossary of the key terms (approval, recall, audit trail, signatory, level…).
     - [ ] Reviewed by a native speaker familiar with official and government Dhivehi.

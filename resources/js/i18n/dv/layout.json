@@ -1,0 +1,66 @@
+{
+    "nav": {
+        "overview": "ޚުލާޞާ",
+        "documents": "ޑޮކިއުމަންޓްތައް",
+        "workflows": "ވޯކްފްލޯތައް",
+        "signatures": "ސޮއިތައް",
+        "folders": "ފޯލްޑަރުތައް",
+        "users": "ޔޫޒަރުން",
+        "roles": "ރޯލްތައް",
+        "groups": "ގްރޫޕްތައް",
+        "organizationOverview": "ޚުލާޞާ",
+        "allDocuments": "ހުރިހާ ޑޮކިއުމަންޓެއް",
+        "allWorkflows": "ހުރިހާ ވޯކްފްލޯއެއް",
+        "allFolders": "ހުރިހާ ފޯލްޑަރެއް",
+        "impersonationLogs": "އިމްޕަރސަނޭޝަން ލޮގް",
+        "notifications": "ނޮޓިފިކޭޝަންތައް",
+        "allUsers": "ހުރިހާ ޔޫޒަރުން",
+        "organizations": "އިދާރާތައް",
+        "features": "ފީޗަރތައް",
+        "platformSettings": "ޕްލެޓްފޯމް ސެޓިންގްސް",
+        "settings": "ސެޓިންގްސް"
+    },
+    "groups": {
+        "workspace": "މަސައްކަތު ޖާގަ",
+        "platformAdmin": "ޕްލެޓްފޯމް އެޑްމިން",
+        "organization": "އިދާރާ",
+        "preferences": "ޚިޔާރުތައް",
+        "localTools": "ލޯކަލް ޓޫލްސް"
+    },
+    "home": "Paperless ފުރަތަމަ ޞަފްޙާ",
+    "sidebar": {
+        "expand": "ސައިޑްބާ ފުޅާކުރައްވާ",
+        "collapse": "ސައިޑްބާ ހަނިކުރައްވާ"
+    },
+    "userMenu": {
+        "label": "އެކައުންޓް މެނޫ",
+        "profile": "ޕްރޮފައިލް",
+        "logOut": "ލޮގްއައުޓް"
+    },
+    "impersonation": {
+        "acting": "{{name}} ގެ ގޮތުގައި ބޭނުންކުރަނީ",
+        "anotherUser": "އެހެން ޔޫޒަރެއް",
+        "doneAsThem": " · ކުރައްވާ ހުރިހާ ކަމެއް ކުރެވެނީ އެ ފަރާތުގެ ނަމުގައި",
+        "switchBack": "އަނބުރާ ދާން",
+        "toWhom": " {{name}} އަށް"
+    },
+    "bell": {
+        "title": "ނޮޓިފިކޭޝަންތައް",
+        "label": "ނޮޓިފިކޭޝަންތައް",
+        "labelUnread": "ނޮޓިފިކޭޝަންތައް، {{count}} ނުކިޔާ",
+        "markAllRead": "ހުރިހާ އެއްޗެއް ކިޔިއްޖެ",
+        "empty": "އަދި އެއްވެސް އެއްޗެއް ނެތް.",
+        "seeAll": "ހުރިހާ ނޮޓިފިކޭޝަނެއް ބައްލަވާ",
+        "emailed": "އީމެއިލް ކުރެވުނު · ",
+        "sentToTelegram": "ޓެލެގްރާމަށް ފޮނުވުނު · "
+    },
+    "timezone": {
+        "organizations": "ތިޔަ އިދާރާގެ ޓައިމްޒޯން",
+        "chosen": "ތިޔަ ފަރާތުން ހޮވި ޓައިމްޒޯން",
+        "notice": "ވަގުތު ދައްކަނީ {{whose}} ކަމަށްވާ {{shown}} ({{shownOffset}}) އިން. މި ޑިވައިސް ސެޓްކޮށްފައިވަނީ {{device}} ({{deviceOffset}}) އަށް. <settings>ސެޓިންގްސްއިން ބަދަލުކުރައްވާ</settings>"
+    },
+    "language": {
+        "toDhivehi": "ދިވެހިން ބައްލަވާ (ޕްރިވިއު)",
+        "toEnglish": "Switch to English"
+    }
+}

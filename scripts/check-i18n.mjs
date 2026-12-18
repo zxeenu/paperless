@@ -196,6 +196,36 @@ for (const name of untranslated) {
     problems.push(`resources/js/${name}: listed in untranslated.json but doesn't exist`);
 }
 
+// Every other language follows English: no keys English lacks (a typo or a key since removed), and
+// the same {{values}} and <tags> in each string, so nothing goes missing from the sentence.
+/** A namespace's strings by dotted key, with a plural's forms under their base key. */
+function strings(value, prefix = "", into = new Map()) {
+    for (const [key, entry] of Object.entries(value)) {
+        const path = prefix ? `${prefix}.${key}` : key;
+        if (typeof entry === "string")
+            into.set(path.replace(/_(zero|one|two|few|many|other)$/, ""), entry);
+        else strings(entry, path, into);
+    }
+    return into;
+}
+const placeholders = (text) => (text.match(/\{\{\s*\w+\s*\}\}|<\/?\w+>/g) ?? []).sort().join(" ");
+
+const I18N = join(SOURCE, "i18n");
+for (const language of readdirSync(I18N)) {
+    if (language === "en" || !statSync(join(I18N, language)).isDirectory()) continue;
+    for (const file of readdirSync(join(I18N, language))) {
+        const english = strings(JSON.parse(readFileSync(join(I18N, "en", file), "utf8")));
+        const translated = strings(JSON.parse(readFileSync(join(I18N, language, file), "utf8")));
+        for (const [key, text] of translated) {
+            const where = `resources/js/i18n/${language}/${file}: ${key}`;
+            if (!english.has(key)) problems.push(`${where}: not in English`);
+            else if (placeholders(text) !== placeholders(english.get(key))) {
+                problems.push(`${where}: values or tags differ from English`);
+            }
+        }
+    }
+}
+
 if (process.argv.includes("--list")) {
     for (const path of files(SOURCE)) {
         const name = relative(SOURCE, path);

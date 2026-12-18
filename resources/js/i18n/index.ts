@@ -1,5 +1,8 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import dvCommon from "./dv/common.json";
+import dvDocuments from "./dv/documents.json";
+import dvLayout from "./dv/layout.json";
 import common from "./en/common.json";
 import documents from "./en/documents.json";
 import layout from "./en/layout.json";
@@ -11,12 +14,74 @@ import layout from "./en/layout.json";
  */
 export const resources = {
     en: { common, layout, documents },
+    dv: { common: dvCommon, layout: dvLayout, documents: dvDocuments },
 } as const;
+
+export type Language = keyof typeof resources;
 
 export const defaultNS = "common";
 
+const LANGUAGE_KEY = "paperless.language";
+
+/**
+ * Dhivehi is a preview in local development only, until its organization flag and personal
+ * setting exist (TODO.md, "Dhivehi interface"); built assets always show English.
+ */
+export const canPreviewDhivehi = import.meta.env.DEV;
+
+function chosenLanguage(): Language {
+    if (!canPreviewDhivehi || typeof window === "undefined") return "en";
+    try {
+        return window.localStorage.getItem(LANGUAGE_KEY) === "dv" ? "dv" : "en";
+    } catch {
+        return "en";
+    }
+}
+
+export const language = chosenLanguage();
+export const direction = language === "dv" ? "rtl" : "ltr";
+
+/** Saves the preview language and reloads, so direction and fonts are set before the first render. */
+export function previewLanguage(next: Language) {
+    try {
+        window.localStorage.setItem(LANGUAGE_KEY, next);
+    } catch {
+        return;
+    }
+    window.location.reload();
+}
+
+if (typeof document !== "undefined") {
+    document.documentElement.lang = language;
+    document.documentElement.dir = direction;
+    // Checked against DEV directly, so a production build leaves the fonts out entirely.
+    if (import.meta.env.DEV && language === "dv") void loadThaanaFont();
+}
+
+/**
+ * Faseyha, from resources/fonts. Its licence isn't confirmed yet (README, "Third-party fonts"), so
+ * it's only served by the development server.
+ */
+/**
+ * Thaana reads small beside Latin at the same size, so its letters are drawn larger. Only Faseyha's
+ * glyphs grow: Latin names and numbers in the same line, and the spacing, stay as they are.
+ */
+const THAANA_SCALE = "120%";
+
+async function loadThaanaFont() {
+    const [{ default: regular }, { default: bold }] = await Promise.all([
+        import("../../fonts/Faseyha_reg_hinted_v2.ttf?url"),
+        import("../../fonts/Faseyha_bld_hinted_v2.ttf?url"),
+    ]);
+    const face = (url: string, weight: string) =>
+        `@font-face { font-family: "Faseyha"; src: url("${url}") format("truetype"); font-weight: ${weight}; font-display: swap; size-adjust: ${THAANA_SCALE}; }`;
+    const style = document.createElement("style");
+    style.textContent = face(regular, "100 500") + face(bold, "600 900");
+    document.head.append(style);
+}
+
 void i18n.use(initReactI18next).init({
-    lng: "en",
+    lng: language,
     fallbackLng: "en",
     resources,
     ns: Object.keys(resources.en),

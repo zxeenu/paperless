@@ -58,5 +58,9 @@
         "organizations": "your organization's timezone",
         "chosen": "the timezone you chose",
         "notice": "Times are shown in {{shown}} ({{shownOffset}}), {{whose}}. This device is set to {{device}} ({{deviceOffset}}). <settings>Change it in Settings</settings>"
+    },
+    "language": {
+        "toDhivehi": "Preview in Dhivehi",
+        "toEnglish": "Switch to English"
     }
 }

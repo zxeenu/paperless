@@ -2,7 +2,7 @@ import "../css/app.css";
 
 import { createInertiaApp, router } from "@inertiajs/react";
 import { configureEcho } from "@laravel/echo-react";
-import { MantineProvider } from "@mantine/core";
+import { createTheme, DirectionProvider, MantineProvider } from "@mantine/core";
 import { ModalsProvider } from "@mantine/modals";
 import { Notifications } from "@mantine/notifications";
 import { NavigationProgress } from "@mantine/nprogress";
@@ -14,9 +14,8 @@ import "@mantine/dates/styles.css";
 import "@mantine/notifications/styles.css";
 import "@mantine/nprogress/styles.css";
 
-import "./i18n";
-
 import type { components } from "@/types/api";
+import { direction, language } from "./i18n";
 import AppLayout from "./layouts/AppLayout";
 
 type SharedPageProps = components["schemas"]["SharedPageProps"];
@@ -36,6 +35,28 @@ const PagesForNoLayout = [
 const isWithoutLayout = (page: string) =>
     PagesForNoLayout.includes(page) || page.startsWith("Registration/");
 const queryClient = new QueryClient();
+// Faseyha first, so Thaana has its own face and Latin text falls through to the usual one. Taller
+// lines, so the marks above and below the letters aren't cut off where a box clips its content.
+const THAANA_LINE_HEIGHT = "1.8";
+const THAANA_HEADING_LINE_HEIGHT = "1.6";
+const theme =
+    language === "dv"
+        ? createTheme({
+              fontFamily:
+                  'Faseyha, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+              lineHeights: Object.fromEntries(
+                  ["xs", "sm", "md", "lg", "xl"].map((size) => [size, THAANA_LINE_HEIGHT]),
+              ),
+              headings: {
+                  sizes: Object.fromEntries(
+                      ["h1", "h2", "h3", "h4", "h5", "h6"].map((heading) => [
+                          heading,
+                          { lineHeight: THAANA_HEADING_LINE_HEIGHT },
+                      ]),
+                  ),
+              },
+          })
+        : undefined;
 
 void createInertiaApp({
     serverHead: true,
@@ -64,13 +85,15 @@ void createInertiaApp({
 
         root.render(
             <QueryClientProvider client={queryClient}>
-                <MantineProvider defaultColorScheme="auto">
-                    <ModalsProvider>
-                        <Notifications position="bottom-left" limit={3} />
-                        <NavigationProgress />
-                        <App {...props} />
-                    </ModalsProvider>
-                </MantineProvider>
+                <DirectionProvider initialDirection={direction} detectDirection={false}>
+                    <MantineProvider defaultColorScheme="auto" theme={theme}>
+                        <ModalsProvider>
+                            <Notifications position="bottom-left" limit={3} />
+                            <NavigationProgress />
+                            <App {...props} />
+                        </ModalsProvider>
+                    </MantineProvider>
+                </DirectionProvider>
             </QueryClientProvider>,
         );
     },

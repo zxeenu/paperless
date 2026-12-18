@@ -43,6 +43,7 @@ import ImpersonationBanner, {
     IMPERSONATION_BANNER_HEIGHT,
     useImpersonating,
 } from "@/components/ImpersonationBanner";
+import LanguagePreviewToggle from "@/components/LanguagePreviewToggle";
 import NotificationBell from "@/components/NotificationBell";
 import TimeZoneNotice from "@/components/TimeZoneNotice";
 import UserMenu from "@/components/UserMenu";
@@ -441,6 +442,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                             </Text>
 
                             <NotificationBell />
+                            <LanguagePreviewToggle />
                             <ColorSchemeToggle />
                             <UserMenu />
                         </Group>
