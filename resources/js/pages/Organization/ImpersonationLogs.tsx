@@ -3,6 +3,7 @@ import { Group, Pagination, Paper, Select, Stack, Text, TextInput } from "@manti
 import { useDebouncedCallback } from "@mantine/hooks";
 import { IconSearch, IconUserShare } from "@tabler/icons-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import ImpersonationLogTable from "@/components/ImpersonationLogTable";
 import PageHeader from "@/components/PageHeader";
 import type { components } from "@/types/api";
@@ -10,6 +11,8 @@ import type { components } from "@/types/api";
 type PageProps = components["schemas"]["ImpersonationLogsPageProps"];
 
 export default function OrganizationImpersonationLogs(props: PageProps) {
+    const { t } = useTranslation("organization");
+
     const { filters } = props;
     const [search, setSearch] = useState(filters.search);
 
@@ -35,22 +38,22 @@ export default function OrganizationImpersonationLogs(props: PageProps) {
         <Stack gap="lg">
             <PageHeader
                 title={props.title}
-                description="Every request made in the organization while someone was impersonating a member."
+                description={t("impersonationLogs.everyRequestMadeIn")}
             />
 
             <Group justify="flex-end" gap="sm">
                 <Select
-                    placeholder="Everyone"
+                    placeholder={t("impersonationLogs.everyone")}
                     data={props.people.map((person) => ({ value: person.id, label: person.name }))}
                     value={filters.person ?? null}
                     onChange={(person) => applyFilters({ person })}
                     searchable
                     clearable
                     w={{ base: "100%", sm: 220 }}
-                    aria-label="Person"
+                    aria-label={t("impersonationLogs.person")}
                 />
                 <TextInput
-                    placeholder="Search by path"
+                    placeholder={t("impersonationLogs.searchByPath")}
                     leftSection={<IconSearch size={16} />}
                     value={search}
                     onChange={(event) => {
@@ -58,7 +61,7 @@ export default function OrganizationImpersonationLogs(props: PageProps) {
                         searchLater(event.currentTarget.value);
                     }}
                     w={{ base: "100%", sm: 260 }}
-                    aria-label="Search logs"
+                    aria-label={t("impersonationLogs.searchLogs")}
                 />
             </Group>
 
@@ -68,8 +71,8 @@ export default function OrganizationImpersonationLogs(props: PageProps) {
                         <IconUserShare size={32} stroke={1.5} color="gray" />
                         <Text size="sm" fw={500}>
                             {filtered
-                                ? "No requests match"
-                                : "Nobody has impersonated anyone here yet"}
+                                ? t("impersonationLogs.noRequestsMatch")
+                                : t("impersonationLogs.nobodyHasImpersonatedAnyone")}
                         </Text>
                     </Stack>
                 </Paper>
@@ -80,7 +83,7 @@ export default function OrganizationImpersonationLogs(props: PageProps) {
             {props.last_page > 1 && (
                 <Group justify="space-between">
                     <Text size="sm" c="dimmed">
-                        {props.total} requests
+                        {t("impersonationLogs.requests", { count: props.total })}
                     </Text>
                     <Pagination
                         total={props.last_page}

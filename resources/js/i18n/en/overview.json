@@ -1,0 +1,28 @@
+{
+    "overview": {
+        "waitingForYourSignature": "Waiting for your signature",
+        "workflowsInProgress": "Workflows in progress",
+        "drafts": "Drafts",
+        "approvedThisMonth": "Approved this month",
+        "fromRequested": "{{workflow}} · from {{requester}} · requested {{requestedAt}}",
+        "reviewAndSign": "Review and sign",
+        "levelOf": "· level {{currentLevel}} of {{levelCount}}",
+        "ofSigned": "{{approved}} of {{signatories}} signed",
+        "signed": "{{approved}}/{{signatories}} signed",
+        "whatNeedsYourAttention": "What needs your attention across documents and workflows.",
+        "uploadADocument": "Upload a document",
+        "seeAll": "See all {{waitingForYou}}",
+        "nothingIsWaitingFor": "Nothing is waiting for your signature.",
+        "yourWorkflowsInProgress": "Your workflows in progress",
+        "seeAll2": "See all {{inProgress}}",
+        "workflowsYouStartWill": "Workflows you start will show their progress here.",
+        "recentActivity": "Recent activity",
+        "activityOnYourWorkflows": "Activity on your workflows will appear here.",
+        "doneByImpersonating": "Done by {{impersonatorName}}, impersonating",
+        "recentUploads": "Recent uploads",
+        "allDocuments": "All documents",
+        "documentsYouUploadWill": "Documents you upload will appear here.",
+        "uploading": "Uploading",
+        "noSignatureYet": "You haven't saved a signature yet, so you can't sign documents. <link>Save one now</link>"
+    }
+}

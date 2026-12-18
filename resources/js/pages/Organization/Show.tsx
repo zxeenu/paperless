@@ -1,5 +1,6 @@
 import { Box, Divider, Group, Paper, SimpleGrid, Stack, Text, Title } from "@mantine/core";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import ConfigRow from "@/components/ConfigRow";
 import LogoForm from "@/components/LogoForm";
 import OrganizationAlerts from "@/components/OrganizationAlerts";
@@ -72,36 +73,41 @@ export default function OrganizationShow({
     recall_approval,
     timezones,
 }: PageProps) {
+    const { t } = useTranslation("organization");
+
     return (
         <Stack gap="lg">
-            <PageHeader title={title} description={`How ${organization.name} is set up.`} />
+            <PageHeader
+                title={title}
+                description={t("show.howIsSetUp", { name: organization.name })}
+            />
 
             <OrganizationAlerts alerts={alerts} />
 
             <SimpleGrid cols={{ base: 2, sm: 3, lg: 5 }}>
-                <Figure label="Members" value={stats.members} />
-                <Figure label="Documents" value={stats.documents} />
-                <Figure label="Workflows in progress" value={stats.workflows_in_progress} />
-                <Figure label="Workflows approved" value={stats.workflows_approved} />
-                <Figure label="Active roles" value={stats.active_roles} />
+                <Figure label={t("show.members")} value={stats.members} />
+                <Figure label={t("show.documents")} value={stats.documents} />
+                <Figure label={t("show.workflowsInProgress")} value={stats.workflows_in_progress} />
+                <Figure label={t("show.workflowsApproved")} value={stats.workflows_approved} />
+                <Figure label={t("show.activeRoles")} value={stats.active_roles} />
             </SimpleGrid>
 
             <SimpleGrid cols={{ base: 1, md: 2 }}>
-                <Card
-                    title="Details"
-                    description="Name, slug and domain are set by platform admins."
-                >
+                <Card title={t("show.details")} description={t("show.nameSlugAndDomain")}>
                     <SimpleGrid cols={2}>
-                        <Detail label="Name" value={organization.name} />
-                        <Detail label="Slug" value={organization.slug} />
-                        <Detail label="Domain" value={organization.domain} />
-                        <Detail label="Created" value={formatDate(organization.created_at)} />
+                        <Detail label={t("show.name")} value={organization.name} />
+                        <Detail label={t("show.slug")} value={organization.slug} />
+                        <Detail label={t("show.domain")} value={organization.domain} />
+                        <Detail
+                            label={t("show.created")}
+                            value={formatDate(organization.created_at)}
+                        />
                     </SimpleGrid>
                     <Divider />
                     <TimezoneForm timezone={organization.timezone} timezones={timezones} />
                 </Card>
 
-                <Card title="Logo" description="Shown in the header and on the sign-in page.">
+                <Card title={t("show.logo")} description={t("show.shownInTheHeader")}>
                     <LogoForm
                         logoUrl={organization.logo_url}
                         organizationName={organization.name}
@@ -109,7 +115,7 @@ export default function OrganizationShow({
                 </Card>
             </SimpleGrid>
 
-            <Card title="Settings" description="Choices that change how the app works here.">
+            <Card title={t("show.settings")} description={t("show.choicesThatChangeHow")}>
                 <Stack gap="md">
                     {configs.map((config, index) => (
                         <Stack key={config.key} gap="md">
@@ -122,7 +128,7 @@ export default function OrganizationShow({
                                 locked={
                                     config.organization_may_change
                                         ? undefined
-                                        : "The platform has set this for your organization."
+                                        : t("show.thePlatformHasSet")
                                 }
                                 resetLabel="Reset"
                             />
@@ -131,21 +137,15 @@ export default function OrganizationShow({
                 </Stack>
             </Card>
 
-            <Card
-                title="Recalls"
-                description="Whether recalling a running workflow needs approval from someone allowed to decide recall requests."
-            >
+            <Card title={t("show.recalls")} description={t("show.whetherRecallingARunning")}>
                 <RecallApprovalForm policy={recall_approval} />
             </Card>
 
-            <Card
-                title="Allowed permissions"
-                description="What roles and direct grants here may give. Platform admins choose these. A shield means holders must sign in with two-factor; hover for details."
-            >
+            <Card title={t("show.allowedPermissions")} description={t("show.whatRolesAndDirect")}>
                 <Group gap={6}>
                     {allowed_permissions.length === 0 ? (
                         <Text size="sm" c="dimmed">
-                            None
+                            {t("show.none")}
                         </Text>
                     ) : (
                         allowed_permissions.map((permission) => (

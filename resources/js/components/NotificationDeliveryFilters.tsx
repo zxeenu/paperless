@@ -1,4 +1,6 @@
 import { Group, Select } from "@mantine/core";
+import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import type { components } from "@/types/api";
 
 type Owner = components["schemas"]["Owner"];
@@ -13,8 +15,8 @@ export type DeliveryFilterValues = {
 };
 
 const CHANNELS: { value: Channel; label: string }[] = [
-    { value: "in_app", label: "In the app" },
-    { value: "email", label: "Email" },
+    { value: "in_app", label: i18n.t("notifications:notificationDeliveryFilters.inTheApp") },
+    { value: "email", label: i18n.t("notifications:notificationDeliveryFilters.email") },
     { value: "telegram", label: "Telegram" },
 ];
 
@@ -44,13 +46,15 @@ export default function NotificationDeliveryFilters({
     values: DeliveryFilterValues;
     onChange: (next: DeliveryFilterValues) => void;
 }) {
+    const { t } = useTranslation("notifications");
+
     const options =
         chosen && !people.some((person) => person.id === chosen.id) ? [chosen, ...people] : people;
 
     return (
         <Group gap="xs" wrap="wrap">
             <Select
-                placeholder="Everyone"
+                placeholder={t("notificationDeliveryFilters.everyone")}
                 data={options.map((person) => ({
                     value: person.id,
                     label: `${person.name} (${person.email})`,
@@ -60,25 +64,25 @@ export default function NotificationDeliveryFilters({
                 searchable
                 clearable
                 w={{ base: "100%", sm: 260 }}
-                aria-label="Person"
+                aria-label={t("notificationDeliveryFilters.person")}
             />
             <Select
-                placeholder="Every channel"
+                placeholder={t("notificationDeliveryFilters.everyChannel")}
                 data={CHANNELS}
                 value={values.channel ?? null}
                 onChange={(channel) => onChange({ ...values, channel: channel as Channel | null })}
                 clearable
                 w={{ base: "100%", sm: 160 }}
-                aria-label="Channel"
+                aria-label={t("notificationDeliveryFilters.channel")}
             />
             <Select
-                placeholder="Every notification"
+                placeholder={t("notificationDeliveryFilters.everyNotification")}
                 data={typeOptions.map((option) => ({ value: option.value, label: option.label }))}
                 value={values.type ?? null}
                 onChange={(type) => onChange({ ...values, type: type as NotificationType | null })}
                 clearable
                 w={{ base: "100%", sm: 230 }}
-                aria-label="Notification"
+                aria-label={t("notificationDeliveryFilters.notification")}
             />
         </Group>
     );

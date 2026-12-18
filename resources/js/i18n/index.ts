@@ -5,6 +5,9 @@ import dvDocuments from "./dv/documents.json";
 import dvFolders from "./dv/folders.json";
 import dvGroups from "./dv/groups.json";
 import dvLayout from "./dv/layout.json";
+import dvNotifications from "./dv/notifications.json";
+import dvOrganization from "./dv/organization.json";
+import dvOverview from "./dv/overview.json";
 import dvRoles from "./dv/roles.json";
 import dvSignatures from "./dv/signatures.json";
 import dvUsers from "./dv/users.json";
@@ -14,6 +17,9 @@ import documents from "./en/documents.json";
 import folders from "./en/folders.json";
 import groups from "./en/groups.json";
 import layout from "./en/layout.json";
+import notifications from "./en/notifications.json";
+import organization from "./en/organization.json";
+import overview from "./en/overview.json";
 import roles from "./en/roles.json";
 import signatures from "./en/signatures.json";
 import users from "./en/users.json";
@@ -25,7 +31,20 @@ import workflows from "./en/workflows.json";
  * shared across areas, such as Cancel, goes in `common`.
  */
 export const resources = {
-    en: { common, layout, documents, workflows, signatures, folders, groups, users, roles },
+    en: {
+        common,
+        layout,
+        documents,
+        workflows,
+        signatures,
+        folders,
+        groups,
+        users,
+        roles,
+        organization,
+        notifications,
+        overview,
+    },
     dv: {
         common: dvCommon,
         layout: dvLayout,
@@ -36,6 +55,9 @@ export const resources = {
         groups: dvGroups,
         users: dvUsers,
         roles: dvRoles,
+        organization: dvOrganization,
+        notifications: dvNotifications,
+        overview: dvOverview,
     },
 } as const;
 

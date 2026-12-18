@@ -1,13 +1,13 @@
 import { router } from "@inertiajs/react";
 import { Badge, Box, Button, Group, Stack, Text } from "@mantine/core";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import ConfigInput, {
     type ConfigType,
     draftOf,
     TYPE_LABELS,
     valueOf,
 } from "@/components/ConfigInput";
-
 /** A setting as a row shows it: a platform setting, or an organization's own. */
 export type ConfigRowItem = {
     key: string;
@@ -28,13 +28,15 @@ export default function ConfigRow({
     config,
     basePath = "/organization/configs",
     locked,
-    resetLabel = "Reset to default",
+    resetLabel,
 }: {
     config: ConfigRowItem;
     basePath?: string;
     locked?: string;
     resetLabel?: string;
 }) {
+    const { t } = useTranslation("organization");
+
     const [draft, setDraft] = useState<unknown>(() => draftOf(config.type, config.value));
     const [error, setError] = useState<string | undefined>();
     const [saving, setSaving] = useState(false);
@@ -43,7 +45,7 @@ export default function ConfigRow({
     function save() {
         const value = valueOf(config.type, draft);
         if (value === undefined) {
-            setError("This isn't valid JSON.");
+            setError(t("configRow.thisIsnTValid"));
             return;
         }
 
@@ -87,12 +89,12 @@ export default function ConfigRow({
                         </Badge>
                         {locked ? (
                             <Badge size="xs" variant="light" color="orange" tt="none">
-                                Set by the platform
+                                {t("configRow.setByThePlatform")}
                             </Badge>
                         ) : (
                             config.is_set && (
                                 <Badge size="xs" variant="light" tt="none">
-                                    Customized
+                                    {t("configRow.customized")}
                                 </Badge>
                             )
                         )}
@@ -122,11 +124,11 @@ export default function ConfigRow({
                 <Group justify="flex-end" gap="xs">
                     {config.is_set && (
                         <Button variant="subtle" color="gray" size="xs" onClick={reset}>
-                            {resetLabel}
+                            {resetLabel ?? t("configRow.resetToDefault")}
                         </Button>
                     )}
                     <Button size="xs" loading={saving} onClick={save}>
-                        Save
+                        {t("configRow.save")}
                     </Button>
                 </Group>
             )}

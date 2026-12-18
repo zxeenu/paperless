@@ -1,0 +1,28 @@
+{
+    "overview": {
+        "waitingForYourSignature": "ތިޔަ ފަރާތުގެ ސޮއިއަށް މަޑުކުރަނީ",
+        "workflowsInProgress": "ހިނގަމުންދާ ވޯކްފްލޯތައް",
+        "drafts": "ޑްރާފްޓްތައް",
+        "approvedThisMonth": "މި މަހު ތަސްދީޤުކުރެވުނު",
+        "fromRequested": "{{workflow}} · {{requester}} ގެ ފަރާތުން · އެދުނީ {{requestedAt}}",
+        "reviewAndSign": "ބައްލަވައި ސޮއިކުރައްވާ",
+        "levelOf": "· ލެވެލް {{currentLevel}} / {{levelCount}}",
+        "ofSigned": "{{signatories}} ން {{approved}} ސޮއިކޮށްފި",
+        "signed": "{{approved}}/{{signatories}} ސޮއިކޮށްފި",
+        "whatNeedsYourAttention": "ޑޮކިއުމަންޓްތަކާއި ވޯކްފްލޯތަކުގައި ތިޔަ ފަރާތުގެ ސަމާލުކަން ބޭނުންވާ ކަންތައްތައް.",
+        "uploadADocument": "ޑޮކިއުމަންޓެއް އަޕްލޯޑް ކުރައްވާ",
+        "seeAll": "ހުރިހާ {{waitingForYou}} ބައްލަވާ",
+        "nothingIsWaitingFor": "ތިޔަ ފަރާތުގެ ސޮއިއަށް އެއްވެސް އެއްޗެއް މަޑެއް ނުކުރޭ.",
+        "yourWorkflowsInProgress": "ހިނގަމުންދާ ތިޔަ ފަރާތުގެ ވޯކްފްލޯތައް",
+        "seeAll2": "ހުރިހާ {{inProgress}} ބައްލަވާ",
+        "workflowsYouStartWill": "ތިޔަ ފަރާތުން ފައްޓަވާ ވޯކްފްލޯތަކުގެ ކުރިއެރުން މިތާ ފެންނާނެ.",
+        "recentActivity": "ފަހުގެ ހަރަކާތްތައް",
+        "activityOnYourWorkflows": "ތިޔަ ފަރާތުގެ ވޯކްފްލޯތަކުގެ ހަރަކާތްތައް މިތާ ފެންނާނެ.",
+        "doneByImpersonating": "{{impersonatorName}} އިމްޕަރސަނޭޓް ކޮށްގެން ކުރި",
+        "recentUploads": "ފަހުގެ އަޕްލޯޑްތައް",
+        "allDocuments": "ހުރިހާ ޑޮކިއުމަންޓެއް",
+        "documentsYouUploadWill": "ތިޔަ ފަރާތުން އަޕްލޯޑް ކުރައްވާ ޑޮކިއުމަންޓްތައް މިތާ ފެންނާނެ.",
+        "uploading": "އަޕްލޯޑް ކުރަނީ",
+        "noSignatureYet": "ތިޔަ ފަރާތުން އަދި ސޮއިއެއް ސޭވްކުރައްވާފައި ނުވާތީ، ޑޮކިއުމަންޓްތަކުގައި ސޮއިއެއް ނުކުރެވޭނެ. <link>މިހާރު ސޭވްކުރައްވާ</link>"
+    }
+}

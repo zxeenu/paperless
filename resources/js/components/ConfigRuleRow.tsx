@@ -1,7 +1,9 @@
 import { router } from "@inertiajs/react";
 import { Badge, Box, Button, Group, SegmentedControl, Stack, Text } from "@mantine/core";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import ConfigInput, { draftOf, TYPE_LABELS, valueOf } from "@/components/ConfigInput";
+import i18n from "@/i18n";
 import type { components } from "@/types/api";
 
 type ConfigRule = components["schemas"]["ConfigRuleItem"];
@@ -16,21 +18,25 @@ export function accessOf(setting: Pick<RuleSetting, "overridable" | "hidden">): 
 }
 
 export const ACCESS_LABELS: Record<Access, string> = {
-    change: "Can change it",
-    see: "Sees it, locked",
-    hidden: "Hidden",
+    change: i18n.t("organization:configRuleRow.canChangeIt"),
+    see: i18n.t("organization:configRuleRow.seesItLocked"),
+    hidden: i18n.t("organization:configRuleRow.hidden"),
 };
 
 const ACCESS_HELP: Record<Access, string> = {
-    change: "This is their starting value; each organization can choose its own.",
-    see: "Organizations see this value on their Organization page and can't change it.",
-    hidden: "Organizations don't see this setting at all. The value still applies to them.",
+    change: i18n.t("organization:configRuleRow.thisIsTheirStarting"),
+    see: i18n.t("organization:configRuleRow.organizationsSeeThisValue"),
+    hidden: i18n.t("organization:configRuleRow.organizationsDonTSee"),
 };
 
 /** How a value reads in a sentence. */
 export function describe(value: unknown): string {
-    if (typeof value === "boolean") return value ? "on" : "off";
-    if (value === "") return "empty";
+    if (typeof value === "boolean") {
+        return value
+            ? i18n.t("organization:configRuleRow.valueOn")
+            : i18n.t("organization:configRuleRow.valueOff");
+    }
+    if (value === "") return i18n.t("organization:configRuleRow.valueEmpty");
     return typeof value === "string" ? `“${value}”` : JSON.stringify(value);
 }
 
@@ -50,6 +56,8 @@ export default function ConfigRuleRow({
     /** Where the value without this rule comes from, such as "the default". */
     inheritedFrom: string;
 }) {
+    const { t } = useTranslation("organization");
+
     const start = config.rule ?? config.inherited;
     const [draft, setDraft] = useState<unknown>(() => draftOf(config.type, start.value));
     const [access, setAccess] = useState<Access>(accessOf(start));
@@ -60,7 +68,7 @@ export default function ConfigRuleRow({
     function save() {
         const value = valueOf(config.type, draft);
         if (value === undefined) {
-            setError("This isn't valid JSON.");
+            setError(t("configRuleRow.thisIsnTValid"));
             return;
         }
 
@@ -110,9 +118,11 @@ export default function ConfigRuleRow({
                             tt="none"
                         >
                             {
-                                { change: "Set", see: "Set and locked", hidden: "Set and hidden" }[
-                                    accessOf(config.rule)
-                                ]
+                                {
+                                    change: "Set",
+                                    see: t("configRuleRow.setAndLocked"),
+                                    hidden: t("configRuleRow.setAndHidden"),
+                                }[accessOf(config.rule)]
                             }
                         </Badge>
                     )}
@@ -127,13 +137,14 @@ export default function ConfigRuleRow({
 
             {!config.rule && (
                 <Text size="xs" c="dimmed">
-                    Not set for {scope}: {inheritedFrom} applies ({describe(config.inherited.value)}
-                    {
-                        { change: "", see: ", locked", hidden: ", hidden" }[
-                            accessOf(config.inherited)
-                        ]
-                    }
-                    ).
+                    {t(
+                        {
+                            change: "configRuleRow.notSetFor",
+                            see: "configRuleRow.notSetForLocked",
+                            hidden: "configRuleRow.notSetForHidden",
+                        }[accessOf(config.inherited)] as "configRuleRow.notSetFor",
+                        { scope, inheritedFrom, value: describe(config.inherited.value) },
+                    )}
                 </Text>
             )}
 
@@ -141,7 +152,7 @@ export default function ConfigRuleRow({
 
             <Stack gap={4}>
                 <Text size="sm" fw={500}>
-                    Organizations
+                    {t("configRuleRow.organizations")}
                 </Text>
                 <SegmentedControl
                     size="xs"
@@ -160,11 +171,11 @@ export default function ConfigRuleRow({
             <Group justify="flex-end" gap="xs">
                 {config.rule && (
                     <Button variant="subtle" color="gray" size="xs" onClick={remove}>
-                        Remove rule
+                        {t("configRuleRow.removeRule")}
                     </Button>
                 )}
                 <Button size="xs" loading={saving} onClick={save}>
-                    {config.rule ? "Save" : `Set for ${scope}`}
+                    {config.rule ? t("configRuleRow.save") : t("configRuleRow.setFor", { scope })}
                 </Button>
             </Group>
         </Stack>

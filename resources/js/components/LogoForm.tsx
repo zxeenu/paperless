@@ -3,8 +3,10 @@ import { useEchoPresence } from "@laravel/echo-react";
 import { Button, FileButton, Group, Image, Loader, Stack, Text } from "@mantine/core";
 import { IconPhoto, IconUpload } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import FileDropZone from "@/components/FileDropZone";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
+import i18n from "@/i18n";
 import { api } from "@/lib/api";
 import { checkImageSize, IMAGE_SIZE_LIMIT } from "@/lib/images";
 
@@ -31,11 +33,11 @@ const jsonHeaders = { Accept: "application/json", "X-Requested-With": "XMLHttpRe
 async function uploadLogo(file: File, tenantId: string | undefined) {
     // Checked here for a quick answer; the server checks the file's contents either way.
     if (!ACCEPTED_TYPES.includes(file.type)) {
-        throw new Error("Logos must be PNG, JPEG, GIF, WebP or BMP images.");
+        throw new Error(i18n.t("organization:logoForm.logosMustBePng"));
     }
-    if (file.size === 0) throw new Error("The image is empty.");
-    if (file.size > MAX_LOGO_BYTES) throw new Error("Logos can be at most 1 MB.");
-    await checkImageSize(file, "The logo");
+    if (file.size === 0) throw new Error(i18n.t("organization:logoForm.theImageIsEmpty"));
+    if (file.size > MAX_LOGO_BYTES) throw new Error(i18n.t("organization:logoForm.logosCanBeAt"));
+    await checkImageSize(file, i18n.t("organization:logoForm.theLogo"));
 
     const body = { content_type: file.type, size_bytes: file.size };
     const { data: upload, error } = tenantId
@@ -48,7 +50,9 @@ async function uploadLogo(file: File, tenantId: string | undefined) {
 
     if (error || !upload) {
         const message = (error as { message?: unknown } | undefined)?.message;
-        throw new Error(typeof message === "string" ? message : "The logo couldn't be uploaded.");
+        throw new Error(
+            typeof message === "string" ? message : i18n.t("organization:logoForm.theLogoCouldnT"),
+        );
     }
 
     const response = await fetch(upload.url, {
@@ -58,7 +62,9 @@ async function uploadLogo(file: File, tenantId: string | undefined) {
     });
 
     if (!response.ok) {
-        throw new Error(`Storage upload failed (${response.status}).`);
+        throw new Error(
+            i18n.t("organization:logoForm.storageUploadFailed", { status: response.status }),
+        );
     }
 }
 
@@ -81,6 +87,8 @@ function LogoProcessedListener({
 
 /** Shows an organization's logo and replaces or removes it. The server checks the file. */
 export default function LogoForm({ logoUrl, tenantId, organizationName, onDone }: LogoFormProps) {
+    const { t } = useTranslation("organization");
+
     const { user_id: userId } = useSharedPageProps();
     const [state, setState] = useState<UploadState>("idle");
     const [error, setError] = useState<string | null>(null);
@@ -94,13 +102,11 @@ export default function LogoForm({ logoUrl, tenantId, organizationName, onDone }
         const timer = window.setTimeout(() => {
             // Still listening: the answer updates the logo whenever it comes.
             setState("idle");
-            setNotice(
-                "The logo is still being checked for viruses. It appears here once it's done.",
-            );
+            setNotice(t("logoForm.theLogoIsStill"));
         }, PROCESSING_TIMEOUT_MS);
 
         return () => window.clearTimeout(timer);
-    }, [state]);
+    }, [state, t]);
 
     async function upload(file: File) {
         setState("uploading");
@@ -112,7 +118,7 @@ export default function LogoForm({ logoUrl, tenantId, organizationName, onDone }
             setState("processing");
         } catch (caught) {
             setState("idle");
-            setError(caught instanceof Error ? caught.message : "The logo couldn't be uploaded.");
+            setError(caught instanceof Error ? caught.message : t("logoForm.theLogoCouldnT"));
         }
     }
 
@@ -124,7 +130,7 @@ export default function LogoForm({ logoUrl, tenantId, organizationName, onDone }
         if (saved) {
             router.reload({ onSuccess: () => onDone?.() });
         } else {
-            setError(reason ?? "The logo wasn't saved.");
+            setError(reason ?? t("logoForm.theLogoWasnT"));
         }
     }
 
@@ -151,7 +157,7 @@ export default function LogoForm({ logoUrl, tenantId, organizationName, onDone }
                         ) : logoUrl ? (
                             <Image
                                 src={logoUrl}
-                                alt={`${organizationName} logo`}
+                                alt={t("logoForm.logo", { organizationName })}
                                 h={64}
                                 w="auto"
                                 fit="contain"
@@ -162,17 +168,17 @@ export default function LogoForm({ logoUrl, tenantId, organizationName, onDone }
 
                         <Text size="sm" fw={500}>
                             {dragging
-                                ? "Drop to use it as the logo"
+                                ? t("logoForm.dropToUseIt")
                                 : state === "uploading"
-                                  ? "Uploading the logo…"
+                                  ? t("logoForm.uploadingTheLogo")
                                   : state === "processing"
-                                    ? "Checking the logo…"
+                                    ? t("logoForm.checkingTheLogo")
                                     : logoUrl
-                                      ? "Drag an image here to replace the logo"
-                                      : "Drag an image here to add a logo"}
+                                      ? t("logoForm.dragAnImageHere")
+                                      : t("logoForm.dragAnImageHere2")}
                         </Text>
                         <Text size="xs" c="dimmed">
-                            A PNG, JPEG, GIF, WebP or BMP image of 1 MB or less, {IMAGE_SIZE_LIMIT}.
+                            {t("logoForm.aPngJpegGif", { dimensions: IMAGE_SIZE_LIMIT })}
                         </Text>
                     </Stack>
                 )}
@@ -192,7 +198,7 @@ export default function LogoForm({ logoUrl, tenantId, organizationName, onDone }
             <Group justify="flex-end">
                 {logoUrl && (
                     <Button variant="subtle" color="red" size="sm" onClick={remove} disabled={busy}>
-                        Remove logo
+                        {t("logoForm.removeLogo")}
                     </Button>
                 )}
                 <FileButton
@@ -206,7 +212,7 @@ export default function LogoForm({ logoUrl, tenantId, organizationName, onDone }
                             leftSection={<IconPhoto size={16} />}
                             loading={busy}
                         >
-                            {logoUrl ? "Choose a new logo" : "Choose a logo"}
+                            {logoUrl ? t("logoForm.chooseANewLogo") : t("logoForm.chooseALogo")}
                         </Button>
                     )}
                 </FileButton>

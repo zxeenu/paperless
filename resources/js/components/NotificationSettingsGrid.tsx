@@ -1,5 +1,7 @@
 import { router } from "@inertiajs/react";
 import { Anchor, Checkbox, Paper, ScrollArea, Stack, Switch, Table, Text } from "@mantine/core";
+import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import type { components } from "@/types/api";
 
 type Item = components["schemas"]["NotificationSettingItem"];
@@ -12,25 +14,27 @@ const BASE_PATH: Record<Level, string> = {
 };
 
 const BELOW: Record<Level, string | null> = {
-    platform: "Organizations can change",
-    organization: "Members can change",
+    platform: i18n.t("notifications:notificationSettingsGrid.organizationsCanChange"),
+    organization: i18n.t("notifications:notificationSettingsGrid.membersCanChange"),
     member: null,
 };
 
 const INHERITS_FROM: Record<Level, string> = {
     platform: "Default",
-    organization: "Follows the platform",
-    member: "Follows your organization",
+    organization: i18n.t("notifications:notificationSettingsGrid.followsThePlatform"),
+    member: i18n.t("notifications:notificationSettingsGrid.followsYourOrganization"),
 };
 
 const DECIDED_BY: Record<Item["decided_by"], string> = {
-    default: "Set by default",
-    platform: "Set by platform admins",
-    organization: "Set by your organization",
-    user: "Your choice",
+    default: i18n.t("notifications:notificationSettingsGrid.setByDefault"),
+    platform: i18n.t("notifications:notificationSettingsGrid.setByPlatformAdmins"),
+    organization: i18n.t("notifications:notificationSettingsGrid.setByYourOrganization"),
+    user: i18n.t("notifications:notificationSettingsGrid.yourChoice"),
 };
 
 function Cell({ item, level }: { item: Item; level: Level }) {
+    const { t } = useTranslation("notifications");
+
     const path = `${BASE_PATH[level]}/${item.type}/${item.channel}`;
     const options = { preserveScroll: true, preserveState: true };
 
@@ -55,8 +59,15 @@ function Cell({ item, level }: { item: Item; level: Level }) {
                 checked={item.enabled}
                 disabled={!item.can_change}
                 onChange={(event) => save({ enabled: event.currentTarget.checked })}
-                label={item.enabled ? "On" : "Off"}
-                aria-label={`${item.label} by ${item.channel_label}`}
+                label={
+                    item.enabled
+                        ? t("notificationSettingsGrid.on")
+                        : t("notificationSettingsGrid.off")
+                }
+                aria-label={t("notificationSettingsGrid.by", {
+                    label: item.label,
+                    channelLabel: item.channel_label,
+                })}
             />
             {below && item.can_change && (
                 <Checkbox
@@ -75,7 +86,7 @@ function Cell({ item, level }: { item: Item; level: Level }) {
                         onClick={() => router.delete(path, options)}
                     >
                         {level === "platform"
-                            ? "Reset to default"
+                            ? t("notificationSettingsGrid.resetToDefault")
                             : INHERITS_FROM[level].replace("Follows", "Follow")}
                     </Anchor>
                 ) : (
@@ -103,6 +114,8 @@ export default function NotificationSettingsGrid({
     items: Item[];
     level: Level;
 }) {
+    const { t } = useTranslation("notifications");
+
     const channels = [
         ...new Map(items.map((item) => [item.channel, item.channel_label])).entries(),
     ];
@@ -114,7 +127,7 @@ export default function NotificationSettingsGrid({
                 <Table verticalSpacing="sm" horizontalSpacing="md" miw={560}>
                     <Table.Thead>
                         <Table.Tr>
-                            <Table.Th>Notification</Table.Th>
+                            <Table.Th>{t("notificationSettingsGrid.notification")}</Table.Th>
                             {channels.map(([channel, label]) => (
                                 <Table.Th key={channel} w={200}>
                                     {label}

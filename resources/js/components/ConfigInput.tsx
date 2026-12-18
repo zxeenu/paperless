@@ -1,13 +1,14 @@
 import { JsonInput, NumberInput, Switch, TextInput } from "@mantine/core";
+import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import type { components } from "@/types/api";
-
 export type ConfigType = components["schemas"]["ConfigType"];
 
 export const TYPE_LABELS: Record<ConfigType, string> = {
     string: "Text",
     bool: "On / off",
     number: "Number",
-    object: "JSON object",
+    object: i18n.t("organization:configInput.jsonObject"),
 };
 
 /** What an input holds: objects are edited as JSON text until they're saved. */
@@ -40,13 +41,15 @@ export default function ConfigInput({
     error?: string;
     disabled?: boolean;
 }) {
+    const { t } = useTranslation("organization");
+
     switch (type) {
         case "bool":
             return (
                 <Switch
                     checked={Boolean(draft)}
                     onChange={(event) => onChange(event.currentTarget.checked)}
-                    label={draft ? "On" : "Off"}
+                    label={draft ? t("configInput.on") : t("configInput.off")}
                     error={error}
                     disabled={disabled}
                 />

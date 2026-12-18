@@ -27,9 +27,11 @@ import {
     IconUpload,
 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
 import { WorkflowStatusBadge } from "@/components/WorkflowBadges";
+import i18n from "@/i18n";
 import { UPLOAD_HASH } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import { describeActivity } from "@/lib/workflows";
@@ -48,20 +50,25 @@ const STATS: {
 }[] = [
     {
         key: "waiting_for_you",
-        label: "Waiting for your signature",
+        label: i18n.t("overview:overview.waitingForYourSignature"),
         href: "/signatures",
         icon: IconSignature,
     },
     {
         key: "in_progress",
-        label: "Workflows in progress",
+        label: i18n.t("overview:overview.workflowsInProgress"),
         href: "/workflows?status=pending",
         icon: IconClockHour4,
     },
-    { key: "drafts", label: "Drafts", href: "/workflows?status=draft", icon: IconFilePencil },
+    {
+        key: "drafts",
+        label: i18n.t("overview:overview.drafts"),
+        href: "/workflows?status=draft",
+        icon: IconFilePencil,
+    },
     {
         key: "approved_this_month",
-        label: "Approved this month",
+        label: i18n.t("overview:overview.approvedThisMonth"),
         href: "/workflows?status=approved",
         icon: IconCircleCheck,
     },
@@ -123,6 +130,8 @@ function Empty({ children }: { children: ReactNode }) {
 }
 
 function WaitingRow({ request }: { request: SignatureRequest }) {
+    const { t } = useTranslation("overview");
+
     return (
         <Group justify="space-between" wrap="nowrap" gap="sm">
             <Box style={{ minWidth: 0 }}>
@@ -131,8 +140,11 @@ function WaitingRow({ request }: { request: SignatureRequest }) {
                 </Text>
                 <DocumentId id={request.document.id} />
                 <Text size="xs" c="dimmed" lineClamp={1}>
-                    {request.workflow.name} · from {request.requested_by.name} · requested{" "}
-                    {formatDate(request.requested_at)}
+                    {t("overview.fromRequested", {
+                        workflow: request.workflow.name,
+                        requester: request.requested_by.name,
+                        requestedAt: formatDate(request.requested_at),
+                    })}
                 </Text>
             </Box>
             <Button
@@ -142,13 +154,15 @@ function WaitingRow({ request }: { request: SignatureRequest }) {
                 variant="light"
                 style={{ flexShrink: 0 }}
             >
-                Review and sign
+                {t("overview.reviewAndSign")}
             </Button>
         </Group>
     );
 }
 
 function InProgressRow({ workflow }: { workflow: Workflow }) {
+    const { t } = useTranslation("overview");
+
     const { signatory_count: signatories, approved_count: approved } = workflow;
 
     return (
@@ -168,7 +182,10 @@ function InProgressRow({ workflow }: { workflow: Workflow }) {
                     <Text size="xs" c="dimmed" lineClamp={1}>
                         {workflow.document.original_filename}
                         {workflow.current_level !== null && workflow.current_level !== undefined
-                            ? ` · level ${workflow.current_level} of ${workflow.level_count}`
+                            ? t("overview.levelOf", {
+                                  currentLevel: workflow.current_level,
+                                  levelCount: workflow.level_count,
+                              })
                             : ""}
                         {workflow.current_level_name ? ` · ${workflow.current_level_name}` : ""}
                     </Text>
@@ -182,10 +199,10 @@ function InProgressRow({ workflow }: { workflow: Workflow }) {
                     size="sm"
                     radius="xl"
                     style={{ flex: 1 }}
-                    aria-label={`${approved} of ${signatories} signed`}
+                    aria-label={t("overview.ofSigned", { approved, signatories })}
                 />
                 <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
-                    {approved}/{signatories} signed
+                    {t("overview.signed", { approved, signatories })}
                 </Text>
             </Group>
         </Stack>
@@ -193,6 +210,8 @@ function InProgressRow({ workflow }: { workflow: Workflow }) {
 }
 
 export default function Overview(props: PageProps) {
+    const { t } = useTranslation("overview");
+
     const {
         stats,
         waiting,
@@ -205,7 +224,7 @@ export default function Overview(props: PageProps) {
         <Stack gap="lg">
             <PageHeader
                 title={props.title}
-                description="What needs your attention across documents and workflows."
+                description={t("overview.whatNeedsYourAttention")}
                 actions={
                     <Button
                         component={Link}
@@ -214,7 +233,7 @@ export default function Overview(props: PageProps) {
                         size="sm"
                         leftSection={<IconUpload size={16} stroke={1.5} />}
                     >
-                        Upload a document
+                        {t("overview.uploadADocument")}
                     </Button>
                 }
             />
@@ -228,10 +247,13 @@ export default function Overview(props: PageProps) {
             {!props.saved_signature && (
                 <Alert color="orange" variant="light" icon={<IconSignature size={18} />}>
                     <Text size="sm">
-                        You haven't saved a signature yet, so you can't sign documents.{" "}
-                        <Anchor component={Link} href="/signatures" size="sm">
-                            Save one now
-                        </Anchor>
+                        <Trans
+                            t={t}
+                            i18nKey="overview.noSignatureYet"
+                            components={{
+                                link: <Anchor component={Link} href="/signatures" size="sm" />,
+                            }}
+                        />
                     </Text>
                 </Alert>
             )}
@@ -240,17 +262,19 @@ export default function Overview(props: PageProps) {
                 <Grid.Col span={{ base: 12, md: 8 }}>
                     <Stack gap="lg">
                         <Section
-                            title="Waiting for your signature"
+                            title={t("overview.waitingForYourSignature")}
                             action={
                                 stats.waiting_for_you > waiting.length && (
                                     <Anchor component={Link} href="/signatures" size="sm">
-                                        See all {stats.waiting_for_you}
+                                        {t("overview.seeAll", {
+                                            waitingForYou: stats.waiting_for_you,
+                                        })}
                                     </Anchor>
                                 )
                             }
                         >
                             {waiting.length === 0 ? (
-                                <Empty>Nothing is waiting for your signature.</Empty>
+                                <Empty>{t("overview.nothingIsWaitingFor")}</Empty>
                             ) : (
                                 <Stack gap="md">
                                     {waiting.map((request) => (
@@ -264,7 +288,7 @@ export default function Overview(props: PageProps) {
                         </Section>
 
                         <Section
-                            title="Your workflows in progress"
+                            title={t("overview.yourWorkflowsInProgress")}
                             action={
                                 stats.in_progress > inProgress.length && (
                                     <Anchor
@@ -272,13 +296,13 @@ export default function Overview(props: PageProps) {
                                         href="/workflows?status=pending"
                                         size="sm"
                                     >
-                                        See all {stats.in_progress}
+                                        {t("overview.seeAll2", { inProgress: stats.in_progress })}
                                     </Anchor>
                                 )
                             }
                         >
                             {inProgress.length === 0 ? (
-                                <Empty>Workflows you start will show their progress here.</Empty>
+                                <Empty>{t("overview.workflowsYouStartWill")}</Empty>
                             ) : (
                                 <Stack gap="md">
                                     {inProgress.map((workflow) => (
@@ -292,9 +316,9 @@ export default function Overview(props: PageProps) {
 
                 <Grid.Col span={{ base: 12, md: 4 }}>
                     <Stack gap="lg">
-                        <Section title="Recent activity">
+                        <Section title={t("overview.recentActivity")}>
                             {activity.length === 0 ? (
-                                <Empty>Activity on your workflows will appear here.</Empty>
+                                <Empty>{t("overview.activityOnYourWorkflows")}</Empty>
                             ) : (
                                 <Timeline bulletSize={20} lineWidth={2}>
                                     {activity.map((entry) => (
@@ -318,7 +342,9 @@ export default function Overview(props: PageProps) {
                                             </Anchor>
                                             {entry.impersonator_name && (
                                                 <Text size="xs" c="orange">
-                                                    Done by {entry.impersonator_name}, impersonating
+                                                    {t("overview.doneByImpersonating", {
+                                                        impersonatorName: entry.impersonator_name,
+                                                    })}
                                                 </Text>
                                             )}
                                             <Text size="xs" c="dimmed">
@@ -331,15 +357,15 @@ export default function Overview(props: PageProps) {
                         </Section>
 
                         <Section
-                            title="Recent uploads"
+                            title={t("overview.recentUploads")}
                             action={
                                 <Anchor component={Link} href="/documents" size="sm">
-                                    All documents
+                                    {t("overview.allDocuments")}
                                 </Anchor>
                             }
                         >
                             {documents.length === 0 ? (
-                                <Empty>Documents you upload will appear here.</Empty>
+                                <Empty>{t("overview.documentsYouUploadWill")}</Empty>
                             ) : (
                                 <Stack gap="sm">
                                     {documents.map((document) => (
@@ -366,7 +392,7 @@ export default function Overview(props: PageProps) {
                                                     color="yellow"
                                                     leftSection={<IconClockHour4 size={10} />}
                                                 >
-                                                    Uploading
+                                                    {t("overview.uploading")}
                                                 </Badge>
                                             )}
                                         </Group>

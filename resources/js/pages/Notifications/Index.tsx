@@ -2,6 +2,7 @@ import { router } from "@inertiajs/react";
 import { useEchoPresence } from "@laravel/echo-react";
 import { Button, Group, Pagination, Paper, SegmentedControl, Stack, Text } from "@mantine/core";
 import { IconBell, IconChecks } from "@tabler/icons-react";
+import { useTranslation } from "react-i18next";
 import { InboxEntry, type InboxItem, markNotificationsRead } from "@/components/NotificationBell";
 import PageHeader from "@/components/PageHeader";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
@@ -24,6 +25,8 @@ function ArrivalListener({ userId, tenantId }: { userId: string; tenantId: strin
 }
 
 export default function NotificationsIndex(props: PageProps) {
+    const { t } = useTranslation("notifications");
+
     const { filters } = props;
     const { user_id: userId, tenant_id: tenantId } = useSharedPageProps();
 
@@ -56,7 +59,7 @@ export default function NotificationsIndex(props: PageProps) {
 
             <PageHeader
                 title={props.title}
-                description="What you've been told about in this organization."
+                description={t("index.whatYouVeBeen")}
                 actions={
                     <Button
                         variant="light"
@@ -67,7 +70,7 @@ export default function NotificationsIndex(props: PageProps) {
                             router.reload();
                         }}
                     >
-                        Mark all read
+                        {t("index.markAllRead")}
                     </Button>
                 }
             />
@@ -77,17 +80,17 @@ export default function NotificationsIndex(props: PageProps) {
                     value={filters.channel}
                     onChange={(value) => visit({ channel: value as Channel, page: 1 })}
                     data={[
-                        { value: "in_app", label: "In the app" },
-                        { value: "email", label: "Emailed to you" },
+                        { value: "in_app", label: t("index.inTheApp") },
+                        { value: "email", label: t("index.emailedToYou") },
                         ...(props.telegram_available || filters.channel === "telegram"
-                            ? [{ value: "telegram", label: "Sent to Telegram" }]
+                            ? [{ value: "telegram", label: t("index.sentToTelegram") }]
                             : []),
                         {
                             value: "all",
                             label:
                                 props.telegram_available || filters.channel === "telegram"
-                                    ? "All"
-                                    : "Both",
+                                    ? t("index.all")
+                                    : t("index.both"),
                         },
                     ]}
                 />
@@ -96,8 +99,11 @@ export default function NotificationsIndex(props: PageProps) {
                         value={filters.unread ? "unread" : "all"}
                         onChange={(value) => visit({ unread: value === "unread", page: 1 })}
                         data={[
-                            { value: "all", label: "All" },
-                            { value: "unread", label: `Unread (${props.unread_count})` },
+                            { value: "all", label: t("index.all") },
+                            {
+                                value: "unread",
+                                label: t("index.unread", { unreadCount: props.unread_count }),
+                            },
                         ]}
                     />
                 )}
@@ -109,12 +115,12 @@ export default function NotificationsIndex(props: PageProps) {
                         <IconBell size={32} stroke={1.5} color="gray" />
                         <Text size="sm" fw={500}>
                             {filters.unread
-                                ? "You're all caught up"
+                                ? t("index.youReAllCaught")
                                 : filters.channel === "email"
-                                  ? "Nothing has been emailed to you yet"
+                                  ? t("index.nothingHasBeenEmailed")
                                   : filters.channel === "telegram"
-                                    ? "Nothing has been sent to your Telegram yet"
-                                    : "No notifications yet"}
+                                    ? t("index.nothingHasBeenSent")
+                                    : t("index.noNotificationsYet")}
                         </Text>
                     </Stack>
                 </Paper>
@@ -131,7 +137,7 @@ export default function NotificationsIndex(props: PageProps) {
             {props.last_page > 1 && (
                 <Group justify="space-between">
                     <Text size="sm" c="dimmed">
-                        {props.total} notifications
+                        {t("index.notifications", { count: props.total })}
                     </Text>
                     <Pagination
                         total={props.last_page}

@@ -1,5 +1,6 @@
 import { router } from "@inertiajs/react";
 import { Group, Pagination, Stack, Text, Title } from "@mantine/core";
+import { useTranslation } from "react-i18next";
 import NotificationDeliveryFilters, {
     type DeliveryFilterValues,
     deliveryFilterQuery,
@@ -12,6 +13,8 @@ import type { components } from "@/types/api";
 type PageProps = components["schemas"]["OrganizationNotificationsPageProps"];
 
 export default function OrganizationNotifications(props: PageProps) {
+    const { t } = useTranslation("notifications");
+
     const { filters } = props;
     const values: DeliveryFilterValues = {
         user_id: filters.user_id,
@@ -31,17 +34,16 @@ export default function OrganizationNotifications(props: PageProps) {
         <Stack gap="lg">
             <PageHeader
                 title={props.title}
-                description="Choose which notifications the organization's members get, and whether they can change that. Platform admins decide some for every organization."
+                description={t("notifications.chooseWhichNotificationsThe")}
             />
 
             <NotificationSettingsGrid items={props.settings} level="organization" />
 
             <Group justify="space-between" align="flex-end">
                 <Stack gap="xs">
-                    <Title order={4}>Sent</Title>
+                    <Title order={4}>{t("notifications.sent")}</Title>
                     <Text size="sm" c="dimmed">
-                        Every notification for the organization's members, in the app and by email,
-                        and the ones a setting turned off.
+                        {t("notifications.everyNotificationForThe")}
                     </Text>
                 </Stack>
                 <NotificationDeliveryFilters
@@ -60,7 +62,7 @@ export default function OrganizationNotifications(props: PageProps) {
             {props.last_page > 1 && (
                 <Group justify="space-between">
                     <Text size="sm" c="dimmed">
-                        {props.total} notifications
+                        {t("notifications.notifications", { count: props.total })}
                     </Text>
                     <Pagination
                         total={props.last_page}

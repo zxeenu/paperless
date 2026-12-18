@@ -12,45 +12,49 @@ import {
 } from "@mantine/core";
 import { IconBell } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import OwnerCell from "@/components/OwnerCell";
+import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
 type Delivery = components["schemas"]["NotificationDeliveryItem"];
 
 const CHANNEL_LABELS: Record<Delivery["channel"], string> = {
-    in_app: "In app",
-    email: "Email",
+    in_app: i18n.t("notifications:notificationDeliveryTable.inApp"),
+    email: i18n.t("notifications:notificationDeliveryTable.email"),
     telegram: "Telegram",
 };
 
 const SKIPPED_BY: Record<NonNullable<Delivery["skipped_by"]>, string> = {
-    default: "by default",
-    platform: "by platform admins",
-    organization: "by the organization",
-    user: "by them",
+    default: i18n.t("notifications:notificationDeliveryTable.turnedOffByDefault"),
+    platform: i18n.t("notifications:notificationDeliveryTable.turnedOffByPlatform"),
+    organization: i18n.t("notifications:notificationDeliveryTable.turnedOffByOrganization"),
+    user: i18n.t("notifications:notificationDeliveryTable.turnedOffByThem"),
 };
 
 const SKIP_REASONS: Record<Exclude<NonNullable<Delivery["skip_reason"]>, "setting">, string> = {
-    telegram_off: "Telegram is turned off for the platform",
-    not_opted_in: "The organization doesn't send notifications to Telegram",
-    not_connected: "They haven't connected Telegram",
-    not_member: "They aren't a member of the organization",
+    telegram_off: i18n.t("notifications:notificationDeliveryTable.telegramIsTurnedOff"),
+    not_opted_in: i18n.t("notifications:notificationDeliveryTable.theOrganizationDoesnT"),
+    not_connected: i18n.t("notifications:notificationDeliveryTable.theyHavenTConnected"),
+    not_member: i18n.t("notifications:notificationDeliveryTable.theyArenTA"),
 };
 
 function skippedBecause(delivery: Delivery): string {
     if (delivery.skip_reason && delivery.skip_reason !== "setting") {
         return SKIP_REASONS[delivery.skip_reason];
     }
-    return `Turned off ${SKIPPED_BY[delivery.skipped_by ?? "default"]}`;
+    return SKIPPED_BY[delivery.skipped_by ?? "default"];
 }
 
 function Status({ delivery }: { delivery: Delivery }) {
+    const { t } = useTranslation("notifications");
+
     if (delivery.status === "skipped") {
         return (
             <Tooltip label={skippedBecause(delivery)}>
                 <Badge color="gray" variant="light" size="sm">
-                    Skipped
+                    {t("notificationDeliveryTable.skipped")}
                 </Badge>
             </Tooltip>
         );
@@ -58,12 +62,17 @@ function Status({ delivery }: { delivery: Delivery }) {
 
     if (delivery.status === "pending") {
         const label = delivery.last_error
-            ? `Attempt ${delivery.attempts} failed: ${delivery.last_error}. It will be tried again.`
-            : "Waiting to be sent";
+            ? t("notificationDeliveryTable.attemptFailedItWill", {
+                  attempts: delivery.attempts,
+                  lastError: delivery.last_error,
+              })
+            : t("notificationDeliveryTable.waitingToBeSent");
         return (
             <Tooltip label={label} multiline maw={360}>
                 <Badge color="yellow" variant="light" size="sm">
-                    {delivery.last_error ? "Retrying" : "Sending"}
+                    {delivery.last_error
+                        ? t("notificationDeliveryTable.retrying")
+                        : t("notificationDeliveryTable.sending")}
                 </Badge>
             </Tooltip>
         );
@@ -72,12 +81,14 @@ function Status({ delivery }: { delivery: Delivery }) {
     if (delivery.status === "failed") {
         return (
             <Tooltip
-                label={`Not sent: ${delivery.last_error ?? "unknown error"}`}
+                label={t("notificationDeliveryTable.notSent", {
+                    error: delivery.last_error ?? t("notificationDeliveryTable.unknownError"),
+                })}
                 multiline
                 maw={360}
             >
                 <Badge color="red" variant="light" size="sm">
-                    Failed
+                    {t("notificationDeliveryTable.failed")}
                 </Badge>
             </Tooltip>
         );
@@ -86,14 +97,16 @@ function Status({ delivery }: { delivery: Delivery }) {
     if (delivery.channel === "in_app") {
         return (
             <Badge color={delivery.read_at ? "green" : "blue"} variant="light" size="sm">
-                {delivery.read_at ? "Read" : "Unread"}
+                {delivery.read_at
+                    ? t("notificationDeliveryTable.read")
+                    : t("notificationDeliveryTable.unread")}
             </Badge>
         );
     }
 
     return (
         <Badge color="green" variant="light" size="sm">
-            Sent
+            {t("notificationDeliveryTable.sent")}
         </Badge>
     );
 }
@@ -112,13 +125,15 @@ export default function NotificationDeliveryTable({
     extraColumn?: { label: string; render: (delivery: Delivery) => ReactNode };
     retryPath?: (delivery: Delivery) => string;
 }) {
+    const { t } = useTranslation("notifications");
+
     if (deliveries.length === 0) {
         return (
             <Paper withBorder radius="sm">
                 <Stack align="center" py="xl" px="md" gap="xs">
                     <IconBell size={32} stroke={1.5} color="gray" />
                     <Text size="sm" fw={500}>
-                        Nothing has been sent yet
+                        {t("notificationDeliveryTable.nothingHasBeenSent")}
                     </Text>
                 </Stack>
             </Paper>
@@ -131,12 +146,12 @@ export default function NotificationDeliveryTable({
                 <Table verticalSpacing="sm" horizontalSpacing="md" miw={760}>
                     <Table.Thead>
                         <Table.Tr>
-                            <Table.Th>When</Table.Th>
+                            <Table.Th>{t("notificationDeliveryTable.when")}</Table.Th>
                             {extraColumn && <Table.Th>{extraColumn.label}</Table.Th>}
-                            <Table.Th>To</Table.Th>
-                            <Table.Th>Notification</Table.Th>
-                            <Table.Th>Channel</Table.Th>
-                            <Table.Th>Status</Table.Th>
+                            <Table.Th>{t("notificationDeliveryTable.to")}</Table.Th>
+                            <Table.Th>{t("notificationDeliveryTable.notification")}</Table.Th>
+                            <Table.Th>{t("notificationDeliveryTable.channel")}</Table.Th>
+                            <Table.Th>{t("notificationDeliveryTable.status")}</Table.Th>
                         </Table.Tr>
                     </Table.Thead>
                     <Table.Tbody>
@@ -177,7 +192,7 @@ export default function NotificationDeliveryTable({
                                                     )
                                                 }
                                             >
-                                                Retry
+                                                {t("notificationDeliveryTable.retry")}
                                             </Button>
                                         )}
                                     </Group>

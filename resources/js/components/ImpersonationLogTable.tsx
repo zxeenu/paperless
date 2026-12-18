@@ -1,6 +1,7 @@
 import { Badge, Code, Group, Paper, ScrollArea, Stack, Table, Text, Tooltip } from "@mantine/core";
 import { IconUserShare } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import OwnerCell from "@/components/OwnerCell";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
@@ -39,8 +40,15 @@ function Request({ log }: { log: Log }) {
 }
 
 function Client({ log }: { log: Log }) {
+    const { t } = useTranslation("organization");
+
     return (
-        <Tooltip label={log.user_agent ?? "No user agent"} openDelay={400} multiline maw={400}>
+        <Tooltip
+            label={log.user_agent ?? t("impersonationLogTable.noUserAgent")}
+            openDelay={400}
+            multiline
+            maw={400}
+        >
             <Code>{log.ip_address ?? "—"}</Code>
         </Tooltip>
     );
@@ -57,20 +65,22 @@ export default function ImpersonationLogTable<T extends Log>({
     logs: T[];
     extraColumn?: { label: string; render: (log: T) => ReactNode };
 }) {
+    const { t } = useTranslation("organization");
+
     return (
         <Paper withBorder radius="sm">
             <ScrollArea>
                 <Table verticalSpacing="sm" horizontalSpacing="md" miw={1000} highlightOnHover>
                     <Table.Thead>
                         <Table.Tr>
-                            <Table.Th>When</Table.Th>
+                            <Table.Th>{t("impersonationLogTable.when")}</Table.Th>
                             {extraColumn && <Table.Th>{extraColumn.label}</Table.Th>}
-                            <Table.Th>Impersonator</Table.Th>
+                            <Table.Th>{t("impersonationLogTable.impersonator")}</Table.Th>
                             <Table.Th w={24} />
-                            <Table.Th>Acting as</Table.Th>
-                            <Table.Th>Request</Table.Th>
-                            <Table.Th>Status</Table.Th>
-                            <Table.Th>IP</Table.Th>
+                            <Table.Th>{t("impersonationLogTable.actingAs")}</Table.Th>
+                            <Table.Th>{t("impersonationLogTable.request")}</Table.Th>
+                            <Table.Th>{t("impersonationLogTable.status")}</Table.Th>
+                            <Table.Th>{t("impersonationLogTable.ip")}</Table.Th>
                         </Table.Tr>
                     </Table.Thead>
                     <Table.Tbody>
@@ -86,7 +96,11 @@ export default function ImpersonationLogTable<T extends Log>({
                                     <OwnerCell owner={log.impersonator} />
                                 </Table.Td>
                                 <Table.Td>
-                                    <IconUserShare size={16} color="gray" aria-label="as" />
+                                    <IconUserShare
+                                        size={16}
+                                        color="gray"
+                                        aria-label={t("impersonationLogTable.as")}
+                                    />
                                 </Table.Td>
                                 <Table.Td>
                                     <OwnerCell owner={log.user} />
