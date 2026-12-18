@@ -26,6 +26,7 @@ import {
     IconUser,
 } from "@tabler/icons-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type {
     WorkflowLevel,
     WorkflowSignatory,
@@ -67,6 +68,8 @@ export default function SignatureWorkflowSidebar({
     layout = "side",
     width = 300,
 }: SignatureWorkflowSidebarProps) {
+    const { t } = useTranslation("workflows");
+
     const stacked = layout === "stacked";
     const [listOpened, setListOpened] = useState(false);
 
@@ -100,10 +103,10 @@ export default function SignatureWorkflowSidebar({
             </ThemeIcon>
             <Box style={{ minWidth: 0 }}>
                 <Text size="xs" c="dimmed">
-                    Currently placing for
+                    {t("signatureWorkflowSidebar.currentlyPlacingFor")}
                 </Text>
                 <Text size="sm" fw={600} lineClamp={1}>
-                    {selectedPerson?.name ?? "No one selected"}
+                    {selectedPerson?.name ?? t("signatureWorkflowSidebar.noOneSelected")}
                 </Text>
             </Box>
         </Group>
@@ -116,7 +119,7 @@ export default function SignatureWorkflowSidebar({
             rightSection={<IconChevronRight size={15} />}
             onClick={() => selectSignatory(nextUnassignedId)}
         >
-            Next person to assign
+            {t("signatureWorkflowSidebar.nextPersonToAssign")}
         </Button>
     );
 
@@ -138,7 +141,9 @@ export default function SignatureWorkflowSidebar({
                             <Group justify="space-between" align="center">
                                 <Box style={{ minWidth: 0, flex: 1 }}>
                                     <Text size="xs" c="dimmed" fw={700} tt="uppercase">
-                                        Level {levelIndex + 1}
+                                        {t("signatureWorkflowSidebar.level", {
+                                            number: levelIndex + 1,
+                                        })}
                                     </Text>
                                     <Text size="sm" fw={600} lineClamp={1}>
                                         {level.name}
@@ -171,7 +176,7 @@ export default function SignatureWorkflowSidebar({
                                 ))}
                                 {people.length === 0 && (
                                     <Text size="xs" c="dimmed">
-                                        No signatories assigned to this level.
+                                        {t("signatureWorkflowSidebar.noSignatoriesAssignedTo")}
                                     </Text>
                                 )}
                             </Stack>
@@ -203,7 +208,9 @@ export default function SignatureWorkflowSidebar({
                             onClick={() => setListOpened((opened) => !opened)}
                             aria-expanded={listOpened}
                         >
-                            {listOpened ? "Done" : "Change"}
+                            {listOpened
+                                ? t("signatureWorkflowSidebar.done")
+                                : t("signatureWorkflowSidebar.change")}
                         </Button>
                     </Group>
 
@@ -215,7 +222,10 @@ export default function SignatureWorkflowSidebar({
                             style={{ flex: 1 }}
                         />
                         <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}>
-                            {assignedCount}/{signatories.length} assigned
+                            {t("signatureWorkflowSidebar.assigned", {
+                                assignedCount,
+                                length: signatories.length,
+                            })}
                         </Text>
                     </Group>
 
@@ -248,10 +258,10 @@ export default function SignatureWorkflowSidebar({
             <Stack gap="md">
                 <Box>
                     <Text fw={700} size="sm">
-                        Workflow placement
+                        {t("signatureWorkflowSidebar.workflowPlacement")}
                     </Text>
                     <Text size="xs" c="dimmed">
-                        Assign at least one signature box to every person.
+                        {t("signatureWorkflowSidebar.assignAtLeastOne")}
                     </Text>
                 </Box>
 
@@ -259,7 +269,7 @@ export default function SignatureWorkflowSidebar({
                     <Box>
                         <Group justify="space-between" mb={5}>
                             <Text size="xs" fw={600}>
-                                Signatories
+                                {t("signatureWorkflowSidebar.signatories")}
                             </Text>
                             <Text size="xs" c="dimmed">
                                 {assignedCount}/{signatories.length}
@@ -267,14 +277,16 @@ export default function SignatureWorkflowSidebar({
                         </Group>
                         <Progress value={signatoryProgress} size="sm" radius="xl" />
                         <Text size="xs" c="dimmed" mt={4}>
-                            {Math.round(signatoryProgress)}% assigned
+                            {t("signatureWorkflowSidebar.assigned2", {
+                                signatoryProgress: Math.round(signatoryProgress),
+                            })}
                         </Text>
                     </Box>
 
                     <Box>
                         <Group justify="space-between" mb={5}>
                             <Text size="xs" fw={600}>
-                                Approval levels
+                                {t("signatureWorkflowSidebar.approvalLevels")}
                             </Text>
                             <Text size="xs" c="dimmed">
                                 {completeLevelCount}/{levels.length}
@@ -282,7 +294,9 @@ export default function SignatureWorkflowSidebar({
                         </Group>
                         <Progress value={levelProgress} size="sm" radius="xl" color="teal" />
                         <Text size="xs" c="dimmed" mt={4}>
-                            {Math.round(levelProgress)}% complete
+                            {t("signatureWorkflowSidebar.complete", {
+                                levelProgress: Math.round(levelProgress),
+                            })}
                         </Text>
                     </Box>
                 </Stack>
@@ -314,6 +328,8 @@ function SignatoryRow({
     onSelect: () => void;
     onRemoveFields: () => void;
 }) {
+    const { t } = useTranslation("workflows");
+
     const assigned = fields.length > 0;
     const pages = [...new Set(fields.map((field) => field.page))].sort((a, b) => a - b);
 
@@ -346,8 +362,13 @@ function SignatoryRow({
                         </Text>
                         <Text size="xs" c="dimmed" lineClamp={1}>
                             {assigned
-                                ? `${fields.length} ${fields.length === 1 ? "box" : "boxes"} · Page${pages.length === 1 ? "" : "s"} ${pages.join(", ")}`
-                                : "Needs a signature box"}
+                                ? t(
+                                      pages.length === 1
+                                          ? "signatureWorkflowSidebar.boxesOnPage"
+                                          : "signatureWorkflowSidebar.boxesOnPages",
+                                      { count: fields.length, pages: pages.join(", ") },
+                                  )
+                                : t("signatureWorkflowSidebar.needsASignatureBox")}
                         </Text>
                     </Box>
                     <ThemeIcon
@@ -360,14 +381,14 @@ function SignatoryRow({
                     </ThemeIcon>
                 </Group>
             </UnstyledButton>
-            <Tooltip
-                label={`Remove all ${fields.length} signature box${fields.length === 1 ? "" : "es"}`}
-            >
+            <Tooltip label={t("signatureWorkflowSidebar.removeAllBoxes", { count: fields.length })}>
                 <ActionIcon
                     color="red"
                     variant="subtle"
                     size="lg"
-                    aria-label={`Remove all signature boxes for ${person.name}`}
+                    aria-label={t("signatureWorkflowSidebar.removeAllSignatureBoxes", {
+                        name: person.name,
+                    })}
                     disabled={!assigned}
                     onClick={onRemoveFields}
                     style={{ alignSelf: "center" }}

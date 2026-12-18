@@ -1,6 +1,8 @@
 import { Box, Button, Group, Modal, Stack, Text } from "@mantine/core";
 import { IconArrowBackUp, IconEraser } from "@tabler/icons-react";
 import { type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import { MAX_IMAGE_PIXELS, MAX_IMAGE_SIDE } from "@/lib/images";
 
 type Point = { x: number; y: number };
@@ -72,7 +74,8 @@ function exportSignature(strokes: Stroke[]): Promise<File> {
     canvas.height = Math.ceil(height * scale);
 
     const context = canvas.getContext("2d");
-    if (!context) return Promise.reject(new Error("Your browser can't save drawings."));
+    if (!context)
+        return Promise.reject(new Error(i18n.t("signatures:signaturePad.yourBrowserCanT")));
     context.scale(scale, scale);
     context.translate(-left, -top);
     drawStrokes(context, strokes);
@@ -80,7 +83,7 @@ function exportSignature(strokes: Stroke[]): Promise<File> {
     return new Promise((resolve, reject) =>
         canvas.toBlob((blob) => {
             if (blob) resolve(new File([blob], "signature.png", { type: "image/png" }));
-            else reject(new Error("Your signature couldn't be saved."));
+            else reject(new Error(i18n.t("signatures:signaturePad.yourSignatureCouldnT")));
         }, "image/png"),
     );
 }
@@ -95,6 +98,8 @@ export default function SignaturePad({
     onClose: () => void;
     onSave: (file: File) => void;
 }) {
+    const { t } = useTranslation("signatures");
+
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const drawing = useRef<Stroke | null>(null);
     const [strokes, setStrokes] = useState<Stroke[]>([]);
@@ -176,7 +181,13 @@ export default function SignaturePad({
     }
 
     return (
-        <Modal opened={opened} onClose={close} title="Draw your signature" size="lg" centered>
+        <Modal
+            opened={opened}
+            onClose={close}
+            title={t("signaturePad.drawYourSignature")}
+            size="lg"
+            centered
+        >
             <Stack gap="sm">
                 <Box
                     pos="relative"
@@ -189,7 +200,7 @@ export default function SignaturePad({
                 >
                     <canvas
                         ref={attach}
-                        aria-label="Signature drawing area"
+                        aria-label={t("signaturePad.signatureDrawingArea")}
                         onPointerDown={start}
                         onPointerMove={move}
                         onPointerUp={end}
@@ -220,7 +231,7 @@ export default function SignaturePad({
                             c="gray.5"
                             style={{ pointerEvents: "none" }}
                         >
-                            Sign here with your mouse, finger or pen
+                            {t("signaturePad.signHereWithYour")}
                         </Text>
                     )}
                 </Box>
@@ -234,7 +245,7 @@ export default function SignaturePad({
                             disabled={strokes.length === 0}
                             onClick={() => setStrokes((current) => current.slice(0, -1))}
                         >
-                            Undo
+                            {t("signaturePad.undo")}
                         </Button>
                         <Button
                             variant="default"
@@ -243,12 +254,12 @@ export default function SignaturePad({
                             disabled={strokes.length === 0}
                             onClick={() => setStrokes([])}
                         >
-                            Clear
+                            {t("signaturePad.clear")}
                         </Button>
                     </Group>
                     <Group gap="xs">
                         <Button variant="subtle" size="xs" color="gray" onClick={close}>
-                            Cancel
+                            {t("signaturePad.cancel")}
                         </Button>
                         <Button
                             size="xs"
@@ -256,7 +267,7 @@ export default function SignaturePad({
                             loading={saving}
                             onClick={save}
                         >
-                            Save signature
+                            {t("signaturePad.saveSignature")}
                         </Button>
                     </Group>
                 </Group>

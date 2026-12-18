@@ -2,6 +2,7 @@ import { router } from "@inertiajs/react";
 import { Alert, Button, Group, Modal, Stack, Text, Textarea } from "@mantine/core";
 import { IconBan } from "@tabler/icons-react";
 import { useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
@@ -9,6 +10,8 @@ type Workflow = components["schemas"]["ApprovalsWorkflow"];
 
 /** An administrator's button to stop someone else's running workflow, with the reason it asks for. */
 export function CancelButton({ workflow }: { workflow: Workflow }) {
+    const { t } = useTranslation("workflows");
+
     const [open, setOpen] = useState(false);
     const [reason, setReason] = useState("");
     const [sending, setSending] = useState(false);
@@ -38,21 +41,26 @@ export function CancelButton({ workflow }: { workflow: Workflow }) {
                 leftSection={<IconBan size={14} />}
                 onClick={() => setOpen(true)}
             >
-                Cancel workflow
+                {t("workflowCancellation.cancelWorkflow")}
             </Button>
 
-            <Modal opened={open} onClose={() => setOpen(false)} title="Cancel this workflow?">
+            <Modal
+                opened={open}
+                onClose={() => setOpen(false)}
+                title={t("workflowCancellation.cancelThisWorkflow")}
+            >
                 <Stack gap="md">
                     <Text size="sm">
-                        “{workflow.name}” stops for good, and {workflow.created_by.name} and its
-                        signatories are told why. Approvals so far stay in its history
-                        {workflow.status === "recall_pending" &&
-                            ", and the recall request waiting on it is closed"}
-                        . Its document is free for a new workflow.
+                        {t(
+                            workflow.status === "recall_pending"
+                                ? "workflowCancellation.stopsClosingRecall"
+                                : "workflowCancellation.stops",
+                            { name: workflow.name, owner: workflow.created_by.name },
+                        )}
                     </Text>
                     <Textarea
-                        label="Reason"
-                        placeholder="Such as: the wrong document was sent for signing"
+                        label={t("workflowCancellation.reason")}
+                        placeholder={t("workflowCancellation.suchAsTheWrong")}
                         autosize
                         minRows={3}
                         maxLength={1000}
@@ -62,7 +70,7 @@ export function CancelButton({ workflow }: { workflow: Workflow }) {
                     />
                     <Group justify="flex-end">
                         <Button variant="default" onClick={() => setOpen(false)}>
-                            Keep it running
+                            {t("workflowCancellation.keepItRunning")}
                         </Button>
                         <Button
                             color="red"
@@ -70,7 +78,7 @@ export function CancelButton({ workflow }: { workflow: Workflow }) {
                             disabled={reason.trim() === ""}
                             onClick={submit}
                         >
-                            Cancel workflow
+                            {t("workflowCancellation.cancelWorkflow")}
                         </Button>
                     </Group>
                 </Stack>
@@ -81,15 +89,27 @@ export function CancelButton({ workflow }: { workflow: Workflow }) {
 
 /** Who cancelled the workflow, when and why. */
 export function CancellationNotice({ workflow }: { workflow: Workflow }) {
+    const { t } = useTranslation("workflows");
     const { cancellation } = workflow;
     if (!cancellation) return null;
 
     return (
         <Alert color="dark" variant="light" icon={<IconBan size={18} />}>
             <Text size="sm">
-                <b>{cancellation.cancelled_by.name}</b> cancelled this workflow on{" "}
-                {formatDate(cancellation.cancelled_at)}
-                {cancellation.reason && <>: “{cancellation.reason}”</>}.
+                <Trans
+                    t={t}
+                    i18nKey={
+                        cancellation.reason
+                            ? "workflowCancellation.noticeWithReason"
+                            : "workflowCancellation.notice"
+                    }
+                    values={{
+                        name: cancellation.cancelled_by.name,
+                        date: formatDate(cancellation.cancelled_at),
+                        reason: cancellation.reason,
+                    }}
+                    components={{ b: <b /> }}
+                />
             </Text>
         </Alert>
     );

@@ -2,6 +2,7 @@ import { router } from "@inertiajs/react";
 import { Alert, Button, Group, Modal, Stack, Text, Textarea } from "@mantine/core";
 import { IconArrowBackUp, IconCheck, IconX } from "@tabler/icons-react";
 import { useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
@@ -10,6 +11,8 @@ type Recall = components["schemas"]["ApprovalsRecall"];
 
 /** The creator's button to take back a running workflow, with the reason it asks for. */
 export function RecallButton({ workflow }: { workflow: Workflow }) {
+    const { t } = useTranslation("workflows");
+
     const [open, setOpen] = useState(false);
     const [reason, setReason] = useState("");
     const [sending, setSending] = useState(false);
@@ -39,19 +42,21 @@ export function RecallButton({ workflow }: { workflow: Workflow }) {
                 leftSection={<IconArrowBackUp size={14} />}
                 onClick={() => setOpen(true)}
             >
-                Recall workflow
+                {t("workflowRecall.recallWorkflow")}
             </Button>
 
-            <Modal opened={open} onClose={() => setOpen(false)} title="Recall this workflow?">
+            <Modal
+                opened={open}
+                onClose={() => setOpen(false)}
+                title={t("workflowRecall.recallThisWorkflow")}
+            >
                 <Stack gap="md">
                     <Text size="sm">
-                        “{workflow.name}” stops, and its signatories are told why. Approvals so far
-                        are kept in its history. If your organization requires approval for recalls,
-                        decisions pause until someone approves or refuses the request.
+                        {t("workflowRecall.stopsAndItsSignatories", { name: workflow.name })}
                     </Text>
                     <Textarea
-                        label="Reason"
-                        placeholder="Such as: the contract terms changed"
+                        label={t("workflowRecall.reason")}
+                        placeholder={t("workflowRecall.suchAsTheContract")}
                         autosize
                         minRows={3}
                         maxLength={1000}
@@ -61,7 +66,7 @@ export function RecallButton({ workflow }: { workflow: Workflow }) {
                     />
                     <Group justify="flex-end">
                         <Button variant="default" onClick={() => setOpen(false)}>
-                            Keep it running
+                            {t("workflowRecall.keepItRunning")}
                         </Button>
                         <Button
                             color="grape"
@@ -69,7 +74,7 @@ export function RecallButton({ workflow }: { workflow: Workflow }) {
                             disabled={reason.trim() === ""}
                             onClick={submit}
                         >
-                            Recall workflow
+                            {t("workflowRecall.recallWorkflow")}
                         </Button>
                     </Group>
                 </Stack>
@@ -79,6 +84,8 @@ export function RecallButton({ workflow }: { workflow: Workflow }) {
 }
 
 function DecideRecall({ recall }: { recall: Recall }) {
+    const { t } = useTranslation("workflows");
+
     const [decision, setDecision] = useState<"approve" | "refuse" | null>(null);
     const [comment, setComment] = useState("");
     const [sending, setSending] = useState(false);
@@ -105,7 +112,7 @@ function DecideRecall({ recall }: { recall: Recall }) {
                     leftSection={<IconCheck size={14} />}
                     onClick={() => setDecision("approve")}
                 >
-                    Approve recall
+                    {t("workflowRecall.approveRecall")}
                 </Button>
                 <Button
                     size="xs"
@@ -113,25 +120,29 @@ function DecideRecall({ recall }: { recall: Recall }) {
                     leftSection={<IconX size={14} />}
                     onClick={() => setDecision("refuse")}
                 >
-                    Refuse
+                    {t("workflowRecall.refuse")}
                 </Button>
             </Group>
 
             <Modal
                 opened={decision !== null}
                 onClose={() => setDecision(null)}
-                title={decision === "approve" ? "Approve this recall?" : "Refuse this recall?"}
+                title={
+                    decision === "approve"
+                        ? t("workflowRecall.approveThisRecall")
+                        : t("workflowRecall.refuseThisRecall")
+                }
             >
                 <Stack gap="md">
                     <Text size="sm">
                         {decision === "approve"
-                            ? "The workflow is recalled and its signatories are told."
-                            : "The workflow carries on from where it was, and signatories can decide again."}{" "}
-                        {recall.requested_by.name} is told either way.
+                            ? t("workflowRecall.theWorkflowIsRecalled")
+                            : t("workflowRecall.theWorkflowCarriesOn")}{" "}
+                        {t("workflowRecall.toldEitherWay", { name: recall.requested_by.name })}
                     </Text>
                     <Textarea
-                        label="Comment for the requester"
-                        description="Optional."
+                        label={t("workflowRecall.commentForTheRequester")}
+                        description={t("workflowRecall.optional")}
                         autosize
                         minRows={2}
                         maxLength={1000}
@@ -140,14 +151,16 @@ function DecideRecall({ recall }: { recall: Recall }) {
                     />
                     <Group justify="flex-end">
                         <Button variant="default" onClick={() => setDecision(null)}>
-                            Cancel
+                            {t("workflowRecall.cancel")}
                         </Button>
                         <Button
                             color={decision === "approve" ? "grape" : "red"}
                             loading={sending}
                             onClick={submit}
                         >
-                            {decision === "approve" ? "Approve recall" : "Refuse recall"}
+                            {decision === "approve"
+                                ? t("workflowRecall.approveRecall")
+                                : t("workflowRecall.refuseRecall")}
                         </Button>
                     </Group>
                 </Stack>
@@ -158,6 +171,8 @@ function DecideRecall({ recall }: { recall: Recall }) {
 
 /** Where a recall stands: a request waiting for a decision, or the recall that ended it. */
 export function RecallNotice({ workflow }: { workflow: Workflow }) {
+    const { t } = useTranslation("workflows");
+
     const { recall, can } = workflow;
     if (!recall) return null;
 
@@ -166,10 +181,20 @@ export function RecallNotice({ workflow }: { workflow: Workflow }) {
             <Alert color="orange" variant="light" icon={<IconArrowBackUp size={18} />}>
                 <Stack gap="sm">
                     <Text size="sm">
-                        <b>{recall.requested_by.name}</b> asked to recall this workflow on{" "}
-                        {formatDate(recall.requested_at)}
-                        {recall.reason && <>: “{recall.reason}”</>}. Decisions are paused until
-                        someone allowed to decide recalls approves or refuses.
+                        <Trans
+                            t={t}
+                            i18nKey={
+                                recall.reason
+                                    ? "workflowRecall.pendingWithReason"
+                                    : "workflowRecall.pending"
+                            }
+                            values={{
+                                name: recall.requested_by.name,
+                                date: formatDate(recall.requested_at),
+                                reason: recall.reason,
+                            }}
+                            components={{ b: <b /> }}
+                        />
                     </Text>
                     {can.decide_recall && <DecideRecall recall={recall} />}
                     {can.withdraw_recall && (
@@ -183,7 +208,7 @@ export function RecallNotice({ workflow }: { workflow: Workflow }) {
                                     })
                                 }
                             >
-                                Withdraw request
+                                {t("workflowRecall.withdrawRequest")}
                             </Button>
                         </Group>
                     )}
@@ -195,13 +220,25 @@ export function RecallNotice({ workflow }: { workflow: Workflow }) {
     return (
         <Alert color="grape" variant="light" icon={<IconArrowBackUp size={18} />}>
             <Text size="sm">
-                <b>{recall.requested_by.name}</b> recalled this workflow
-                {recall.reason && <>: “{recall.reason}”</>}.
+                <Trans
+                    t={t}
+                    i18nKey={
+                        recall.reason
+                            ? "workflowRecall.recalledWithReason"
+                            : "workflowRecall.recalled"
+                    }
+                    values={{ name: recall.requested_by.name, reason: recall.reason }}
+                    components={{ b: <b /> }}
+                />
                 {recall.reviewed_by && (
                     <>
                         {" "}
-                        {recall.reviewed_by.name} approved the recall
-                        {recall.review_comment && <>: “{recall.review_comment}”</>}.
+                        {t(
+                            recall.review_comment
+                                ? "workflowRecall.approvedByWithComment"
+                                : "workflowRecall.approvedBy",
+                            { name: recall.reviewed_by.name, comment: recall.review_comment },
+                        )}
                     </>
                 )}
             </Text>

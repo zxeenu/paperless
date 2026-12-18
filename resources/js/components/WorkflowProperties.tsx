@@ -2,6 +2,7 @@ import { Link } from "@inertiajs/react";
 import { Anchor, Box, Divider, Group, Loader, SimpleGrid, Stack, Text, Title } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import ApprovalTimeline from "@/components/ApprovalTimeline";
 import DocumentId from "@/components/DocumentId";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
@@ -24,6 +25,8 @@ function Property({ label, children }: { label: string; children: ReactNode }) {
 
 /** A workflow at a glance: its document, dates, levels and signatories, and activity counts. */
 export default function WorkflowProperties({ workflowId }: { workflowId: string }) {
+    const { t } = useTranslation("workflows");
+
     const { data, error, isPending } = useQuery({
         queryKey: ["workflow-properties", workflowId],
         queryFn: async ({ signal }) => {
@@ -32,7 +35,7 @@ export default function WorkflowProperties({ workflowId }: { workflowId: string 
                 signal,
             });
 
-            if (error || !data) throw new Error("The workflow's properties could not be loaded.");
+            if (error || !data) throw new Error(t("workflowProperties.theWorkflowSProperties"));
 
             return data;
         },
@@ -49,7 +52,7 @@ export default function WorkflowProperties({ workflowId }: { workflowId: string 
     if (error || !data) {
         return (
             <Text size="sm" c="red">
-                {error?.message ?? "The workflow's properties could not be loaded."}
+                {error?.message ?? t("workflowProperties.theWorkflowSProperties")}
             </Text>
         );
     }
@@ -74,7 +77,7 @@ export default function WorkflowProperties({ workflowId }: { workflowId: string 
                     </Group>
                 </Stack>
 
-                <Property label="Document">
+                <Property label={t("workflowProperties.document")}>
                     {data.document.can_download ? (
                         <Anchor
                             component="button"
@@ -93,30 +96,48 @@ export default function WorkflowProperties({ workflowId }: { workflowId: string 
                 </Property>
 
                 <SimpleGrid cols={2} spacing="sm">
-                    <Property label="Created by">{data.created_by_name}</Property>
-                    <Property label="Created">{formatDate(data.created_at)}</Property>
-                    <Property label="Started">{formatDate(data.started_at)}</Property>
-                    <Property label={data.recalled_at ? "Recalled" : "Finished"}>
+                    <Property label={t("workflowProperties.createdBy")}>
+                        {data.created_by_name}
+                    </Property>
+                    <Property label={t("workflowProperties.created")}>
+                        {formatDate(data.created_at)}
+                    </Property>
+                    <Property label={t("workflowProperties.started")}>
+                        {formatDate(data.started_at)}
+                    </Property>
+                    <Property
+                        label={
+                            data.recalled_at
+                                ? t("workflowProperties.recalled")
+                                : t("workflowProperties.finished")
+                        }
+                    >
                         {formatDate(data.recalled_at ?? data.completed_at)}
                     </Property>
-                    <Property label="Signed copy">{data.signed ? "Made" : "Not yet"}</Property>
+                    <Property label={t("workflowProperties.signedCopy")}>
+                        {data.signed
+                            ? t("workflowProperties.made")
+                            : t("workflowProperties.notYet")}
+                    </Property>
                 </SimpleGrid>
             </Stack>
 
             <Divider />
 
             <SimpleGrid cols={3} spacing="sm">
-                <Property label="Signatories">{signatoryCount}</Property>
-                <Property label="Signature boxes">{data.box_count}</Property>
-                <Property label="Comments">{data.comment_count}</Property>
-                <Property label="Levels">{data.levels.length}</Property>
-                <Property label="Recall requests">{data.recall_count}</Property>
+                <Property label={t("workflowProperties.signatories")}>{signatoryCount}</Property>
+                <Property label={t("workflowProperties.signatureBoxes")}>{data.box_count}</Property>
+                <Property label={t("workflowProperties.comments")}>{data.comment_count}</Property>
+                <Property label={t("workflowProperties.levels")}>{data.levels.length}</Property>
+                <Property label={t("workflowProperties.recallRequests")}>
+                    {data.recall_count}
+                </Property>
             </SimpleGrid>
 
             <Divider />
 
             <Stack gap="sm">
-                <Title order={5}>Levels</Title>
+                <Title order={5}>{t("workflowProperties.levels")}</Title>
                 <ApprovalTimeline levels={data.levels} compact />
             </Stack>
         </Stack>

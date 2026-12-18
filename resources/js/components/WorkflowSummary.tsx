@@ -1,43 +1,46 @@
 import { Badge, Group, Text } from "@mantine/core";
+import { useTranslation } from "react-i18next";
 import type { components } from "@/types/api";
 
 type WorkflowCounts = components["schemas"]["DocumentWorkflowCounts"];
 
 /** A document's workflows, as one badge per status it has any in. */
 export default function WorkflowSummary({ counts }: { counts: WorkflowCounts }) {
+    const { t } = useTranslation("workflows");
+
     const statuses = [
         {
-            label: "Draft",
+            label: t("workflowSummary.draft"),
             count: counts.draft,
             color: "gray",
         },
         {
-            label: "In progress",
+            label: t("workflowSummary.inProgress"),
             count: counts.pending,
             color: "blue",
         },
         {
-            label: "Recall pending",
+            label: t("workflowSummary.recallPending"),
             count: counts.recall_pending,
             color: "orange",
         },
         {
-            label: "Approved",
+            label: t("workflowSummary.approved"),
             count: counts.approved,
             color: "green",
         },
         {
-            label: "Rejected",
+            label: t("workflowSummary.rejected"),
             count: counts.rejected,
             color: "red",
         },
         {
-            label: "Recalled",
+            label: t("workflowSummary.recalled"),
             count: counts.recalled,
             color: "gray",
         },
         {
-            label: "Cancelled",
+            label: t("workflowSummary.cancelled"),
             count: counts.cancelled,
             color: "gray",
         },
@@ -48,7 +51,7 @@ export default function WorkflowSummary({ counts }: { counts: WorkflowCounts }) 
     if (populated.length === 0) {
         return (
             <Text size="xs" c="dimmed">
-                No workflows
+                {t("workflowSummary.noWorkflows")}
             </Text>
         );
     }

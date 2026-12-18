@@ -34,6 +34,7 @@ import {
     IconUpload,
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import DocumentId from "@/components/DocumentId";
 import FileDropZone from "@/components/FileDropZone";
@@ -41,6 +42,7 @@ import PageHeader from "@/components/PageHeader";
 import SignaturePad from "@/components/SignaturePad";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
+import i18n from "@/i18n";
 import { api } from "@/lib/api";
 import { downloadDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
@@ -54,18 +56,18 @@ type Tab = PageProps["tab"];
 const TABS: { value: Tab; label: string; empty: string }[] = [
     {
         value: "waiting",
-        label: "Waiting for me",
-        empty: "Nothing is waiting for your signature.",
+        label: i18n.t("signatures:index.waitingForMe"),
+        empty: i18n.t("signatures:index.nothingIsWaitingFor"),
     },
     {
         value: "upcoming",
-        label: "Upcoming",
-        empty: "You aren't in any later approval levels.",
+        label: i18n.t("signatures:index.upcoming"),
+        empty: i18n.t("signatures:index.youArenTIn"),
     },
     {
         value: "completed",
-        label: "Completed",
-        empty: "Documents you approve or reject will appear here.",
+        label: i18n.t("signatures:index.completed"),
+        empty: i18n.t("signatures:index.documentsYouApproveOr"),
     },
 ];
 
@@ -79,14 +81,20 @@ function initials(name: string) {
 }
 
 function describeBoxes({ box_count: count, pages }: SignatureRequest) {
-    if (count === 0) return "No signature boxes";
+    if (count === 0) return i18n.t("signatures:index.noSignatureBoxes");
 
-    const boxes = `${count} ${count === 1 ? "box" : "boxes"}`;
-
-    return `${boxes} on page${pages.length === 1 ? "" : "s"} ${pages.join(", ")}`;
+    return i18n.t(
+        pages.length === 1 ? "signatures:index.boxesOnPage" : "signatures:index.boxesOnPages",
+        {
+            count,
+            pages: pages.join(", "),
+        },
+    );
 }
 
 function RequestState({ request, tab }: { request: SignatureRequest; tab: Tab }) {
+    const { t } = useTranslation("signatures");
+
     if (tab === "waiting") {
         return (
             <Button
@@ -95,7 +103,7 @@ function RequestState({ request, tab }: { request: SignatureRequest; tab: Tab })
                 size="xs"
                 variant="light"
             >
-                Review and sign
+                {t("index.reviewAndSign")}
             </Button>
         );
     }
@@ -103,7 +111,7 @@ function RequestState({ request, tab }: { request: SignatureRequest; tab: Tab })
     if (tab === "upcoming") {
         return (
             <Badge variant="light" color="gray" leftSection={<IconClockHour4 size={12} />}>
-                After level {request.level - 1}
+                {t("index.afterLevel", { level: request.level - 1 })}
             </Badge>
         );
     }
@@ -116,22 +124,24 @@ function RequestState({ request, tab }: { request: SignatureRequest; tab: Tab })
             color={approved ? "teal" : "red"}
             leftSection={approved ? <IconCircleCheck size={12} /> : <IconCircleX size={12} />}
         >
-            {approved ? "Approved" : "Rejected"}
+            {approved ? t("index.approved") : t("index.rejected")}
         </Badge>
     );
 }
 
 /** Where the whole workflow stands, not just the user's part in it. */
 function WorkflowState({ workflow }: { workflow: SignatureRequest["workflow"] }) {
+    const { t } = useTranslation("signatures");
+
     const level =
         workflow.current_level !== null && workflow.current_level !== undefined
             ? `level ${workflow.current_level} of ${workflow.level_count}`
             : null;
 
     const detail: Partial<Record<SignatureRequest["workflow"]["status"], string>> = {
-        pending: level ? `At ${level}` : "In progress",
-        recall_pending: "Paused while a recall is reviewed",
-        rejected: level ? `Stopped at ${level}` : "Stopped",
+        pending: level ? t("index.at", { level }) : t("index.inProgress"),
+        recall_pending: t("index.pausedWhileARecall"),
+        rejected: level ? t("index.stoppedAt", { level }) : "Stopped",
     };
 
     return (
@@ -148,28 +158,28 @@ function WorkflowState({ workflow }: { workflow: SignatureRequest["workflow"] })
 
 const requestActions: ActionSection<SignatureRequest>[] = [
     {
-        label: "Document",
+        label: i18n.t("signatures:index.document"),
         actions: [
             {
                 key: "view",
-                label: "View document",
+                label: i18n.t("signatures:index.viewDocument"),
                 icon: <IconEye size={16} />,
                 run: (request) => router.visit(`/workflows/${request.workflow.id}/review`),
             },
             {
                 key: "download",
-                label: "Download PDF",
+                label: i18n.t("signatures:index.downloadPdf"),
                 icon: <IconDownload size={16} />,
                 run: (request) => downloadDocument(request.document.id),
             },
         ],
     },
     {
-        label: "Workflow",
+        label: i18n.t("signatures:index.workflow"),
         actions: [
             {
                 key: "approvals",
-                label: "View approvals",
+                label: i18n.t("signatures:index.viewApprovals"),
                 icon: <IconListCheck size={16} />,
                 run: (request) => router.visit(`/workflows/${request.workflow.id}/approvals`),
             },
@@ -178,18 +188,23 @@ const requestActions: ActionSection<SignatureRequest>[] = [
 ];
 
 function RequestRow({ request, tab }: { request: SignatureRequest; tab: Tab }) {
+    const { t } = useTranslation("signatures");
+
     const when =
         tab === "completed"
-            ? `Decided ${formatDate(request.decided_at)}`
+            ? t("index.decided", { decidedAt: formatDate(request.decided_at) })
             : tab === "waiting"
-              ? `Requested ${formatDate(request.requested_at)}`
-              : `Level ${request.level} of ${request.workflow.level_count}`;
+              ? t("index.requested", { requestedAt: formatDate(request.requested_at) })
+              : t("index.levelOf", {
+                    level: request.level,
+                    levelCount: request.workflow.level_count,
+                });
 
     return (
         <Paper withBorder radius="sm" p="sm">
             <Group justify="space-between" align="flex-start" wrap="nowrap" gap="sm">
                 <Group gap="sm" align="flex-start" wrap="nowrap" style={{ minWidth: 0 }}>
-                    <Tooltip label={`Requested by ${request.requested_by.name}`}>
+                    <Tooltip label={t("index.requestedBy", { name: request.requested_by.name })}>
                         <Avatar size="md" radius="xl">
                             {initials(request.requested_by.name)}
                         </Avatar>
@@ -209,8 +224,11 @@ function RequestRow({ request, tab }: { request: SignatureRequest; tab: Tab }) {
                             </Anchor>
                             <DocumentId id={request.document.id} />
                             <Text size="xs" c="dimmed" lineClamp={1}>
-                                {request.workflow.name} · {request.level_name} · from{" "}
-                                {request.requested_by.name}
+                                {t("index.from", {
+                                    workflow: request.workflow.name,
+                                    level: request.level_name,
+                                    requester: request.requested_by.name,
+                                })}
                             </Text>
                         </Box>
 
@@ -233,7 +251,11 @@ function RequestRow({ request, tab }: { request: SignatureRequest; tab: Tab }) {
 
                 <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
                     <RequestState request={request} tab={tab} />
-                    <ActionMenu item={request} sections={requestActions} label="Document actions" />
+                    <ActionMenu
+                        item={request}
+                        sections={requestActions}
+                        label={t("index.documentActions")}
+                    />
                 </Group>
             </Group>
         </Paper>
@@ -248,12 +270,12 @@ const PROCESSING_TIMEOUT_MS = 30_000;
 async function uploadSignature(file: File) {
     // Checked here for a quick answer; the server checks the file's contents either way.
     if (file.type !== "image/png") {
-        throw new Error("Your signature must be a PNG image.");
+        throw new Error(i18n.t("signatures:index.yourSignatureMustBe"));
     }
     if (file.size > MAX_SIGNATURE_BYTES) {
-        throw new Error("Your signature must be 1 MB or smaller.");
+        throw new Error(i18n.t("signatures:index.yourSignatureMustBe2"));
     }
-    await checkImageSize(file, "Your signature");
+    await checkImageSize(file, i18n.t("signatures:index.yourSignature"));
 
     // Storage takes exactly this many bytes: the upload link is signed for the size.
     const { data: upload, error } = await api.POST("/signatures/upload/start", {
@@ -264,7 +286,7 @@ async function uploadSignature(file: File) {
     if (error || !upload) {
         const message = (error as { message?: unknown } | undefined)?.message;
         throw new Error(
-            typeof message === "string" ? message : "Your signature couldn't be uploaded.",
+            typeof message === "string" ? message : i18n.t("signatures:index.yourSignatureCouldnT"),
         );
     }
 
@@ -275,7 +297,9 @@ async function uploadSignature(file: File) {
     });
 
     if (!response.ok) {
-        throw new Error(`Storage upload failed (${response.status}).`);
+        throw new Error(
+            i18n.t("signatures:index.storageUploadFailed", { status: response.status }),
+        );
     }
 }
 
@@ -299,6 +323,8 @@ function SignatureProcessedListener({
 }
 
 function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) {
+    const { t } = useTranslation("signatures");
+
     const { user_id: userId } = useSharedPageProps();
     const [state, setState] = useState<UploadState>("idle");
     const [error, setError] = useState<string | null>(null);
@@ -313,14 +339,12 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
             // Still listening: the answer updates the signature whenever it comes.
             setState("idle");
             setNotice(
-                `Your signature is still being checked for viruses. It appears here once it's done${
-                    hasSignature ? "; until then your current one is used" : ""
-                }.`,
+                t(hasSignature ? "index.stillCheckingKeepsCurrent" : "index.yourSignatureIsStill"),
             );
         }, PROCESSING_TIMEOUT_MS);
 
         return () => window.clearTimeout(timer);
-    }, [state, hasSignature]);
+    }, [state, hasSignature, t]);
 
     async function choose(file: File | null) {
         if (!file) return;
@@ -334,9 +358,7 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
             setState("processing");
         } catch (caught) {
             setState("idle");
-            setError(
-                caught instanceof Error ? caught.message : "Your signature couldn't be saved.",
-            );
+            setError(caught instanceof Error ? caught.message : t("index.yourSignatureCouldnT2"));
         }
     }
 
@@ -348,7 +370,7 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
         if (savedNow) {
             router.reload({ only: ["saved_signature"] });
         } else {
-            setError(reason ?? "Your signature wasn't saved.");
+            setError(reason ?? t("index.yourSignatureWasnT"));
         }
     }
 
@@ -358,9 +380,9 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
 
             <Stack gap="md">
                 <Box>
-                    <Title order={4}>My signature</Title>
+                    <Title order={4}>{t("index.mySignature")}</Title>
                     <Text size="xs" c="dimmed">
-                        Used to fill your signature boxes when you sign.
+                        {t("index.usedToFillYour")}
                     </Text>
                 </Box>
 
@@ -380,20 +402,20 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
                                 <Stack align="center" gap={4}>
                                     <IconUpload size={28} stroke={1.5} />
                                     <Text size="xs" c="dimmed">
-                                        Drop your PNG to save it
+                                        {t("index.dropYourPngTo")}
                                     </Text>
                                 </Stack>
                             ) : state === "processing" ? (
                                 <Stack align="center" gap={4}>
                                     <Loader size="sm" />
                                     <Text size="xs" c="dimmed">
-                                        Checking your signature…
+                                        {t("index.checkingYourSignature")}
                                     </Text>
                                 </Stack>
                             ) : saved ? (
                                 <Image
                                     src={saved.url}
-                                    alt="Your saved signature"
+                                    alt={t("index.yourSavedSignature")}
                                     h="100%"
                                     fit="contain"
                                 />
@@ -401,7 +423,7 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
                                 <Stack align="center" gap={4}>
                                     <IconSignature size={28} stroke={1.5} color="gray" />
                                     <Text size="xs" c="dimmed">
-                                        No signature saved
+                                        {t("index.noSignatureSaved")}
                                     </Text>
                                 </Stack>
                             )}
@@ -411,7 +433,7 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
 
                 {saved && (
                     <Text size="xs" c="dimmed">
-                        Saved {formatDate(saved.uploaded_at)}
+                        {t("index.saved", { uploadedAt: formatDate(saved.uploaded_at) })}
                     </Text>
                 )}
 
@@ -436,7 +458,7 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
                         disabled={state !== "idle"}
                         onClick={() => setDrawing(true)}
                     >
-                        Draw
+                        {t("index.draw")}
                     </Button>
                     <FileButton onChange={choose} accept="image/png">
                         {(props) => (
@@ -447,15 +469,14 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
                                 leftSection={<IconUpload size={14} />}
                                 loading={state !== "idle"}
                             >
-                                {saved ? "Replace" : "Upload PNG"}
+                                {saved ? t("index.replace") : t("index.uploadPng")}
                             </Button>
                         )}
                     </FileButton>
                 </Group>
 
                 <Text size="xs" c="dimmed">
-                    Draw your signature, or drop or upload a PNG of up to 1 MB, {IMAGE_SIZE_LIMIT}.
-                    A transparent background works best.
+                    {t("index.drawYourSignatureOr", { dimensions: IMAGE_SIZE_LIMIT })}
                 </Text>
             </Stack>
         </Paper>
@@ -463,6 +484,8 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
 }
 
 export default function SignaturesIndex(props: PageProps) {
+    const { t } = useTranslation("signatures");
+
     const { tab, counts } = props;
 
     function visit(next: { tab?: Tab; page?: number }) {
@@ -482,10 +505,7 @@ export default function SignaturesIndex(props: PageProps) {
 
     return (
         <Stack gap="lg">
-            <PageHeader
-                title={props.title}
-                description="Documents waiting for your signature, coming your way, and already decided."
-            />
+            <PageHeader title={props.title} description={t("index.documentsWaitingForYour")} />
 
             <Grid gap="lg">
                 <Grid.Col span={{ base: 12, md: 8 }}>

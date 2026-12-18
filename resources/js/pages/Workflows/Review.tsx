@@ -29,12 +29,14 @@ import {
     IconSignature,
 } from "@tabler/icons-react";
 import { useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import ApprovalTimeline from "@/components/ApprovalTimeline";
 import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
 import PdfReviewViewer from "@/components/PdfReviewViewer";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
 import WorkflowChanges from "@/components/WorkflowChanges";
+import i18n from "@/i18n";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
@@ -70,7 +72,7 @@ async function sendDecision(workflowId: string, body: DecisionRequest) {
     if (error) {
         const { message } = error as { message?: unknown };
         throw new DecisionError(
-            typeof message === "string" ? message : "Your decision couldn't be saved.",
+            typeof message === "string" ? message : i18n.t("workflows:review.yourDecisionCouldnT"),
             response.status,
         );
     }
@@ -88,10 +90,12 @@ function IdentityInput({
     value: string;
     onChange: (value: string) => void;
 }) {
+    const { t } = useTranslation("workflows");
+
     return method === "two_factor" ? (
         <TextInput
-            label="Code from your authenticator app"
-            description="Your organization asks you to confirm it's you before you decide."
+            label={t("review.codeFromYourAuthenticator")}
+            description={t("review.yourOrganizationAsksYou")}
             placeholder="123456"
             leftSection={<IconDeviceMobile size={16} />}
             inputMode="numeric"
@@ -102,8 +106,8 @@ function IdentityInput({
         />
     ) : (
         <PasswordInput
-            label="Your password"
-            description="Your organization asks you to confirm it's you before you decide."
+            label={t("review.yourPassword")}
+            description={t("review.yourOrganizationAsksYou")}
             leftSection={<IconLock size={16} />}
             autoComplete="current-password"
             value={value}
@@ -115,20 +119,24 @@ function IdentityInput({
 function confirmedWith(method: IdentityConfirmation | null | undefined) {
     switch (method) {
         case "two_factor":
-            return " You confirmed it was you with a code.";
+            return i18n.t("workflows:review.youConfirmedItWas");
         case "password":
-            return " You confirmed it was you with your password.";
+            return i18n.t("workflows:review.youConfirmedItWas2");
         default:
             return "";
     }
 }
 
 function DecisionState({ participation }: { participation: PageProps["participation"] }) {
+    const { t } = useTranslation("workflows");
+
     if (participation.status === "approved") {
         return (
             <Alert color="teal" variant="light" icon={<IconCircleCheck size={18} />}>
-                You approved this {formatDate(participation.decided_at)}.
-                {confirmedWith(participation.identity_confirmed_with)}
+                {t("review.youApprovedThis", {
+                    decidedAt: formatDate(participation.decided_at),
+                    identityConfirmedWith: confirmedWith(participation.identity_confirmed_with),
+                })}
             </Alert>
         );
     }
@@ -136,8 +144,15 @@ function DecisionState({ participation }: { participation: PageProps["participat
     if (participation.status === "rejected") {
         return (
             <Alert color="red" variant="light" icon={<IconCircleX size={18} />}>
-                You rejected this {formatDate(participation.decided_at)}
-                {participation.rejection_reason && `: “${participation.rejection_reason}”`}.
+                {t(
+                    participation.rejection_reason
+                        ? "review.rejectedWithReason"
+                        : "review.rejected",
+                    {
+                        date: formatDate(participation.decided_at),
+                        reason: participation.rejection_reason,
+                    },
+                )}{" "}
                 {confirmedWith(participation.identity_confirmed_with)}
             </Alert>
         );
@@ -145,20 +160,21 @@ function DecisionState({ participation }: { participation: PageProps["participat
 
     return (
         <Alert color="gray" variant="light" icon={<IconClockHour4 size={18} />}>
-            It isn't your turn yet. You'll be notified when {participation.level_name} starts.
+            {t("review.itIsnTYour", { levelName: participation.level_name })}
         </Alert>
     );
 }
 
 function SignaturePreview({ review }: { review: NonNullable<PageProps["electronic_signature"]> }) {
+    const { t } = useTranslation("workflows");
+
     const signed = review.fields.filter(signsWithImage);
     const pages = [...new Set(signed.map((field) => field.page))];
-    const boxes = `${signed.length} signature ${signed.length === 1 ? "box" : "boxes"}`;
 
     return (
         <Stack gap="xs">
             <Text size="sm" fw={500}>
-                Your signature
+                {t("review.yourSignature")}
             </Text>
             <Center
                 h={90}
@@ -172,7 +188,7 @@ function SignaturePreview({ review }: { review: NonNullable<PageProps["electroni
                 {review.saved_signature ? (
                     <Image
                         src={review.saved_signature.url}
-                        alt="Your saved signature"
+                        alt={t("review.yourSavedSignature")}
                         h="100%"
                         fit="contain"
                     />
@@ -181,17 +197,25 @@ function SignaturePreview({ review }: { review: NonNullable<PageProps["electroni
                 )}
             </Center>
             <Text size="xs" c="dimmed">
-                Fills {boxes}
-                {pages.length > 0 && ` on page${pages.length === 1 ? "" : "s"} ${pages.join(", ")}`}
-                .
+                {t(
+                    pages.length === 0
+                        ? "review.fills"
+                        : pages.length === 1
+                          ? "review.fillsOnPage"
+                          : "review.fillsOnPages",
+                    { count: signed.length, pages: pages.join(", ") },
+                )}
             </Text>
             {!review.saved_signature && (
                 <Alert color="orange" variant="light" p="xs">
                     <Text size="xs">
-                        Save your signature before signing.{" "}
-                        <Anchor component={Link} href="/signatures" size="xs">
-                            Go to Signatures
-                        </Anchor>
+                        <Trans
+                            t={t}
+                            i18nKey="review.saveSignatureFirst"
+                            components={{
+                                link: <Anchor component={Link} href="/signatures" size="xs" />,
+                            }}
+                        />
                     </Text>
                 </Alert>
             )}
@@ -213,17 +237,19 @@ function TextBoxInputs({
     onFocus: (field: ReviewField) => void;
     disabled: boolean;
 }) {
+    const { t } = useTranslation("workflows");
+
     const label = (field: ReviewField) => {
         const onPage = fields.filter((other) => other.page === field.page);
         return onPage.length === 1
-            ? `Page ${field.page}`
-            : `Page ${field.page}, box ${onPage.indexOf(field) + 1}`;
+            ? t("review.page", { page: field.page })
+            : t("review.pageBox", { page: field.page, box: onPage.indexOf(field) + 1 });
     };
 
     return (
         <Stack gap="xs">
             <Text size="sm" fw={500}>
-                Your text {fields.length === 1 ? "box" : "boxes"}
+                {t("review.yourTextBoxes", { count: fields.length })}
             </Text>
             {fields.map((field) => (
                 <TextInput
@@ -239,7 +265,7 @@ function TextBoxInputs({
                 />
             ))}
             <Text size="xs" c="dimmed">
-                Printed in the {fields.length === 1 ? "box" : "boxes"} on the signed copy, as typed.
+                {t("review.printed", { count: fields.length })}
             </Text>
         </Stack>
     );
@@ -256,6 +282,8 @@ function RejectModal({
     onReject: (reason: string, confirmation: string) => Promise<void>;
     confirmWith: IdentityConfirmation | null;
 }) {
+    const { t } = useTranslation("workflows");
+
     const [reason, setReason] = useState("");
     const [confirmation, setConfirmation] = useState("");
     const [error, setError] = useState<string | null>(null);
@@ -263,7 +291,7 @@ function RejectModal({
 
     async function submit() {
         if (!reason.trim()) {
-            setError("Give a reason for rejecting.");
+            setError(t("review.giveAReasonFor"));
             return;
         }
 
@@ -274,21 +302,21 @@ function RejectModal({
             await onReject(reason.trim(), confirmation);
         } catch (caught) {
             setConfirmation("");
-            setError(caught instanceof Error ? caught.message : "The rejection couldn't be saved.");
+            setError(caught instanceof Error ? caught.message : t("review.theRejectionCouldnT"));
         } finally {
             setSending(false);
         }
     }
 
     return (
-        <Modal opened={opened} onClose={onClose} title="Reject this document?">
+        <Modal opened={opened} onClose={onClose} title={t("review.rejectThisDocument")}>
             <Stack gap="sm">
                 <Text size="sm" c="dimmed">
-                    Rejecting ends the workflow for everyone. The requester sees your reason.
+                    {t("review.rejectingEndsTheWorkflow")}
                 </Text>
                 <Textarea
-                    label="Reason"
-                    placeholder="What needs to change?"
+                    label={t("review.reason")}
+                    placeholder={t("review.whatNeedsToChange")}
                     autosize
                     minRows={3}
                     maxLength={1000}
@@ -310,10 +338,10 @@ function RejectModal({
                 )}
                 <Group justify="flex-end">
                     <Button variant="default" onClick={onClose}>
-                        Cancel
+                        {t("review.cancel")}
                     </Button>
                     <Button color="red" loading={sending} onClick={submit}>
-                        Reject
+                        {t("review.reject")}
                     </Button>
                 </Group>
             </Stack>
@@ -336,6 +364,8 @@ function ApproveModal({
     signing: PageProps["electronic_signature"];
     filename: string;
 }) {
+    const { t } = useTranslation("workflows");
+
     const [confirmation, setConfirmation] = useState("");
     const [error, setError] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
@@ -348,19 +378,26 @@ function ApproveModal({
             await onApprove(confirmation);
         } catch (caught) {
             setConfirmation("");
-            setError(caught instanceof Error ? caught.message : "Your approval couldn't be saved.");
+            setError(caught instanceof Error ? caught.message : t("review.yourApprovalCouldnT"));
         } finally {
             setSending(false);
         }
     }
 
     return (
-        <Modal opened={opened} onClose={onClose} title={signing ? "Approve and sign?" : "Approve?"}>
+        <Modal
+            opened={opened}
+            onClose={onClose}
+            title={signing ? t("review.approveAndSign") : t("review.approve")}
+        >
             <Stack gap="sm">
                 <Text size="sm">
                     {signing
-                        ? `Your saved signature will fill your ${signing.fields.length === 1 ? "box" : "boxes"} on “${filename}”.`
-                        : `You approve “${filename}”.`}
+                        ? t("review.yourSavedSignatureWill", {
+                              count: signing.fields.length,
+                              filename,
+                          })
+                        : t("review.youApprove", { filename })}
                 </Text>
                 {confirmWith && (
                     <IdentityInput
@@ -376,10 +413,10 @@ function ApproveModal({
                 )}
                 <Group justify="flex-end">
                     <Button variant="default" onClick={onClose}>
-                        Cancel
+                        {t("review.cancel")}
                     </Button>
                     <Button color="teal" loading={sending} onClick={submit}>
-                        {signing ? "Approve and sign" : "Approve"}
+                        {signing ? t("review.approveAndSign2") : t("review.approve2")}
                     </Button>
                 </Group>
             </Stack>
@@ -397,19 +434,21 @@ function BoxPreview({
     signatureUrl?: string | null;
     text?: string;
 }) {
+    const { t } = useTranslation("workflows");
+
     if (signsWithImage(field)) {
         return signatureUrl ? (
             <Image src={signatureUrl} alt="" h="100%" fit="contain" />
         ) : (
             <Text size="xs" c="blue" fw={500}>
-                Sign here
+                {t("review.signHere")}
             </Text>
         );
     }
     if (field.type === "date" || field.type === "date_utc") {
         return (
             <Text size="xs" c="blue" fw={500}>
-                {field.type === "date_utc" ? "Date signed (UTC)" : "Date signed"}
+                {field.type === "date_utc" ? t("review.dateSignedUtc") : t("review.dateSigned")}
             </Text>
         );
     }
@@ -420,7 +459,7 @@ function BoxPreview({
         </Text>
     ) : (
         <Text size="xs" c="blue" fw={500}>
-            {field.required ? "Type in the panel" : "Optional text"}
+            {field.required ? t("review.typeInThePanel") : t("review.optionalText")}
         </Text>
     );
 }
@@ -444,6 +483,8 @@ export default function WorkflowReview({
     electronic_signature: signing,
     levels,
 }: PageProps) {
+    const { t } = useTranslation("workflows");
+
     const [page, setPage] = useState(signing?.fields[0]?.page ?? 1);
     const [rejecting, setRejecting] = useState(false);
     const [approving, setApproving] = useState(false);
@@ -482,13 +523,16 @@ export default function WorkflowReview({
             <Anchor component={Link} href="/signatures" size="sm" c="dimmed">
                 <Group gap={4}>
                     <IconArrowLeft size={14} />
-                    Signatures
+                    {t("review.backToSignatures")}
                 </Group>
             </Anchor>
 
             <PageHeader
                 title={workflow.name}
-                description={`Requested by ${workflow.requested_by} · ${participation.level_name}`}
+                description={t("review.requestedBy", {
+                    requestedBy: workflow.requested_by,
+                    levelName: participation.level_name,
+                })}
             />
 
             <Group gap="xs">
@@ -527,14 +571,14 @@ export default function WorkflowReview({
                         <Paper withBorder radius="sm" p="md">
                             <Stack gap="md">
                                 <Box>
-                                    <Title order={4}>Your decision</Title>
+                                    <Title order={4}>{t("review.yourDecision")}</Title>
                                     <Group gap="xs" mt={4}>
                                         <Text size="xs" c="dimmed">
                                             {participation.level_name}
                                         </Text>
                                         {participation.can_decide && (
                                             <Badge size="xs" variant="light">
-                                                Waiting for you
+                                                {t("review.waitingForYou")}
                                             </Badge>
                                         )}
                                     </Group>
@@ -556,10 +600,7 @@ export default function WorkflowReview({
 
                                 {participation.can_decide && awaitingBoxes && (
                                     <Alert color="orange" variant="light" p="xs">
-                                        <Text size="xs">
-                                            Your signature boxes haven't been placed yet. You'll be
-                                            told when they are, and can sign then.
-                                        </Text>
+                                        <Text size="xs">{t("review.yourSignatureBoxesHaven")}</Text>
                                     </Alert>
                                 )}
 
@@ -571,7 +612,9 @@ export default function WorkflowReview({
                                             disabled={!canApprove}
                                             onClick={() => setApproving(true)}
                                         >
-                                            {signing ? "Approve and sign" : "Approve"}
+                                            {signing
+                                                ? t("review.approveAndSign2")
+                                                : t("review.approve2")}
                                         </Button>
                                         <Button
                                             variant="default"
@@ -579,7 +622,7 @@ export default function WorkflowReview({
                                             leftSection={<IconCircleX size={16} />}
                                             onClick={() => setRejecting(true)}
                                         >
-                                            Reject
+                                            {t("review.reject")}
                                         </Button>
                                     </Stack>
                                 ) : (
@@ -591,9 +634,12 @@ export default function WorkflowReview({
                         <Paper withBorder radius="sm" p="md">
                             <Stack gap="md">
                                 <Group justify="space-between">
-                                    <Title order={4}>Approvals</Title>
+                                    <Title order={4}>{t("review.approvals")}</Title>
                                     <Text size="xs" c="dimmed">
-                                        {approvedCount(levels)} of {approverCount(levels)} approved
+                                        {t("review.ofApproved", {
+                                            approved: approvedCount(levels),
+                                            total: approverCount(levels),
+                                        })}
                                     </Text>
                                 </Group>
                                 <ApprovalTimeline levels={levels} compact />

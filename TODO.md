@@ -128,10 +128,10 @@ Next once the pilot gate is passed, ahead of the rest of `docs/backlog.md`.
 Behind an organization flag (`dhivehi_interface`, `Tenant`-scoped like `telegram_notifications`), after groundwork everyone gets.
 
 - [ ] **Groundwork, for everyone and without the flag:**
-    - [ ] Move every interface string in `resources/js/` into the translation files (react-i18next, `resources/js/i18n/`; the layout, header, sidebar, shared components and documents are done). The files left are listed in `resources/js/i18n/untranslated.json`, by area: workflows and signing, folders and groups, users and roles, organization, platform, settings and profile, and the public pages (landing, sign-in, registration).
+    - [ ] Move every interface string in `resources/js/` into the translation files (react-i18next, `resources/js/i18n/`; the layout, header, sidebar, shared components, documents, workflows and signing are done). The files left are listed in `resources/js/i18n/untranslated.json`, by area: folders and groups, users and roles, organization, platform, settings and profile, and the public pages (landing, sign-in, registration).
     - [ ] Text the server sends (flash messages, validation errors, refusals, page titles, notification titles and bodies) as keys with values, translated on the server or in the browser.
     - [ ] The same for emails, Telegram messages and notifications.
-- [ ] **Behind the flag:** (a local-development preview exists: the language button in the header, `canPreviewDhivehi` in `resources/js/i18n/index.ts`, with Dhivehi for `common`, `layout` and `documents` in `resources/js/i18n/dv/`)
+- [ ] **Behind the flag:** (a local-development preview exists: the language button in the header, `canPreviewDhivehi` in `resources/js/i18n/index.ts`, with Dhivehi for every translated namespace in `resources/js/i18n/dv/`)
     - [ ] A language setting per person, with an organization default, the way timezones work (their own choice, else the organization's).
     - [ ] With the flag off, Dhivehi isn't offered and any saved choice is ignored, so they see English.
     - [ ] Right-to-left layout through Mantine's `DirectionProvider`; check icons, spacing and tables.

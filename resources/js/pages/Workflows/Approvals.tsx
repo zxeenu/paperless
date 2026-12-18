@@ -24,6 +24,7 @@ import {
     IconRefresh,
 } from "@tabler/icons-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import ApprovalTimeline from "@/components/ApprovalTimeline";
 import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
@@ -39,18 +40,31 @@ import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["WorkflowApprovalsPageProps"];
 
+/** An address, with the browser it came from on hover. */
+function IpAddress({ ip, browser }: { ip: string; browser: string }) {
+    return (
+        <Tooltip label={browser} multiline maw={360}>
+            <Text span size="xs" td="underline dotted">
+                {ip}
+            </Text>
+        </Tooltip>
+    );
+}
+
 function Summary({ workflow, levels }: Pick<PageProps, "workflow" | "levels">) {
+    const { t } = useTranslation("workflows");
+
     const approvers = levels.flatMap((level) => level.approvers);
     const approved = approvers.filter((approver) => approver.status === "approved").length;
     const levelCount = levels.length;
 
     const where =
         workflow.status === "draft"
-            ? "Not started yet"
+            ? t("approvals.notStartedYet")
             : workflow.current_level
-              ? `Level ${workflow.current_level} of ${levelCount}`
+              ? t("approvals.levelOf", { currentLevel: workflow.current_level, levelCount })
               : workflow.completed_at
-                ? `Finished ${formatDate(workflow.completed_at)}`
+                ? t("approvals.finished", { completedAt: formatDate(workflow.completed_at) })
                 : "—";
 
     return (
@@ -58,7 +72,7 @@ function Summary({ workflow, levels }: Pick<PageProps, "workflow" | "levels">) {
             <Stack gap="xs">
                 <Group justify="space-between">
                     <Text size="sm" fw={500}>
-                        {approved} of {approvers.length} approved
+                        {t("approvals.ofApproved", { approved, length: approvers.length })}
                     </Text>
                     <Text size="sm" c="dimmed">
                         {where}
@@ -75,17 +89,19 @@ function Summary({ workflow, levels }: Pick<PageProps, "workflow" | "levels">) {
 }
 
 function History({ history }: Pick<PageProps, "history">) {
+    const { t } = useTranslation("workflows");
+
     return (
         <Paper withBorder radius="sm" p="md">
             <Stack gap="sm">
                 <Group gap="xs">
                     <IconHistory size={18} stroke={1.5} />
-                    <Title order={5}>History</Title>
+                    <Title order={5}>{t("approvals.history")}</Title>
                 </Group>
 
                 {history.length === 0 ? (
                     <Text size="sm" c="dimmed">
-                        Nothing has happened yet.
+                        {t("approvals.nothingHasHappenedYet")}
                     </Text>
                 ) : (
                     <Stack gap="sm">
@@ -99,7 +115,9 @@ function History({ history }: Pick<PageProps, "history">) {
                                 </Text>
                                 {entry.impersonator_name && (
                                     <Text size="xs" c="orange">
-                                        Done by {entry.impersonator_name}, impersonating
+                                        {t("approvals.doneByImpersonating", {
+                                            impersonatorName: entry.impersonator_name,
+                                        })}
                                     </Text>
                                 )}
                                 {entry.details.map((detail) => (
@@ -110,18 +128,22 @@ function History({ history }: Pick<PageProps, "history">) {
                                 <Text size="xs" c="dimmed">
                                     {formatDate(entry.created_at)}
                                     {entry.ip_address && (
-                                        <>
-                                            {" · from "}
-                                            <Tooltip
-                                                label={entry.user_agent ?? "Browser unknown"}
-                                                multiline
-                                                maw={360}
-                                            >
-                                                <Text span size="xs" td="underline dotted">
-                                                    {entry.ip_address}
-                                                </Text>
-                                            </Tooltip>
-                                        </>
+                                        <Trans
+                                            t={t}
+                                            i18nKey="approvals.fromIp"
+                                            values={{ ip: entry.ip_address }}
+                                            components={{
+                                                ip: (
+                                                    <IpAddress
+                                                        ip={entry.ip_address}
+                                                        browser={
+                                                            entry.user_agent ??
+                                                            t("approvals.browserUnknown")
+                                                        }
+                                                    />
+                                                ),
+                                            }}
+                                        />
                                     )}
                                 </Text>
                             </Box>
@@ -150,6 +172,8 @@ function DocumentRow({
     sha256?: string | null;
     action?: ReactNode;
 }) {
+    const { t } = useTranslation("workflows");
+
     return (
         <Group justify="space-between" align="flex-start" wrap="nowrap">
             <Group gap="sm" align="flex-start" wrap="nowrap" style={{ minWidth: 0 }}>
@@ -166,7 +190,7 @@ function DocumentRow({
                         {details}
                     </Text>
                     {sha256 && (
-                        <Tooltip label="SHA-256" openDelay={300}>
+                        <Tooltip label={t("approvals.sha256")} openDelay={300}>
                             <Code style={{ wordBreak: "break-all" }}>{sha256}</Code>
                         </Tooltip>
                     )}
@@ -215,6 +239,8 @@ function useSignedCopyBeingMade(workflow: Workflow) {
 }
 
 function RetrySigningButton({ workflowId, waiting }: { workflowId: string; waiting: boolean }) {
+    const { t } = useTranslation("workflows");
+
     const [retrying, setRetrying] = useState(false);
 
     const button = (
@@ -236,12 +262,12 @@ function RetrySigningButton({ workflowId, waiting }: { workflowId: string; waiti
                 )
             }
         >
-            Retry
+            {t("approvals.retry")}
         </Button>
     );
 
     return waiting ? (
-        <Tooltip label="It's being made now. If it can't be, you can retry once it says so.">
+        <Tooltip label={t("approvals.itSBeingMade")}>
             <span>{button}</span>
         </Tooltip>
     ) : (
@@ -251,6 +277,8 @@ function RetrySigningButton({ workflowId, waiting }: { workflowId: string; waiti
 
 /** Once approved: the original the signatories approved, and the copy with their signatures. */
 function ApprovedDocuments({ workflow }: Pick<PageProps, "workflow">) {
+    const { t } = useTranslation("workflows");
+
     const beingMade = useSignedCopyBeingMade(workflow);
     if (workflow.status !== "approved") return null;
 
@@ -263,15 +291,21 @@ function ApprovedDocuments({ workflow }: Pick<PageProps, "workflow">) {
             <Stack gap="md">
                 <DocumentRow
                     icon={<IconFileCertificate size={28} stroke={1.5} color="teal" />}
-                    label="Signed copy"
-                    name={signed?.original_filename ?? (failedAt ? "Not made" : "Being prepared")}
+                    label={t("approvals.signedCopy")}
+                    name={
+                        signed?.original_filename ??
+                        (failedAt ? t("approvals.notMade") : t("approvals.beingPrepared"))
+                    }
                     id={signed?.id}
                     details={
                         signed
-                            ? `Signatures stamped in, audit trail appended · ${formatBytes(signed.size_bytes)} · ${formatDate(signed.created_at)}`
+                            ? t("approvals.signaturesStampedInAudit", {
+                                  sizeBytes: formatBytes(signed.size_bytes),
+                                  createdAt: formatDate(signed.created_at),
+                              })
                             : failedAt
-                              ? `It couldn't be made (${formatDate(failedAt)}). Retry, or ask an administrator if it keeps failing.`
-                              : "It's usually ready within a minute. If it doesn't appear, retry."
+                              ? t("approvals.itCouldnTBe", { failedAt: formatDate(failedAt) })
+                              : t("approvals.itSUsuallyReady")
                     }
                     sha256={signed?.sha256}
                     action={
@@ -283,7 +317,7 @@ function ApprovedDocuments({ workflow }: Pick<PageProps, "workflow">) {
                                       leftSection={<IconDownload size={14} />}
                                       onClick={() => downloadSignedDocument(workflow.id)}
                                   >
-                                      Download signed PDF
+                                      {t("approvals.downloadSignedPdf")}
                                   </Button>
                               )
                             : workflow.can.retry_signing && (
@@ -297,10 +331,13 @@ function ApprovedDocuments({ workflow }: Pick<PageProps, "workflow">) {
                 <Divider />
                 <DocumentRow
                     icon={<IconFileText size={28} stroke={1.5} color="gray" />}
-                    label="Original"
+                    label={t("approvals.original")}
                     name={original.original_filename}
                     id={original.id}
-                    details={`As uploaded, unchanged · ${formatBytes(original.size_bytes)} · ${formatDate(original.uploaded_at)}`}
+                    details={t("approvals.asUploadedUnchanged", {
+                        sizeBytes: formatBytes(original.size_bytes),
+                        uploadedAt: formatDate(original.uploaded_at),
+                    })}
                     sha256={original.sha256}
                     action={
                         workflow.can.download && (
@@ -310,7 +347,7 @@ function ApprovedDocuments({ workflow }: Pick<PageProps, "workflow">) {
                                 leftSection={<IconDownload size={14} />}
                                 onClick={() => downloadDocument(original.id)}
                             >
-                                Download original
+                                {t("approvals.downloadOriginal")}
                             </Button>
                         )
                     }
@@ -321,6 +358,8 @@ function ApprovedDocuments({ workflow }: Pick<PageProps, "workflow">) {
 }
 
 export default function WorkflowApprovals({ workflow, levels, history }: PageProps) {
+    const { t } = useTranslation("workflows");
+
     type Level = PageProps["levels"][number];
     type Approver = Level["approvers"][number];
     const signing = levels.flatMap((level) => level.approvers.map((approver) => approver.user_id));
@@ -334,14 +373,17 @@ export default function WorkflowApprovals({ workflow, levels, history }: PagePro
             <Anchor component={Link} href="/workflows" size="sm" c="dimmed">
                 <Group gap={4}>
                     <IconArrowLeft size={14} />
-                    Workflows
+                    {t("approvals.backToWorkflows")}
                 </Group>
             </Anchor>
 
             <PageHeader
                 title={workflow.name}
-                meta={<DocumentId id={workflow.id} label="workflow ID" icon />}
-                description={`Created by ${workflow.created_by.name} on ${formatDate(workflow.created_at)}`}
+                meta={<DocumentId id={workflow.id} label={t("approvals.workflowId")} icon />}
+                description={t("approvals.createdByOn", {
+                    name: workflow.created_by.name,
+                    createdAt: formatDate(workflow.created_at),
+                })}
                 actions={
                     <Group gap="xs">
                         {workflow.can.update && (
@@ -353,7 +395,7 @@ export default function WorkflowApprovals({ workflow, levels, history }: PagePro
                                     router.visit(`/workflows/${workflow.id}/signature-placement`)
                                 }
                             >
-                                Continue signature placement
+                                {t("approvals.continueSignaturePlacement")}
                             </Button>
                         )}
                         {workflow.can.place_new_boxes && (
@@ -366,7 +408,7 @@ export default function WorkflowApprovals({ workflow, levels, history }: PagePro
                                     router.visit(`/workflows/${workflow.id}/signature-placement`)
                                 }
                             >
-                                Place new signatories' boxes
+                                {t("approvals.placeNewSignatoriesBoxes")}
                             </Button>
                         )}
                         {workflow.can.recall && <RecallButton workflow={workflow} />}

@@ -22,7 +22,9 @@ import {
     IconUserPlus,
     IconX,
 } from "@tabler/icons-react";
+import { useTranslation } from "react-i18next";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
+import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
@@ -60,17 +62,19 @@ function levelColor(level: Level) {
 }
 
 function LevelState({ level }: { level: Level }) {
+    const { t } = useTranslation("workflows");
+
     if (levelRejected(level)) {
         return (
             <Badge size="sm" variant="light" color="red">
-                Rejected
+                {t("approvalTimeline.rejected")}
             </Badge>
         );
     }
 
     const labels: Record<Level["status"], string> = {
-        pending: "Not reached",
-        active: "Waiting for approvals",
+        pending: t("approvalTimeline.notReached"),
+        active: t("approvalTimeline.waitingForApprovals"),
         approved: "Approved",
         skipped: "Skipped",
     };
@@ -83,10 +87,12 @@ function LevelState({ level }: { level: Level }) {
 }
 
 function ApproverDecision({ approver, level }: { approver: Approver; level: Level }) {
+    const { t } = useTranslation("workflows");
+
     if (approver.status === "approved") {
         return (
             <Badge size="sm" variant="light" color="teal" leftSection={<IconCheck size={12} />}>
-                Approved
+                {t("approvalTimeline.approved")}
             </Badge>
         );
     }
@@ -94,33 +100,39 @@ function ApproverDecision({ approver, level }: { approver: Approver; level: Leve
     if (approver.status === "rejected") {
         return (
             <Badge size="sm" variant="light" color="red" leftSection={<IconX size={12} />}>
-                Rejected
+                {t("approvalTimeline.rejected")}
             </Badge>
         );
     }
 
     return level.status === "active" ? (
         <Badge size="sm" variant="light" color="blue" leftSection={<IconClockHour4 size={12} />}>
-            Waiting
+            {t("approvalTimeline.waiting")}
         </Badge>
     ) : (
         <Badge size="sm" variant="light" color="gray">
-            Not yet
+            {t("approvalTimeline.notYet")}
         </Badge>
     );
 }
 
 function CopyEmail({ email }: { email: string }) {
+    const { t } = useTranslation("workflows");
+
     return (
         <CopyButton value={email} timeout={1500}>
             {({ copied, copy }) => (
-                <Tooltip label={copied ? "Copied" : "Copy email"} withArrow openDelay={300}>
+                <Tooltip
+                    label={copied ? t("approvalTimeline.copied") : t("approvalTimeline.copyEmail")}
+                    withArrow
+                    openDelay={300}
+                >
                     <ActionIcon
                         size="xs"
                         variant="subtle"
                         color={copied ? "teal" : "gray"}
                         onClick={copy}
-                        aria-label={`Copy ${email}`}
+                        aria-label={t("approvalTimeline.copy", { email })}
                     >
                         {copied ? <IconCheck size={12} /> : <IconCopy size={12} />}
                     </ActionIcon>
@@ -143,8 +155,10 @@ function ApproverRow({
     isYou: boolean;
     onRemove?: () => void;
 }) {
+    const { t } = useTranslation("workflows");
+
     const waiting = approver.waiting;
-    const boxes = `${approver.box_count} ${approver.box_count === 1 ? "box" : "boxes"}`;
+    const boxes = t("approvalTimeline.boxCount", { count: approver.box_count });
 
     return (
         <Paper
@@ -165,22 +179,21 @@ function ApproverRow({
                                 <Tooltip
                                     label={
                                         approver.identity_confirmed_with === "two_factor"
-                                            ? "Confirmed it was them with a two-factor code"
-                                            : "Confirmed it was them with their password"
+                                            ? t("approvalTimeline.confirmedItWasThem")
+                                            : t("approvalTimeline.confirmedItWasThem2")
                                     }
                                 >
                                     <IconShieldCheck
                                         size={14}
                                         color="var(--mantine-color-teal-6)"
                                         style={{ marginLeft: 4, verticalAlign: "-2px" }}
-                                        aria-label="Identity confirmed"
+                                        aria-label={t("approvalTimeline.identityConfirmed")}
                                     />
                                 </Tooltip>
                             )}
                             {isYou && (
                                 <Text span size="xs" c="dimmed">
-                                    {" "}
-                                    (you)
+                                    {t("approvalTimeline.you")}
                                 </Text>
                             )}
                         </Text>
@@ -211,33 +224,34 @@ function ApproverRow({
                         <Tooltip
                             multiline
                             w={260}
-                            label={`${approver.name} ${
+                            label={t(
                                 approver.cant_sign === "not_member"
-                                    ? "was removed from the organization"
-                                    : "had their account disabled"
-                            }, so they can't sign. The workflow waits on them until someone adds a signatory in their place, or removes them.`}
+                                    ? "approvalTimeline.cantSignRemoved"
+                                    : "approvalTimeline.cantSignDisabled",
+                                { name: approver.name },
+                            )}
                         >
                             <Badge size="sm" variant="light" color="red">
                                 {approver.cant_sign === "not_member"
-                                    ? "Can't sign: removed"
-                                    : "Can't sign: disabled"}
+                                    ? t("approvalTimeline.canTSignRemoved")
+                                    : t("approvalTimeline.canTSignDisabled")}
                             </Badge>
                         </Tooltip>
                     )}
                     {!compact && waiting && approver.box_count === 0 && (
                         <Badge size="sm" variant="light" color="orange">
-                            Needs signature boxes
+                            {t("approvalTimeline.needsSignatureBoxes")}
                         </Badge>
                     )}
                     <ApproverDecision approver={approver} level={level} />
                     {onRemove && waiting && (
-                        <Tooltip label={`Remove ${approver.name}`}>
+                        <Tooltip label={t("approvalTimeline.remove", { name: approver.name })}>
                             <Button
                                 size="compact-xs"
                                 variant="subtle"
                                 color="red"
                                 onClick={onRemove}
-                                aria-label={`Remove ${approver.name}`}
+                                aria-label={t("approvalTimeline.remove", { name: approver.name })}
                             >
                                 <IconUserMinus size={14} />
                             </Button>
@@ -250,8 +264,14 @@ function ApproverRow({
 }
 
 function levelDates(level: Level) {
-    if (level.completed_at) return `Completed ${formatDate(level.completed_at)}`;
-    if (level.activated_at) return `Started ${formatDate(level.activated_at)}`;
+    if (level.completed_at)
+        return i18n.t("workflows:approvalTimeline.completed", {
+            completedAt: formatDate(level.completed_at),
+        });
+    if (level.activated_at)
+        return i18n.t("workflows:approvalTimeline.started", {
+            activatedAt: formatDate(level.activated_at),
+        });
 
     return null;
 }
@@ -272,6 +292,8 @@ export default function ApprovalTimeline({
     onRemove?: (approver: Approver, level: Level) => void;
     onAdd?: (level: Level) => void;
 }) {
+    const { t } = useTranslation("workflows");
+
     const { user_id: userId } = useSharedPageProps();
     const reached = levels.filter(
         (level) => level.status === "approved" || level.status === "active",
@@ -280,7 +302,7 @@ export default function ApprovalTimeline({
     if (levels.length === 0) {
         return (
             <Text size="sm" c="dimmed">
-                This workflow has no approval levels yet.
+                {t("approvalTimeline.thisWorkflowHasNo")}
             </Text>
         );
     }
@@ -325,7 +347,7 @@ export default function ApprovalTimeline({
                                     leftSection={<IconUserPlus size={14} />}
                                     onClick={() => onAdd(level)}
                                 >
-                                    Add signatory
+                                    {t("approvalTimeline.addSignatory")}
                                 </Button>
                             </Group>
                         )}

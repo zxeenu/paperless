@@ -6,6 +6,8 @@ import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min?url";
 import type { RenderTask } from "pdfjs-dist/types/src/display/api";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { useTranslation } from "react-i18next";
+
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 export interface ReviewBox {
@@ -35,6 +37,8 @@ export default function PdfReviewViewer<Placed extends ReviewBox>({
     page,
     onPageChange,
 }: PdfReviewViewerProps<Placed>) {
+    const { t } = useTranslation("workflows");
+
     const containerRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [width, setWidth] = useState(0);
@@ -72,7 +76,7 @@ export default function PdfReviewViewer<Placed extends ReviewBox>({
                     setError(
                         loadError instanceof Error
                             ? loadError.message
-                            : "The PDF could not be opened.",
+                            : t("pdfReviewViewer.thePdfCouldNot"),
                     );
                 }
             });
@@ -81,7 +85,7 @@ export default function PdfReviewViewer<Placed extends ReviewBox>({
             cancelled = true;
             void loadingTask.destroy();
         };
-    }, [url]);
+    }, [url, t]);
 
     useEffect(() => {
         const canvas = canvasRef.current;
@@ -116,14 +120,14 @@ export default function PdfReviewViewer<Placed extends ReviewBox>({
                 )
                     return;
 
-                setError("This page could not be shown.");
+                setError(t("pdfReviewViewer.thisPageCouldNot"));
             });
 
         return () => {
             cancelled = true;
             renderTask?.cancel();
         };
-    }, [pdf, page, width]);
+    }, [pdf, page, width, t]);
 
     const pageCount = pdf?.numPages ?? 0;
     const pageBoxes = boxes.filter((box) => box.page === page);
@@ -132,12 +136,14 @@ export default function PdfReviewViewer<Placed extends ReviewBox>({
         <Paper withBorder radius="sm" p="sm">
             <Group justify="space-between" mb="sm">
                 <Text size="sm" c="dimmed">
-                    {pageCount ? `Page ${page} of ${pageCount}` : "Opening document…"}
+                    {pageCount
+                        ? t("pdfReviewViewer.pageOf", { page, pageCount })
+                        : t("pdfReviewViewer.openingDocument")}
                 </Text>
                 <Group gap={4}>
                     <ActionIcon
                         variant="default"
-                        aria-label="Previous page"
+                        aria-label={t("pdfReviewViewer.previousPage")}
                         disabled={page <= 1}
                         onClick={() => onPageChange(page - 1)}
                     >
@@ -145,7 +151,7 @@ export default function PdfReviewViewer<Placed extends ReviewBox>({
                     </ActionIcon>
                     <ActionIcon
                         variant="default"
-                        aria-label="Next page"
+                        aria-label={t("pdfReviewViewer.nextPage")}
                         disabled={!pageCount || page >= pageCount}
                         onClick={() => onPageChange(page + 1)}
                     >

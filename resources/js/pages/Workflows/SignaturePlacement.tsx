@@ -32,6 +32,7 @@ import {
     useRef,
     useState,
 } from "react";
+import { useTranslation } from "react-i18next";
 import DocumentId from "@/components/DocumentId";
 import type {
     WorkflowLevel,
@@ -60,6 +61,8 @@ export default function SignaturePlacementPage({
     fields: savedFields,
     running,
 }: PageProps) {
+    const { t } = useTranslation("workflows");
+
     // The placement UI identifies people by user; the server stores boxes per participant.
     // Each user appears in a workflow once, so the two map one to one.
     const participants = useMemo(
@@ -184,24 +187,24 @@ export default function SignaturePlacementPage({
             )
             .map((person) => person.name);
         if (placing.length === 0) {
-            setSaveError("Place at least one box for a new signatory before saving.");
+            setSaveError(t("signaturePlacement.placeAtLeastOne"));
             return;
         }
 
         modals.openConfirmModal({
-            title: "Save these boxes for good?",
+            title: t("signaturePlacement.saveTheseBoxesFor"),
             children: (
                 <Stack gap="xs">
                     <Text size="sm">
-                        You're saving the signature boxes for {placing.join(", ")}.
+                        {t("signaturePlacement.savingFor", { names: placing.join(", ") })}
                     </Text>
-                    <Text size="sm">
-                        This workflow is running, so once saved they can't be moved, resized or
-                        removed. Check each box is where it should be.
-                    </Text>
+                    <Text size="sm">{t("signaturePlacement.thisWorkflowIsRunning")}</Text>
                 </Stack>
             ),
-            labels: { confirm: "Save for good", cancel: "Keep editing" },
+            labels: {
+                confirm: t("signaturePlacement.saveForGood"),
+                cancel: t("signaturePlacement.keepEditing"),
+            },
             confirmProps: { color: "orange" },
             onConfirm: () => void persistPlacement(),
         });
@@ -244,7 +247,7 @@ export default function SignaturePlacementPage({
             });
 
             if (error || !data) {
-                throw new Error(error?.message ?? "Could not save the placement.");
+                throw new Error(error?.message ?? t("signaturePlacement.couldNotSaveThe"));
             }
 
             setFieldsState(toSignatureFields(data.fields));
@@ -252,7 +255,7 @@ export default function SignaturePlacementPage({
             if (running) router.visit(`/workflows/${workflow.id}/approvals`);
         } catch (caught) {
             setSaveError(
-                caught instanceof Error ? caught.message : "Could not save the placement.",
+                caught instanceof Error ? caught.message : t("signaturePlacement.couldNotSaveThe"),
             );
         } finally {
             setSaving(false);
@@ -261,7 +264,7 @@ export default function SignaturePlacementPage({
 
     // The server checks what's saved, so unsaved boxes have to be saved first.
     const startBlockedReason = dirty
-        ? "Save your placement before starting."
+        ? t("signaturePlacement.saveYourPlacementBefore")
         : allPlacementComplete
           ? null
           : describeMissingBoxes(
@@ -280,7 +283,7 @@ export default function SignaturePlacementPage({
             }
         } catch (caught) {
             setStartError(
-                caught instanceof Error ? caught.message : "Could not start the workflow.",
+                caught instanceof Error ? caught.message : t("signaturePlacement.couldNotStartThe"),
             );
         } finally {
             setStarting(false);
@@ -288,7 +291,7 @@ export default function SignaturePlacementPage({
     }
 
     function returnToDocuments() {
-        if (dirty && !window.confirm("You have unsaved placement changes. Leave anyway?")) return;
+        if (dirty && !window.confirm(t("signaturePlacement.youHaveUnsavedPlacement"))) return;
 
         router.visit(running ? `/workflows/${workflow.id}/approvals` : "/documents");
     }
@@ -302,7 +305,7 @@ export default function SignaturePlacementPage({
                     </ThemeIcon>
                     <Box style={{ minWidth: 0 }}>
                         <Title order={2} fz={{ base: "h3", sm: "h2" }}>
-                            Place signature fields
+                            {t("signaturePlacement.placeSignatureFields")}
                         </Title>
                         <Text size="sm" c="dimmed" lineClamp={1}>
                             {workflow.name} · {document.original_filename}
@@ -311,7 +314,7 @@ export default function SignaturePlacementPage({
                     </Box>
                 </Group>
                 <Badge color={dirty ? "yellow" : "green"} variant="light" style={{ flexShrink: 0 }}>
-                    {dirty ? "Unsaved changes" : "Saved"}
+                    {dirty ? t("signaturePlacement.unsavedChanges") : t("signaturePlacement.saved")}
                 </Badge>
             </Group>
 
@@ -323,24 +326,30 @@ export default function SignaturePlacementPage({
                         </ThemeIcon>
                         <Box style={{ minWidth: 0 }}>
                             <Text size="sm" fw={600}>
-                                Signature placement
+                                {t("signaturePlacement.signaturePlacement")}
                             </Text>
                             <Text size="xs" c="dimmed">
                                 {touch
-                                    ? "Choose who you're placing for, pick Place on page or Place on all pages, then tap the document. Use Select to move or resize boxes, and long-press for quick actions."
-                                    : "Choose a signatory in the sidebar, then use Place on page for the current page or Place on all pages to repeat a box on every page. Select mode lets you move, resize and delete boxes. Right-click the document for quick actions, or remove all of a signatory's boxes from their row in the sidebar."}
+                                    ? t("signaturePlacement.chooseWhoYouRe")
+                                    : t("signaturePlacement.chooseASignatoryIn")}
                             </Text>
                         </Box>
                     </Group>
                     <Group gap="xs">
                         <Badge variant="light">
-                            {assignedSignatories.length}/{signatories.length} people
+                            {t("signaturePlacement.people", {
+                                length: assignedSignatories.length,
+                                length2: signatories.length,
+                            })}
                         </Badge>
                         <Badge
                             variant="light"
                             color={completedLevels.length === levels.length ? "teal" : "gray"}
                         >
-                            {completedLevels.length}/{levels.length} levels
+                            {t("signaturePlacement.levels", {
+                                length: completedLevels.length,
+                                length2: levels.length,
+                            })}
                         </Badge>
                     </Group>
                 </Group>
@@ -370,7 +379,10 @@ export default function SignaturePlacementPage({
                         if (count === 0 || !person) return;
                         if (
                             !window.confirm(
-                                `Remove all ${count} signature box${count === 1 ? "" : "es"} for ${person.name}?`,
+                                t("signaturePlacement.removeAllBoxes", {
+                                    count,
+                                    name: person.name,
+                                }),
                             )
                         )
                             return;
@@ -410,28 +422,25 @@ export default function SignaturePlacementPage({
             </Box>
 
             {running && (
-                <Alert color="orange" title="Saved boxes can't be changed">
-                    This workflow is running, so only signatories added since it started can get
-                    boxes here, and once you save a signatory's boxes they're final: they can't be
-                    moved, resized or removed afterwards. Everyone else's boxes are shown faded and
-                    stay where they are.
+                <Alert color="orange" title={t("signaturePlacement.savedBoxesCanT")}>
+                    {t("signaturePlacement.thisWorkflowIsRunning2")}
                 </Alert>
             )}
 
             {!running && allPlacementComplete && (
-                <Alert color="teal" title="All signatories have signature boxes">
-                    Every person in the workflow has at least one signature box.
+                <Alert color="teal" title={t("signaturePlacement.allSignatoriesHaveSignature")}>
+                    {t("signaturePlacement.everyPersonInThe")}
                 </Alert>
             )}
 
             {startError && (
-                <Alert color="red" title="Workflow not started">
+                <Alert color="red" title={t("signaturePlacement.workflowNotStarted")}>
                     {startError}
                 </Alert>
             )}
 
             {saveError && (
-                <Alert color="red" title="Placement not saved">
+                <Alert color="red" title={t("signaturePlacement.placementNotSaved")}>
                     {saveError}
                 </Alert>
             )}
@@ -442,7 +451,9 @@ export default function SignaturePlacementPage({
                     leftSection={<IconArrowLeft size={16} />}
                     onClick={returnToDocuments}
                 >
-                    {running ? "Back to approvals" : "Back to documents"}
+                    {running
+                        ? t("signaturePlacement.backToApprovals")
+                        : t("signaturePlacement.backToDocuments")}
                 </Button>
                 <Group gap="sm">
                     <Button
@@ -453,7 +464,9 @@ export default function SignaturePlacementPage({
                         loading={saving}
                         onClick={savePlacement}
                     >
-                        {running ? "Save boxes for good" : "Save placement"}
+                        {running
+                            ? t("signaturePlacement.saveBoxesForGood")
+                            : t("signaturePlacement.savePlacement")}
                     </Button>
                     {!running && (
                         <Tooltip
@@ -471,7 +484,7 @@ export default function SignaturePlacementPage({
                                     loading={starting}
                                     onClick={start}
                                 >
-                                    Start workflow
+                                    {t("signaturePlacement.startWorkflow")}
                                 </Button>
                             </span>
                         </Tooltip>
@@ -492,6 +505,8 @@ function PaneDivider({
     onResize: (width: number) => void;
     onReset: () => void;
 }) {
+    const { t } = useTranslation("workflows");
+
     const drag = useRef<{ startX: number; startWidth: number } | null>(null);
     const [active, setActive] = useState(false);
     const [hovered, setHovered] = useState(false);
@@ -539,12 +554,12 @@ function PaneDivider({
         <div
             role="separator"
             aria-orientation="vertical"
-            aria-label="Resize sidebar"
+            aria-label={t("signaturePlacement.resizeSidebar")}
             aria-valuenow={width}
             aria-valuemin={SIDEBAR_WIDTH.min}
             aria-valuemax={SIDEBAR_WIDTH.max}
             tabIndex={0}
-            title="Drag to resize. Double-click to reset."
+            title={t("signaturePlacement.dragToResizeDouble")}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}

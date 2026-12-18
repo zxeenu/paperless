@@ -3,9 +3,13 @@ import { initReactI18next } from "react-i18next";
 import dvCommon from "./dv/common.json";
 import dvDocuments from "./dv/documents.json";
 import dvLayout from "./dv/layout.json";
+import dvSignatures from "./dv/signatures.json";
+import dvWorkflows from "./dv/workflows.json";
 import common from "./en/common.json";
 import documents from "./en/documents.json";
 import layout from "./en/layout.json";
+import signatures from "./en/signatures.json";
+import workflows from "./en/workflows.json";
 
 /**
  * Every interface string, by language and namespace. English is the source and the fallback: a
@@ -13,8 +17,14 @@ import layout from "./en/layout.json";
  * shared across areas, such as Cancel, goes in `common`.
  */
 export const resources = {
-    en: { common, layout, documents },
-    dv: { common: dvCommon, layout: dvLayout, documents: dvDocuments },
+    en: { common, layout, documents, workflows, signatures },
+    dv: {
+        common: dvCommon,
+        layout: dvLayout,
+        documents: dvDocuments,
+        workflows: dvWorkflows,
+        signatures: dvSignatures,
+    },
 } as const;
 
 export type Language = keyof typeof resources;

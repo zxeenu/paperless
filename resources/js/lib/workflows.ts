@@ -1,42 +1,45 @@
 import { router } from "@inertiajs/react";
 import { modals } from "@mantine/modals";
+import i18n from "@/i18n";
 import { api } from "@/lib/api";
 import type { components } from "@/types/api";
-
 export type WorkflowStatus = components["schemas"]["WorkflowStatus"];
 export type WorkflowType = components["schemas"]["WorkflowType"];
 
 export const WORKFLOW_STATUSES: Record<WorkflowStatus, { label: string; color: string }> = {
-    draft: { label: "Draft", color: "gray" },
-    pending: { label: "In progress", color: "blue" },
-    recall_pending: { label: "Recall requested", color: "orange" },
-    approved: { label: "Approved", color: "teal" },
-    rejected: { label: "Rejected", color: "red" },
-    recalled: { label: "Recalled", color: "grape" },
-    cancelled: { label: "Cancelled", color: "dark" },
+    draft: { label: i18n.t("workflows:workflows.draft"), color: "gray" },
+    pending: { label: i18n.t("workflows:workflows.inProgress"), color: "blue" },
+    recall_pending: { label: i18n.t("workflows:workflows.recallRequested"), color: "orange" },
+    approved: { label: i18n.t("workflows:workflows.approved"), color: "teal" },
+    rejected: { label: i18n.t("workflows:workflows.rejected"), color: "red" },
+    recalled: { label: i18n.t("workflows:workflows.recalled"), color: "grape" },
+    cancelled: { label: i18n.t("workflows:workflows.cancelled"), color: "dark" },
 };
 
 export const WORKFLOW_TYPES: Record<WorkflowType, { label: string }> = {
-    electronic_signature: { label: "Electronic signature" },
+    electronic_signature: { label: i18n.t("workflows:workflows.electronicSignature") },
 };
 
 /** "Aisha still needs a signature box", or the same for a few people at once. */
 export function describeMissingBoxes(names: string[]): string {
     const [first, second, ...rest] = names;
 
-    if (!first) return "Every signatory has a signature box.";
-    if (!second) return `${first} still needs a signature box.`;
-    if (rest.length === 0) return `${first} and ${second} still need signature boxes.`;
+    if (!first) return i18n.t("workflows:workflows.everySignatoryHasA");
+    if (!second) return i18n.t("workflows:workflows.missingOne", { name: first });
+    if (rest.length === 0) return i18n.t("workflows:workflows.missingTwo", { first, second });
 
-    return `${first}, ${second} and ${rest.length} ${rest.length === 1 ? "other" : "others"} still need signature boxes.`;
+    return i18n.t("workflows:workflows.missingMany", { first, second, count: rest.length });
 }
 
 function confirmStart(subject: string) {
     return new Promise<boolean>((resolve) => {
         modals.openConfirmModal({
-            title: "Start this workflow?",
-            children: `${subject} will go to its first level of signatories. Levels and signature boxes can't be changed once it has started.`,
-            labels: { confirm: "Start workflow", cancel: "Not yet" },
+            title: i18n.t("workflows:workflows.startThisWorkflow"),
+            children: i18n.t("workflows:workflows.willGoToIts", { subject }),
+            labels: {
+                confirm: i18n.t("workflows:workflows.startWorkflow"),
+                cancel: i18n.t("workflows:workflows.notYet"),
+            },
             onConfirm: () => resolve(true),
             onCancel: () => resolve(false),
             onClose: () => resolve(false),
@@ -58,7 +61,7 @@ export async function startWorkflow(workflow: { id: string; subject: string }): 
     });
 
     if (error || !data) {
-        throw new Error(error?.message ?? "Could not start the workflow.");
+        throw new Error(error?.message ?? i18n.t("workflows:workflows.couldNotStartThe"));
     }
 
     // The server tells the user and the first signatories over Reverb.
@@ -71,9 +74,12 @@ export async function startWorkflow(workflow: { id: string; subject: string }): 
  */
 export function discardWorkflow(workflow: { id: string; subject: string }) {
     modals.openConfirmModal({
-        title: "Discard this draft?",
-        children: `${workflow.subject} will be thrown away with its levels and signature boxes. Nobody has been asked to sign it yet, and its document is free for a new workflow.`,
-        labels: { confirm: "Discard draft", cancel: "Keep it" },
+        title: i18n.t("workflows:workflows.discardThisDraft"),
+        children: i18n.t("workflows:workflows.willBeThrownAway", { subject: workflow.subject }),
+        labels: {
+            confirm: i18n.t("workflows:workflows.discardDraft"),
+            cancel: i18n.t("workflows:workflows.keepIt"),
+        },
         confirmProps: { color: "red" },
         onConfirm: () => router.delete(`/workflows/${workflow.id}`, { preserveScroll: true }),
     });

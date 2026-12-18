@@ -37,6 +37,7 @@ import * as pdfjs from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min?url";
 import type { RenderTask } from "pdfjs-dist/types/src/display/api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
     Group as KonvaGroup,
     Image as KonvaImage,
@@ -48,6 +49,7 @@ import {
 } from "react-konva";
 import { ActionMenuItems, type ActionSection } from "@/components/ActionMenu";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
+import i18n from "@/i18n";
 import { documentFileUrl } from "@/lib/documents";
 import type { components } from "@/types/api";
 
@@ -95,10 +97,26 @@ export type BoxType = components["schemas"]["WorkflowFieldType"];
  */
 function boxTypes(organizationZone: string): { value: BoxType; label: string; noun: string }[] {
     return [
-        { value: "signature", label: "Signature", noun: "signature box" },
-        { value: "date", label: `Date signed (${organizationZone})`, noun: "date box" },
-        { value: "date_utc", label: "Date signed (UTC)", noun: "UTC date box" },
-        { value: "text", label: "Text", noun: "text box" },
+        {
+            value: "signature",
+            label: i18n.t("workflows:pdfSignaturePlacement.signature"),
+            noun: i18n.t("workflows:pdfSignaturePlacement.signatureBox"),
+        },
+        {
+            value: "date",
+            label: i18n.t("workflows:pdfSignaturePlacement.dateSigned", { organizationZone }),
+            noun: i18n.t("workflows:pdfSignaturePlacement.dateBox"),
+        },
+        {
+            value: "date_utc",
+            label: i18n.t("workflows:pdfSignaturePlacement.dateSignedUtc"),
+            noun: i18n.t("workflows:pdfSignaturePlacement.utcDateBox"),
+        },
+        {
+            value: "text",
+            label: i18n.t("workflows:pdfSignaturePlacement.text"),
+            noun: i18n.t("workflows:pdfSignaturePlacement.textBox"),
+        },
     ];
 }
 
@@ -124,15 +142,23 @@ const BOX_SIZES = {
 type BoxSizeName = keyof typeof BOX_SIZES;
 
 const BOX_SIZE_OPTIONS: { value: BoxSizeName; label: string }[] = [
-    { value: "small", label: "Small" },
-    { value: "medium", label: "Medium" },
-    { value: "large", label: "Large" },
+    { value: "small", label: i18n.t("workflows:pdfSignaturePlacement.small") },
+    { value: "medium", label: i18n.t("workflows:pdfSignaturePlacement.medium") },
+    { value: "large", label: i18n.t("workflows:pdfSignaturePlacement.large") },
 ];
 
 const CURSOR_MODES: { value: CursorMode; label: string; icon: typeof IconPointer }[] = [
-    { value: "select", label: "Select", icon: IconPointer },
-    { value: "add", label: "Place on page", icon: IconSquarePlus },
-    { value: "add-all", label: "Place on all pages", icon: IconLayersOff },
+    { value: "select", label: i18n.t("workflows:pdfSignaturePlacement.select"), icon: IconPointer },
+    {
+        value: "add",
+        label: i18n.t("workflows:pdfSignaturePlacement.placeOnPage"),
+        icon: IconSquarePlus,
+    },
+    {
+        value: "add-all",
+        label: i18n.t("workflows:pdfSignaturePlacement.placeOnAllPages"),
+        icon: IconLayersOff,
+    },
 ];
 
 type ContextMenuState = {
@@ -170,6 +196,8 @@ export default function PdfSignaturePlacement({
     selectedSignatory,
     onSelectedSignatoryChange,
 }: PdfSignaturePlacementProps) {
+    const { t } = useTranslation("workflows");
+
     const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
     const [pageNumber, setPageNumber] = useState(1);
     const [pageDimensions, setPageDimensions] = useState<PageDimensions | null>(null);
@@ -213,7 +241,6 @@ export default function PdfSignaturePlacement({
     const narrow = useMediaQuery("(max-width: 48em)", false);
     // Room left beside the page; wide screens keep space for a scrollbar.
     const pageGutter = narrow ? 4 : 32;
-    const tapVerb = touch ? "Tap" : "Click";
 
     const pdfQuery = useQuery({
         queryKey: ["document-pdf", documentId],
@@ -221,7 +248,7 @@ export default function PdfSignaturePlacement({
             const response = await fetch(documentFileUrl(String(documentId)), { signal });
 
             if (!response.ok) {
-                throw new Error("Unable to download the PDF.");
+                throw new Error(t("pdfSignaturePlacement.unableToDownloadThe"));
             }
 
             return response.arrayBuffer();
@@ -237,7 +264,7 @@ export default function PdfSignaturePlacement({
         (preparationError instanceof Error
             ? preparationError.message
             : preparationError
-              ? "The document could not be prepared."
+              ? t("pdfSignaturePlacement.theDocumentCouldNot")
               : null);
 
     const documentReady = pdf !== null;
@@ -296,7 +323,9 @@ export default function PdfSignaturePlacement({
                 if (cancelled) return;
 
                 setRenderError(
-                    loadError instanceof Error ? loadError.message : "The PDF could not be opened.",
+                    loadError instanceof Error
+                        ? loadError.message
+                        : t("pdfSignaturePlacement.thePdfCouldNot"),
                 );
             });
 
@@ -304,7 +333,7 @@ export default function PdfSignaturePlacement({
             cancelled = true;
             void loadingTask.destroy();
         };
-    }, [pdfQuery.data]);
+    }, [pdfQuery.data, t]);
 
     useEffect(() => {
         let cancelled = false;
@@ -341,7 +370,7 @@ export default function PdfSignaturePlacement({
 
                 const context = canvas.getContext("2d");
                 if (!context) {
-                    throw new Error("Unable to create the PDF preview canvas.");
+                    throw new Error(t("pdfSignaturePlacement.unableToCreateThe"));
                 }
 
                 renderTask = page.render({
@@ -370,7 +399,7 @@ export default function PdfSignaturePlacement({
                     setRenderError(
                         pageError instanceof Error
                             ? pageError.message
-                            : "Unable to render this PDF page.",
+                            : t("pdfSignaturePlacement.unableToRenderThis"),
                     );
                 }
             } finally {
@@ -384,7 +413,7 @@ export default function PdfSignaturePlacement({
             cancelled = true;
             renderTask?.cancel();
         };
-    }, [pdf, pageNumber, zoom, renderWidth, pageGutter]);
+    }, [pdf, pageNumber, zoom, renderWidth, pageGutter, t]);
 
     useEffect(() => {
         const transformer = transformerRef.current;
@@ -661,7 +690,7 @@ export default function PdfSignaturePlacement({
             actions: [
                 ...BOX_SIZE_OPTIONS.map(({ value, label }) => ({
                     key: `resize-${value}`,
-                    label: `Resize to ${label.toLowerCase()}`,
+                    label: t("pdfSignaturePlacement.resizeTo", { size: label.toLowerCase() }),
                     icon: <IconResize size={15} />,
                     checked: (target: CanvasTarget) =>
                         target.field?.width === BOX_SIZES[value].width &&
@@ -672,7 +701,7 @@ export default function PdfSignaturePlacement({
                 })),
                 ...BOX_TYPES.map(({ value, label }) => ({
                     key: `type-${value}`,
-                    label: `Make it a ${label.toLowerCase()} box`,
+                    label: t("pdfSignaturePlacement.makeItABox", { kind: label.toLowerCase() }),
                     icon: <IconForms size={15} />,
                     checked: (target: CanvasTarget) => target.field?.type === value,
                     run: (target: CanvasTarget) => {
@@ -681,7 +710,7 @@ export default function PdfSignaturePlacement({
                 })),
                 {
                     key: "required",
-                    label: "Must be filled in",
+                    label: t("pdfSignaturePlacement.mustBeFilledIn"),
                     icon: <IconAsterisk size={15} />,
                     hidden: (target: CanvasTarget) => target.field?.type !== "text",
                     checked: (target: CanvasTarget) => Boolean(target.field?.required),
@@ -692,7 +721,7 @@ export default function PdfSignaturePlacement({
                 },
                 {
                     key: "delete-box",
-                    label: "Delete box",
+                    label: t("pdfSignaturePlacement.deleteBox"),
                     icon: <IconTrash size={15} />,
                     color: "red",
                     run: (target) => {
@@ -708,28 +737,32 @@ export default function PdfSignaturePlacement({
         {
             label: () =>
                 selectedSignatoryDetails
-                    ? `Place for ${selectedSignatoryDetails.name}`
-                    : `Place a ${boxType(newBoxType).noun}`,
+                    ? t("pdfSignaturePlacement.placeFor", { name: selectedSignatoryDetails.name })
+                    : t("pdfSignaturePlacement.placeA", { noun: boxType(newBoxType).noun }),
             hidden: (target) => target.field !== null,
             actions: [
                 {
                     key: "add-here",
-                    label: "Add box here",
+                    label: t("pdfSignaturePlacement.addBoxHere"),
                     icon: <IconSquarePlus size={15} />,
-                    disabled: () => !selectedSignatoryDetails && "Choose a signatory first.",
+                    disabled: () =>
+                        !selectedSignatoryDetails &&
+                        t("pdfSignaturePlacement.chooseASignatoryFirst"),
                     run: (target) => addFieldAt(target, false),
                 },
                 {
                     key: "add-here-every-page",
-                    label: "Add box here on every page",
+                    label: t("pdfSignaturePlacement.addBoxHereOn"),
                     icon: <IconLayersOff size={15} />,
-                    disabled: () => !selectedSignatoryDetails && "Choose a signatory first.",
+                    disabled: () =>
+                        !selectedSignatoryDetails &&
+                        t("pdfSignaturePlacement.chooseASignatoryFirst"),
                     run: (target) => addFieldAt(target, true),
                 },
             ],
         },
         {
-            label: "New box type",
+            label: t("pdfSignaturePlacement.newBoxType"),
             hidden: (target) => target.field !== null,
             actions: BOX_TYPES.map(({ value, label }) => ({
                 key: `new-type-${value}`,
@@ -740,7 +773,7 @@ export default function PdfSignaturePlacement({
             })),
         },
         {
-            label: "New box size",
+            label: t("pdfSignaturePlacement.newBoxSize"),
             hidden: (target) => target.field !== null,
             actions: BOX_SIZE_OPTIONS.map(({ value, label }) => ({
                 key: `new-size-${value}`,
@@ -751,7 +784,7 @@ export default function PdfSignaturePlacement({
             })),
         },
         {
-            label: "Cursor mode",
+            label: t("pdfSignaturePlacement.cursorMode"),
             actions: CURSOR_MODES.map(({ value, label, icon: Icon }) => ({
                 key: `mode-${value}`,
                 label,
@@ -775,7 +808,7 @@ export default function PdfSignaturePlacement({
 
                     {documentReady ? (
                         <Badge variant="light">
-                            {pdf.numPages} {pdf.numPages === 1 ? "page" : "pages"}
+                            {t("pdfSignaturePlacement.pageCount", { count: pdf.numPages })}
                         </Badge>
                     ) : (
                         <Skeleton width={64} height={22} radius="xl" visible={preparingDocument} />
@@ -787,10 +820,10 @@ export default function PdfSignaturePlacement({
                 {documentReady ? (
                     <Group justify="space-between" align="center" wrap="nowrap" gap="xs">
                         <Group gap={narrow ? 4 : "xs"} wrap="nowrap">
-                            <Tooltip label="Zoom out">
+                            <Tooltip label={t("pdfSignaturePlacement.zoomOut")}>
                                 <ActionIcon
                                     variant="default"
-                                    aria-label="Zoom out"
+                                    aria-label={t("pdfSignaturePlacement.zoomOut")}
                                     disabled={zoom <= 0.6}
                                     onClick={() => setZoom((value) => Math.max(0.6, value - 0.1))}
                                 >
@@ -802,10 +835,10 @@ export default function PdfSignaturePlacement({
                                 {Math.round(zoom * 100)}%
                             </Text>
 
-                            <Tooltip label="Zoom in">
+                            <Tooltip label={t("pdfSignaturePlacement.zoomIn")}>
                                 <ActionIcon
                                     variant="default"
-                                    aria-label="Zoom in"
+                                    aria-label={t("pdfSignaturePlacement.zoomIn")}
                                     disabled={zoom >= 1.8}
                                     onClick={() => setZoom((value) => Math.min(1.8, value + 0.1))}
                                 >
@@ -817,7 +850,7 @@ export default function PdfSignaturePlacement({
                         <Group gap={narrow ? 4 : 6} wrap="nowrap">
                             <ActionIcon
                                 variant="default"
-                                aria-label="Previous page"
+                                aria-label={t("pdfSignaturePlacement.previousPage")}
                                 disabled={pageNumber <= 1}
                                 onClick={() => setPageNumber((value) => Math.max(1, value - 1))}
                             >
@@ -825,13 +858,17 @@ export default function PdfSignaturePlacement({
                             </ActionIcon>
 
                             <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
-                                {narrow ? "" : "Page "}
-                                {pageNumber} of {pdf.numPages}
+                                {t(
+                                    narrow
+                                        ? "pdfSignaturePlacement.pageOfShort"
+                                        : "pdfSignaturePlacement.pageOf",
+                                    { page: pageNumber, total: pdf.numPages },
+                                )}
                             </Text>
 
                             <ActionIcon
                                 variant="default"
-                                aria-label="Next page"
+                                aria-label={t("pdfSignaturePlacement.nextPage")}
                                 disabled={pageNumber >= pdf.numPages}
                                 onClick={() =>
                                     setPageNumber((value) => Math.min(pdf.numPages, value + 1))
@@ -862,7 +899,7 @@ export default function PdfSignaturePlacement({
                 <Alert
                     color="red"
                     icon={<IconAlertCircle size={16} />}
-                    title="PDF preview unavailable"
+                    title={t("pdfSignaturePlacement.pdfPreviewUnavailable")}
                 >
                     {error}
                 </Alert>
@@ -1105,8 +1142,10 @@ export default function PdfSignaturePlacement({
                                         );
                                         const scope =
                                             cursorMode === "add-all"
-                                                ? `All ${pdf?.numPages ?? ""} pages`
-                                                : "This page only";
+                                                ? t("pdfSignaturePlacement.allPages", {
+                                                      count: pdf?.numPages ?? 0,
+                                                  })
+                                                : t("pdfSignaturePlacement.thisPageOnly");
 
                                         return (
                                             <KonvaGroup listening={false} x={x} y={y}>
@@ -1210,7 +1249,7 @@ export default function PdfSignaturePlacement({
                         }}
                     >
                         <Text size="sm" c="dimmed" ta="center">
-                            No PDF page to display.
+                            {t("pdfSignaturePlacement.noPdfPageTo")}
                         </Text>
                     </Box>
                 )}
@@ -1222,23 +1261,39 @@ export default function PdfSignaturePlacement({
                         <Group justify="space-between" align="center" wrap="wrap">
                             <Box>
                                 <Text size="sm" fw={600}>
-                                    Cursor mode
+                                    {t("pdfSignaturePlacement.cursorMode")}
                                 </Text>
 
                                 <Text size="xs" c="dimmed">
                                     {cursorMode === "select"
-                                        ? "Select boxes to move, resize or delete them."
+                                        ? t("pdfSignaturePlacement.selectBoxesToMove")
                                         : selectedSignatoryDetails
                                           ? cursorMode === "add-all"
-                                              ? `${tapVerb} once to place a ${boxType(newBoxType).noun} for ${selectedSignatoryDetails.name} at the same position on every page.`
-                                              : `${tapVerb} the PDF to place a ${boxType(newBoxType).noun} for ${selectedSignatoryDetails.name} on this page.`
-                                          : "Choose a signatory before adding a box."}
+                                              ? t(
+                                                    touch
+                                                        ? "pdfSignaturePlacement.tapOnceToPlace"
+                                                        : "pdfSignaturePlacement.clickOnceToPlace",
+                                                    {
+                                                        noun: boxType(newBoxType).noun,
+                                                        name: selectedSignatoryDetails.name,
+                                                    },
+                                                )
+                                              : t(
+                                                    touch
+                                                        ? "pdfSignaturePlacement.tapToPlace"
+                                                        : "pdfSignaturePlacement.clickToPlace",
+                                                    {
+                                                        noun: boxType(newBoxType).noun,
+                                                        name: selectedSignatoryDetails.name,
+                                                    },
+                                                )
+                                          : t("pdfSignaturePlacement.chooseASignatoryBefore")}
                                 </Text>
                             </Box>
 
                             <Group gap="xs" wrap="nowrap" w={narrow ? "100%" : undefined}>
                                 <Select
-                                    aria-label="New box type"
+                                    aria-label={t("pdfSignaturePlacement.newBoxType")}
                                     data={BOX_TYPES.map(({ value, label }) => ({ value, label }))}
                                     value={newBoxType}
                                     onChange={(value) => value && setNewBoxType(value as BoxType)}
@@ -1262,12 +1317,14 @@ export default function PdfSignaturePlacement({
                                     }))}
                                 />
 
-                                <Tooltip label="Delete selected box">
+                                <Tooltip label={t("pdfSignaturePlacement.deleteSelectedBox")}>
                                     <ActionIcon
                                         color="red"
                                         variant="light"
                                         size="lg"
-                                        aria-label="Delete selected signature box"
+                                        aria-label={t(
+                                            "pdfSignaturePlacement.deleteSelectedSignatureBox",
+                                        )}
                                         disabled={cursorMode !== "select" || !selectedField}
                                         onClick={deleteSelectedField}
                                     >
@@ -1281,34 +1338,39 @@ export default function PdfSignaturePlacement({
                             <Text size="xs" c="dimmed">
                                 {touch
                                     ? cursorMode === "select"
-                                        ? "Select mode: tap a box, drag to move it, or use the handles to resize. Long-press a box for more."
+                                        ? t("pdfSignaturePlacement.selectModeTapA")
                                         : cursorMode === "add-all"
-                                          ? "Place on all pages: one tap places a box at the same position on every page. Long-press to change the box size."
-                                          : "Place on page: tap an empty area of the PDF to place a box. Long-press to change the box size."
+                                          ? t("pdfSignaturePlacement.placeOnAllPages2")
+                                          : t("pdfSignaturePlacement.placeOnPageTap")
                                     : cursorMode === "select"
-                                      ? "Select mode: click a box, drag to move, use handles to resize, or press Delete. Right-click for more."
+                                      ? t("pdfSignaturePlacement.selectModeClickA")
                                       : cursorMode === "add-all"
-                                        ? "Place on all pages: one click places a box at the same position on every page. Right-click to change the box size."
-                                        : "Place on page: the preview follows your cursor; click an empty area of the PDF to place it. Right-click to change the box size."}
+                                        ? t("pdfSignaturePlacement.placeOnAllPages3")
+                                        : t("pdfSignaturePlacement.placeOnPageThe")}
                             </Text>
 
                             <Text size="xs" c="dimmed">
-                                {fields.length} field{fields.length === 1 ? "" : "s"} ·{" "}
-                                {currentFields.length} on this page
+                                {t("pdfSignaturePlacement.fieldCount", { count: fields.length })}
+                                {" · "}
+                                {t("pdfSignaturePlacement.onThisPage", {
+                                    count: currentFields.length,
+                                })}
                             </Text>
                         </Group>
 
                         {selectedField && cursorMode === "select" && (
                             <Group gap="md">
                                 <Text size="xs" c="dimmed">
-                                    Selected:{" "}
-                                    {signatories.find(
-                                        (item) => item.id === selectedField.signatoryId,
-                                    )?.name ?? "Signatory"}
-                                    , {boxType(selectedField.type).noun}
+                                    {t("pdfSignaturePlacement.selected", {
+                                        name:
+                                            signatories.find(
+                                                (item) => item.id === selectedField.signatoryId,
+                                            )?.name ?? t("pdfSignaturePlacement.signatory"),
+                                        kind: boxType(selectedField.type).noun,
+                                    })}
                                 </Text>
                                 <Select
-                                    aria-label="Box type"
+                                    aria-label={t("pdfSignaturePlacement.boxType")}
                                     size="xs"
                                     data={BOX_TYPES.map(({ value, label }) => ({ value, label }))}
                                     value={selectedField.type}
@@ -1322,7 +1384,7 @@ export default function PdfSignaturePlacement({
                                 {selectedField.type === "text" && (
                                     <Checkbox
                                         size="xs"
-                                        label="Must be filled in"
+                                        label={t("pdfSignaturePlacement.mustBeFilledIn")}
                                         checked={selectedField.required}
                                         onChange={(event) =>
                                             updateField(selectedField.id, {
@@ -1355,7 +1417,7 @@ export default function PdfSignaturePlacement({
                     </Stack>
                 ) : (
                     <Text size="xs" c="dimmed">
-                        Placement controls are unavailable because the PDF could not be prepared.
+                        {t("pdfSignaturePlacement.placementControlsAreUnavailable")}
                     </Text>
                 )}
             </Paper>

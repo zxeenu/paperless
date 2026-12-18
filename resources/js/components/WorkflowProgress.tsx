@@ -1,4 +1,5 @@
 import { Group, Progress, Stack, Text } from "@mantine/core";
+import { useTranslation } from "react-i18next";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
@@ -6,13 +7,14 @@ type Workflow = components["schemas"]["WorkflowListItem"];
 
 /** Where a workflow stands: not started, how far through its levels, or when it finished. */
 export default function WorkflowProgress({ workflow }: { workflow: Workflow }) {
+    const { t } = useTranslation("workflows");
+
     const { status, signatory_count: signatories, approved_count: approved } = workflow;
 
     if (status === "draft") {
         return (
             <Text size="sm" c="dimmed">
-                Not started · {workflow.level_count}{" "}
-                {workflow.level_count === 1 ? "level" : "levels"}
+                {t("workflowProgress.notStarted", { count: workflow.level_count })}
             </Text>
         );
     }
@@ -20,7 +22,9 @@ export default function WorkflowProgress({ workflow }: { workflow: Workflow }) {
     if (status === "approved") {
         return (
             <Text size="sm" c="dimmed">
-                Completed {formatDate(workflow.completed_at)}
+                {t("workflowProgress.completed", {
+                    completedAt: formatDate(workflow.completed_at),
+                })}
             </Text>
         );
     }
@@ -29,7 +33,10 @@ export default function WorkflowProgress({ workflow }: { workflow: Workflow }) {
         <Stack gap={4} miw={160}>
             <Text size="sm" lineClamp={1}>
                 {workflow.current_level !== null && workflow.current_level !== undefined
-                    ? `Level ${workflow.current_level} of ${workflow.level_count}`
+                    ? t("workflowProgress.levelOf", {
+                          currentLevel: workflow.current_level,
+                          levelCount: workflow.level_count,
+                      })
                     : "—"}
                 {workflow.current_level_name && (
                     <Text span size="sm" c="dimmed">
@@ -46,7 +53,7 @@ export default function WorkflowProgress({ workflow }: { workflow: Workflow }) {
                     style={{ flex: 1 }}
                 />
                 <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
-                    {approved}/{signatories} signed
+                    {t("workflowProgress.signed", { approved, signatories })}
                 </Text>
             </Group>
         </Stack>

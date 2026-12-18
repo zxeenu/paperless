@@ -28,6 +28,7 @@ import {
     IconTrash,
 } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
@@ -35,6 +36,7 @@ import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBad
 import WorkflowChanges from "@/components/WorkflowChanges";
 import WorkflowProgress from "@/components/WorkflowProgress";
 import WorkflowProperties from "@/components/WorkflowProperties";
+import i18n from "@/i18n";
 import { api } from "@/lib/api";
 import { downloadDocument, downloadSignedDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
@@ -63,12 +65,12 @@ const STATUS_FILTERS: WorkflowStatus[] = [
 function workflowActions(inspect: (workflow: Workflow) => void): ActionSection<Workflow>[] {
     return [
         {
-            label: "Signed",
+            label: i18n.t("workflows:index.signed"),
             hidden: (workflow) => !workflow.signed || !workflow.can.download,
             actions: [
                 {
                     key: "download-signed",
-                    label: "Download signed PDF",
+                    label: i18n.t("workflows:index.downloadSignedPdf"),
                     icon: <IconFileCertificate size={16} />,
                     color: "teal",
                     run: (workflow) => downloadSignedDocument(workflow.id),
@@ -76,12 +78,12 @@ function workflowActions(inspect: (workflow: Workflow) => void): ActionSection<W
             ],
         },
         {
-            label: "Draft",
+            label: i18n.t("workflows:index.draft"),
             hidden: (workflow) => !workflow.can.update && !workflow.can.discard,
             actions: [
                 {
                     key: "continue-placement",
-                    label: "Continue signature placement",
+                    label: i18n.t("workflows:index.continueSignaturePlacement"),
                     icon: <IconPencilCheck size={16} />,
                     hidden: (workflow) => !workflow.can.update,
                     run: (workflow) =>
@@ -89,7 +91,7 @@ function workflowActions(inspect: (workflow: Workflow) => void): ActionSection<W
                 },
                 {
                     key: "start",
-                    label: "Start workflow",
+                    label: i18n.t("workflows:index.startWorkflow"),
                     icon: <IconPlayerPlay size={16} />,
                     color: "teal",
                     hidden: (workflow) => !workflow.can.update,
@@ -103,7 +105,7 @@ function workflowActions(inspect: (workflow: Workflow) => void): ActionSection<W
                 },
                 {
                     key: "discard",
-                    label: "Discard draft",
+                    label: i18n.t("workflows:index.discardDraft"),
                     icon: <IconTrash size={16} />,
                     color: "red",
                     hidden: (workflow) => !workflow.can.discard,
@@ -113,12 +115,12 @@ function workflowActions(inspect: (workflow: Workflow) => void): ActionSection<W
             ],
         },
         {
-            label: "Running",
+            label: i18n.t("workflows:index.running"),
             hidden: (workflow) => !workflow.can.place_new_boxes,
             actions: [
                 {
                     key: "place-new-boxes",
-                    label: "Place new signatories' boxes",
+                    label: i18n.t("workflows:index.placeNewSignatoriesBoxes"),
                     icon: <IconPencilCheck size={16} />,
                     run: (workflow) =>
                         router.visit(`/workflows/${workflow.id}/signature-placement`),
@@ -126,28 +128,28 @@ function workflowActions(inspect: (workflow: Workflow) => void): ActionSection<W
             ],
         },
         {
-            label: "Workflow",
+            label: i18n.t("workflows:index.workflow"),
             actions: [
                 {
                     key: "approvals",
-                    label: "View approvals",
+                    label: i18n.t("workflows:index.viewApprovals"),
                     icon: <IconListCheck size={16} />,
                     run: (workflow) => router.visit(`/workflows/${workflow.id}/approvals`),
                 },
                 {
                     key: "properties",
-                    label: "Properties",
+                    label: i18n.t("workflows:index.properties"),
                     icon: <IconInfoCircle size={16} />,
                     run: inspect,
                 },
             ],
         },
         {
-            label: "Document",
+            label: i18n.t("workflows:index.document"),
             actions: [
                 {
                     key: "download",
-                    label: "Download document",
+                    label: i18n.t("workflows:index.downloadDocument"),
                     icon: <IconDownload size={16} />,
                     hidden: (workflow) => !workflow.can.download,
                     run: (workflow) => downloadDocument(workflow.document.id),
@@ -164,6 +166,8 @@ function WorkflowRow({
     workflow: Workflow;
     actions: ActionSection<Workflow>[];
 }) {
+    const { t } = useTranslation("workflows");
+
     return (
         <Table.Tr>
             <Table.Td>
@@ -201,12 +205,16 @@ function WorkflowRow({
                     {formatDate(workflow.created_at)}
                 </Text>
                 <Text size="xs" c="dimmed" lineClamp={1}>
-                    by {workflow.created_by.name}
+                    {t("index.by", { name: workflow.created_by.name })}
                 </Text>
             </Table.Td>
             <Table.Td>
                 <Group justify="flex-end">
-                    <ActionMenu item={workflow} sections={actions} label="Workflow actions" />
+                    <ActionMenu
+                        item={workflow}
+                        sections={actions}
+                        label={t("index.workflowActions")}
+                    />
                 </Group>
             </Table.Td>
         </Table.Tr>
@@ -220,6 +228,8 @@ function MobileWorkflowRow({
     workflow: Workflow;
     actions: ActionSection<Workflow>[];
 }) {
+    const { t } = useTranslation("workflows");
+
     return (
         <Paper withBorder radius="sm" p="sm">
             <Stack gap="sm">
@@ -240,7 +250,11 @@ function MobileWorkflowRow({
                         </Text>
                         <DocumentId id={workflow.document.id} />
                     </Box>
-                    <ActionMenu item={workflow} sections={actions} label="Workflow actions" />
+                    <ActionMenu
+                        item={workflow}
+                        sections={actions}
+                        label={t("index.workflowActions")}
+                    />
                 </Group>
 
                 <Group gap="xs">
@@ -251,7 +265,10 @@ function MobileWorkflowRow({
                 <WorkflowProgress workflow={workflow} />
 
                 <Text size="xs" c="dimmed">
-                    Created {formatDate(workflow.created_at)} by {workflow.created_by.name}
+                    {t("index.createdBy", {
+                        createdAt: formatDate(workflow.created_at),
+                        name: workflow.created_by.name,
+                    })}
                 </Text>
             </Stack>
         </Paper>
@@ -259,6 +276,8 @@ function MobileWorkflowRow({
 }
 
 export default function WorkflowsIndex(props: PageProps) {
+    const { t } = useTranslation("workflows");
+
     const { filters } = props;
     const [search, setSearch] = useState(filters.search);
     const [inspecting, setInspecting] = useState<Workflow | null>(null);
@@ -323,7 +342,7 @@ export default function WorkflowsIndex(props: PageProps) {
     const searchLater = useDebouncedCallback((term: string) => applyFilters({ search: term }), 300);
 
     const statusOptions = [
-        { value: "all", label: `All · ${total}` },
+        { value: "all", label: t("index.all", { total }) },
         ...STATUS_FILTERS.filter((status) => counts[status] > 0 || status === filters.status).map(
             (status) => ({
                 value: status,
@@ -337,10 +356,7 @@ export default function WorkflowsIndex(props: PageProps) {
     return (
         <Stack gap="lg">
             <WorkflowChanges onChange={refresh} />
-            <PageHeader
-                title={props.title}
-                description="Workflows you started, and those you sign or approve in."
-            />
+            <PageHeader title={props.title} description={t("index.workflowsYouStartedAnd")} />
 
             <Group justify="space-between" gap="sm">
                 <ScrollArea type="never" maw="100%">
@@ -356,7 +372,7 @@ export default function WorkflowsIndex(props: PageProps) {
                 </ScrollArea>
 
                 <TextInput
-                    placeholder="Search by workflow or document"
+                    placeholder={t("index.searchByWorkflowOr")}
                     leftSection={<IconSearch size={16} />}
                     value={search}
                     onChange={(event) => {
@@ -364,7 +380,7 @@ export default function WorkflowsIndex(props: PageProps) {
                         searchLater(event.currentTarget.value);
                     }}
                     w={{ base: "100%", sm: 280 }}
-                    aria-label="Search workflows"
+                    aria-label={t("index.searchWorkflows")}
                 />
             </Group>
 
@@ -373,12 +389,12 @@ export default function WorkflowsIndex(props: PageProps) {
                     <Stack align="center" py="xl" px="md" gap="xs">
                         <IconGalaxy size={32} stroke={1.5} color="gray" />
                         <Text size="sm" fw={500}>
-                            {filtered ? "No workflows match" : "No workflows yet"}
+                            {filtered ? t("index.noWorkflowsMatch") : t("index.noWorkflowsYet")}
                         </Text>
                         <Text size="xs" c="dimmed" ta="center">
                             {filtered
-                                ? "Try another status or search term."
-                                : "Configure a signature workflow from the documents list to get started."}
+                                ? t("index.tryAnotherStatusOr")
+                                : t("index.configureASignatureWorkflow")}
                         </Text>
                     </Stack>
                 </Paper>
@@ -394,11 +410,11 @@ export default function WorkflowsIndex(props: PageProps) {
                             >
                                 <Table.Thead>
                                     <Table.Tr>
-                                        <Table.Th>Workflow</Table.Th>
-                                        <Table.Th>Type</Table.Th>
-                                        <Table.Th>Status</Table.Th>
-                                        <Table.Th>Progress</Table.Th>
-                                        <Table.Th>Created</Table.Th>
+                                        <Table.Th>{t("index.workflow")}</Table.Th>
+                                        <Table.Th>{t("index.type")}</Table.Th>
+                                        <Table.Th>{t("index.status")}</Table.Th>
+                                        <Table.Th>{t("index.progress")}</Table.Th>
+                                        <Table.Th>{t("index.created")}</Table.Th>
                                         <Table.Th w={60} />
                                     </Table.Tr>
                                 </Table.Thead>
@@ -429,7 +445,7 @@ export default function WorkflowsIndex(props: PageProps) {
 
             <Group justify="space-between" align="center">
                 <Text size="xs" c="dimmed">
-                    {props.total} workflow{props.total === 1 ? "" : "s"}
+                    {t("count", { count: props.total })}
                 </Text>
                 <Pagination
                     size="sm"
@@ -445,7 +461,7 @@ export default function WorkflowsIndex(props: PageProps) {
                 onClose={() => setInspecting(null)}
                 position="right"
                 size="md"
-                title={<Title order={4}>Properties</Title>}
+                title={<Title order={4}>{t("index.properties")}</Title>}
             >
                 {inspecting && (
                     <WorkflowProperties key={inspecting.id} workflowId={inspecting.id} />

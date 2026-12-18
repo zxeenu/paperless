@@ -24,6 +24,7 @@ import {
     IconTrash,
 } from "@tabler/icons-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import DocumentId from "@/components/DocumentId";
 import OwnerCell from "@/components/OwnerCell";
@@ -73,6 +74,8 @@ function WorkflowName({ workflow }: { workflow: Workflow }) {
 }
 
 export default function OrganizationWorkflows(props: PageProps) {
+    const { t } = useTranslation("workflows");
+
     const { filters, status_counts: counts } = props;
     const [search, setSearch] = useState(filters.search);
 
@@ -82,12 +85,12 @@ export default function OrganizationWorkflows(props: PageProps) {
     // Workflows page; only discarding is offered here, to anyone allowed to discard any draft.
     const actions: ActionSection<Workflow>[] = [
         {
-            label: "Signed",
+            label: t("workflows.signed"),
             hidden: (workflow) => !workflow.signed || !workflow.can.download,
             actions: [
                 {
                     key: "download-signed",
-                    label: "Download signed PDF",
+                    label: t("workflows.downloadSignedPdf"),
                     icon: <IconFileCertificate size={16} />,
                     color: "teal",
                     run: (workflow) => downloadSignedDocument(workflow.id),
@@ -98,13 +101,13 @@ export default function OrganizationWorkflows(props: PageProps) {
             actions: [
                 {
                     key: "approvals",
-                    label: "View approvals",
+                    label: t("workflows.viewApprovals"),
                     icon: <IconListCheck size={16} />,
                     run: (workflow) => router.visit(`/workflows/${workflow.id}/approvals`),
                 },
                 {
                     key: "download",
-                    label: "Download document",
+                    label: t("workflows.downloadDocument"),
                     icon: <IconDownload size={16} />,
                     hidden: (workflow) => !workflow.can.download,
                     run: (workflow) => downloadDocument(workflow.document.id),
@@ -112,12 +115,12 @@ export default function OrganizationWorkflows(props: PageProps) {
             ],
         },
         {
-            label: "Draft",
+            label: t("workflows.draft"),
             hidden: (workflow) => !workflow.can.discard,
             actions: [
                 {
                     key: "discard",
-                    label: "Discard draft",
+                    label: t("workflows.discardDraft"),
                     icon: <IconTrash size={16} />,
                     color: "red",
                     run: (workflow) =>
@@ -152,7 +155,7 @@ export default function OrganizationWorkflows(props: PageProps) {
     const searchLater = useDebouncedCallback((term: string) => applyFilters({ search: term }), 300);
 
     const statusOptions = [
-        { value: "all", label: `All · ${total}` },
+        { value: "all", label: t("workflows.all", { total }) },
         ...STATUS_FILTERS.filter((status) => counts[status] > 0 || status === filters.status).map(
             (status) => ({
                 value: status,
@@ -165,10 +168,7 @@ export default function OrganizationWorkflows(props: PageProps) {
 
     return (
         <Stack gap="lg">
-            <PageHeader
-                title={props.title}
-                description="Every workflow in the organization, and who started it."
-            />
+            <PageHeader title={props.title} description={t("workflows.everyWorkflowInThe")} />
 
             <Group justify="space-between" gap="sm">
                 <ScrollArea type="never" maw="100%">
@@ -185,17 +185,17 @@ export default function OrganizationWorkflows(props: PageProps) {
 
                 <Group gap="sm" w={{ base: "100%", md: "auto" }}>
                     <Select
-                        placeholder="Everyone"
+                        placeholder={t("workflows.everyone")}
                         data={props.owners.map((owner) => ({ value: owner.id, label: owner.name }))}
                         value={filters.owner ?? null}
                         onChange={(owner) => applyFilters({ owner })}
                         searchable
                         clearable
                         w={{ base: "100%", sm: 200 }}
-                        aria-label="Started by"
+                        aria-label={t("workflows.startedBy")}
                     />
                     <TextInput
-                        placeholder="Search by workflow or document"
+                        placeholder={t("workflows.searchByWorkflowOr")}
                         leftSection={<IconSearch size={16} />}
                         value={search}
                         onChange={(event) => {
@@ -203,7 +203,7 @@ export default function OrganizationWorkflows(props: PageProps) {
                             searchLater(event.currentTarget.value);
                         }}
                         w={{ base: "100%", sm: 260 }}
-                        aria-label="Search workflows"
+                        aria-label={t("workflows.searchWorkflows")}
                     />
                 </Group>
             </Group>
@@ -213,7 +213,9 @@ export default function OrganizationWorkflows(props: PageProps) {
                     <Stack align="center" py="xl" px="md" gap="xs">
                         <IconGalaxy size={32} stroke={1.5} color="gray" />
                         <Text size="sm" fw={500}>
-                            {filtered ? "No workflows match" : "No workflows yet"}
+                            {filtered
+                                ? t("workflows.noWorkflowsMatch")
+                                : t("workflows.noWorkflowsYet")}
                         </Text>
                     </Stack>
                 </Paper>
@@ -229,11 +231,11 @@ export default function OrganizationWorkflows(props: PageProps) {
                             >
                                 <Table.Thead>
                                     <Table.Tr>
-                                        <Table.Th>Owner</Table.Th>
-                                        <Table.Th>Workflow</Table.Th>
-                                        <Table.Th>Status</Table.Th>
-                                        <Table.Th>Progress</Table.Th>
-                                        <Table.Th>Created</Table.Th>
+                                        <Table.Th>{t("workflows.owner")}</Table.Th>
+                                        <Table.Th>{t("workflows.workflow")}</Table.Th>
+                                        <Table.Th>{t("workflows.status")}</Table.Th>
+                                        <Table.Th>{t("workflows.progress")}</Table.Th>
+                                        <Table.Th>{t("workflows.created")}</Table.Th>
                                         <Table.Th w={60} />
                                     </Table.Tr>
                                 </Table.Thead>
@@ -265,7 +267,7 @@ export default function OrganizationWorkflows(props: PageProps) {
                                                     <ActionMenu
                                                         item={workflow}
                                                         sections={actions}
-                                                        label="Workflow actions"
+                                                        label={t("workflows.workflowActions")}
                                                     />
                                                 </Group>
                                             </Table.Td>
@@ -287,7 +289,7 @@ export default function OrganizationWorkflows(props: PageProps) {
                                         <ActionMenu
                                             item={workflow}
                                             sections={actions}
-                                            label="Workflow actions"
+                                            label={t("workflows.workflowActions")}
                                         />
                                     </Group>
                                     <OwnerCell owner={workflow.owner} />
@@ -305,7 +307,7 @@ export default function OrganizationWorkflows(props: PageProps) {
 
             <Group justify="space-between" align="center">
                 <Text size="xs" c="dimmed">
-                    {props.total} workflow{props.total === 1 ? "" : "s"}
+                    {t("count", { count: props.total })}
                 </Text>
                 <Pagination
                     size="sm"

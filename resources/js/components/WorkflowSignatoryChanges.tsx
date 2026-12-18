@@ -3,6 +3,7 @@ import { Button, Group, Modal, Select, Stack, Text, Textarea } from "@mantine/co
 import { useDebouncedValue } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { api } from "@/lib/api";
 import type { components } from "@/types/api";
@@ -31,6 +32,8 @@ function MemberSelect({
     description?: string;
     required?: boolean;
 }) {
+    const { t } = useTranslation("workflows");
+
     const { user_id: viewerId } = useSharedPageProps();
     const [search, setSearch] = useState("");
     const [debouncedSearch] = useDebouncedValue(search.trim(), 250);
@@ -43,7 +46,7 @@ function MemberSelect({
                 params: { query: { search: debouncedSearch || undefined, page: 1 } },
                 headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
             });
-            if (error || !data) throw new Error("Could not load members.");
+            if (error || !data) throw new Error(t("workflowSignatoryChanges.couldNotLoadMembers"));
 
             return data.signatories;
         },
@@ -58,7 +61,7 @@ function MemberSelect({
             label={label}
             description={description}
             required={required}
-            placeholder="Search by name or email"
+            placeholder={t("workflowSignatoryChanges.searchByNameOr")}
             searchable
             clearable={!required}
             searchValue={search}
@@ -67,7 +70,11 @@ function MemberSelect({
             data={options}
             value={value}
             onChange={onChange}
-            nothingFoundMessage={people.isFetching ? "Searching…" : "Nobody found"}
+            nothingFoundMessage={
+                people.isFetching
+                    ? t("workflowSignatoryChanges.searching")
+                    : t("workflowSignatoryChanges.nobodyFound")
+            }
         />
     );
 }
@@ -89,6 +96,8 @@ export function RemoveSignatoryModal({
     signing: string[];
     onClose: () => void;
 }) {
+    const { t } = useTranslation("workflows");
+
     const [reason, setReason] = useState("");
     const [replacementId, setReplacementId] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
@@ -122,20 +131,28 @@ export function RemoveSignatoryModal({
         <Modal
             opened={removing !== null}
             onClose={close}
-            title={removing ? `Remove ${removing.approver.name}?` : undefined}
+            title={
+                removing
+                    ? t("workflowSignatoryChanges.remove", { name: removing.approver.name })
+                    : undefined
+            }
         >
             {removing && (
                 <Stack gap="md">
                     <Text size="sm">
-                        {removing.approver.name} won't be asked to sign {removing.level.name}, and
-                        their signature boxes are removed. Decisions already made stay.{" "}
+                        {t("workflowSignatoryChanges.removing", {
+                            name: removing.approver.name,
+                            level: removing.level.name,
+                        })}{" "}
                         {mustReplace
-                            ? `They're the last one ${removing.level.name} waits for, so choose someone to sign in their place.`
-                            : "You can choose someone to sign in their place."}
+                            ? t("workflowSignatoryChanges.theyReTheLast", {
+                                  name: removing.level.name,
+                              })
+                            : t("workflowSignatoryChanges.youCanChooseSomeone")}
                     </Text>
                     <MemberSelect
-                        label="Sign in their place"
-                        description="Their boxes are placed afterwards, by you or the workflow's creator."
+                        label={t("workflowSignatoryChanges.signInTheirPlace")}
+                        description={t("workflowSignatoryChanges.theirBoxesArePlaced")}
                         required={mustReplace}
                         signing={signing}
                         enabled={removing !== null}
@@ -143,9 +160,9 @@ export function RemoveSignatoryModal({
                         onChange={setReplacementId}
                     />
                     <Textarea
-                        label="Reason"
-                        description="They and the workflow's creator are told."
-                        placeholder="Such as: they've left the organization"
+                        label={t("workflowSignatoryChanges.reason")}
+                        description={t("workflowSignatoryChanges.theyAndTheWorkflow")}
+                        placeholder={t("workflowSignatoryChanges.suchAsTheyVe")}
                         autosize
                         minRows={3}
                         maxLength={1000}
@@ -155,7 +172,7 @@ export function RemoveSignatoryModal({
                     />
                     <Group justify="flex-end">
                         <Button variant="default" onClick={close}>
-                            Keep them
+                            {t("workflowSignatoryChanges.keepThem")}
                         </Button>
                         <Button
                             color="red"
@@ -163,7 +180,9 @@ export function RemoveSignatoryModal({
                             disabled={reason.trim() === "" || (mustReplace && !replacementId)}
                             onClick={submit}
                         >
-                            {replacementId ? "Replace" : "Remove"}
+                            {replacementId
+                                ? t("workflowSignatoryChanges.replace")
+                                : t("workflowSignatoryChanges.remove2")}
                         </Button>
                     </Group>
                 </Stack>
@@ -185,6 +204,8 @@ export function AddSignatoryModal({
     signing: string[];
     onClose: () => void;
 }) {
+    const { t } = useTranslation("workflows");
+
     const [userId, setUserId] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
 
@@ -212,17 +233,21 @@ export function AddSignatoryModal({
         <Modal
             opened={level !== null}
             onClose={close}
-            title={level ? `Add a signatory to ${level.name}` : undefined}
+            title={
+                level
+                    ? t("workflowSignatoryChanges.addASignatoryTo", { name: level.name })
+                    : undefined
+            }
         >
             {level && (
                 <Stack gap="md">
                     <Text size="sm">
                         {level.status === "active"
-                            ? "They're asked to sign straight away, and can once their signature boxes are placed."
-                            : "They're told they were added, and asked to sign when this level starts."}
+                            ? t("workflowSignatoryChanges.theyReAskedTo")
+                            : t("workflowSignatoryChanges.theyReToldThey")}
                     </Text>
                     <MemberSelect
-                        label="Member"
+                        label={t("workflowSignatoryChanges.member")}
                         signing={signing}
                         enabled={level !== null}
                         value={userId}
@@ -230,10 +255,10 @@ export function AddSignatoryModal({
                     />
                     <Group justify="flex-end">
                         <Button variant="default" onClick={close}>
-                            Cancel
+                            {t("workflowSignatoryChanges.cancel")}
                         </Button>
                         <Button loading={sending} disabled={!userId} onClick={submit}>
-                            Add
+                            {t("workflowSignatoryChanges.add")}
                         </Button>
                     </Group>
                 </Stack>

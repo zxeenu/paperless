@@ -33,6 +33,7 @@ const TEXT_KEYS = new Set([
     "loaderLabel",
     "body",
     "subject",
+    "noun",
 ]);
 
 /** Names that stay as they are in every language. */
@@ -158,9 +159,15 @@ function findings(path) {
             !ts.isImportDeclaration(node.parent) &&
             !ts.isLiteralTypeNode(node.parent)
         ) {
-            // Anywhere else, a literal that reads like a sentence: a capital, then more words.
+            // Anywhere else, a literal that reads like a sentence: a capital, then more words, or
+            // a value (`Decided ${date}`).
             const value = literalText(node) ?? "";
-            if (/^\p{Lu}\p{L}*[\s,']+\p{L}/u.test(value.trim())) report(node, value);
+            const shape = ts.isTemplateExpression(node)
+                ? [node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join(
+                      "{}",
+                  )
+                : value;
+            if (/^\p{Lu}\p{L}*[\s,']+[\p{L}{]/u.test(shape.trim())) report(node, value);
         }
 
         ts.forEachChild(node, visit);

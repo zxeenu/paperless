@@ -28,9 +28,10 @@ import {
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import DocumentId from "@/components/DocumentId";
+import i18n from "@/i18n";
 import { api } from "@/lib/api";
-
 export interface WorkflowDocument {
     id: string | number;
     original_filename: string;
@@ -69,7 +70,11 @@ interface ElectronicSignatureWorkflowBuilderProps {
 }
 
 const initialLevels: WorkflowLevel[] = [
-    { id: "level-1", name: "Initial Approval", signatories: [] },
+    {
+        id: "level-1",
+        name: i18n.t("workflows:electronicSignatureWorkflowBuilder.initialApproval"),
+        signatories: [],
+    },
 ];
 
 function getInitials(name: string) {
@@ -85,6 +90,8 @@ export default function ElectronicSignatureWorkflowBuilder({
     initial,
     onContinue,
 }: ElectronicSignatureWorkflowBuilderProps) {
+    const { t } = useTranslation("workflows");
+
     const [workflowName, setWorkflowName] = useState(
         initial?.workflowName ?? `${document.original_filename.replace(/\.pdf$/i, "")} - Approval`,
     );
@@ -118,7 +125,7 @@ export default function ElectronicSignatureWorkflowBuilder({
             }
 
             if (!data) {
-                throw new Error("Could not load eligible signatories.");
+                throw new Error(t("electronicSignatureWorkflowBuilder.couldNotLoadEligible"));
             }
 
             return data.signatories;
@@ -168,7 +175,9 @@ export default function ElectronicSignatureWorkflowBuilder({
             ...current,
             {
                 id: `level-${crypto.randomUUID()}`,
-                name: `Level ${current.length + 1}`,
+                name: t("electronicSignatureWorkflowBuilder.level2", {
+                    number: current.length + 1,
+                }),
                 signatories: [],
             },
         ]);
@@ -226,7 +235,9 @@ export default function ElectronicSignatureWorkflowBuilder({
             });
         } catch (caught) {
             setSubmitError(
-                caught instanceof Error ? caught.message : "Could not save the workflow.",
+                caught instanceof Error
+                    ? caught.message
+                    : t("electronicSignatureWorkflowBuilder.couldNotSaveThe"),
             );
         } finally {
             setSubmitting(false);
@@ -237,18 +248,20 @@ export default function ElectronicSignatureWorkflowBuilder({
         <Stack gap="lg">
             <Paper withBorder radius="sm" p="md">
                 <Stack gap="md">
-                    <Title order={4}>Workflow details</Title>
+                    <Title order={4}>
+                        {t("electronicSignatureWorkflowBuilder.workflowDetails")}
+                    </Title>
 
                     <TextInput
-                        label="Workflow name"
-                        placeholder="e.g. Purchase Agreement Approval"
+                        label={t("electronicSignatureWorkflowBuilder.workflowName")}
+                        placeholder={t("electronicSignatureWorkflowBuilder.eGPurchaseAgreement")}
                         value={workflowName}
                         onChange={(event) => setWorkflowName(event.currentTarget.value)}
                     />
 
                     <Box>
                         <Text size="sm" fw={500} mb={6}>
-                            Document
+                            {t("electronicSignatureWorkflowBuilder.document")}
                         </Text>
 
                         <Paper withBorder radius="sm" p="sm">
@@ -264,7 +277,9 @@ export default function ElectronicSignatureWorkflowBuilder({
                                     <DocumentId id={String(document.id)} />
 
                                     <Text size="xs" c="dimmed">
-                                        Selected from your documents
+                                        {t(
+                                            "electronicSignatureWorkflowBuilder.selectedFromYourDocuments",
+                                        )}
                                     </Text>
                                 </Box>
                             </Group>
@@ -276,16 +291,19 @@ export default function ElectronicSignatureWorkflowBuilder({
             <Stack gap="sm">
                 <Group justify="space-between" align="flex-start" wrap="nowrap">
                     <Stack gap={2} style={{ minWidth: 0 }}>
-                        <Title order={4}>Approval levels</Title>
+                        <Title order={4}>
+                            {t("electronicSignatureWorkflowBuilder.approvalLevels")}
+                        </Title>
 
                         <Text size="sm" c="dimmed">
-                            Signatories within a level approve in parallel. All must approve before
-                            the next level begins.
+                            {t("electronicSignatureWorkflowBuilder.signatoriesWithinALevel")}
                         </Text>
                     </Stack>
 
                     <Badge variant="light" style={{ flexShrink: 0 }}>
-                        {levels.length} {levels.length === 1 ? "level" : "levels"}
+                        {t("electronicSignatureWorkflowBuilder.levelCount", {
+                            count: levels.length,
+                        })}
                     </Badge>
                 </Group>
 
@@ -304,7 +322,10 @@ export default function ElectronicSignatureWorkflowBuilder({
                                     </ThemeIcon>
 
                                     <TextInput
-                                        aria-label={`Approval level ${index + 1} name`}
+                                        aria-label={t(
+                                            "electronicSignatureWorkflowBuilder.approvalLevelName",
+                                            { number: index + 1 },
+                                        )}
                                         value={level.name}
                                         onChange={(event) =>
                                             updateLevelName(level.id, event.currentTarget.value)
@@ -313,13 +334,19 @@ export default function ElectronicSignatureWorkflowBuilder({
                                     />
                                 </Group>
 
-                                <Tooltip label="Remove approval level">
+                                <Tooltip
+                                    label={t(
+                                        "electronicSignatureWorkflowBuilder.removeApprovalLevel",
+                                    )}
+                                >
                                     <ActionIcon
                                         variant="subtle"
                                         color="red"
                                         size="lg"
                                         onClick={() => removeLevel(level.id)}
-                                        aria-label="Remove approval level"
+                                        aria-label={t(
+                                            "electronicSignatureWorkflowBuilder.removeApprovalLevel",
+                                        )}
                                     >
                                         <IconTrash size={16} />
                                     </ActionIcon>
@@ -372,7 +399,9 @@ export default function ElectronicSignatureWorkflowBuilder({
                                                     onClick={() =>
                                                         removeSignatory(level.id, userId)
                                                     }
-                                                    aria-label="Remove signatory"
+                                                    aria-label={t(
+                                                        "electronicSignatureWorkflowBuilder.removeSignatory",
+                                                    )}
                                                 >
                                                     <IconX size={15} />
                                                 </ActionIcon>
@@ -382,12 +411,14 @@ export default function ElectronicSignatureWorkflowBuilder({
                                 </Stack>
                             ) : (
                                 <Text size="sm" c="dimmed">
-                                    No signatories assigned yet.
+                                    {t(
+                                        "electronicSignatureWorkflowBuilder.noSignatoriesAssignedYet",
+                                    )}
                                 </Text>
                             )}
 
                             <Select
-                                placeholder="Add a signatory"
+                                placeholder={t("electronicSignatureWorkflowBuilder.addASignatory")}
                                 size="sm"
                                 searchable
                                 searchValue={search}
@@ -404,8 +435,10 @@ export default function ElectronicSignatureWorkflowBuilder({
                                 onChange={(value) => addSignatory(level.id, value)}
                                 nothingFoundMessage={
                                     signatoriesQuery.isFetching
-                                        ? "Loading signatories..."
-                                        : "No available signatories"
+                                        ? t("electronicSignatureWorkflowBuilder.loadingSignatories")
+                                        : t(
+                                              "electronicSignatureWorkflowBuilder.noAvailableSignatories",
+                                          )
                                 }
                                 disabled={signatoriesQuery.isError}
                                 maxDropdownHeight={280}
@@ -416,7 +449,10 @@ export default function ElectronicSignatureWorkflowBuilder({
                 ))}
 
                 {signatoriesQuery.isError && (
-                    <Alert color="red" title="Unable to load signatories">
+                    <Alert
+                        color="red"
+                        title={t("electronicSignatureWorkflowBuilder.unableToLoadSignatories")}
+                    >
                         <Group justify="space-between" align="center" gap="xs">
                             <Text size="sm">{signatoriesQuery.error.message}</Text>
 
@@ -426,7 +462,7 @@ export default function ElectronicSignatureWorkflowBuilder({
                                 loading={signatoriesQuery.isFetching}
                                 onClick={() => signatoriesQuery.refetch()}
                             >
-                                Retry
+                                {t("electronicSignatureWorkflowBuilder.retry")}
                             </Button>
                         </Group>
                     </Alert>
@@ -439,23 +475,27 @@ export default function ElectronicSignatureWorkflowBuilder({
                     onClick={addLevel}
                     fullWidth
                 >
-                    Add approval level
+                    {t("electronicSignatureWorkflowBuilder.addApprovalLevel")}
                 </Button>
             </Stack>
 
             <Paper withBorder radius="sm" p={{ base: "sm", sm: "md" }}>
                 <Group justify="space-between" mb="sm">
                     <Text fw={600} size="sm">
-                        Workflow summary
+                        {t("electronicSignatureWorkflowBuilder.workflowSummary")}
                     </Text>
 
-                    <Badge variant="light">{assignedSignatories.length} signatories</Badge>
+                    <Badge variant="light">
+                        {t("electronicSignatureWorkflowBuilder.signatoryCount", {
+                            count: assignedSignatories.length,
+                        })}
+                    </Badge>
                 </Group>
 
                 <SimpleGrid cols={{ base: 2, sm: 3 }}>
                     <Box style={{ gridColumn: "1 / -1" }} hiddenFrom="sm">
                         <Text size="xs" c="dimmed">
-                            Document
+                            {t("electronicSignatureWorkflowBuilder.document")}
                         </Text>
 
                         <Text size="sm" fw={500} truncate>
@@ -466,7 +506,7 @@ export default function ElectronicSignatureWorkflowBuilder({
 
                     <Box visibleFrom="sm" style={{ minWidth: 0 }}>
                         <Text size="xs" c="dimmed">
-                            Document
+                            {t("electronicSignatureWorkflowBuilder.document")}
                         </Text>
 
                         <Text size="sm" fw={500} lineClamp={1}>
@@ -477,7 +517,7 @@ export default function ElectronicSignatureWorkflowBuilder({
 
                     <Box>
                         <Text size="xs" c="dimmed">
-                            Approval levels
+                            {t("electronicSignatureWorkflowBuilder.approvalLevels")}
                         </Text>
 
                         <Text size="sm" fw={500}>
@@ -487,7 +527,7 @@ export default function ElectronicSignatureWorkflowBuilder({
 
                     <Box>
                         <Text size="xs" c="dimmed">
-                            Signatories
+                            {t("electronicSignatureWorkflowBuilder.signatories2")}
                         </Text>
 
                         <Text size="sm" fw={500}>
@@ -498,7 +538,7 @@ export default function ElectronicSignatureWorkflowBuilder({
             </Paper>
 
             {submitError && (
-                <Alert color="red" title="Workflow not saved">
+                <Alert color="red" title={t("electronicSignatureWorkflowBuilder.workflowNotSaved")}>
                     {submitError}
                 </Alert>
             )}
@@ -523,11 +563,15 @@ export default function ElectronicSignatureWorkflowBuilder({
                     >
                         <Box component="span" visibleFrom="sm">
                             {initial
-                                ? "Save and continue to signature placement"
-                                : "Continue to signature placement"}
+                                ? t("electronicSignatureWorkflowBuilder.saveAndContinueTo")
+                                : t(
+                                      "electronicSignatureWorkflowBuilder.continueToSignaturePlacement",
+                                  )}
                         </Box>
                         <Box component="span" hiddenFrom="sm">
-                            {initial ? "Save and place signatures" : "Place signatures"}
+                            {initial
+                                ? t("electronicSignatureWorkflowBuilder.saveAndPlaceSignatures")
+                                : t("electronicSignatureWorkflowBuilder.placeSignatures")}
                         </Box>
                     </Button>
                 </Group>

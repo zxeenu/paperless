@@ -2,6 +2,8 @@ import { router } from "@inertiajs/react";
 import { Alert, Button, Group, MultiSelect, Radio, Stack, Text } from "@mantine/core";
 import { IconAlertTriangle } from "@tabler/icons-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import type { components } from "@/types/api";
 
 type RecallApproval = components["schemas"]["RecallApproval"];
@@ -10,24 +12,25 @@ type Scope = components["schemas"]["RecallApprovalScope"];
 const SCOPES: { value: Scope; label: string; description: string }[] = [
     {
         value: "off",
-        label: "No approval",
-        description: "Creators recall their workflows straight away.",
+        label: i18n.t("workflows:recallApprovalForm.noApproval"),
+        description: i18n.t("workflows:recallApprovalForm.creatorsRecallTheirWorkflows"),
     },
     {
         value: "everyone",
-        label: "Everyone needs approval",
-        description: "Every recall waits for someone allowed to decide recall requests.",
+        label: i18n.t("workflows:recallApprovalForm.everyoneNeedsApproval"),
+        description: i18n.t("workflows:recallApprovalForm.everyRecallWaitsFor"),
     },
     {
         value: "selected",
-        label: "Selected members need approval",
-        description:
-            "Only the members chosen below wait for approval; everyone else recalls straight away.",
+        label: i18n.t("workflows:recallApprovalForm.selectedMembersNeedApproval"),
+        description: i18n.t("workflows:recallApprovalForm.onlyTheMembersChosen"),
     },
 ];
 
 /** Whose recalls in the organization need approval first. */
 export default function RecallApprovalForm({ policy }: { policy: RecallApproval }) {
+    const { t } = useTranslation("workflows");
+
     const [scope, setScope] = useState<Scope>(policy.scope);
     const [userIds, setUserIds] = useState<string[]>(policy.user_ids);
     const [saving, setSaving] = useState(false);
@@ -66,8 +69,10 @@ export default function RecallApprovalForm({ policy }: { policy: RecallApproval 
 
             {scope === "selected" && (
                 <MultiSelect
-                    label="Members whose recalls need approval"
-                    placeholder={userIds.length === 0 ? "Choose members" : undefined}
+                    label={t("recallApprovalForm.membersWhoseRecallsNeed")}
+                    placeholder={
+                        userIds.length === 0 ? t("recallApprovalForm.chooseMembers") : undefined
+                    }
                     data={policy.members.map((member) => ({
                         value: member.id,
                         label: `${member.name} (${member.email})`,
@@ -81,11 +86,7 @@ export default function RecallApprovalForm({ policy }: { policy: RecallApproval 
 
             {scope !== "off" && policy.decider_count === 0 && (
                 <Alert color="orange" variant="light" icon={<IconAlertTriangle size={18} />}>
-                    <Text size="sm">
-                        Nobody here may decide recall requests yet, so recalls that need approval
-                        can't be asked for. Give someone the “Decide recall requests” permission
-                        through a role or a direct grant.
-                    </Text>
+                    <Text size="sm">{t("recallApprovalForm.nobodyHereMayDecide")}</Text>
                 </Alert>
             )}
 
@@ -96,7 +97,7 @@ export default function RecallApprovalForm({ policy }: { policy: RecallApproval 
                     disabled={!changed || (scope === "selected" && userIds.length === 0)}
                     onClick={save}
                 >
-                    Save
+                    {t("recallApprovalForm.save")}
                 </Button>
             </Group>
         </Stack>
