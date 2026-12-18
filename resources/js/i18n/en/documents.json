@@ -1,0 +1,128 @@
+{
+    "title": "Documents",
+    "description": "Manage your uploaded documents and approval workflows.",
+    "upload": "Upload",
+    "count_one": "{{count}} document",
+    "count_other": "{{count}} documents",
+    "columns": {
+        "document": "Document",
+        "owner": "Owner",
+        "status": "Status",
+        "workflows": "Workflows",
+        "uploaded": "Uploaded"
+    },
+    "empty": {
+        "title": "No documents yet",
+        "description": "Upload your first document to get started.",
+        "upload": "Upload document",
+        "noMatch": "No documents match"
+    },
+    "status": {
+        "uploaded": "Uploaded",
+        "uploading": "Uploading",
+        "checking": "Checking for viruses…",
+        "checkingHint": "Every upload is checked for viruses before anyone can use it.",
+        "checkFailedHint": "The virus check couldn't run yet. It's tried again automatically."
+    },
+    "blocked": {
+        "uploading": "Available once the upload has finished.",
+        "approved": "This document has already been approved.",
+        "inProgress": "A workflow is already in progress for this document.",
+        "noFolders": "Create a folder first, on the Folders page.",
+        "inEveryFolder": "It's in every folder you can add to."
+    },
+    "actions": {
+        "label": "Document actions",
+        "document": "Document",
+        "download": "Download",
+        "downloadNamed": "Download {{name}}",
+        "addToFolder": "Add to folder",
+        "properties": "Properties",
+        "signatureWorkflow": "Signature workflow",
+        "configureWorkflow": "Configure signature workflow",
+        "editDraft": "Edit levels and signatories",
+        "continuePlacement": "Continue signature placement",
+        "startWorkflow": "Start workflow",
+        "discardDraft": "Discard draft",
+        "workflowSubject": "The workflow for “{{name}}”",
+        "draftSubject": "The draft workflow for “{{name}}”"
+    },
+    "builder": {
+        "configure": "Configure electronic signature workflow",
+        "edit": "Edit electronic signature workflow",
+        "loadFailed": "Could not load the workflow draft.",
+        "saveFailed": "Could not save the workflow."
+    },
+    "addToFolder": {
+        "label": "Folders",
+        "description": "Everyone who can see a folder can see and download its documents. To take a document out, open the folder.",
+        "alreadyIn": "{{name}} (already in it)",
+        "submit": "Add to folders"
+    },
+    "uploadDrawer": {
+        "title": "Upload documents",
+        "intro": "Add up to {{count}} PDFs by dropping them on the box or choosing them, check the list, then upload."
+    },
+    "uploader": {
+        "notPdf": "Only PDF files can be uploaded.",
+        "empty": "The file is empty.",
+        "tooLarge": "PDFs can be at most {{size}}.",
+        "tooMany": "Up to {{max}} PDFs can be uploaded at a time, and that would be {{count}}. Remove some to add others.",
+        "storageFailed": "Storage upload failed ({{status}}).",
+        "networkError": "Network error during upload.",
+        "cancelled": "Upload was cancelled.",
+        "startFailed": "Could not start the upload.",
+        "linkFailed": "Could not generate an upload link.",
+        "failed": "Something went wrong.",
+        "dropToAdd": "Drop to add them",
+        "dragHere": "Drag PDFs here",
+        "limits": "Up to {{max}} at a time, {{size}} each. Or choose them from your computer.",
+        "choose": "Choose PDFs",
+        "foldersLabel": "Add to folders",
+        "foldersDescription": "Everyone who can see a folder can see and download what's in it.",
+        "notAdded": "Not added",
+        "uploadedTitle": "Uploaded",
+        "uploadedBody": "They're being checked, and appear in your documents once they're ready.",
+        "submit": "Upload",
+        "submitCount_one": "Upload {{count}} PDF",
+        "submitCount_other": "Upload {{count}} PDFs",
+        "uploaded": "Uploaded",
+        "remove": "Remove {{name}}",
+        "wontUpload": "{{reason}} It won't be uploaded.",
+        "dropOnPage": "Drop PDFs to upload them",
+        "dropOnPageHint": "You'll see them listed before anything is uploaded."
+    },
+    "properties": {
+        "title": "Properties",
+        "loadFailed": "The document's properties could not be loaded.",
+        "uploadedBy": "Uploaded by",
+        "uploaded": "Uploaded",
+        "size": "Size",
+        "type": "Type",
+        "sha256": "SHA-256",
+        "workflows": "Workflows",
+        "workflowsTotal": "{{count}} in total",
+        "downloads": "Downloads",
+        "latest": "Latest {{count}}",
+        "noDownloads": "Nobody has opened or downloaded it yet.",
+        "opened": "{{name}} opened it",
+        "openedSigned": "{{name}} opened the signed copy",
+        "downloaded": "{{name}} downloaded it",
+        "downloadedSigned": "{{name}} downloaded the signed copy",
+        "removedUser": "Someone since removed",
+        "signed": "Signed",
+        "unknownBrowser": "Unknown browser",
+        "from": " · from {{ip}}",
+        "impersonating": " · by {{name}}, impersonating",
+        "folders": "Folders",
+        "noFolders": "Not in any folder you can see.",
+        "yours": "Yours"
+    },
+    "organization": {
+        "description": "Every document in the organization, and who uploaded it.",
+        "everyone": "Everyone",
+        "uploadedBy": "Uploaded by",
+        "search": "Search by filename",
+        "searchLabel": "Search documents"
+    }
+}

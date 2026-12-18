@@ -13,7 +13,9 @@ import {
 } from "@mantine/core";
 import { IconAlertCircle, IconCheck, IconCloudUpload, IconFile, IconX } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import FileDropZone, { carriesFiles } from "@/components/FileDropZone";
+import i18n from "@/i18n";
 import { api } from "@/lib/api";
 
 interface DocumentUploadProps {
@@ -32,10 +34,12 @@ interface DocumentUploadProps {
 /** Why the file can't be uploaded, if it can't. The server checks again, and checks the PDF itself once it arrives. */
 export function fileRefusal(file: File, maxBytes: number): string | null {
     if (file.type !== "application/pdf" || !file.name.toLowerCase().endsWith(".pdf")) {
-        return "Only PDF files can be uploaded.";
+        return i18n.t("documents:uploader.notPdf");
     }
-    if (file.size === 0) return "The file is empty.";
-    if (file.size > maxBytes) return `PDFs can be at most ${formatBytes(maxBytes)}.`;
+    if (file.size === 0) return i18n.t("documents:uploader.empty");
+    if (file.size > maxBytes) {
+        return i18n.t("documents:uploader.tooLarge", { size: formatBytes(maxBytes) });
+    }
 
     return null;
 }
@@ -75,12 +79,14 @@ function uploadFile({ url, method, headers, file, onProgress }: UploadFileOption
             if (xhr.status >= 200 && xhr.status < 300) {
                 resolve();
             } else {
-                reject(new Error(`Storage upload failed (${xhr.status}).`));
+                reject(
+                    new Error(i18n.t("documents:uploader.storageFailed", { status: xhr.status })),
+                );
             }
         };
 
-        xhr.onerror = () => reject(new Error("Network error during upload."));
-        xhr.onabort = () => reject(new Error("Upload was cancelled."));
+        xhr.onerror = () => reject(new Error(i18n.t("documents:uploader.networkError")));
+        xhr.onabort = () => reject(new Error(i18n.t("documents:uploader.cancelled")));
 
         xhr.send(file);
     });
@@ -106,11 +112,13 @@ export async function uploadDocument(
     });
 
     if (error) {
-        throw new Error("message" in error ? String(error.message) : "Could not start the upload.");
+        throw new Error(
+            "message" in error ? String(error.message) : i18n.t("documents:uploader.startFailed"),
+        );
     }
 
     if (!upload) {
-        throw new Error("Could not generate an upload link.");
+        throw new Error(i18n.t("documents:uploader.linkFailed"));
     }
 
     await uploadFile({
@@ -151,7 +159,7 @@ function queued(file: File, maxBytes: number): PendingUpload {
 }
 
 function tooManyFiles(count: number): string {
-    return `Up to ${MAX_FILES_PER_DROP} PDFs can be uploaded at a time, and that would be ${count}. Remove some to add others.`;
+    return i18n.t("documents:uploader.tooMany", { max: MAX_FILES_PER_DROP, count });
 }
 
 function isSameFile(a: File, b: File): boolean {
@@ -169,6 +177,7 @@ export default function DocumentUpload({
     onUploaded,
     onFinished,
 }: DocumentUploadProps) {
+    const { t } = useTranslation("documents");
     const tooMany = initialFiles.length > MAX_FILES_PER_DROP;
     // Files dropped on the page arrive with the drawer, listed from the start.
     const [pending, setPending] = useState<PendingUpload[]>(() =>
@@ -181,7 +190,6 @@ export default function DocumentUpload({
     const [folderIds, setFolderIds] = useState<string[]>([]);
     const started = phase !== "choosing";
     const uploadable = pending.filter((item) => item.refusal === null);
-    const count = uploadable.length === 1 ? "1 PDF" : `${uploadable.length} PDFs`;
 
     function add(files: File[]) {
         setPending((items) => {
@@ -226,7 +234,7 @@ export default function DocumentUpload({
             } catch (err) {
                 change(item.id, {
                     status: "failed",
-                    error: err instanceof Error ? err.message : "Something went wrong.",
+                    error: err instanceof Error ? err.message : t("uploader.failed"),
                 });
                 allUploaded = false;
             }
@@ -250,10 +258,14 @@ export default function DocumentUpload({
                     <Stack gap="md" align="center" ta="center">
                         <IconCloudUpload size={36} stroke={1.5} />
                         <div>
-                            <Text fw={600}>{dragging ? "Drop to add them" : "Drag PDFs here"}</Text>
+                            <Text fw={600}>
+                                {dragging ? t("uploader.dropToAdd") : t("uploader.dragHere")}
+                            </Text>
                             <Text size="xs" c="dimmed">
-                                Up to {MAX_FILES_PER_DROP} at a time, {formatBytes(maxBytes)} each.
-                                Or choose them from your computer.
+                                {t("uploader.limits", {
+                                    max: MAX_FILES_PER_DROP,
+                                    size: formatBytes(maxBytes),
+                                })}
                             </Text>
                         </div>
 
@@ -265,7 +277,7 @@ export default function DocumentUpload({
                                     variant="light"
                                     disabled={started}
                                 >
-                                    Choose PDFs
+                                    {t("uploader.choose")}
                                 </Button>
                             )}
                         </FileButton>
@@ -288,8 +300,8 @@ export default function DocumentUpload({
 
             {folders.length > 0 && (
                 <Checkbox.Group
-                    label="Add to folders"
-                    description="Everyone who can see a folder can see and download what's in it."
+                    label={t("uploader.foldersLabel")}
+                    description={t("uploader.foldersDescription")}
                     value={folderIds}
                     onChange={setFolderIds}
                 >
@@ -307,14 +319,18 @@ export default function DocumentUpload({
             )}
 
             {refusal && (
-                <Alert color="red" title="Not added">
+                <Alert color="red" title={t("uploader.notAdded")}>
                     {refusal}
                 </Alert>
             )}
 
             {phase === "finished" && pending.every((item) => item.status === "uploaded") && (
-                <Alert color="green" icon={<IconCheck size={16} />} title="Uploaded">
-                    They're being checked, and appear in your documents once they're ready.
+                <Alert
+                    color="green"
+                    icon={<IconCheck size={16} />}
+                    title={t("uploader.uploadedTitle")}
+                >
+                    {t("uploader.uploadedBody")}
                 </Alert>
             )}
 
@@ -325,7 +341,9 @@ export default function DocumentUpload({
                     disabled={uploadable.length === 0}
                     loading={phase === "uploading"}
                 >
-                    {uploadable.length === 0 ? "Upload" : `Upload ${count}`}
+                    {uploadable.length === 0
+                        ? t("uploader.submit")
+                        : t("uploader.submitCount", { count: uploadable.length })}
                 </Button>
             )}
         </Stack>
@@ -341,11 +359,12 @@ function PendingRow({
     removable: boolean;
     onRemove: () => void;
 }) {
+    const { t } = useTranslation("documents");
     const detail =
         item.status === "uploading"
             ? `${item.progress}%`
             : item.status === "uploaded"
-              ? "Uploaded"
+              ? t("uploader.uploaded")
               : formatBytes(item.file.size);
     const problem = item.refusal ?? item.error;
 
@@ -373,7 +392,7 @@ function PendingRow({
                             variant="subtle"
                             color="gray"
                             size="sm"
-                            aria-label={`Remove ${item.file.name}`}
+                            aria-label={t("uploader.remove", { name: item.file.name })}
                             onClick={onRemove}
                         >
                             <IconX size={14} />
@@ -384,7 +403,7 @@ function PendingRow({
             {item.status === "uploading" && <Progress value={item.progress} animated size="sm" />}
             {problem && (
                 <Text size="xs" c="red">
-                    {item.refusal ? `${item.refusal} It won't be uploaded.` : problem}
+                    {item.refusal ? t("uploader.wontUpload", { reason: item.refusal }) : problem}
                 </Text>
             )}
         </Stack>
@@ -403,6 +422,7 @@ export function DocumentDropTarget({
     disabled?: boolean;
     onFiles: (files: File[]) => void;
 }) {
+    const { t } = useTranslation("documents");
     const [dragging, setDragging] = useState(false);
     const latest = useRef({ disabled, onFiles });
     latest.current = { disabled, onFiles };
@@ -469,9 +489,9 @@ export function DocumentDropTarget({
             <Paper withBorder radius="md" p="xl" style={{ borderStyle: "dashed", borderWidth: 2 }}>
                 <Stack align="center" gap="xs">
                     <IconCloudUpload size={40} stroke={1.5} />
-                    <Text fw={600}>Drop PDFs to upload them</Text>
+                    <Text fw={600}>{t("uploader.dropOnPage")}</Text>
                     <Text size="xs" c="dimmed">
-                        You'll see them listed before anything is uploaded.
+                        {t("uploader.dropOnPageHint")}
                     </Text>
                 </Stack>
             </Paper>

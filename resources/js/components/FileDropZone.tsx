@@ -6,6 +6,7 @@ import {
     useRef,
     useState,
 } from "react";
+import i18n from "@/i18n";
 
 /** Whether a drag carries files, as opposed to text or a link dragged from the page. */
 export function carriesFiles(event: DragEvent | ReactDragEvent): boolean {
@@ -64,11 +65,7 @@ export default function FileDropZone({
         const files = Array.from(event.dataTransfer.files);
         if (files.length === 0) return;
         if (files.length > maxFiles) {
-            onRefuse(
-                maxFiles === 1
-                    ? "Drop one file at a time."
-                    : `Drop up to ${maxFiles} files at a time.`,
-            );
+            onRefuse(i18n.t("drop.tooMany", { count: maxFiles }));
             return;
         }
 

@@ -110,6 +110,18 @@ function findings(path) {
                 .join(" ");
         }
         if (ts.isBinaryExpression(expression)) {
+            const operator = expression.operatorToken.kind;
+            // `a && "Text"` renders only its right side; a comparison renders a boolean.
+            if (operator === ts.SyntaxKind.AmpersandAmpersandToken) {
+                return textValue(expression.right);
+            }
+            if (
+                operator !== ts.SyntaxKind.QuestionQuestionToken &&
+                operator !== ts.SyntaxKind.BarBarToken &&
+                operator !== ts.SyntaxKind.PlusToken
+            ) {
+                return null;
+            }
             return [textValue(expression.left), textValue(expression.right)]
                 .filter(Boolean)
                 .join(" ");

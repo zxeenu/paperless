@@ -1,6 +1,7 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import common from "./en/common.json";
+import documents from "./en/documents.json";
 import layout from "./en/layout.json";
 
 /**
@@ -9,7 +10,7 @@ import layout from "./en/layout.json";
  * shared across areas, such as Cancel, goes in `common`.
  */
 export const resources = {
-    en: { common, layout },
+    en: { common, layout, documents },
 } as const;
 
 export const defaultNS = "common";

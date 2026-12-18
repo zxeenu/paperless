@@ -16,8 +16,10 @@ import {
 import { IconFolder } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { WorkflowStatusBadge } from "@/components/WorkflowBadges";
 import WorkflowSummary from "@/components/WorkflowSummary";
+import i18n from "@/i18n";
 import { api } from "@/lib/api";
 import { formatBytes, formatDate } from "@/lib/format";
 
@@ -36,6 +38,7 @@ function Property({ label, children }: { label: string; children: ReactNode }) {
 
 /** A document's details, the workflows it has been in, and the folders the viewer can see it in. */
 export default function DocumentProperties({ documentId }: { documentId: string }) {
+    const { t } = useTranslation("documents");
     const { data, error, isPending } = useQuery({
         queryKey: ["document-properties", documentId],
         queryFn: async ({ signal }) => {
@@ -44,7 +47,7 @@ export default function DocumentProperties({ documentId }: { documentId: string 
                 signal,
             });
 
-            if (error || !data) throw new Error("The document's properties could not be loaded.");
+            if (error || !data) throw new Error(i18n.t("documents:properties.loadFailed"));
 
             return data;
         },
@@ -61,7 +64,7 @@ export default function DocumentProperties({ documentId }: { documentId: string 
     if (error || !data) {
         return (
             <Text size="sm" c="red">
-                {error?.message ?? "The document's properties could not be loaded."}
+                {error?.message ?? t("properties.loadFailed")}
             </Text>
         );
     }
@@ -73,13 +76,17 @@ export default function DocumentProperties({ documentId }: { documentId: string 
                     {data.original_filename}
                 </Title>
                 <SimpleGrid cols={2} spacing="sm">
-                    <Property label="Uploaded by">{data.uploader_name ?? "—"}</Property>
-                    <Property label="Uploaded">{formatDate(data.upload_started)}</Property>
-                    <Property label="Size">{formatBytes(data.size_bytes)}</Property>
-                    <Property label="Type">{data.content_type}</Property>
+                    <Property label={t("properties.uploadedBy")}>
+                        {data.uploader_name ?? "—"}
+                    </Property>
+                    <Property label={t("properties.uploaded")}>
+                        {formatDate(data.upload_started)}
+                    </Property>
+                    <Property label={t("properties.size")}>{formatBytes(data.size_bytes)}</Property>
+                    <Property label={t("properties.type")}>{data.content_type}</Property>
                 </SimpleGrid>
                 {data.sha256 && (
-                    <Property label="SHA-256">
+                    <Property label={t("properties.sha256")}>
                         <Code style={{ wordBreak: "break-all" }}>{data.sha256}</Code>
                     </Property>
                 )}
@@ -89,9 +96,9 @@ export default function DocumentProperties({ documentId }: { documentId: string 
 
             <Stack gap="sm">
                 <Group justify="space-between">
-                    <Title order={5}>Workflows</Title>
+                    <Title order={5}>{t("properties.workflows")}</Title>
                     <Text size="sm" c="dimmed">
-                        {data.workflows.length} in total
+                        {t("properties.workflowsTotal", { count: data.workflows.length })}
                     </Text>
                 </Group>
                 <WorkflowSummary counts={data.workflow_counts} />
@@ -134,23 +141,28 @@ export default function DocumentProperties({ documentId }: { documentId: string 
 
                     <Stack gap="sm">
                         <Group justify="space-between">
-                            <Title order={5}>Downloads</Title>
+                            <Title order={5}>{t("properties.downloads")}</Title>
                             <Text size="sm" c="dimmed">
-                                Latest {data.downloads.length}
+                                {t("properties.latest", { count: data.downloads.length })}
                             </Text>
                         </Group>
                         {data.downloads.length === 0 ? (
                             <Text size="sm" c="dimmed">
-                                Nobody has opened or downloaded it yet.
+                                {t("properties.noDownloads")}
                             </Text>
                         ) : (
                             data.downloads.map((download) => (
                                 <Box key={download.id}>
                                     <Group justify="space-between" align="flex-start" wrap="nowrap">
                                         <Text size="sm" style={{ overflowWrap: "anywhere" }}>
-                                            {download.user_name ?? "Someone since removed"}{" "}
-                                            {download.action}{" "}
-                                            {download.signed_copy ? "the signed copy" : "it"}
+                                            {t(
+                                                `properties.${download.action === "opened" ? "opened" : "downloaded"}${download.signed_copy ? "Signed" : ""}`,
+                                                {
+                                                    name:
+                                                        download.user_name ??
+                                                        t("properties.removedUser"),
+                                                },
+                                            )}
                                         </Text>
                                         {download.signed_copy && (
                                             <Badge
@@ -159,7 +171,7 @@ export default function DocumentProperties({ documentId }: { documentId: string 
                                                 tt="none"
                                                 style={{ flexShrink: 0 }}
                                             >
-                                                Signed
+                                                {t("properties.signed")}
                                             </Badge>
                                         )}
                                     </Group>
@@ -167,16 +179,25 @@ export default function DocumentProperties({ documentId }: { documentId: string 
                                         {formatDate(download.created_at)}
                                         {download.ip_address && (
                                             <Tooltip
-                                                label={download.user_agent ?? "Unknown browser"}
+                                                label={
+                                                    download.user_agent ??
+                                                    t("properties.unknownBrowser")
+                                                }
                                                 multiline
                                                 maw={320}
                                                 withArrow
                                             >
-                                                <span> · from {download.ip_address}</span>
+                                                <span>
+                                                    {t("properties.from", {
+                                                        ip: download.ip_address,
+                                                    })}
+                                                </span>
                                             </Tooltip>
                                         )}
                                         {download.impersonator_name &&
-                                            ` · by ${download.impersonator_name}, impersonating`}
+                                            t("properties.impersonating", {
+                                                name: download.impersonator_name,
+                                            })}
                                     </Text>
                                 </Box>
                             ))
@@ -188,10 +209,10 @@ export default function DocumentProperties({ documentId }: { documentId: string 
             <Divider />
 
             <Stack gap="sm">
-                <Title order={5}>Folders</Title>
+                <Title order={5}>{t("properties.folders")}</Title>
                 {data.folders.length === 0 ? (
                     <Text size="sm" c="dimmed">
-                        Not in any folder you can see.
+                        {t("properties.noFolders")}
                     </Text>
                 ) : (
                     data.folders.map((folder) => (
@@ -229,7 +250,7 @@ export default function DocumentProperties({ documentId }: { documentId: string 
                                 maw="40%"
                                 style={{ flexShrink: 0 }}
                             >
-                                {folder.owned ? "Yours" : folder.owner_name}
+                                {folder.owned ? t("properties.yours") : folder.owner_name}
                             </Badge>
                         </Group>
                     ))

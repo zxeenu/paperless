@@ -32,16 +32,21 @@ import {
     IconUpload,
 } from "@tabler/icons-react";
 import { type FormEvent, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import DocumentId from "@/components/DocumentId";
 import DocumentProperties from "@/components/DocumentProperties";
-import DocumentUpload, { DocumentDropTarget } from "@/components/DocumentUpload";
+import DocumentUpload, {
+    DocumentDropTarget,
+    MAX_FILES_PER_DROP,
+} from "@/components/DocumentUpload";
 import ElectronicSignatureWorkflowBuilder, {
     type SignatureWorkflowDraft,
     type WorkflowBuilderValues,
 } from "@/components/ElectronicSignatureWorkflowBuilder";
 import WorkflowSummary from "@/components/WorkflowSummary";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
+import i18n from "@/i18n";
 import { api } from "@/lib/api";
 import { downloadDocument, UPLOAD_HASH, UPLOAD_OPEN_DELAY_MS } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
@@ -71,10 +76,12 @@ function DocumentUploadListener({ tenantId }: { tenantId: string }) {
 }
 
 function DocumentStatus({ document }: { document: Document }) {
+    const { t } = useTranslation("documents");
+
     if (document.upload_ended) {
         return (
             <Badge color="green" variant="light" size="sm">
-                Uploaded
+                {t("status.uploaded")}
             </Badge>
         );
     }
@@ -83,12 +90,12 @@ function DocumentStatus({ document }: { document: Document }) {
             <Tooltip
                 label={
                     document.scan_status === "failed"
-                        ? "The virus check couldn't run yet. It's tried again automatically."
-                        : "Every upload is checked for viruses before anyone can use it."
+                        ? t("status.checkFailedHint")
+                        : t("status.checkingHint")
                 }
             >
                 <Badge color="yellow" variant="light" size="sm">
-                    Checking for viruses…
+                    {t("status.checking")}
                 </Badge>
             </Tooltip>
         );
@@ -96,7 +103,7 @@ function DocumentStatus({ document }: { document: Document }) {
 
     return (
         <Badge color="yellow" variant="light" size="sm">
-            Uploading
+            {t("status.uploading")}
         </Badge>
     );
 }
@@ -105,10 +112,10 @@ function DocumentStatus({ document }: { document: Document }) {
 function workflowBlockedReason(document: Document): string | false {
     const counts = document.workflow_counts;
 
-    if (!document.upload_ended) return "Available once the upload has finished.";
-    if (counts.approved > 0) return "This document has already been approved.";
+    if (!document.upload_ended) return i18n.t("documents:blocked.uploading");
+    if (counts.approved > 0) return i18n.t("documents:blocked.approved");
     if (counts.pending > 0 || counts.recall_pending > 0) {
-        return "A workflow is already in progress for this document.";
+        return i18n.t("documents:blocked.inProgress");
     }
 
     return false;
@@ -124,6 +131,7 @@ function AddToFolderForm({
     folders: FolderOption[];
     onDone: () => void;
 }) {
+    const { t } = useTranslation("documents");
     const form = useForm({ folder_ids: [] as string[] });
 
     function submit(event: FormEvent) {
@@ -135,14 +143,16 @@ function AddToFolderForm({
         <form onSubmit={submit}>
             <Stack gap="md">
                 <MultiSelect
-                    label="Folders"
-                    description="Everyone who can see a folder can see and download its documents. To take a document out, open the folder."
+                    label={t("addToFolder.label")}
+                    description={t("addToFolder.description")}
                     data={folders.map((folder) => {
                         const filed = document.folder_ids.includes(folder.id);
 
                         return {
                             value: folder.id,
-                            label: filed ? `${folder.name} (already in it)` : folder.name,
+                            label: filed
+                                ? t("addToFolder.alreadyIn", { name: folder.name })
+                                : folder.name,
                             disabled: filed,
                         };
                     })}
@@ -155,14 +165,14 @@ function AddToFolderForm({
                 />
                 <Group justify="flex-end">
                     <Button variant="default" onClick={onDone}>
-                        Cancel
+                        {t("cancel", { ns: "common" })}
                     </Button>
                     <Button
                         type="submit"
                         loading={form.processing}
                         disabled={form.data.folder_ids.length === 0}
                     >
-                        Add to folders
+                        {t("addToFolder.submit")}
                     </Button>
                 </Group>
             </Stack>
@@ -177,6 +187,8 @@ function DocumentRow({
     document: Document;
     actions: ActionSection<Document>[];
 }) {
+    const { t } = useTranslation("documents");
+
     return (
         <Table.Tr>
             <Table.Td>
@@ -212,7 +224,7 @@ function DocumentRow({
 
             <Table.Td>
                 <Group justify="flex-end">
-                    <ActionMenu item={document} sections={actions} label="Document actions" />
+                    <ActionMenu item={document} sections={actions} label={t("actions.label")} />
                 </Group>
             </Table.Td>
         </Table.Tr>
@@ -226,6 +238,8 @@ function MobileDocumentRow({
     document: Document;
     actions: ActionSection<Document>[];
 }) {
+    const { t } = useTranslation("documents");
+
     return (
         <Paper withBorder radius="sm" p="sm">
             <Stack gap="sm">
@@ -251,7 +265,7 @@ function MobileDocumentRow({
                     </Group>
 
                     <Group justify="flex-end">
-                        <ActionMenu item={document} sections={actions} label="Document actions" />
+                        <ActionMenu item={document} sections={actions} label={t("actions.label")} />
                     </Group>
                 </Group>
 
@@ -265,7 +279,7 @@ function MobileDocumentRow({
 
                 <Box>
                     <Text size="xs" c="dimmed" mb={5}>
-                        Workflows
+                        {t("columns.workflows")}
                     </Text>
 
                     <WorkflowSummary counts={document.workflow_counts} />
@@ -276,6 +290,7 @@ function MobileDocumentRow({
 }
 
 export default function Documents(props: PageProps) {
+    const { t } = useTranslation("documents");
     const isMobile = useMediaQuery("(max-width: 48em)");
     const { tenant_id: tenantId } = useSharedPageProps();
     const [uploadOpened, setUploadOpened] = useState(false);
@@ -322,7 +337,7 @@ export default function Documents(props: PageProps) {
         });
 
         if (error || !data) {
-            throw new Error(error?.message ?? "Could not load the workflow draft.");
+            throw new Error(error?.message ?? t("builder.loadFailed"));
         }
 
         setBuilder({
@@ -362,7 +377,7 @@ export default function Documents(props: PageProps) {
               });
 
         if (error || !data) {
-            throw new Error(error?.message ?? "Could not save the workflow.");
+            throw new Error(error?.message ?? t("builder.saveFailed"));
         }
 
         setBuilder(null);
@@ -371,29 +386,26 @@ export default function Documents(props: PageProps) {
 
     const documentActions: ActionSection<Document>[] = [
         {
-            label: "Document",
+            label: t("actions.document"),
             actions: [
                 {
                     key: "download",
-                    label: "Download",
+                    label: t("actions.download"),
                     icon: <IconDownload size={16} />,
-                    disabled: (document) =>
-                        !document.upload_ended && "Available once the upload has finished.",
+                    disabled: (document) => !document.upload_ended && t("blocked.uploading"),
                     run: (document) => downloadDocument(document.id.toString()),
                 },
                 {
                     key: "add-to-folder",
-                    label: "Add to folder",
+                    label: t("actions.addToFolder"),
                     icon: <IconFolderPlus size={16} />,
                     disabled: (document) => {
-                        if (!document.upload_ended)
-                            return "Available once the upload has finished.";
-                        if (props.folders.length === 0)
-                            return "Create a folder first, on the Folders page.";
+                        if (!document.upload_ended) return t("blocked.uploading");
+                        if (props.folders.length === 0) return t("blocked.noFolders");
                         if (
                             props.folders.every((folder) => document.folder_ids.includes(folder.id))
                         ) {
-                            return "It's in every folder you can add to.";
+                            return t("blocked.inEveryFolder");
                         }
                         return false;
                     },
@@ -401,18 +413,18 @@ export default function Documents(props: PageProps) {
                 },
                 {
                     key: "properties",
-                    label: "Properties",
+                    label: t("actions.properties"),
                     icon: <IconInfoCircle size={16} />,
                     run: setInspecting,
                 },
             ],
         },
         {
-            label: "Signature workflow",
+            label: t("actions.signatureWorkflow"),
             actions: [
                 {
                     key: "configure-workflow",
-                    label: "Configure signature workflow",
+                    label: t("actions.configureWorkflow"),
                     icon: <IconEdit size={16} />,
                     hidden: (document) => Boolean(document.draft_workflow_id),
                     disabled: workflowBlockedReason,
@@ -420,14 +432,14 @@ export default function Documents(props: PageProps) {
                 },
                 {
                     key: "edit-draft",
-                    label: "Edit levels and signatories",
+                    label: t("actions.editDraft"),
                     icon: <IconListDetails size={16} />,
                     hidden: (document) => !document.draft_workflow_id,
                     run: openBuilder,
                 },
                 {
                     key: "continue-placement",
-                    label: "Continue signature placement",
+                    label: t("actions.continuePlacement"),
                     icon: <IconPencilCheck size={16} />,
                     color: "blue",
                     hidden: (document) => !document.draft_workflow_id,
@@ -438,7 +450,7 @@ export default function Documents(props: PageProps) {
                 },
                 {
                     key: "start-workflow",
-                    label: "Start workflow",
+                    label: t("actions.startWorkflow"),
                     icon: <IconPlayerPlay size={16} />,
                     color: "teal",
                     hidden: (document) => !document.draft_workflow_id,
@@ -450,7 +462,9 @@ export default function Documents(props: PageProps) {
 
                         const started = await startWorkflow({
                             id: document.draft_workflow_id,
-                            subject: `The workflow for “${document.original_filename}”`,
+                            subject: t("actions.workflowSubject", {
+                                name: document.original_filename,
+                            }),
                         });
 
                         if (started) router.reload();
@@ -458,7 +472,7 @@ export default function Documents(props: PageProps) {
                 },
                 {
                     key: "discard-draft",
-                    label: "Discard draft",
+                    label: t("actions.discardDraft"),
                     icon: <IconTrash size={16} />,
                     color: "red",
                     hidden: (document) =>
@@ -468,7 +482,9 @@ export default function Documents(props: PageProps) {
 
                         discardWorkflow({
                             id: document.draft_workflow_id,
-                            subject: `The draft workflow for “${document.original_filename}”`,
+                            subject: t("actions.draftSubject", {
+                                name: document.original_filename,
+                            }),
                         });
                     },
                 },
@@ -493,10 +509,10 @@ export default function Documents(props: PageProps) {
             <Stack gap="lg">
                 <Group justify="space-between" align="center">
                     <Stack gap={4}>
-                        <Title order={2}>Documents</Title>
+                        <Title order={2}>{t("title")}</Title>
 
                         <Text size="sm" c="dimmed">
-                            Manage your uploaded documents and approval workflows.
+                            {t("description")}
                         </Text>
                     </Stack>
 
@@ -507,7 +523,7 @@ export default function Documents(props: PageProps) {
                         leftSection={<IconUpload size={16} stroke={1.5} />}
                         onClick={() => setUploadOpened(true)}
                     >
-                        Upload
+                        {t("upload")}
                     </Button>
                 </Group>
 
@@ -527,11 +543,11 @@ export default function Documents(props: PageProps) {
                             <IconFileText size={32} stroke={1.5} color="gray" />
 
                             <Text size="sm" fw={500}>
-                                No documents yet
+                                {t("empty.title")}
                             </Text>
 
                             <Text size="xs" c="dimmed" ta="center">
-                                Upload your first document to get started.
+                                {t("empty.description")}
                             </Text>
 
                             <Button
@@ -542,7 +558,7 @@ export default function Documents(props: PageProps) {
                                 mt="xs"
                                 onClick={() => setUploadOpened(true)}
                             >
-                                Upload document
+                                {t("empty.upload")}
                             </Button>
                         </Stack>
                     </Paper>
@@ -558,10 +574,10 @@ export default function Documents(props: PageProps) {
                                 >
                                     <Table.Thead>
                                         <Table.Tr>
-                                            <Table.Th>Document</Table.Th>
-                                            <Table.Th>Status</Table.Th>
-                                            <Table.Th>Workflows</Table.Th>
-                                            <Table.Th>Uploaded</Table.Th>
+                                            <Table.Th>{t("columns.document")}</Table.Th>
+                                            <Table.Th>{t("columns.status")}</Table.Th>
+                                            <Table.Th>{t("columns.workflows")}</Table.Th>
+                                            <Table.Th>{t("columns.uploaded")}</Table.Th>
                                             <Table.Th w={80} />
                                         </Table.Tr>
                                     </Table.Thead>
@@ -595,8 +611,7 @@ export default function Documents(props: PageProps) {
 
                 <Group justify="space-between" align="center">
                     <Text size="xs" c="dimmed">
-                        {props.total} document
-                        {props.total === 1 ? "" : "s"}
+                        {t("count", { count: props.total })}
                     </Text>
 
                     <Pagination
@@ -617,9 +632,7 @@ export default function Documents(props: PageProps) {
                 size={isMobile ? "100%" : "xl"}
                 title={
                     <Title order={4}>
-                        {builder?.workflowId
-                            ? "Edit electronic signature workflow"
-                            : "Configure electronic signature workflow"}
+                        {builder?.workflowId ? t("builder.edit") : t("builder.configure")}
                     </Title>
                 }
             >
@@ -636,7 +649,7 @@ export default function Documents(props: PageProps) {
             <Modal
                 opened={filing !== null}
                 onClose={() => setFiling(null)}
-                title="Add to folder"
+                title={t("actions.addToFolder")}
                 size="lg"
             >
                 {filing && (
@@ -654,7 +667,7 @@ export default function Documents(props: PageProps) {
                 onClose={() => setInspecting(null)}
                 position="right"
                 size="md"
-                title={<Title order={4}>Properties</Title>}
+                title={<Title order={4}>{t("properties.title")}</Title>}
             >
                 {inspecting && (
                     <DocumentProperties key={inspecting.id} documentId={inspecting.id} />
@@ -669,12 +682,11 @@ export default function Documents(props: PageProps) {
                 size="lg"
                 // Slower than the default, so closing after an upload doesn't feel abrupt.
                 transitionProps={{ duration: 450, timingFunction: "ease" }}
-                title={<Title order={4}>Upload documents</Title>}
+                title={<Title order={4}>{t("uploadDrawer.title")}</Title>}
             >
                 <Stack gap="lg">
                     <Text size="sm" c="dimmed">
-                        Add up to five PDFs by dropping them on the box or choosing them, check the
-                        list, then upload.
+                        {t("uploadDrawer.intro", { count: MAX_FILES_PER_DROP })}
                     </Text>
 
                     <DocumentUpload

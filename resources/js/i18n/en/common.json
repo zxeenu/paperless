@@ -16,5 +16,10 @@
         "copyValue": "Copy {{label}} {{value}}"
     },
     "unknown": "Unknown",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "cancel": "Cancel",
+    "drop": {
+        "tooMany_one": "Drop one file at a time.",
+        "tooMany_other": "Drop up to {{count}} files at a time."
+    }
 }
