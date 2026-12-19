@@ -19,7 +19,6 @@ import ConfigRow, { configRoutes } from "@/components/ConfigRow";
 import ConfigRuleRow, { ACCESS_LABELS, accessOf, describe } from "@/components/ConfigRuleRow";
 import PageHeader from "@/components/PageHeader";
 import i18n from "@/i18n";
-import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["PlatformSettingsPageProps"];

@@ -1,4 +1,4 @@
-import { Head, Link } from "@inertiajs/react";
+import { Head, Link, router } from "@inertiajs/react";
 import {
     Accordion,
     Anchor,
@@ -57,6 +57,7 @@ import {
 } from "@/components/Brand";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import LanguagePreviewToggle from "@/components/LanguagePreviewToggle";
+import VerifyPanel from "@/components/VerifyPanel";
 import i18n, { language } from "@/i18n";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
@@ -629,6 +630,7 @@ export default function Landing({
     contact_email: contactEmail,
     demo_url: demoUrl,
     registration_open: registrationOpen,
+    verifying,
 }: PageProps) {
     const { t } = useTranslation("public");
 
@@ -637,7 +639,7 @@ export default function Landing({
 
     return (
         <>
-            <Head title={t("landing.internalPdfApprovals")}>
+            <Head title={verifying ? t("verifyPdf.title") : t("landing.internalPdfApprovals")}>
                 <meta name="description" content={t("landing.paperlessProvidesInternalPdf")} />
             </Head>
 
@@ -676,6 +678,17 @@ export default function Landing({
                             </Anchor>
                             <Anchor href="#faq" c={muted} size="sm" fw={600}>
                                 {t("landing.faq")}
+                            </Anchor>
+                            <Anchor
+                                component={Link}
+                                href={url.GET("/verify")}
+                                preserveScroll
+                                preserveState
+                                c={muted}
+                                size="sm"
+                                fw={600}
+                            >
+                                {t("landing.checkAPdf")}
                             </Anchor>
                         </Group>
                         <Group gap="sm">
@@ -1495,6 +1508,16 @@ export default function Landing({
                     <Container size="xl">
                         <Group justify="space-between" gap="md">
                             <Wordmark />
+                            <Anchor
+                                component={Link}
+                                size="xs"
+                                href={url.GET("/verify")}
+                                preserveScroll
+                                preserveState
+                                c={muted}
+                            >
+                                {t("landing.checkASignedPdf")}
+                            </Anchor>
                             {contactEmail && (
                                 <Anchor size="xs" href={`mailto:${contactEmail}`} c={muted}>
                                     {contactEmail}
@@ -1507,6 +1530,34 @@ export default function Landing({
                     </Container>
                 </Box>
             </Box>
+            {/* `/verify` on this domain: the checker over the page, which closing goes back to. */}
+            <Modal
+                opened={verifying}
+                onClose={() =>
+                    router.visit(url.GET("/"), { preserveScroll: true, preserveState: true })
+                }
+                size="xl"
+                radius="lg"
+                centered
+                aria-label={t("verifyPdf.title")}
+                styles={{
+                    content: {
+                        ...brandPalette(isDark),
+                        background: paper,
+                        color: ink,
+                    },
+                    header: { background: paper },
+                    close: { color: ink },
+                }}
+            >
+                <Box
+                    data-mantine-color-scheme={computedColorScheme}
+                    px={{ base: 0, sm: "md" }}
+                    pb="md"
+                >
+                    <VerifyPanel />
+                </Box>
+            </Modal>
         </>
     );
 }

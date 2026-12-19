@@ -21,6 +21,8 @@ use sha2::{Digest, Sha256};
 
 use crate::active_content;
 use crate::features;
+use crate::http::cross_domain::url_on;
+use crate::http::handlers::verifications;
 use crate::http::handlers::workflows::approvals_page;
 use crate::models::{
     AuditActorType, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
@@ -366,7 +368,13 @@ async fn trail(
 ) -> laravel::Result<Trail> {
     let w = wording;
     let creator = User::find_or_fail(workflow.created_by_user_id).await?;
-    let clock = Clock::of(&Tenant::find_or_fail(workflow.tenant_id).await?);
+    let tenant = Tenant::find_or_fail(workflow.tenant_id).await?;
+    let clock = Clock::of(&tenant);
+    let verify_url = url_on(
+        &laravel::config().app.url,
+        &tenant.domain,
+        &verifications::public_page::path(),
+    );
     let when = |timestamp: Option<&Timestamp>| timestamp.map_or_else(|| "—".to_string(), |at| clock.both(at));
 
     // Checked below, so an entry of another organization stops the signed copy.
@@ -421,6 +429,10 @@ async fn trail(
                 )
                 .into(),
             ),
+            Entry::Note(w.fill(
+                "To check that a copy is this signed copy, open {0} and choose the file.",
+                &[&verify_url],
+            )),
         ],
     };
 

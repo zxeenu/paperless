@@ -19,6 +19,8 @@ pub struct SharedPageProps {
     pub name: String,
     pub status: Option<String>,
     pub environment: String,
+    /// The app's version, from `Cargo.toml` when it was built, shown in the signed-in header.
+    pub app_version: String,
     /// The signed-in user, whose `users.{id}` channel carries their notifications.
     pub user_id: Option<laravel::db::sqlx::types::uuid::Uuid>,
     pub user_name: Option<String>,
@@ -152,6 +154,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             name => laravel::config().app.name.clone(),
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
             environment => environment,
+            app_version => env!("CARGO_PKG_VERSION"),
             user_id => user.as_ref().map(|user| user.id),
             user_name => user.as_ref().map(|user| user.name.clone()),
             tenant_id => tenant_id,

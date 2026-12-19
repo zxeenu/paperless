@@ -49,6 +49,7 @@ pub mod two_factor_challenge;
 pub mod user_creation_request_emails;
 pub mod user_creation_requests;
 pub mod users;
+pub mod verifications;
 pub mod workflow_cancellations;
 pub mod workflow_recalls;
 pub mod workflow_signatories;

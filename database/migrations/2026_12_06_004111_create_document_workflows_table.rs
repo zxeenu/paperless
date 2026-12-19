@@ -87,6 +87,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.index(["original_document_id", "status"]);
             table.index(["created_by_user_id", "status"]);
             table.index(["tenant_id", "status"]);
+            // Checking a PDF looks it up by its hash: any signed copy, or an organization's originals.
+            table.index("signed_document_sha256");
+            table.index(["tenant_id", "original_document_sha256"]);
 
             table.check("document_workflows_max_level_check", col("max_level").gt(0));
             table.check(

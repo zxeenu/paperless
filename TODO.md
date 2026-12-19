@@ -53,7 +53,6 @@ The security work goes in this order: the scanners green, then the gaps already 
     - [ ] **Audit trail:** reminders sent and deadlines passed recorded in the workflow's audit log, and shown in the approvals history and the signed copy's audit trail.
     - [ ] **Working time:** count working days in the organization's timezone, with a weekend per organization (Friday and Saturday in the Maldives), public holidays later. Today the time to sign is whole days from activation, weekends included. Test the maths across weekends and timezones.
     - [ ] Later, part of workflow templates ("Purchase approval: 1 day per level"; see After the pilot).
-- [ ] **Delegation and out-of-office** (pulled forward from `docs/backlog.md`): a member hands their pending signatures to another member for a period, with the audit log showing who signed for whom.
 - [ ] **Contact us: messages to platform admins,** from the landing page and from inside the app, so organizations (and the pilot's people) have one place to reach us.
     - [ ] Signed in: a "Contact us" item in the sidebar opens a drawer with a subject and a description; the sender and their organization are filled in from the session. Not while impersonating (`forbid_impersonation`).
     - [ ] On the landing page (`Landing`, public): the same form plus name and email. Throttled per IP, with a honeypot field against bots; the reply goes to the email given, never trusted as an account.
@@ -87,7 +86,6 @@ Next once the pilot gate is passed, ahead of the rest of `docs/backlog.md`.
     - [ ] Refuse to start from an invalid template: an inactive role or deleted group, or a level that resolves to nobody.
     - [ ] Log template creation, edits, activation and use.
     - [ ] MVP: ordered levels, approvers as users, roles or groups, and a saved layout. Conditions and dynamic approvers come after.
-- [ ] **Verify a signed PDF.** A public page where anyone drops a PDF (or pastes its SHA-256) and is told whether it matches a signed copy or original Paperless recorded, and only that: "This is the signed copy of a document approved on …", with no names, organization or contents unless they're signed in and allowed to see it. Hashed in the browser, so the file never leaves their machine. Rate limited.
 
 ## Plans and billing
 
@@ -115,11 +113,8 @@ Organizations choose extra languages, Dhivehi first; that one setting allows nam
 - [ ] **Typeset audit trail, now on by default:** have the Dhivehi in `src/signing/wording.rs` reviewed by someone fluent in formal Dhivehi before an organization chooses Dhivehi (it's a first draft, and the trail is evidence); retire the drawn trail once the typeset one has run without trouble.
     - Names inside entry details (signatories added, removed or moved, a draft's levels) come from the entry's metadata and stay in English; keep names in other languages there too if a Dhivehi-only trail should have none.
     - Copied Dhivehi from the typeset trail has every letter once and in order, but poppler adds a space before some vowel marks; check how Acrobat and browsers copy it.
-- [ ] **Notification language:** send every member's notifications, emails and Telegram messages in `DynamicTenantConfig::notification_language` (the `notifications.mode` and `notifications.language` settings exist, hidden from organizations by default; show them by default once this works). Needs the server-side translation below first.
-
 - [ ] **Groundwork, for everyone and without the flag:**
     - [ ] Text the server sends (flash messages, validation errors, refusals, notification titles and bodies) as keys with values, translated on the server or in the browser.
-    - [ ] The same for emails, Telegram messages and notifications.
     - Permission, notification-type, setting and feature names and descriptions stay English, by decision; `EnglishText` (`resources/js/components/EnglishText.tsx`) keeps them left to right on a right-to-left page.
 - [ ] **The Dhivehi interface, for organizations that use Dhivehi:** (a local-development preview exists: the language button in the header, `canPreviewDhivehi` in `resources/js/i18n/index.ts`, with Dhivehi for every translated namespace in `resources/js/i18n/dv/`)
     - [ ] A language setting per person, with an organization default, the way timezones work (their own choice, else the organization's), offering English and the organization's `languages.extra`.
@@ -131,7 +126,6 @@ Organizations choose extra languages, Dhivehi first; that one setting allows nam
 - [ ] **Translation:**
     - [ ] A glossary of the key terms (approval, recall, audit trail, signatory, level…).
     - [ ] Reviewed by a native speaker familiar with official and government Dhivehi.
-    - [ ] Emails and notifications translated too, not only the screens.
 - [ ] **Checks and decisions:**
     - [ ] Mixed Dhivehi and English text (names, numbers) through the input cleaning: `text::clean_line` drops format characters, LRM and RLM among them, so check that doesn't scramble the order they display in.
     - [ ] Turn it on for one pilot organization first, and use their feedback to choose what to translate next.

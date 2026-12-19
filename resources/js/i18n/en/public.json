@@ -200,7 +200,9 @@
         "takeBackAnswer": "Yes. While a workflow is still waiting for signatures, its creator can recall it from the approvals page, giving a reason. Every signatory is told, levels that hadn't started are skipped, and approvals already given stay in the history.",
         "requireApprovalAnswer": "Yes. An administrator can require approval for everyone's recalls or only for selected members. A recall then waits, with signing paused, until someone allowed to decide recall requests approves or refuses it. If it's refused, the workflow carries on where it was. The requester can withdraw the request at any time, but can never approve their own.",
         "fixAMistakeAnswer": "Yes. Until it's started, a workflow is a draft. You can change its name, levels and signatories, move signature boxes, or discard it and start again. Once it's running, it can't be edited, only recalled.",
-        "digitalSignaturesAnswer": "No. Paperless currently supports electronic signature workflows only: your saved signature is stamped into the PDF, backed by an audit trail and SHA-256 fingerprints. They aren't digital signatures, as the PDF carries no certificate-based signature, and they aren't advanced or qualified electronic signatures, which need verified signer identity and signing keys. Check that a simple electronic signature is enough for your documents."
+        "digitalSignaturesAnswer": "No. Paperless currently supports electronic signature workflows only: your saved signature is stamped into the PDF, backed by an audit trail and SHA-256 fingerprints. They aren't digital signatures, as the PDF carries no certificate-based signature, and they aren't advanced or qualified electronic signatures, which need verified signer identity and signing keys. Check that a simple electronic signature is enough for your documents.",
+        "checkAPdf": "Check a PDF",
+        "checkASignedPdf": "Check a signed PDF"
     },
     "login": {
         "home": "Home",
@@ -284,5 +286,34 @@
         "confirmItSYou": "Confirm it's you",
         "enterYourPasswordTo": "Enter your password to begin.",
         "begin": "Begin"
+    },
+    "pdfVerifier": {
+        "pdf": "PDF",
+        "staysOnYourDevice": "The file stays on your device: only its SHA-256 fingerprint is sent.",
+        "chooseAPdf": "Choose a PDF",
+        "orPasteItsSha256": "Or paste its SHA-256",
+        "check": "Check",
+        "sha256": "SHA-256:",
+        "notASha256": "A SHA-256 is 64 characters, 0 to 9 and a to f.",
+        "couldNotCheck": "The file couldn't be checked. Try again.",
+        "browserCantHash": "This browser can't work out the file's SHA-256 here. Open the page over HTTPS, or paste the SHA-256 instead.",
+        "sha256Placeholder": "64 characters, 0–9 and a–f"
+    },
+    "verifyPdf": {
+        "title": "Check a signed PDF",
+        "description": "Find out whether a PDF is a signed copy Paperless issued once its approval finished.",
+        "isASignedCopy": "This is a signed copy Paperless issued. Its approval finished on {{approvedAt}}.",
+        "notASignedCopy": "Paperless didn't issue this file as a signed copy. Any change to a copy, even saving it again, means it won't match.",
+        "signedIn": "Signed in to this organization?",
+        "checkItThere": "Check it there for its workflow.",
+        "heading": "Check a <accent>signed</accent> PDF",
+        "home": "Paperless home",
+        "signIn": "Sign in",
+        "staysHere": "Stays on your device",
+        "staysHereText": "Your browser works out the file's SHA-256 fingerprint. Only that is sent; the file never is.",
+        "exactMatch": "Matches exactly or not at all",
+        "exactMatchText": "Any change to a copy, even saving it again, gives it a different fingerprint, so it won't match.",
+        "onlyTheDate": "Says only when",
+        "onlyTheDateText": "A match tells you when the approval finished. Who signed and what it's about stay with the organization."
     }
 }

@@ -30,6 +30,7 @@ import {
     IconLayoutSidebarLeftExpand,
     IconMail,
     IconSettings,
+    IconShieldCheck,
     IconShieldLock,
     IconSignature,
     IconUserCircle,
@@ -114,6 +115,7 @@ const navigation: NavigationItem[] = [
     { labelKey: "workflows", icon: IconGalaxy, href: url.GET("/workflows") },
     { labelKey: "signatures", icon: IconSignature, href: url.GET("/signatures") },
     { labelKey: "folders", icon: IconFolder, href: url.GET("/folders") },
+    { labelKey: "verifications", icon: IconShieldCheck, href: url.GET("/verifications") },
 ];
 
 const usersNavigation: NavigationItem = {
@@ -307,6 +309,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         organization_name: organizationName,
         organization_logo_url: organizationLogoUrl,
         timezone,
+        app_version: appVersion,
     } = useSharedPageProps();
     // Before the page renders, so every time on it is shown in the person's timezone.
     setDisplayTimeZone(timezone);
@@ -453,8 +456,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
 
                         <Group gap="sm">
                             <Text size="sm" c="dimmed">
-                                {/* i18n-ignore: a version number */}
-                                v0.0.1
+                                {/* i18n-ignore: a version number */}v{appVersion}
                             </Text>
 
                             <NotificationBell />

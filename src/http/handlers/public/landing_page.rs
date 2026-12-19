@@ -17,6 +17,18 @@ pub struct LandingPageProps {
     pub demo_url: String,
     /// Whether people can sign up and create their own organization here.
     pub registration_open: bool,
+    /// Whether the PDF checker is open over the page, as it is at `/verify`.
+    pub verifying: bool,
+}
+
+/// The landing page's props, with the PDF checker open over it or not.
+pub async fn props(request: &Request, verifying: bool) -> laravel::Result<LandingPageProps> {
+    Ok(LandingPageProps {
+        contact_email: DynamicPlatformConfig::contact_email().await?,
+        demo_url: DynamicPlatformConfig::demo_url().await?,
+        registration_open: registration_open(&request.host()).await?,
+        verifying,
+    })
 }
 
 /// The public page guests see first on the platform domain; an organization's own domain sends
@@ -34,13 +46,5 @@ pub async fn handler(domains: Section<Domains>, request: Request) -> laravel::Re
         return Ok(redirect!(login_page::handler).into_response());
     }
 
-    Ok(inertia::render(
-        "Landing",
-        LandingPageProps {
-            contact_email: DynamicPlatformConfig::contact_email().await?,
-            demo_url: DynamicPlatformConfig::demo_url().await?,
-            registration_open: registration_open(&request.host()).await?,
-        },
-    )
-    .into_response())
+    Ok(inertia::render("Landing", props(&request, false).await?).into_response())
 }

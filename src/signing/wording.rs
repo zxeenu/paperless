@@ -97,6 +97,9 @@ fn dhivehi(english: &str) -> Option<&'static str> {
         "File name" => "ފައިލުގެ ނަން",
         "Document ID" => "ލިޔުމުގެ އައިޑީ",
         "Pages" => "ސަފްޙާ",
+        "To check that a copy is this signed copy, open {0} and choose the file." => {
+            "ކޮޕީއަކީ ސޮއިކުރެވިފައިވާ މި ކޮޕީކަން ބަލަން، {0} ހުޅުވައިގެން އެ ފައިލު ހޮއްވަވާ."
+        }
         "{pages}, followed by this audit trail" => "{pages}، އޭގެ ފަހުގައި މި އޮޑިޓް ޓްރެއިލް",
         "The original is kept unchanged. This signed copy's own SHA-256 is recorded with the workflow in Paperless; a file can't contain its own hash." => {
             "އަސްލު ލިޔުމަށް އެއްވެސް ބަދަލެއް ނުގެނެވޭ. ސޮއިކުރެވިފައިވާ މި ކޮޕީގެ SHA-256 ރައްކާކުރެވިފައިވަނީ Paperless ގައި ވޯކްފްލޯއާއެކު؛ ފައިލެއްގެ ތެރޭގައި އެ ފައިލެއްގެ ހޭޝް ހިމެނޭކަށް ނެތް."

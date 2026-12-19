@@ -30,6 +30,7 @@ const PagesForNoLayout = [
     "FindOrganization",
     "TwoFactorChallenge",
     "TwoFactorRequired",
+    "Verify",
 ];
 // Sign-up pages bring their own layout.
 const isWithoutLayout = (page: string) =>

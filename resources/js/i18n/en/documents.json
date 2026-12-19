@@ -126,5 +126,17 @@
         "search": "Search by filename",
         "searchLabel": "Search documents",
         "title": "Organization documents"
+    },
+    "verifications": {
+        "title": "Check a PDF",
+        "description": "Find out whether a PDF is a signed copy Paperless issued, or the original a workflow here started from.",
+        "isASignedCopy": "This is a signed copy Paperless issued. Its approval finished on {{approvedAt}}.",
+        "noMatch": "Paperless didn't issue this file, and none of the workflows you can see started from it. Any change, even saving it again, means it won't match.",
+        "workflow": "Workflow",
+        "file": "This file is",
+        "status": "Status",
+        "approved": "Approved",
+        "itsSignedCopy": "Its signed copy",
+        "itsOriginal": "Its original"
     }
 }

@@ -63,7 +63,7 @@ One item per area, for what isn't covered elsewhere. Each links to its own secti
 
 ## Someday
 
-Ideas for making Paperless fit real internal approval processes. Probably most valuable first: dynamic approvers, single sign-on, and document versioning. Templates, delegation, and reminders and deadlines have moved to `TODO.md`.
+Ideas for making Paperless fit real internal approval processes. Probably most valuable first: dynamic approvers, single sign-on, and document versioning. Templates and the rest of reminders and deadlines have moved to `TODO.md`.
 
 ### Approvers and routing
 
@@ -82,6 +82,7 @@ Ideas for making Paperless fit real internal approval processes. Probably most v
     - [ ] Decide who: the workflow's creator only, the organization's admins, or a role the organization chooses; and whether it repeats.
     - [ ] It only notifies: it never approves or rejects for anyone. Reassigning stays manual (adding a signatory in someone's place and removing them).
     - [ ] Recorded in the workflow's audit log and the signed copy's audit trail, sent once however often the scheduler reruns.
+- [ ] **Delegation and out-of-office** (back from `TODO.md`): a member hands their pending signatures to another member for a period, with the audit log showing who signed for whom. Until then, an admin can add someone in their place and remove them (`workflow_signatories`).
 - [ ] Attachments on workflows, alongside comments (see Workflows).
 - [ ] Bulk actions on documents and workflows.
 - [ ] External or guest signatories, with careful identity checks and access limited to their one document.
@@ -117,6 +118,10 @@ Ideas for making Paperless fit real internal approval processes. Probably most v
 - [ ] Webhooks and an API for integrations.
 
 ### Organizations and accounts
+
+- [ ] **Notifications in the organization's language** (back from `TODO.md`): send every member's notifications, emails and Telegram messages in `DynamicTenantConfig::notification_language`. The `notifications.mode` and `notifications.language` settings exist, hidden from organizations by default; show them once this works.
+    - [ ] Notification titles and bodies, emails and Telegram messages as keys with values, translated on the server (building on the server-side translation under Languages in `TODO.md`).
+    - [ ] Their Dhivehi translated and reviewed along with the screens.
 
 - [ ] **Passkeys (WebAuthn)** as a second kind of factor beside the authenticator app (see Two-factor sign-in under Users and accounts in `docs/features.md`): registering and naming keys under Settings → Security, signing in with one at the challenge, removing them, and what an admin's reset clears.
 - [ ] Single sign-on (SAML, OIDC) and SCIM provisioning for larger organizations.

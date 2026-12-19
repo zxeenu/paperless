@@ -896,3 +896,33 @@ async fn without_the_typeset_trail_the_copy_keeps_the_drawn_english_one(_app: Ap
 
     Ok(())
 }
+
+#[laravel::test]
+async fn anyone_can_check_a_signed_copy_by_its_hash_and_the_trail_says_where(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3")?;
+    let approved = approved_workflow().await?;
+    let mut tenant = approved.tenant.clone();
+    tenant.update().domain("acme.test").await?;
+
+    signing::sign(approved.workflow.id).await?;
+
+    let workflow = DocumentWorkflow::find_or_fail(approved.workflow.id).await?;
+    let signed = Document::find_or_fail(workflow.signed_document_id.expect("the signed copy was made")).await?;
+    let bytes = storage::get(&signed.storage_key).await?;
+    let pdf = lopdf::Document::load_mem(&bytes).unwrap();
+    let trail = trail_text(&pdf, 2);
+    assert!(trail.contains("acme.test/verify"), "{trail}");
+
+    // Without signing in, on any domain: a match, and nothing more than when it was approved.
+    app.get(format!("/verify/{}", sha256(&bytes)))
+        .await
+        .assert_ok()
+        .assert_json_path_where("signed_copy", |found: serde_json::Value| found.is_object());
+    // The original isn't something Paperless issued.
+    app.get(format!("/verify/{}", sha256(&approved.original_bytes)))
+        .await
+        .assert_ok()
+        .assert_json_path_where("signed_copy", |found: serde_json::Value| found.is_null());
+
+    Ok(())
+}

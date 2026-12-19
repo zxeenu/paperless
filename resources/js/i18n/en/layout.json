@@ -19,7 +19,8 @@
         "features": "Features",
         "platformSettings": "Platform settings",
         "settings": "Settings",
-        "languages": "Languages"
+        "languages": "Languages",
+        "verifications": "Check a PDF"
     },
     "groups": {
         "workspace": "Workspace",

@@ -18,7 +18,8 @@
         "organizations": "އިދާރާތައް",
         "features": "ފީޗަރތައް",
         "platformSettings": "ޕްލެޓްފޯމް ސެޓިންގްސް",
-        "settings": "ސެޓިންގްސް"
+        "settings": "ސެޓިންގްސް",
+        "verifications": "PDF އެއް ބައްލަވާ"
     },
     "groups": {
         "workspace": "މަސައްކަތު ޖާގަ",
