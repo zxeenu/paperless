@@ -3,6 +3,7 @@ import { Badge, Box, Button, Group, Stack, Text } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import ConfigInput, {
+    type ConfigChoice,
     type ConfigType,
     draftOf,
     TYPE_LABELS,
@@ -15,6 +16,8 @@ export type ConfigRowItem = {
     label: string;
     description: string;
     type: ConfigType;
+    /** What a language list offers. */
+    choices?: ConfigChoice[];
     value: unknown;
     default: unknown;
     /** Whether a value was chosen at this level, so it can be reset. */
@@ -115,6 +118,7 @@ export default function ConfigRow({
                 onChange={setDraft}
                 error={error}
                 disabled={Boolean(locked)}
+                choices={config.choices}
             />
 
             {locked ? (

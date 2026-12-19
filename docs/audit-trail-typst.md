@@ -1,6 +1,6 @@
 # Dhivehi Audit Trail with Typst — Design Note
 
-Paperless, 13 Dec 2026 (reviewed against the code 15 Dec 2026). A proposal, not built yet (Dhivehi interface in `TODO.md`), to render the signed copy's audit-trail pages with Typst, so they can be in Dhivehi (bilingual with English), with styled layout and rich text.
+Paperless, 13 Dec 2026 (reviewed against the code 15 Dec 2026). A proposal, not built yet (Languages in `TODO.md`), to render the signed copy's audit-trail pages with Typst, so they can be in Dhivehi (bilingual with English), with styled layout and rich text.
 
 ---
 

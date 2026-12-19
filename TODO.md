@@ -123,17 +123,21 @@ Next once the pilot gate is passed, ahead of the rest of `docs/backlog.md`.
 - [ ] **Enforce the limits per organization:** warn the organization's admins as they near one (an organization alert), then refuse new uploads or new members once it's reached, never what's already running.
 - [ ] **Charge:** invoice by hand at first, through a payment provider later.
 
-## Dhivehi interface
+## Languages
 
-Behind an organization flag (`dhivehi_interface`, `Tenant`-scoped like `telegram_notifications`), after groundwork everyone gets.
+Organizations choose extra languages, Dhivehi first; that one setting allows names in them and offers their interface. Groundwork everyone gets comes first.
+
+- [ ] **Aliases recorded with the history**, as names are: `actor_aliases`, `impersonator_aliases` and `tenant_aliases` on `document_workflow_audit_logs`, `decided_aliases` on participants, and the workflow creator's name and aliases (the signed copy's "Created by" reads the live name today). Changed in the create migrations, as nothing is live.
+- [ ] **The audit trail uses them:** write the signed copy's trail in `DynamicTenantConfig::audit_trail_languages`, one wholly separate trail per language (the `audit_trail.mode` and `audit_trail.language` settings exist; starting and deciding already require the names it needs).
+- [ ] **Notification language:** send every member's notifications, emails and Telegram messages in `DynamicTenantConfig::notification_language` (the `notifications.mode` and `notifications.language` settings exist, hidden from organizations by default; show them by default once this works). Needs the server-side translation below first.
 
 - [ ] **Groundwork, for everyone and without the flag:**
     - [ ] Text the server sends (flash messages, validation errors, refusals, notification titles and bodies) as keys with values, translated on the server or in the browser.
     - [ ] The same for emails, Telegram messages and notifications.
     - Permission, notification-type, setting and feature names and descriptions stay English, by decision; `EnglishText` (`resources/js/components/EnglishText.tsx`) keeps them left to right on a right-to-left page.
-- [ ] **Behind the flag:** (a local-development preview exists: the language button in the header, `canPreviewDhivehi` in `resources/js/i18n/index.ts`, with Dhivehi for every translated namespace in `resources/js/i18n/dv/`)
-    - [ ] A language setting per person, with an organization default, the way timezones work (their own choice, else the organization's).
-    - [ ] With the flag off, Dhivehi isn't offered and any saved choice is ignored, so they see English.
+- [ ] **The Dhivehi interface, for organizations that use Dhivehi:** (a local-development preview exists: the language button in the header, `canPreviewDhivehi` in `resources/js/i18n/index.ts`, with Dhivehi for every translated namespace in `resources/js/i18n/dv/`)
+    - [ ] A language setting per person, with an organization default, the way timezones work (their own choice, else the organization's), offering English and the organization's `languages.extra`.
+    - [ ] Where the organization doesn't use Dhivehi, it isn't offered and any saved choice is ignored, so they see English.
     - The platform's pages stay English, by decision (`/platform`, and the `english-only` meta in the root view on its own domain).
     - [ ] Right-to-left layout through Mantine's `DirectionProvider`; check icons, spacing and tables.
     - [ ] Signature placement in right-to-left (`PdfSignaturePlacement.tsx`), the hardest part.

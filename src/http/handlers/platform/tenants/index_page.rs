@@ -13,7 +13,7 @@ use crate::http::handlers::platform::TenantOption;
 use crate::http::handlers::platform::features::{LastChange, latest_changes};
 use crate::http::handlers::roles::{PermissionOption, all_permission_options};
 use crate::models::dynamic_tenant_config::tenant_rule_items;
-use crate::models::{ConfigRuleItem, PlatformConfigRule, TenantConfigRule};
+use crate::models::{ConfigRuleItem, Language, PlatformConfigRule, TenantConfigRule};
 use crate::models::{
     Document, FeatureChange, PermissionName, Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User,
     UserSignatureDocument,
@@ -144,6 +144,7 @@ pub async fn handler(
 
     let mut features_by_tenant = organization_features(&tenants).await?;
     let platform_rules = PlatformConfigRule::all().await?;
+    let languages = Language::query().get().await?;
     let tenant_rules = TenantConfigRule::unscoped()
         .filter(TenantConfigRule::tenant_id.is_in(&tenant_ids))
         .get()
@@ -189,6 +190,7 @@ pub async fn handler(
                         .filter(|rule| rule.tenant_id == tenant.id)
                         .cloned()
                         .collect::<Vec<_>>(),
+                    &languages,
                 ),
                 name: tenant.name,
                 slug: tenant.slug,

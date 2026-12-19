@@ -13,8 +13,8 @@ use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::messages::Message;
 use crate::models::{
     AuditActorType, Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, DocumentWorkflowPolicy, NotificationType, User, WorkflowAction, WorkflowLevelStatus,
-    WorkflowStatus,
+    DocumentWorkflowParticipant, DocumentWorkflowPolicy, Language, NotificationType, TenantAlias, User, UserAlias,
+    WorkflowAction, WorkflowLevelStatus, WorkflowStatus,
 };
 use crate::notifications::{Notification, notify};
 
@@ -29,7 +29,7 @@ pub struct StartWorkflowResponse {
 #[post(
     path = "/workflows/{document_workflow}/start",
     group = Web,
-    responses(StatusCode::OK),
+    responses(StatusCode::OK, StatusCode::CONFLICT, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(EnsureTenantOwnership::<DocumentWorkflow>::new()),
     middleware(LockModel::<DocumentWorkflow>::new())
 )]
@@ -64,6 +64,8 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
         .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
 
     workflow.ensure_allows(WorkflowAction::Start)?;
+    TenantAlias::ensure_named_for_audit_trail(workflow.tenant_id).await?;
+    ensure_creator_named_for_audit_trail(&workflow, actor).await?;
 
     if let Some(names) = signatories_without_boxes(workflow.tenant_id, &[workflow.id])
         .await?
@@ -184,4 +186,25 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
     DocumentWorkflow::scoped(workflow.tenant_id)
         .find_or_fail(workflow.id)
         .await
+}
+
+/// Refuses (`409`) while whoever created the workflow has no name in a language besides English
+/// the audit trail is written in, since it names them.
+async fn ensure_creator_named_for_audit_trail(workflow: &DocumentWorkflow, actor: &User) -> laravel::Result<()> {
+    if workflow.created_by_user_id == actor.id {
+        return UserAlias::ensure_named_for_audit_trail(actor.id, workflow.tenant_id).await;
+    }
+
+    let missing = UserAlias::missing_for_audit_trail(workflow.created_by_user_id, workflow.tenant_id).await?;
+    if !missing.is_empty() {
+        let creator = User::find_or_fail(workflow.created_by_user_id).await?;
+        laravel::abort!(
+            StatusCode::CONFLICT,
+            "{} needs to add their name in {} under Settings → Profile before this workflow can start: signed copies record who created it.",
+            creator.name,
+            Language::names(&missing)
+        );
+    }
+
+    Ok(())
 }

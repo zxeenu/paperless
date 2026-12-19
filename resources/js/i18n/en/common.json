@@ -21,5 +21,9 @@
     "drop": {
         "tooMany_one": "Drop one file at a time.",
         "tooMany_other": "Drop up to {{count}} files at a time."
+    },
+    "aliasesForm": {
+        "nameIn": "Name in {{language}} ({{native}})",
+        "save": "Save names"
     }
 }

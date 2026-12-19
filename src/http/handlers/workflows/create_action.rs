@@ -12,7 +12,7 @@ use super::draft::{SaveWorkflowRequest, ensure_signatories_are_members, snapshot
 use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::models::{
     Document, DocumentPolicy, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, RecallPolicy, User, WorkflowStatus, WorkflowType,
+    DocumentWorkflowParticipant, RecallPolicy, User, UserAlias, WorkflowStatus, WorkflowType,
 };
 
 #[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
@@ -42,6 +42,8 @@ pub async fn handler(
 
     user.authorize(DocumentPolicy::start_workflow, &document).await?;
     laravel::abort_if(document.upload_ended.is_none(), StatusCode::CONFLICT)?;
+    // The signed copy's audit trail names whoever created the workflow.
+    UserAlias::ensure_named_for_audit_trail(user.id, document.tenant_id).await?;
     ensure_signatories_are_members(document.tenant_id, &request.levels).await?;
 
     let workflow = create(&document, &user, &request).await?;

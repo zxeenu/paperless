@@ -56,6 +56,7 @@ import {
     Wordmark,
 } from "@/components/Brand";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
+import LanguagePreviewToggle from "@/components/LanguagePreviewToggle";
 import i18n, { language } from "@/i18n";
 import type { components } from "@/types/api";
 
@@ -702,6 +703,7 @@ export default function Landing({
                                     rightSection={<IconArrowUpRight size={16} />}
                                 />
                             )}
+                            <LanguagePreviewToggle />
                             <ColorSchemeToggle />
                         </Group>
                     </Group>

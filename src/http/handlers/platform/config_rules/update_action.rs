@@ -5,9 +5,10 @@ use laravel::routing::Params;
 use laravel::validation::ValidRequest;
 use route_macros::put;
 
-use super::{UpdateConfigRuleRequest, ensure_fits};
+use super::UpdateConfigRuleRequest;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
+use crate::models::dynamic_tenant_config::ensure_fits;
 use crate::models::{ConfigKey, ConfigKeyDefinition, PlatformConfigRule, User};
 
 /// Sets an organization setting for every organization, and whether they may change it.
@@ -25,7 +26,7 @@ pub async fn handler(
     request: ValidRequest<UpdateConfigRuleRequest>,
 ) -> laravel::Result<HttpResponse> {
     let key = ConfigKey::from_name(&name).ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
-    ensure_fits(key, &request.value)?;
+    ensure_fits(key, &request.value).await?;
 
     PlatformConfigRule::set(key, request.setting(), admin.id).await?;
 

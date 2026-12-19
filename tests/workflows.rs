@@ -5,8 +5,9 @@ use app::events::notifications::InboxNotificationArrived;
 use app::events::user_notified::UserNotified;
 use app::models::PermissionName;
 use app::models::{
-    Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, Tenant, TenantUser, User, WorkflowFieldType, WorkflowLevelStatus, WorkflowStatus,
+    ConfigKey, Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
+    DocumentWorkflowParticipant, DynamicTenantConfig, Tenant, TenantAlias, TenantUser, User, UserAlias,
+    WorkflowFieldType, WorkflowLevelStatus, WorkflowStatus,
 };
 use app::testing::grant;
 use laravel::broadcast;
@@ -1176,6 +1177,113 @@ async fn anyone_allowed_to_discard_any_draft_can_discard_a_colleagues(app: Appli
 
     let discarded = DocumentWorkflow::find_or_fail(draft.id).await?;
     assert_eq!(discarded.deleted_by_user_id, Some(admin.id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_draft_cannot_start_while_the_organization_has_no_name_in_its_audit_trails_language(
+    app: Application,
+) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let owner = member_of(&tenant).await?;
+    for (key, value) in [
+        (ConfigKey::ExtraLanguages, serde_json::json!(["dv"])),
+        (ConfigKey::AuditTrailMode, serde_json::json!("both")),
+        (ConfigKey::AuditTrailLanguage, serde_json::json!("dv")),
+    ] {
+        DynamicTenantConfig::set(tenant.id, key, value, owner.id).await?;
+    }
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(owner.id)
+        .create()
+        .await?;
+    let workflow = draft_workflow(&document, &[&owner]).await?;
+    DocumentWorkflowField::factory()
+        .for_(
+            DocumentWorkflowField::document_workflow_participant,
+            &participant_of(&owner).await?,
+        )
+        .create()
+        .await?;
+    let start = || {
+        app.post(format!("/workflows/{}/start", workflow.id))
+            .header("Host", &tenant.domain)
+            .header("Accept", "application/json")
+            .acting_as(&owner)
+    };
+
+    start()
+        .await
+        .assert_status(409)
+        .assert_json_path_where("message", |message: String| {
+            message.starts_with("The organization's name in Dhivehi is needed first")
+        });
+    assert_eq!(
+        DocumentWorkflow::find_or_fail(workflow.id).await?.status,
+        WorkflowStatus::Draft
+    );
+
+    TenantAlias::set(tenant.id, "dv", Some("އެކްމީ")).await?;
+    // The trail also names whoever created it.
+    start()
+        .await
+        .assert_status(409)
+        .assert_json_path_where("message", |message: String| {
+            message == "Add your name in Dhivehi under Settings → Profile first: this organization's signed copies record it."
+        });
+
+    UserAlias::set(owner.id, "dv", Some("އޭޑާ")).await?;
+    start().await.assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn creating_a_workflow_needs_your_name_in_the_audit_trails_language(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let owner = member_of(&tenant).await?;
+    let approver = member_of(&tenant).await?;
+    for (key, value) in [
+        (ConfigKey::ExtraLanguages, json!(["dv"])),
+        (ConfigKey::AuditTrailMode, json!("language")),
+        (ConfigKey::AuditTrailLanguage, json!("dv")),
+    ] {
+        DynamicTenantConfig::set(tenant.id, key, value, owner.id).await?;
+    }
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(owner.id)
+        .create()
+        .await?;
+    let create = || {
+        app.post(format!("/documents/{}/workflows", document.id))
+            .header("Host", &tenant.domain)
+            .header("Accept", "application/json")
+            .acting_as(&owner)
+            .json(json!({
+                "name": "Contract approval",
+                "levels": [{ "name": "Approval", "user_ids": [approver.id] }],
+            }))
+    };
+
+    create()
+        .await
+        .assert_status(409)
+        .assert_json_path_where("message", |message: String| {
+            message == "Add your name in Dhivehi under Settings → Profile first: this organization's signed copies record it."
+        });
+    assert!(
+        DocumentWorkflow::query()
+            .filter(DocumentWorkflow::original_document_id.eq(document.id))
+            .first()
+            .await?
+            .is_none()
+    );
+
+    UserAlias::set(owner.id, "dv", Some("އޭޑާ")).await?;
+    create().await.assert_ok();
 
     Ok(())
 }

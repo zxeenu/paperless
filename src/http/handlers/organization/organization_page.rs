@@ -8,8 +8,9 @@ use serde::Serialize;
 use super::alerts::{OrganizationAlert, organization_alerts};
 use crate::http::handlers::roles::{PermissionOption, permission_options};
 use crate::models::{
-    Document, DocumentKind, DocumentWorkflow, DynamicTenantConfig, PermissionName, RecallApprovalPolicy,
-    RecallApprovalScope, Role, Tenant, TenantConfigItem, TenantPolicy, TenantUser, User, WorkflowStatus,
+    AliasField, Document, DocumentKind, DocumentWorkflow, DynamicTenantConfig, Language, PermissionName,
+    RecallApprovalPolicy, RecallApprovalScope, Role, Tenant, TenantAlias, TenantConfigItem, TenantPolicy, TenantUser,
+    User, WorkflowStatus,
 };
 use crate::tenancy::current_tenant_id;
 
@@ -28,6 +29,8 @@ pub struct OrganizationPageProps {
     pub recall_approval: RecallApproval,
     /// Every timezone the organization may choose, by IANA name.
     pub timezones: Vec<String>,
+    /// The organization's name in each language it uses besides English.
+    pub aliases: Vec<AliasField>,
 }
 
 /// Whose recalls need approval, and who could be chosen.
@@ -126,6 +129,10 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
             configs: DynamicTenantConfig::items(tenant_id).await?,
             recall_approval: recall_approval(tenant_id).await?,
             timezones: Tenant::timezones(),
+            aliases: AliasField::list(
+                &Language::of_organization(tenant_id).await?,
+                &TenantAlias::of(tenant_id).await?,
+            ),
         },
     ))
 }

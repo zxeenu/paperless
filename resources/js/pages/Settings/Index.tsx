@@ -28,6 +28,7 @@ import {
 } from "@tabler/icons-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import AliasesForm from "@/components/AliasesForm";
 import NotificationSettingsGrid from "@/components/NotificationSettingsGrid";
 import PageHeader from "@/components/PageHeader";
 import type { components } from "@/types/api";
@@ -381,6 +382,7 @@ export default function SettingsIndex({
     telegram,
     two_factor_enabled,
     few_recovery_codes,
+    aliases,
 }: PageProps) {
     const { t } = useTranslation("settings");
 
@@ -423,6 +425,14 @@ export default function SettingsIndex({
 
                 <Tabs.Panel value="profile">
                     <ProfileForm profile={profile} />
+                    {aliases.length > 0 && (
+                        <Section
+                            title={t("index.namesInOtherLanguages")}
+                            description={t("index.howYourNameIs")}
+                        >
+                            <AliasesForm fields={aliases} path="/settings/aliases" />
+                        </Section>
+                    )}
                 </Tabs.Panel>
 
                 <Tabs.Panel value="notifications">

@@ -25,9 +25,10 @@ Everything is in `src/models/dynamic_tenant_config.rs`.
 
 1. Add a variant to `ConfigKey` with `#[serde(rename = "area.name")]`, and add the same name to `name()`. A unit test checks that the two match and that the default fits the type.
 2. Add it to `ConfigKey::ALL`. That order is the order on every settings screen, and tests index into it (`configs.2.key`), so **append** new keys to the end.
-3. Fill in `label()`, `description()`, `value_type()` (`String`, `Bool`, `Number` or `Object`) and `default_value()`. Write the description for an organization admin: what it changes and who notices. It's shown on the organization's page and on both platform screens.
-4. For a stricter check than the type, such as a range or a list of allowed words, override `check` for that key. `check` runs on every save at every level, and a stored value that no longer passes counts as unset. For a clamp applied when the value is read, add a typed reader instead (below).
-5. Read the value through the resolver, **never** by querying `dynamic_tenant_configs`, which holds only the organization's own choice:
+3. Fill in `label()`, `description()`, `value_type()` (`String`, `Bool`, `Number`, `Object`, `LanguageList`, `Choice` with its `options()`, or `Language`) and `default_value()`. Write the description for an organization admin: what it changes and who notices. It's shown on the organization's page and on both platform screens.
+4. Saving routes check values with `dynamic_tenant_config::ensure_fits` (the type's and key's `check`, plus that a `LanguageList`'s codes are turned-on languages); use it in any new route that saves one. A type with something to choose from fills `choices` through `choices_for`. A setting not ready to offer can be `hidden_by_default()`: hidden until the platform sets a rule for it.
+5. For a stricter check than the type, such as a range or a list of allowed words, override `check` for that key. `check` runs on every save at every level, and a stored value that no longer passes counts as unset. For a clamp applied when the value is read, add a typed reader instead (below).
+6. Read the value through the resolver, **never** by querying `dynamic_tenant_configs`, which holds only the organization's own choice:
     - `DynamicTenantConfig::flag(tenant_id, key)`, `::text`, `::number` or `::current` give the value that applies.
     - Add a typed reader next to `documents_per_page` when callers need a clamped or converted value.
     - `DynamicTenantConfig::resolved(tenant_id, key)` also gives `decided_by` (a `ConfigLevel`) and `organization_may_change`.

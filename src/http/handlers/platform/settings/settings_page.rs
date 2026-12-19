@@ -6,7 +6,7 @@ use serde::Serialize;
 use crate::http::handlers::platform::TenantOption;
 use crate::models::dynamic_tenant_config::{config_items, platform_rule_items};
 use crate::models::{
-    ConfigItem, ConfigKey, ConfigKeyDefinition, ConfigRuleItem, DynamicPlatformConfig, DynamicTenantConfig,
+    ConfigItem, ConfigKey, ConfigKeyDefinition, ConfigRuleItem, DynamicPlatformConfig, DynamicTenantConfig, Language,
     PlatformConfigKey, PlatformConfigRule, ResolvedConfig, RuleSetting, Tenant, TenantConfigRule, User,
 };
 
@@ -76,7 +76,7 @@ pub async fn handler(_admin: Authenticated<User>) -> laravel::Result<Page> {
         PlatformSettingsPageProps {
             title: "Platform settings".to_string(),
             configs: config_items::<PlatformConfigKey>(&DynamicPlatformConfig::stored().await?),
-            organization_configs: platform_rule_items(&platform_rules),
+            organization_configs: platform_rule_items(&platform_rules, &Language::query().get().await?),
             across_organizations,
         },
     ))

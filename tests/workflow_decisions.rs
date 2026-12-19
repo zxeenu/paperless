@@ -4,9 +4,10 @@
 use app::events::notifications::InboxNotificationArrived;
 use app::events::workflows::WorkflowApproved;
 use app::models::{
-    Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
-    DocumentWorkflowFieldValue, DocumentWorkflowLevel, DocumentWorkflowParticipant, ParticipantStatus, Tenant,
-    TenantUser, User, UserSignatureDocument, WorkflowFieldType, WorkflowLevelStatus, WorkflowStatus,
+    ConfigKey, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
+    DocumentWorkflowFieldValue, DocumentWorkflowLevel, DocumentWorkflowParticipant, DynamicTenantConfig,
+    ParticipantStatus, Tenant, TenantUser, User, UserAlias, UserSignatureDocument, WorkflowFieldType,
+    WorkflowLevelStatus, WorkflowStatus,
 };
 use laravel::broadcast;
 use laravel::event;
@@ -689,6 +690,41 @@ async fn the_review_says_which_text_boxes_must_be_filled(app: Application) -> la
                 .collect();
             texts.len() == 2 && texts.contains(&true) && texts.contains(&false)
         });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn signatories_need_a_name_in_the_audit_trails_language_to_decide(app: Application) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+    for (key, value) in [
+        (ConfigKey::ExtraLanguages, json!(["dv"])),
+        (ConfigKey::AuditTrailMode, json!("language")),
+        (ConfigKey::AuditTrailLanguage, json!("dv")),
+    ] {
+        DynamicTenantConfig::set(running.tenant.id, key, value, running.first.id).await?;
+    }
+
+    for decision in [
+        json!({ "decision": "approve" }),
+        json!({ "decision": "reject", "reason": "Wrong totals" }),
+    ] {
+        decide(&app, &running, &running.first, decision)
+            .await
+            .assert_status(409)
+            .assert_json_path_where("message", |message: String| {
+                message == "Add your name in Dhivehi under Settings → Profile first: this organization's signed copies record it."
+            });
+    }
+    assert_eq!(
+        participant(&running, &running.first).await?.status,
+        ParticipantStatus::Pending
+    );
+
+    UserAlias::set(running.first.id, "dv", Some("އޭޑާ")).await?;
+    decide(&app, &running, &running.first, json!({ "decision": "approve" }))
+        .await
+        .assert_ok();
 
     Ok(())
 }

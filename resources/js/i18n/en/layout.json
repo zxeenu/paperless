@@ -18,7 +18,8 @@
         "organizations": "Organizations",
         "features": "Features",
         "platformSettings": "Platform settings",
-        "settings": "Settings"
+        "settings": "Settings",
+        "languages": "Languages"
     },
     "groups": {
         "workspace": "Workspace",

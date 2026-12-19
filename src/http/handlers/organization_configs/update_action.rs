@@ -2,16 +2,18 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Params;
-use laravel::validation::{InvalidInput, ValidRequest};
+use laravel::validation::ValidRequest;
 use route_macros::put;
 
 use super::{config_key, ensure_organization_may_change};
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
+use crate::models::dynamic_tenant_config::ensure_fits;
 use crate::models::{ConfigKeyDefinition, DynamicTenantConfig, TenantPolicy, User};
 use crate::tenancy::current_tenant_id;
 
-/// A setting's new value: text, `true`/`false`, a number or an object, as the setting's type says.
+/// A setting's new value: text, `true`/`false`, a number, an object or a list of language codes,
+/// as the setting's type says.
 #[laravel::input]
 #[validate(authenticated)]
 #[derive(schemars::JsonSchema)]
@@ -39,11 +41,7 @@ pub async fn handler(
     let key = config_key(&name)?;
     ensure_organization_may_change(tenant_id, key).await?;
 
-    if let Err(message) = key.check(&request.value) {
-        let mut errors = InvalidInput::new();
-        errors.add("value", message);
-        return Err(errors.into());
-    }
+    ensure_fits(key, &request.value).await?;
 
     DynamicTenantConfig::set(tenant_id, key, request.value.clone(), user.id).await?;
 

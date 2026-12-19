@@ -89,6 +89,7 @@ impl UserLog {
         let named = |key: &str| self.text(key).unwrap_or_default();
         match self.action.as_str() {
             "account.updated" => "Details changed".to_string(),
+            "aliases.updated" => "Names in other languages changed".to_string(),
             "password.changed" => "Password changed".to_string(),
             "password.reset" => "Password reset".to_string(),
             "password.reset_sent" => "Password reset link emailed".to_string(),

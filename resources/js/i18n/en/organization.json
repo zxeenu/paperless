@@ -22,7 +22,9 @@
         "allowedPermissions": "Allowed permissions",
         "whatRolesAndDirect": "What roles and direct grants here may give. Platform admins choose these. A shield means holders must sign in with two-factor; hover for details.",
         "none": "None",
-        "title": "Organization"
+        "title": "Organization",
+        "namesInOtherLanguages": "Name in other languages",
+        "theOrganizationsName": "How the organization's name is written in the other languages it uses."
     },
     "impersonationLogs": {
         "everyRequestMadeIn": "Every request made in the organization while someone was impersonating a member.",
@@ -69,7 +71,16 @@
     "configInput": {
         "jsonObject": "JSON object",
         "on": "On",
-        "off": "Off"
+        "off": "Off",
+        "text": "Text",
+        "onOff": "On / off",
+        "number": "Number",
+        "languages": "Languages",
+        "englishOnly": "English only",
+        "noOtherLanguages": "No other languages are turned on.",
+        "choice": "Choice",
+        "language": "Language",
+        "noneEnglishOnly": "None, English only"
     },
     "configRow": {
         "resetToDefault": "Reset to default",
@@ -98,6 +109,7 @@
         "notSetFor": "Not set for {{scope}}: {{inheritedFrom}} applies ({{value}}).",
         "notSetForLocked": "Not set for {{scope}}: {{inheritedFrom}} applies ({{value}}, locked).",
         "notSetForHidden": "Not set for {{scope}}: {{inheritedFrom}} applies ({{value}}, hidden).",
-        "set": "Set"
+        "set": "Set",
+        "valueNone": "none"
     }
 }

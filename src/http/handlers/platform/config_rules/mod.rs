@@ -5,10 +5,10 @@
 pub mod destroy_action;
 pub mod update_action;
 
-use laravel::validation::{InvalidInput, Validate};
+use laravel::validation::Validate;
 use serde::Deserialize;
 
-use crate::models::{ConfigKey, ConfigKeyDefinition, RuleSetting};
+use crate::models::RuleSetting;
 
 /// The value the platform sets, whether the organization may change it, and whether it sees the
 /// setting at all.
@@ -30,15 +30,4 @@ impl UpdateConfigRuleRequest {
             hidden: self.hidden,
         }
     }
-}
-
-/// Refuses (`422`) a value that doesn't fit the setting's type.
-pub fn ensure_fits(key: ConfigKey, value: &serde_json::Value) -> laravel::Result<()> {
-    if let Err(message) = key.check(value) {
-        let mut errors = InvalidInput::new();
-        errors.add("value", message);
-        return Err(errors.into());
-    }
-
-    Ok(())
 }

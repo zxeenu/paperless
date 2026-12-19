@@ -79,7 +79,7 @@ const LANGUAGE_KEY = "paperless.language";
 
 /**
  * Dhivehi is a preview in local development only, until its organization flag and personal
- * setting exist (TODO.md, "Dhivehi interface"); built assets always show English.
+ * setting exist (TODO.md, "Languages"); built assets always show English.
  */
 export const canPreviewDhivehi = import.meta.env.DEV;
 

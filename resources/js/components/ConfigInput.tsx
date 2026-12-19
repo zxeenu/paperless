@@ -1,14 +1,18 @@
-import { JsonInput, NumberInput, Switch, TextInput } from "@mantine/core";
+import { JsonInput, MultiSelect, NumberInput, Select, Switch, TextInput } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
 import type { components } from "@/types/api";
 export type ConfigType = components["schemas"]["ConfigType"];
+export type ConfigChoice = components["schemas"]["ConfigChoice"];
 
 export const TYPE_LABELS: Record<ConfigType, string> = {
-    string: "Text",
-    bool: "On / off",
-    number: "Number",
+    string: i18n.t("organization:configInput.text"),
+    bool: i18n.t("organization:configInput.onOff"),
+    number: i18n.t("organization:configInput.number"),
     object: i18n.t("organization:configInput.jsonObject"),
+    language_list: i18n.t("organization:configInput.languages"),
+    choice: i18n.t("organization:configInput.choice"),
+    language: i18n.t("organization:configInput.language"),
 };
 
 /** What an input holds: objects are edited as JSON text until they're saved. */
@@ -34,12 +38,15 @@ export default function ConfigInput({
     onChange,
     error,
     disabled,
+    choices = [],
 }: {
     type: ConfigType;
     draft: unknown;
     onChange: (draft: unknown) => void;
     error?: string;
     disabled?: boolean;
+    /** What a language list offers. */
+    choices?: ConfigChoice[];
 }) {
     const { t } = useTranslation("organization");
 
@@ -62,6 +69,49 @@ export default function ConfigInput({
                     error={error}
                     maw={200}
                     disabled={disabled}
+                />
+            );
+        case "language_list":
+            return (
+                <MultiSelect
+                    data={choices}
+                    // A language turned off since is left out, and dropped if the setting is saved again.
+                    value={(Array.isArray(draft) ? draft : []).filter((code) =>
+                        choices.some((choice) => choice.value === code),
+                    )}
+                    onChange={onChange}
+                    placeholder={t("configInput.englishOnly")}
+                    nothingFoundMessage={t("configInput.noOtherLanguages")}
+                    clearable
+                    error={error}
+                    disabled={disabled}
+                />
+            );
+        case "choice":
+            return (
+                <Select
+                    data={choices}
+                    value={typeof draft === "string" ? draft : null}
+                    onChange={(value) => value !== null && onChange(value)}
+                    allowDeselect={false}
+                    error={error}
+                    disabled={disabled}
+                    maw={320}
+                />
+            );
+        case "language":
+            return (
+                <Select
+                    data={choices}
+                    // A language turned off since is left out, and dropped if the setting is saved again.
+                    value={choices.some((choice) => choice.value === draft) ? String(draft) : null}
+                    onChange={(value) => onChange(value ?? "")}
+                    placeholder={t("configInput.noneEnglishOnly")}
+                    nothingFoundMessage={t("configInput.noOtherLanguages")}
+                    clearable
+                    error={error}
+                    disabled={disabled}
+                    maw={320}
                 />
             );
         case "object":

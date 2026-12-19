@@ -564,6 +564,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organization/aliases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["organizationAliases.updateAction.handler"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organization/configs/{key}": {
         parameters: {
             query?: never;
@@ -818,6 +834,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/platform/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["languagesPage.handler"];
+        put?: never;
+        post: operations["platform.languages.storeAction.handler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/languages/{language}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["platform.languages.updateAction.handler"];
         trace?: never;
     };
     "/platform/memberships/{tenant_user}": {
@@ -1453,6 +1501,22 @@ export interface paths {
         };
         get: operations["settings.settingsPage.handler"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/aliases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["settingsAliases.updateAction.handler"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2317,6 +2381,23 @@ export interface components {
             /** Format: uuid */
             user_id: string;
         };
+        /** @description A name in one of the organization's languages, as a form shows it. */
+        AliasField: {
+            code: string;
+            /** @description The language in English, such as `Dhivehi`. */
+            language: string;
+            /** @description The language in itself, such as `ދިވެހި`. */
+            native_name: string;
+            direction: components["schemas"]["LanguageDirection"];
+            /** @description The name written in it so far; empty when there's none. */
+            name: string;
+        };
+        AliasInput: {
+            /** @description A language code the organization uses, such as `dv`. */
+            code: string;
+            /** @description Empty or left out removes the name. */
+            name?: string | null;
+        };
         AppWideFeature: {
             name: string;
             label: string;
@@ -2491,6 +2572,11 @@ export interface components {
             key: string;
             organizations: components["schemas"]["OrganizationConfigState"][];
         };
+        /** @description Something a setting's input offers to choose from, such as a language. */
+        ConfigChoice: {
+            value: string;
+            label: string;
+        };
         /** @description A setting as settings pages show it. */
         ConfigItem: {
             /** @description The setting's name, such as `login.welcome_message`, as the update routes take it. */
@@ -2511,6 +2597,8 @@ export interface components {
             label: string;
             description: string;
             type: components["schemas"]["ConfigType"];
+            /** @description What the input offers to choose from, for a language list. */
+            choices: components["schemas"]["ConfigChoice"][];
             default: unknown;
             /**
              * @description What applies where this level sets nothing: the default, or for one organization the
@@ -2520,11 +2608,12 @@ export interface components {
             /** @description The rule set at this level, if any. */
             rule?: components["schemas"]["RuleSetting"] | null;
         };
-        /**
-         * @description What kind of value a setting holds.
-         * @enum {string}
-         */
-        ConfigType: "string" | "bool" | "number" | "object";
+        /** @description What kind of value a setting holds. */
+        ConfigType:
+            | ("string" | "bool" | "number" | "object")
+            | "language_list"
+            | "choice"
+            | "language";
         /** @description Their current password, asked before changing how they sign in. */
         ConfirmPassword: {
             current_password: string;
@@ -3117,6 +3206,20 @@ export interface components {
             /** @description Whether people can sign up and create their own organization here. */
             registration_open: boolean;
         };
+        /**
+         * @description Which way a language's text runs.
+         * @enum {string}
+         */
+        LanguageDirection: "ltr" | "rtl";
+        LanguageItem: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            native_name: string;
+            direction: components["schemas"]["LanguageDirection"];
+            enabled: boolean;
+        };
         /** @description Who last switched a feature, and when. */
         LastChange: {
             /** @description `None` when switched from the console. */
@@ -3435,6 +3538,8 @@ export interface components {
             recall_approval: components["schemas"]["RecallApproval"];
             /** @description Every timezone the organization may choose, by IANA name. */
             timezones: string[];
+            /** @description The organization's name in each language it uses besides English. */
+            aliases: components["schemas"]["AliasField"][];
         };
         OrganizationStats: {
             /** Format: uint64 */
@@ -3749,6 +3854,11 @@ export interface components {
              * @description The organization to see the user in.
              */
             tenant_id: string;
+        };
+        PlatformLanguagesPageProps: {
+            title: string;
+            /** @description Every language besides English, by name. */
+            languages: components["schemas"]["LanguageItem"][];
         };
         PlatformMembership: {
             /** Format: uuid */
@@ -4284,6 +4394,11 @@ export interface components {
             two_factor_enabled: boolean;
             /** @description Why they should make new recovery codes, when they're running out. */
             few_recovery_codes?: string | null;
+            /**
+             * @description Their name in each language the organization uses besides English; empty when it uses
+             *     none, or outside an organization.
+             */
+            aliases: components["schemas"]["AliasField"][];
         };
         SettingsProfile: {
             name: string;
@@ -4485,6 +4600,18 @@ export interface components {
             id: string;
             status: components["schemas"]["WorkflowStatus"];
         };
+        /** @description A new language, as the add form sends it. */
+        StoreLanguageRequest: {
+            /** @description A language code such as `dv` or `pt-br`; it can't be changed later. */
+            code: string;
+            name: string;
+            native_name: string;
+            /**
+             * @description Which way a language's text runs.
+             * @enum {string}
+             */
+            direction: "ltr" | "rtl";
+        };
         /**
          * @description The logo about to be uploaded straight to storage. The file is checked again once it's there:
          *     it must really be an image of this type.
@@ -4575,6 +4702,8 @@ export interface components {
             label: string;
             description: string;
             type: components["schemas"]["ConfigType"];
+            /** @description What the input offers to choose from, for a language list. */
+            choices: components["schemas"]["ConfigChoice"][];
             /** @description The value that applies, from whichever level decided it. */
             value: unknown;
             default: unknown;
@@ -4627,7 +4756,14 @@ export interface components {
             /** @description Kept to one line; see `MAX_TEXT_CHARS` for the most a box takes. Blank leaves it empty. */
             value?: string | null;
         };
-        /** @description A setting's new value: text, `true`/`false`, a number or an object, as the setting's type says. */
+        /** @description A name in each language the form offers; an empty name removes it. */
+        UpdateAliasesRequest: {
+            aliases: components["schemas"]["AliasInput"][];
+        };
+        /**
+         * @description A setting's new value: text, `true`/`false`, a number, an object or a list of language codes,
+         *     as the setting's type says.
+         */
         UpdateConfigRequest: {
             value: unknown;
         };
@@ -4688,6 +4824,17 @@ export interface components {
             /** @description When it lapses; `None` keeps it until it is deactivated. */
             expires_at?: string | null;
             active: boolean;
+        };
+        /** @description A language's names, direction, and whether it's turned on. */
+        UpdateLanguageRequest: {
+            name: string;
+            native_name: string;
+            /**
+             * @description Which way a language's text runs.
+             * @enum {string}
+             */
+            direction: "ltr" | "rtl";
+            enabled: boolean;
         };
         UpdateNotificationPreferenceRequest: {
             enabled: boolean;
@@ -10179,6 +10326,120 @@ export interface operations {
             };
         };
     };
+    "organizationAliases.updateAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAliasesRequest"];
+            };
+        };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "organizationConfigs.updateAction.handler": {
         parameters: {
             query?: never;
@@ -12762,6 +13023,354 @@ export interface operations {
                     "application/json": components["schemas"]["PlatformImpersonationLogsPageProps"];
                 };
             };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "languagesPage.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformLanguagesPageProps"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.languages.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreLanguageRequest"];
+            };
+        };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.languages.updateAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                language: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLanguageRequest"];
+            };
+        };
+        responses: {
             /** @description The request failed. */
             400: {
                 headers: {
@@ -19362,6 +19971,120 @@ export interface operations {
                     "application/json": components["schemas"]["SettingsPageProps"];
                 };
             };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "settingsAliases.updateAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAliasesRequest"];
+            };
+        };
+        responses: {
             /** @description The request failed. */
             400: {
                 headers: {

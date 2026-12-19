@@ -38,6 +38,9 @@ export function describe(value: unknown): string {
             : i18n.t("organization:configRuleRow.valueOff");
     }
     if (value === "") return i18n.t("organization:configRuleRow.valueEmpty");
+    if (Array.isArray(value)) {
+        return value.length > 0 ? value.join(", ") : i18n.t("organization:configRuleRow.valueNone");
+    }
     return typeof value === "string" ? `“${value}”` : JSON.stringify(value);
 }
 
@@ -149,7 +152,13 @@ export default function ConfigRuleRow({
                 </Text>
             )}
 
-            <ConfigInput type={config.type} draft={draft} onChange={setDraft} error={error} />
+            <ConfigInput
+                type={config.type}
+                draft={draft}
+                onChange={setDraft}
+                error={error}
+                choices={config.choices}
+            />
 
             <Stack gap={4}>
                 <Text size="sm" fw={500}>

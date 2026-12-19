@@ -25,6 +25,7 @@ import {
     IconFolder,
     IconGalaxy,
     IconHome,
+    IconLanguage,
     IconLayoutSidebarLeftCollapse,
     IconLayoutSidebarLeftExpand,
     IconMail,
@@ -177,6 +178,11 @@ const platformFeaturesNavigation: NavigationItem = {
     icon: IconFlag,
     href: "/platform/features",
 };
+const platformLanguagesNavigation: NavigationItem = {
+    labelKey: "languages",
+    icon: IconLanguage,
+    href: "/platform/languages",
+};
 const platformSettingsNavigation: NavigationItem = {
     labelKey: "platformSettings",
     icon: IconSettings,
@@ -188,6 +194,7 @@ const platformNavigation = [
     platformImpersonationLogsNavigation,
     platformNotificationsNavigation,
     platformFeaturesNavigation,
+    platformLanguagesNavigation,
     platformSettingsNavigation,
 ];
 

@@ -1,6 +1,7 @@
 import { Box, Divider, Group, Paper, SimpleGrid, Stack, Text, Title } from "@mantine/core";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import AliasesForm from "@/components/AliasesForm";
 import ConfigRow from "@/components/ConfigRow";
 import LogoForm from "@/components/LogoForm";
 import OrganizationAlerts from "@/components/OrganizationAlerts";
@@ -71,6 +72,7 @@ export default function OrganizationShow({
     configs,
     recall_approval,
     timezones,
+    aliases,
 }: PageProps) {
     const { t } = useTranslation("organization");
 
@@ -104,6 +106,20 @@ export default function OrganizationShow({
                     </SimpleGrid>
                     <Divider />
                     <TimezoneForm timezone={organization.timezone} timezones={timezones} />
+                    {aliases.length > 0 && (
+                        <>
+                            <Divider />
+                            <Stack gap={4}>
+                                <Text size="sm" fw={500}>
+                                    {t("show.namesInOtherLanguages")}
+                                </Text>
+                                <Text size="xs" c="dimmed">
+                                    {t("show.theOrganizationsName")}
+                                </Text>
+                            </Stack>
+                            <AliasesForm fields={aliases} path="/organization/aliases" />
+                        </>
+                    )}
                 </Card>
 
                 <Card title={t("show.logo")} description={t("show.shownInTheHeader")}>

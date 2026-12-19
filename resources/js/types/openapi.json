@@ -5809,6 +5809,134 @@
                 }
             }
         },
+        "/organization/aliases": {
+            "put": {
+                "operationId": "organizationAliases.updateAction.handler",
+                "tags": ["UpdateAction"],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateAliasesRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/organization/configs/{key}": {
             "delete": {
                 "operationId": "organizationConfigs.destroyAction.handler",
@@ -8904,6 +9032,398 @@
                             }
                         }
                     },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/languages": {
+            "get": {
+                "operationId": "languagesPage.handler",
+                "tags": ["LanguagesPage"],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlatformLanguagesPageProps"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "platform.languages.storeAction.handler",
+                "tags": ["StoreAction"],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreLanguageRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/languages/{language}": {
+            "patch": {
+                "operationId": "platform.languages.updateAction.handler",
+                "tags": ["UpdateAction"],
+                "parameters": [
+                    {
+                        "name": "language",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateLanguageRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
                     "400": {
                         "description": "The request failed.",
                         "content": {
@@ -16655,6 +17175,134 @@
                 }
             }
         },
+        "/settings/aliases": {
+            "put": {
+                "operationId": "settingsAliases.updateAction.handler",
+                "tags": ["UpdateAction"],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateAliasesRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/settings/notifications/{type}/{channel}": {
             "delete": {
                 "operationId": "notificationPreferences.destroyAction.handler",
@@ -23832,6 +24480,45 @@
                 },
                 "required": ["level", "user_id"]
             },
+            "AliasField": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "language": {
+                        "type": "string",
+                        "description": "The language in English, such as `Dhivehi`."
+                    },
+                    "native_name": {
+                        "type": "string",
+                        "description": "The language in itself, such as `ދިވެހި`."
+                    },
+                    "direction": {
+                        "$ref": "#/components/schemas/LanguageDirection"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "The name written in it so far; empty when there's none."
+                    }
+                },
+                "required": ["code", "language", "native_name", "direction", "name"],
+                "description": "A name in one of the organization's languages, as a form shows it."
+            },
+            "AliasInput": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "A language code the organization uses, such as `dv`."
+                    },
+                    "name": {
+                        "type": ["string", "null"],
+                        "description": "Empty or left out removes the name."
+                    }
+                },
+                "required": ["code"]
+            },
             "AppWideFeature": {
                 "type": "object",
                 "properties": {
@@ -24298,6 +24985,19 @@
                 "required": ["key", "organizations"],
                 "description": "One organization setting in every organization."
             },
+            "ConfigChoice": {
+                "type": "object",
+                "properties": {
+                    "value": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    }
+                },
+                "required": ["value", "label"],
+                "description": "Something a setting's input offers to choose from, such as a language."
+            },
             "ConfigItem": {
                 "type": "object",
                 "properties": {
@@ -24363,6 +25063,13 @@
                     "type": {
                         "$ref": "#/components/schemas/ConfigType"
                     },
+                    "choices": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ConfigChoice"
+                        },
+                        "description": "What the input offers to choose from, for a language list."
+                    },
                     "default": true,
                     "inherited": {
                         "$ref": "#/components/schemas/RuleSetting",
@@ -24380,12 +25087,39 @@
                         "description": "The rule set at this level, if any."
                     }
                 },
-                "required": ["key", "label", "description", "type", "default", "inherited"],
+                "required": [
+                    "key",
+                    "label",
+                    "description",
+                    "type",
+                    "choices",
+                    "default",
+                    "inherited"
+                ],
                 "description": "An organization setting as the platform's pages show it, with the platform's rule at one level."
             },
             "ConfigType": {
-                "type": "string",
-                "enum": ["string", "bool", "number", "object"],
+                "oneOf": [
+                    {
+                        "type": "string",
+                        "enum": ["string", "bool", "number", "object"]
+                    },
+                    {
+                        "type": "string",
+                        "const": "language_list",
+                        "description": "A list of language codes from the `languages` table, English left out."
+                    },
+                    {
+                        "type": "string",
+                        "const": "choice",
+                        "description": "One of the setting's own options ([`ConfigKey::options`]), by value."
+                    },
+                    {
+                        "type": "string",
+                        "const": "language",
+                        "description": "One language code from the `languages` table, English left out, or empty for none."
+                    }
+                ],
                 "description": "What kind of value a setting holds."
             },
             "ConfirmPassword": {
@@ -25927,6 +26661,36 @@
                 },
                 "required": ["demo_url", "registration_open"]
             },
+            "LanguageDirection": {
+                "type": "string",
+                "enum": ["ltr", "rtl"],
+                "description": "Which way a language's text runs."
+            },
+            "LanguageItem": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "native_name": {
+                        "type": "string"
+                    },
+                    "direction": {
+                        "$ref": "#/components/schemas/LanguageDirection"
+                    },
+                    "enabled": {
+                        "type": "boolean"
+                    }
+                },
+                "required": ["id", "code", "name", "native_name", "direction", "enabled"]
+            },
             "LastChange": {
                 "type": "object",
                 "properties": {
@@ -26815,6 +27579,13 @@
                             "type": "string"
                         },
                         "description": "Every timezone the organization may choose, by IANA name."
+                    },
+                    "aliases": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AliasField"
+                        },
+                        "description": "The organization's name in each language it uses besides English."
                     }
                 },
                 "required": [
@@ -26825,7 +27596,8 @@
                     "allowed_permissions",
                     "configs",
                     "recall_approval",
-                    "timezones"
+                    "timezones",
+                    "aliases"
                 ]
             },
             "OrganizationStats": {
@@ -27545,6 +28317,22 @@
                     }
                 },
                 "required": ["tenant_id"]
+            },
+            "PlatformLanguagesPageProps": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "languages": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LanguageItem"
+                        },
+                        "description": "Every language besides English, by name."
+                    }
+                },
+                "required": ["title", "languages"]
             },
             "PlatformMembership": {
                 "type": "object",
@@ -28990,9 +29778,16 @@
                     "few_recovery_codes": {
                         "type": ["string", "null"],
                         "description": "Why they should make new recovery codes, when they're running out."
+                    },
+                    "aliases": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AliasField"
+                        },
+                        "description": "Their name in each language the organization uses besides English; empty when it uses\nnone, or outside an organization."
                     }
                 },
-                "required": ["title", "profile", "notifications", "two_factor_enabled"]
+                "required": ["title", "profile", "notifications", "two_factor_enabled", "aliases"]
             },
             "SettingsProfile": {
                 "type": "object",
@@ -29537,6 +30332,28 @@
                 },
                 "required": ["id", "status"]
             },
+            "StoreLanguageRequest": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "A language code such as `dv` or `pt-br`; it can't be changed later."
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "native_name": {
+                        "type": "string"
+                    },
+                    "direction": {
+                        "type": "string",
+                        "enum": ["ltr", "rtl"],
+                        "description": "Which way a language's text runs."
+                    }
+                },
+                "required": ["code", "name", "native_name", "direction"],
+                "description": "A new language, as the add form sends it."
+            },
             "StoreLogoRequest": {
                 "type": "object",
                 "properties": {
@@ -29763,6 +30580,13 @@
                     "type": {
                         "$ref": "#/components/schemas/ConfigType"
                     },
+                    "choices": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ConfigChoice"
+                        },
+                        "description": "What the input offers to choose from, for a language list."
+                    },
                     "value": {
                         "description": "The value that applies, from whichever level decided it."
                     },
@@ -29780,6 +30604,7 @@
                     "label",
                     "description",
                     "type",
+                    "choices",
                     "value",
                     "default",
                     "decided_by",
@@ -29885,13 +30710,26 @@
                 },
                 "required": ["field_id"]
             },
+            "UpdateAliasesRequest": {
+                "type": "object",
+                "properties": {
+                    "aliases": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AliasInput"
+                        }
+                    }
+                },
+                "required": ["aliases"],
+                "description": "A name in each language the form offers; an empty name removes it."
+            },
             "UpdateConfigRequest": {
                 "type": "object",
                 "properties": {
                     "value": true
                 },
                 "required": ["value"],
-                "description": "A setting's new value: text, `true`/`false`, a number or an object, as the setting's type says."
+                "description": "A setting's new value: text, `true`/`false`, a number, an object or a list of language codes,\nas the setting's type says."
             },
             "UpdateConfigRuleRequest": {
                 "type": "object",
@@ -30026,6 +30864,27 @@
                 },
                 "required": ["active"],
                 "description": "Changes a role assignment or direct grant, as the access screens send it."
+            },
+            "UpdateLanguageRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "native_name": {
+                        "type": "string"
+                    },
+                    "direction": {
+                        "type": "string",
+                        "enum": ["ltr", "rtl"],
+                        "description": "Which way a language's text runs."
+                    },
+                    "enabled": {
+                        "type": "boolean"
+                    }
+                },
+                "required": ["name", "native_name", "direction", "enabled"],
+                "description": "A language's names, direction, and whether it's turned on."
             },
             "UpdateNotificationPreferenceRequest": {
                 "type": "object",

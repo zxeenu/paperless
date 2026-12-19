@@ -50,7 +50,9 @@
         "connectedAs": "Connected as <b>@{{username}}</b>.",
         "connecting": "Connecting <b>@{{username}}</b>.",
         "usernameExample": "@ada_lovelace",
-        "title": "Settings"
+        "title": "Settings",
+        "namesInOtherLanguages": "Your name in other languages",
+        "howYourNameIs": "How your name is written in the languages your organization uses. Your account is yours alone, so nobody else can change these."
     },
     "twoFactor": {
         "signingInAsksFor": "Signing in asks for a code from an app on your phone as well as your password, so a stolen password isn't enough.",

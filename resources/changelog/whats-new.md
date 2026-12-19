@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A new setting on the Organization page chooses the language of signed copies' audit trails: English, another language your organization uses, or both. Audit trails are still in English for now. Once you pick another language, creating a workflow needs your own name written in it, starting one also needs the organization's, and signatories can't approve or reject until their own name is.
+- If your organization uses other languages, such as Dhivehi, write your name in them under Settings → Profile. Administrators can write the organization's name in them on the Organization page.
+- Choose the languages your organization uses besides English, such as Dhivehi, on the Organization page. They'll be used for names written in other languages, and for Paperless's own text where it's translated.
+- Platform administrators have a new Languages page listing the languages organizations can use besides English, starting with Dhivehi. Add a language, or turn one off without losing anything written in it.
 - Folders can now work for a whole department. When you share a folder, choose who may add their own documents to it, and turn on "Show workflows" to let everyone who sees the folder follow the approvals of its documents. The folder page then switches between its documents and their workflows.
 - Add a document to folders while you upload it: tick the folders in the upload panel.
 - Administrators can give a folder a new owner, such as when someone leaves, from the new All folders page. Both the new and the previous owner are told. Every change to a folder is kept in its history, which its owner and those administrators can see.

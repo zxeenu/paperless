@@ -5,7 +5,7 @@ use model_macros::tenant_owned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::models::Tenant;
+use crate::models::{Language, Tenant};
 
 /// Every setting an organization may choose a value for. Like [`crate::models::PermissionName`],
 /// the list lives here; organizations only store values.
@@ -23,6 +23,16 @@ pub enum ConfigKey {
     RequireTwoFactor,
     #[serde(rename = "security.confirm_identity_when_signing")]
     ConfirmIdentityWhenSigning,
+    #[serde(rename = "languages.extra")]
+    ExtraLanguages,
+    #[serde(rename = "audit_trail.mode")]
+    AuditTrailMode,
+    #[serde(rename = "audit_trail.language")]
+    AuditTrailLanguage,
+    #[serde(rename = "notifications.mode")]
+    NotificationMode,
+    #[serde(rename = "notifications.language")]
+    NotificationLanguage,
 }
 
 /// What kind of value a setting holds.
@@ -33,9 +43,16 @@ pub enum ConfigType {
     Bool,
     Number,
     Object,
+    /// A list of language codes from the `languages` table, English left out.
+    LanguageList,
+    /// One of the setting's own options ([`ConfigKey::options`]), by value.
+    Choice,
+    /// One language code from the `languages` table, English left out, or empty for none.
+    Language,
 }
 
 const MAX_STRING_LENGTH: usize = 1000;
+const MAX_LANGUAGES: usize = 20;
 
 impl ConfigType {
     /// Why `value` can't be stored as this type, if it can't.
@@ -48,11 +65,108 @@ impl ConfigType {
             | (ConfigType::Bool, Value::Bool(_))
             | (ConfigType::Number, Value::Number(_))
             | (ConfigType::Object, Value::Object(_)) => Ok(()),
+            (ConfigType::LanguageList, Value::Array(codes)) => check_language_list(codes),
+            (ConfigType::Choice, Value::String(_)) => Ok(()),
+            (ConfigType::Language, Value::String(code)) => check_language(code),
             (ConfigType::String, _) => Err("Must be text."),
             (ConfigType::Bool, _) => Err("Must be true or false."),
             (ConfigType::Number, _) => Err("Must be a number."),
             (ConfigType::Object, _) => Err("Must be a JSON object, such as {\"name\": \"value\"}."),
+            (ConfigType::LanguageList, _) => Err("Must be a list of language codes, such as [\"dv\"]."),
+            (ConfigType::Choice, _) => Err("Must be one of the options."),
+            (ConfigType::Language, _) => Err("Must be a language code, such as \"dv\", or empty."),
         }
+    }
+}
+
+/// Language codes, each once, English left out (it's always there).
+fn check_language_list(codes: &[Value]) -> Result<(), &'static str> {
+    if codes.len() > MAX_LANGUAGES {
+        return Err("Choose 20 languages or fewer.");
+    }
+    let mut seen = Vec::new();
+    for code in codes {
+        let Some(code) = code.as_str().filter(|code| Language::is_code(code)) else {
+            return Err("Must be a list of language codes, such as [\"dv\"].");
+        };
+        if code == Language::ENGLISH {
+            return Err("English is always there, so leave it out.");
+        }
+        if seen.contains(&code) {
+            return Err("Each language only once.");
+        }
+        seen.push(code);
+    }
+
+    Ok(())
+}
+
+/// A language code other than English, or empty for none.
+fn check_language(code: &str) -> Result<(), &'static str> {
+    match code {
+        "" => Ok(()),
+        Language::ENGLISH => Err("English is always there, so leave this empty for English."),
+        code if Language::is_code(code) => Ok(()),
+        _ => Err("Must be a language code, such as \"dv\", or empty."),
+    }
+}
+
+/// Refuses (`422`, on `value`) a value that doesn't fit `key`, or names a language that isn't
+/// turned on. Every route that saves an organization setting, at any level, goes through this.
+pub async fn ensure_fits(key: ConfigKey, value: &Value) -> laravel::Result<()> {
+    let mut message = key.check(value).err().map(str::to_string);
+
+    if message.is_none() && matches!(key.value_type(), ConfigType::LanguageList | ConfigType::Language) {
+        let enabled = Language::enabled_codes().await?;
+        let codes: Vec<&str> = match value {
+            Value::Array(codes) => codes.iter().filter_map(Value::as_str).collect(),
+            Value::String(code) if !code.is_empty() => vec![code.as_str()],
+            _ => Vec::new(),
+        };
+        message = codes
+            .into_iter()
+            .find(|code| !enabled.iter().any(|enabled| enabled == code))
+            .map(|code| format!("{code} isn't a language organizations can use."));
+    }
+
+    match message {
+        Some(message) => {
+            let mut errors = laravel::validation::InvalidInput::new();
+            errors.add("value", message);
+            Err(errors.into())
+        }
+        None => Ok(()),
+    }
+}
+
+/// Something a setting's input offers to choose from, such as a language.
+#[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
+pub struct ConfigChoice {
+    pub value: String,
+    pub label: String,
+}
+
+/// What `key`'s input offers to choose from: its options for a choice, the enabled languages for
+/// a language or a list of them, nothing for the rest.
+pub fn choices_for(key: ConfigKey, languages: &[Language]) -> Vec<ConfigChoice> {
+    match key.value_type() {
+        ConfigType::Choice => key
+            .options()
+            .iter()
+            .map(|&(value, label)| ConfigChoice {
+                value: value.to_string(),
+                label: label.to_string(),
+            })
+            .collect(),
+        ConfigType::LanguageList | ConfigType::Language => languages
+            .iter()
+            .filter(|language| language.enabled)
+            .map(|language| ConfigChoice {
+                value: language.code.clone(),
+                label: format!("{} ({})", language.name, language.native_name),
+            })
+            .collect(),
+        _ => Vec::new(),
     }
 }
 
@@ -131,6 +245,11 @@ impl ConfigKeyDefinition for ConfigKey {
         ConfigKey::HideFromSignInEmails,
         ConfigKey::RequireTwoFactor,
         ConfigKey::ConfirmIdentityWhenSigning,
+        ConfigKey::ExtraLanguages,
+        ConfigKey::AuditTrailMode,
+        ConfigKey::AuditTrailLanguage,
+        ConfigKey::NotificationMode,
+        ConfigKey::NotificationLanguage,
     ];
 
     fn name(self) -> &'static str {
@@ -141,6 +260,11 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::HideFromSignInEmails => "login.hide_from_sign_in_emails",
             ConfigKey::RequireTwoFactor => "security.require_two_factor",
             ConfigKey::ConfirmIdentityWhenSigning => "security.confirm_identity_when_signing",
+            ConfigKey::ExtraLanguages => "languages.extra",
+            ConfigKey::AuditTrailMode => "audit_trail.mode",
+            ConfigKey::AuditTrailLanguage => "audit_trail.language",
+            ConfigKey::NotificationMode => "notifications.mode",
+            ConfigKey::NotificationLanguage => "notifications.language",
         }
     }
 
@@ -152,6 +276,9 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::HideFromSignInEmails => ConfigType::Bool,
             ConfigKey::RequireTwoFactor => ConfigType::Bool,
             ConfigKey::ConfirmIdentityWhenSigning => ConfigType::Bool,
+            ConfigKey::ExtraLanguages => ConfigType::LanguageList,
+            ConfigKey::AuditTrailMode | ConfigKey::NotificationMode => ConfigType::Choice,
+            ConfigKey::AuditTrailLanguage | ConfigKey::NotificationLanguage => ConfigType::Language,
         }
     }
 
@@ -163,7 +290,21 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::HideFromSignInEmails => json!(false),
             ConfigKey::RequireTwoFactor => json!(false),
             ConfigKey::ConfirmIdentityWhenSigning => json!(true),
+            ConfigKey::ExtraLanguages => json!([]),
+            ConfigKey::AuditTrailMode | ConfigKey::NotificationMode => json!(LanguageMode::English.name()),
+            ConfigKey::AuditTrailLanguage | ConfigKey::NotificationLanguage => json!(""),
         }
+    }
+
+    fn check(self, value: &Value) -> Result<(), &'static str> {
+        self.value_type().check(value)?;
+        if self.value_type() == ConfigType::Choice
+            && !self.options().iter().any(|(option, _)| value.as_str() == Some(*option))
+        {
+            return Err("Must be one of the options.");
+        }
+
+        Ok(())
     }
 
     fn label(self) -> &'static str {
@@ -174,6 +315,11 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::HideFromSignInEmails => "Leave out of sign-in emails",
             ConfigKey::RequireTwoFactor => "Require two-factor sign-in for everyone",
             ConfigKey::ConfirmIdentityWhenSigning => "Confirm identity when signing",
+            ConfigKey::ExtraLanguages => "Languages besides English",
+            ConfigKey::AuditTrailMode => "Audit trail language",
+            ConfigKey::AuditTrailLanguage => "Audit trail's other language",
+            ConfigKey::NotificationMode => "Notification language",
+            ConfigKey::NotificationLanguage => "Notifications' other language",
         }
     }
 
@@ -193,6 +339,71 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::ConfirmIdentityWhenSigning => {
                 "Approving or rejecting a document asks for a code from the signatory's authenticator app, or their password if they don't use one, unless they confirmed in the last five minutes. Each decision records whether it was confirmed and how, so a signature shows the signatory was there, not only that their session was open."
             }
+            ConfigKey::ExtraLanguages => {
+                "The languages the organization uses besides English. Members can write their names in them, and use Paperless in them where it's translated. Turning one off keeps the names written in it."
+            }
+            ConfigKey::AuditTrailMode => {
+                "What language the audit trail at the end of each signed copy is in: English, the language chosen below, or both, as two separate trails, one wholly in each. It falls back to English while no language is chosen."
+            }
+            ConfigKey::AuditTrailLanguage => {
+                "The language the audit trail uses besides English, from the organization's languages. Leave empty for English only."
+            }
+            ConfigKey::NotificationMode => {
+                "What language every member's notifications, emails and Telegram messages are in: English, or the language chosen below. Members can't change it. It falls back to English while no language is chosen."
+            }
+            ConfigKey::NotificationLanguage => {
+                "The language notifications use besides English, from the organization's languages. Leave empty for English only."
+            }
+        }
+    }
+}
+
+impl ConfigKey {
+    /// Whether organizations neither see nor change the setting until the platform sets a rule
+    /// for it, for every organization or for one: for what isn't ready to be offered yet.
+    pub fn hidden_by_default(self) -> bool {
+        // Nothing sends notifications in another language yet.
+        matches!(self, ConfigKey::NotificationMode | ConfigKey::NotificationLanguage)
+    }
+
+    /// A choice's options, as value and label; empty for every other type.
+    pub fn options(self) -> &'static [(&'static str, &'static str)] {
+        const ENGLISH: (&str, &str) = ("english", "English");
+        const LANGUAGE: (&str, &str) = ("language", "The chosen language");
+        const BOTH: (&str, &str) = ("both", "Both, as two separate trails");
+
+        match self {
+            ConfigKey::AuditTrailMode => &[ENGLISH, LANGUAGE, BOTH],
+            ConfigKey::NotificationMode => &[ENGLISH, LANGUAGE],
+            _ => &[],
+        }
+    }
+}
+
+/// Which language something the organization produces is written in, such as its audit trails.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LanguageMode {
+    English,
+    /// The organization's chosen language alone.
+    Language,
+    /// One wholly in English and one wholly in the chosen language.
+    Both,
+}
+
+impl LanguageMode {
+    pub fn name(self) -> &'static str {
+        match self {
+            LanguageMode::English => "english",
+            LanguageMode::Language => "language",
+            LanguageMode::Both => "both",
+        }
+    }
+
+    fn from_name(name: &str) -> Self {
+        match name {
+            "language" => LanguageMode::Language,
+            "both" => LanguageMode::Both,
+            _ => LanguageMode::English,
         }
     }
 }
@@ -289,6 +500,7 @@ impl DynamicTenantConfig {
 
     /// Every setting the organization's settings page shows: all but those the platform hid.
     pub async fn items(tenant_id: uuid::Uuid) -> laravel::Result<Vec<TenantConfigItem>> {
+        let languages = Language::query().get().await?;
         let mut items = Vec::new();
         for &key in ConfigKey::ALL {
             let resolved = Self::resolved(tenant_id, key).await?;
@@ -300,6 +512,7 @@ impl DynamicTenantConfig {
                 label: key.label().to_string(),
                 description: key.description().to_string(),
                 r#type: key.value_type(),
+                choices: choices_for(key, &languages),
                 value: resolved.value,
                 default: key.default_value(),
                 decided_by: resolved.decided_by,
@@ -332,6 +545,60 @@ impl DynamicTenantConfig {
             .await?
             .round()
             .clamp(5.0, 100.0) as u64)
+    }
+
+    /// The organization's languages besides English that are still turned on, in its order.
+    pub async fn extra_languages(tenant_id: uuid::Uuid) -> laravel::Result<Vec<String>> {
+        let chosen = Self::current(tenant_id, ConfigKey::ExtraLanguages).await?;
+        let enabled = Language::enabled_codes().await?;
+
+        Ok(chosen
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .filter(|code| enabled.iter().any(|enabled| enabled == code))
+            .map(str::to_string)
+            .collect())
+    }
+
+    /// The languages each signed copy's audit trail is written in, one trail per language, by
+    /// code: `["en"]`, `["dv"]` or `["en", "dv"]`. English whenever the chosen language isn't one
+    /// the organization uses (any more).
+    pub async fn audit_trail_languages(tenant_id: uuid::Uuid) -> laravel::Result<Vec<String>> {
+        Self::languages_for(tenant_id, ConfigKey::AuditTrailMode, ConfigKey::AuditTrailLanguage).await
+    }
+
+    /// The language every member's notifications are written in, by code: `en`, or the chosen
+    /// language while the organization uses it.
+    pub async fn notification_language(tenant_id: uuid::Uuid) -> laravel::Result<String> {
+        let languages =
+            Self::languages_for(tenant_id, ConfigKey::NotificationMode, ConfigKey::NotificationLanguage).await?;
+        Ok(languages
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| Language::ENGLISH.to_string()))
+    }
+
+    async fn languages_for(
+        tenant_id: uuid::Uuid,
+        mode: ConfigKey,
+        language: ConfigKey,
+    ) -> laravel::Result<Vec<String>> {
+        let english = || Language::ENGLISH.to_string();
+        let mode = LanguageMode::from_name(Self::text(tenant_id, mode).await?.as_str());
+        let chosen = Self::text(tenant_id, language).await?;
+        let chosen = Some(chosen).filter(|code| !code.is_empty());
+        let usable = match chosen {
+            Some(code) if Self::extra_languages(tenant_id).await?.contains(&code) => Some(code),
+            _ => None,
+        };
+
+        Ok(match (mode, usable) {
+            (LanguageMode::Language, Some(code)) => vec![code],
+            (LanguageMode::Both, Some(code)) => vec![english(), code],
+            _ => vec![english()],
+        })
     }
 
     /// Every key the organization has stored a value for.
@@ -447,8 +714,8 @@ pub fn resolve_config(
         None => ResolvedConfig {
             value: key.default_value(),
             decided_by: ConfigLevel::Default,
-            organization_may_change: true,
-            hidden: false,
+            organization_may_change: !key.hidden_by_default(),
+            hidden: key.hidden_by_default(),
         },
     };
 
@@ -469,6 +736,8 @@ pub struct TenantConfigItem {
     pub label: String,
     pub description: String,
     pub r#type: ConfigType,
+    /// What the input offers to choose from, for a language list.
+    pub choices: Vec<ConfigChoice>,
     /// The value that applies, from whichever level decided it.
     pub value: Value,
     pub default: Value,
@@ -530,6 +799,8 @@ pub struct ConfigRuleItem {
     pub label: String,
     pub description: String,
     pub r#type: ConfigType,
+    /// What the input offers to choose from, for a language list.
+    pub choices: Vec<ConfigChoice>,
     pub default: Value,
     /// What applies where this level sets nothing: the default, or for one organization the
     /// platform's rule for every organization.
@@ -546,12 +817,18 @@ fn rule_setting(key: ConfigKey, stored: impl IntoIterator<Item = (String, RuleSe
         .map(|(_, setting)| setting)
 }
 
-fn rule_item(key: ConfigKey, inherited: RuleSetting, rule: Option<RuleSetting>) -> ConfigRuleItem {
+fn rule_item(
+    key: ConfigKey,
+    inherited: RuleSetting,
+    rule: Option<RuleSetting>,
+    languages: &[Language],
+) -> ConfigRuleItem {
     ConfigRuleItem {
         key: key.name().to_string(),
         label: key.label().to_string(),
         description: key.description().to_string(),
         r#type: key.value_type(),
+        choices: choices_for(key, languages),
         default: key.default_value(),
         inherited,
         rule,
@@ -559,7 +836,11 @@ fn rule_item(key: ConfigKey, inherited: RuleSetting, rule: Option<RuleSetting>) 
 }
 
 fn default_setting(key: ConfigKey) -> RuleSetting {
-    RuleSetting::open(key.default_value())
+    if key.hidden_by_default() {
+        RuleSetting::hidden(key.default_value())
+    } else {
+        RuleSetting::open(key.default_value())
+    }
 }
 
 fn platform_settings(rules: &[PlatformConfigRule]) -> impl Iterator<Item = (String, RuleSetting)> + '_ {
@@ -571,23 +852,34 @@ fn tenant_settings(rules: &[TenantConfigRule]) -> impl Iterator<Item = (String, 
 }
 
 /// Every organization setting with the platform's rule for every organization.
-pub fn platform_rule_items(rules: &[PlatformConfigRule]) -> Vec<ConfigRuleItem> {
+pub fn platform_rule_items(rules: &[PlatformConfigRule], languages: &[Language]) -> Vec<ConfigRuleItem> {
     ConfigKey::ALL
         .iter()
-        .map(|&key| rule_item(key, default_setting(key), rule_setting(key, platform_settings(rules))))
+        .map(|&key| {
+            rule_item(
+                key,
+                default_setting(key),
+                rule_setting(key, platform_settings(rules)),
+                languages,
+            )
+        })
         .collect()
 }
 
 /// Every organization setting with the platform's rule for one organization (`for_tenant`, its
 /// rows only), over its rule for every organization.
-pub fn tenant_rule_items(platform: &[PlatformConfigRule], for_tenant: &[TenantConfigRule]) -> Vec<ConfigRuleItem> {
+pub fn tenant_rule_items(
+    platform: &[PlatformConfigRule],
+    for_tenant: &[TenantConfigRule],
+    languages: &[Language],
+) -> Vec<ConfigRuleItem> {
     ConfigKey::ALL
         .iter()
         .map(|&key| {
             let inherited = rule_setting(key, platform_settings(platform)).unwrap_or_else(|| default_setting(key));
             let rule = rule_setting(key, tenant_settings(for_tenant));
 
-            rule_item(key, inherited, rule)
+            rule_item(key, inherited, rule, languages)
         })
         .collect()
 }
@@ -769,6 +1061,27 @@ mod tests {
             overridable,
             hidden: false,
         })
+    }
+
+    #[test]
+    fn a_setting_hidden_by_default_stays_hidden_until_the_platform_sets_a_rule() {
+        let key = ConfigKey::NotificationMode;
+
+        let nobody = resolve_config(key, None, None, Some(json!("language")));
+        assert_eq!(
+            (nobody.value, nobody.decided_by),
+            (json!("english"), ConfigLevel::Default)
+        );
+        assert!(nobody.hidden && !nobody.organization_may_change);
+
+        let opened = resolve_config(key, rule(json!("english"), true), None, Some(json!("language")));
+        assert_eq!(
+            (opened.value, opened.decided_by),
+            (json!("language"), ConfigLevel::Organization)
+        );
+        assert!(!opened.hidden);
+
+        assert!(!resolve_config(ConfigKey::AuditTrailMode, None, None, None).hidden);
     }
 
     #[test]

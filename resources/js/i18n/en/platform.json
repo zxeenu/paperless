@@ -187,5 +187,29 @@
         "theyStillHaveTo_one": "They still have to sign 1 running workflow there, which will wait on them until someone in the organization changes their signatories. Removing them from its Users page lets its admins choose replacements first.",
         "theyStillHaveTo_other": "They still have to sign {{count}} running workflows there, which will wait on them until someone in the organization changes their signatories. Removing them from its Users page lets its admins choose replacements first.",
         "allUsers": "All users"
+    },
+    "languages": {
+        "title": "Languages",
+        "description": "Languages organizations can use besides English, for their interface and for names written in them.",
+        "addLanguage": "Add language",
+        "editLanguage": "Edit {{language}}",
+        "language": "Language",
+        "code": "Code",
+        "codeDescription": "Such as dv, or pt-br for a regional variant. It can't be changed later.",
+        "name": "Name in English",
+        "nameDescription": "Such as Dhivehi.",
+        "nativeName": "Name in the language",
+        "nativeNameDescription": "How its speakers write it, such as ދިވެހި.",
+        "direction": "Direction",
+        "leftToRight": "Left to right",
+        "rightToLeft": "Right to left",
+        "turnedOn": "Turned on",
+        "turnOnOrOff": "Turn {{language}} on or off",
+        "english": "English",
+        "englishNote": "Built in, and always on.",
+        "edit": "Edit",
+        "cancel": "Cancel",
+        "save": "Save",
+        "add": "Add"
     }
 }

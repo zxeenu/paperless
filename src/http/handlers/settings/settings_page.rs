@@ -5,7 +5,10 @@ use serde::Serialize;
 
 use crate::http::handlers::notifications::{NotificationSettingItem, SettingsLevel, setting_items};
 use crate::http::handlers::telegram_account::bot_to_connect;
-use crate::models::{NotificationChannel, NotificationSettings, TelegramAccount, TelegramConnection, Tenant, User};
+use crate::models::{
+    AliasField, Language, NotificationChannel, NotificationSettings, TelegramAccount, TelegramConnection, Tenant, User,
+    UserAlias,
+};
 use crate::notifications::available_channels;
 use crate::tenancy::current_tenant_id;
 use crate::two_factor;
@@ -23,6 +26,9 @@ pub struct SettingsPageProps {
     pub two_factor_enabled: bool,
     /// Why they should make new recovery codes, when they're running out.
     pub few_recovery_codes: Option<String>,
+    /// Their name in each language the organization uses besides English; empty when it uses
+    /// none, or outside an organization.
+    pub aliases: Vec<AliasField>,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -69,6 +75,14 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
         None => Vec::new(),
     };
 
+    let aliases = match &tenant {
+        Some(tenant) => AliasField::list(
+            &Language::of_organization(tenant.id).await?,
+            &UserAlias::of(user.id).await?,
+        ),
+        None => Vec::new(),
+    };
+
     let telegram = match bot_to_connect().await? {
         Some(bot) => {
             let account = TelegramAccount::for_user(user.id).await?;
@@ -104,6 +118,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
             telegram,
             two_factor_enabled: user.has_two_factor(),
             few_recovery_codes: two_factor::few_recovery_codes_warning(&user),
+            aliases,
         },
     ))
 }
