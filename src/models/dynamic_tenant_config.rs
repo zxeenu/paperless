@@ -33,6 +33,8 @@ pub enum ConfigKey {
     NotificationMode,
     #[serde(rename = "notifications.language")]
     NotificationLanguage,
+    #[serde(rename = "workflows.max_sla_days")]
+    WorkflowMaxSlaDays,
 }
 
 /// What kind of value a setting holds.
@@ -53,6 +55,10 @@ pub enum ConfigType {
 
 const MAX_STRING_LENGTH: usize = 1000;
 const MAX_LANGUAGES: usize = 20;
+/// The longest SLA a workflow level may have, whatever an organization allows.
+pub const MAX_SLA_DAYS: i16 = 365;
+/// What a new workflow level offers, unless the organization's limit is lower.
+pub const DEFAULT_SLA_DAYS: i16 = 3;
 
 impl ConfigType {
     /// Why `value` can't be stored as this type, if it can't.
@@ -250,6 +256,7 @@ impl ConfigKeyDefinition for ConfigKey {
         ConfigKey::AuditTrailLanguage,
         ConfigKey::NotificationMode,
         ConfigKey::NotificationLanguage,
+        ConfigKey::WorkflowMaxSlaDays,
     ];
 
     fn name(self) -> &'static str {
@@ -265,6 +272,7 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::AuditTrailLanguage => "audit_trail.language",
             ConfigKey::NotificationMode => "notifications.mode",
             ConfigKey::NotificationLanguage => "notifications.language",
+            ConfigKey::WorkflowMaxSlaDays => "workflows.max_sla_days",
         }
     }
 
@@ -279,6 +287,7 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::ExtraLanguages => ConfigType::LanguageList,
             ConfigKey::AuditTrailMode | ConfigKey::NotificationMode => ConfigType::Choice,
             ConfigKey::AuditTrailLanguage | ConfigKey::NotificationLanguage => ConfigType::Language,
+            ConfigKey::WorkflowMaxSlaDays => ConfigType::Number,
         }
     }
 
@@ -293,6 +302,7 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::ExtraLanguages => json!([]),
             ConfigKey::AuditTrailMode | ConfigKey::NotificationMode => json!(LanguageMode::English.name()),
             ConfigKey::AuditTrailLanguage | ConfigKey::NotificationLanguage => json!(""),
+            ConfigKey::WorkflowMaxSlaDays => json!(0),
         }
     }
 
@@ -302,6 +312,13 @@ impl ConfigKeyDefinition for ConfigKey {
             && !self.options().iter().any(|(option, _)| value.as_str() == Some(*option))
         {
             return Err("Must be one of the options.");
+        }
+        if self == ConfigKey::WorkflowMaxSlaDays
+            && !value
+                .as_u64()
+                .is_some_and(|days| days <= u64::from(MAX_SLA_DAYS as u16))
+        {
+            return Err("Must be a whole number of days from 0 to 365.");
         }
 
         Ok(())
@@ -320,6 +337,7 @@ impl ConfigKeyDefinition for ConfigKey {
             ConfigKey::AuditTrailLanguage => "Audit trail's other language",
             ConfigKey::NotificationMode => "Notification language",
             ConfigKey::NotificationLanguage => "Notifications' other language",
+            ConfigKey::WorkflowMaxSlaDays => "Longest time to sign",
         }
     }
 
@@ -353,6 +371,9 @@ impl ConfigKeyDefinition for ConfigKey {
             }
             ConfigKey::NotificationLanguage => {
                 "The language notifications use besides English, from the organization's languages. Leave empty for English only."
+            }
+            ConfigKey::WorkflowMaxSlaDays => {
+                "The most days a workflow level may give its signatories to decide, from 1 to 365; 0 for no limit. Each new level offers 3 days, or this if it's less, and can be left without a limit. Half-way through, signatories still to decide are reminded."
             }
         }
     }
@@ -545,6 +566,12 @@ impl DynamicTenantConfig {
             .await?
             .round()
             .clamp(5.0, 100.0) as u64)
+    }
+
+    /// The most days a workflow level may give its signatories, or `None` for no limit.
+    pub async fn max_sla_days(tenant_id: uuid::Uuid) -> laravel::Result<Option<i16>> {
+        let days = Self::number(tenant_id, ConfigKey::WorkflowMaxSlaDays).await?.round();
+        Ok((days >= 1.0).then(|| days.min(f64::from(MAX_SLA_DAYS)) as i16))
     }
 
     /// The organization's languages besides English that are still turned on, in its order.

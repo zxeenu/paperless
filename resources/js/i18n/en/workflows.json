@@ -152,6 +152,8 @@
         "save": "Save"
     },
     "approvalTimeline": {
+        "daysToSign_one": "{{count}} day to sign",
+        "daysToSign_other": "{{count}} days to sign",
         "rejected": "Rejected",
         "approved": "Approved",
         "waiting": "Waiting",
@@ -179,6 +181,10 @@
         "cantSignDisabled": "{{name}} had their account disabled, so they can't sign. The workflow waits on them until someone adds a signatory in their place, or removes them."
     },
     "electronicSignatureWorkflowBuilder": {
+        "daysToSign": "Days to sign",
+        "daysToSignHint": "Signatories still to decide are reminded half-way through, counted from when the level starts. Leave empty for no limit; at most {{max}}.",
+        "noLimit": "No limit",
+        "slaOutOfRange": "Give 1 to {{max}} days, or leave it empty.",
         "workflowDetails": "Workflow details",
         "workflowName": "Workflow name",
         "eGPurchaseAgreement": "e.g. Purchase Agreement Approval",

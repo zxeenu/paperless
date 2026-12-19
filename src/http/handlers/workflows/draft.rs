@@ -8,7 +8,8 @@ use laravel::validation::{InvalidInput, Validate};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::models::{DocumentWorkflowLevel, DocumentWorkflowParticipant, TenantUser};
+use crate::models::dynamic_tenant_config::MAX_SLA_DAYS;
+use crate::models::{DocumentWorkflowLevel, DocumentWorkflowParticipant, DynamicTenantConfig, TenantUser};
 
 #[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
 #[validate(authenticated)]
@@ -25,6 +26,41 @@ pub struct SaveWorkflowLevel {
     pub name: String,
     #[validate(required, max_items(50), distinct)]
     pub user_ids: Vec<uuid::Uuid>,
+    /// Days its signatories have to decide once it's active, up to the organization's
+    /// `workflows.max_sla_days`; left out or `null` for no limit.
+    #[serde(default)]
+    pub sla_days: Option<i16>,
+}
+
+/// Each level's SLA must be at least a day and within the organization's limit (`422` on the
+/// level's `sla_days`).
+pub async fn ensure_slas_fit(tenant_id: uuid::Uuid, levels: &[SaveWorkflowLevel]) -> laravel::Result<()> {
+    let max = DynamicTenantConfig::max_sla_days(tenant_id)
+        .await?
+        .unwrap_or(MAX_SLA_DAYS);
+    let mut errors = InvalidInput::new();
+
+    for (index, level) in levels.iter().enumerate() {
+        let field = format!("levels.{index}.sla_days");
+        match level.sla_days {
+            Some(days) if days < 1 => {
+                errors.add(field, "Give at least 1 day, or leave it empty.");
+            }
+            Some(days) if days > max => {
+                errors.add(
+                    field,
+                    format!("Give at most {max} {}.", if max == 1 { "day" } else { "days" }),
+                );
+            }
+            _ => {}
+        }
+    }
+
+    if !errors.is_empty() {
+        return Err(errors.into());
+    }
+
+    Ok(())
 }
 
 /// Signatories must belong to the tenant and appear only once in the workflow.
@@ -76,6 +112,7 @@ pub struct SignatorySnapshot {
 pub struct LevelSnapshot {
     pub level: i16,
     pub name: String,
+    pub sla_days: Option<i16>,
     pub signatories: Vec<SignatorySnapshot>,
 }
 
@@ -104,6 +141,7 @@ pub async fn snapshot(tenant_id: uuid::Uuid, workflow_id: uuid::Uuid) -> laravel
         .map(|level| LevelSnapshot {
             level: level.level,
             name: level.name.clone().unwrap_or_else(|| format!("Level {}", level.level)),
+            sla_days: level.sla_days,
             signatories: participants
                 .iter()
                 .filter(|participant| participant.document_workflow_level_id == level.id)
@@ -118,7 +156,7 @@ pub async fn snapshot(tenant_id: uuid::Uuid, workflow_id: uuid::Uuid) -> laravel
 }
 
 /// What a draft edit changed, for its `workflow.updated` entry: the name, how many levels, level
-/// names, and who was added, removed or moved. `None` when nothing did.
+/// names and SLAs, and who was added, removed or moved. `None` when nothing did.
 pub fn changes(
     name_before: &str,
     name_after: &str,
@@ -172,6 +210,13 @@ pub fn changes(
         .map(|(was, now)| json!({ "level": now.level, "from": was.name, "to": now.name }))
         .collect();
 
+    let changed_slas: Vec<_> = before
+        .iter()
+        .zip(after)
+        .filter(|(was, now)| was.sla_days != now.sla_days)
+        .map(|(was, now)| json!({ "level": now.level, "from": was.sla_days, "to": now.sla_days }))
+        .collect();
+
     let mut changes = serde_json::Map::new();
     if name_before != name_after {
         changes.insert("name".into(), json!({ "from": name_before, "to": name_after }));
@@ -186,6 +231,9 @@ pub fn changes(
     }
     if !renamed_levels.is_empty() {
         changes.insert("renamed_levels".into(), renamed_levels.into());
+    }
+    if !changed_slas.is_empty() {
+        changes.insert("level_slas".into(), changed_slas.into());
     }
 
     (!changes.is_empty()).then(|| changes.into())

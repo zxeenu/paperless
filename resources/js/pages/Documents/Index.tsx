@@ -350,6 +350,7 @@ export default function Documents(props: PageProps) {
                     id: level.id,
                     name: level.name,
                     signatories: level.signatories.map((signatory) => signatory.id),
+                    slaDays: level.sla_days ?? null,
                 })),
                 signatories: data.levels.flatMap((level) => level.signatories),
             },
@@ -362,6 +363,7 @@ export default function Documents(props: PageProps) {
             levels: draft.levels.map((level) => ({
                 name: level.name.trim(),
                 user_ids: level.signatories,
+                sla_days: level.slaDays ?? null,
             })),
         };
 
@@ -651,6 +653,7 @@ export default function Documents(props: PageProps) {
                         key={builder.workflowId ?? builder.document.id}
                         document={builder.document}
                         initial={builder.initial}
+                        maxSlaDays={props.max_sla_days}
                         onContinue={continueToPlacement}
                     />
                 )}

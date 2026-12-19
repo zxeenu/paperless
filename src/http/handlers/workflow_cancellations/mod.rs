@@ -14,7 +14,8 @@ use serde_json::json;
 
 use crate::models::{
     AuditActorType, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowRecall, NotificationType, RecallStatus, User, WorkflowAction, WorkflowLevelStatus, WorkflowStatus,
+    DocumentWorkflowRecall, DocumentWorkflowReminder, NotificationType, RecallStatus, User, WorkflowAction,
+    WorkflowLevelStatus, WorkflowStatus,
 };
 use crate::notifications::{Notification, notify};
 
@@ -68,6 +69,7 @@ async fn cancel_in_transaction(workflow_id: uuid::Uuid, actor: &User, reason: St
         .completed_at(Some(now))
         .await?;
     laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
+    DocumentWorkflowReminder::cancel_for_workflow(&workflow).await?;
 
     create!(DocumentWorkflowAuditLog {
         document_workflow_id: workflow.id,

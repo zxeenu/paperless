@@ -12,8 +12,8 @@ use crate::events::workflows::WorkflowApproved;
 use crate::models::TenantOwned;
 use crate::models::{
     AuditActorType, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    IdentityConfirmation, NotificationType, ParticipantStatus, User, UserAlias, WorkflowLevelStatus, WorkflowStatus,
-    WorkflowType,
+    DocumentWorkflowReminder, IdentityConfirmation, NotificationType, ParticipantStatus, User, UserAlias,
+    WorkflowLevelStatus, WorkflowStatus, WorkflowType,
 };
 use crate::notifications::{Notification, notify};
 
@@ -141,6 +141,7 @@ async fn approve(
         .identity_confirmed_with(confirmed_with)
         .await?;
     laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
+    DocumentWorkflowReminder::cancel_for_participant(workflow.tenant_id, participant.id).await?;
 
     audit(
         workflow,
@@ -236,6 +237,8 @@ async fn activate(workflow: &DocumentWorkflow, mut level: DocumentWorkflowLevel,
         participant.ensure_belongs_to(workflow.tenant_id)?;
         signatories.push(participant.user_id);
     }
+    let participant_ids: Vec<_> = level.participants.iter().map(|participant| participant.id).collect();
+    DocumentWorkflowReminder::schedule(workflow, &level, &participant_ids).await?;
     notify(
         workflow.tenant_id,
         &signatories,
@@ -316,6 +319,8 @@ async fn reject(
         .update()
         .status(WorkflowLevelStatus::Skipped)
         .await?;
+
+    DocumentWorkflowReminder::cancel_for_workflow(workflow).await?;
 
     // The level where it stopped stays current, so it's clear who rejected it.
     let updated = workflow

@@ -238,6 +238,7 @@ async fn two_creates(fixture: &Fixture) -> laravel::Result<Option<String>> {
         levels: vec![SaveWorkflowLevel {
             name: "Review".to_string(),
             user_ids: vec![fixture.first.id],
+            sla_days: None,
         }],
     };
     let (first, second) = (request(), request());

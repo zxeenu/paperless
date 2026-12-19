@@ -8,7 +8,7 @@ use laravel::validation::ValidRequest;
 use route_macros::post;
 use serde::Serialize;
 
-use super::draft::{SaveWorkflowRequest, ensure_signatories_are_members, snapshot};
+use super::draft::{SaveWorkflowRequest, ensure_signatories_are_members, ensure_slas_fit, snapshot};
 use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::models::{
     Document, DocumentPolicy, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel,
@@ -48,6 +48,7 @@ pub async fn handler(
     // The signed copy's audit trail names whoever created the workflow.
     UserAlias::ensure_named_for_audit_trail(user.id, &languages).await?;
     ensure_signatories_are_members(document.tenant_id, &request.levels).await?;
+    ensure_slas_fit(document.tenant_id, &request.levels).await?;
 
     let workflow = create(&document, &user, &request, languages).await?;
 
@@ -107,6 +108,7 @@ async fn create_draft(
                 tenant_id: workflow.tenant_id,
                 level: index as i16 + 1,
                 name: Some(level.name.trim().to_string()),
+                sla_days: level.sla_days,
             })
             .await?;
 

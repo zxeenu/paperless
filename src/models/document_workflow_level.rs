@@ -28,6 +28,9 @@ pub struct DocumentWorkflowLevel {
     pub name: Option<String>,
     #[default]
     pub status: WorkflowLevelStatus,
+    /// Days its signatories have to decide once it's active; `None` for no limit. Half-way
+    /// through, those still to decide are reminded.
+    pub sla_days: Option<i16>,
 
     pub activated_at: Option<Timestamp>,
     pub completed_at: Option<Timestamp>,

@@ -148,6 +148,8 @@ pub struct ApprovalLevel {
     pub status: WorkflowLevelStatus,
     pub activated_at: Option<String>,
     pub completed_at: Option<String>,
+    /// Days its signatories have to decide once it's active; `None` for no limit.
+    pub sla_days: Option<i16>,
     /// Whether signatories can still join it or be removed from it: it hasn't finished.
     pub open: bool,
     pub approvers: Vec<Approver>,
@@ -436,6 +438,7 @@ fn approval_level(level: &DocumentWorkflowLevel, cant_sign: &HashMap<uuid::Uuid,
         status: level.status,
         activated_at: level.activated_at.as_ref().map(ToString::to_string),
         completed_at: level.completed_at.as_ref().map(ToString::to_string),
+        sla_days: level.sla_days,
         open: level.is_open(),
         approvers: level
             .participants

@@ -24,6 +24,8 @@ pub struct WorkflowResponse {
 pub struct WorkflowLevelResponse {
     pub id: uuid::Uuid,
     pub name: String,
+    /// Days its signatories have to decide once it's active; `None` for no limit.
+    pub sla_days: Option<i16>,
     pub signatories: Vec<WorkflowSignatoryResponse>,
 }
 
@@ -78,6 +80,7 @@ pub async fn handler(
             .map(|level| WorkflowLevelResponse {
                 id: level.id,
                 name: level.name.clone().unwrap_or_else(|| format!("Level {}", level.level)),
+                sla_days: level.sla_days,
                 signatories: level
                     .participants
                     .iter()

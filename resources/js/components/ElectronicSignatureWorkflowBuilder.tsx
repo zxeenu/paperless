@@ -7,6 +7,7 @@ import {
     Button,
     Group,
     Loader,
+    NumberInput,
     Paper,
     Select,
     SimpleGrid,
@@ -47,6 +48,13 @@ export interface WorkflowLevel {
     id: string;
     name: string;
     signatories: string[];
+    /** Days its signatories have to decide once it's active; `null` for no limit. */
+    slaDays?: number | null;
+}
+
+/** What a new level offers: 3 days, or the organization's limit if it's less. */
+export function defaultSlaDays(maxSlaDays: number | null | undefined) {
+    return Math.min(3, maxSlaDays ?? 3);
 }
 
 export interface SignatureWorkflowDraft {
@@ -66,16 +74,21 @@ interface ElectronicSignatureWorkflowBuilderProps {
     document: WorkflowDocument;
     /** A saved draft to edit; a new workflow starts from the defaults. */
     initial?: WorkflowBuilderValues;
+    /** The most days a level may give its signatories, or `null` for no limit. */
+    maxSlaDays?: number | null;
     onContinue: (draft: SignatureWorkflowDraft) => Promise<void>;
 }
 
-const initialLevels: WorkflowLevel[] = [
-    {
-        id: "level-1",
-        name: i18n.t("workflows:electronicSignatureWorkflowBuilder.initialApproval"),
-        signatories: [],
-    },
-];
+function initialLevels(maxSlaDays: number | null | undefined): WorkflowLevel[] {
+    return [
+        {
+            id: "level-1",
+            name: i18n.t("workflows:electronicSignatureWorkflowBuilder.initialApproval"),
+            signatories: [],
+            slaDays: defaultSlaDays(maxSlaDays),
+        },
+    ];
+}
 
 function getInitials(name: string) {
     return name
@@ -88,6 +101,7 @@ function getInitials(name: string) {
 export default function ElectronicSignatureWorkflowBuilder({
     document,
     initial,
+    maxSlaDays,
     onContinue,
 }: ElectronicSignatureWorkflowBuilderProps) {
     const { t } = useTranslation("workflows");
@@ -96,7 +110,9 @@ export default function ElectronicSignatureWorkflowBuilder({
         initial?.workflowName ?? `${document.original_filename.replace(/\.pdf$/i, "")} - Approval`,
     );
 
-    const [levels, setLevels] = useState<WorkflowLevel[]>(initial?.levels ?? initialLevels);
+    const [levels, setLevels] = useState<WorkflowLevel[]>(
+        initial?.levels ?? initialLevels(maxSlaDays),
+    );
     const [users, setUsers] = useState<WorkflowSignatory[]>(initial?.signatories ?? []);
     const [search, setSearch] = useState("");
     const [submitting, setSubmitting] = useState(false);
@@ -165,9 +181,15 @@ export default function ElectronicSignatureWorkflowBuilder({
             description: user.email,
         }));
 
+    const slaLimit = maxSlaDays ?? 365;
+    const slaError = (level: WorkflowLevel) =>
+        level.slaDays != null && (level.slaDays < 1 || level.slaDays > slaLimit)
+            ? t("electronicSignatureWorkflowBuilder.slaOutOfRange", { max: slaLimit })
+            : null;
+
     const canContinue =
         levels.length > 0 &&
-        levels.every((level) => level.signatories.length > 0) &&
+        levels.every((level) => level.signatories.length > 0 && !slaError(level)) &&
         Boolean(workflowName.trim());
 
     function addLevel() {
@@ -179,6 +201,7 @@ export default function ElectronicSignatureWorkflowBuilder({
                     number: current.length + 1,
                 }),
                 signatories: [],
+                slaDays: defaultSlaDays(maxSlaDays),
             },
         ]);
     }
@@ -190,6 +213,12 @@ export default function ElectronicSignatureWorkflowBuilder({
     function updateLevelName(levelId: string, name: string) {
         setLevels((current) =>
             current.map((level) => (level.id === levelId ? { ...level, name } : level)),
+        );
+    }
+
+    function updateLevelSla(levelId: string, slaDays: number | null) {
+        setLevels((current) =>
+            current.map((level) => (level.id === levelId ? { ...level, slaDays } : level)),
         );
     }
 
@@ -352,6 +381,31 @@ export default function ElectronicSignatureWorkflowBuilder({
                                     </ActionIcon>
                                 </Tooltip>
                             </Group>
+
+                            <NumberInput
+                                label={t("electronicSignatureWorkflowBuilder.daysToSign")}
+                                description={t(
+                                    "electronicSignatureWorkflowBuilder.daysToSignHint",
+                                    {
+                                        max: slaLimit,
+                                    },
+                                )}
+                                placeholder={t("electronicSignatureWorkflowBuilder.noLimit")}
+                                value={level.slaDays ?? ""}
+                                onChange={(value) =>
+                                    updateLevelSla(
+                                        level.id,
+                                        typeof value === "number" ? value : null,
+                                    )
+                                }
+                                error={slaError(level)}
+                                min={1}
+                                max={slaLimit}
+                                allowDecimal={false}
+                                allowNegative={false}
+                                clampBehavior="none"
+                                maw={220}
+                            />
 
                             {level.signatories.length > 0 ? (
                                 <Stack gap={0}>

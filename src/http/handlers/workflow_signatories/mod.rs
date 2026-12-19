@@ -17,8 +17,8 @@ use serde_json::json;
 
 use crate::models::{
     DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, NotificationType, ParticipantStatus, TenantUser, User, WorkflowAction,
-    WorkflowLevelStatus,
+    DocumentWorkflowParticipant, DocumentWorkflowReminder, NotificationType, ParticipantStatus, TenantUser, User,
+    WorkflowAction, WorkflowLevelStatus,
 };
 use crate::notifications::{Notification, notify};
 
@@ -66,12 +66,16 @@ async fn add_in_transaction(
         );
     }
 
-    create!(DocumentWorkflowParticipant {
+    let participant = create!(DocumentWorkflowParticipant {
         document_workflow_level_id: level.id,
         tenant_id: workflow.tenant_id,
         user_id: user.id,
     })
     .await?;
+    // Joining the active level, they get the level's full SLA from now.
+    if level.status == WorkflowLevelStatus::Active {
+        DocumentWorkflowReminder::schedule(&workflow, &level, &[participant.id]).await?;
+    }
 
     DocumentWorkflowAuditLog::record(
         &workflow,
@@ -217,6 +221,7 @@ async fn remove_in_transaction(
         .deleted_by_user_id(Some(actor.id))
         .await?;
     laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
+    DocumentWorkflowReminder::cancel_for_participant(workflow.tenant_id, participant.id).await?;
 
     DocumentWorkflowAuditLog::record(
         &workflow,

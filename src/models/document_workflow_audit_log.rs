@@ -146,6 +146,11 @@ impl DocumentWorkflowAuditLog {
                 .unwrap_or_default()
         };
         let person = |entry: &serde_json::Value| format!("{} <{}>", text(&entry["name"]), text(&entry["email"]));
+        let sla = |days: &serde_json::Value| match days.as_i64() {
+            Some(1) => fill("{0} day", &["1"]),
+            Some(days) => fill("{0} days", &[&days.to_string()]),
+            None => say("no limit"),
+        };
         let mut details = Vec::new();
 
         if let Some(name) = metadata.get("name") {
@@ -188,6 +193,12 @@ impl DocumentWorkflowAuditLog {
                 .map(person)
                 .collect();
             details.push(fill("{0}: {1}", &[&text(&level["name"]), &names.join(", ")]));
+            if level.get("sla_days").is_some_and(|days| !days.is_null()) {
+                details.push(fill(
+                    "{0}: {1} to sign",
+                    &[&text(&level["name"]), &sla(&level["sla_days"])],
+                ));
+            }
         }
         if let Some(levels) = metadata.get("levels") {
             details.push(fill(
@@ -199,6 +210,12 @@ impl DocumentWorkflowAuditLog {
             details.push(fill(
                 "Level {0} renamed from “{1}” to “{2}”",
                 &[&level["level"].to_string(), &text(&level["from"]), &text(&level["to"])],
+            ));
+        }
+        for level in list("level_slas") {
+            details.push(fill(
+                "Level {0}: time to sign changed from {1} to {2}",
+                &[&level["level"].to_string(), &sla(&level["from"]), &sla(&level["to"])],
             ));
         }
         for entry in list("added") {

@@ -264,6 +264,16 @@ function ApproverRow({
 }
 
 function levelDates(level: Level) {
+    const sla =
+        level.sla_days != null
+            ? i18n.t("workflows:approvalTimeline.daysToSign", { count: level.sla_days })
+            : null;
+    const dates = levelPeriod(level);
+
+    return [dates, sla].filter(Boolean).join(" · ") || null;
+}
+
+function levelPeriod(level: Level) {
     if (level.completed_at)
         return i18n.t("workflows:approvalTimeline.completed", {
             completedAt: formatDate(level.completed_at),

@@ -2431,6 +2431,11 @@ export interface components {
             status: components["schemas"]["WorkflowLevelStatus"];
             activated_at?: string | null;
             completed_at?: string | null;
+            /**
+             * Format: int16
+             * @description Days its signatories have to decide once it's active; `None` for no limit.
+             */
+            sla_days?: number | null;
             /** @description Whether signatories can still join it or be removed from it: it hasn't finished. */
             open: boolean;
             approvers: components["schemas"]["Approver"][];
@@ -2828,6 +2833,12 @@ export interface components {
             max_upload_bytes: number;
             /** @description The folders the viewer may add documents to, by name. */
             folders: components["schemas"]["FolderOption"][];
+            /**
+             * Format: int16
+             * @description The most days a workflow level may give its signatories (`workflows.max_sla_days`), or
+             *     `None` for no limit; the workflow builder offers 3, or this if it's less.
+             */
+            max_sla_days?: number | null;
         };
         /** @description What a signatory reviews before signing. */
         ElectronicSignatureReview: {
@@ -3366,7 +3377,8 @@ export interface components {
             | "upload_failed"
             | "workflow_cancelled"
             | "signatories_changed"
-            | "folder_owner_changed";
+            | "folder_owner_changed"
+            | "signature_reminder";
         /** @description A notification type, for the lists' filters. */
         NotificationTypeOption: {
             value: components["schemas"]["NotificationType"];
@@ -4386,6 +4398,13 @@ export interface components {
         SaveWorkflowLevel: {
             name: string;
             user_ids: string[];
+            /**
+             * Format: int16
+             * @description Days its signatories have to decide once it's active, up to the organization's
+             *     `workflows.max_sla_days`; left out or `null` for no limit.
+             * @default null
+             */
+            sla_days: number | null;
         };
         SaveWorkflowRequest: {
             name: string;
@@ -5078,6 +5097,11 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            /**
+             * Format: int16
+             * @description Days its signatories have to decide once it's active; `None` for no limit.
+             */
+            sla_days?: number | null;
             signatories: components["schemas"]["WorkflowSignatoryResponse"][];
         };
         /** @enum {string} */

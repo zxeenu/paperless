@@ -11,6 +11,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.small_integer("level");
             table.string("name").nullable();
             table.string("status").default("pending");
+            // Days its signatories have to decide once it's active; none when left empty.
+            table.small_integer("sla_days").nullable();
 
             table.timestamp("activated_at").nullable();
             table.timestamp("completed_at").nullable();
@@ -36,6 +38,10 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.index(["document_workflow_id", "status"]);
 
             table.check("document_workflow_levels_level_check", col("level").gt(0));
+            table.check(
+                "document_workflow_levels_sla_days_check",
+                col("sla_days").is_null() | col("sla_days").gt(0),
+            );
         })
         .await?;
 

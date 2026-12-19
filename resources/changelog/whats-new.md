@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Signed copies get a new typeset audit trail. Platform admins can switch an organization back to the older one on the Features page, and forward again at any time; the page also explains how to set an organization up for audit trails in another language.
+- Each approval level now has a time to sign, 3 days unless you change it, and signatories who haven't decided are reminded half-way through. Leave it empty for no limit. Organizations can set the longest time a level may have on the Organization page.
 - A workflow's approvals page shows the languages its audit trail is written in.
 - The Organization page explains how to get signed copies' audit trails in Dhivehi or another language.
 - On the Documents page, open a document's approvals straight from its actions while its workflow is running or once it's approved.

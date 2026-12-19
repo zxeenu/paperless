@@ -18,8 +18,8 @@ use serde_json::json;
 use crate::models::TenantOwned;
 use crate::models::{
     AuditActorType, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowRecall, NotificationType, PermissionName, RecallApprovalPolicy, RecallPolicy, RecallStatus,
-    TenantUser, User, WorkflowAction, WorkflowLevelStatus, WorkflowStatus,
+    DocumentWorkflowRecall, DocumentWorkflowReminder, NotificationType, PermissionName, RecallApprovalPolicy,
+    RecallPolicy, RecallStatus, TenantUser, User, WorkflowAction, WorkflowLevelStatus, WorkflowStatus,
 };
 use crate::notifications::{Notification, notify};
 
@@ -295,6 +295,7 @@ async fn recall_workflow(
         .completed_at(Some(now))
         .await?;
     laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
+    DocumentWorkflowReminder::cancel_for_workflow(workflow).await?;
 
     Ok(())
 }

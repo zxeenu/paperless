@@ -37,10 +37,12 @@ pub enum NotificationType {
     SignatoriesChanged,
     /// A folder was given to the person, or a folder they owned was given to someone else.
     FolderOwnerChanged,
+    /// Half of a level's SLA passed and the person, who signs in it, hasn't decided yet.
+    SignatureReminder,
 }
 
 impl NotificationType {
-    pub const ALL: [NotificationType; 11] = [
+    pub const ALL: [NotificationType; 12] = [
         NotificationType::SignatureRequested,
         NotificationType::WorkflowApproved,
         NotificationType::WorkflowRejected,
@@ -52,6 +54,7 @@ impl NotificationType {
         NotificationType::WorkflowCancelled,
         NotificationType::SignatoriesChanged,
         NotificationType::FolderOwnerChanged,
+        NotificationType::SignatureReminder,
     ];
 
     pub fn name(self) -> &'static str {
@@ -67,6 +70,7 @@ impl NotificationType {
             NotificationType::WorkflowCancelled => "workflow_cancelled",
             NotificationType::SignatoriesChanged => "signatories_changed",
             NotificationType::FolderOwnerChanged => "folder_owner_changed",
+            NotificationType::SignatureReminder => "signature_reminder",
         }
     }
 
@@ -87,6 +91,7 @@ impl NotificationType {
             NotificationType::WorkflowCancelled => "Workflow cancelled",
             NotificationType::SignatoriesChanged => "Signatories changed",
             NotificationType::FolderOwnerChanged => "Folder owner changed",
+            NotificationType::SignatureReminder => "Your signature is still needed",
         }
     }
 
@@ -111,6 +116,9 @@ impl NotificationType {
             NotificationType::FolderOwnerChanged => {
                 "A folder was given to you, or a folder you owned was given to someone else."
             }
+            NotificationType::SignatureReminder => {
+                "Half of the time to sign a level you sign in has passed, and you haven't approved or rejected yet."
+            }
         }
     }
 
@@ -130,6 +138,7 @@ impl NotificationType {
             NotificationChannel::Email => matches!(
                 self,
                 SignatureRequested
+                    | SignatureReminder
                     | WorkflowRejected
                     | SignedCopyReady
                     | RecallRequested
@@ -138,7 +147,12 @@ impl NotificationType {
                     | SignatoriesChanged
                     | FolderOwnerChanged
             ),
-            NotificationChannel::Telegram => matches!(self, SignatureRequested | RecallRequested | WorkflowRejected),
+            NotificationChannel::Telegram => {
+                matches!(
+                    self,
+                    SignatureRequested | SignatureReminder | RecallRequested | WorkflowRejected
+                )
+            }
         }
     }
 }

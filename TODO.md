@@ -47,27 +47,12 @@ The security work goes in this order: the scanners green, then the gaps already 
     - [ ] Alert while the database is down. The once-an-hour and five-an-hour limits live in the database cache, so with Postgres down the alert itself fails. Fall back to limits kept in memory when the cache can't be reached, and post anyway.
     - [ ] Keep error logs in object storage when the database isn't available: each error's route, request id, organization, message and causes, written as one object per error (or batched per minute) under a prefix of its own, so an outage's errors survive the containers' log rotation. Decide where: the app's bucket (RustFS on the same server, so lost with it) or R2 (off the server, beside the backups). Telegram says where to find them.
 - [ ] **A runbook for every ops alert,** in `docs/runbook.md`: what each alert means, how to check it and what to do, plus deploy rollback, restore and what to do when the server or Postgres is down. Written so someone other than its author can follow it.
-- [ ] **Signatory SLAs: reminders and deadlines** (pulled forward from `docs/backlog.md`, merging "Reminders" with "Deadlines and SLA indicators"; escalation, notifying beyond the signatories, went back to the backlog). Sent through the notification outbox and its usual channels and settings, checked by a scheduler task. If the pilot needs something sooner, a first cut can only remind pending signatories after a set time.
-    - [ ] **Behaviour:**
-        - [ ] A time limit per level ("2 working days"), its clock starting when the level becomes active.
-        - [ ] A reminder to the level's pending signatories before the deadline.
-        - [ ] Once overdue: remind them again. Nothing is ever decided for anyone.
-        - [ ] Reassigning stays manual, by adding a signatory in someone's place and removing them (`workflow_signatories`).
-    - [ ] **Working time:**
-        - [ ] Count working days in the organization's timezone.
-        - [ ] A weekend per organization (Friday and Saturday in the Maldives).
-        - [ ] Public holidays later.
-    - [ ] **Configuration:**
-        - [ ] An organization default (a `ConfigKey`, so platform rules can set it too).
-        - [ ] Adjustable per workflow while it's a draft, fixed once it starts, like the other draft-only settings.
-        - [ ] Later, part of workflow templates ("Purchase approval: 1 day per level"; see After the pilot).
-    - [ ] **Decide:**
-        - [ ] Whether the clock pauses while a recall is pending.
-        - [ ] When the reminder goes: a fixed time before (24 hours) or a share of the limit (at 75%).
-        - [ ] Whether overdue reminders repeat, how often, and when they stop.
-    - [ ] **Visibility:** "Due in 5h" and "Overdue by 1 day" on the approvals page, the same on the workflow lists and the dashboard, and filtering or sorting by overdue.
+- [ ] **Signatory SLAs, what's left after reminders** (each level's time to sign and the half-way reminder are built; see Workflows in `docs/features.md`). Escalation, notifying beyond the signatories, is in the backlog.
+    - [ ] **Once overdue:** remind again, deciding whether overdue reminders repeat, how often and when they stop. Nothing is ever decided for anyone; reassigning stays manual (`workflow_signatories`).
+    - [ ] **Visibility:** "Due in 5h" and "Overdue by 1 day" on the approvals page, the same on the workflow lists and the dashboard, and filtering or sorting by overdue (`document_workflow_reminders.deadline_at` is kept for this).
     - [ ] **Audit trail:** reminders sent and deadlines passed recorded in the workflow's audit log, and shown in the approvals history and the signed copy's audit trail.
-    - [ ] **Tests:** the clock starts when the level activates, not the workflow; working-day maths across weekends and timezones; each reminder is sent once, however often the scheduler reruns; the limit can't change once the workflow has started; nothing is ever decided automatically.
+    - [ ] **Working time:** count working days in the organization's timezone, with a weekend per organization (Friday and Saturday in the Maldives), public holidays later. Today the time to sign is whole days from activation, weekends included. Test the maths across weekends and timezones.
+    - [ ] Later, part of workflow templates ("Purchase approval: 1 day per level"; see After the pilot).
 - [ ] **Delegation and out-of-office** (pulled forward from `docs/backlog.md`): a member hands their pending signatures to another member for a period, with the audit log showing who signed for whom.
 - [ ] **Contact us: messages to platform admins,** from the landing page and from inside the app, so organizations (and the pilot's people) have one place to reach us.
     - [ ] Signed in: a "Contact us" item in the sidebar opens a drawer with a subject and a description; the sender and their organization are filled in from the session. Not while impersonating (`forbid_impersonation`).

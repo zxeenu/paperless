@@ -40,7 +40,7 @@ fn refused_command(args: &[String]) -> Option<&'static str> {
         .find(|command| args.iter().any(|arg| arg == command))
 }
 
-use crate::jobs::{CheckStaleUploads, PurgeQuarantine, SendHeartbeat};
+use crate::jobs::{CheckStaleUploads, PurgeQuarantine, SendHeartbeat, SendSignatureReminders};
 use crate::notifications::outbox;
 use crate::ops;
 
@@ -54,6 +54,7 @@ fn schedule(schedule: &mut Schedule) {
         .on_one_runner();
 
     schedule.job(CheckStaleUploads).every_five_minutes().on_one_runner();
+    schedule.job(SendSignatureReminders).every_minute().on_one_runner();
 
     schedule
         .call(ops::check_health)

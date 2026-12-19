@@ -10,7 +10,7 @@ use laravel::validation::ValidRequest;
 use route_macros::put;
 use serde::Serialize;
 
-use super::draft::{SaveWorkflowRequest, changes, ensure_signatories_are_members, snapshot};
+use super::draft::{SaveWorkflowRequest, changes, ensure_signatories_are_members, ensure_slas_fit, snapshot};
 use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::models::User;
 use crate::models::{
@@ -45,6 +45,7 @@ pub async fn handler(
     workflow.ensure_allows(WorkflowAction::Edit)?;
 
     ensure_signatories_are_members(workflow.tenant_id, &request.levels).await?;
+    ensure_slas_fit(workflow.tenant_id, &request.levels).await?;
 
     update_draft(&workflow, &user, &request).await?;
 
@@ -87,6 +88,7 @@ async fn update_draft(workflow: &DocumentWorkflow, actor: &User, request: &SaveW
                         .update()
                         .name(name)
                         .level(number)
+                        .sla_days(level.sla_days)
                         .await?;
 
                     existing.id
@@ -97,6 +99,7 @@ async fn update_draft(workflow: &DocumentWorkflow, actor: &User, request: &SaveW
                         tenant_id: workflow.tenant_id,
                         level: number,
                         name: name,
+                        sla_days: level.sla_days,
                     })
                     .await?
                     .id

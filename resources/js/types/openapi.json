@@ -24612,6 +24612,13 @@
                     "completed_at": {
                         "type": ["string", "null"]
                     },
+                    "sla_days": {
+                        "type": ["integer", "null"],
+                        "format": "int16",
+                        "minimum": -32768,
+                        "maximum": 32767,
+                        "description": "Days its signatories have to decide once it's active; `None` for no limit."
+                    },
                     "open": {
                         "type": "boolean",
                         "description": "Whether signatories can still join it or be removed from it: it hasn't finished."
@@ -25683,6 +25690,13 @@
                             "$ref": "#/components/schemas/FolderOption"
                         },
                         "description": "The folders the viewer may add documents to, by name."
+                    },
+                    "max_sla_days": {
+                        "type": ["integer", "null"],
+                        "format": "int16",
+                        "minimum": -32768,
+                        "maximum": 32767,
+                        "description": "The most days a workflow level may give its signatories (`workflows.max_sla_days`), or\n`None` for no limit; the workflow builder offers 3, or this if it's less."
                     }
                 },
                 "required": [
@@ -27070,6 +27084,11 @@
                         "type": "string",
                         "const": "folder_owner_changed",
                         "description": "A folder was given to the person, or a folder they owned was given to someone else."
+                    },
+                    {
+                        "type": "string",
+                        "const": "signature_reminder",
+                        "description": "Half of a level's SLA passed and the person, who signs in it, hasn't decided yet."
                     }
                 ],
                 "description": "Everything Paperless notifies people about. Platform admins, organizations and members choose\nwhich of these go out, and where."
@@ -29699,6 +29718,14 @@
                             "type": "string",
                             "format": "uuid"
                         }
+                    },
+                    "sla_days": {
+                        "type": ["integer", "null"],
+                        "format": "int16",
+                        "minimum": -32768,
+                        "maximum": 32767,
+                        "description": "Days its signatories have to decide once it's active, up to the organization's\n`workflows.max_sla_days`; left out or `null` for no limit.",
+                        "default": null
                     }
                 },
                 "required": ["name", "user_ids"]
@@ -31485,6 +31512,13 @@
                     },
                     "name": {
                         "type": "string"
+                    },
+                    "sla_days": {
+                        "type": ["integer", "null"],
+                        "format": "int16",
+                        "minimum": -32768,
+                        "maximum": 32767,
+                        "description": "Days its signatories have to decide once it's active; `None` for no limit."
                     },
                     "signatories": {
                         "type": "array",

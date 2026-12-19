@@ -13,8 +13,8 @@ use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::messages::Message;
 use crate::models::{
     AuditActorType, Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, DocumentWorkflowPolicy, Language, NotificationType, TenantAlias, User, UserAlias,
-    WorkflowAction, WorkflowLevelStatus, WorkflowStatus,
+    DocumentWorkflowParticipant, DocumentWorkflowPolicy, DocumentWorkflowReminder, Language, NotificationType,
+    TenantAlias, User, UserAlias, WorkflowAction, WorkflowLevelStatus, WorkflowStatus,
 };
 use crate::notifications::{Notification, notify};
 
@@ -133,6 +133,13 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
         .activated_at(Some(now))
         .await?;
     laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
+
+    let participant_ids: Vec<_> = first_level
+        .participants
+        .iter()
+        .map(|participant| participant.id)
+        .collect();
+    DocumentWorkflowReminder::schedule(&workflow, &first_level, &participant_ids).await?;
 
     create!(DocumentWorkflowAuditLog {
         document_workflow_id: workflow.id,

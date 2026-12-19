@@ -94,6 +94,9 @@ pub struct DocumentsPageProps {
     pub max_upload_bytes: i64,
     /// The folders the viewer may add documents to, by name.
     pub folders: Vec<FolderOption>,
+    /// The most days a workflow level may give its signatories (`workflows.max_sla_days`), or
+    /// `None` for no limit; the workflow builder offers 3, or this if it's less.
+    pub max_sla_days: Option<i16>,
 }
 
 #[get(
@@ -248,6 +251,7 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
                     name: folder.name,
                 })
                 .collect(),
+            max_sla_days: DynamicTenantConfig::max_sla_days(tenant_id).await?,
         },
     ))
 }
