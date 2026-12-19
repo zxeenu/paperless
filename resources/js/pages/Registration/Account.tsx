@@ -1,6 +1,7 @@
 import { useForm } from "@inertiajs/react";
 import { Button, PasswordInput, Stack, TextInput } from "@mantine/core";
 import { IconArrowRight, IconLock, IconMail, IconUser } from "@tabler/icons-react";
+import { useTranslation } from "react-i18next";
 import { solidButton } from "@/components/Brand";
 import RegistrationLayout from "@/layouts/RegistrationLayout";
 import type { components } from "@/types/api";
@@ -9,6 +10,8 @@ type PageProps = components["schemas"]["RegistrationAccountProps"];
 type AccountForm = components["schemas"]["StoreRegistration"] & { password_confirmation: string };
 
 export default function Account({ name, email }: PageProps) {
+    const { t } = useTranslation("public");
+
     const { data, setData, post, processing, errors, reset } = useForm<AccountForm>({
         name: name ?? "",
         email: email ?? "",
@@ -24,14 +27,14 @@ export default function Account({ name, email }: PageProps) {
     return (
         <RegistrationLayout
             step={0}
-            title="Create your account"
-            description="You'll be your organization's first admin, and can invite your team after."
+            title={t("account.createYourAccount")}
+            description={t("account.youLlBeYour")}
         >
             <form onSubmit={submit}>
                 <Stack gap="md">
                     <TextInput
-                        label="Your name"
-                        placeholder="Ada Lovelace"
+                        label={t("account.yourName")}
+                        placeholder={t("account.adaLovelace")}
                         leftSection={<IconUser size={16} />}
                         autoComplete="name"
                         required
@@ -41,8 +44,8 @@ export default function Account({ name, email }: PageProps) {
                         error={errors.name}
                     />
                     <TextInput
-                        label="Work email"
-                        placeholder="you@example.com"
+                        label={t("account.workEmail")}
+                        placeholder={t("account.youExampleCom")}
                         leftSection={<IconMail size={16} />}
                         type="email"
                         autoComplete="email"
@@ -52,8 +55,8 @@ export default function Account({ name, email }: PageProps) {
                         error={errors.email}
                     />
                     <PasswordInput
-                        label="Password"
-                        placeholder="At least 8 characters"
+                        label={t("account.password")}
+                        placeholder={t("account.atLeast8Characters")}
                         leftSection={<IconLock size={16} />}
                         autoComplete="new-password"
                         required
@@ -62,7 +65,7 @@ export default function Account({ name, email }: PageProps) {
                         error={errors.password}
                     />
                     <PasswordInput
-                        label="Confirm password"
+                        label={t("account.confirmPassword")}
                         leftSection={<IconLock size={16} />}
                         autoComplete="new-password"
                         required
@@ -82,7 +85,7 @@ export default function Account({ name, email }: PageProps) {
                         style={solidButton}
                         rightSection={<IconArrowRight size={16} />}
                     >
-                        Email me a code
+                        {t("account.emailMeACode")}
                     </Button>
                 </Stack>
             </form>

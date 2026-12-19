@@ -2,6 +2,7 @@ import { Link, useForm } from "@inertiajs/react";
 import { Alert, Box, Button, Container, Paper, Stack, Text, TextInput, Title } from "@mantine/core";
 import { IconArrowLeft, IconMail } from "@tabler/icons-react";
 import type { FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import type { components } from "@/types/api";
@@ -9,6 +10,8 @@ import type { components } from "@/types/api";
 type FindOrganizationForm = components["schemas"]["FindOrganization"];
 
 export default function FindOrganization() {
+    const { t } = useTranslation("public");
+
     const { status } = useSharedPageProps();
     const form = useForm<FindOrganizationForm>({ email: "" });
 
@@ -28,7 +31,7 @@ export default function FindOrganization() {
                     size="sm"
                     leftSection={<IconArrowLeft size={16} />}
                 >
-                    Sign in
+                    {t("findOrganization.signIn")}
                 </Button>
             </Box>
 
@@ -39,10 +42,9 @@ export default function FindOrganization() {
             <Container size={420} my="xl">
                 <Stack gap="lg">
                     <Stack align="center" gap="xs">
-                        <Title order={2}>Find where to sign in</Title>
+                        <Title order={2}>{t("findOrganization.findWhereToSign")}</Title>
                         <Text c="dimmed" size="sm" ta="center">
-                            Each organization has its own sign-in page. Enter your email, and we'll
-                            send you a link to the page of each organization you belong to.
+                            {t("findOrganization.eachOrganizationHasIts")}
                         </Text>
                     </Stack>
 
@@ -56,8 +58,8 @@ export default function FindOrganization() {
                         <form onSubmit={submit}>
                             <Stack gap="md">
                                 <TextInput
-                                    label="Email address"
-                                    placeholder="you@example.com"
+                                    label={t("findOrganization.emailAddress")}
+                                    placeholder={t("findOrganization.youExampleCom")}
                                     leftSection={<IconMail size={16} />}
                                     type="email"
                                     autoComplete="email"
@@ -69,14 +71,14 @@ export default function FindOrganization() {
                                     error={form.errors.email}
                                 />
                                 <Button type="submit" fullWidth loading={form.processing}>
-                                    Email me my sign-in pages
+                                    {t("findOrganization.emailMeMySign")}
                                 </Button>
                             </Stack>
                         </form>
                     </Paper>
 
                     <Text c="dimmed" size="xs" ta="center">
-                        The email only lists where to sign in; it doesn't sign you in.
+                        {t("findOrganization.theEmailOnlyLists")}
                     </Text>
                 </Stack>
             </Container>

@@ -8,6 +8,7 @@ import {
     IconCircleX,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { ink, muted, solidButton } from "@/components/Brand";
 import RegistrationLayout from "@/layouts/RegistrationLayout";
 import { api } from "@/lib/api";
@@ -17,6 +18,8 @@ type PageProps = components["schemas"]["RegistrationOrganizationProps"];
 type OrganizationForm = components["schemas"]["StoreRegistrationOrganization"];
 
 export default function Organization({ platform_domain: platformDomain }: PageProps) {
+    const { t } = useTranslation("public");
+
     const { data, setData, post, processing, errors } = useForm<OrganizationForm>({ name: "" });
     const [name] = useDebouncedValue(data.name.trim(), 300);
 
@@ -28,7 +31,7 @@ export default function Organization({ platform_domain: platformDomain }: PagePr
                 params: { query: { name } },
                 headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
             });
-            if (error || !result) throw new Error("Couldn't check the name.");
+            if (error || !result) throw new Error(t("organization.couldnTCheckThe"));
 
             return result;
         },
@@ -47,14 +50,14 @@ export default function Organization({ platform_domain: platformDomain }: PagePr
     return (
         <RegistrationLayout
             step={2}
-            title="Name your organization"
-            description="Its name becomes the address your team signs in at. You can change the name later, but not the address."
+            title={t("organization.nameYourOrganization")}
+            description={t("organization.itsNameBecomesThe")}
         >
             <form onSubmit={submit}>
                 <Stack gap="lg">
                     <TextInput
-                        label="Organization name"
-                        placeholder="Northwind Traders"
+                        label={t("organization.organizationName")}
+                        placeholder={t("organization.northwindTraders")}
                         leftSection={<IconBuildingSkyscraper size={16} />}
                         rightSection={
                             data.name.trim() === "" ? null : checking ? (
@@ -82,10 +85,11 @@ export default function Organization({ platform_domain: platformDomain }: PagePr
                         }}
                     >
                         <Text size="xs" fw={700} tt="uppercase" lts={1.2} c={muted} mb={6}>
-                            Your address
+                            {t("organization.yourAddress")}
                         </Text>
                         <Group gap={0} wrap="nowrap" style={{ overflow: "hidden" }}>
                             <Text ff="monospace" size="sm" c={muted}>
+                                {/* i18n-ignore: the start of an address */}
                                 https://
                             </Text>
                             <Text
@@ -95,7 +99,7 @@ export default function Organization({ platform_domain: platformDomain }: PagePr
                                 c={result?.subdomain ? ink : muted}
                                 truncate
                             >
-                                {result?.subdomain || "your-name"}
+                                {result?.subdomain || t("organization.yourName")}
                             </Text>
                             <Text
                                 ff="monospace"
@@ -118,7 +122,7 @@ export default function Organization({ platform_domain: platformDomain }: PagePr
                         style={solidButton}
                         rightSection={<IconArrowRight size={16} />}
                     >
-                        Create organization
+                        {t("organization.createOrganization")}
                     </Button>
                 </Stack>
             </form>

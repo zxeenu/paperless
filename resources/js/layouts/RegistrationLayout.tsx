@@ -15,14 +15,25 @@ import {
 } from "@mantine/core";
 import { IconArrowLeft, IconCheck, IconLock } from "@tabler/icons-react";
 import { type CSSProperties, type ReactNode, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { brandPalette, green, ink, muted, paper, Wordmark } from "@/components/Brand";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
+import i18n from "@/i18n";
 import { isServerMessage, showServerMessage } from "@/lib/messages";
 
 const steps = [
-    { title: "Your account", description: "Your name, email and a password." },
-    { title: "Confirm your email", description: "A six-digit code, sent to your inbox." },
-    { title: "Your organization", description: "Its name becomes its own address." },
+    {
+        title: i18n.t("public:registrationLayout.yourAccount"),
+        description: i18n.t("public:registrationLayout.yourNameEmailAnd"),
+    },
+    {
+        title: i18n.t("public:registrationLayout.confirmYourEmail"),
+        description: i18n.t("public:registrationLayout.aSixDigitCode"),
+    },
+    {
+        title: i18n.t("public:registrationLayout.yourOrganization"),
+        description: i18n.t("public:registrationLayout.itsNameBecomesIts"),
+    },
 ];
 
 type RegistrationLayoutProps = {
@@ -40,6 +51,8 @@ export default function RegistrationLayout({
     description,
     children,
 }: RegistrationLayoutProps) {
+    const { t } = useTranslation("public");
+
     const computedColorScheme = useComputedColorScheme("light", { getInitialValueInEffect: false });
     const { flash } = usePage();
 
@@ -49,7 +62,7 @@ export default function RegistrationLayout({
 
     return (
         <>
-            <Head title={`${title} · Create your organization`} />
+            <Head title={t("registrationLayout.createYourOrganization", { title })} />
 
             <Box
                 data-mantine-color-scheme={computedColorScheme}
@@ -83,7 +96,7 @@ export default function RegistrationLayout({
                     <Stack gap="xl">
                         <Stack gap="md">
                             <Text size="xs" fw={750} tt="uppercase" lts={1.5} c={green}>
-                                Create your organization
+                                {t("registrationLayout.createYourOrganization2")}
                             </Text>
                             <Title
                                 order={2}
@@ -92,11 +105,10 @@ export default function RegistrationLayout({
                                 lh={1.08}
                                 style={{ letterSpacing: "-.06em" }}
                             >
-                                Your documents, at your own address.
+                                {t("registrationLayout.yourDocumentsAtYour")}
                             </Title>
                             <Text c="rgba(255,255,255,.65)" lh={1.7}>
-                                Three short steps, then you're signed in to your organization and
-                                ready to upload your first document.
+                                {t("registrationLayout.threeShortStepsThen")}
                             </Text>
                         </Stack>
 
@@ -157,8 +169,7 @@ export default function RegistrationLayout({
                     <Group gap="xs">
                         <IconLock size={14} color={green} />
                         <Text size="xs" c="rgba(255,255,255,.55)">
-                            Every signed copy includes a full audit trail and the original's
-                            SHA-256.
+                            {t("registrationLayout.everySignedCopyIncludes")}
                         </Text>
                     </Group>
                 </Box>
@@ -176,7 +187,9 @@ export default function RegistrationLayout({
                             c={ink}
                             leftSection={<IconArrowLeft size={16} />}
                         >
-                            {step === 0 ? "Home" : "Back"}
+                            {step === 0
+                                ? t("registrationLayout.home")
+                                : t("registrationLayout.back")}
                         </Button>
                         <Group gap="sm">
                             <Box hiddenFrom="md">
@@ -192,7 +205,10 @@ export default function RegistrationLayout({
                         <Stack gap="xl">
                             <Stack gap={6}>
                                 <Text size="xs" fw={700} tt="uppercase" lts={1.2} c={muted}>
-                                    Step {step + 1} of {steps.length}
+                                    {t("registrationLayout.stepOf", {
+                                        step: step + 1,
+                                        total: steps.length,
+                                    })}
                                 </Text>
                                 <Progress
                                     hiddenFrom="md"
@@ -225,9 +241,9 @@ export default function RegistrationLayout({
                             </Paper>
 
                             <Text size="sm" c={muted} ta="center">
-                                Already have an account?{" "}
+                                {t("registrationLayout.alreadyHaveAnAccount")}{" "}
                                 <Anchor component={Link} href="/login" c={ink} fw={650} size="sm">
-                                    Sign in
+                                    {t("registrationLayout.signIn")}
                                 </Anchor>
                             </Text>
                         </Stack>

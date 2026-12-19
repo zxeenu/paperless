@@ -2,6 +2,7 @@ import { Link, router, useForm } from "@inertiajs/react";
 import { Alert, Anchor, Button, Group, PinInput, Stack, Text } from "@mantine/core";
 import { IconArrowRight, IconInfoCircle } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { ink, muted, solidButton } from "@/components/Brand";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import RegistrationLayout from "@/layouts/RegistrationLayout";
@@ -13,6 +14,8 @@ type VerifyForm = components["schemas"]["VerifyRegistration"];
 const CODE_LENGTH = 6;
 
 export default function Verify({ email }: PageProps) {
+    const { t } = useTranslation("public");
+
     const { environment } = useSharedPageProps();
     const { data, setData, post, processing, errors, reset } = useForm<VerifyForm>({ code: "" });
     const [resending, setResending] = useState(false);
@@ -43,14 +46,15 @@ export default function Verify({ email }: PageProps) {
     return (
         <RegistrationLayout
             step={1}
-            title="Check your email"
+            title={t("verify.checkYourEmail")}
             description={
                 <>
-                    We sent a six-digit code to{" "}
-                    <Text span fw={650} c={ink} inherit>
-                        {email}
-                    </Text>
-                    . It expires in 10 minutes.
+                    <Trans
+                        t={t}
+                        i18nKey="verify.weSentACode"
+                        values={{ email }}
+                        components={{ b: <Text span fw={650} c={ink} inherit /> }}
+                    />
                 </>
             }
         >
@@ -58,7 +62,7 @@ export default function Verify({ email }: PageProps) {
                 <Stack gap="lg">
                     {environment === "local" && (
                         <Alert variant="light" color="blue" icon={<IconInfoCircle size={18} />}>
-                            Running locally, email goes to the server log, so find the code there.
+                            {t("verify.runningLocallyEmailGoes")}
                         </Alert>
                     )}
 
@@ -73,7 +77,7 @@ export default function Verify({ email }: PageProps) {
                             onChange={(value) => setData("code", value)}
                             error={Boolean(errors.code)}
                             disabled={processing}
-                            aria-label="Verification code"
+                            aria-label={t("verify.verificationCode")}
                         />
                         {errors.code && (
                             <Text size="sm" c="red" ta="center">
@@ -92,12 +96,12 @@ export default function Verify({ email }: PageProps) {
                         style={solidButton}
                         rightSection={<IconArrowRight size={16} />}
                     >
-                        Confirm
+                        {t("verify.confirm")}
                     </Button>
 
                     <Group justify="space-between" gap="xs">
                         <Anchor component={Link} href="/register" size="sm" c={muted}>
-                            Use a different email
+                            {t("verify.useADifferentEmail")}
                         </Anchor>
                         <Button
                             variant="subtle"
@@ -106,7 +110,7 @@ export default function Verify({ email }: PageProps) {
                             loading={resending}
                             onClick={resend}
                         >
-                            Send a new code
+                            {t("verify.sendANewCode")}
                         </Button>
                     </Group>
                 </Stack>

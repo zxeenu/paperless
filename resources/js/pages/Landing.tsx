@@ -43,6 +43,7 @@ import {
 } from "@tabler/icons-react";
 import { type CSSProperties, type MouseEvent, useState } from "react";
 import { flushSync } from "react-dom";
+import { Trans, useTranslation } from "react-i18next";
 import {
     brandPalette,
     fixedInk,
@@ -55,6 +56,7 @@ import {
     Wordmark,
 } from "@/components/Brand";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
+import i18n from "@/i18n";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["LandingPageProps"];
@@ -79,26 +81,26 @@ const processSteps: {
 }[] = [
     {
         number: "01",
-        title: "Upload the document",
-        description: "Each PDF is validated and fingerprinted the moment it arrives.",
+        title: i18n.t("public:landing.uploadTheDocument"),
+        description: i18n.t("public:landing.eachPdfIsValidated"),
         icon: IconFileText,
     },
     {
         number: "02",
-        title: "Set the approval path",
-        description: "Choose who signs, in which order, and where each signature goes.",
+        title: i18n.t("public:landing.setTheApprovalPath"),
+        description: i18n.t("public:landing.chooseWhoSignsIn"),
         icon: IconUsers,
     },
     {
         number: "03",
-        title: "Review and sign",
-        description: "Each signatory is notified as soon as it is their turn.",
+        title: i18n.t("public:landing.reviewAndSign"),
+        description: i18n.t("public:landing.eachSignatoryIsNotified"),
         icon: IconSignature,
     },
     {
         number: "04",
-        title: "Keep the signed copy",
-        description: "Signatures are stamped in and a full audit trail is attached.",
+        title: i18n.t("public:landing.keepTheSignedCopy"),
+        description: i18n.t("public:landing.signaturesAreStampedIn"),
         icon: IconHistory,
     },
 ];
@@ -106,20 +108,18 @@ const processSteps: {
 const tour: { image: string; title: string; description: string }[] = [
     {
         image: "/images/2-signature-placement.jpg",
-        title: "Place the signature boxes",
-        description: "Assign each signatory and mark exactly where they sign on the page.",
+        title: i18n.t("public:landing.placeTheSignatureBoxes"),
+        description: i18n.t("public:landing.assignEachSignatoryAnd"),
     },
     {
         image: "/images/6-review.jpg",
-        title: "Review and sign",
-        description:
-            "When their turn comes, each signatory reads the document and signs it in one step.",
+        title: i18n.t("public:landing.reviewAndSign"),
+        description: i18n.t("public:landing.whenTheirTurnComes"),
     },
     {
         image: "/images/7-approvals-signed.jpg",
-        title: "Download the signed copy",
-        description:
-            "The signed PDF, the untouched original and the full history stay together with the workflow.",
+        title: i18n.t("public:landing.downloadTheSignedCopy"),
+        description: i18n.t("public:landing.theSignedPdfThe"),
     },
 ];
 
@@ -128,6 +128,8 @@ const tour: { image: string; title: string; description: string }[] = [
  * it opens it full screen, fitted to the window; clicking again shows it at full size to read.
  */
 function Screenshot({ src, alt }: { src: string; alt: string }) {
+    const { t } = useTranslation("public");
+
     const [opened, { open, close }] = useDisclosure(false);
     const [zoomed, setZoomed] = useState(false);
 
@@ -152,7 +154,7 @@ function Screenshot({ src, alt }: { src: string; alt: string }) {
         <>
             <UnstyledButton
                 onClick={open}
-                aria-label={`Enlarge: ${alt}`}
+                aria-label={t("landing.enlarge", { alt })}
                 display="block"
                 w="100%"
                 style={{ cursor: "zoom-in" }}
@@ -215,85 +217,75 @@ const features = [
     {
         icon: IconFileText,
         number: "01",
-        title: "Documents, checked on arrival",
-        description:
-            "PDFs go straight to secure storage, where each one is checked to be a valid, unlocked file within your size limit and fingerprinted with SHA-256.",
+        title: i18n.t("public:landing.documentsCheckedOnArrival"),
+        description: i18n.t("public:landing.pdfsGoStraightTo"),
     },
     {
         icon: IconGitBranch,
         number: "02",
-        title: "Approvals with a clear path",
-        description:
-            "Arrange signatories into sequential levels. Each level opens only when the one before it is complete, so it is always clear who is next.",
+        title: i18n.t("public:landing.approvalsWithAClear"),
+        description: i18n.t("public:landing.arrangeSignatoriesIntoSequential"),
     },
     {
         icon: IconFileCertificate,
         number: "03",
-        title: "A signed copy you can trust",
-        description:
-            "Once everyone has approved, each signature is stamped where it was placed and an audit trail is added to the end of the PDF. The original is never modified.",
+        title: i18n.t("public:landing.aSignedCopyYou"),
+        description: i18n.t("public:landing.onceEveryoneHasApproved"),
     },
     {
         icon: IconBell,
         number: "04",
-        title: "Notified at the right moment",
-        description:
-            "In the app and by email. Each organization decides which notifications are required, and members choose the rest.",
+        title: i18n.t("public:landing.notifiedAtTheRight"),
+        description: i18n.t("public:landing.inTheAppAnd"),
     },
 ];
 
 /** What Paperless is for: approvals among an organization's own members. */
 const fitFor = [
-    "Internal PDF approvals: policies, purchases, payments, sign-offs",
-    "Ordered approval levels, with every decision on record",
-    "Accountability inside your organization: roles, permissions, who signed when",
-    "An audit trail you host yourself, attached to every signed copy",
+    i18n.t("public:landing.internalPdfApprovalsPolicies"),
+    i18n.t("public:landing.orderedApprovalLevelsWith"),
+    i18n.t("public:landing.accountabilityInsideYourOrganization"),
+    i18n.t("public:landing.anAuditTrailYou"),
 ];
 
 /** What it doesn't do today, so nobody adopts it for the wrong job. */
 const notFor = [
-    "Sending documents to people outside your organization to sign",
+    i18n.t("public:landing.sendingDocumentsToPeople"),
     "Certificate-based digital signatures that PDF readers verify",
-    "Advanced or qualified electronic signatures (eIDAS)",
-    "A public signing network or signer identity checks",
+    i18n.t("public:landing.advancedOrQualifiedElectronic"),
+    i18n.t("public:landing.aPublicSigningNetwork"),
 ];
 
 const trustPoints: { icon: typeof IconFileText; title: string; description: string }[] = [
     {
         icon: IconFingerprint,
-        title: "Fingerprinted files",
-        description:
-            "Every document and signature is hashed. If anything changes after approval, no signed copy is produced.",
+        title: i18n.t("public:landing.fingerprintedFiles"),
+        description: i18n.t("public:landing.everyDocumentAndSignature"),
     },
     {
         icon: IconHistory,
-        title: "An audit trail in the PDF",
-        description:
-            "Who approved, when, and from which account is part of the signed copy itself, not only a record in the app.",
+        title: i18n.t("public:landing.anAuditTrailIn"),
+        description: i18n.t("public:landing.whoApprovedWhenAnd"),
     },
     {
         icon: IconBuildingSkyscraper,
-        title: "Organizations kept separate",
-        description:
-            "Each organization has its own address, members, documents and workflows, isolated from every other.",
+        title: i18n.t("public:landing.organizationsKeptSeparate"),
+        description: i18n.t("public:landing.eachOrganizationHasIts"),
     },
     {
         icon: IconShieldCheck,
-        title: "Roles and permissions",
-        description:
-            "Each organization defines its own roles and permissions, and its administrators can never be locked out.",
+        title: i18n.t("public:landing.rolesAndPermissions"),
+        description: i18n.t("public:landing.eachOrganizationDefinesIts"),
     },
     {
         icon: IconUserShare,
-        title: "Transparent support access",
-        description:
-            "When support acts on a member's behalf, every action is logged and named in the audit trail.",
+        title: i18n.t("public:landing.transparentSupportAccess"),
+        description: i18n.t("public:landing.whenSupportActsOn"),
     },
     {
         icon: IconLock,
-        title: "No changes mid-process",
-        description:
-            "A workflow cannot be edited once it is running, and cannot be reopened once it is finished.",
+        title: i18n.t("public:landing.noChangesMidProcess"),
+        description: i18n.t("public:landing.aWorkflowCannotBe"),
     },
 ];
 
@@ -306,60 +298,62 @@ const hostingOptions: {
 }[] = [
     {
         icon: IconCloud,
-        title: "Shared instance",
-        summary: "Start on our hosted Paperless.",
+        title: i18n.t("public:landing.sharedInstance"),
+        summary: i18n.t("public:landing.startOnOurHosted"),
         points: [
-            "Your organization on its own address",
-            "Its documents, members and workflows kept separate from every other",
-            "Updates, monitoring and backups run by us",
+            i18n.t("public:landing.yourOrganizationOnIts"),
+            i18n.t("public:landing.itsDocumentsMembersAnd"),
+            i18n.t("public:landing.updatesMonitoringAndBackups"),
         ],
     },
 ];
 
 const faqs: { question: string; answer: string }[] = [
     {
-        question: "Where does Paperless run?",
-        answer: "Paperless currently runs on our shared hosted instance. Your organization gets its own address, and its documents, members and workflows are kept separate from every other organization. If you have specific hosting, security or data-residency requirements, contact us to discuss a tailored solution.",
+        question: i18n.t("public:landing.whereDoesPaperlessRun"),
+        answer: i18n.t("public:landing.paperlessCurrentlyRunsOn"),
     },
     {
-        question: "Can I take a workflow back after sending it?",
-        answer: "Yes. While a workflow is still waiting for signatures, its creator can recall it from the approvals page, giving a reason. Every signatory is told, levels that hadn't started are skipped, and approvals already given stay in the history.",
+        question: i18n.t("public:landing.canITakeA"),
+        answer: i18n.t("public:landing.takeBackAnswer"),
     },
     {
-        question: "Can our organization require approval before a recall?",
-        answer: "Yes. An administrator can require approval for everyone's recalls or only for selected members. A recall then waits, with signing paused, until someone allowed to decide recall requests approves or refuses it. If it's refused, the workflow carries on where it was. The requester can withdraw the request at any time, but can never approve their own.",
+        question: i18n.t("public:landing.canOurOrganizationRequire"),
+        answer: i18n.t("public:landing.requireApprovalAnswer"),
     },
     {
-        question: "Can we choose which notifications people get?",
-        answer: "Yes, for each kind of notification and for in-app and email separately. Platform defaults apply first. Your organization can switch a notification on or off for its members and decide whether they may change it. Members then choose for themselves wherever they're allowed. Administrators can see every notification that was sent or skipped, and why.",
+        question: i18n.t("public:landing.canWeChooseWhich"),
+        answer: i18n.t("public:landing.yesForEachKind"),
     },
     {
-        question: "What happens when someone rejects a document?",
-        answer: "The workflow stops at that level and later levels are skipped. The person who started it is told who rejected it and why. They can fix the document and start a new workflow on it.",
+        question: i18n.t("public:landing.whatHappensWhenSomeone"),
+        answer: i18n.t("public:landing.theWorkflowStopsAt"),
     },
     {
-        question: "Can I fix a mistake before anyone is asked to sign?",
-        answer: "Yes. Until it's started, a workflow is a draft. You can change its name, levels and signatories, move signature boxes, or discard it and start again. Once it's running, it can't be edited, only recalled.",
+        question: i18n.t("public:landing.canIFixA"),
+        answer: i18n.t("public:landing.fixAMistakeAnswer"),
     },
     {
-        question: "How do signatures work?",
-        answer: "Each member draws their signature once, or uploads it as a PNG, and it's kept with their account. When they approve, it's placed in the boxes the requester marked. After the final approval, Paperless makes a signed copy with every signature stamped in and an audit trail appended.",
+        question: i18n.t("public:landing.howDoSignaturesWork"),
+        answer: i18n.t("public:landing.eachMemberDrawsTheir"),
     },
     {
-        question: "Are these digital signatures?",
-        answer: "No. Paperless currently supports electronic signature workflows only: your saved signature is stamped into the PDF, backed by an audit trail and SHA-256 fingerprints. They aren't digital signatures, as the PDF carries no certificate-based signature, and they aren't advanced or qualified electronic signatures, which need verified signer identity and signing keys. Check that a simple electronic signature is enough for your documents.",
+        question: i18n.t("public:landing.areTheseDigitalSignatures"),
+        answer: i18n.t("public:landing.digitalSignaturesAnswer"),
     },
     {
-        question: "How can someone check a signed copy hasn't been altered?",
-        answer: "Paperless records the SHA-256 fingerprint of the original when the workflow starts and checks it again before making the signed copy. Both fingerprints are shown with the documents and in the signed copy's audit trail, so anyone can compare a file against them.",
+        question: i18n.t("public:landing.howCanSomeoneCheck"),
+        answer: i18n.t("public:landing.paperlessRecordsTheSha"),
     },
     {
-        question: "Who can see our documents?",
-        answer: "Each organization works on its own address and sees only its own documents. Within an organization, members see what they uploaded and the workflows they're part of. Wider access, such as seeing every workflow, comes from roles and permissions your administrators give.",
+        question: i18n.t("public:landing.whoCanSeeOur"),
+        answer: i18n.t("public:landing.eachOrganizationWorksOn"),
     },
 ];
 
 function ProductPreview() {
+    const { t } = useTranslation("public");
+
     return (
         <Box pos="relative" maw={610} mx="auto" w="100%" style={{ transform: "rotate(1deg)" }}>
             <Box
@@ -393,7 +387,7 @@ function ProductPreview() {
                         <Box w={7} h={7} bg="#a8d79a" style={{ borderRadius: 99 }} />
                     </Group>
                     <Text size="xs" c="rgba(255,255,255,.68)" fw={600}>
-                        ACME / WORKSPACE
+                        {t("landing.acmeWorkspace")}
                     </Text>
                     <Box w={42} />
                 </Group>
@@ -405,21 +399,21 @@ function ProductPreview() {
                     <Group justify="space-between" mb="xl">
                         <Box>
                             <Text size="xs" c={muted} fw={700} tt="uppercase" lts={1}>
-                                Tuesday, 08 December
+                                {t("landing.tuesday08December")}
                             </Text>
                             <Title order={3} c={ink} mt={5} style={{ letterSpacing: "-.04em" }}>
-                                Good morning, Alex.
+                                {t("landing.goodMorningAlex")}
                             </Title>
                         </Box>
                         <Badge color="green" variant="light" radius="xl">
-                            Workspace
+                            {t("landing.workspace")}
                         </Badge>
                     </Group>
 
                     <SimpleGrid cols={3} spacing="sm" mb="lg">
                         {[
-                            ["04", "Needs you"],
-                            ["12", "In progress"],
+                            ["04", t("landing.needsYou")],
+                            ["12", t("landing.inProgress")],
                             ["28", "Completed"],
                         ].map(([value, label]) => (
                             <Paper
@@ -450,15 +444,19 @@ function ProductPreview() {
                     >
                         <Group justify="space-between" mb="md">
                             <Text fw={700} size="sm" c={ink}>
-                                Waiting for your review
+                                {t("landing.waitingForYourReview")}
                             </Text>
                             <Text size="xs" c={muted}>
-                                View all
+                                {t("landing.viewAll")}
                             </Text>
                         </Group>
                         {[
-                            ["Supplier agreement.pdf", "Requested by Morgan Lee", "Review"],
-                            ["Q4 budget approval.pdf", "Requested by Jamie Chen", "Review"],
+                            [
+                                t("landing.supplierAgreementPdf"),
+                                t("landing.requestedByMorganLee"),
+                                "Review",
+                            ],
+                            ["Q4 budget approval.pdf", t("landing.requestedByJamieChen"), "Review"],
                         ].map(([name, by]) => (
                             <Group
                                 key={name}
@@ -481,7 +479,7 @@ function ProductPreview() {
                                     </Box>
                                 </Group>
                                 <Badge color="orange" variant="light">
-                                    Review
+                                    {t("landing.review")}
                                 </Badge>
                             </Group>
                         ))}
@@ -496,10 +494,10 @@ function ProductPreview() {
                     >
                         <Group justify="space-between" mb="sm">
                             <Text fw={700} size="sm" c={ink}>
-                                Contract renewal
+                                {t("landing.contractRenewal")}
                             </Text>
                             <Badge color="blue" variant="light">
-                                In progress
+                                {t("landing.inProgress")}
                             </Badge>
                         </Group>
                         <Group gap={6} mb={7}>
@@ -517,10 +515,10 @@ function ProductPreview() {
                         </Group>
                         <Group justify="space-between">
                             <Text size="xs" c={muted}>
-                                2 of 4 approvals complete
+                                {t("landing.n2Of4Approvals")}
                             </Text>
                             <Text size="xs" c={muted}>
-                                Level 3 next
+                                {t("landing.level3Next")}
                             </Text>
                         </Group>
                     </Paper>
@@ -540,15 +538,16 @@ function ProductPreview() {
                                 </ThemeIcon>
                                 <Box style={{ minWidth: 0 }}>
                                     <Text size="sm" fw={600} c={ink} lineClamp={1}>
-                                        Lease renewal-signed.pdf
+                                        {t("landing.leaseRenewalSignedPdf")}
                                     </Text>
                                     <Text size="xs" c={muted} ff="monospace" lineClamp={1}>
+                                        {/* i18n-ignore: a sample fingerprint */}
                                         sha256 9f86d081…0f00a08
                                     </Text>
                                 </Box>
                             </Group>
                             <Badge color="teal" variant="light">
-                                Signed
+                                {t("landing.signed")}
                             </Badge>
                         </Group>
                     </Paper>
@@ -572,10 +571,10 @@ function ProductPreview() {
                     </ThemeIcon>
                     <Box>
                         <Text size="xs" fw={700} c={ink}>
-                            Your signature is needed
+                            {t("landing.yourSignatureIsNeeded")}
                         </Text>
                         <Text size="xs" c={muted}>
-                            Morgan asked you to sign “Supplier agreement.pdf”
+                            {t("landing.morganAskedYouTo")}
                         </Text>
                     </Box>
                 </Group>
@@ -585,26 +584,23 @@ function ProductPreview() {
 }
 
 /** A link to the demo, which may be on another host, so it's a plain link rather than Inertia's. */
-function DemoButton({
-    href,
-    label = "Try the demo",
-    ...props
-}: { href: string; label?: string } & ButtonProps) {
+function DemoButton({ href, label, ...props }: { href: string; label?: string } & ButtonProps) {
+    const { t } = useTranslation("public");
+
     return (
         <Button component="a" href={href} {...props}>
-            {label}
+            {label ?? t("landing.tryTheDemo")}
         </Button>
     );
 }
 
 /** Starts the sign-up, shown only while the platform takes them. */
-function RegisterButton({
-    label = "Create your organization",
-    ...props
-}: { label?: string } & ButtonProps) {
+function RegisterButton({ label, ...props }: { label?: string } & ButtonProps) {
+    const { t } = useTranslation("public");
+
     return (
         <Button component={Link} href="/register" {...props}>
-            {label}
+            {label ?? t("landing.createYourOrganization")}
         </Button>
     );
 }
@@ -614,16 +610,15 @@ export default function Landing({
     demo_url: demoUrl,
     registration_open: registrationOpen,
 }: PageProps) {
+    const { t } = useTranslation("public");
+
     const computedColorScheme = useComputedColorScheme("light", { getInitialValueInEffect: false });
     const isDark = computedColorScheme === "dark";
 
     return (
         <>
-            <Head title="Internal PDF approvals">
-                <meta
-                    name="description"
-                    content="Paperless provides internal PDF approvals with organizational workflows, accountability and an audit trail. Use our shared hosted instance, with your organization kept separate."
-                />
+            <Head title={t("landing.internalPdfApprovals")}>
+                <meta name="description" content={t("landing.paperlessProvidesInternalPdf")} />
             </Head>
 
             <Box
@@ -642,25 +637,25 @@ export default function Landing({
                         <Wordmark />
                         <Group gap="xl" visibleFrom="sm">
                             <Anchor href="#platform" c={muted} size="sm" fw={600}>
-                                Platform
+                                {t("landing.platform")}
                             </Anchor>
                             <Anchor href="#how-it-works" c={muted} size="sm" fw={600}>
-                                How it works
+                                {t("landing.howItWorks")}
                             </Anchor>
                             <Anchor href="#tour" c={muted} size="sm" fw={600}>
-                                Tour
+                                {t("landing.tour")}
                             </Anchor>
                             <Anchor href="#trust" c={muted} size="sm" fw={600}>
-                                Trust
+                                {t("landing.trust")}
                             </Anchor>
                             <Anchor href="#deployment" c={muted} size="sm" fw={600}>
-                                Deployment
+                                {t("landing.deployment")}
                             </Anchor>
                             <Anchor href="#organizations" c={muted} size="sm" fw={600}>
-                                For organizations
+                                {t("landing.forOrganizations")}
                             </Anchor>
                             <Anchor href="#faq" c={muted} size="sm" fw={600}>
-                                FAQ
+                                {t("landing.faq")}
                             </Anchor>
                         </Group>
                         <Group gap="sm">
@@ -672,11 +667,11 @@ export default function Landing({
                                 visibleFrom="xs"
                                 style={ghostButton}
                             >
-                                Sign in
+                                {t("landing.signIn")}
                             </Button>
                             {registrationOpen ? (
                                 <RegisterButton
-                                    label="Get started"
+                                    label={t("landing.getStarted")}
                                     radius="xl"
                                     style={solidButton}
                                     rightSection={<IconArrowRight size={16} />}
@@ -705,7 +700,7 @@ export default function Landing({
                                     <Box w={7} h={7} bg="#78a96a" style={{ borderRadius: 99 }} />
                                 }
                             >
-                                INTERNAL PDF APPROVALS
+                                {t("landing.internalPdfApprovals2")}
                             </Badge>
                             <Title
                                 order={1}
@@ -716,7 +711,7 @@ export default function Landing({
                                 fw={650}
                                 style={{ letterSpacing: "-.075em" }}
                             >
-                                Documents.
+                                {t("landing.headlineDocuments")}
                                 <br />
                                 <Text
                                     span
@@ -728,10 +723,10 @@ export default function Landing({
                                         fontStyle: "italic",
                                     }}
                                 >
-                                    Workflows.
+                                    {t("landing.workflows")}
                                 </Text>
                                 <br />
-                                Accountability.
+                                {t("landing.headlineAccountability")}
                             </Title>
                             <Text
                                 c={muted}
@@ -740,10 +735,7 @@ export default function Landing({
                                 mt="xl"
                                 maw={470}
                             >
-                                Paperless replaces expensive enterprise e-sign tooling for internal
-                                PDF approvals, when you need organizational workflows,
-                                accountability and an audit trail you control more than a public
-                                signing network. Available on our shared hosted instance.
+                                {t("landing.paperlessReplacesExpensiveEnterprise")}
                             </Text>
                             <Group mt={32} gap="sm">
                                 {registrationOpen ? (
@@ -781,15 +773,14 @@ export default function Landing({
                                             style={ghostButton}
                                             rightSection={<IconArrowDownRight size={18} />}
                                         >
-                                            Explore the platform
+                                            {t("landing.exploreThePlatform")}
                                         </Button>
                                     </>
                                 )}
                             </Group>
                             {registrationOpen && (
                                 <Text size="sm" c={muted} mt="md">
-                                    Free to try. Your organization gets its own secure address in
-                                    under a minute.
+                                    {t("landing.freeToTryYour")}
                                 </Text>
                             )}
                             <Group mt={36} gap="xs">
@@ -797,8 +788,7 @@ export default function Landing({
                                     <IconLock size={13} />
                                 </ThemeIcon>
                                 <Text size="xs" c={muted}>
-                                    Every signed copy includes a full audit trail and the original's
-                                    SHA-256
+                                    {t("landing.everySignedCopyIncludes")}
                                 </Text>
                             </Group>
                         </Grid.Col>
@@ -820,7 +810,7 @@ export default function Landing({
                     <Container size="xl">
                         <Group justify="space-between" gap="lg">
                             <Text size="xs" fw={700} tt="uppercase" lts={1.4} c={muted}>
-                                One connected process
+                                {t("landing.oneConnectedProcess")}
                             </Text>
                             {[
                                 ["01", "Upload"],
@@ -845,7 +835,7 @@ export default function Landing({
                     <Grid align="start">
                         <Grid.Col span={{ base: 12, md: 5 }}>
                             <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
-                                WHO IT'S FOR
+                                {t("landing.whoItSFor")}
                             </Text>
                             <Title
                                 order={2}
@@ -855,20 +845,17 @@ export default function Landing({
                                 mt="md"
                                 style={{ letterSpacing: "-.065em" }}
                             >
-                                Approvals inside your organization.
+                                {t("landing.approvalsInsideYourOrganization")}
                             </Title>
                             <Text c={muted} lh={1.7} mt="lg" maw={470}>
-                                Enterprise e-sign tools are priced for contracts sent to strangers.
-                                Most approvals never leave the building: a policy, a purchase, a
-                                payment, signed off by the people who work there. Paperless is built
-                                for exactly that, and runs where you need it.
+                                {t("landing.enterpriseESignTools")}
                             </Text>
                         </Grid.Col>
                         <Grid.Col span={{ base: 12, md: 7 }}>
                             <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xl">
                                 <Box>
                                     <Text fw={700} c={ink} mb="sm">
-                                        A good fit when you need
+                                        {t("landing.aGoodFitWhen")}
                                     </Text>
                                     <Stack gap="sm">
                                         {fitFor.map((point) => (
@@ -895,7 +882,7 @@ export default function Landing({
                                 </Box>
                                 <Box>
                                     <Text fw={700} c={ink} mb="sm">
-                                        Not built for, yet
+                                        {t("landing.notBuiltForYet")}
                                     </Text>
                                     <Stack gap="sm">
                                         {notFor.map((point) => (
@@ -929,7 +916,7 @@ export default function Landing({
                     <Grid my="xl" mb={50} align="end">
                         <Grid.Col span={{ base: 12, md: 7 }}>
                             <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
-                                THE PLATFORM
+                                {t("landing.thePlatform")}
                             </Text>
                             <Title
                                 order={2}
@@ -939,14 +926,14 @@ export default function Landing({
                                 mt="md"
                                 style={{ letterSpacing: "-.065em" }}
                             >
-                                Less chasing.
-                                <br />A clear view of where everything stands.
+                                {t("landing.lessChasing")}
+                                <br />
+                                {t("landing.aClearView")}
                             </Title>
                         </Grid.Col>
                         <Grid.Col span={{ base: 12, md: 5 }}>
                             <Text c={muted} lh={1.7} maw={430} ml="auto">
-                                Every document has a home, every approval a defined path, and every
-                                decision a record you can return to.
+                                {t("landing.everyDocumentHasA")}
                             </Text>
                         </Grid.Col>
                     </Grid>
@@ -991,7 +978,7 @@ export default function Landing({
                         <Grid my={60} align="center">
                             <Grid.Col span={{ base: 12, md: 5 }}>
                                 <Text size="xs" fw={750} tt="uppercase" lts={1.5} c={green}>
-                                    HOW IT WORKS
+                                    {t("landing.howItWorks2")}
                                 </Text>
                                 <Title
                                     order={2}
@@ -1001,16 +988,14 @@ export default function Landing({
                                     c="#fff"
                                     style={{ letterSpacing: "-.065em" }}
                                 >
-                                    From upload to signed copy.
+                                    {t("landing.fromUploadToSigned")}
                                 </Title>
                                 <Text c="rgba(255,255,255,.65)" lh={1.8} mt="lg" maw={430}>
-                                    Each workflow moves in a sequence everyone can follow.
-                                    Signatories are told when it is their turn, and whoever started
-                                    the workflow can see exactly where it stands.
+                                    {t("landing.eachWorkflowMovesIn")}
                                 </Text>
                                 <DemoButton
                                     href={demoUrl}
-                                    label="Explore the demo"
+                                    label={t("landing.exploreTheDemo")}
                                     mt="xl"
                                     color="lime"
                                     c={fixedInk}
@@ -1078,7 +1063,7 @@ export default function Landing({
 
                 <Container size="xl" pt={{ base: 76, md: 112 }} id="tour">
                     <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
-                        SEE IT IN ACTION
+                        {t("landing.seeItInAction")}
                     </Text>
                     <Title
                         order={2}
@@ -1089,11 +1074,11 @@ export default function Landing({
                         maw={720}
                         style={{ letterSpacing: "-.065em" }}
                     >
-                        One agreement, from start to finish.
+                        {t("landing.oneAgreementFromStart")}
                     </Title>
 
                     <Text c={muted} lh={1.7} mt="md">
-                        Select any screenshot to see it full size.
+                        {t("landing.selectAnyScreenshotTo")}
                     </Text>
 
                     <SimpleGrid cols={{ base: 1, md: 3 }} spacing="xl" mt={40}>
@@ -1123,25 +1108,22 @@ export default function Landing({
                                 <IconFileCertificate size={22} stroke={1.6} />
                             </ThemeIcon>
                             <Title order={3} c={ink} style={{ letterSpacing: "-.04em" }}>
-                                The signed copy
+                                {t("landing.theSignedCopy")}
                             </Title>
                             <Text c={muted} lh={1.7} mt="sm">
-                                Each signature is stamped into the box it was assigned, and an audit
-                                trail is added at the end: who signed, when, and the SHA-256 of the
-                                original and of every signature. The original file is never
-                                modified.
+                                {t("landing.eachSignatureIsStamped")}
                             </Text>
                         </Grid.Col>
                         <Grid.Col span={{ base: 6, md: 4 }}>
                             <Screenshot
                                 src="/images/8-signed-page.jpg"
-                                alt="A signed page with both signatures stamped in"
+                                alt={t("landing.aSignedPageWith")}
                             />
                         </Grid.Col>
                         <Grid.Col span={{ base: 6, md: 4 }}>
                             <Screenshot
                                 src="/images/9-audit-trail.jpg"
-                                alt="The audit trail page added to the signed copy"
+                                alt={t("landing.theAuditTrailPage")}
                             />
                         </Grid.Col>
                     </Grid>
@@ -1151,7 +1133,7 @@ export default function Landing({
                     <Grid mb={50} align="end">
                         <Grid.Col span={{ base: 12, md: 7 }}>
                             <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
-                                BUILT FOR TRUST
+                                {t("landing.builtForTrust")}
                             </Text>
                             <Title
                                 order={2}
@@ -1161,13 +1143,12 @@ export default function Landing({
                                 mt="md"
                                 style={{ letterSpacing: "-.065em" }}
                             >
-                                A record that holds up.
+                                {t("landing.aRecordThatHolds")}
                             </Title>
                         </Grid.Col>
                         <Grid.Col span={{ base: 12, md: 5 }}>
                             <Text c={muted} lh={1.7} maw={430} ml="auto">
-                                An approval is only as good as the evidence behind it. Paperless
-                                keeps that evidence with the document.
+                                {t("landing.anApprovalIsOnly")}
                             </Text>
                         </Grid.Col>
                     </Grid>
@@ -1205,7 +1186,7 @@ export default function Landing({
                     <Grid mb={50} align="end">
                         <Grid.Col span={{ base: 12, md: 7 }}>
                             <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
-                                HOSTING
+                                {t("landing.hosting")}
                             </Text>
                             <Title
                                 order={2}
@@ -1215,13 +1196,12 @@ export default function Landing({
                                 mt="md"
                                 style={{ letterSpacing: "-.065em" }}
                             >
-                                Use our shared instance.
+                                {t("landing.useOurSharedInstance")}
                             </Title>
                         </Grid.Col>
                         <Grid.Col span={{ base: 12, md: 5 }}>
                             <Text c={muted} lh={1.7} maw={430} ml="auto">
-                                Paperless is hosted and operated by us. Your organization has its
-                                own address and is kept separate from every other.
+                                {t("landing.paperlessIsHostedAnd")}
                             </Text>
                         </Grid.Col>
                     </Grid>
@@ -1276,13 +1256,13 @@ export default function Landing({
                         ))}
                     </SimpleGrid>
                     <Text ta="center" c={muted} mt="lg">
-                        Have specific hosting, security or data-residency requirements?{" "}
+                        {t("landing.haveSpecificRequirements")}{" "}
                         {contactEmail ? (
                             <Anchor href={`mailto:${contactEmail}`} c={ink} fw={650}>
-                                Contact us to discuss a tailored solution.
+                                {t("landing.contactUsToDiscuss")}
                             </Anchor>
                         ) : (
-                            "Contact us to discuss a tailored solution."
+                            t("landing.contactUsToDiscuss")
                         )}
                     </Text>
                 </Container>
@@ -1296,7 +1276,7 @@ export default function Landing({
                         <Grid align="center" mx={{ base: "xl", md: 80 }}>
                             <Grid.Col span={{ base: 12, md: 5 }}>
                                 <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
-                                    FOR ORGANIZATIONS
+                                    {t("landing.forOrganizations2")}
                                 </Text>
                                 <Title
                                     order={2}
@@ -1307,15 +1287,15 @@ export default function Landing({
                                     style={{ letterSpacing: "-.065em" }}
                                 >
                                     {registrationOpen
-                                        ? "Start on your own, or with our help."
-                                        : "Set up around your organization."}
+                                        ? t("landing.startOnYourOwn")
+                                        : t("landing.setUpAroundYour")}
                                 </Title>
                             </Grid.Col>
                             <Grid.Col span={{ base: 12, md: 7 }}>
                                 <Text c={muted} fz={{ base: "md", md: "lg" }} lh={1.8} maw={650}>
                                     {registrationOpen
-                                        ? "Create your organization in a few minutes and invite your team. For a larger rollout, we can help map your people, roles and document processes before you go live."
-                                        : "Paperless is introduced one organization at a time. We work with you to understand your people, roles and document processes, then help set up your organization on our shared instance."}
+                                        ? t("landing.createYourOrganizationIn")
+                                        : t("landing.paperlessIsIntroducedOne")}
                                 </Text>
                                 {contactEmail ? (
                                     <Group mt="lg" gap="md">
@@ -1326,7 +1306,7 @@ export default function Landing({
                                             style={solidButton}
                                             leftSection={<IconMail size={17} />}
                                         >
-                                            Contact us
+                                            {t("landing.contactUs")}
                                         </Button>
                                         <Text size="sm" c={muted}>
                                             {contactEmail}
@@ -1335,8 +1315,7 @@ export default function Landing({
                                 ) : (
                                     !registrationOpen && (
                                         <Text c={ink} fw={650} mt="lg">
-                                            Interested in Paperless? Try the demo to see how it
-                                            would work for your team.
+                                            {t("landing.interestedInPaperlessTry")}
                                         </Text>
                                     )
                                 )}
@@ -1349,7 +1328,7 @@ export default function Landing({
                     <Grid gap={{ base: "xl", md: 60 }}>
                         <Grid.Col span={{ base: 12, md: 4 }}>
                             <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
-                                QUESTIONS
+                                {t("landing.questions")}
                             </Text>
                             <Title
                                 order={2}
@@ -1359,10 +1338,10 @@ export default function Landing({
                                 mt="md"
                                 style={{ letterSpacing: "-.065em" }}
                             >
-                                What you can do with it.
+                                {t("landing.whatYouCanDo")}
                             </Title>
                             <Text c={muted} lh={1.7} mt="md">
-                                The questions organizations ask most before they start.
+                                {t("landing.theQuestionsOrganizationsAsk")}
                             </Text>
                         </Grid.Col>
                         <Grid.Col span={{ base: 12, md: 8 }}>
@@ -1430,7 +1409,7 @@ export default function Landing({
                         />
                         <Box pos="relative">
                             <Text size="xs" fw={750} tt="uppercase" lts={1.5} c={fixedInk}>
-                                TAKE A CLOSER LOOK
+                                {t("landing.takeACloserLook")}
                             </Text>
                             <Title
                                 order={2}
@@ -1441,7 +1420,7 @@ export default function Landing({
                                 maw={650}
                                 style={{ letterSpacing: "-.065em" }}
                             >
-                                See what a clearer document process looks like.
+                                {t("landing.seeWhatAClearer")}
                             </Title>
                             <Group mt="xl">
                                 {registrationOpen && (
@@ -1462,15 +1441,19 @@ export default function Landing({
                                 />
                                 {contactEmail && (
                                     <Text size="sm" c="rgba(24,35,31,.75)">
-                                        For help setting up your organization,{" "}
-                                        <Anchor
-                                            href={`mailto:${contactEmail}`}
-                                            c={fixedInk}
-                                            fw={700}
-                                        >
-                                            contact us
-                                        </Anchor>
-                                        .
+                                        <Trans
+                                            t={t}
+                                            i18nKey="landing.forHelpSettingUp"
+                                            components={{
+                                                link: (
+                                                    <Anchor
+                                                        href={`mailto:${contactEmail}`}
+                                                        c={fixedInk}
+                                                        fw={700}
+                                                    />
+                                                ),
+                                            }}
+                                        />
                                     </Text>
                                 )}
                             </Group>

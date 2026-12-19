@@ -12,12 +12,15 @@ import {
 } from "@mantine/core";
 import { IconLock, IconMail } from "@tabler/icons-react";
 import type { FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["ResetPasswordPageProps"];
 
 export default function ResetPassword({ token, email }: PageProps) {
+    const { t } = useTranslation("public");
+
     const form = useForm({ token, email, password: "", password_confirmation: "" });
 
     function submit(event: FormEvent) {
@@ -34,9 +37,9 @@ export default function ResetPassword({ token, email }: PageProps) {
             <Container size={420} my="xl">
                 <Stack gap="lg">
                     <Stack align="center" gap="xs">
-                        <Title order={2}>Choose a new password</Title>
+                        <Title order={2}>{t("resetPassword.chooseANewPassword")}</Title>
                         <Text c="dimmed" size="sm">
-                            You'll sign in with it from now on.
+                            {t("resetPassword.youLlSignIn")}
                         </Text>
                     </Stack>
 
@@ -44,7 +47,7 @@ export default function ResetPassword({ token, email }: PageProps) {
                         <form onSubmit={submit}>
                             <Stack gap="md">
                                 <TextInput
-                                    label="Email address"
+                                    label={t("resetPassword.emailAddress")}
                                     leftSection={<IconMail size={16} />}
                                     autoComplete="username"
                                     readOnly
@@ -52,7 +55,7 @@ export default function ResetPassword({ token, email }: PageProps) {
                                     error={form.errors.email}
                                 />
                                 <PasswordInput
-                                    label="New password"
+                                    label={t("resetPassword.newPassword")}
                                     leftSection={<IconLock size={16} />}
                                     autoComplete="new-password"
                                     required
@@ -63,7 +66,7 @@ export default function ResetPassword({ token, email }: PageProps) {
                                     error={form.errors.password}
                                 />
                                 <PasswordInput
-                                    label="Confirm new password"
+                                    label={t("resetPassword.confirmNewPassword")}
                                     leftSection={<IconLock size={16} />}
                                     autoComplete="new-password"
                                     required
@@ -76,7 +79,7 @@ export default function ResetPassword({ token, email }: PageProps) {
                                     }
                                 />
                                 <Button type="submit" fullWidth loading={form.processing}>
-                                    Reset password
+                                    {t("resetPassword.resetPassword")}
                                 </Button>
                             </Stack>
                         </form>

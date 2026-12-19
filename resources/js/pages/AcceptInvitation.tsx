@@ -13,6 +13,7 @@ import {
 } from "@mantine/core";
 import { IconAlertCircle, IconLock, IconMail, IconUser } from "@tabler/icons-react";
 import type { FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import type { components } from "@/types/api";
 
@@ -20,6 +21,8 @@ type PageProps = components["schemas"]["AcceptInvitationPageProps"];
 type Invitation = NonNullable<PageProps["invitation"]>;
 
 function AcceptForm({ token, invitation }: { token: string; invitation: Invitation }) {
+    const { t } = useTranslation("public");
+
     const form = useForm({ name: "", password: "", password_confirmation: "" });
     const errors = form.errors as Record<string, string | undefined>;
 
@@ -37,22 +40,19 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
                     </Alert>
                 )}
                 <TextInput
-                    label="Email address"
+                    label={t("acceptInvitation.emailAddress")}
                     leftSection={<IconMail size={16} />}
                     autoComplete="username"
                     readOnly
                     value={invitation.email}
                 />
                 {invitation.has_account ? (
-                    <Text size="sm">
-                        You already have a Paperless account with this email. Join, then sign in
-                        with it as usual.
-                    </Text>
+                    <Text size="sm">{t("acceptInvitation.youAlreadyHaveA")}</Text>
                 ) : (
                     <>
                         <TextInput
-                            label="Your name"
-                            description="As others in the organization will see it."
+                            label={t("acceptInvitation.yourName")}
+                            description={t("acceptInvitation.asOthersInThe")}
                             leftSection={<IconUser size={16} />}
                             autoComplete="name"
                             required
@@ -62,7 +62,7 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
                             error={form.errors.name}
                         />
                         <PasswordInput
-                            label="Password"
+                            label={t("acceptInvitation.password")}
                             leftSection={<IconLock size={16} />}
                             autoComplete="new-password"
                             required
@@ -73,7 +73,7 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
                             error={form.errors.password}
                         />
                         <PasswordInput
-                            label="Confirm password"
+                            label={t("acceptInvitation.confirmPassword")}
                             leftSection={<IconLock size={16} />}
                             autoComplete="new-password"
                             required
@@ -85,7 +85,9 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
                     </>
                 )}
                 <Button type="submit" fullWidth loading={form.processing}>
-                    {invitation.has_account ? "Join" : "Create my account"}
+                    {invitation.has_account
+                        ? t("acceptInvitation.join")
+                        : t("acceptInvitation.createMyAccount")}
                 </Button>
             </Stack>
         </form>
@@ -93,6 +95,8 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
 }
 
 export default function AcceptInvitation({ token, invitation }: PageProps) {
+    const { t } = useTranslation("public");
+
     return (
         <>
             <Box pos="absolute" top="var(--mantine-spacing-md)" right="var(--mantine-spacing-md)">
@@ -103,12 +107,16 @@ export default function AcceptInvitation({ token, invitation }: PageProps) {
                 <Stack gap="lg">
                     <Stack align="center" gap="xs">
                         <Title order={2} ta="center">
-                            {invitation ? `Join ${invitation.organization}` : "Invitation"}
+                            {invitation
+                                ? t("acceptInvitation.join2", {
+                                      organization: invitation.organization,
+                                  })
+                                : t("acceptInvitation.invitation")}
                         </Title>
                         <Text c="dimmed" size="sm" ta="center">
                             {invitation
-                                ? "You've been invited to Paperless."
-                                : "This invitation can't be used. Ask whoever invited you to send a new one."}
+                                ? t("acceptInvitation.youVeBeenInvited")
+                                : t("acceptInvitation.thisInvitationCanT")}
                         </Text>
                     </Stack>
 
@@ -118,7 +126,7 @@ export default function AcceptInvitation({ token, invitation }: PageProps) {
                         </Paper>
                     ) : (
                         <Button component={Link} href="/login" variant="default">
-                            Go to sign in
+                            {t("acceptInvitation.goToSignIn")}
                         </Button>
                     )}
                 </Stack>

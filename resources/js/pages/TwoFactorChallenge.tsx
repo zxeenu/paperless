@@ -13,6 +13,7 @@ import {
 } from "@mantine/core";
 import { IconArrowLeft, IconDeviceMobile, IconKey } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
+import { useTranslation } from "react-i18next";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import type { components } from "@/types/api";
 
@@ -20,6 +21,8 @@ type PageProps = components["schemas"]["TwoFactorChallengePageProps"];
 
 /** The code step of signing in, after the password was right. */
 export default function TwoFactorChallenge({ organization_name, logo_url }: PageProps) {
+    const { t } = useTranslation("public");
+
     const [useRecovery, setUseRecovery] = useState(false);
     const form = useForm({ code: "", recovery_code: "" });
 
@@ -48,7 +51,7 @@ export default function TwoFactorChallenge({ organization_name, logo_url }: Page
                     size="sm"
                     leftSection={<IconArrowLeft size={16} />}
                 >
-                    Sign in
+                    {t("twoFactorChallenge.signIn")}
                 </Button>
             </Box>
 
@@ -62,17 +65,17 @@ export default function TwoFactorChallenge({ organization_name, logo_url }: Page
                         {logo_url && (
                             <Image
                                 src={logo_url}
-                                alt={organization_name ?? "Logo"}
+                                alt={organization_name ?? t("twoFactorChallenge.logo")}
                                 h={64}
                                 w="auto"
                                 fit="contain"
                             />
                         )}
-                        <Title order={2}>Two-factor sign-in</Title>
+                        <Title order={2}>{t("twoFactorChallenge.twoFactorSignIn")}</Title>
                         <Text c="dimmed" size="sm" ta="center">
                             {useRecovery
-                                ? "Enter one of the recovery codes you saved when you set up two-factor sign-in. Each works once."
-                                : "Enter the six-digit code your authenticator app shows for Paperless."}
+                                ? t("twoFactorChallenge.enterOneOfThe")
+                                : t("twoFactorChallenge.enterTheSixDigit")}
                         </Text>
                     </Stack>
 
@@ -82,8 +85,8 @@ export default function TwoFactorChallenge({ organization_name, logo_url }: Page
                                 {useRecovery ? (
                                     <TextInput
                                         key="recovery"
-                                        label="Recovery code"
-                                        placeholder="abcde-12345"
+                                        label={t("twoFactorChallenge.recoveryCode")}
+                                        placeholder={t("twoFactorChallenge.abcde12345")}
                                         leftSection={<IconKey size={16} />}
                                         autoComplete="off"
                                         autoFocus
@@ -97,7 +100,7 @@ export default function TwoFactorChallenge({ organization_name, logo_url }: Page
                                 ) : (
                                     <TextInput
                                         key="code"
-                                        label="Code"
+                                        label={t("twoFactorChallenge.code")}
                                         placeholder="123456"
                                         leftSection={<IconDeviceMobile size={16} />}
                                         inputMode="numeric"
@@ -113,21 +116,24 @@ export default function TwoFactorChallenge({ organization_name, logo_url }: Page
                                     />
                                 )}
                                 <Button type="submit" fullWidth loading={form.processing}>
-                                    Sign in
+                                    {t("twoFactorChallenge.signIn")}
                                 </Button>
                             </Stack>
                         </form>
                     </Paper>
 
                     <Text c="dimmed" size="sm" ta="center">
-                        {useRecovery ? "Have your phone? " : "Lost your phone? "}
+                        {useRecovery
+                            ? t("twoFactorChallenge.haveYourPhone")
+                            : t("twoFactorChallenge.lostYourPhone")}
                         <Anchor component="button" type="button" size="sm" onClick={switchMode}>
-                            {useRecovery ? "Use a code from your app" : "Use a recovery code"}
+                            {useRecovery
+                                ? t("twoFactorChallenge.useACodeFrom")
+                                : t("twoFactorChallenge.useARecoveryCode")}
                         </Anchor>
                     </Text>
                     <Text c="dimmed" size="xs" ta="center">
-                        No phone and no recovery codes? Contact support to have your two-factor
-                        sign-in reset.
+                        {t("twoFactorChallenge.noPhoneAndNo")}
                     </Text>
                 </Stack>
             </Container>

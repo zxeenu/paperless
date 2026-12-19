@@ -1,6 +1,7 @@
 import { router } from "@inertiajs/react";
 import { Box, Button, Container, Stack, Text, Title } from "@mantine/core";
 import { IconLogout, IconShieldLock } from "@tabler/icons-react";
+import { useTranslation } from "react-i18next";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import { Card, PasswordAction, SetupSteps } from "@/components/TwoFactorSetup";
 import type { components } from "@/types/api";
@@ -13,6 +14,8 @@ type PageProps = components["schemas"]["TwoFactorPageProps"];
  * the settings page with their recovery codes.
  */
 export default function TwoFactorRequired({ setup }: PageProps) {
+    const { t } = useTranslation("public");
+
     return (
         <>
             <Box pos="absolute" top="var(--mantine-spacing-md)" left="var(--mantine-spacing-md)">
@@ -23,7 +26,7 @@ export default function TwoFactorRequired({ setup }: PageProps) {
                     leftSection={<IconLogout size={16} />}
                     onClick={() => router.post("/logout")}
                 >
-                    Sign out
+                    {t("twoFactorRequired.signOut")}
                 </Button>
             </Box>
 
@@ -36,34 +39,32 @@ export default function TwoFactorRequired({ setup }: PageProps) {
                     <Stack align="center" gap="xs">
                         <IconShieldLock size={40} stroke={1.5} />
                         <Title order={2} ta="center">
-                            Set up two-factor sign-in
+                            {t("twoFactorRequired.setUpTwoFactor")}
                         </Title>
                         <Text c="dimmed" size="sm" ta="center">
-                            You need two-factor sign-in here: signing in will ask for a code from an
-                            app on your phone as well as your password, so a stolen password isn't
-                            enough. Set it up to carry on; it takes a minute.
+                            {t("twoFactorRequired.youNeedTwoFactor")}
                         </Text>
                     </Stack>
 
                     {setup ? (
                         <>
                             <SetupSteps setup={setup} />
-                            <Card title="Start again">
+                            <Card title={t("twoFactorRequired.startAgain")}>
                                 <PasswordAction
                                     method="delete"
                                     url="/settings/two-factor"
-                                    label="Cancel setup"
+                                    label={t("twoFactorRequired.cancelSetup")}
                                     color="gray"
                                 />
                             </Card>
                         </>
                     ) : (
-                        <Card title="Confirm it's you">
-                            <Text size="sm">Enter your password to begin.</Text>
+                        <Card title={t("twoFactorRequired.confirmItSYou")}>
+                            <Text size="sm">{t("twoFactorRequired.enterYourPasswordTo")}</Text>
                             <PasswordAction
                                 method="post"
                                 url="/settings/two-factor"
-                                label="Begin"
+                                label={t("twoFactorRequired.begin")}
                             />
                         </Card>
                     )}

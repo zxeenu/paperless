@@ -9,6 +9,7 @@ import dvNotifications from "./dv/notifications.json";
 import dvOrganization from "./dv/organization.json";
 import dvOverview from "./dv/overview.json";
 import dvPlatform from "./dv/platform.json";
+import dvPublic from "./dv/public.json";
 import dvRoles from "./dv/roles.json";
 import dvSettings from "./dv/settings.json";
 import dvSignatures from "./dv/signatures.json";
@@ -23,6 +24,7 @@ import notifications from "./en/notifications.json";
 import organization from "./en/organization.json";
 import overview from "./en/overview.json";
 import platform from "./en/platform.json";
+import publicPages from "./en/public.json";
 import roles from "./en/roles.json";
 import settings from "./en/settings.json";
 import signatures from "./en/signatures.json";
@@ -50,6 +52,7 @@ export const resources = {
         overview,
         platform,
         settings,
+        public: publicPages,
     },
     dv: {
         common: dvCommon,
@@ -66,6 +69,7 @@ export const resources = {
         overview: dvOverview,
         platform: dvPlatform,
         settings: dvSettings,
+        public: dvPublic,
     },
 } as const;
 

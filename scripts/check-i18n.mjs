@@ -4,10 +4,6 @@
 //
 // Text with no letters (symbols, numbers) is fine, and so are the names in `ALLOWED`. To keep
 // anything else, put `// i18n-ignore` on the line before it, with the reason.
-//
-// Files still waiting to be translated are listed in resources/js/i18n/untranslated.json; once a
-// file is translated, take it off the list. A listed file with no text left fails too, so the list
-// only shrinks.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -15,7 +11,6 @@ import ts from "typescript";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const SOURCE = join(ROOT, "resources/js");
-const UNTRANSLATED = join(SOURCE, "i18n/untranslated.json");
 
 /** Props and object keys whose string value people read. */
 const TEXT_KEYS = new Set([
@@ -169,8 +164,8 @@ function findings(path) {
                 : value;
             // In other props, a capital then lowercase, so formats such as `DD MMM YYYY` pass.
             const sentence = ts.isJsxAttribute(node.parent)
-                ? /^\p{Lu}\p{Ll}*[\s,']+[\p{L}{]/u
-                : /^\p{Lu}\p{L}*[\s,']+[\p{L}{]/u;
+                ? /^\p{Lu}\p{Ll}*[.,!?:;]?[\s']+[\p{L}{]/u
+                : /^\p{Lu}\p{L}*[.,!?:;]?[\s']+[\p{L}{]/u;
             if (sentence.test(shape.trim())) report(node, value);
         }
 
@@ -181,30 +176,12 @@ function findings(path) {
     return found;
 }
 
-const untranslated = new Set(JSON.parse(readFileSync(UNTRANSLATED, "utf8")));
 const problems = [];
-const stillListed = [];
 
 for (const path of files(SOURCE)) {
     const name = relative(SOURCE, path);
     if (SKIPPED.some((prefix) => name.startsWith(prefix))) continue;
-
-    const found = findings(path);
-    if (untranslated.has(name)) {
-        if (found.length === 0) stillListed.push(name);
-        untranslated.delete(name);
-    } else {
-        problems.push(...found);
-    }
-}
-
-for (const name of stillListed) {
-    problems.push(
-        `resources/js/${name}: has no text left to translate; take it off untranslated.json`,
-    );
-}
-for (const name of untranslated) {
-    problems.push(`resources/js/${name}: listed in untranslated.json but doesn't exist`);
+    problems.push(...findings(path));
 }
 
 // Every other language follows English: no keys English lacks (a typo or a key since removed), and

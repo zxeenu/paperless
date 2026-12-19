@@ -66,6 +66,7 @@ void createInertiaApp({
     },
     setup({ el, App, props }) {
         if (!el) {
+            // i18n-ignore: for developers, before any interface exists
             throw new Error("Element for React SPA mount could not be found!");
         }
 

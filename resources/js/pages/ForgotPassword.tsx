@@ -13,6 +13,7 @@ import {
 } from "@mantine/core";
 import { IconArrowLeft, IconMail } from "@tabler/icons-react";
 import type { FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import type { components } from "@/types/api";
@@ -21,6 +22,8 @@ type ForgotPasswordForm = components["schemas"]["ForgotPassword"];
 type PageProps = components["schemas"]["ForgotPasswordPageProps"];
 
 export default function ForgotPassword({ organization_name, logo_url }: PageProps) {
+    const { t } = useTranslation("public");
+
     const { status } = useSharedPageProps();
     const form = useForm<ForgotPasswordForm>({ email: "" });
 
@@ -40,7 +43,7 @@ export default function ForgotPassword({ organization_name, logo_url }: PageProp
                     size="sm"
                     leftSection={<IconArrowLeft size={16} />}
                 >
-                    Sign in
+                    {t("forgotPassword.signIn")}
                 </Button>
             </Box>
 
@@ -54,17 +57,19 @@ export default function ForgotPassword({ organization_name, logo_url }: PageProp
                         {logo_url && (
                             <Image
                                 src={logo_url}
-                                alt={organization_name ?? "Logo"}
+                                alt={organization_name ?? t("forgotPassword.logo")}
                                 h={64}
                                 w="auto"
                                 fit="contain"
                             />
                         )}
-                        <Title order={2}>Forgot your password?</Title>
+                        <Title order={2}>{t("forgotPassword.forgotYourPassword")}</Title>
                         <Text c="dimmed" size="sm" ta="center">
                             {organization_name
-                                ? `Enter the email you use for ${organization_name}, and we'll send you a link to choose a new password.`
-                                : "Enter your email, and we'll send you a link to choose a new password."}
+                                ? t("forgotPassword.enterTheEmailYou", {
+                                      organizationName: organization_name,
+                                  })
+                                : t("forgotPassword.enterYourEmailAnd")}
                         </Text>
                     </Stack>
 
@@ -78,8 +83,8 @@ export default function ForgotPassword({ organization_name, logo_url }: PageProp
                         <form onSubmit={submit}>
                             <Stack gap="md">
                                 <TextInput
-                                    label="Email address"
-                                    placeholder="you@example.com"
+                                    label={t("forgotPassword.emailAddress")}
+                                    placeholder={t("forgotPassword.youExampleCom")}
                                     leftSection={<IconMail size={16} />}
                                     type="email"
                                     autoComplete="email"
@@ -91,14 +96,14 @@ export default function ForgotPassword({ organization_name, logo_url }: PageProp
                                     error={form.errors.email}
                                 />
                                 <Button type="submit" fullWidth loading={form.processing}>
-                                    Email me a reset link
+                                    {t("forgotPassword.emailMeAReset")}
                                 </Button>
                             </Stack>
                         </form>
                     </Paper>
 
                     <Text c="dimmed" size="xs" ta="center">
-                        The link works for an hour, and only on this site.
+                        {t("forgotPassword.theLinkWorksFor")}
                     </Text>
                 </Stack>
             </Container>

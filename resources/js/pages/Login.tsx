@@ -16,6 +16,7 @@ import {
     Title,
 } from "@mantine/core";
 import { IconArrowLeft, IconLock, IconMail } from "@tabler/icons-react";
+import { Trans, useTranslation } from "react-i18next";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import type { components } from "@/types/api";
@@ -34,6 +35,8 @@ export default function Login({
     prefill_email,
     prefill_password,
 }: PageProps) {
+    const { t } = useTranslation("public");
+
     const sharedData = useSharedPageProps();
     const defaultData = {
         email: prefill_email ?? "",
@@ -59,7 +62,7 @@ export default function Login({
                     size="sm"
                     leftSection={<IconArrowLeft size={16} />}
                 >
-                    Home
+                    {t("login.home")}
                 </Button>
             </Box>
 
@@ -73,18 +76,18 @@ export default function Login({
                         {logo_url && (
                             <Image
                                 src={logo_url}
-                                alt={organization_name ?? "Logo"}
+                                alt={organization_name ?? t("login.logo")}
                                 h={64}
                                 w="auto"
                                 fit="contain"
                             />
                         )}
-                        <Title order={2}>Welcome back</Title>
+                        <Title order={2}>{t("login.welcomeBack")}</Title>
                         <Text c="dimmed" size="sm">
                             {welcome_message ??
                                 (organization_name
-                                    ? `Sign in to ${organization_name}'s documents.`
-                                    : "Sign in to manage your documents.")}
+                                    ? t("login.signInToS", { organizationName: organization_name })
+                                    : t("login.signInToManage"))}
                         </Text>
                     </Stack>
 
@@ -98,8 +101,8 @@ export default function Login({
                         <form onSubmit={submit}>
                             <Stack gap="md">
                                 <TextInput
-                                    label="Email address"
-                                    placeholder="you@example.com"
+                                    label={t("login.emailAddress")}
+                                    placeholder={t("login.youExampleCom")}
                                     leftSection={<IconMail size={16} />}
                                     type="email"
                                     autoComplete="email"
@@ -112,8 +115,8 @@ export default function Login({
                                 />
 
                                 <PasswordInput
-                                    label="Password"
-                                    placeholder="Your password"
+                                    label={t("login.password")}
+                                    placeholder={t("login.yourPassword")}
                                     leftSection={<IconLock size={16} />}
                                     autoComplete="current-password"
                                     required
@@ -126,19 +129,19 @@ export default function Login({
 
                                 <Group justify="space-between">
                                     <Checkbox
-                                        label="Remember me"
+                                        label={t("login.rememberMe")}
                                         checked={data.remember}
                                         onChange={(event) =>
                                             setData("remember", event.currentTarget.checked)
                                         }
                                     />
                                     <Anchor component={Link} href="/forgot-password" size="sm">
-                                        Forgot password?
+                                        {t("login.forgotPassword")}
                                     </Anchor>
                                 </Group>
 
                                 <Button type="submit" fullWidth loading={processing}>
-                                    Sign in
+                                    {t("login.signIn")}
                                 </Button>
                             </Stack>
                         </form>
@@ -146,28 +149,32 @@ export default function Login({
 
                     {find_organization && (
                         <Text c="dimmed" size="sm" ta="center">
-                            Signing in to your organization?{" "}
+                            {t("login.signingInToYourOrganization")}{" "}
                             <Anchor component={Link} href="/find-organization" size="sm" fw={600}>
-                                Find its sign-in page
+                                {t("login.findItsSignIn")}
                             </Anchor>
                         </Text>
                     )}
 
                     {registration_open && (
                         <Text c="dimmed" size="sm" ta="center">
-                            New here?{" "}
+                            {t("login.newHere")}{" "}
                             <Anchor component={Link} href="/register" size="sm" fw={600}>
-                                Create your organization
+                                {t("login.createYourOrganization")}
                             </Anchor>
                         </Text>
                     )}
 
                     {contact_email && (
                         <Text c="dimmed" size="xs" ta="center">
-                            Need help? Contact{" "}
-                            <Anchor href={`mailto:${contact_email}`} size="xs">
-                                {contact_email}
-                            </Anchor>
+                            <Trans
+                                t={t}
+                                i18nKey="login.needHelp"
+                                values={{ email: contact_email }}
+                                components={{
+                                    link: <Anchor href={`mailto:${contact_email}`} size="xs" />,
+                                }}
+                            />
                         </Text>
                     )}
                 </Stack>

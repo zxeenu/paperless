@@ -52,9 +52,11 @@ export function Wordmark({ light = false }: { light?: boolean }) {
                     letterSpacing: "-0.08em",
                 }}
             >
+                {/* i18n-ignore: the wordmark */}
                 p.
             </Box>
             <Text fw={750} fz={20} c={light ? "#fff" : ink} style={{ letterSpacing: "-0.045em" }}>
+                {/* i18n-ignore: the wordmark */}
                 paperless
             </Text>
         </Group>
