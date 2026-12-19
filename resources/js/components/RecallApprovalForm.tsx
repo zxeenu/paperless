@@ -4,6 +4,7 @@ import { IconAlertTriangle } from "@tabler/icons-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type RecallApproval = components["schemas"]["RecallApproval"];
@@ -42,7 +43,7 @@ export default function RecallApprovalForm({ policy }: { policy: RecallApproval 
 
     function save() {
         router.put(
-            "/organization/recall-policy",
+            url.PUT("/organization/recall-policy"),
             { scope, user_ids: userIds },
             {
                 preserveScroll: true,

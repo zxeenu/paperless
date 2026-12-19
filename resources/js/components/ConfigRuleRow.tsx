@@ -3,6 +3,7 @@ import { Badge, Box, Button, Group, SegmentedControl, Stack, Text } from "@manti
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import ConfigInput, { draftOf, TYPE_LABELS, valueOf } from "@/components/ConfigInput";
+import type { ConfigRoutes } from "@/components/ConfigRow";
 import { EnglishText } from "@/components/EnglishText";
 import i18n from "@/i18n";
 import type { components } from "@/types/api";
@@ -46,16 +47,16 @@ export function describe(value: unknown): string {
 
 /**
  * The platform's rule for one organization setting: a value, and whether the organization may
- * change it. `scope` names who it applies to, such as "every organization". Saved under `basePath`.
+ * change it. `scope` names who it applies to, such as "every organization". Saved through `routes`.
  */
 export default function ConfigRuleRow({
     config,
-    basePath,
+    routes,
     scope,
     inheritedFrom,
 }: {
     config: ConfigRule;
-    basePath: string;
+    routes: ConfigRoutes;
     scope: string;
     /** Where the value without this rule comes from, such as "the default". */
     inheritedFrom: string;
@@ -67,7 +68,6 @@ export default function ConfigRuleRow({
     const [access, setAccess] = useState<Access>(accessOf(start));
     const [error, setError] = useState<string | undefined>();
     const [saving, setSaving] = useState(false);
-    const path = `${basePath}/${encodeURIComponent(config.key)}`;
 
     function save() {
         const value = valueOf(config.type, draft);
@@ -77,7 +77,7 @@ export default function ConfigRuleRow({
         }
 
         router.put(
-            path,
+            routes.save(config.key),
             {
                 value: value as never,
                 overridable: access === "change",
@@ -94,7 +94,7 @@ export default function ConfigRuleRow({
     }
 
     function remove() {
-        router.delete(path, {
+        router.delete(routes.reset(config.key), {
             preserveScroll: true,
             onSuccess: () => {
                 setDraft(draftOf(config.type, config.inherited.value));

@@ -18,6 +18,7 @@ import {
 import { IconAlertTriangle } from "@tabler/icons-react";
 import type { FormEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 /** The pieces of setting up two-factor sign-in, shared by the settings page and the page that
@@ -41,12 +42,12 @@ export function Card({ title, children }: { title: string; children: ReactNode }
 /** Asks for the current password before an action that changes how they sign in. */
 export function PasswordAction({
     method,
-    url,
+    action,
     label,
     color,
 }: {
     method: "post" | "delete";
-    url: string;
+    action: string;
     label: string;
     color?: string;
 }) {
@@ -56,7 +57,7 @@ export function PasswordAction({
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.submit(method, url, { ...KEEP, onFinish: () => form.reset() });
+        form.submit(method, action, { ...KEEP, onFinish: () => form.reset() });
     }
 
     return (
@@ -88,7 +89,10 @@ export function SetupSteps({ setup }: { setup: Setup }) {
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.post("/settings/two-factor/confirmation", { ...KEEP, onError: () => form.reset() });
+        form.post(url.POST("/settings/two-factor/confirmation"), {
+            ...KEEP,
+            onError: () => form.reset(),
+        });
     }
 
     return (

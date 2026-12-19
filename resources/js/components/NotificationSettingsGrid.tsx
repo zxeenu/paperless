@@ -3,16 +3,33 @@ import { Anchor, Checkbox, Paper, ScrollArea, Stack, Switch, Table, Text } from 
 import { useTranslation } from "react-i18next";
 import { EnglishText } from "@/components/EnglishText";
 import i18n from "@/i18n";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type Item = components["schemas"]["NotificationSettingItem"];
 type Level = "platform" | "organization" | "member";
 
-const BASE_PATH: Record<Level, string> = {
-    platform: "/platform/notification-settings",
-    organization: "/organization/notification-settings",
-    member: "/settings/notifications",
-};
+/** Where a level saves (`PUT`) and clears (`DELETE`) its choice for one type and channel. */
+function settingUrls(level: Level, { type, channel }: Item) {
+    const init = { params: { path: { type, channel } } };
+    switch (level) {
+        case "platform":
+            return {
+                save: url.PUT("/platform/notification-settings/{type}/{channel}", init),
+                clear: url.DELETE("/platform/notification-settings/{type}/{channel}", init),
+            };
+        case "organization":
+            return {
+                save: url.PUT("/organization/notification-settings/{type}/{channel}", init),
+                clear: url.DELETE("/organization/notification-settings/{type}/{channel}", init),
+            };
+        case "member":
+            return {
+                save: url.PUT("/settings/notifications/{type}/{channel}", init),
+                clear: url.DELETE("/settings/notifications/{type}/{channel}", init),
+            };
+    }
+}
 
 const BELOW: Record<Level, string | null> = {
     platform: i18n.t("notifications:notificationSettingsGrid.organizationsCanChange"),
@@ -36,12 +53,11 @@ const DECIDED_BY: Record<Item["decided_by"], string> = {
 function Cell({ item, level }: { item: Item; level: Level }) {
     const { t } = useTranslation("notifications");
 
-    const path = `${BASE_PATH[level]}/${item.type}/${item.channel}`;
     const options = { preserveScroll: true, preserveState: true };
 
     function save(next: { enabled?: boolean; overridable?: boolean }) {
         router.put(
-            path,
+            settingUrls(level, item).save,
             level === "member"
                 ? { enabled: next.enabled ?? item.enabled }
                 : {
@@ -84,7 +100,7 @@ function Cell({ item, level }: { item: Item; level: Level }) {
                         component="button"
                         size="xs"
                         ta="left"
-                        onClick={() => router.delete(path, options)}
+                        onClick={() => router.delete(settingUrls(level, item).clear, options)}
                     >
                         {level === "platform"
                             ? t("notificationSettingsGrid.resetToDefault")

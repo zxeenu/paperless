@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { InboxEntry, type InboxItem, markNotificationsRead } from "@/components/NotificationBell";
 import PageHeader from "@/components/PageHeader";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["InboxPageProps"];
@@ -35,7 +36,7 @@ export default function NotificationsIndex(props: PageProps) {
         const unread = channel === "in_app" && (next.unread ?? filters.unread);
 
         router.get(
-            "/notifications",
+            url.GET("/notifications"),
             {
                 ...(channel !== "in_app" ? { channel } : {}),
                 ...(unread ? { unread: true } : {}),

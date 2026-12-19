@@ -9,6 +9,8 @@ use serde::Serialize;
 
 use laravel::prelude::*;
 
+use crate::http::handlers::users::{log_page, users_page};
+use crate::http::handlers::workflows::approvals_page;
 use crate::models::{Document, DocumentWorkflowParticipant, PermissionName, User};
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -76,7 +78,7 @@ async fn recent_malware(tenant_id: uuid::Uuid) -> laravel::Result<Option<Organiz
                     document.scan_result.as_deref().unwrap_or("Malware"),
                     uploader.map_or("someone no longer here", |user| user.name.as_str())
                 ),
-                href: uploader.map_or("/users".to_string(), |user| format!("/users/{}/log", user.id)),
+                href: uploader.map_or_else(users_page::path, log_page::path),
             }
         })
         .collect();
@@ -96,14 +98,21 @@ async fn recent_malware(tenant_id: uuid::Uuid) -> laravel::Result<Option<Organiz
 
 /// Running workflows whose active level waits on someone who can't sign any more.
 async fn stranded_workflows(tenant_id: uuid::Uuid) -> laravel::Result<Option<OrganizationAlert>> {
-    let mut workflows: BTreeMap<uuid::Uuid, (String, String, Vec<String>)> = BTreeMap::new();
+    let mut workflows: BTreeMap<uuid::Uuid, (String, String, String, Vec<String>)> = BTreeMap::new();
     for (participant, reason) in DocumentWorkflowParticipant::stranded(tenant_id).await? {
         let level = &*participant.document_workflow_level;
         let workflow = &*level.document_workflow;
         workflows
             .entry(workflow.id)
-            .or_insert_with(|| (workflow.name.clone(), level.display_name(), Vec::new()))
-            .2
+            .or_insert_with(|| {
+                (
+                    approvals_page::path(workflow),
+                    workflow.name.clone(),
+                    level.display_name(),
+                    Vec::new(),
+                )
+            })
+            .3
             .push(format!("{} ({})", participant.user.name, reason.describe()));
     }
     if workflows.is_empty() {
@@ -111,11 +120,11 @@ async fn stranded_workflows(tenant_id: uuid::Uuid) -> laravel::Result<Option<Org
     }
 
     let mut links: Vec<OrganizationAlertLink> = workflows
-        .into_iter()
-        .map(|(id, (name, level, people))| OrganizationAlertLink {
+        .into_values()
+        .map(|(href, name, level, people)| OrganizationAlertLink {
             label: name,
             detail: format!("{level}: {}", people.join(", ")),
-            href: format!("/workflows/{id}/approvals"),
+            href,
         })
         .collect();
     links.sort_by(|a, b| a.label.cmp(&b.label));

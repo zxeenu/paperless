@@ -40,6 +40,7 @@ import i18n from "@/i18n";
 import { api } from "@/lib/api";
 import { downloadDocument, downloadSignedDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 import {
     discardWorkflow,
     startWorkflow,
@@ -87,7 +88,11 @@ function workflowActions(inspect: (workflow: Workflow) => void): ActionSection<W
                     icon: <IconPencilCheck size={16} />,
                     hidden: (workflow) => !workflow.can.update,
                     run: (workflow) =>
-                        router.visit(`/workflows/${workflow.id}/signature-placement`),
+                        router.visit(
+                            url.GET("/workflows/{document_workflow}/signature-placement", {
+                                params: { path: { document_workflow: workflow.id } },
+                            }),
+                        ),
                 },
                 {
                     key: "start",
@@ -123,7 +128,11 @@ function workflowActions(inspect: (workflow: Workflow) => void): ActionSection<W
                     label: i18n.t("workflows:index.placeNewSignatoriesBoxes"),
                     icon: <IconPencilCheck size={16} />,
                     run: (workflow) =>
-                        router.visit(`/workflows/${workflow.id}/signature-placement`),
+                        router.visit(
+                            url.GET("/workflows/{document_workflow}/signature-placement", {
+                                params: { path: { document_workflow: workflow.id } },
+                            }),
+                        ),
                 },
             ],
         },
@@ -134,7 +143,12 @@ function workflowActions(inspect: (workflow: Workflow) => void): ActionSection<W
                     key: "approvals",
                     label: i18n.t("workflows:index.viewApprovals"),
                     icon: <IconListCheck size={16} />,
-                    run: (workflow) => router.visit(`/workflows/${workflow.id}/approvals`),
+                    run: (workflow) =>
+                        router.visit(
+                            url.GET("/workflows/{document_workflow}/approvals", {
+                                params: { path: { document_workflow: workflow.id } },
+                            }),
+                        ),
                 },
                 {
                     key: "properties",
@@ -174,7 +188,9 @@ function WorkflowRow({
                 <Stack gap={2}>
                     <Anchor
                         component={Link}
-                        href={`/workflows/${workflow.id}/approvals`}
+                        href={url.GET("/workflows/{document_workflow}/approvals", {
+                            params: { path: { document_workflow: workflow.id } },
+                        })}
                         size="sm"
                         fw={500}
                         lineClamp={1}
@@ -237,7 +253,9 @@ function MobileWorkflowRow({
                     <Box style={{ minWidth: 0 }}>
                         <Anchor
                             component={Link}
-                            href={`/workflows/${workflow.id}/approvals`}
+                            href={url.GET("/workflows/{document_workflow}/approvals", {
+                                params: { path: { document_workflow: workflow.id } },
+                            })}
                             size="sm"
                             fw={500}
                             lineClamp={2}
@@ -329,7 +347,7 @@ export default function WorkflowsIndex(props: PageProps) {
         const term = (next.search ?? search).trim();
 
         router.get(
-            "/workflows",
+            url.GET("/workflows"),
             {
                 ...(status ? { status } : {}),
                 ...(term ? { search: term } : {}),

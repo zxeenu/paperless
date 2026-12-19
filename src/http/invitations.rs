@@ -1,6 +1,7 @@
 use laravel::mail::{self, Mailable};
 
 use crate::http::cross_domain::url_on;
+use crate::http::handlers::invitation_acceptances;
 use crate::models::{Tenant, User, UserCreationRequest};
 
 /// The flash key carrying an invitation link back to the page that made it.
@@ -23,7 +24,11 @@ pub async fn send_invitation(
     inviter: &User,
     current_url: &str,
 ) -> laravel::Result<String> {
-    let url = url_on(current_url, &tenant.domain, &format!("/invitations/{token}"));
+    let url = url_on(
+        current_url,
+        &tenant.domain,
+        &invitation_acceptances::create_page::path(token),
+    );
 
     mail::to(invitation.email.as_str())
         .queue(InvitationEmail {

@@ -5,6 +5,7 @@ use laravel::validation::{InvalidInput, ValidRequest};
 use route_macros::post;
 
 use crate::http::handlers::public::login_action::home;
+use crate::http::handlers::public::login_page;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::http::middleware::ensure_two_factor::ensure_two_factor;
 use crate::messages::Message;
@@ -37,7 +38,7 @@ pub async fn handler(
     request: ValidRequest<TwoFactorChallenge>,
 ) -> laravel::Result<Redirect> {
     let Some((mut user, remember)) = two_factor::pending(&session).await? else {
-        return Ok(Redirect::to("/login").with("status", "That took too long. Sign in again."));
+        return Ok(Redirect::to(login_page::path()).with("status", "That took too long. Sign in again."));
     };
 
     // Per person, so guessing the six digits from several places doesn't get more tries, and hourly
@@ -82,7 +83,7 @@ pub async fn handler(
 
     // Disabled while they were finding their code.
     if user.is_disabled() {
-        return Ok(Redirect::to("/login").with("status", "This account has been disabled."));
+        return Ok(Redirect::to(login_page::path()).with("status", "This account has been disabled."));
     }
 
     auth.login(&user).remember(remember).await?;

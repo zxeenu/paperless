@@ -8,6 +8,7 @@ use route_macros::post;
 use super::{SignInPage, SignInPagesEmail, create_page};
 use crate::config::domains::Domains;
 use crate::http::cross_domain::url_on;
+use crate::http::handlers::public::login_page;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::models::User;
 use crate::tenancy::sign_in_organizations;
@@ -33,7 +34,7 @@ pub struct FindOrganization {
 pub async fn handler(domains: Section<Domains>, form: ValidRequest<FindOrganization>) -> laravel::Result<Redirect> {
     let request = form.request();
     if !request.host().eq_ignore_ascii_case(&domains.platform) {
-        return Ok(Redirect::to("/login"));
+        return Ok(Redirect::to(login_page::path()));
     }
 
     rate_limit::attempt(&format!("find-organization:{}", request.ip()), Limit::per_minute(5)).await??;
@@ -51,7 +52,7 @@ pub async fn handler(domains: Section<Domains>, form: ValidRequest<FindOrganizat
             .await?
             .into_iter()
             .map(|tenant| SignInPage {
-                url: url_on(&request.url(), &tenant.domain, "/login"),
+                url: url_on(&request.url(), &tenant.domain, &login_page::path()),
                 name: tenant.name,
             })
             .collect();

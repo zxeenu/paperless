@@ -30,6 +30,7 @@ import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import OwnerCell from "@/components/OwnerCell";
 import PageHeader from "@/components/PageHeader";
 import { formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["OrganizationFoldersPageProps"];
@@ -51,7 +52,10 @@ function ChangeOwnerForm({
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.put(`/folders/${folder.id}/owner`, { preserveScroll: true, onSuccess: onDone });
+        form.put(url.PUT("/folders/{folder}/owner", { params: { path: { folder: folder.id } } }), {
+            preserveScroll: true,
+            onSuccess: onDone,
+        });
     }
 
     return (
@@ -134,7 +138,12 @@ export default function OrganizationFolders(props: PageProps) {
                     key: "history",
                     label: t("folders.history"),
                     icon: <IconHistory size={16} />,
-                    run: (folder) => router.visit(`/folders/${folder.id}/history`),
+                    run: (folder) =>
+                        router.visit(
+                            url.GET("/folders/{folder}/history", {
+                                params: { path: { folder: folder.id } },
+                            }),
+                        ),
                 },
             ],
         },
@@ -145,7 +154,7 @@ export default function OrganizationFolders(props: PageProps) {
         const orphaned = next.orphaned ?? filters.orphaned;
 
         router.get(
-            "/organization/folders",
+            url.GET("/organization/folders"),
             {
                 ...(term ? { search: term } : {}),
                 ...(orphaned ? { orphaned: true } : {}),

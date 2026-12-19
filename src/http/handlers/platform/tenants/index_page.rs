@@ -11,6 +11,7 @@ use serde::Serialize;
 use crate::features;
 use crate::http::handlers::platform::TenantOption;
 use crate::http::handlers::platform::features::{LastChange, latest_changes};
+use crate::http::handlers::platform::tenant_logos;
 use crate::http::handlers::roles::{PermissionOption, all_permission_options};
 use crate::models::dynamic_tenant_config::tenant_rule_items;
 use crate::models::{ConfigRuleItem, Language, PlatformConfigRule, TenantConfigRule};
@@ -163,7 +164,7 @@ pub async fn handler(
                 id: tenant.id,
                 logo_url: tenant
                     .logo_document_id
-                    .map(|document_id| format!("/platform/tenants/{}/logo?v={document_id}", tenant.id)),
+                    .map(|document_id| format!("{}?v={document_id}", tenant_logos::show_action::path(&tenant))),
                 member_count: members.iter().filter(|tenant_id| **tenant_id == tenant.id).count() as u64,
                 has_documents: with_documents.contains(&tenant.id),
                 permissions: PermissionName::ALL

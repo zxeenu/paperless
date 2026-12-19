@@ -19,6 +19,7 @@ import { IconArrowLeft, IconLock, IconMail } from "@tabler/icons-react";
 import { Trans, useTranslation } from "react-i18next";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type LoginForm = components["schemas"]["Login"];
@@ -48,7 +49,7 @@ export default function Login({
 
     function submit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        post("/login");
+        post(url.POST("/login"));
     }
 
     return (
@@ -135,7 +136,11 @@ export default function Login({
                                             setData("remember", event.currentTarget.checked)
                                         }
                                     />
-                                    <Anchor component={Link} href="/forgot-password" size="sm">
+                                    <Anchor
+                                        component={Link}
+                                        href={url.GET("/forgot-password")}
+                                        size="sm"
+                                    >
                                         {t("login.forgotPassword")}
                                     </Anchor>
                                 </Group>
@@ -150,7 +155,12 @@ export default function Login({
                     {find_organization && (
                         <Text c="dimmed" size="sm" ta="center">
                             {t("login.signingInToYourOrganization")}{" "}
-                            <Anchor component={Link} href="/find-organization" size="sm" fw={600}>
+                            <Anchor
+                                component={Link}
+                                href={url.GET("/find-organization")}
+                                size="sm"
+                                fw={600}
+                            >
                                 {t("login.findItsSignIn")}
                             </Anchor>
                         </Text>
@@ -159,7 +169,7 @@ export default function Login({
                     {registration_open && (
                         <Text c="dimmed" size="sm" ta="center">
                             {t("login.newHere")}{" "}
-                            <Anchor component={Link} href="/register" size="sm" fw={600}>
+                            <Anchor component={Link} href={url.GET("/register")} size="sm" fw={600}>
                                 {t("login.createYourOrganization")}
                             </Anchor>
                         </Text>

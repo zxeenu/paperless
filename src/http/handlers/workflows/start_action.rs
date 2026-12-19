@@ -9,6 +9,7 @@ use serde::Serialize;
 use serde_json::json;
 
 use super::readiness::{describe_missing_boxes, signatories_without_boxes};
+use super::review_page;
 use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::messages::Message;
 use crate::models::{
@@ -175,7 +176,7 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
                 "{} asked you to sign “{}” ({level_name}).",
                 actor.name, document.original_filename
             ),
-            path: Some(format!("/workflows/{}/review", workflow.id)),
+            path: Some(review_page::path(&workflow)),
         },
     )
     .await?;

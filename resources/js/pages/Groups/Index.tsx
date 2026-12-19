@@ -21,6 +21,7 @@ import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import PageHeader from "@/components/PageHeader";
 import i18n from "@/i18n";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["GroupsPageProps"];
@@ -53,8 +54,12 @@ function GroupForm({
         event.preventDefault();
         const visit = { preserveScroll: true, onSuccess: onDone };
 
-        if (group) form.patch(`/groups/${group.id}`, visit);
-        else form.post("/groups", visit);
+        if (group)
+            form.patch(
+                url.PATCH("/groups/{group}", { params: { path: { group: group.id } } }),
+                visit,
+            );
+        else form.post(url.POST("/groups"), visit);
     }
 
     return (
@@ -141,7 +146,11 @@ function deleteGroup(group: GroupItem) {
             cancel: i18n.t("groups:index.cancel"),
         },
         confirmProps: { color: "red" },
-        onConfirm: () => router.delete(`/groups/${group.id}`, { preserveScroll: true }),
+        onConfirm: () =>
+            router.delete(
+                url.DELETE("/groups/{group}", { params: { path: { group: group.id } } }),
+                { preserveScroll: true },
+            ),
     });
 }
 

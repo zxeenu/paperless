@@ -2,6 +2,7 @@ use laravel::auth::{Passwords, ResetPasswordEmail};
 use laravel::mail;
 
 use crate::http::cross_domain::url_on;
+use crate::http::handlers::public::reset_password_page;
 use crate::models::User;
 
 /// The flash key carrying a password link back to the page that made it.
@@ -60,7 +61,11 @@ pub fn too_soon(user: &User) -> String {
 }
 
 fn reset_url(current_url: &str, domain: &str, email: &str, token: &str) -> String {
-    let path = format!("/reset-password/{token}?email={}", urlencoding::encode(email));
+    let path = format!(
+        "{}?email={}",
+        reset_password_page::path(token),
+        urlencoding::encode(email)
+    );
 
     url_on(current_url, domain, &path)
 }

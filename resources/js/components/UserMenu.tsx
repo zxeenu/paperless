@@ -3,6 +3,7 @@ import { Avatar, Group, Menu, Text, UnstyledButton } from "@mantine/core";
 import { IconChevronDown, IconLogout, IconUserCircle } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
+import { url } from "@/lib/url";
 
 function initials(name: string) {
     return name
@@ -42,7 +43,7 @@ export default function UserMenu() {
                 {tenantId && (
                     <Menu.Item
                         component={Link}
-                        href="/profile"
+                        href={url.GET("/profile")}
                         leftSection={<IconUserCircle size={16} />}
                     >
                         {t("userMenu.profile")}
@@ -51,7 +52,7 @@ export default function UserMenu() {
                 <Menu.Item
                     color="red"
                     leftSection={<IconLogout size={16} />}
-                    onClick={() => router.post("/logout")}
+                    onClick={() => router.post(url.POST("/logout"))}
                 >
                     {t("userMenu.logOut")}
                 </Menu.Item>

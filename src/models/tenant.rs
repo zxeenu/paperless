@@ -7,6 +7,7 @@ use laravel::model::{Faker, IntoCreate, create, factory};
 use laravel::str;
 use laravel::time::{Timestamp, tz};
 
+use crate::http::handlers::organization_logo;
 use crate::models::permission::allow_with;
 use crate::models::{Document, DocumentKind, DocumentWorkflow, PermissionName, TenantUser, User};
 
@@ -63,7 +64,7 @@ impl Tenant {
     /// it and browsers never keep showing a replaced logo.
     pub fn logo_url(&self) -> Option<String> {
         self.logo_document_id
-            .map(|document_id| format!("/organization/logo?v={document_id}"))
+            .map(|document_id| format!("{}?v={document_id}", organization_logo::show_action::path()))
     }
 
     /// Records a logo about to be uploaded straight to storage, as a `logo` document with no

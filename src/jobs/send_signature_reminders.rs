@@ -1,6 +1,7 @@
 use laravel::db;
 use laravel::queue::{Queueable, job};
 
+use crate::http::handlers::workflows::review_page;
 use crate::models::{
     DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowReminder, NotificationType,
     ParticipantStatus, WorkflowLevelStatus, WorkflowStatus,
@@ -94,7 +95,7 @@ async fn send(reminder: &DocumentWorkflowReminder) -> laravel::Result<()> {
                 if days == 1 { "day" } else { "days" },
                 if days == 1 { "has" } else { "have" },
             ),
-            path: Some(format!("/workflows/{}/review", workflow.id)),
+            path: Some(review_page::path(&workflow)),
         },
     )
     .await

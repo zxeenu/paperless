@@ -3,6 +3,7 @@ import { Button, Group, Text } from "@mantine/core";
 import { IconUserShare } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
+import { url } from "@/lib/url";
 
 /** The strip's height, which the header grows by while impersonating. */
 export const IMPERSONATION_BANNER_HEIGHT = 40;
@@ -45,7 +46,7 @@ export default function ImpersonationBanner() {
                 variant="white"
                 color="orange"
                 style={{ flexShrink: 0 }}
-                onClick={() => router.delete("/impersonation")}
+                onClick={() => router.delete(url.DELETE("/impersonation"))}
             >
                 {t("impersonation.switchBack")}
                 <Text span size="xs" visibleFrom="sm" inherit>

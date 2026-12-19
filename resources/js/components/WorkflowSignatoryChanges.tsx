@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { api } from "@/lib/api";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type Level = components["schemas"]["ApprovalLevel"];
@@ -118,13 +119,23 @@ export function RemoveSignatoryModal({
     function submit() {
         if (!removing) return;
 
-        router.delete(`/workflows/${workflowId}/signatories/${removing.approver.participant_id}`, {
-            data: { reason, ...(replacementId ? { replacement_user_id: replacementId } : {}) },
-            preserveScroll: true,
-            onStart: () => setSending(true),
-            onFinish: () => setSending(false),
-            onSuccess: close,
-        });
+        router.delete(
+            url.DELETE("/workflows/{document_workflow}/signatories/{participant}", {
+                params: {
+                    path: {
+                        document_workflow: workflowId,
+                        participant: removing.approver.participant_id,
+                    },
+                },
+            }),
+            {
+                data: { reason, ...(replacementId ? { replacement_user_id: replacementId } : {}) },
+                preserveScroll: true,
+                onStart: () => setSending(true),
+                onFinish: () => setSending(false),
+                onSuccess: close,
+            },
+        );
     }
 
     return (
@@ -218,7 +229,9 @@ export function AddSignatoryModal({
         if (!level || !userId) return;
 
         router.post(
-            `/workflows/${workflowId}/signatories`,
+            url.POST("/workflows/{document_workflow}/signatories", {
+                params: { path: { document_workflow: workflowId } },
+            }),
             { level: level.level, user_id: userId },
             {
                 preserveScroll: true,

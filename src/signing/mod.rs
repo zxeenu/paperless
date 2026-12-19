@@ -21,6 +21,7 @@ use sha2::{Digest, Sha256};
 
 use crate::active_content;
 use crate::features;
+use crate::http::handlers::workflows::approvals_page;
 use crate::models::{
     AuditActorType, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
     DocumentWorkflowFieldValue, DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowSigningAttempt,
@@ -248,7 +249,7 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
                 r#type: NotificationType::SignedCopyReady,
                 title: "Signed copy ready".to_string(),
                 body: format!("The signed copy of “{}” is ready to download.", workflow.name),
-                path: Some(format!("/workflows/{}/approvals", workflow.id)),
+                path: Some(approvals_page::path(&workflow)),
             },
         )
         .await?;

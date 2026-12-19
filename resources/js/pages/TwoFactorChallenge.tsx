@@ -15,6 +15,7 @@ import { IconArrowLeft, IconDeviceMobile, IconKey } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["TwoFactorChallengePageProps"];
@@ -31,7 +32,7 @@ export default function TwoFactorChallenge({ organization_name, logo_url }: Page
         form.transform((data) =>
             useRecovery ? { recovery_code: data.recovery_code } : { code: data.code },
         );
-        form.post("/two-factor-challenge", { onError: () => form.reset() });
+        form.post(url.POST("/two-factor-challenge"), { onError: () => form.reset() });
     }
 
     function switchMode() {
@@ -45,7 +46,7 @@ export default function TwoFactorChallenge({ organization_name, logo_url }: Page
             <Box pos="absolute" top="var(--mantine-spacing-md)" left="var(--mantine-spacing-md)">
                 <Button
                     component={Link}
-                    href="/login"
+                    href={url.GET("/login")}
                     variant="subtle"
                     color="gray"
                     size="sm"

@@ -61,7 +61,7 @@ pub async fn handler(domains: Section<Domains>, request: Request) -> laravel::Re
             welcome_message,
             contact_email: DynamicPlatformConfig::contact_email().await?,
             registration_open: registration_open(&request.host()).await?,
-            home_url: url_on(&request.url(), &domains.platform, "/"),
+            home_url: url_on(&request.url(), &domains.platform, &super::landing_page::path()),
             find_organization: on_platform,
             prefill_email,
             prefill_password,

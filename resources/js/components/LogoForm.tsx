@@ -9,6 +9,7 @@ import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import i18n from "@/i18n";
 import { api } from "@/lib/api";
 import { checkImageSize, IMAGE_SIZE_LIMIT } from "@/lib/images";
+import { url } from "@/lib/url";
 
 interface LogoFormProps {
     /** Where the current logo is served, if there is one. */
@@ -94,7 +95,9 @@ export default function LogoForm({ logoUrl, tenantId, organizationName, onDone }
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const busy = state !== "idle";
-    const logoPath = tenantId ? `/platform/tenants/${tenantId}/logo` : "/organization/logo";
+    const logoPath = tenantId
+        ? url.DELETE("/platform/tenants/{tenant}/logo", { params: { path: { tenant: tenantId } } })
+        : url.DELETE("/organization/logo");
 
     useEffect(() => {
         if (state !== "processing") return;

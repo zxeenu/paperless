@@ -80,6 +80,7 @@ Read top-down: guards, authorization, work, response.
 - Page actions end with a message and go back: `Ok(inertia.flash("message", Message::info(format!("The {} group was saved.", group.name))).back())`. When the page it came from no longer exists (deleting the record it shows), flash and `Ok(redirect!(super::folders_page::handler))`.
 - JSON actions and queries return a named `…Response` struct (`DownloadLinkResponse`, `StartWorkflowResponse`) deriving `Serialize` and `JsonSchema`; a message for the user goes in its `message` field.
 - Messages are short, plain sentences about what happened, naming the record.
+- Links to the app's own pages (notification `path`s, `href`s in props, return URLs) come from the handler, never a hand-written string: the route macro puts `pub fn path(...) -> String` beside each handler, with one argument per placeholder, typed by the model the handler binds for it (`review_page::path(&workflow)`, `folder_page::path(folder)`) or `&str` for a placeholder it binds no model for. Values are percent-encoded, a query is appended by the caller (`format!("{}?v={id}", show_action::path())`), and renaming the handler or changing its placeholders is a compile error.
 - Timestamps in props and JSON are `String`s (`created_at.to_string()`); page props carry only what the page shows.
 
 ## 6. Doc comments

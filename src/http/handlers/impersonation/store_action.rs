@@ -4,6 +4,7 @@ use laravel::prelude::*;
 use laravel::routing::Bound;
 use route_macros::post;
 
+use crate::http::handlers::public::landing_page;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::impersonation::IMPERSONATOR_SESSION_KEY;
 use crate::models::{TenantUser, User, UserPolicy};
@@ -53,5 +54,5 @@ pub async fn handler(
     session.put(IMPERSONATOR_SESSION_KEY, impersonator_id);
     auth.login(&target).await?;
 
-    Ok(Redirect::to("/"))
+    Ok(Redirect::to(landing_page::path()))
 }

@@ -36,6 +36,7 @@ import { RecallButton, RecallNotice } from "@/components/WorkflowRecall";
 import { AddSignatoryModal, RemoveSignatoryModal } from "@/components/WorkflowSignatoryChanges";
 import { downloadDocument, downloadSignedDocument } from "@/lib/documents";
 import { formatBytes, formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 import { describeActivity } from "@/lib/workflows";
 import type { components } from "@/types/api";
 
@@ -288,7 +289,9 @@ function RetrySigningButton({ workflowId, waiting }: { workflowId: string; waiti
             disabled={waiting}
             onClick={() =>
                 router.post(
-                    `/workflows/${workflowId}/signed-document`,
+                    url.POST("/workflows/{document_workflow}/signed-document", {
+                        params: { path: { document_workflow: workflowId } },
+                    }),
                     {},
                     {
                         preserveScroll: true,
@@ -406,7 +409,7 @@ export default function WorkflowApprovals({ workflow, levels, history }: PagePro
     return (
         <Stack gap="lg">
             <WorkflowChanges onChange={(id) => id === workflow.id && router.reload()} />
-            <Anchor component={Link} href="/workflows" size="sm" c="dimmed">
+            <Anchor component={Link} href={url.GET("/workflows")} size="sm" c="dimmed">
                 <Group gap={4}>
                     <IconArrowLeft size={14} />
                     {t("approvals.backToWorkflows")}
@@ -428,7 +431,16 @@ export default function WorkflowApprovals({ workflow, levels, history }: PagePro
                                 variant="light"
                                 leftSection={<IconPencilCheck size={14} />}
                                 onClick={() =>
-                                    router.visit(`/workflows/${workflow.id}/signature-placement`)
+                                    router.visit(
+                                        url.GET(
+                                            "/workflows/{document_workflow}/signature-placement",
+                                            {
+                                                params: {
+                                                    path: { document_workflow: workflow.id },
+                                                },
+                                            },
+                                        ),
+                                    )
                                 }
                             >
                                 {t("approvals.continueSignaturePlacement")}
@@ -441,7 +453,16 @@ export default function WorkflowApprovals({ workflow, levels, history }: PagePro
                                 color="orange"
                                 leftSection={<IconPencilCheck size={14} />}
                                 onClick={() =>
-                                    router.visit(`/workflows/${workflow.id}/signature-placement`)
+                                    router.visit(
+                                        url.GET(
+                                            "/workflows/{document_workflow}/signature-placement",
+                                            {
+                                                params: {
+                                                    path: { document_workflow: workflow.id },
+                                                },
+                                            },
+                                        ),
+                                    )
                                 }
                             >
                                 {t("approvals.placeNewSignatoriesBoxes")}

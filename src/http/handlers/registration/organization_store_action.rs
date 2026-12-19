@@ -108,7 +108,7 @@ pub async fn handler(
         .location(url_on(
             &form.request().url(),
             &tenant.domain,
-            &format!("/register/handoff/{token}"),
+            &super::handoff_page::path(&token),
         ))
         .into_response())
 }

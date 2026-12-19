@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { deviceTimeZone, getDisplayTimeZone } from "@/lib/format";
+import { url } from "@/lib/url";
 
 /** A zone's offset from UTC now, such as `GMT+5`. */
 function offsetOf(timeZone: string): string {
@@ -70,7 +71,7 @@ export default function TimeZoneNotice() {
                         deviceOffset,
                     }}
                     components={{
-                        settings: <Anchor component={Link} href="/settings" size="sm" />,
+                        settings: <Anchor component={Link} href={url.GET("/settings")} size="sm" />,
                     }}
                 />
             </Text>

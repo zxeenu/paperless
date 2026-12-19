@@ -52,6 +52,7 @@ import UserNotifications from "@/components/UserNotifications";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { setDisplayTimeZone } from "@/lib/format";
 import { isServerMessage, showServerMessage } from "@/lib/messages";
+import { url } from "@/lib/url";
 
 interface AppLayoutProps {
     children: React.ReactNode;
@@ -108,85 +109,93 @@ function useRunningTools(tools: LocalTool[]): LocalTool[] {
 }
 
 const navigation: NavigationItem[] = [
-    { labelKey: "overview", icon: IconHome, href: "/dashboard" },
-    { labelKey: "documents", icon: IconFiles, href: "/documents" },
-    { labelKey: "workflows", icon: IconGalaxy, href: "/workflows" },
-    { labelKey: "signatures", icon: IconSignature, href: "/signatures" },
-    { labelKey: "folders", icon: IconFolder, href: "/folders" },
+    { labelKey: "overview", icon: IconHome, href: url.GET("/dashboard") },
+    { labelKey: "documents", icon: IconFiles, href: url.GET("/documents") },
+    { labelKey: "workflows", icon: IconGalaxy, href: url.GET("/workflows") },
+    { labelKey: "signatures", icon: IconSignature, href: url.GET("/signatures") },
+    { labelKey: "folders", icon: IconFolder, href: url.GET("/folders") },
 ];
 
-const usersNavigation: NavigationItem = { labelKey: "users", icon: IconUsers, href: "/users" };
-const rolesNavigation: NavigationItem = { labelKey: "roles", icon: IconShieldLock, href: "/roles" };
+const usersNavigation: NavigationItem = {
+    labelKey: "users",
+    icon: IconUsers,
+    href: url.GET("/users"),
+};
+const rolesNavigation: NavigationItem = {
+    labelKey: "roles",
+    icon: IconShieldLock,
+    href: url.GET("/roles"),
+};
 const groupsNavigation: NavigationItem = {
     labelKey: "groups",
     icon: IconUserCircle,
-    href: "/groups",
+    href: url.GET("/groups"),
 };
 const organizationOverview: NavigationItem = {
     labelKey: "organizationOverview",
     icon: IconBuilding,
-    href: "/organization",
+    href: url.GET("/organization"),
     exact: true,
 };
 const organizationDocuments: NavigationItem = {
     labelKey: "allDocuments",
     icon: IconFiles,
-    href: "/organization/documents",
+    href: url.GET("/organization/documents"),
 };
 const organizationWorkflows: NavigationItem = {
     labelKey: "allWorkflows",
     icon: IconGalaxy,
-    href: "/organization/workflows",
+    href: url.GET("/organization/workflows"),
 };
 const organizationFolders: NavigationItem = {
     labelKey: "allFolders",
     icon: IconFolder,
-    href: "/organization/folders",
+    href: url.GET("/organization/folders"),
 };
 const organizationImpersonationLogs: NavigationItem = {
     labelKey: "impersonationLogs",
     icon: IconUserShare,
-    href: "/organization/impersonation-logs",
+    href: url.GET("/organization/impersonation-logs"),
 };
 const organizationNotifications: NavigationItem = {
     labelKey: "notifications",
     icon: IconBell,
-    href: "/organization/notifications",
+    href: url.GET("/organization/notifications"),
 };
 const platformNotificationsNavigation: NavigationItem = {
     labelKey: "notifications",
     icon: IconBell,
-    href: "/platform/notifications",
+    href: url.GET("/platform/notifications"),
 };
 const platformImpersonationLogsNavigation: NavigationItem = {
     labelKey: "impersonationLogs",
     icon: IconUserShare,
-    href: "/platform/impersonation-logs",
+    href: url.GET("/platform/impersonation-logs"),
 };
 const platformUsersNavigation: NavigationItem = {
     labelKey: "allUsers",
     icon: IconUsersGroup,
-    href: "/platform/users",
+    href: url.GET("/platform/users"),
 };
 const platformTenantsNavigation: NavigationItem = {
     labelKey: "organizations",
     icon: IconBuilding,
-    href: "/platform/tenants",
+    href: url.GET("/platform/tenants"),
 };
 const platformFeaturesNavigation: NavigationItem = {
     labelKey: "features",
     icon: IconFlag,
-    href: "/platform/features",
+    href: url.GET("/platform/features"),
 };
 const platformLanguagesNavigation: NavigationItem = {
     labelKey: "languages",
     icon: IconLanguage,
-    href: "/platform/languages",
+    href: url.GET("/platform/languages"),
 };
 const platformSettingsNavigation: NavigationItem = {
     labelKey: "platformSettings",
     icon: IconSettings,
-    href: "/platform/settings",
+    href: url.GET("/platform/settings"),
 };
 const platformNavigation = [
     platformUsersNavigation,
@@ -199,7 +208,7 @@ const platformNavigation = [
 ];
 
 const preferences: NavigationItem[] = [
-    { labelKey: "settings", icon: IconSettings, href: "/settings" },
+    { labelKey: "settings", icon: IconSettings, href: url.GET("/settings") },
 ];
 
 function isActive(url: string, href: string) {
@@ -248,7 +257,7 @@ function Brand({ logoUrl, subtitle }: { logoUrl?: string | null; subtitle?: stri
     );
 
     return (
-        <UnstyledButton component={Link} href="/dashboard" aria-label={t("home")}>
+        <UnstyledButton component={Link} href={url.GET("/dashboard")} aria-label={t("home")}>
             <Group gap="sm" wrap="nowrap">
                 {mark}
                 <Stack gap={2} style={{ minWidth: 0 }}>
@@ -280,7 +289,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
     const [opened, { toggle, close }] = useDisclosure();
     const [collapsed, setCollapsed] = useState(getInitialSidebarState);
 
-    const { url, flash } = usePage();
+    const { url: currentUrl, flash } = usePage();
     const {
         can_view_users: canViewUsers,
         can_manage_roles: canManageRoles,
@@ -347,7 +356,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         const label = item.labelKey ? t(`nav.${item.labelKey}`) : (item.name ?? "");
         const active =
             !item.external &&
-            (item.exact ? url.split("?")[0] === item.href : isActive(url, item.href));
+            (item.exact ? currentUrl.split("?")[0] === item.href : isActive(currentUrl, item.href));
         // Mantine's polymorphic props take one component type, so the plain anchor is cast to it.
         const linkProps = {
             component: (item.external ? "a" : Link) as typeof Link,
@@ -478,7 +487,8 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                                 ? platformNavigation.map(renderNavLink)
                                 : [
                                       ...navigation.filter(
-                                          (item) => showFolders || item.href !== "/folders",
+                                          (item) =>
+                                              showFolders || item.href !== url.GET("/folders"),
                                       ),
                                       ...(canViewUsers ? [usersNavigation] : []),
                                       ...(canManageRoles ? [rolesNavigation] : []),

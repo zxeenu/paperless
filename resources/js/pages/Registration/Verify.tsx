@@ -6,6 +6,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { ink, muted, solidButton } from "@/components/Brand";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import RegistrationLayout from "@/layouts/RegistrationLayout";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["RegistrationVerifyProps"];
@@ -22,7 +23,7 @@ export default function Verify({ email }: PageProps) {
 
     function submit(event?: React.FormEvent<HTMLFormElement>) {
         event?.preventDefault();
-        post("/register/verify", { onError: () => reset("code") });
+        post(url.POST("/register/verify"), { onError: () => reset("code") });
     }
 
     // Pasting or typing the last digit submits, so most people never press the button.
@@ -33,7 +34,7 @@ export default function Verify({ email }: PageProps) {
 
     function resend() {
         router.post(
-            "/register/code",
+            url.POST("/register/code"),
             {},
             {
                 preserveScroll: true,
@@ -100,7 +101,7 @@ export default function Verify({ email }: PageProps) {
                     </Button>
 
                     <Group justify="space-between" gap="xs">
-                        <Anchor component={Link} href="/register" size="sm" c={muted}>
+                        <Anchor component={Link} href={url.GET("/register")} size="sm" c={muted}>
                             {t("verify.useADifferentEmail")}
                         </Anchor>
                         <Button

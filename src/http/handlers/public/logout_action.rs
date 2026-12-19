@@ -15,5 +15,5 @@ use route_macros::post;
 pub async fn handler(auth: Auth<User>) -> laravel::Result<Redirect> {
     auth.logout().await?;
 
-    Ok(Redirect::to("/login"))
+    Ok(Redirect::to(super::login_page::path()))
 }

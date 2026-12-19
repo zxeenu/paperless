@@ -34,6 +34,7 @@ import PageHeader from "@/components/PageHeader";
 import { createPasswordLink, showPasswordLink } from "@/components/PasswordLink";
 import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["PlatformUserPageProps"];
@@ -54,7 +55,9 @@ function DetailsForm({ user, memberships }: { user: User; memberships: Membershi
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.patch(`/platform/users/${user.id}`, { preserveScroll: true });
+        form.patch(url.PATCH("/platform/users/{user}", { params: { path: { user: user.id } } }), {
+            preserveScroll: true,
+        });
     }
 
     return (
@@ -136,7 +139,9 @@ function sendPasswordReset(user: User) {
         },
         onConfirm: () =>
             router.post(
-                `/platform/users/${user.id}/password-reset`,
+                url.POST("/platform/users/{user}/password-reset", {
+                    params: { path: { user: user.id } },
+                }),
                 {},
                 { preserveScroll: true, onSuccess: (page) => showPasswordLink(page.flash, user) },
             ),
@@ -150,7 +155,12 @@ function resetTwoFactor(user: User) {
         labels: { confirm: i18n.t("platform:show.reset"), cancel: i18n.t("platform:show.cancel") },
         confirmProps: { color: "red" },
         onConfirm: () =>
-            router.delete(`/platform/users/${user.id}/two-factor`, { preserveScroll: true }),
+            router.delete(
+                url.DELETE("/platform/users/{user}/two-factor", {
+                    params: { path: { user: user.id } },
+                }),
+                { preserveScroll: true },
+            ),
     });
 }
 
@@ -170,9 +180,14 @@ function impersonate(user: User, membership: Membership) {
         },
         confirmProps: { color: "orange" },
         onConfirm: () =>
-            router.post(`/platform/users/${user.id}/impersonation`, {
-                tenant_id: membership.tenant.id,
-            }),
+            router.post(
+                url.POST("/platform/users/{user}/impersonation", {
+                    params: { path: { user: user.id } },
+                }),
+                {
+                    tenant_id: membership.tenant.id,
+                },
+            ),
     });
 }
 
@@ -197,7 +212,12 @@ function removeMembership(user: User, membership: Membership) {
         labels: { confirm: i18n.t("platform:show.remove"), cancel: i18n.t("platform:show.cancel") },
         confirmProps: { color: "red" },
         onConfirm: () =>
-            router.delete(`/platform/memberships/${membership.id}`, { preserveScroll: true }),
+            router.delete(
+                url.DELETE("/platform/memberships/{tenant_user}", {
+                    params: { path: { tenant_user: membership.id } },
+                }),
+                { preserveScroll: true },
+            ),
     });
 }
 
@@ -227,7 +247,7 @@ function MembershipCard({ props, membership }: { props: PageProps; membership: M
                         variant="light"
                         leftSection={<IconBell size={14} />}
                         onClick={() =>
-                            router.get("/platform/notifications", {
+                            router.get(url.GET("/platform/notifications"), {
                                 tenant_id: membership.tenant.id,
                                 user_id: user.id,
                             })
@@ -263,10 +283,20 @@ function MembershipCard({ props, membership }: { props: PageProps; membership: M
                 access={membership.access}
                 canDelete
                 routes={{
-                    assignRole: `/platform/users/${user.id}/role-assignments`,
-                    grantPermission: `/platform/users/${user.id}/permission-assignments`,
-                    roleAssignment: (id) => `/platform/role-assignments/${id}`,
-                    permissionAssignment: (id) => `/platform/permission-assignments/${id}`,
+                    assignRole: url.POST("/platform/users/{user}/role-assignments", {
+                        params: { path: { user: user.id } },
+                    }),
+                    grantPermission: url.POST("/platform/users/{user}/permission-assignments", {
+                        params: { path: { user: user.id } },
+                    }),
+                    roleAssignment: (id) =>
+                        url.PATCH("/platform/role-assignments/{role_assignment}", {
+                            params: { path: { role_assignment: id } },
+                        }),
+                    permissionAssignment: (id) =>
+                        url.PATCH("/platform/permission-assignments/{permission_assignment}", {
+                            params: { path: { permission_assignment: id } },
+                        }),
                     extra: { tenant_id: membership.tenant.id },
                 }}
             />
@@ -285,10 +315,15 @@ function AddMembership({ props }: { props: PageProps }) {
     function submit(event: FormEvent) {
         event.preventDefault();
         form.transform(() => ({ tenant_id: tenantId ?? "" }));
-        form.post(`/platform/users/${props.user.id}/memberships`, {
-            preserveScroll: true,
-            onSuccess: () => setTenantId(null),
-        });
+        form.post(
+            url.POST("/platform/users/{user}/memberships", {
+                params: { path: { user: props.user.id } },
+            }),
+            {
+                preserveScroll: true,
+                onSuccess: () => setTenantId(null),
+            },
+        );
     }
 
     return (
@@ -324,7 +359,7 @@ export default function PlatformUserShow(props: PageProps) {
 
     return (
         <Stack gap="lg">
-            <Anchor component={Link} href="/platform/users" size="sm">
+            <Anchor component={Link} href={url.GET("/platform/users")} size="sm">
                 <Group gap={4}>
                     <IconArrowLeft size={14} />
                     {t("show.allUsers")}
@@ -341,7 +376,9 @@ export default function PlatformUserShow(props: PageProps) {
                             variant="default"
                             leftSection={<IconHistory size={16} />}
                             component={Link}
-                            href={`/platform/users/${user.id}/log`}
+                            href={url.GET("/platform/users/{user}/log", {
+                                params: { path: { user: user.id } },
+                            })}
                         >
                             {t("show.log")}
                         </Button>
@@ -351,7 +388,9 @@ export default function PlatformUserShow(props: PageProps) {
                             leftSection={<IconLink size={16} />}
                             onClick={() =>
                                 createPasswordLink(
-                                    `/platform/users/${user.id}/password-reset-link`,
+                                    url.POST("/platform/users/{user}/password-reset-link", {
+                                        params: { path: { user: user.id } },
+                                    }),
                                     user,
                                 )
                             }

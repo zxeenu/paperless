@@ -14,6 +14,7 @@ import { IconHistory } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import PageHeader from "@/components/PageHeader";
 import { formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["FolderHistoryPageProps"];
@@ -26,13 +27,19 @@ export default function FolderHistory(props: PageProps) {
     return (
         <Stack gap="lg">
             <Breadcrumbs>
-                <Anchor component={Link} href="/folders" size="sm">
+                <Anchor component={Link} href={url.GET("/folders")} size="sm">
                     {t("history.folders")}
                 </Anchor>
                 {folder.deleted ? (
                     <Text size="sm">{folder.name}</Text>
                 ) : (
-                    <Anchor component={Link} href={`/folders/${folder.id}`} size="sm">
+                    <Anchor
+                        component={Link}
+                        href={url.GET("/folders/{folder}", {
+                            params: { path: { folder: folder.id } },
+                        })}
+                        size="sm"
+                    >
                         {folder.name}
                     </Anchor>
                 )}

@@ -34,6 +34,7 @@ import { EnglishText } from "@/components/EnglishText";
 import PageHeader from "@/components/PageHeader";
 import { PermissionBadge, PermissionLabel } from "@/components/PermissionLabel";
 import i18n from "@/i18n";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["RolesPageProps"];
@@ -62,8 +63,12 @@ function RoleForm({
         event.preventDefault();
         const options = { preserveScroll: true, onSuccess: onDone };
 
-        if (role) form.patch(`/roles/${role.id}`, options);
-        else form.post("/roles", options);
+        if (role)
+            form.patch(
+                url.PATCH("/roles/{role}", { params: { path: { role: role.id } } }),
+                options,
+            );
+        else form.post(url.POST("/roles"), options);
     }
 
     return (
@@ -126,7 +131,7 @@ function RoleForm({
 
 function setActive(role: Role, active: boolean) {
     router.patch(
-        `/roles/${role.id}`,
+        url.PATCH("/roles/{role}", { params: { path: { role: role.id } } }),
         { name: role.name, description: role.description, permissions: role.permissions, active },
         { preserveScroll: true },
     );
@@ -140,7 +145,12 @@ function duplicateRole(role: Role) {
             confirm: i18n.t("roles:index.duplicateRole"),
             cancel: i18n.t("roles:index.cancel"),
         },
-        onConfirm: () => router.post(`/roles/${role.id}/copies`, {}, { preserveScroll: true }),
+        onConfirm: () =>
+            router.post(
+                url.POST("/roles/{role}/copies", { params: { path: { role: role.id } } }),
+                {},
+                { preserveScroll: true },
+            ),
     });
 }
 
@@ -166,7 +176,10 @@ function deleteRole(role: Role) {
         children: i18n.t("roles:index.everyoneHoldingItLoses"),
         labels: { confirm: i18n.t("roles:index.deleteRole"), cancel: i18n.t("roles:index.cancel") },
         confirmProps: { color: "red" },
-        onConfirm: () => router.delete(`/roles/${role.id}`, { preserveScroll: true }),
+        onConfirm: () =>
+            router.delete(url.DELETE("/roles/{role}", { params: { path: { role: role.id } } }), {
+                preserveScroll: true,
+            }),
     });
 }
 
@@ -219,7 +232,13 @@ export default function RolesIndex(props: PageProps) {
                     hidden: (role) => role.protected,
                     disabled: (role) => !role.active && t("index.reactivateItFirst"),
                     run: (role) =>
-                        router.post(`/roles/${role.id}/protection`, {}, { preserveScroll: true }),
+                        router.post(
+                            url.POST("/roles/{role}/protection", {
+                                params: { path: { role: role.id } },
+                            }),
+                            {},
+                            { preserveScroll: true },
+                        ),
                 },
                 {
                     key: "unprotect",
@@ -227,7 +246,12 @@ export default function RolesIndex(props: PageProps) {
                     icon: <IconLockOpen size={16} />,
                     hidden: (role) => !role.protected,
                     run: (role) =>
-                        router.delete(`/roles/${role.id}/protection`, { preserveScroll: true }),
+                        router.delete(
+                            url.DELETE("/roles/{role}/protection", {
+                                params: { path: { role: role.id } },
+                            }),
+                            { preserveScroll: true },
+                        ),
                 },
             ],
         },

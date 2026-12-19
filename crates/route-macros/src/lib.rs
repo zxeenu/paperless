@@ -311,8 +311,15 @@ fn route(method: &str, args: TokenStream, input: TokenStream) -> TokenStream {
         _ => None,
     });
 
+    let path_fn = match path_function(&path, &handler) {
+        Ok(path_fn) => path_fn,
+        Err(error) => return error.to_compile_error().into(),
+    };
+
     quote! {
         #handler
+
+        #path_fn
 
         fn #register_name(
             router: &mut ::laravel::routing::Router,
@@ -416,4 +423,107 @@ fn status_code_name(status: &Expr) -> syn::Result<Ident> {
         }
         _ => Err(refusal()),
     }
+}
+
+/// `pub fn path(...) -> String` beside the handler: its route's path, filled in. Each placeholder
+/// is an argument, taking the model the handler binds for it (`{folder}` and `Bound<Folder>` take
+/// `&Folder`) or, when it binds none, a `&str`. Placeholders fill in order, percent-encoded.
+fn path_function(path: &LitStr, handler: &ItemFn) -> syn::Result<proc_macro2::TokenStream> {
+    let template = path.value();
+    let mut literal = String::new();
+    let mut arguments = Vec::new();
+    let mut values = Vec::new();
+    let mut rest = template.as_str();
+
+    while let Some(start) = rest.find('{') {
+        let end = rest[start..]
+            .find('}')
+            .map(|end| start + end)
+            .ok_or_else(|| syn::Error::new(path.span(), "Unclosed `{` in the route's path"))?;
+        let name = &rest[start + 1..end];
+
+        if !name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        {
+            return Err(syn::Error::new(
+                path.span(),
+                format!("`{{{name}}}`: only plain `{{snake_case}}` placeholders can be filled by `path()`"),
+            ));
+        }
+
+        literal.push_str(&rest[..start].replace('{', "{{").replace('}', "}}"));
+        literal.push_str("{}");
+
+        let argument = syn::parse_str::<Ident>(name).unwrap_or_else(|_| Ident::new_raw(name, path.span()));
+        match bound_model(handler, name) {
+            Some(model) => {
+                arguments.push(quote!(#argument: &#model));
+                values.push(quote!(crate::http::paths::segment(
+                    &::laravel::url::RouteParam::to_route_param(#argument)
+                )));
+            }
+            None => {
+                arguments.push(quote!(#argument: &str));
+                values.push(quote!(crate::http::paths::segment(#argument)));
+            }
+        }
+
+        rest = &rest[end + 1..];
+    }
+    literal.push_str(&rest.replace('{', "{{").replace('}', "}}"));
+
+    let format = LitStr::new(&literal, path.span());
+    let doc = format!(" The path of `{template}`, filled in.");
+
+    Ok(quote! {
+        #[doc = #doc]
+        #[allow(dead_code)]
+        pub fn path(#(#arguments),*) -> ::std::string::String {
+            format!(#format, #(#values),*)
+        }
+    })
+}
+
+/// The model the handler binds for a placeholder: its `Bound<Model>` argument whose type's name in
+/// snake case is the placeholder's (`DocumentWorkflow` for `{document_workflow}`).
+fn bound_model<'a>(handler: &'a ItemFn, placeholder: &str) -> Option<&'a Type> {
+    handler.sig.inputs.iter().find_map(|input| {
+        let syn::FnArg::Typed(argument) = input else {
+            return None;
+        };
+        let Type::Path(ty) = argument.ty.as_ref() else {
+            return None;
+        };
+        let segment = ty.path.segments.last()?;
+        if segment.ident != "Bound" {
+            return None;
+        }
+        let syn::PathArguments::AngleBracketed(arguments) = &segment.arguments else {
+            return None;
+        };
+        let syn::GenericArgument::Type(model) = arguments.args.first()? else {
+            return None;
+        };
+        let Type::Path(model_path) = model else {
+            return None;
+        };
+
+        (snake_case(&model_path.path.segments.last()?.ident.to_string()) == placeholder).then_some(model)
+    })
+}
+
+fn snake_case(name: &str) -> String {
+    let mut snake = String::new();
+    for (index, c) in name.chars().enumerate() {
+        if c.is_ascii_uppercase() {
+            if index > 0 {
+                snake.push('_');
+            }
+            snake.push(c.to_ascii_lowercase());
+        } else {
+            snake.push(c);
+        }
+    }
+    snake
 }

@@ -31,6 +31,7 @@ import { Trans, useTranslation } from "react-i18next";
 import AliasesForm from "@/components/AliasesForm";
 import NotificationSettingsGrid from "@/components/NotificationSettingsGrid";
 import PageHeader from "@/components/PageHeader";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["SettingsPageProps"];
@@ -45,7 +46,7 @@ function UsernameForm({ telegram, onDone }: { telegram: Telegram; onDone?: () =>
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.post("/settings/telegram", { ...SAVE, onSuccess: () => onDone?.() });
+        form.post(url.POST("/settings/telegram"), { ...SAVE, onSuccess: () => onDone?.() });
     }
 
     return (
@@ -75,7 +76,10 @@ function CodeForm() {
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.post("/settings/telegram/verification", { ...SAVE, onSuccess: () => form.reset() });
+        form.post(url.POST("/settings/telegram/verification"), {
+            ...SAVE,
+            onSuccess: () => form.reset(),
+        });
     }
 
     return (
@@ -112,7 +116,7 @@ function TelegramConnection({ telegram }: { telegram: Telegram }) {
             children: t("index.notificationsStopGoingTo"),
             labels: { confirm: t("index.disconnect"), cancel: t("index.cancel") },
             confirmProps: { color: "red" },
-            onConfirm: () => router.delete("/settings/telegram", SAVE),
+            onConfirm: () => router.delete(url.DELETE("/settings/telegram"), SAVE),
         });
     }
 
@@ -180,7 +184,9 @@ function TelegramConnection({ telegram }: { telegram: Telegram }) {
                             <Group mt="xs">
                                 <Button
                                     variant={telegram.status === "code_sent" ? "default" : "filled"}
-                                    onClick={() => router.post("/settings/telegram/code", {}, SAVE)}
+                                    onClick={() =>
+                                        router.post(url.POST("/settings/telegram/code"), {}, SAVE)
+                                    }
                                 >
                                     {telegram.status === "code_sent"
                                         ? t("index.sendANewCode")
@@ -249,7 +255,7 @@ function ProfileForm({ profile }: { profile: PageProps["profile"] }) {
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.patch("/settings/profile", SAVE);
+        form.patch(url.PATCH("/settings/profile"), SAVE);
     }
 
     return (
@@ -297,7 +303,7 @@ function PasswordForm() {
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.put("/settings/password", { ...SAVE, onFinish: () => form.reset() });
+        form.put(url.PUT("/settings/password"), { ...SAVE, onFinish: () => form.reset() });
     }
 
     return (
@@ -365,7 +371,7 @@ function TwoFactorCard({ enabled, warning }: { enabled: boolean; warning?: strin
                 </Box>
                 <Button
                     component={Link}
-                    href="/settings/two-factor"
+                    href={url.GET("/settings/two-factor")}
                     variant="light"
                     leftSection={<IconShieldCheck size={16} />}
                 >
@@ -430,7 +436,7 @@ export default function SettingsIndex({
                             title={t("index.namesInOtherLanguages")}
                             description={t("index.howYourNameIs")}
                         >
-                            <AliasesForm fields={aliases} path="/settings/aliases" />
+                            <AliasesForm fields={aliases} path={url.PUT("/settings/aliases")} />
                         </Section>
                     )}
                 </Tabs.Panel>

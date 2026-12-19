@@ -41,6 +41,7 @@ import type {
 import type { SignatureField } from "@/components/PdfSignaturePlacement";
 import SignatureWorkflowSidebar from "@/components/SignatureWorkflowSidebar";
 import { api } from "@/lib/api";
+import { url } from "@/lib/url";
 import { describeMissingBoxes, startWorkflow } from "@/lib/workflows";
 import type { components } from "@/types/api";
 
@@ -252,7 +253,12 @@ export default function SignaturePlacementPage({
 
             setFieldsState(toSignatureFields(data.fields));
             setDirty(false);
-            if (running) router.visit(`/workflows/${workflow.id}/approvals`);
+            if (running)
+                router.visit(
+                    url.GET("/workflows/{document_workflow}/approvals", {
+                        params: { path: { document_workflow: workflow.id } },
+                    }),
+                );
         } catch (caught) {
             setSaveError(
                 caught instanceof Error ? caught.message : t("signaturePlacement.couldNotSaveThe"),
@@ -279,7 +285,7 @@ export default function SignaturePlacementPage({
 
         try {
             if (await startWorkflow({ id: workflow.id, subject: `“${workflow.name}”` })) {
-                router.visit("/documents");
+                router.visit(url.GET("/documents"));
             }
         } catch (caught) {
             setStartError(
@@ -293,7 +299,13 @@ export default function SignaturePlacementPage({
     function returnToDocuments() {
         if (dirty && !window.confirm(t("signaturePlacement.youHaveUnsavedPlacement"))) return;
 
-        router.visit(running ? `/workflows/${workflow.id}/approvals` : "/documents");
+        router.visit(
+            running
+                ? url.GET("/workflows/{document_workflow}/approvals", {
+                      params: { path: { document_workflow: workflow.id } },
+                  })
+                : url.GET("/documents"),
+        );
     }
 
     return (

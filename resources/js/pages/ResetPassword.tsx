@@ -14,6 +14,7 @@ import { IconLock, IconMail } from "@tabler/icons-react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["ResetPasswordPageProps"];
@@ -25,7 +26,7 @@ export default function ResetPassword({ token, email }: PageProps) {
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.post("/reset-password");
+        form.post(url.POST("/reset-password"));
     }
 
     return (

@@ -4,6 +4,7 @@ import { IconAlertTriangle, IconArrowLeft, IconShieldCheck } from "@tabler/icons
 import { useTranslation } from "react-i18next";
 import PageHeader from "@/components/PageHeader";
 import { Card, PasswordAction, RecoveryCodes, SetupSteps } from "@/components/TwoFactorSetup";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["TwoFactorPageProps"];
@@ -24,7 +25,7 @@ export default function TwoFactor({
 
     return (
         <Stack gap="lg" maw={640}>
-            <Anchor component={Link} href="/settings" size="sm">
+            <Anchor component={Link} href={url.GET("/settings")} size="sm">
                 <Group gap={4}>
                     <IconArrowLeft size={14} /> {t("twoFactor.backToSettings")}
                 </Group>
@@ -57,7 +58,7 @@ export default function TwoFactor({
                         <Text size="sm">{t("twoFactor.makesANewSet")}</Text>
                         <PasswordAction
                             method="post"
-                            url="/settings/two-factor/recovery-codes"
+                            action={url.POST("/settings/two-factor/recovery-codes")}
                             label={t("twoFactor.makeNewCodes")}
                         />
                     </Card>
@@ -69,7 +70,7 @@ export default function TwoFactor({
                         ) : (
                             <PasswordAction
                                 method="delete"
-                                url="/settings/two-factor"
+                                action={url.DELETE("/settings/two-factor")}
                                 label={t("twoFactor.turnOff")}
                                 color="red"
                             />
@@ -82,7 +83,7 @@ export default function TwoFactor({
                     <Card title={t("twoFactor.startAgain")}>
                         <PasswordAction
                             method="delete"
-                            url="/settings/two-factor"
+                            action={url.DELETE("/settings/two-factor")}
                             label={t("twoFactor.cancelSetup")}
                             color="gray"
                         />
@@ -93,7 +94,7 @@ export default function TwoFactor({
                     <Text size="sm">{t("twoFactor.confirmYourPasswordTo")}</Text>
                     <PasswordAction
                         method="post"
-                        url="/settings/two-factor"
+                        action={url.POST("/settings/two-factor")}
                         label={t("twoFactor.begin")}
                     />
                 </Card>

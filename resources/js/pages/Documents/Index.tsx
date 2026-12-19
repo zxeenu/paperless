@@ -51,6 +51,7 @@ import i18n from "@/i18n";
 import { api } from "@/lib/api";
 import { downloadDocument, UPLOAD_HASH, UPLOAD_OPEN_DELAY_MS } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 import { describeMissingBoxes, discardWorkflow, startWorkflow } from "@/lib/workflows";
 import type { components } from "@/types/api";
 
@@ -137,7 +138,12 @@ function AddToFolderForm({
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.post(`/documents/${document.id}/folders`, { preserveScroll: true, onSuccess: onDone });
+        form.post(
+            url.POST("/documents/{document}/folders", {
+                params: { path: { document: document.id } },
+            }),
+            { preserveScroll: true, onSuccess: onDone },
+        );
     }
 
     return (
@@ -384,7 +390,11 @@ export default function Documents(props: PageProps) {
         }
 
         setBuilder(null);
-        router.visit(`/workflows/${data.id}/signature-placement`);
+        router.visit(
+            url.GET("/workflows/{document_workflow}/signature-placement", {
+                params: { path: { document_workflow: data.id } },
+            }),
+        );
     }
 
     const documentActions: ActionSection<Document>[] = [
@@ -431,8 +441,14 @@ export default function Documents(props: PageProps) {
                     icon: <IconChecklist size={16} />,
                     color: "blue",
                     hidden: (document) => !document.current_workflow_id,
-                    run: (document) =>
-                        router.visit(`/workflows/${document.current_workflow_id}/approvals`),
+                    run: ({ current_workflow_id: workflowId }) => {
+                        if (workflowId)
+                            router.visit(
+                                url.GET("/workflows/{document_workflow}/approvals", {
+                                    params: { path: { document_workflow: workflowId } },
+                                }),
+                            );
+                    },
                 },
                 {
                     key: "configure-workflow",
@@ -455,10 +471,14 @@ export default function Documents(props: PageProps) {
                     icon: <IconPencilCheck size={16} />,
                     color: "blue",
                     hidden: (document) => !document.draft_workflow_id,
-                    run: (document) =>
-                        router.visit(
-                            `/workflows/${document.draft_workflow_id}/signature-placement`,
-                        ),
+                    run: ({ draft_workflow_id: workflowId }) => {
+                        if (workflowId)
+                            router.visit(
+                                url.GET("/workflows/{document_workflow}/signature-placement", {
+                                    params: { path: { document_workflow: workflowId } },
+                                }),
+                            );
+                    },
                 },
                 {
                     key: "start-workflow",

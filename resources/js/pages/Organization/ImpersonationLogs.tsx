@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import ImpersonationLogTable from "@/components/ImpersonationLogTable";
 import PageHeader from "@/components/PageHeader";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["ImpersonationLogsPageProps"];
@@ -21,7 +22,7 @@ export default function OrganizationImpersonationLogs(props: PageProps) {
         const term = (next.search ?? search).trim();
 
         router.get(
-            "/organization/impersonation-logs",
+            url.GET("/organization/impersonation-logs"),
             {
                 ...(person ? { person } : {}),
                 ...(term ? { search: term } : {}),

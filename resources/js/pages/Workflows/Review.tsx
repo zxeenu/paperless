@@ -39,6 +39,7 @@ import WorkflowChanges from "@/components/WorkflowChanges";
 import i18n from "@/i18n";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["WorkflowReviewPageProps"];
@@ -77,7 +78,7 @@ async function sendDecision(workflowId: string, body: DecisionRequest) {
         );
     }
 
-    router.visit("/signatures");
+    router.visit(url.GET("/signatures"));
 }
 
 /** The code or password a signatory gives to confirm it's them, when their organization asks. */
@@ -212,7 +213,7 @@ function SignaturePreview({ review }: { review: NonNullable<PageProps["electroni
                         <Text size="xs">{t("review.saveSignatureFirst")}</Text>
                         <Button
                             component={Link}
-                            href="/signatures"
+                            href={url.GET("/signatures")}
                             size="compact-xs"
                             leftSection={<IconSignature size={12} />}
                         >
@@ -522,7 +523,7 @@ export default function WorkflowReview({
     return (
         <Stack gap="lg">
             <WorkflowChanges onChange={(id) => id === workflow.id && router.reload()} />
-            <Anchor component={Link} href="/signatures" size="sm" c="dimmed">
+            <Anchor component={Link} href={url.GET("/signatures")} size="sm" c="dimmed">
                 <Group gap={4}>
                     <IconArrowLeft size={14} />
                     {t("review.backToSignatures")}

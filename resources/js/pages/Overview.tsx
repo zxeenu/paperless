@@ -34,6 +34,7 @@ import { WorkflowStatusBadge } from "@/components/WorkflowBadges";
 import i18n from "@/i18n";
 import { UPLOAD_HASH } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 import { describeActivity } from "@/lib/workflows";
 import type { components } from "@/types/api";
 
@@ -51,25 +52,25 @@ const STATS: {
     {
         key: "waiting_for_you",
         label: i18n.t("overview:overview.waitingForYourSignature"),
-        href: "/signatures",
+        href: url.GET("/signatures"),
         icon: IconSignature,
     },
     {
         key: "in_progress",
         label: i18n.t("overview:overview.workflowsInProgress"),
-        href: "/workflows?status=pending",
+        href: url.GET("/workflows", { params: { query: { status: "pending" } } }),
         icon: IconClockHour4,
     },
     {
         key: "drafts",
         label: i18n.t("overview:overview.drafts"),
-        href: "/workflows?status=draft",
+        href: url.GET("/workflows", { params: { query: { status: "draft" } } }),
         icon: IconFilePencil,
     },
     {
         key: "approved_this_month",
         label: i18n.t("overview:overview.approvedThisMonth"),
-        href: "/workflows?status=approved",
+        href: url.GET("/workflows", { params: { query: { status: "approved" } } }),
         icon: IconCircleCheck,
     },
 ];
@@ -149,7 +150,9 @@ function WaitingRow({ request }: { request: SignatureRequest }) {
             </Box>
             <Button
                 component={Link}
-                href={`/workflows/${request.workflow.id}/review`}
+                href={url.GET("/workflows/{document_workflow}/review", {
+                    params: { path: { document_workflow: request.workflow.id } },
+                })}
                 size="xs"
                 variant="light"
                 style={{ flexShrink: 0 }}
@@ -171,7 +174,9 @@ function InProgressRow({ workflow }: { workflow: Workflow }) {
                 <Box style={{ minWidth: 0 }}>
                     <Anchor
                         component={Link}
-                        href={`/workflows/${workflow.id}/approvals`}
+                        href={url.GET("/workflows/{document_workflow}/approvals", {
+                            params: { path: { document_workflow: workflow.id } },
+                        })}
                         size="sm"
                         fw={500}
                         c="inherit"
@@ -228,7 +233,7 @@ export default function Overview(props: PageProps) {
                 actions={
                     <Button
                         component={Link}
-                        href={`/documents${UPLOAD_HASH}`}
+                        href={`${url.GET("/documents")}${UPLOAD_HASH}`}
                         variant="default"
                         size="sm"
                         leftSection={<IconUpload size={16} stroke={1.5} />}
@@ -250,7 +255,7 @@ export default function Overview(props: PageProps) {
                         <Text size="sm">{t("overview.noSignatureYet")}</Text>
                         <Button
                             component={Link}
-                            href="/signatures"
+                            href={url.GET("/signatures")}
                             size="xs"
                             leftSection={<IconSignature size={14} />}
                         >
@@ -267,7 +272,11 @@ export default function Overview(props: PageProps) {
                             title={t("overview.waitingForYourSignature")}
                             action={
                                 stats.waiting_for_you > waiting.length && (
-                                    <Anchor component={Link} href="/signatures" size="sm">
+                                    <Anchor
+                                        component={Link}
+                                        href={url.GET("/signatures")}
+                                        size="sm"
+                                    >
                                         {t("overview.seeAll", {
                                             waitingForYou: stats.waiting_for_you,
                                         })}
@@ -295,7 +304,9 @@ export default function Overview(props: PageProps) {
                                 stats.in_progress > inProgress.length && (
                                     <Anchor
                                         component={Link}
-                                        href="/workflows?status=pending"
+                                        href={url.GET("/workflows", {
+                                            params: { query: { status: "pending" } },
+                                        })}
                                         size="sm"
                                     >
                                         {t("overview.seeAll2", { inProgress: stats.in_progress })}
@@ -336,7 +347,17 @@ export default function Overview(props: PageProps) {
                                             </Text>
                                             <Anchor
                                                 component={Link}
-                                                href={`/workflows/${entry.workflow_id}/approvals`}
+                                                href={url.GET(
+                                                    "/workflows/{document_workflow}/approvals",
+                                                    {
+                                                        params: {
+                                                            path: {
+                                                                document_workflow:
+                                                                    entry.workflow_id,
+                                                            },
+                                                        },
+                                                    },
+                                                )}
                                                 size="xs"
                                                 lineClamp={1}
                                             >
@@ -361,7 +382,7 @@ export default function Overview(props: PageProps) {
                         <Section
                             title={t("overview.recentUploads")}
                             action={
-                                <Anchor component={Link} href="/documents" size="sm">
+                                <Anchor component={Link} href={url.GET("/documents")} size="sm">
                                     {t("overview.allDocuments")}
                                 </Anchor>
                             }

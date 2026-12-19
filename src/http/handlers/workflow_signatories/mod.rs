@@ -15,6 +15,7 @@ use laravel::http::StatusCode;
 use laravel::model::create;
 use serde_json::json;
 
+use crate::http::handlers::workflows::{approvals_page, review_page};
 use crate::models::{
     DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
     DocumentWorkflowParticipant, DocumentWorkflowReminder, NotificationType, ParticipantStatus, TenantUser, User,
@@ -94,7 +95,7 @@ async fn add_in_transaction(
                 "{} added you to “{}” ({level_name}). You can sign once your signature boxes are placed.",
                 actor.name, workflow.name
             ),
-            path: Some(format!("/workflows/{}/review", workflow.id)),
+            path: Some(review_page::path(&workflow)),
         }
     } else {
         Notification {
@@ -104,7 +105,7 @@ async fn add_in_transaction(
                 "{} added you to “{}” ({level_name}). You'll be told when it's your turn.",
                 actor.name, workflow.name
             ),
-            path: Some(format!("/workflows/{}/review", workflow.id)),
+            path: Some(review_page::path(&workflow)),
         }
     };
     notify(workflow.tenant_id, &[user.id], told).await?;
@@ -315,7 +316,7 @@ async fn tell_creator(
             r#type: NotificationType::SignatoriesChanged,
             title: "Signatories changed".to_string(),
             body,
-            path: Some(format!("/workflows/{}/approvals", workflow.id)),
+            path: Some(approvals_page::path(workflow)),
         },
     )
     .await

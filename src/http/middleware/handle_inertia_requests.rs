@@ -7,6 +7,7 @@ use crate::config::mailpit::Mailpit;
 use crate::config::reverb_client::ReverbClient;
 use crate::config::rustfs::RustFs;
 use crate::http::cross_domain::url_on;
+use crate::http::handlers::platform;
 use crate::impersonation::IMPERSONATOR_SESSION_KEY;
 use crate::models::{ConfigKey, DynamicTenantConfig, NotificationDelivery, PermissionName, Tenant, TenantUser, User};
 use crate::tenancy::is_platform_only;
@@ -143,7 +144,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         let platform_url = user
             .as_ref()
             .filter(|user| user.is_platform_admin())
-            .map(|_| url_on(&request.url(), platform_domain, "/platform/users"));
+            .map(|_| url_on(&request.url(), platform_domain, &platform::users::index_page::path()));
 
         let reverb = laravel::config().section::<ReverbClient>().clone();
 

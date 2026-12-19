@@ -16,6 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PendingSignature = components["schemas"]["PendingSignature"];
@@ -60,18 +61,21 @@ export default function RemoveMemberModal({
     function submit() {
         if (!member) return;
 
-        router.delete(`/users/${member.id}/membership`, {
-            data: {
-                replacements: Object.entries(replacements).map(([participant_id, user_id]) => ({
-                    participant_id,
-                    user_id,
-                })),
+        router.delete(
+            url.DELETE("/users/{user}/membership", { params: { path: { user: member.id } } }),
+            {
+                data: {
+                    replacements: Object.entries(replacements).map(([participant_id, user_id]) => ({
+                        participant_id,
+                        user_id,
+                    })),
+                },
+                preserveScroll: true,
+                onStart: () => setSending(true),
+                onFinish: () => setSending(false),
+                onSuccess: close,
             },
-            preserveScroll: true,
-            onStart: () => setSending(true),
-            onFinish: () => setSending(false),
-            onSuccess: close,
-        });
+        );
     }
 
     const signatures = pending.data ?? [];
@@ -168,7 +172,9 @@ function ReplacementRow({
         <Stack gap={4}>
             <Group gap="xs" wrap="nowrap">
                 <Anchor
-                    href={`/workflows/${signature.workflow_id}/approvals`}
+                    href={url.GET("/workflows/{document_workflow}/approvals", {
+                        params: { path: { document_workflow: signature.workflow_id } },
+                    })}
                     size="sm"
                     fw={500}
                     target="_blank"

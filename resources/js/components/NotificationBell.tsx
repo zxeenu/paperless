@@ -21,6 +21,7 @@ import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { showServerMessage } from "@/lib/messages";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 export type InboxItem = components["schemas"]["InboxItem"];
@@ -234,7 +235,7 @@ function Bell({
                 <Divider />
                 <Button
                     component={Link}
-                    href="/notifications"
+                    href={url.GET("/notifications")}
                     variant="subtle"
                     fullWidth
                     radius={0}

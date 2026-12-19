@@ -22,6 +22,7 @@ import WorkflowSummary from "@/components/WorkflowSummary";
 import i18n from "@/i18n";
 import { api } from "@/lib/api";
 import { formatBytes, formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 
 function Property({ label, children }: { label: string; children: ReactNode }) {
     return (
@@ -113,7 +114,9 @@ export default function DocumentProperties({ documentId }: { documentId: string 
                             {workflow.can_view ? (
                                 <Anchor
                                     component={Link}
-                                    href={`/workflows/${workflow.id}/approvals`}
+                                    href={url.GET("/workflows/{document_workflow}/approvals", {
+                                        params: { path: { document_workflow: workflow.id } },
+                                    })}
                                     size="sm"
                                     style={{ overflowWrap: "anywhere" }}
                                 >
@@ -236,7 +239,9 @@ export default function DocumentProperties({ documentId }: { documentId: string 
                                 />
                                 <Anchor
                                     component={Link}
-                                    href={`/folders/${folder.id}`}
+                                    href={url.GET("/folders/{folder}", {
+                                        params: { path: { folder: folder.id } },
+                                    })}
                                     size="sm"
                                     style={{ overflowWrap: "anywhere" }}
                                 >

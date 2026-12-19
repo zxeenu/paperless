@@ -16,6 +16,7 @@ use crate::config::clamav::ClamAv;
 use crate::events::document_uploaded::{DocumentRefused, DocumentScanning, DocumentUploaded};
 use crate::events::logos::{LogoProcessed, LogoUploaded};
 use crate::events::signatures::{SignatureProcessed, SignatureUploaded};
+use crate::http::handlers::documents::documents_page;
 use crate::jobs::ScanUpload;
 use crate::listeners::logos::MAX_LOGO_BYTES;
 use crate::listeners::signatures::MAX_SIGNATURE_BYTES;
@@ -331,7 +332,7 @@ async fn quarantine(document: Document, malware: String) -> laravel::Result<()> 
                 body: format!(
                     "The virus check found {malware} in {filename}, so it was removed and isn't available to anyone. If you didn't expect this, check the computer it came from."
                 ),
-                path: (kind == DocumentKind::Document).then(|| "/documents".to_string()),
+                path: (kind == DocumentKind::Document).then(documents_page::path),
             },
         )
         .await?;
@@ -458,7 +459,7 @@ pub async fn abandon(document: Document) -> laravel::Result<()> {
                     "The upload of {} never finished, so it was removed. Upload it again if you still need it.",
                     document.original_filename
                 ),
-                path: (document.kind == DocumentKind::Document).then(|| "/documents".to_string()),
+                path: (document.kind == DocumentKind::Document).then(documents_page::path),
             },
         )
         .await?;

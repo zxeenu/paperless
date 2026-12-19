@@ -22,6 +22,7 @@ import { PermissionBadge } from "@/components/PermissionLabel";
 import RecallApprovalForm from "@/components/RecallApprovalForm";
 import TimezoneForm from "@/components/TimezoneForm";
 import { formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["OrganizationPageProps"];
@@ -170,7 +171,7 @@ export default function OrganizationShow({
                                     {t("show.theOrganizationsName")}
                                 </Text>
                             </Stack>
-                            <AliasesForm fields={aliases} path="/organization/aliases" />
+                            <AliasesForm fields={aliases} path={url.PUT("/organization/aliases")} />
                         </>
                     )}
                 </Card>

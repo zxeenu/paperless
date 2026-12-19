@@ -31,6 +31,7 @@ Put reusable components in `resources/js/components/`, layouts in `resources/js/
 ## React, Inertia v3 & Tailwind v4 Conventions
 
 - Type every page component's props explicitly to match the Rust `props! { ... }` payload.
+- Build every link, `router` visit and form URL with `url` from `@/lib/url`, which takes what `api` takes and is typed from the same `api.d.ts`: `url.GET("/folders/{folder}", { params: { path: { folder: folder.id } } })`, `router.delete(url.DELETE("/groups/{group}", { params: { path: { group: group.id } } }))`, `url.GET("/workflows", { params: { query: { status: "pending" } } })`. A route, method or parameter that doesn't exist is a type error, so links follow the server through `npm run types:api`. Never write a path by hand.
 - Always use Inertia's `<Link>` component (not `<a>` tags) for internal links so navigation stays client-side.
 - Prefer Inertia's `<Form>` component from `@inertiajs/react` for form submissions (it handles CSRF, validation errors, `processing`, and resets cleanly). Use `useForm` only when you need programmatic control, and never submit raw `<form>` elements without Inertia.
 - Always handle the initial `undefined` state with a loading or skeleton state when rendering deferred props.

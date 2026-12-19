@@ -8,6 +8,7 @@ import NotificationDeliveryFilters, {
 import NotificationDeliveryTable from "@/components/NotificationDeliveryTable";
 import NotificationSettingsGrid from "@/components/NotificationSettingsGrid";
 import PageHeader from "@/components/PageHeader";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["PlatformNotificationsPageProps"];
@@ -27,7 +28,7 @@ export default function PlatformNotifications(props: PageProps) {
         const tenantId = next.tenant_id === undefined ? filters.tenant_id : next.tenant_id;
 
         router.get(
-            "/platform/notifications",
+            url.GET("/platform/notifications"),
             {
                 ...(tenantId ? { tenant_id: tenantId } : {}),
                 ...deliveryFilterQuery({ ...values, ...next }),
@@ -89,7 +90,11 @@ export default function PlatformNotifications(props: PageProps) {
                         </Text>
                     ),
                 }}
-                retryPath={(delivery) => `/platform/notification-deliveries/${delivery.id}/retries`}
+                retryPath={(delivery) =>
+                    url.POST("/platform/notification-deliveries/{notification_delivery}/retries", {
+                        params: { path: { notification_delivery: delivery.id } },
+                    })
+                }
             />
 
             {props.last_page > 1 && (

@@ -15,10 +15,11 @@ import {
 import { IconSearch } from "@tabler/icons-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import ConfigRow from "@/components/ConfigRow";
+import ConfigRow, { configRoutes } from "@/components/ConfigRow";
 import ConfigRuleRow, { ACCESS_LABELS, accessOf, describe } from "@/components/ConfigRuleRow";
 import PageHeader from "@/components/PageHeader";
 import i18n from "@/i18n";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["PlatformSettingsPageProps"];
@@ -164,7 +165,7 @@ function OrganizationsTable({
                             inherited: config.rule ?? config.inherited,
                             rule: editing.rule ?? null,
                         }}
-                        basePath={`/platform/tenants/${editing.tenant.id}/config-rules`}
+                        routes={configRoutes.tenantRules(editing.tenant.id)}
                         scope={editing.tenant.name}
                         inheritedFrom={
                             config.rule ? "the rule for every organization" : "the default"
@@ -197,7 +198,7 @@ export default function PlatformSettingsIndex({
                     {configs.map((config, index) => (
                         <Stack key={config.key} gap="md">
                             {index > 0 && <Divider />}
-                            <ConfigRow config={config} basePath="/platform/configs" />
+                            <ConfigRow config={config} routes={configRoutes.platform} />
                         </Stack>
                     ))}
                 </Stack>
@@ -224,7 +225,7 @@ export default function PlatformSettingsIndex({
                     <Stack gap="md">
                         <ConfigRuleRow
                             config={config}
-                            basePath="/platform/config-rules"
+                            routes={configRoutes.platformRules}
                             scope="every organization"
                             inheritedFrom="the default"
                         />

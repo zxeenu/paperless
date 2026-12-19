@@ -15,6 +15,7 @@ import { IconAlertCircle, IconLock, IconMail, IconUser } from "@tabler/icons-rea
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["AcceptInvitationPageProps"];
@@ -28,7 +29,7 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.post(`/invitations/${token}`);
+        form.post(url.POST("/invitations/{token}", { params: { path: { token } } }));
     }
 
     return (
@@ -125,7 +126,7 @@ export default function AcceptInvitation({ token, invitation }: PageProps) {
                             <AcceptForm token={token} invitation={invitation} />
                         </Paper>
                     ) : (
-                        <Button component={Link} href="/login" variant="default">
+                        <Button component={Link} href={url.GET("/login")} variant="default">
                             {t("acceptInvitation.goToSignIn")}
                         </Button>
                     )}

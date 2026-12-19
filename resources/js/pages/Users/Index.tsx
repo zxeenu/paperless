@@ -38,6 +38,7 @@ import RemoveMemberModal from "@/components/RemoveMemberModal";
 import UsersTabs from "@/components/UsersTabs";
 import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["UsersPageProps"];
@@ -64,7 +65,10 @@ function impersonate(user: User) {
             cancel: i18n.t("users:index.cancel"),
         },
         confirmProps: { color: "orange" },
-        onConfirm: () => router.post(`/users/${user.id}/impersonation`),
+        onConfirm: () =>
+            router.post(
+                url.POST("/users/{user}/impersonation", { params: { path: { user: user.id } } }),
+            ),
     });
 }
 
@@ -102,7 +106,7 @@ function AccessButton({ user }: { user: User }) {
     return (
         <Button
             component={Link}
-            href={`/users/${user.id}/access`}
+            href={url.GET("/users/{user}/access", { params: { path: { user: user.id } } })}
             size="xs"
             variant="default"
             leftSection={<IconShieldLock size={14} />}
@@ -121,7 +125,7 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
     function submit(event: FormEvent) {
         event.preventDefault();
 
-        form.post("/users", {
+        form.post(url.POST("/users"), {
             preserveScroll: true,
             onSuccess: (page) => {
                 // Only a new email is invited; someone who already has an account just joins.
@@ -171,7 +175,9 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
 
 function resendInvitation(invitation: Invitation) {
     router.post(
-        `/user-creation-requests/${invitation.id}/email`,
+        url.POST("/user-creation-requests/{user_creation_request}/email", {
+            params: { path: { user_creation_request: invitation.id } },
+        }),
         {},
         {
             preserveScroll: true,
@@ -202,7 +208,12 @@ function revokeInvitation(invitation: Invitation) {
         labels: { confirm: i18n.t("users:index.revoke"), cancel: i18n.t("users:index.cancel") },
         confirmProps: { color: "red" },
         onConfirm: () =>
-            router.delete(`/user-creation-requests/${invitation.id}`, { preserveScroll: true }),
+            router.delete(
+                url.DELETE("/user-creation-requests/{user_creation_request}", {
+                    params: { path: { user_creation_request: invitation.id } },
+                }),
+                { preserveScroll: true },
+            ),
     });
 }
 
@@ -312,7 +323,10 @@ export default function UsersIndex(props: PageProps) {
                     key: "log",
                     label: t("index.viewLog"),
                     icon: <IconHistory size={16} />,
-                    run: (user) => router.get(`/users/${user.id}/log`),
+                    run: (user) =>
+                        router.get(
+                            url.GET("/users/{user}/log", { params: { path: { user: user.id } } }),
+                        ),
                 },
             ],
         },
@@ -323,7 +337,8 @@ export default function UsersIndex(props: PageProps) {
                     key: "notifications",
                     label: t("index.viewNotifications"),
                     icon: <IconBell size={16} />,
-                    run: (user) => router.get("/organization/notifications", { user_id: user.id }),
+                    run: (user) =>
+                        router.get(url.GET("/organization/notifications"), { user_id: user.id }),
                 },
             ],
         },
@@ -350,7 +365,7 @@ export default function UsersIndex(props: PageProps) {
         const term = (next.search ?? search).trim();
 
         router.get(
-            "/users",
+            url.GET("/users"),
             {
                 ...(term ? { search: term } : {}),
                 ...(next.page && next.page > 1 ? { page: next.page } : {}),

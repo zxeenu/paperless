@@ -15,6 +15,7 @@ use laravel::http::StatusCode;
 use laravel::model::create;
 use serde_json::json;
 
+use crate::http::handlers::workflows::approvals_page;
 use crate::models::TenantOwned;
 use crate::models::{
     AuditActorType, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
@@ -115,7 +116,7 @@ async fn request_in_transaction(
             r#type: NotificationType::RecallRequested,
             title: "A recall needs your decision".to_string(),
             body: format!("{} asked to recall “{}”: {reason}", actor.name, workflow.name),
-            path: Some(approvals_path(&workflow)),
+            path: Some(approvals_page::path(&workflow)),
         },
     )
     .await?;
@@ -196,7 +197,7 @@ async fn decide_in_transaction(
             r#type: NotificationType::RecallDecided,
             title: title.to_string(),
             body,
-            path: Some(approvals_path(&workflow)),
+            path: Some(approvals_page::path(&workflow)),
         },
     )
     .await?;
@@ -358,14 +359,10 @@ async fn tell_signatories(workflow: &DocumentWorkflow, recalled_by: &User, reaso
                 "{} recalled “{}”, so it no longer needs your signature: {reason}",
                 recalled_by.name, workflow.name
             ),
-            path: Some(approvals_path(workflow)),
+            path: Some(approvals_page::path(workflow)),
         },
     )
     .await
-}
-
-fn approvals_path(workflow: &DocumentWorkflow) -> String {
-    format!("/workflows/{}/approvals", workflow.id)
 }
 
 async fn audit(

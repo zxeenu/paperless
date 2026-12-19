@@ -20,6 +20,7 @@ import { brandPalette, green, ink, muted, paper, Wordmark } from "@/components/B
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import i18n from "@/i18n";
 import { isServerMessage, showServerMessage } from "@/lib/messages";
+import { url } from "@/lib/url";
 
 const steps = [
     {
@@ -180,7 +181,7 @@ export default function RegistrationLayout({
                             account step, which keeps what was typed. */}
                         <Button
                             component={Link}
-                            href={step === 0 ? "/" : "/register"}
+                            href={step === 0 ? url.GET("/") : url.GET("/register")}
                             variant="subtle"
                             color="gray"
                             size="sm"
@@ -242,7 +243,13 @@ export default function RegistrationLayout({
 
                             <Text size="sm" c={muted} ta="center">
                                 {t("registrationLayout.alreadyHaveAnAccount")}{" "}
-                                <Anchor component={Link} href="/login" c={ink} fw={650} size="sm">
+                                <Anchor
+                                    component={Link}
+                                    href={url.GET("/login")}
+                                    c={ink}
+                                    fw={650}
+                                    size="sm"
+                                >
                                     {t("registrationLayout.signIn")}
                                 </Anchor>
                             </Text>

@@ -36,6 +36,7 @@ import {
 import { type FormEvent, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import { configRoutes } from "@/components/ConfigRow";
 import ConfigRuleRow from "@/components/ConfigRuleRow";
 import { EnglishText } from "@/components/EnglishText";
 import LogoForm from "@/components/LogoForm";
@@ -43,6 +44,7 @@ import PageHeader from "@/components/PageHeader";
 import { PermissionBadge, PermissionLabel } from "@/components/PermissionLabel";
 import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["PlatformTenantsPageProps"];
@@ -96,7 +98,12 @@ function TenantForm({
             form.transform(
                 ({ permissions: _, admin_name: _name, admin_email: _email, ...details }) => details,
             );
-            form.patch(`/platform/tenants/${tenant.id}`, visit);
+            form.patch(
+                url.PATCH("/platform/tenants/{tenant}", {
+                    params: { path: { tenant: tenant.id } },
+                }),
+                visit,
+            );
         } else {
             // The first admin is optional, so empty fields are left out.
             form.transform(({ admin_name, admin_email, ...details }) => ({
@@ -104,7 +111,7 @@ function TenantForm({
                 admin_name: admin_name.trim() || null,
                 admin_email: admin_email.trim() || null,
             }));
-            form.post("/platform/tenants", visit);
+            form.post(url.POST("/platform/tenants"), visit);
         }
     }
 
@@ -221,7 +228,13 @@ function deleteTenant(tenant: Tenant) {
             cancel: i18n.t("platform:index.cancel"),
         },
         confirmProps: { color: "red" },
-        onConfirm: () => router.delete(`/platform/tenants/${tenant.id}`, { preserveScroll: true }),
+        onConfirm: () =>
+            router.delete(
+                url.DELETE("/platform/tenants/{tenant}", {
+                    params: { path: { tenant: tenant.id } },
+                }),
+                { preserveScroll: true },
+            ),
     });
 }
 
@@ -240,10 +253,15 @@ function PermissionsForm({
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.patch(`/platform/tenants/${tenant.id}/permissions`, {
-            preserveScroll: true,
-            onSuccess: onDone,
-        });
+        form.patch(
+            url.PATCH("/platform/tenants/{tenant}/permissions", {
+                params: { path: { tenant: tenant.id } },
+            }),
+            {
+                preserveScroll: true,
+                onSuccess: onDone,
+            },
+        );
     }
 
     return (
@@ -297,10 +315,15 @@ function CopyForm({
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.post(`/platform/tenants/${tenant.id}/permission-copies`, {
-            preserveScroll: true,
-            onSuccess: onDone,
-        });
+        form.post(
+            url.POST("/platform/tenants/{tenant}/permission-copies", {
+                params: { path: { tenant: tenant.id } },
+            }),
+            {
+                preserveScroll: true,
+                onSuccess: onDone,
+            },
+        );
     }
 
     return (
@@ -338,10 +361,14 @@ function CopyForm({
 }
 
 function setProtected(role: TenantRole, protect: boolean) {
-    const path = `/platform/roles/${role.id}/protection`;
+    const target = { params: { path: { role: role.id } } };
 
     if (protect) {
-        router.post(path, {}, { preserveScroll: true, preserveState: true });
+        router.post(
+            url.POST("/platform/roles/{role}/protection", target),
+            {},
+            { preserveScroll: true, preserveState: true },
+        );
         return;
     }
 
@@ -353,7 +380,11 @@ function setProtected(role: TenantRole, protect: boolean) {
             cancel: i18n.t("platform:index.cancel"),
         },
         confirmProps: { color: "red" },
-        onConfirm: () => router.delete(path, { preserveScroll: true, preserveState: true }),
+        onConfirm: () =>
+            router.delete(url.DELETE("/platform/roles/{role}/protection", target), {
+                preserveScroll: true,
+                preserveState: true,
+            }),
     });
 }
 
@@ -369,7 +400,13 @@ function SettingsList({ tenant }: { tenant: Tenant }) {
                     i18nKey="index.settingsApplyTo"
                     values={{ name: tenant.name }}
                     components={{
-                        link: <Anchor component={Link} href="/platform/settings" size="sm" />,
+                        link: (
+                            <Anchor
+                                component={Link}
+                                href={url.GET("/platform/settings")}
+                                size="sm"
+                            />
+                        ),
                     }}
                 />
             </Text>
@@ -378,7 +415,7 @@ function SettingsList({ tenant }: { tenant: Tenant }) {
                     {index > 0 && <Divider />}
                     <ConfigRuleRow
                         config={config}
-                        basePath={`/platform/tenants/${tenant.id}/config-rules`}
+                        routes={configRoutes.tenantRules(tenant.id)}
                         scope={tenant.name}
                         inheritedFrom={t("index.theRuleForEveryOrganization")}
                     />
@@ -400,7 +437,13 @@ function FeaturesList({ tenant }: { tenant: Tenant }) {
                     i18nKey="index.featuresApplyTo"
                     values={{ name: tenant.name }}
                     components={{
-                        link: <Anchor component={Link} href="/platform/features" size="sm" />,
+                        link: (
+                            <Anchor
+                                component={Link}
+                                href={url.GET("/platform/features")}
+                                size="sm"
+                            />
+                        ),
                     }}
                 />
             </Text>
@@ -431,7 +474,11 @@ function FeaturesList({ tenant }: { tenant: Tenant }) {
                             aria-label={t("index.for", { label: feature.label, name: tenant.name })}
                             onChange={(event) =>
                                 router.put(
-                                    `/platform/tenants/${tenant.id}/features/${encodeURIComponent(feature.name)}`,
+                                    url.PUT("/platform/tenants/{tenant}/features/{feature}", {
+                                        params: {
+                                            path: { tenant: tenant.id, feature: feature.name },
+                                        },
+                                    }),
                                     { active: event.currentTarget.checked },
                                     { preserveScroll: true, preserveState: true },
                                 )
@@ -531,7 +578,7 @@ export default function PlatformTenantsIndex(props: PageProps) {
             : undefined;
     const [search, setSearch] = useState(props.filters.search);
     const searchLater = useDebouncedCallback((term: string) => {
-        router.get("/platform/tenants", term.trim() ? { search: term.trim() } : {}, {
+        router.get(url.GET("/platform/tenants"), term.trim() ? { search: term.trim() } : {}, {
             preserveState: true,
             preserveScroll: true,
             replace: true,

@@ -12,6 +12,7 @@ use laravel::http::StatusCode;
 use laravel::model::create;
 use serde_json::json;
 
+use crate::http::handlers::workflows::approvals_page;
 use crate::models::{
     AuditActorType, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
     DocumentWorkflowRecall, DocumentWorkflowReminder, NotificationType, RecallStatus, User, WorkflowAction,
@@ -116,7 +117,7 @@ async fn tell_everyone_involved(workflow: &DocumentWorkflow, actor: &User, reaso
                 "{} cancelled “{}”, so it no longer needs anyone's signature: {reason}",
                 actor.name, workflow.name
             ),
-            path: Some(format!("/workflows/{}/approvals", workflow.id)),
+            path: Some(approvals_page::path(workflow)),
         },
     )
     .await

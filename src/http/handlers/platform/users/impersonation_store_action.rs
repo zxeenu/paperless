@@ -9,6 +9,7 @@ use route_macros::post;
 use super::super::membership_tenant;
 use crate::config::domains::Domains;
 use crate::http::cross_domain::url_on;
+use crate::http::handlers::impersonation;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::impersonation::{Handoff, issue_handoff};
 use crate::models::User;
@@ -52,17 +53,13 @@ pub async fn handler(
         impersonator_id: admin.id,
         user_id: target.id,
         tenant_id: tenant.id,
-        return_url: url_on(
-            &current_url,
-            &domains.platform,
-            &format!("/platform/users/{}", target.id),
-        ),
+        return_url: url_on(&current_url, &domains.platform, &super::show_page::path(&target)),
     })
     .await?;
 
     Ok(inertia.location(url_on(
         &current_url,
         &tenant.domain,
-        &format!("/impersonation/handoff/{token}"),
+        &impersonation::handoff_page::path(&token),
     )))
 }

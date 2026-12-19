@@ -229,7 +229,10 @@ impl DynamicPlatformConfig {
 
         if chosen.is_empty() {
             let app_url = laravel::config().app.url.trim_end_matches('/').to_string();
-            return Ok(format!("{app_url}/login"));
+            return Ok(format!(
+                "{app_url}{}",
+                crate::http::handlers::public::login_page::path()
+            ));
         }
 
         Ok(chosen)

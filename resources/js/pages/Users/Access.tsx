@@ -4,6 +4,7 @@ import { IconArrowLeft } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import AccessManager from "@/components/AccessManager";
 import PageHeader from "@/components/PageHeader";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["UserAccessPageProps"];
@@ -13,7 +14,7 @@ export default function UserAccess(props: PageProps) {
 
     return (
         <Stack gap="lg">
-            <Anchor component={Link} href="/users" size="sm">
+            <Anchor component={Link} href={url.GET("/users")} size="sm">
                 <Group gap={4}>
                     <IconArrowLeft size={14} />
                     {t("access.backToUsers")}
@@ -30,10 +31,20 @@ export default function UserAccess(props: PageProps) {
                 access={props.access}
                 canDelete={props.can_delete}
                 routes={{
-                    assignRole: `/users/${props.user.id}/role-assignments`,
-                    grantPermission: `/users/${props.user.id}/permission-assignments`,
-                    roleAssignment: (id) => `/role-assignments/${id}`,
-                    permissionAssignment: (id) => `/permission-assignments/${id}`,
+                    assignRole: url.POST("/users/{user}/role-assignments", {
+                        params: { path: { user: props.user.id } },
+                    }),
+                    grantPermission: url.POST("/users/{user}/permission-assignments", {
+                        params: { path: { user: props.user.id } },
+                    }),
+                    roleAssignment: (id) =>
+                        url.PATCH("/role-assignments/{role_assignment}", {
+                            params: { path: { role_assignment: id } },
+                        }),
+                    permissionAssignment: (id) =>
+                        url.PATCH("/permission-assignments/{permission_assignment}", {
+                            params: { path: { permission_assignment: id } },
+                        }),
                 }}
             />
         </Stack>

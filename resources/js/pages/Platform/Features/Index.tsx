@@ -22,6 +22,7 @@ import { EnglishText } from "@/components/EnglishText";
 import PageHeader from "@/components/PageHeader";
 import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["PlatformFeaturesPageProps"];
@@ -80,14 +81,14 @@ function TypesetTrailGuide() {
                         <Trans
                             t={t}
                             i18nKey="index.trailGuideLanguage"
-                            components={{ link: link("/platform/languages") }}
+                            components={{ link: link(url.GET("/platform/languages")) }}
                         />
                     </List.Item>
                     <List.Item>
                         <Trans
                             t={t}
                             i18nKey="index.trailGuideSettings"
-                            components={{ link: link("/platform/settings") }}
+                            components={{ link: link(url.GET("/platform/settings")) }}
                         />
                     </List.Item>
                     <List.Item>{t("index.trailGuideNames")}</List.Item>
@@ -157,7 +158,9 @@ export default function PlatformFeaturesIndex({
                                             </Text>
                                         </Stack>
                                         <FeatureSwitch
-                                            path={`/platform/features/${encodeURIComponent(feature.name)}`}
+                                            path={url.PUT("/platform/features/{feature}", {
+                                                params: { path: { feature: feature.name } },
+                                            })}
                                             active={feature.active}
                                             label={
                                                 feature.active
@@ -224,7 +227,18 @@ export default function PlatformFeaturesIndex({
                                                     </Table.Td>
                                                     <Table.Td>
                                                         <FeatureSwitch
-                                                            path={`/platform/tenants/${organization.tenant.id}/features/${encodeURIComponent(feature.name)}`}
+                                                            path={url.PUT(
+                                                                "/platform/tenants/{tenant}/features/{feature}",
+                                                                {
+                                                                    params: {
+                                                                        path: {
+                                                                            tenant: organization
+                                                                                .tenant.id,
+                                                                            feature: feature.name,
+                                                                        },
+                                                                    },
+                                                                },
+                                                            )}
                                                             active={organization.active}
                                                             label={t("index.for", {
                                                                 label: feature.label,

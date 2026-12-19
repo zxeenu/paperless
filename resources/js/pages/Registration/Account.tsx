@@ -4,6 +4,7 @@ import { IconArrowRight, IconLock, IconMail, IconUser } from "@tabler/icons-reac
 import { useTranslation } from "react-i18next";
 import { solidButton } from "@/components/Brand";
 import RegistrationLayout from "@/layouts/RegistrationLayout";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["RegistrationAccountProps"];
@@ -21,7 +22,7 @@ export default function Account({ name, email }: PageProps) {
 
     function submit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        post("/register", { onFinish: () => reset("password", "password_confirmation") });
+        post(url.POST("/register"), { onFinish: () => reset("password", "password_confirmation") });
     }
 
     return (

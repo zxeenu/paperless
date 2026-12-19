@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { ink, muted, solidButton } from "@/components/Brand";
 import RegistrationLayout from "@/layouts/RegistrationLayout";
 import { api } from "@/lib/api";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["RegistrationOrganizationProps"];
@@ -44,7 +45,7 @@ export default function Organization({ platform_domain: platformDomain }: PagePr
 
     function submit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        post("/register/organization");
+        post(url.POST("/register/organization"));
     }
 
     return (

@@ -19,6 +19,7 @@ import { IconPencil, IconPlus } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import PageHeader from "@/components/PageHeader";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["PlatformLanguagesPageProps"];
@@ -41,8 +42,14 @@ function LanguageForm({ language, onDone }: { language: LanguageItem | null; onD
         event.preventDefault();
         const visit = { preserveScroll: true, onSuccess: onDone };
 
-        if (language) form.patch(`/platform/languages/${language.id}`, visit);
-        else form.post("/platform/languages", visit);
+        if (language)
+            form.patch(
+                url.PATCH("/platform/languages/{language}", {
+                    params: { path: { language: language.id } },
+                }),
+                visit,
+            );
+        else form.post(url.POST("/platform/languages"), visit);
     }
 
     return (
@@ -114,7 +121,9 @@ function EnabledSwitch({ language }: { language: LanguageItem }) {
             aria-label={t("languages.turnOnOrOff", { language: language.name })}
             onChange={(event) =>
                 router.patch(
-                    `/platform/languages/${language.id}`,
+                    url.PATCH("/platform/languages/{language}", {
+                        params: { path: { language: language.id } },
+                    }),
                     {
                         name: language.name,
                         native_name: language.native_name,

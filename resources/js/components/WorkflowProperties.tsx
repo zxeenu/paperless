@@ -9,6 +9,7 @@ import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBad
 import { api } from "@/lib/api";
 import { openDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 
 function Property({ label, children }: { label: string; children: ReactNode }) {
     return (
@@ -65,7 +66,9 @@ export default function WorkflowProperties({ workflowId }: { workflowId: string 
                 <Stack gap={4}>
                     <Anchor
                         component={Link}
-                        href={`/workflows/${data.id}/approvals`}
+                        href={url.GET("/workflows/{document_workflow}/approvals", {
+                            params: { path: { document_workflow: data.id } },
+                        })}
                         fw={600}
                         c="inherit"
                     >

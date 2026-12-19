@@ -8,6 +8,7 @@ import NotificationDeliveryFilters, {
 import NotificationDeliveryTable from "@/components/NotificationDeliveryTable";
 import NotificationSettingsGrid from "@/components/NotificationSettingsGrid";
 import PageHeader from "@/components/PageHeader";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["OrganizationNotificationsPageProps"];
@@ -24,7 +25,7 @@ export default function OrganizationNotifications(props: PageProps) {
 
     function visit(next: DeliveryFilterValues, page = 1) {
         router.get(
-            "/organization/notifications",
+            url.GET("/organization/notifications"),
             { ...deliveryFilterQuery(next), ...(page > 1 ? { page } : {}) },
             { preserveState: true, preserveScroll: true, replace: true },
         );
@@ -56,7 +57,11 @@ export default function OrganizationNotifications(props: PageProps) {
 
             <NotificationDeliveryTable
                 deliveries={props.deliveries}
-                retryPath={(delivery) => `/notification-deliveries/${delivery.id}/retries`}
+                retryPath={(delivery) =>
+                    url.POST("/notification-deliveries/{notification_delivery}/retries", {
+                        params: { path: { notification_delivery: delivery.id } },
+                    })
+                }
             />
 
             {props.last_page > 1 && (

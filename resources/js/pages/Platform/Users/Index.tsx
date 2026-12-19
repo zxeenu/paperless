@@ -18,6 +18,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import PageHeader from "@/components/PageHeader";
 import { formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["PlatformUsersPageProps"];
@@ -33,7 +34,7 @@ export default function PlatformUsersIndex(props: PageProps) {
         const tenantId = next.tenant_id === undefined ? filters.tenant_id : next.tenant_id;
 
         router.get(
-            "/platform/users",
+            url.GET("/platform/users"),
             {
                 ...(term ? { search: term } : {}),
                 ...(tenantId ? { tenant_id: tenantId } : {}),
@@ -111,7 +112,9 @@ export default function PlatformUsersIndex(props: PageProps) {
                                             <Group gap={6} wrap="nowrap">
                                                 <Anchor
                                                     component={Link}
-                                                    href={`/platform/users/${user.id}`}
+                                                    href={url.GET("/platform/users/{user}", {
+                                                        params: { path: { user: user.id } },
+                                                    })}
                                                     size="sm"
                                                     fw={500}
                                                 >

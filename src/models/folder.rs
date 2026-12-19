@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use std::collections::BTreeMap;
 
+use crate::http::handlers::folders::folder_page;
 use crate::models::permission::allow_with;
 use crate::models::user_log::change;
 use crate::models::{
@@ -398,7 +399,7 @@ impl Folder {
                     self.name,
                     named(previous_owner_id)
                 ),
-                path: Some(format!("/folders/{}", self.id)),
+                path: Some(folder_page::path(self)),
             },
         )
         .await?;

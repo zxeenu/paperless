@@ -2,6 +2,7 @@ use laravel::auth::Auth;
 use laravel::prelude::*;
 use route_macros::get;
 
+use crate::http::handlers::public::landing_page;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::impersonation::{IMPERSONATOR_SESSION_KEY, RETURN_URL_SESSION_KEY, redeem_handoff};
 use crate::models::{TenantUser, User};
@@ -47,5 +48,5 @@ pub async fn handler(auth: Auth<User>, session: Session, Params(token): Params<S
     session.put(RETURN_URL_SESSION_KEY, handoff.return_url);
     auth.login(&target).await?;
 
-    Ok(Redirect::to("/"))
+    Ok(Redirect::to(landing_page::path()))
 }

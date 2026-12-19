@@ -1,3 +1,4 @@
+use crate::http::handlers::two_factor_challenge;
 use crate::http::handlers::{dashboard, platform};
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::models::{Tenant, TenantUser, User};
@@ -79,7 +80,7 @@ pub async fn handler(auth: Auth<User>, session: Session, login: ValidRequest<Log
 
     if user.has_two_factor() {
         two_factor::start_challenge(&session, &user, login.remember);
-        return Ok(Redirect::to("/two-factor-challenge"));
+        return Ok(Redirect::to(two_factor_challenge::create_page::path()));
     }
 
     auth.login(&user).remember(login.remember).await?;

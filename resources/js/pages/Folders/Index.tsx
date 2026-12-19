@@ -17,6 +17,7 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import PageHeader from "@/components/PageHeader";
 import i18n from "@/i18n";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["FoldersPageProps"];
@@ -29,7 +30,7 @@ function NewFolderForm({ onDone }: { onDone: () => void }) {
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.post("/folders", { preserveScroll: true, onSuccess: onDone });
+        form.post(url.POST("/folders"), { preserveScroll: true, onSuccess: onDone });
     }
 
     return (
@@ -73,7 +74,7 @@ function FolderCard({ folder }: { folder: FolderItem }) {
     return (
         <Paper
             component={Link}
-            href={`/folders/${folder.id}`}
+            href={url.GET("/folders/{folder}", { params: { path: { folder: folder.id } } })}
             withBorder
             radius="sm"
             p="md"

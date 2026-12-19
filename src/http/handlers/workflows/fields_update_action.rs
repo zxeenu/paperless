@@ -12,6 +12,7 @@ use laravel::validation::{InvalidInput, ValidRequest, Validate};
 use route_macros::put;
 use serde::{Deserialize, Serialize};
 
+use super::review_page;
 use super::signature_placement_page::PlacementField;
 use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::messages::Message;
@@ -397,7 +398,7 @@ async fn tell_who_can_sign_now(
                 "Your signature boxes on “{}” are placed, so you can sign it now.",
                 workflow.name
             ),
-            path: Some(format!("/workflows/{}/review", workflow.id)),
+            path: Some(review_page::path(workflow)),
         },
     )
     .await

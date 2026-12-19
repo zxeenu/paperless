@@ -3,6 +3,7 @@
 use laravel::db::sqlx::types::uuid;
 use serde::Serialize;
 
+use crate::http::handlers::signature_images;
 use crate::models::UserSignatureDocument;
 
 #[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
@@ -26,7 +27,7 @@ pub async fn saved_signature(tenant_id: uuid::Uuid, user_id: uuid::Uuid) -> lara
 
     Ok(Some(SavedSignature {
         id: signature.id,
-        url: format!("/signatures/{}/image", signature.id),
+        url: signature_images::show_action::path(&signature),
         uploaded_at: signature.created_at.to_string(),
     }))
 }

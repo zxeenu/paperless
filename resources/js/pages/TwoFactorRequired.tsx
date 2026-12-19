@@ -4,6 +4,7 @@ import { IconLogout, IconShieldLock } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import { Card, PasswordAction, SetupSteps } from "@/components/TwoFactorSetup";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["TwoFactorPageProps"];
@@ -24,7 +25,7 @@ export default function TwoFactorRequired({ setup }: PageProps) {
                     color="gray"
                     size="sm"
                     leftSection={<IconLogout size={16} />}
-                    onClick={() => router.post("/logout")}
+                    onClick={() => router.post(url.POST("/logout"))}
                 >
                     {t("twoFactorRequired.signOut")}
                 </Button>
@@ -52,7 +53,7 @@ export default function TwoFactorRequired({ setup }: PageProps) {
                             <Card title={t("twoFactorRequired.startAgain")}>
                                 <PasswordAction
                                     method="delete"
-                                    url="/settings/two-factor"
+                                    action={url.DELETE("/settings/two-factor")}
                                     label={t("twoFactorRequired.cancelSetup")}
                                     color="gray"
                                 />
@@ -63,7 +64,7 @@ export default function TwoFactorRequired({ setup }: PageProps) {
                             <Text size="sm">{t("twoFactorRequired.enterYourPasswordTo")}</Text>
                             <PasswordAction
                                 method="post"
-                                url="/settings/two-factor"
+                                action={url.POST("/settings/two-factor")}
                                 label={t("twoFactorRequired.begin")}
                             />
                         </Card>

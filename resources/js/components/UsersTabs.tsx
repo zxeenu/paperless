@@ -2,10 +2,11 @@ import { router } from "@inertiajs/react";
 import { Tabs } from "@mantine/core";
 
 import i18n from "@/i18n";
+import { url } from "@/lib/url";
 
 const TABS = [
-    { value: "members", label: i18n.t("users:usersTabs.members"), href: "/users" },
-    { value: "removed", label: i18n.t("users:usersTabs.removed"), href: "/users/removed" },
+    { value: "members", label: i18n.t("users:usersTabs.members"), href: url.GET("/users") },
+    { value: "removed", label: i18n.t("users:usersTabs.removed"), href: url.GET("/users/removed") },
 ] as const;
 
 /** Switches the Users page between current members and people removed from the organization. */

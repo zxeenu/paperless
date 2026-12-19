@@ -16,6 +16,7 @@ import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type ForgotPasswordForm = components["schemas"]["ForgotPassword"];
@@ -29,7 +30,7 @@ export default function ForgotPassword({ organization_name, logo_url }: PageProp
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.post("/forgot-password", { onSuccess: () => form.reset() });
+        form.post(url.POST("/forgot-password"), { onSuccess: () => form.reset() });
     }
 
     return (
@@ -37,7 +38,7 @@ export default function ForgotPassword({ organization_name, logo_url }: PageProp
             <Box pos="absolute" top="var(--mantine-spacing-md)" left="var(--mantine-spacing-md)">
                 <Button
                     component={Link}
-                    href="/login"
+                    href={url.GET("/login")}
                     variant="subtle"
                     color="gray"
                     size="sm"

@@ -4,6 +4,7 @@ import { IconArrowBackUp, IconCheck, IconX } from "@tabler/icons-react";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type Workflow = components["schemas"]["ApprovalsWorkflow"];
@@ -19,7 +20,9 @@ export function RecallButton({ workflow }: { workflow: Workflow }) {
 
     function submit() {
         router.post(
-            `/workflows/${workflow.id}/recalls`,
+            url.POST("/workflows/{document_workflow}/recalls", {
+                params: { path: { document_workflow: workflow.id } },
+            }),
             { reason },
             {
                 preserveScroll: true,
@@ -92,7 +95,9 @@ function DecideRecall({ recall }: { recall: Recall }) {
 
     function submit() {
         router.put(
-            `/workflow-recalls/${recall.id}`,
+            url.PUT("/workflow-recalls/{document_workflow_recall}", {
+                params: { path: { document_workflow_recall: recall.id } },
+            }),
             { decision, comment: comment.trim() || null },
             {
                 preserveScroll: true,
@@ -203,9 +208,16 @@ export function RecallNotice({ workflow }: { workflow: Workflow }) {
                                 size="xs"
                                 variant="default"
                                 onClick={() =>
-                                    router.delete(`/workflow-recalls/${recall.id}`, {
-                                        preserveScroll: true,
-                                    })
+                                    router.delete(
+                                        url.DELETE("/workflow-recalls/{document_workflow_recall}", {
+                                            params: {
+                                                path: { document_workflow_recall: recall.id },
+                                            },
+                                        }),
+                                        {
+                                            preserveScroll: true,
+                                        },
+                                    )
                                 }
                             >
                                 {t("workflowRecall.withdrawRequest")}

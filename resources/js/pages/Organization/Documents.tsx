@@ -24,6 +24,7 @@ import PageHeader from "@/components/PageHeader";
 import WorkflowSummary from "@/components/WorkflowSummary";
 import { downloadDocument } from "@/lib/documents";
 import { formatBytes, formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["OrganizationDocumentsPageProps"];
@@ -93,7 +94,7 @@ export default function OrganizationDocuments(props: PageProps) {
         const term = (next.search ?? search).trim();
 
         router.get(
-            "/organization/documents",
+            url.GET("/organization/documents"),
             {
                 ...(owner ? { owner } : {}),
                 ...(term ? { search: term } : {}),

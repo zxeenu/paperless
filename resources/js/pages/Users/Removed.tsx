@@ -7,6 +7,7 @@ import PageHeader from "@/components/PageHeader";
 import UsersTabs from "@/components/UsersTabs";
 import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["RemovedUsersPageProps"];
@@ -54,7 +55,12 @@ function reactivate(user: RemovedUser) {
             confirm: i18n.t("users:removed.reactivate2"),
             cancel: i18n.t("users:removed.cancel"),
         },
-        onConfirm: () => router.post(`/users/${user.id}/membership`, {}, { preserveScroll: true }),
+        onConfirm: () =>
+            router.post(
+                url.POST("/users/{user}/membership", { params: { path: { user: user.id } } }),
+                {},
+                { preserveScroll: true },
+            ),
     });
 }
 
@@ -144,7 +150,9 @@ export default function UsersRemoved(props: PageProps) {
                                                         variant="default"
                                                         leftSection={<IconHistory size={14} />}
                                                         component={Link}
-                                                        href={`/users/${user.id}/log`}
+                                                        href={url.GET("/users/{user}/log", {
+                                                            params: { path: { user: user.id } },
+                                                        })}
                                                     >
                                                         {t("removed.log")}
                                                     </Button>

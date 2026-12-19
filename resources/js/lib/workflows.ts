@@ -2,6 +2,7 @@ import { router } from "@inertiajs/react";
 import { modals } from "@mantine/modals";
 import i18n from "@/i18n";
 import { api } from "@/lib/api";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 export type WorkflowStatus = components["schemas"]["WorkflowStatus"];
 export type WorkflowType = components["schemas"]["WorkflowType"];
@@ -81,7 +82,13 @@ export function discardWorkflow(workflow: { id: string; subject: string }) {
             cancel: i18n.t("workflows:workflows.keepIt"),
         },
         confirmProps: { color: "red" },
-        onConfirm: () => router.delete(`/workflows/${workflow.id}`, { preserveScroll: true }),
+        onConfirm: () =>
+            router.delete(
+                url.DELETE("/workflows/{document_workflow}", {
+                    params: { path: { document_workflow: workflow.id } },
+                }),
+                { preserveScroll: true },
+            ),
     });
 }
 

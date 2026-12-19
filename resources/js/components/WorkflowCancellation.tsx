@@ -4,6 +4,7 @@ import { IconBan } from "@tabler/icons-react";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type Workflow = components["schemas"]["ApprovalsWorkflow"];
@@ -18,7 +19,9 @@ export function CancelButton({ workflow }: { workflow: Workflow }) {
 
     function submit() {
         router.post(
-            `/workflows/${workflow.id}/cancellation`,
+            url.POST("/workflows/{document_workflow}/cancellation", {
+                params: { path: { document_workflow: workflow.id } },
+            }),
             { reason },
             {
                 preserveScroll: true,

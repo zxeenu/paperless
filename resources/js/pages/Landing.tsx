@@ -58,6 +58,7 @@ import {
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import LanguagePreviewToggle from "@/components/LanguagePreviewToggle";
 import i18n, { language } from "@/i18n";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 /**
@@ -618,7 +619,7 @@ function RegisterButton({ label, ...props }: { label?: string } & ButtonProps) {
     const { t } = useTranslation("public");
 
     return (
-        <Button component={Link} href="/register" {...props}>
+        <Button component={Link} href={url.GET("/register")} {...props}>
             {label ?? t("landing.createYourOrganization")}
         </Button>
     );
@@ -680,7 +681,7 @@ export default function Landing({
                         <Group gap="sm">
                             <Button
                                 component={Link}
-                                href="/login"
+                                href={url.GET("/login")}
                                 variant="subtle"
                                 radius="xl"
                                 visibleFrom="xs"

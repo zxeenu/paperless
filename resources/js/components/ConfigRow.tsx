@@ -10,6 +10,7 @@ import ConfigInput, {
     valueOf,
 } from "@/components/ConfigInput";
 import { EnglishText } from "@/components/EnglishText";
+import { url } from "@/lib/url";
 /** A setting as a row shows it: a platform setting, or an organization's own. */
 export type ConfigRowItem = {
     key: string;
@@ -24,18 +25,47 @@ export type ConfigRowItem = {
     is_set: boolean;
 };
 
+/** Where a setting is saved and reset, by its key. */
+export type ConfigRoutes = { save: (key: string) => string; reset: (key: string) => string };
+
+/** The routes of each level's settings: the organization's own, and the platform's. */
+export const configRoutes = {
+    organization: {
+        save: (key) => url.PUT("/organization/configs/{key}", { params: { path: { key } } }),
+        reset: (key) => url.DELETE("/organization/configs/{key}", { params: { path: { key } } }),
+    },
+    platform: {
+        save: (key) => url.PUT("/platform/configs/{key}", { params: { path: { key } } }),
+        reset: (key) => url.DELETE("/platform/configs/{key}", { params: { path: { key } } }),
+    },
+    platformRules: {
+        save: (key) => url.PUT("/platform/config-rules/{key}", { params: { path: { key } } }),
+        reset: (key) => url.DELETE("/platform/config-rules/{key}", { params: { path: { key } } }),
+    },
+    tenantRules: (tenant: string): ConfigRoutes => ({
+        save: (key) =>
+            url.PUT("/platform/tenants/{tenant}/config-rules/{key}", {
+                params: { path: { tenant, key } },
+            }),
+        reset: (key) =>
+            url.DELETE("/platform/tenants/{tenant}/config-rules/{key}", {
+                params: { path: { tenant, key } },
+            }),
+    }),
+} satisfies Record<string, ConfigRoutes | ((tenant: string) => ConfigRoutes)>;
+
 /**
- * One setting, with an input that suits its type. It's saved under `basePath`. With `locked`,
+ * One setting, with an input that suits its type. It's saved through `routes`. With `locked`,
  * set above this level, it's shown but can't be changed, and `locked` says why.
  */
 export default function ConfigRow({
     config,
-    basePath = "/organization/configs",
+    routes = configRoutes.organization,
     locked,
     resetLabel,
 }: {
     config: ConfigRowItem;
-    basePath?: string;
+    routes?: ConfigRoutes;
     locked?: string;
     resetLabel?: string;
 }) {
@@ -44,7 +74,6 @@ export default function ConfigRow({
     const [draft, setDraft] = useState<unknown>(() => draftOf(config.type, config.value));
     const [error, setError] = useState<string | undefined>();
     const [saving, setSaving] = useState(false);
-    const path = `${basePath}/${encodeURIComponent(config.key)}`;
 
     function save() {
         const value = valueOf(config.type, draft);
@@ -54,7 +83,7 @@ export default function ConfigRow({
         }
 
         router.put(
-            path,
+            routes.save(config.key),
             { value: value as never },
             {
                 preserveScroll: true,
@@ -67,7 +96,7 @@ export default function ConfigRow({
     }
 
     function reset() {
-        router.delete(path, {
+        router.delete(routes.reset(config.key), {
             preserveScroll: true,
             // What applies now comes from the page's reload.
             onSuccess: (page) => {

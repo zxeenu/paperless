@@ -4,6 +4,7 @@ use laravel::inertia::{HttpResponse, Inertia};
 use laravel::prelude::*;
 use route_macros::delete;
 
+use crate::http::handlers::users::users_page;
 use crate::impersonation::{IMPERSONATOR_SESSION_KEY, RETURN_URL_SESSION_KEY};
 use crate::models::{TenantUser, User};
 use crate::tenancy::current_tenant_id;
@@ -37,5 +38,5 @@ pub async fn handler(
         auth.logout().await?;
     }
 
-    Ok(inertia.location(return_url.as_deref().unwrap_or("/users")))
+    Ok(inertia.location(return_url.unwrap_or_else(users_page::path)))
 }

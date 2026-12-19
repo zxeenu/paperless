@@ -47,6 +47,7 @@ import { api } from "@/lib/api";
 import { downloadDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import { checkImageSize, IMAGE_SIZE_LIMIT } from "@/lib/images";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["SignaturesPageProps"];
@@ -99,7 +100,9 @@ function RequestState({ request, tab }: { request: SignatureRequest; tab: Tab })
         return (
             <Button
                 component={Link}
-                href={`/workflows/${request.workflow.id}/review`}
+                href={url.GET("/workflows/{document_workflow}/review", {
+                    params: { path: { document_workflow: request.workflow.id } },
+                })}
                 size="xs"
                 variant="light"
             >
@@ -164,7 +167,12 @@ const requestActions: ActionSection<SignatureRequest>[] = [
                 key: "view",
                 label: i18n.t("signatures:index.viewDocument"),
                 icon: <IconEye size={16} />,
-                run: (request) => router.visit(`/workflows/${request.workflow.id}/review`),
+                run: (request) =>
+                    router.visit(
+                        url.GET("/workflows/{document_workflow}/review", {
+                            params: { path: { document_workflow: request.workflow.id } },
+                        }),
+                    ),
             },
             {
                 key: "download",
@@ -181,7 +189,12 @@ const requestActions: ActionSection<SignatureRequest>[] = [
                 key: "approvals",
                 label: i18n.t("signatures:index.viewApprovals"),
                 icon: <IconListCheck size={16} />,
-                run: (request) => router.visit(`/workflows/${request.workflow.id}/approvals`),
+                run: (request) =>
+                    router.visit(
+                        url.GET("/workflows/{document_workflow}/approvals", {
+                            params: { path: { document_workflow: request.workflow.id } },
+                        }),
+                    ),
             },
         ],
     },
@@ -214,7 +227,9 @@ function RequestRow({ request, tab }: { request: SignatureRequest; tab: Tab }) {
                         <Box>
                             <Anchor
                                 component={Link}
-                                href={`/workflows/${request.workflow.id}/review`}
+                                href={url.GET("/workflows/{document_workflow}/review", {
+                                    params: { path: { document_workflow: request.workflow.id } },
+                                })}
                                 size="sm"
                                 fw={500}
                                 lineClamp={1}
@@ -492,7 +507,7 @@ export default function SignaturesIndex(props: PageProps) {
         const nextTab = next.tab ?? tab;
 
         router.get(
-            "/signatures",
+            url.GET("/signatures"),
             {
                 ...(nextTab !== "waiting" ? { tab: nextTab } : {}),
                 ...(next.page && next.page > 1 ? { page: next.page } : {}),

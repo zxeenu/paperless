@@ -3,6 +3,7 @@ import { Button, Group, Select, Stack, Text } from "@mantine/core";
 import { useState } from "react";
 
 import { useTranslation } from "react-i18next";
+import { url } from "@/lib/url";
 /** The organization's timezone, chosen from every IANA name. */
 export default function TimezoneForm({
     timezone,
@@ -19,7 +20,7 @@ export default function TimezoneForm({
 
     function save() {
         router.put(
-            "/organization/timezone",
+            url.PUT("/organization/timezone"),
             { timezone: value },
             {
                 preserveScroll: true,

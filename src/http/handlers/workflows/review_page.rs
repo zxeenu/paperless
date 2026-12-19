@@ -9,6 +9,7 @@ use serde::Serialize;
 
 use super::approval::electronic_signature::{self, ElectronicSignatureReview};
 use super::approvals_page::{ApprovalLevel, approval_levels};
+use crate::http::handlers::document_files;
 use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::{
     ConfigKey, Document, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, DynamicTenantConfig,
@@ -138,7 +139,7 @@ pub async fn handler(
             },
             document: ReviewDocument {
                 id: document.id,
-                url: format!("/documents/{}/file", document.id),
+                url: document_files::show_action::path(&document),
                 original_filename: document.original_filename,
             },
             participation: ReviewParticipation {

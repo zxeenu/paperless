@@ -1,7 +1,9 @@
+import { url } from "@/lib/url";
+
 /** Saves a file the app serves as an attachment, without leaving the page. */
-function save(url: string) {
+function save(href: string) {
     const link = document.createElement("a");
-    link.href = url;
+    link.href = href;
     link.rel = "noopener";
     document.body.append(link);
     link.click();
@@ -10,7 +12,9 @@ function save(url: string) {
 
 /** The document's PDF, served by the app, which checks access and logs each request. */
 export function documentFileUrl(documentId: string, download = false) {
-    return `/documents/${documentId}/file${download ? "?download=true" : ""}`;
+    return url.GET("/documents/{document}/file", {
+        params: { path: { document: documentId }, query: download ? { download } : {} },
+    });
 }
 
 /** Opens the document's PDF in a new tab. */
@@ -25,7 +29,11 @@ export function downloadDocument(documentId: string) {
 
 /** Saves an approved workflow's signed copy under its name. */
 export function downloadSignedDocument(workflowId: string) {
-    save(`/workflows/${workflowId}/signed-document/file?download=true`);
+    save(
+        url.GET("/workflows/{document_workflow}/signed-document/file", {
+            params: { path: { document_workflow: workflowId }, query: { download: true } },
+        }),
+    );
 }
 
 /** Links to the documents page with this hash open its upload drawer. */

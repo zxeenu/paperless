@@ -33,6 +33,7 @@ import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBad
 import WorkflowProgress from "@/components/WorkflowProgress";
 import { downloadDocument, downloadSignedDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 import { discardWorkflow, WORKFLOW_STATUSES, type WorkflowStatus } from "@/lib/workflows";
 import type { components } from "@/types/api";
 
@@ -54,7 +55,9 @@ function WorkflowName({ workflow }: { workflow: Workflow }) {
         <Stack gap={2}>
             <Anchor
                 component={Link}
-                href={`/workflows/${workflow.id}/approvals`}
+                href={url.GET("/workflows/{document_workflow}/approvals", {
+                    params: { path: { document_workflow: workflow.id } },
+                })}
                 size="sm"
                 fw={500}
                 lineClamp={1}
@@ -103,7 +106,12 @@ export default function OrganizationWorkflows(props: PageProps) {
                     key: "approvals",
                     label: t("workflows.viewApprovals"),
                     icon: <IconListCheck size={16} />,
-                    run: (workflow) => router.visit(`/workflows/${workflow.id}/approvals`),
+                    run: (workflow) =>
+                        router.visit(
+                            url.GET("/workflows/{document_workflow}/approvals", {
+                                params: { path: { document_workflow: workflow.id } },
+                            }),
+                        ),
                 },
                 {
                     key: "download",
@@ -141,7 +149,7 @@ export default function OrganizationWorkflows(props: PageProps) {
         const term = (next.search ?? search).trim();
 
         router.get(
-            "/organization/workflows",
+            url.GET("/organization/workflows"),
             {
                 ...(status ? { status } : {}),
                 ...(owner ? { owner } : {}),

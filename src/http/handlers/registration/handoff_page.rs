@@ -3,6 +3,7 @@ use laravel::prelude::*;
 use route_macros::get;
 
 use crate::features;
+use crate::http::handlers::public::landing_page;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::models::{TenantUser, User};
 use crate::registration::redeem_handoff;
@@ -36,5 +37,5 @@ pub async fn handler(auth: Auth<User>, Params(token): Params<String>) -> laravel
     let user = User::find_or_fail(handoff.user_id).await?;
     auth.login(&user).await?;
 
-    Ok(Redirect::to("/"))
+    Ok(Redirect::to(landing_page::path()))
 }

@@ -41,6 +41,7 @@ import WorkflowProgress from "@/components/WorkflowProgress";
 import i18n from "@/i18n";
 import { openDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["FolderPageProps"];
@@ -67,7 +68,10 @@ function AddDocumentsForm({
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.post(`/folders/${folder.id}/documents`, { preserveScroll: true, onSuccess: onDone });
+        form.post(
+            url.POST("/folders/{folder}/documents", { params: { path: { folder: folder.id } } }),
+            { preserveScroll: true, onSuccess: onDone },
+        );
     }
 
     return (
@@ -135,7 +139,10 @@ function ShareForm({
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.put(`/folders/${folder.id}/sharing`, { preserveScroll: true, onSuccess: onDone });
+        form.put(
+            url.PUT("/folders/{folder}/sharing", { params: { path: { folder: folder.id } } }),
+            { preserveScroll: true, onSuccess: onDone },
+        );
     }
 
     return (
@@ -270,7 +277,10 @@ function RenameForm({ folder, onDone }: { folder: Folder; onDone: () => void }) 
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.patch(`/folders/${folder.id}`, { preserveScroll: true, onSuccess: onDone });
+        form.patch(url.PATCH("/folders/{folder}", { params: { path: { folder: folder.id } } }), {
+            preserveScroll: true,
+            onSuccess: onDone,
+        });
     }
 
     return (
@@ -306,7 +316,10 @@ function deleteFolder(folder: Folder) {
             cancel: i18n.t("folders:show.cancel"),
         },
         confirmProps: { color: "red" },
-        onConfirm: () => router.delete(`/folders/${folder.id}`),
+        onConfirm: () =>
+            router.delete(
+                url.DELETE("/folders/{folder}", { params: { path: { folder: folder.id } } }),
+            ),
     });
 }
 
@@ -337,7 +350,14 @@ function WorkflowsTable({ workflows }: { workflows: FolderWorkflow[] }) {
                                     <Stack gap={2}>
                                         <Anchor
                                             component={Link}
-                                            href={`/workflows/${workflow.id}/approvals`}
+                                            href={url.GET(
+                                                "/workflows/{document_workflow}/approvals",
+                                                {
+                                                    params: {
+                                                        path: { document_workflow: workflow.id },
+                                                    },
+                                                },
+                                            )}
                                             size="sm"
                                             fw={500}
                                             lineClamp={1}
@@ -422,9 +442,14 @@ export default function FoldersShow({
                     icon: <IconFolderMinus size={16} />,
                     color: "red",
                     run: (document) =>
-                        router.delete(`/folders/${folder.id}/documents/${document.id}`, {
-                            preserveScroll: true,
-                        }),
+                        router.delete(
+                            url.DELETE("/folders/{folder}/documents/{document}", {
+                                params: { path: { folder: folder.id, document: document.id } },
+                            }),
+                            {
+                                preserveScroll: true,
+                            },
+                        ),
                 },
             ],
         },
@@ -433,7 +458,7 @@ export default function FoldersShow({
     return (
         <Stack gap="lg">
             <Breadcrumbs>
-                <Anchor component={Link} href="/folders" size="sm">
+                <Anchor component={Link} href={url.GET("/folders")} size="sm">
                     {t("show.folders")}
                 </Anchor>
                 <Text size="sm" fw={500}>
@@ -464,7 +489,9 @@ export default function FoldersShow({
                                 size="sm"
                                 variant="default"
                                 component={Link}
-                                href={`/folders/${folder.id}/history`}
+                                href={url.GET("/folders/{folder}/history", {
+                                    params: { path: { folder: folder.id } },
+                                })}
                                 leftSection={<IconHistory size={16} />}
                             >
                                 {t("show.history")}
