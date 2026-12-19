@@ -4,7 +4,7 @@ use laravel::db::sqlx::types::uuid;
 use laravel::model::{BelongsTo, create, model};
 use laravel::time::Timestamp;
 
-use crate::models::{Language, User};
+use crate::models::{DynamicTenantConfig, Language, User};
 
 /// A person's name written in another language, one per language. Only they set it.
 #[model]
@@ -62,6 +62,13 @@ impl UserAlias {
             .collect())
     }
 
+    /// The person's names in the languages the organization uses now, by language code, as a
+    /// history record keeps them (`{"dv": "…"}`); `None` when there are none.
+    pub async fn recorded(user_id: uuid::Uuid, tenant_id: uuid::Uuid) -> laravel::Result<Option<serde_json::Value>> {
+        let names = UserAlias::of(user_id).await?;
+        Ok(recorded(names, &DynamicTenantConfig::extra_languages(tenant_id).await?))
+    }
+
     /// Sets the person's name in `code`, or with `None` removes it.
     pub async fn set(user_id: uuid::Uuid, code: &str, name: Option<&str>) -> laravel::Result<()> {
         let existing = UserAlias::query()
@@ -89,4 +96,15 @@ impl UserAlias {
 
         Ok(())
     }
+}
+
+/// `names` in `languages` only, as a JSON object by language code; `None` when none are left.
+pub(crate) fn recorded(names: BTreeMap<String, String>, languages: &[String]) -> Option<serde_json::Value> {
+    let kept: serde_json::Map<String, serde_json::Value> = names
+        .into_iter()
+        .filter(|(code, _)| languages.contains(code))
+        .map(|(code, name)| (code, serde_json::Value::String(name)))
+        .collect();
+
+    (!kept.is_empty()).then_some(serde_json::Value::Object(kept))
 }

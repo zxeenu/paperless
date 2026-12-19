@@ -77,6 +77,9 @@ pub struct DocumentWorkflowParticipant {
     /// The signatory's name and email when they decided, kept because either can change later.
     pub decided_name: Option<String>,
     pub decided_email: Option<String>,
+    /// Their name in the organization's other languages when they decided, by language code
+    /// (`{"dv": "…"}`); `None` when there were none.
+    pub decided_aliases: Option<serde_json::Value>,
     pub rejection_reason: Option<String>,
     /// How they proved it was them when deciding; `None` for not at all.
     pub identity_confirmed_with: Option<IdentityConfirmation>,

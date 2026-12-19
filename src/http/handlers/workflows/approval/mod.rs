@@ -12,7 +12,8 @@ use crate::events::workflows::WorkflowApproved;
 use crate::models::TenantOwned;
 use crate::models::{
     AuditActorType, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    IdentityConfirmation, NotificationType, ParticipantStatus, User, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
+    IdentityConfirmation, NotificationType, ParticipantStatus, User, UserAlias, WorkflowLevelStatus, WorkflowStatus,
+    WorkflowType,
 };
 use crate::notifications::{Notification, notify};
 
@@ -136,6 +137,7 @@ async fn approve(
         .decision_at(Some(laravel::now()))
         .decided_name(Some(actor.name.clone()))
         .decided_email(Some(actor.email.clone()))
+        .decided_aliases(UserAlias::recorded(actor.id, participant.tenant_id).await?)
         .identity_confirmed_with(confirmed_with)
         .await?;
     laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
@@ -298,6 +300,7 @@ async fn reject(
         .decision_at(Some(now.clone()))
         .decided_name(Some(actor.name.clone()))
         .decided_email(Some(actor.email.clone()))
+        .decided_aliases(UserAlias::recorded(actor.id, participant.tenant_id).await?)
         .rejection_reason(Some(reason.clone()))
         .identity_confirmed_with(confirmed_with)
         .await?;

@@ -6,7 +6,7 @@ use model_macros::tenant_owned;
 use serde::{Deserialize, Serialize};
 
 use crate::impersonation::current_impersonator_id;
-use crate::models::{DocumentWorkflow, Tenant, User};
+use crate::models::{DocumentWorkflow, Tenant, TenantAlias, User, UserAlias};
 use crate::origin::current_origin;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
@@ -44,6 +44,11 @@ pub struct DocumentWorkflowAuditLog {
     pub impersonator_email: Option<String>,
     pub tenant_name: Option<String>,
     pub tenant_domain: Option<String>,
+    /// The same names in the other languages the organization used then, by language code
+    /// (`{"dv": "…"}`); `None` when there were none.
+    pub actor_aliases: Option<serde_json::Value>,
+    pub impersonator_aliases: Option<serde_json::Value>,
+    pub tenant_aliases: Option<serde_json::Value>,
 
     /// Where a person's action came from; `None` for Paperless's own entries.
     pub ip_address: Option<String>,
@@ -241,18 +246,34 @@ impl Hooks for DocumentWorkflowAuditLog {
         if let Some(&Some(user_id)) = log.get(DocumentWorkflowAuditLog::user_id)
             && let Some(user) = User::find(user_id).await?
         {
+            if let Some(&tenant_id) = log.get(DocumentWorkflowAuditLog::tenant_id) {
+                log.set(
+                    DocumentWorkflowAuditLog::actor_aliases,
+                    UserAlias::recorded(user.id, tenant_id).await?,
+                );
+            }
             log.set(DocumentWorkflowAuditLog::actor_name, Some(user.name));
             log.set(DocumentWorkflowAuditLog::actor_email, Some(user.email));
         }
         if let Some(&Some(impersonator_id)) = log.get(DocumentWorkflowAuditLog::impersonator_id)
             && let Some(impersonator) = User::find(impersonator_id).await?
         {
+            if let Some(&tenant_id) = log.get(DocumentWorkflowAuditLog::tenant_id) {
+                log.set(
+                    DocumentWorkflowAuditLog::impersonator_aliases,
+                    UserAlias::recorded(impersonator.id, tenant_id).await?,
+                );
+            }
             log.set(DocumentWorkflowAuditLog::impersonator_name, Some(impersonator.name));
             log.set(DocumentWorkflowAuditLog::impersonator_email, Some(impersonator.email));
         }
         if let Some(&tenant_id) = log.get(DocumentWorkflowAuditLog::tenant_id)
             && let Some(tenant) = Tenant::find(tenant_id).await?
         {
+            log.set(
+                DocumentWorkflowAuditLog::tenant_aliases,
+                TenantAlias::recorded(tenant.id).await?,
+            );
             log.set(DocumentWorkflowAuditLog::tenant_name, Some(tenant.name));
             log.set(DocumentWorkflowAuditLog::tenant_domain, Some(tenant.domain));
         }

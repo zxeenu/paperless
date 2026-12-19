@@ -5,8 +5,8 @@ use app::events::notifications::InboxNotificationArrived;
 use app::events::workflows::WorkflowApproved;
 use app::models::{
     ConfigKey, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
-    DocumentWorkflowFieldValue, DocumentWorkflowLevel, DocumentWorkflowParticipant, DynamicTenantConfig,
-    ParticipantStatus, Tenant, TenantUser, User, UserAlias, UserSignatureDocument, WorkflowFieldType,
+    DocumentWorkflowFieldValue, DocumentWorkflowLevel, DocumentWorkflowParticipant, DynamicTenantConfig, Language,
+    ParticipantStatus, Tenant, TenantAlias, TenantUser, User, UserAlias, UserSignatureDocument, WorkflowFieldType,
     WorkflowLevelStatus, WorkflowStatus,
 };
 use laravel::broadcast;
@@ -725,6 +725,59 @@ async fn signatories_need_a_name_in_the_audit_trails_language_to_decide(app: App
     decide(&app, &running, &running.first, json!({ "decision": "approve" }))
         .await
         .assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn decisions_and_their_history_keep_names_in_the_organizations_languages_as_they_were(
+    app: Application,
+) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+    Language::factory()
+        .state(|language, _| language.code("ar".to_string()).name("Arabic".to_string()))
+        .create()
+        .await?;
+    // The organization uses Dhivehi only, so a name in Arabic isn't kept.
+    DynamicTenantConfig::set(
+        running.tenant.id,
+        ConfigKey::ExtraLanguages,
+        json!(["dv"]),
+        running.first.id,
+    )
+    .await?;
+    UserAlias::set(running.first.id, "dv", Some("އޭޑާ")).await?;
+    UserAlias::set(running.first.id, "ar", Some("آدا")).await?;
+    TenantAlias::set(running.tenant.id, "dv", Some("އެކްމީ")).await?;
+
+    decide(&app, &running, &running.first, json!({ "decision": "approve" }))
+        .await
+        .assert_ok();
+
+    // Renamed afterwards: the history keeps what they were.
+    UserAlias::set(running.first.id, "dv", Some("އެލިސް")).await?;
+    TenantAlias::set(running.tenant.id, "dv", None).await?;
+
+    let decided = participant(&running, &running.first).await?;
+    assert_eq!(decided.decided_aliases, Some(json!({ "dv": "އޭޑާ" })));
+
+    let entry = DocumentWorkflowAuditLog::query()
+        .filter(
+            DocumentWorkflowAuditLog::document_workflow_id.eq(running.workflow.id)
+                & DocumentWorkflowAuditLog::action.eq("participant.approved"),
+        )
+        .first()
+        .await?
+        .expect("the approval is in the history");
+    assert_eq!(entry.actor_aliases, Some(json!({ "dv": "އޭޑާ" })));
+    assert_eq!(entry.tenant_aliases, Some(json!({ "dv": "އެކްމީ" })));
+    assert_eq!(entry.impersonator_aliases, None);
+
+    // Someone with no names in the organization's languages gets none recorded.
+    decide(&app, &running, &running.second, json!({ "decision": "approve" }))
+        .await
+        .assert_ok();
+    assert_eq!(participant(&running, &running.second).await?.decided_aliases, None);
 
     Ok(())
 }

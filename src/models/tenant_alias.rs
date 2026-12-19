@@ -5,7 +5,7 @@ use laravel::model::{BelongsTo, create, model};
 use laravel::time::Timestamp;
 use model_macros::tenant_owned;
 
-use crate::models::{Language, Tenant};
+use crate::models::{DynamicTenantConfig, Language, Tenant};
 
 /// The organization's name written in another language it uses, one per language.
 #[tenant_owned]
@@ -54,6 +54,16 @@ impl TenantAlias {
         }
 
         Ok(())
+    }
+
+    /// The organization's names in the languages it uses now, by language code, as a history
+    /// record keeps them (`{"dv": "…"}`); `None` when there are none.
+    pub async fn recorded(tenant_id: uuid::Uuid) -> laravel::Result<Option<serde_json::Value>> {
+        let names = TenantAlias::of(tenant_id).await?;
+        Ok(super::user_alias::recorded(
+            names,
+            &DynamicTenantConfig::extra_languages(tenant_id).await?,
+        ))
     }
 
     /// Sets the organization's name in `code`, or with `None` removes it.

@@ -127,8 +127,7 @@ Next once the pilot gate is passed, ahead of the rest of `docs/backlog.md`.
 
 Organizations choose extra languages, Dhivehi first; that one setting allows names in them and offers their interface. Groundwork everyone gets comes first.
 
-- [ ] **Aliases recorded with the history**, as names are: `actor_aliases`, `impersonator_aliases` and `tenant_aliases` on `document_workflow_audit_logs`, `decided_aliases` on participants, and the workflow creator's name and aliases (the signed copy's "Created by" reads the live name today). Changed in the create migrations, as nothing is live.
-- [ ] **The audit trail uses them:** write the signed copy's trail in `DynamicTenantConfig::audit_trail_languages`, one wholly separate trail per language (the `audit_trail.mode` and `audit_trail.language` settings exist; starting and deciding already require the names it needs).
+- [ ] **The audit trail uses them:** write the signed copy's trail in `DynamicTenantConfig::audit_trail_languages`, with the names the history kept (`actor_aliases`, `tenant_aliases`, `decided_aliases`; the creator's from the `workflow.created` entry, as "Created by" reads the live name today), one wholly separate trail per language (the `audit_trail.mode` and `audit_trail.language` settings exist; starting and deciding already require the names it needs).
 - [ ] **Notification language:** send every member's notifications, emails and Telegram messages in `DynamicTenantConfig::notification_language` (the `notifications.mode` and `notifications.language` settings exist, hidden from organizations by default; show them by default once this works). Needs the server-side translation below first.
 
 - [ ] **Groundwork, for everyone and without the flag:**

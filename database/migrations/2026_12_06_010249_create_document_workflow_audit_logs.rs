@@ -26,6 +26,11 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("impersonator_email").nullable();
             table.string("tenant_name").nullable();
             table.string("tenant_domain").nullable();
+            // The same names in the other languages the organization used then, by language code,
+            // such as `{"dv": "…"}`; empty when there were none.
+            table.json("actor_aliases").nullable();
+            table.json("impersonator_aliases").nullable();
+            table.json("tenant_aliases").nullable();
 
             // Where a person's action came from: the IP address and browser of their request.
             // Empty for Paperless's own entries.
