@@ -9,7 +9,7 @@ import {
 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { fixedInk, green, ink, muted, solidButton } from "@/components/Brand";
+import { fixedInk, green, ink, muted } from "@/components/Brand";
 import PdfVerifier from "@/components/PdfVerifier";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { language } from "@/i18n";
@@ -56,15 +56,9 @@ function Verdict({ found, children }: { found: boolean; children: ReactNode }) {
     );
 }
 
-/**
- * The public PDF checker in the landing page's style: its heading, the checker and what it does
- * and doesn't tell. Shown on its own page and over the landing page. Needs `brandPalette` above.
- */
-export default function VerifyPanel() {
+function usePoints() {
     const { t } = useTranslation("public");
-    const { tenant_id: tenantId } = useSharedPageProps();
-
-    const points = [
+    return [
         {
             icon: IconDeviceLaptop,
             title: t("verifyPdf.staysHere"),
@@ -81,86 +75,116 @@ export default function VerifyPanel() {
             text: t("verifyPdf.onlyTheDateText"),
         },
     ];
+}
+
+/** The heading and what the check is for, centred or set to the start. */
+export function VerifyHeading({ centered = true }: { centered?: boolean }) {
+    const { t } = useTranslation("public");
 
     return (
-        <Stack gap="xl">
-            <Stack gap="md" align="center" ta="center">
-                <Title
-                    order={1}
-                    c={ink}
-                    fz="clamp(2.4rem, 5vw, 3.6rem)"
-                    lh={thaana ? 1.5 : 1.05}
-                    fw={650}
-                    style={{ letterSpacing: thaana ? "normal" : "-.06em" }}
-                >
-                    <Trans
-                        t={t}
-                        i18nKey="verifyPdf.heading"
-                        components={{
-                            accent: (
-                                <Text
-                                    span
-                                    inherit
-                                    c="#668b5b"
-                                    style={{
-                                        fontFamily: "var(--font-serif)",
-                                        fontWeight: 400,
-                                        fontStyle: "italic",
-                                    }}
-                                />
-                            ),
-                        }}
-                    />
-                </Title>
-                <Text c={muted} fz={{ base: "md", md: "lg" }} lh={1.7} maw={540}>
-                    {t("verifyPdf.description")}
-                </Text>
-            </Stack>
-
-            <Box
-                p={{ base: "lg", md: "xl" }}
-                style={{
-                    borderRadius: 24,
-                    background: "var(--landing-card)",
-                    border: "1px solid var(--landing-border)",
-                    boxShadow: "0 24px 60px -32px rgba(24, 35, 31, .35)",
-                }}
+        <Stack
+            gap="md"
+            align={centered ? "center" : "flex-start"}
+            ta={centered ? "center" : undefined}
+        >
+            <Title
+                order={1}
+                c={ink}
+                fz="clamp(2.4rem, 5vw, 3.6rem)"
+                lh={thaana ? 1.5 : 1.05}
+                fw={650}
+                style={{ letterSpacing: thaana ? "normal" : "-.06em" }}
             >
-                <PdfVerifier check={check} buttonStyle={solidButton}>
-                    {(answer) =>
-                        answer.signed_copy ? (
-                            <Verdict found>
-                                {t("verifyPdf.isASignedCopy", {
-                                    approvedAt: formatDate(answer.signed_copy.approved_at),
-                                })}
-                            </Verdict>
-                        ) : (
-                            <Verdict found={false}>{t("verifyPdf.notASignedCopy")}</Verdict>
-                        )
-                    }
-                </PdfVerifier>
-            </Box>
+                <Trans
+                    t={t}
+                    i18nKey="verifyPdf.heading"
+                    components={{
+                        accent: (
+                            <Text
+                                span
+                                inherit
+                                c="#668b5b"
+                                style={{
+                                    fontFamily: "var(--font-serif)",
+                                    fontWeight: 400,
+                                    fontStyle: "italic",
+                                }}
+                            />
+                        ),
+                    }}
+                />
+            </Title>
+            <Text c={muted} fz={{ base: "md", md: "lg" }} lh={1.7} maw={540}>
+                {t("verifyPdf.description")}
+            </Text>
+        </Stack>
+    );
+}
 
-            {tenantId && (
-                <Text size="sm" c={muted} ta="center">
-                    {t("verifyPdf.signedIn")}{" "}
-                    <Anchor component={Link} href={url.GET("/verifications")} c={ink} fw={650}>
-                        {t("verifyPdf.checkItThere")}
-                    </Anchor>
-                </Text>
-            )}
+/** The checker in its card, with its answer. */
+export function VerifyChecker() {
+    const { t } = useTranslation("public");
 
-            <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="lg" mt="md">
-                {points.map(({ icon: Icon, title, text }) => (
-                    <Stack key={title} gap={8}>
-                        <ThemeIcon
-                            size={38}
-                            radius="md"
-                            variant="filled"
-                            style={{ background: "var(--landing-soft)", color: ink }}
-                        >
-                            <Icon size={20} />
-                        </ThemeIcon>
+    return (
+        <Box
+            p={{ base: "lg", md: "xl" }}
+            style={{
+                borderRadius: 24,
+                background: "var(--landing-card)",
+                border: "1px solid var(--landing-border)",
+                boxShadow: "0 24px 60px -32px rgba(24, 35, 31, .35)",
+            }}
+        >
+            <PdfVerifier check={check} brand>
+                {(answer) =>
+                    answer.signed_copy ? (
+                        <Verdict found>
+                            {t("verifyPdf.isASignedCopy", {
+                                approvedAt: formatDate(answer.signed_copy.approved_at),
+                            })}
+                        </Verdict>
+                    ) : (
+                        <Verdict found={false}>{t("verifyPdf.notASignedCopy")}</Verdict>
+                    )
+                }
+            </PdfVerifier>
+        </Box>
+    );
+}
+
+/** On an organization's domain, where to see a file's workflow once signed in. */
+export function VerifySignedInLink() {
+    const { t } = useTranslation("public");
+    const { tenant_id: tenantId } = useSharedPageProps();
+    if (!tenantId) return null;
+
+    return (
+        <Text size="sm" c={muted} ta="center">
+            {t("verifyPdf.signedIn")}{" "}
+            <Anchor component={Link} href={url.GET("/verifications")} c={ink} fw={650}>
+                {t("verifyPdf.checkItThere")}
+            </Anchor>
+        </Text>
+    );
+}
+
+/** What the check does and doesn't tell, side by side or one under another. */
+export function VerifyPoints({ stacked = false }: { stacked?: boolean }) {
+    const points = usePoints();
+
+    return (
+        <SimpleGrid cols={stacked ? 1 : { base: 1, sm: 3 }} spacing="lg">
+            {points.map(({ icon: Icon, title, text }) => (
+                <Group key={title} gap="md" align="flex-start" wrap="nowrap">
+                    <ThemeIcon
+                        size={38}
+                        radius="md"
+                        variant="filled"
+                        style={{ background: "var(--landing-soft)", color: ink, flexShrink: 0 }}
+                    >
+                        <Icon size={20} />
+                    </ThemeIcon>
+                    <Stack gap={4}>
                         <Text fw={700} c={ink}>
                             {title}
                         </Text>
@@ -168,8 +192,23 @@ export default function VerifyPanel() {
                             {text}
                         </Text>
                     </Stack>
-                ))}
-            </SimpleGrid>
+                </Group>
+            ))}
+        </SimpleGrid>
+    );
+}
+
+/**
+ * The public PDF checker in the landing page's style, all in one column: on its own page, and on
+ * small screens over the landing page. Needs `brandPalette` above.
+ */
+export default function VerifyPanel() {
+    return (
+        <Stack gap="xl">
+            <VerifyHeading />
+            <VerifyChecker />
+            <VerifySignedInLink />
+            <VerifyPoints />
         </Stack>
     );
 }

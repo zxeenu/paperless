@@ -1,7 +1,21 @@
-import { Button, Code, FileInput, Group, Stack, Text, TextInput } from "@mantine/core";
-import { IconFileTypePdf, IconShieldSearch } from "@tabler/icons-react";
-import { type CSSProperties, type FormEvent, type ReactNode, useState } from "react";
+import {
+    Button,
+    Code,
+    Divider,
+    FileButton,
+    Group,
+    Loader,
+    Stack,
+    Text,
+    TextInput,
+    ThemeIcon,
+} from "@mantine/core";
+import { IconFileTypePdf, IconShieldSearch, IconUpload } from "@tabler/icons-react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ghostButton, green, solidButton } from "@/components/Brand";
+import FileDropZone from "@/components/FileDropZone";
+import { formatBytes } from "@/lib/format";
 
 /** The file's SHA-256 in lowercase hex, worked out in the browser: the file isn't sent anywhere. */
 export async function sha256Of(file: File): Promise<string> {
@@ -13,6 +27,17 @@ export async function sha256Of(file: File): Promise<string> {
 
 const SHA256 = /^[0-9a-f]{64}$/;
 
+function isPdf(file: File): boolean {
+    return file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+}
+
+/** The landing page's palette for the drop zone, where `brandPalette` is set above. */
+const brandDrop = {
+    border: "var(--landing-border)",
+    active: "#668b5b",
+    activeBackground: "var(--landing-soft)",
+};
+
 /**
  * Checks a PDF, or a SHA-256 pasted in, with `check`, and shows `children` with its answer. Only
  * the hash leaves the browser.
@@ -20,12 +45,12 @@ const SHA256 = /^[0-9a-f]{64}$/;
 export default function PdfVerifier<Result>({
     check,
     children,
-    buttonStyle,
+    brand = false,
 }: {
     check: (sha256: string) => Promise<Result>;
     children: (result: Result) => ReactNode;
-    /** Styles the Check button, as the public pages' brand does. */
-    buttonStyle?: CSSProperties;
+    /** In the public pages' palette, which `brandPalette` sets above, rather than the app's theme. */
+    brand?: boolean;
 }) {
     const { t } = useTranslation("public");
     const [file, setFile] = useState<File | null>(null);
@@ -48,9 +73,15 @@ export default function PdfVerifier<Result>({
     }
 
     async function choose(chosen: File | null) {
-        setFile(chosen);
         setTyped("");
         setChecked(null);
+        setError(null);
+        if (chosen && !isPdf(chosen)) {
+            setFile(null);
+            setError(t("pdfVerifier.notAPdf", { name: chosen.name }));
+            return;
+        }
+        setFile(chosen);
         if (!chosen) return;
         if (!globalThis.crypto?.subtle) {
             setError(t("pdfVerifier.browserCantHash"));
@@ -72,22 +103,97 @@ export default function PdfVerifier<Result>({
 
     return (
         <Stack gap="md">
-            <FileInput
-                label={t("pdfVerifier.pdf")}
-                description={t("pdfVerifier.staysOnYourDevice")}
-                placeholder={t("pdfVerifier.chooseAPdf")}
-                accept="application/pdf"
-                leftSection={<IconFileTypePdf size={16} />}
-                value={file}
-                onChange={choose}
-                clearable
+            <FileDropZone
+                onFiles={([dropped]) => void choose(dropped)}
+                onRefuse={setError}
                 disabled={checking}
-            />
+                colors={brand ? brandDrop : undefined}
+                p="xl"
+                style={{
+                    borderRadius: brand ? 20 : undefined,
+                    background: brand ? "var(--landing-card-inner)" : undefined,
+                }}
+            >
+                {(dragging) => (
+                    <Stack
+                        align="center"
+                        justify="center"
+                        gap="sm"
+                        ta="center"
+                        mih={brand ? 240 : undefined}
+                        py="md"
+                    >
+                        <ThemeIcon
+                            size={64}
+                            radius={brand ? 999 : "xl"}
+                            variant={brand ? "filled" : "light"}
+                            style={
+                                brand
+                                    ? {
+                                          background: dragging ? green : "var(--landing-soft)",
+                                          color: dragging ? "#18231f" : "var(--landing-ink)",
+                                          transition: "background 150ms, transform 150ms",
+                                          transform: dragging ? "scale(1.08)" : undefined,
+                                      }
+                                    : undefined
+                            }
+                        >
+                            {checking ? (
+                                <Loader size={26} color="currentColor" />
+                            ) : file ? (
+                                <IconFileTypePdf size={30} />
+                            ) : (
+                                <IconUpload size={28} />
+                            )}
+                        </ThemeIcon>
+
+                        {file ? (
+                            <Stack gap={2} maw="100%">
+                                <Text fw={650} style={{ wordBreak: "break-all" }}>
+                                    {file.name}
+                                </Text>
+                                <Text size="sm" c="dimmed">
+                                    {formatBytes(file.size)}
+                                </Text>
+                            </Stack>
+                        ) : (
+                            <Text fw={650} size="lg">
+                                {dragging ? t("pdfVerifier.letGo") : t("pdfVerifier.dropAPdf")}
+                            </Text>
+                        )}
+
+                        <FileButton
+                            onChange={(chosen) => void choose(chosen)}
+                            accept="application/pdf"
+                        >
+                            {(props) => (
+                                <Button
+                                    {...props}
+                                    variant={brand ? "subtle" : "light"}
+                                    radius={brand ? "xl" : undefined}
+                                    style={brand ? ghostButton : undefined}
+                                    disabled={checking}
+                                >
+                                    {file
+                                        ? t("pdfVerifier.chooseAnother")
+                                        : t("pdfVerifier.chooseAPdf")}
+                                </Button>
+                            )}
+                        </FileButton>
+
+                        <Text size="xs" c="dimmed" maw={360}>
+                            {t("pdfVerifier.staysOnYourDevice")}
+                        </Text>
+                    </Stack>
+                )}
+            </FileDropZone>
+
+            <Divider label={t("pdfVerifier.or")} labelPosition="center" />
 
             <form onSubmit={submit}>
                 <Group align="flex-end" gap="xs" wrap="nowrap">
                     <TextInput
-                        label={t("pdfVerifier.orPasteItsSha256")}
+                        label={t("pdfVerifier.pasteItsSha256")}
                         placeholder={t("pdfVerifier.sha256Placeholder")}
                         value={typed}
                         onChange={(event) => setTyped(event.currentTarget.value)}
@@ -97,9 +203,9 @@ export default function PdfVerifier<Result>({
                     />
                     <Button
                         type="submit"
-                        variant={buttonStyle ? "filled" : "light"}
-                        radius={buttonStyle ? "xl" : undefined}
-                        style={buttonStyle}
+                        variant={brand ? "filled" : "light"}
+                        radius={brand ? "xl" : undefined}
+                        style={brand ? solidButton : undefined}
                         leftSection={<IconShieldSearch size={16} />}
                         loading={checking}
                     >

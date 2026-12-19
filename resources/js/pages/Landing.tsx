@@ -27,15 +27,21 @@ import {
     IconBell,
     IconBuildingSkyscraper,
     IconCheck,
+    IconClock,
     IconCloud,
     IconFileCertificate,
     IconFileText,
     IconFingerprint,
+    IconFolder,
     IconGitBranch,
     IconHistory,
+    IconKey,
+    IconLanguage,
     IconLock,
     IconMail,
     IconShieldCheck,
+    IconShieldLock,
+    IconShieldSearch,
     IconSignature,
     IconUserShare,
     IconUsers,
@@ -57,7 +63,7 @@ import {
 } from "@/components/Brand";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import LanguagePreviewToggle from "@/components/LanguagePreviewToggle";
-import VerifyPanel from "@/components/VerifyPanel";
+import VerifyShutters from "@/components/VerifyShutters";
 import i18n, { language } from "@/i18n";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
@@ -249,6 +255,30 @@ const features = [
         title: i18n.t("public:landing.notifiedAtTheRight"),
         description: i18n.t("public:landing.inTheAppAnd"),
     },
+    {
+        icon: IconFolder,
+        number: "05",
+        title: i18n.t("public:landing.foldersForEveryTeam"),
+        description: i18n.t("public:landing.foldersForEveryTeamText"),
+    },
+    {
+        icon: IconClock,
+        number: "06",
+        title: i18n.t("public:landing.timeToSign"),
+        description: i18n.t("public:landing.timeToSignText"),
+    },
+    {
+        icon: IconLanguage,
+        number: "07",
+        title: i18n.t("public:landing.inYourLanguages"),
+        description: i18n.t("public:landing.inYourLanguagesText"),
+    },
+    {
+        icon: IconShieldSearch,
+        number: "08",
+        title: i18n.t("public:landing.anyoneCanCheck"),
+        description: i18n.t("public:landing.anyoneCanCheckText"),
+    },
 ];
 
 /** What Paperless is for: approvals among an organization's own members. */
@@ -257,6 +287,7 @@ const fitFor = [
     i18n.t("public:landing.orderedApprovalLevelsWith"),
     i18n.t("public:landing.accountabilityInsideYourOrganization"),
     i18n.t("public:landing.anAuditTrailYou"),
+    i18n.t("public:landing.workingInMoreThanOneLanguage"),
 ];
 
 /** What it doesn't do today, so nobody adopts it for the wrong job. */
@@ -298,6 +329,21 @@ const trustPoints: { icon: typeof IconFileText; title: string; description: stri
         title: i18n.t("public:landing.noChangesMidProcess"),
         description: i18n.t("public:landing.aWorkflowCannotBe"),
     },
+    {
+        icon: IconShieldLock,
+        title: i18n.t("public:landing.uploadsScanned"),
+        description: i18n.t("public:landing.uploadsScannedText"),
+    },
+    {
+        icon: IconKey,
+        title: i18n.t("public:landing.twoFactor"),
+        description: i18n.t("public:landing.twoFactorText"),
+    },
+    {
+        icon: IconShieldSearch,
+        title: i18n.t("public:landing.copiesThatSayWhere"),
+        description: i18n.t("public:landing.copiesThatSayWhereText"),
+    },
 ];
 
 /** The supported way to use Paperless today. */
@@ -337,6 +383,10 @@ const faqs: { question: string; answer: string }[] = [
         answer: i18n.t("public:landing.yesForEachKind"),
     },
     {
+        question: i18n.t("public:landing.whatIfSomeoneDoesntSign"),
+        answer: i18n.t("public:landing.whatIfSomeoneDoesntSignAnswer"),
+    },
+    {
         question: i18n.t("public:landing.whatHappensWhenSomeone"),
         answer: i18n.t("public:landing.theWorkflowStopsAt"),
     },
@@ -355,6 +405,10 @@ const faqs: { question: string; answer: string }[] = [
     {
         question: i18n.t("public:landing.howCanSomeoneCheck"),
         answer: i18n.t("public:landing.paperlessRecordsTheSha"),
+    },
+    {
+        question: i18n.t("public:landing.whichLanguages"),
+        answer: i18n.t("public:landing.whichLanguagesAnswer"),
     },
     {
         question: i18n.t("public:landing.whoCanSeeOur"),
@@ -1531,33 +1585,12 @@ export default function Landing({
                 </Box>
             </Box>
             {/* `/verify` on this domain: the checker over the page, which closing goes back to. */}
-            <Modal
+            <VerifyShutters
                 opened={verifying}
                 onClose={() =>
                     router.visit(url.GET("/"), { preserveScroll: true, preserveState: true })
                 }
-                size="xl"
-                radius="lg"
-                centered
-                aria-label={t("verifyPdf.title")}
-                styles={{
-                    content: {
-                        ...brandPalette(isDark),
-                        background: paper,
-                        color: ink,
-                    },
-                    header: { background: paper },
-                    close: { color: ink },
-                }}
-            >
-                <Box
-                    data-mantine-color-scheme={computedColorScheme}
-                    px={{ base: 0, sm: "md" }}
-                    pb="md"
-                >
-                    <VerifyPanel />
-                </Box>
-            </Modal>
+            />
         </>
     );
 }

@@ -23,6 +23,8 @@ interface FileDropZoneProps extends BoxProps {
     disabled?: boolean;
     /** Rendered inside the zone; told whether a file is being dragged over it. */
     children: (dragging: boolean) => ReactNode;
+    /** The border and highlight, for pages with a palette of their own; the theme's by default. */
+    colors?: { border: string; active: string; activeBackground: string };
 }
 
 /** A dashed box that takes dropped files (one by default), highlighting while a file is dragged over it. */
@@ -32,6 +34,11 @@ export default function FileDropZone({
     onRefuse,
     disabled = false,
     children,
+    colors = {
+        border: "var(--mantine-color-default-border)",
+        active: "var(--mantine-primary-color-filled)",
+        activeBackground: "var(--mantine-primary-color-light)",
+    },
     style,
     ...boxProps
 }: FileDropZoneProps) {
@@ -92,11 +99,11 @@ export default function FileDropZone({
             }}
             onDrop={drop}
             style={{
-                // The caller's style first, so the drag highlight shows over a background it sets.
-                ...(typeof style === "object" ? style : {}),
-                border: `2px dashed ${dragging ? "var(--mantine-primary-color-filled)" : "var(--mantine-color-default-border)"}`,
                 borderRadius: "var(--mantine-radius-md)",
-                backgroundColor: dragging ? "var(--mantine-primary-color-light)" : undefined,
+                // The caller's style next, so the drag highlight shows over a background it sets.
+                ...(typeof style === "object" ? style : {}),
+                border: `2px dashed ${dragging ? colors.active : colors.border}`,
+                ...(dragging && { backgroundColor: colors.activeBackground }),
                 transition: "background-color 120ms, border-color 120ms",
             }}
         >

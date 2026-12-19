@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- Anyone can check whether a PDF is a signed copy Paperless issued, on the new Check a signed PDF page, without signing in; it only says when the approval finished. Signed in, "Check a PDF" also shows which of your organization's workflows a file belongs to, as its signed copy or its original. The file never leaves your device, and every signed copy's audit trail now says where to check it.
+- The home page describes what's new: folders, times to sign with reminders, English and Dhivehi, checking a signed copy, upload scanning and two-factor sign-in.
+- Anyone can check whether a PDF is a signed copy Paperless issued, by dropping it on the new Check a signed PDF page, without signing in; it only says when the approval finished. Signed in, "Check a PDF" also shows which of your organization's workflows a file belongs to, as its signed copy or its original. The file never leaves your device, and every signed copy's audit trail now says where to check it.
 - Signed copies get a new typeset audit trail. Platform admins can switch an organization back to the older one on the Features page, and forward again at any time; the page also explains how to set an organization up for audit trails in another language.
 - Each approval level now has a time to sign, 3 days unless you change it, and signatories who haven't decided are reminded half-way through. Leave it empty for no limit. Organizations can set the longest time a level may have on the Organization page.
 - A workflow's approvals page shows the languages its audit trail is written in.
