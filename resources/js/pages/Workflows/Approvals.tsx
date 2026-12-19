@@ -22,6 +22,7 @@ import {
     IconHistory,
     IconPencilCheck,
     IconRefresh,
+    IconSettings,
 } from "@tabler/icons-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -83,6 +84,41 @@ function Summary({ workflow, levels }: Pick<PageProps, "workflow" | "levels">) {
                     color={workflow.status === "rejected" ? "red" : "teal"}
                     radius="xl"
                 />
+            </Stack>
+        </Paper>
+    );
+}
+
+/** What the workflow saved from the organization's settings when it was created. */
+function Settings({ workflow }: Pick<PageProps, "workflow">) {
+    const { t, i18n } = useTranslation("workflows");
+
+    const languages = workflow.audit_trail_languages
+        .map((language) =>
+            language.code === "en"
+                ? t("approvals.english")
+                : language.code === i18n.language
+                  ? language.native_name
+                  : language.name,
+        )
+        .join(t("approvals.languageSeparator"));
+
+    return (
+        <Paper withBorder radius="sm" p="md">
+            <Stack gap="sm">
+                <Group gap="xs">
+                    <IconSettings size={18} stroke={1.5} />
+                    <Title order={5}>{t("approvals.settings")}</Title>
+                </Group>
+                <Box>
+                    <Text size="xs" c="dimmed">
+                        {t("approvals.auditTrailLanguages")}
+                    </Text>
+                    <Text size="sm">{languages}</Text>
+                </Box>
+                <Text size="xs" c="dimmed">
+                    {t("approvals.settingsSavedWhenCreated")}
+                </Text>
             </Stack>
         </Paper>
     );
@@ -455,7 +491,10 @@ export default function WorkflowApprovals({ workflow, levels, history }: PagePro
                 </Grid.Col>
 
                 <Grid.Col span={{ base: 12, md: 4 }}>
-                    <History history={history} />
+                    <Stack gap="lg">
+                        <Settings workflow={workflow} />
+                        <History history={history} />
+                    </Stack>
                 </Grid.Col>
             </Grid>
 

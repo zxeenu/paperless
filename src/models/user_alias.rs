@@ -4,7 +4,7 @@ use laravel::db::sqlx::types::uuid;
 use laravel::model::{BelongsTo, create, model};
 use laravel::time::Timestamp;
 
-use crate::models::{DynamicTenantConfig, Language, User};
+use crate::models::{Language, User};
 
 /// A person's name written in another language, one per language. Only they set it.
 #[model]
@@ -34,10 +34,10 @@ impl UserAlias {
             .collect())
     }
 
-    /// Refuses (`409`) someone without a name in each language besides English the organization's
-    /// audit trails are written in, since every signed copy records who decided.
-    pub async fn ensure_named_for_audit_trail(user_id: uuid::Uuid, tenant_id: uuid::Uuid) -> laravel::Result<()> {
-        let missing = UserAlias::missing_for_audit_trail(user_id, tenant_id).await?;
+    /// Refuses (`409`) someone without a name in each language besides English among an audit
+    /// trail's `languages`, since every signed copy records who decided.
+    pub async fn ensure_named_for_audit_trail(user_id: uuid::Uuid, languages: &[String]) -> laravel::Result<()> {
+        let missing = UserAlias::missing_for_audit_trail(user_id, languages).await?;
 
         if !missing.is_empty() {
             laravel::abort!(
@@ -50,23 +50,22 @@ impl UserAlias {
         Ok(())
     }
 
-    /// The languages besides English the organization's audit trails are written in that the
-    /// person has no name in.
-    pub async fn missing_for_audit_trail(user_id: uuid::Uuid, tenant_id: uuid::Uuid) -> laravel::Result<Vec<Language>> {
+    /// The languages besides English among an audit trail's `languages` that the person has no
+    /// name in.
+    pub async fn missing_for_audit_trail(user_id: uuid::Uuid, languages: &[String]) -> laravel::Result<Vec<Language>> {
         let names = UserAlias::of(user_id).await?;
 
-        Ok(Language::of_audit_trail(tenant_id)
+        Ok(Language::of_audit_trail(languages)
             .await?
             .into_iter()
             .filter(|language| !names.contains_key(&language.code))
             .collect())
     }
 
-    /// The person's names in the languages the organization uses now, by language code, as a
-    /// history record keeps them (`{"dv": "…"}`); `None` when there are none.
-    pub async fn recorded(user_id: uuid::Uuid, tenant_id: uuid::Uuid) -> laravel::Result<Option<serde_json::Value>> {
-        let names = UserAlias::of(user_id).await?;
-        Ok(recorded(names, &DynamicTenantConfig::extra_languages(tenant_id).await?))
+    /// The person's names in `languages`, by language code, as a history record keeps them
+    /// (`{"dv": "…"}`); `None` when there are none.
+    pub async fn recorded(user_id: uuid::Uuid, languages: &[String]) -> laravel::Result<Option<serde_json::Value>> {
+        Ok(recorded(UserAlias::of(user_id).await?, languages))
     }
 
     /// Sets the person's name in `code`, or with `None` removes it.

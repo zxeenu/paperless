@@ -127,7 +127,9 @@ Next once the pilot gate is passed, ahead of the rest of `docs/backlog.md`.
 
 Organizations choose extra languages, Dhivehi first; that one setting allows names in them and offers their interface. Groundwork everyone gets comes first.
 
-- [ ] **The audit trail uses them:** write the signed copy's trail in `DynamicTenantConfig::audit_trail_languages`, with the names the history kept (`actor_aliases`, `tenant_aliases`, `decided_aliases`; the creator's from the `workflow.created` entry, as "Created by" reads the live name today), one wholly separate trail per language (the `audit_trail.mode` and `audit_trail.language` settings exist; starting and deciding already require the names it needs).
+- [ ] **Typeset audit trail, now on by default:** have the Dhivehi in `src/signing/wording.rs` reviewed by someone fluent in formal Dhivehi before an organization chooses Dhivehi (it's a first draft, and the trail is evidence); retire the drawn trail once the typeset one has run without trouble.
+    - Names inside entry details (signatories added, removed or moved, a draft's levels) come from the entry's metadata and stay in English; keep names in other languages there too if a Dhivehi-only trail should have none.
+    - Copied Dhivehi from the typeset trail has every letter once and in order, but poppler adds a space before some vowel marks; check how Acrobat and browsers copy it.
 - [ ] **Notification language:** send every member's notifications, emails and Telegram messages in `DynamicTenantConfig::notification_language` (the `notifications.mode` and `notifications.language` settings exist, hidden from organizations by default; show them by default once this works). Needs the server-side translation below first.
 
 - [ ] **Groundwork, for everyone and without the flag:**
@@ -147,7 +149,6 @@ Organizations choose extra languages, Dhivehi first; that one setting allows nam
     - [ ] Emails and notifications translated too, not only the screens.
 - [ ] **Checks and decisions:**
     - [ ] Mixed Dhivehi and English text (names, numbers) through the input cleaning: `text::clean_line` drops format characters, LRM and RLM among them, so check that doesn't scramble the order they display in.
-    - [ ] The signed PDF's audit trail in Dhivehi, rendered with Typst inside the signing sandbox and merged after the stamped original (design note: `docs/audit-trail-typst.md`). First decide its open questions: English only, Dhivehi, or both (side by side or stacked), per organization or always, whether comments are included, and who reviews the legal wording. Kept separate from the interface language setting.
     - [ ] Turn it on for one pilot organization first, and use their feedback to choose what to translate next.
 
 ## Reliable communication
@@ -265,6 +266,7 @@ The full design is in [`docs/workflow-actions.md`](docs/workflow-actions.md). Si
 - [ ] **Replace the unmaintained crates `deny.toml` accepts,** then drop their `ignore` entries:
     - [ ] `rustybuzz` and `ttf-parser` in `src/signing/fonts.rs` (Thaana shaping and font parsing): move to `harfrust` and `skrifa`, keeping the fonts tests passing (fili on their letters, copyable text).
     - [ ] `chrono`, which comes in through `lopdf` only: update `lopdf` once a release drops it.
+    - [ ] Typst's six (accepted 2026-12-19): `yaml-rust` and `bincode` through `syntect`, `unsafe-libyaml`, `paste` and `quick-xml` (two DoS advisories) through `hayagriva`, `citationberg` and `biblatex`. None is ever given input (`signing::typeset` serves only the template and its JSON). On every Typst upgrade, run `cargo deny --locked check` without them and drop the ones it no longer needs; if Typst ever lets bibliographies and highlighting be left out, leave them out.
 - [ ] **Enforce the Content-Security-Policy.** It goes out report-only (`CSP_MODE=report`); after a deploy, use every page (sign-in, upload, the PDF viewer and signature placement, signing, live updates), fix what the ops group is alerted to (each kind is in `csp_violations`), then set `CSP_MODE=enforce` in production. Real AWS S3 (no `AWS_ENDPOINT_URL_S3`) would need its bucket origin added to the policy.
 - [ ] **Changelog in the app.** A "What's new" item in the sidebar opens `/changelog`, showing `resources/changelog/whats-new.md` (what people using the app notice, in plain words), so people learn what changed in words written for them, not commit messages. `CHANGELOG.md` holds every change for developers and operators; both files exist and are kept by the `updating-roadmap` skill.
     - [ ] Platform admins also get a "Technical changes" tab on the page showing `CHANGELOG.md`, for operations and platform settings.

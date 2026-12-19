@@ -114,6 +114,39 @@ async fn approvals_show_each_level_and_what_its_approvers_decided(app: Applicati
 }
 
 #[laravel::test]
+async fn approvals_show_the_audit_trail_languages_the_workflow_was_saved_with(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let viewer = member_of(&tenant, "Ada").await?;
+    let document = Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(viewer.id)
+        .create()
+        .await?;
+    let workflow = DocumentWorkflow::factory()
+        .for_(DocumentWorkflow::original_document, &document)
+        .for_(DocumentWorkflow::created_by_user, &viewer)
+        .state(|workflow, _| {
+            workflow.audit_trail_languages(laravel::db::Json(vec!["en".to_string(), "dv".to_string()]))
+        })
+        .create()
+        .await?;
+
+    app.get(format!("/workflows/{}/approvals", workflow.id))
+        .header("Host", &tenant.domain)
+        .acting_as(&viewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("workflow.audit_trail_languages.0.code", "en")
+        .equals("workflow.audit_trail_languages.0.name", "English")
+        .equals("workflow.audit_trail_languages.1.code", "dv")
+        .equals("workflow.audit_trail_languages.1.name", "Dhivehi")
+        .equals("workflow.audit_trail_languages.1.native_name", "ދިވެހި");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn another_organizations_approvals_are_not_found(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let viewer = member_of(&tenant, "Ada").await?;

@@ -5,7 +5,7 @@ use laravel::model::{BelongsTo, create, model};
 use laravel::time::Timestamp;
 use model_macros::tenant_owned;
 
-use crate::models::{DynamicTenantConfig, Language, Tenant};
+use crate::models::{Language, Tenant};
 
 /// The organization's name written in another language it uses, one per language.
 #[tenant_owned]
@@ -35,11 +35,11 @@ impl TenantAlias {
             .collect())
     }
 
-    /// Refuses (`409`) while the organization has no name in a language besides English its audit
-    /// trails are written in, since every signed copy names the organization.
-    pub async fn ensure_named_for_audit_trail(tenant_id: uuid::Uuid) -> laravel::Result<()> {
+    /// Refuses (`409`) while the organization has no name in a language besides English among an
+    /// audit trail's `languages`, since every signed copy names the organization.
+    pub async fn ensure_named_for_audit_trail(tenant_id: uuid::Uuid, languages: &[String]) -> laravel::Result<()> {
         let names = TenantAlias::of(tenant_id).await?;
-        let missing: Vec<Language> = Language::of_audit_trail(tenant_id)
+        let missing: Vec<Language> = Language::of_audit_trail(languages)
             .await?
             .into_iter()
             .filter(|language| !names.contains_key(&language.code))
@@ -56,13 +56,12 @@ impl TenantAlias {
         Ok(())
     }
 
-    /// The organization's names in the languages it uses now, by language code, as a history
-    /// record keeps them (`{"dv": "…"}`); `None` when there are none.
-    pub async fn recorded(tenant_id: uuid::Uuid) -> laravel::Result<Option<serde_json::Value>> {
-        let names = TenantAlias::of(tenant_id).await?;
+    /// The organization's names in `languages`, by language code, as a history record keeps them
+    /// (`{"dv": "…"}`); `None` when there are none.
+    pub async fn recorded(tenant_id: uuid::Uuid, languages: &[String]) -> laravel::Result<Option<serde_json::Value>> {
         Ok(super::user_alias::recorded(
-            names,
-            &DynamicTenantConfig::extra_languages(tenant_id).await?,
+            TenantAlias::of(tenant_id).await?,
+            languages,
         ))
     }
 

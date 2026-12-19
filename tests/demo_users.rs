@@ -1,5 +1,8 @@
 use app::features;
-use app::models::{DynamicPlatformConfig, PlatformConfigKey, Tenant, TenantUser, User, UserRole};
+use app::models::{
+    DynamicPlatformConfig, DynamicTenantConfig, PlatformConfigKey, Tenant, TenantAlias, TenantUser, User, UserAlias,
+    UserRole,
+};
 use laravel::feature;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -230,6 +233,39 @@ async fn sample_members_can_be_given_another_email_domain(app: Application) -> l
     let members = User::query().filter(User::id.is_in(member_ids)).get().await?;
     assert_eq!(members.len(), 3);
     assert!(members.iter().all(|member| member.email.ends_with("@acme.localhost")));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn demo_names_name_the_organization_and_each_member_in_dhivehi(app: Application) -> laravel::Result<()> {
+    let paperless = platform_organization().await?;
+    app.command("demo:users --tenant paperless --count 3")
+        .await
+        .assert_successful();
+    let members: Vec<_> = TenantUser::query()
+        .filter(TenantUser::tenant_id.eq(paperless.id))
+        .pluck(TenantUser::user_id)
+        .await?;
+    UserAlias::set(members[0], "dv", Some("އޭޑާ")).await?;
+
+    app.command("demo:names --tenant paperless --name އެގްބޭސް")
+        .await
+        .assert_successful();
+
+    assert_eq!(DynamicTenantConfig::extra_languages(paperless.id).await?, ["dv"]);
+    assert_eq!(TenantAlias::of(paperless.id).await?["dv"], "އެގްބޭސް");
+    // A name someone already wrote is kept.
+    assert_eq!(UserAlias::of(members[0]).await?["dv"], "އޭޑާ");
+    for member in &members[1..] {
+        assert!(UserAlias::of(*member).await?.contains_key("dv"));
+    }
+
+    // Running again changes nothing.
+    app.command("demo:names --tenant paperless --name އެގްބޭސް")
+        .await
+        .assert_successful();
+    assert_eq!(DynamicTenantConfig::extra_languages(paperless.id).await?, ["dv"]);
 
     Ok(())
 }

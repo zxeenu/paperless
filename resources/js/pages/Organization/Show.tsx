@@ -1,4 +1,16 @@
-import { Box, Divider, Group, Paper, SimpleGrid, Stack, Text, Title } from "@mantine/core";
+import {
+    Alert,
+    Box,
+    Divider,
+    Group,
+    List,
+    Paper,
+    SimpleGrid,
+    Stack,
+    Text,
+    Title,
+} from "@mantine/core";
+import { IconLanguage } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import AliasesForm from "@/components/AliasesForm";
@@ -64,6 +76,46 @@ function Figure({ label, value }: { label: string; value: number }) {
     );
 }
 
+/** How to get signed copies' audit trails in another language, or why they can't be yet. */
+function AuditTrailLanguagesGuide({ available }: { available: boolean }) {
+    const { t } = useTranslation("organization");
+
+    if (!available) {
+        return (
+            <Alert
+                color="orange"
+                variant="light"
+                icon={<IconLanguage size={18} />}
+                title={t("show.trailGuideTitle")}
+            >
+                <Text size="sm">{t("show.trailGuideUnavailable")}</Text>
+            </Alert>
+        );
+    }
+
+    return (
+        <Alert
+            color="blue"
+            variant="light"
+            icon={<IconLanguage size={18} />}
+            title={t("show.trailGuideTitle")}
+        >
+            <Stack gap="xs">
+                <Text size="sm">{t("show.trailGuideIntro")}</Text>
+                <List type="ordered" size="sm" spacing={4}>
+                    <List.Item>{t("show.trailGuideChooseLanguage")}</List.Item>
+                    <List.Item>{t("show.trailGuideChooseTrail")}</List.Item>
+                    <List.Item>{t("show.trailGuideOrganizationName")}</List.Item>
+                    <List.Item>{t("show.trailGuidePeopleNames")}</List.Item>
+                </List>
+                <Text size="sm" c="dimmed">
+                    {t("show.trailGuideNewWorkflows")}
+                </Text>
+            </Stack>
+        </Alert>
+    );
+}
+
 export default function OrganizationShow({
     organization,
     alerts,
@@ -73,6 +125,7 @@ export default function OrganizationShow({
     recall_approval,
     timezones,
     aliases,
+    audit_trail_languages_available,
 }: PageProps) {
     const { t } = useTranslation("organization");
 
@@ -132,6 +185,7 @@ export default function OrganizationShow({
 
             <Card title={t("show.settings")} description={t("show.choicesThatChangeHow")}>
                 <Stack gap="md">
+                    <AuditTrailLanguagesGuide available={audit_trail_languages_available} />
                     {configs.map((config, index) => (
                         <Stack key={config.key} gap="md">
                             {index > 0 && <Divider />}

@@ -6,6 +6,8 @@
 pub mod audit_trail;
 pub mod fonts;
 pub mod stamp;
+pub mod typeset;
+pub mod wording;
 
 use std::collections::HashMap;
 
@@ -18,18 +20,21 @@ use laravel::time::Timestamp;
 use sha2::{Digest, Sha256};
 
 use crate::active_content;
+use crate::features;
 use crate::models::{
     AuditActorType, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
     DocumentWorkflowFieldValue, DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowSigningAttempt,
-    NotificationType, ParticipantStatus, SigningSource, Tenant, TenantOwned, User, UserSignatureDocument,
-    WorkflowAction, WorkflowFieldType,
+    IdentityConfirmation, Language, LanguageDirection, NotificationType, ParticipantStatus, SigningSource, Tenant,
+    TenantOwned, User, UserSignatureDocument, WorkflowAction, WorkflowFieldType,
 };
 use crate::notifications::{Notification, notify};
 use crate::ops;
 use crate::sandbox::Inspector;
 use crate::telegram::escape;
 use audit_trail::{Entry, Section, Trail};
+use laravel::feature::HasFeatures as _;
 use stamp::{Stamp, StampContent};
+use wording::Wording;
 
 /// `records`, once every one is certain to be the workflow's organization's. Filtering by
 /// organization instead would quietly leave a mismatched signatory out of the copy; refusing
@@ -97,10 +102,21 @@ pub async fn attempt(workflow_id: uuid::Uuid, trigger: Trigger) -> laravel::Resu
     }
 }
 
+/// The audit-trail pages after the document, made one of two ways. Organizations get the
+/// typeset ones with the `typst_audit_trail` flag; the drawn ones stay for switching back.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub enum TrailPages {
+    /// Drawn with lopdf ([`audit_trail::append`]), in English.
+    Drawn(Trail),
+    /// Typeset with Typst ([`typeset::append`]): one trail per language, each complete on its
+    /// own, one after the other.
+    Typeset(Vec<Trail>),
+}
+
 /// The signed copy itself: `pdf` with each stamp drawn on its page, showing `images` by index,
 /// and the trail's pages after it, with no active content. Parses `pdf` and the images, so it runs in the sandbox (see
 /// [`Inspector::sign`]), never on its own in the worker.
-pub fn render(pdf: &[u8], images: &[Vec<u8>], stamps: &[Stamp], trail: &Trail) -> laravel::Result<Vec<u8>> {
+pub fn render(pdf: &[u8], images: &[Vec<u8>], stamps: &[Stamp], trail: &TrailPages) -> laravel::Result<Vec<u8>> {
     let pdf_error = |error: lopdf::Error| laravel::Error::msg(format!("{error}"));
     let mut document = lopdf::Document::load_mem(pdf).map_err(pdf_error)?;
     if document.is_encrypted() {
@@ -110,7 +126,15 @@ pub fn render(pdf: &[u8], images: &[Vec<u8>], stamps: &[Stamp], trail: &Trail) -
     active_content::strip(&mut document);
 
     stamp::stamp(&mut document, stamps, images)?;
-    audit_trail::append(&mut document, trail)?;
+    match trail {
+        TrailPages::Drawn(trail) => audit_trail::append(&mut document, trail)?,
+        TrailPages::Typeset(trails) => {
+            let page_count = document.get_pages().len();
+            for trail in trails {
+                typeset::append(&mut document, trail, page_count)?;
+            }
+        }
+    }
     active_content::ensure_none(&document)?;
 
     let mut signed = Vec::new();
@@ -164,7 +188,7 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
         })
         .collect();
     let images: Vec<Vec<u8>> = signatures.into_iter().map(|signed| signed.image).collect();
-    let trail = trail(&workflow, &original, expected).await?;
+    let trail = trail_pages(&workflow, &original, expected).await?;
 
     // The PDF and the images are parsed in the sandbox, not here.
     let signed_pdf = laravel::resolve::<Inspector>()
@@ -303,12 +327,43 @@ fn reason(error: &laravel::Error) -> String {
     error.to_string().chars().take(1000).collect()
 }
 
-/// Everything that happened on the way to the approval, for the pages after the document.
+/// The trail pages the organization gets: typeset in each of the languages the workflow's audit
+/// trail was saved with, with the `typst_audit_trail` flag, otherwise drawn, in English.
+pub async fn trail_pages(
+    workflow: &DocumentWorkflow,
+    original: &Document,
+    original_sha256: Option<&String>,
+) -> laravel::Result<TrailPages> {
+    let tenant = Tenant::find_or_fail(workflow.tenant_id).await?;
+    if !tenant.features().active(features::typst_audit_trail).await? {
+        return Ok(TrailPages::Drawn(
+            trail(workflow, original, original_sha256, &Wording::english()).await?,
+        ));
+    }
+
+    let mut trails = Vec::new();
+    for code in workflow.audit_trail_languages.iter().cloned() {
+        let rtl = Language::query()
+            .filter(Language::code.eq(&code))
+            .first()
+            .await?
+            .is_some_and(|language| language.direction == LanguageDirection::Rtl);
+        trails.push(trail(workflow, original, original_sha256, &Wording { code, rtl }).await?);
+    }
+
+    Ok(TrailPages::Typeset(trails))
+}
+
+/// Everything that happened on the way to the approval, for the pages after the document, in
+/// `wording`'s language. People and the organization are named as the history recorded them, in
+/// that language where it kept a name in it, otherwise as they're named in English.
 async fn trail(
     workflow: &DocumentWorkflow,
     original: &Document,
     original_sha256: Option<&String>,
+    wording: &Wording,
 ) -> laravel::Result<Trail> {
+    let w = wording;
     let creator = User::find_or_fail(workflow.created_by_user_id).await?;
     let clock = Clock::of(&Tenant::find_or_fail(workflow.tenant_id).await?);
     let when = |timestamp: Option<&Timestamp>| timestamp.map_or_else(|| "—".to_string(), |at| clock.both(at));
@@ -325,33 +380,45 @@ async fn trail(
         .get()
         .await?;
     let logs = owned_by(logs, workflow.tenant_id)?;
-    let organization = organization(workflow, &logs).await?;
+    let organization = organization(workflow, &logs, w).await?;
+    let creator_name = logs
+        .iter()
+        .find(|log| log.action == "workflow.created")
+        .and_then(|log| alias(&log.actor_aliases, w))
+        .unwrap_or_else(|| creator.name.clone());
 
     let workflow_section = Section {
-        heading: "Workflow".into(),
+        heading: w.say("Workflow").into(),
         entries: vec![
-            field("Name", &workflow.name),
-            mono("Workflow ID", &workflow.id.to_string()),
-            field("Type", "Electronic signature"),
-            field("Organization", &organization),
-            field("Created by", &format!("{} <{}>", creator.name, creator.email)),
-            mono("Created", &clock.both(&workflow.created_at)),
-            mono("Started", &when(workflow.started_at.as_ref())),
-            mono("Approved", &when(workflow.completed_at.as_ref())),
+            field(w.say("Name"), &w.isolate(&workflow.name)),
+            mono(w.say("Workflow ID"), &workflow.id.to_string()),
+            field(w.say("Type"), w.say("Electronic signature")),
+            field(w.say("Organization"), &w.isolate(&organization)),
+            field(
+                w.say("Created by"),
+                &w.fill("{0} <{1}>", &[&creator_name, &creator.email]),
+            ),
+            mono(w.say("Created"), &clock.both(&workflow.created_at)),
+            mono(w.say("Started"), &when(workflow.started_at.as_ref())),
+            mono(w.say("Approved"), &when(workflow.completed_at.as_ref())),
         ],
     };
 
     let document_section = Section {
-        heading: "Original document".into(),
+        heading: w.say("Original document").into(),
         entries: vec![
-            field("File name", &original.original_filename),
-            mono("Document ID", &original.id.to_string()),
-            Entry::PageCount { label: "Pages".into() },
+            field(w.say("File name"), &w.isolate(&original.original_filename)),
+            mono(w.say("Document ID"), &original.id.to_string()),
+            Entry::PageCount {
+                label: w.say("Pages").into(),
+                value: Some(w.say("{pages}, followed by this audit trail").into()),
+            },
             mono("SHA-256", original_sha256.map_or("—", String::as_str)),
             Entry::Note(
-                "The original is kept unchanged. This signed copy's own SHA-256 is recorded with the \
-                 workflow in Paperless; a file can't contain its own hash."
-                    .into(),
+                w.say(
+                    "The original is kept unchanged. This signed copy's own SHA-256 is recorded with the workflow in Paperless; a file can't contain its own hash.",
+                )
+                .into(),
             ),
         ],
     };
@@ -367,9 +434,10 @@ async fn trail(
     let levels = owned_by(levels, workflow.tenant_id)?;
     let mut signatories = Vec::new();
     for level in &levels {
+        let number = level.level.to_string();
         signatories.push(Entry::Subheading(match &level.name {
-            Some(name) => format!("Level {}: {name}", level.level),
-            None => format!("Level {}", level.level),
+            Some(name) => w.fill("Level {0}: {1}", &[&number, name]),
+            None => w.fill("Level {0}", &[&number]),
         }));
 
         // Checked below, so a signatory of another organization stops the signed copy.
@@ -384,58 +452,77 @@ async fn trail(
         let participants = owned_by(participants, workflow.tenant_id)?;
         for participant in &participants {
             let (name, email) = participant.signatory();
-            signatories.push(field("Signatory", &format!("{name} <{email}>")));
+            let name = alias(&participant.decided_aliases, w).unwrap_or(name);
+            let decided = when(participant.decision_at.as_ref());
+            signatories.push(field(w.say("Signatory"), &w.fill("{0} <{1}>", &[&name, &email])));
             signatories.push(field(
-                "Decision",
-                &format!("{:?} at {}", participant.status, when(participant.decision_at.as_ref())),
+                w.say("Decision"),
+                &w.fill(
+                    match participant.status {
+                        ParticipantStatus::Pending => "Pending at {0}",
+                        ParticipantStatus::Approved => "Approved at {0}",
+                        ParticipantStatus::Rejected => "Rejected at {0}",
+                    },
+                    &[&decided],
+                ),
             ));
             signatories.push(field(
-                "Identity confirmed",
-                &match participant.identity_confirmed_with {
-                    Some(with) => format!("With {}", with.describe()),
-                    None => "No, only signed in".to_string(),
-                },
+                w.say("Identity confirmed"),
+                w.say(match participant.identity_confirmed_with {
+                    Some(IdentityConfirmation::TwoFactor) => "With a two-factor code",
+                    Some(IdentityConfirmation::Password) => "With their password",
+                    None => "No, only signed in",
+                }),
             ));
             signatories.push(mono(
-                "Signature SHA-256",
+                w.say("Signature SHA-256"),
                 participant.user_signature_sha256.as_deref().unwrap_or("—"),
             ));
         }
     }
 
-    let events = logs.iter().map(|log| event(log, &clock)).collect();
+    let events = logs.iter().map(|log| event(log, &clock, w)).collect();
 
     Ok(Trail {
-        title: "Audit trail".into(),
-        subtitle: format!(
-            "How “{}” was approved: the workflow, the document, who signed it, and every recorded event, \
-             oldest first. {}",
-            workflow.name,
-            clock.explained()
+        title: w.say("Audit trail").into(),
+        subtitle: w.fill(
+            "How “{0}” was approved: the workflow, the document, who signed it, and every recorded event, oldest first. {1}",
+            &[&workflow.name, &clock.explained(w)],
         ),
         sections: vec![
             workflow_section,
             document_section,
             Section {
-                heading: "Signatories".into(),
+                heading: w.say("Signatories").into(),
                 entries: signatories,
             },
             Section {
-                heading: "Events".into(),
+                heading: w.say("Events").into(),
                 entries: events,
             },
         ],
-        footer: format!("Paperless audit trail · workflow {}", workflow.id),
+        footer: w.fill("Paperless audit trail · workflow {0}", &[&workflow.id.to_string()]),
+        language: w.code.clone(),
+        rtl: w.rtl,
     })
+}
+
+/// The name the history kept in the trail's language, if it kept one.
+fn alias(aliases: &Option<serde_json::Value>, wording: &Wording) -> Option<String> {
+    Some(aliases.as_ref()?.get(&wording.code)?.as_str()?.to_string())
 }
 
 /// The organization as the history recorded it, from the latest entry, so renaming it later
 /// doesn't change a copy made again. Today's name only for a workflow with no entries.
-async fn organization(workflow: &DocumentWorkflow, logs: &[DocumentWorkflowAuditLog]) -> laravel::Result<String> {
-    let recorded = logs
-        .iter()
-        .rev()
-        .find_map(|log| Some((log.tenant_name.clone()?, log.tenant_domain.clone())));
+async fn organization(
+    workflow: &DocumentWorkflow,
+    logs: &[DocumentWorkflowAuditLog],
+    wording: &Wording,
+) -> laravel::Result<String> {
+    let recorded = logs.iter().rev().find_map(|log| {
+        let name = alias(&log.tenant_aliases, wording).or_else(|| log.tenant_name.clone())?;
+        Some((name, log.tenant_domain.clone()))
+    });
     let (name, domain) = match recorded {
         Some(recorded) => recorded,
         None => {
@@ -450,49 +537,59 @@ async fn organization(workflow: &DocumentWorkflow, logs: &[DocumentWorkflowAudit
     })
 }
 
-fn event(log: &DocumentWorkflowAuditLog, clock: &Clock) -> Entry {
+fn event(log: &DocumentWorkflowAuditLog, clock: &Clock, w: &Wording) -> Entry {
     let mut details = Vec::new();
     let actor = match log.actor() {
         Some((name, email)) => {
-            details.push(email);
-            name
+            details.push(w.isolate(&email));
+            alias(&log.actor_aliases, w).unwrap_or(name)
         }
         None => "Paperless".to_string(),
     };
     if let Some((name, email)) = log.impersonated_by() {
-        details.push(format!("Done by {name} <{email}>, impersonating them"));
+        let name = alias(&log.impersonator_aliases, w).unwrap_or(name);
+        details.push(w.fill("Done by {0} <{1}>, impersonating them", &[&name, &email]));
     }
-    details.extend(log.details());
-    if let Some(origin) = log.origin() {
-        details.push(origin);
+    details.extend(
+        log.details_in(&|english| w.say(english).to_string(), &|english, values| {
+            w.fill(english, values)
+        }),
+    );
+    if let Some(ip_address) = log.ip_address.as_deref() {
+        details.push(match log.user_agent.as_deref() {
+            Some(agent) => w.fill("From {0} · {1}", &[ip_address, agent]),
+            None => w.fill("From {0}", &[ip_address]),
+        });
     }
 
     Entry::Event {
         at: utc(&log.created_at),
         local: clock.local(&log.created_at),
-        title: format!("{actor} {}", describe(&log.action)),
+        title: match described(&log.action) {
+            Some(phrase) => w.fill(phrase, &[&actor]),
+            None => format!("{actor} {}", log.action),
+        },
         details,
     }
 }
 
-/// What an audit-log action says happened, after the actor's name. Mirrors the app's activity
+/// What an audit-log action says happened, with `{0}` for who did it. Mirrors the app's activity
 /// feed (`describeActivity`).
-fn describe(action: &str) -> String {
-    match action {
-        "workflow.created" => "created the workflow",
-        "workflow.updated" => "changed the draft",
-        "workflow.fields_placed" => "placed the signature boxes",
-        "signatory.added" => "added a signatory",
-        "signatory.removed" => "removed a signatory",
-        "workflow.started" => "started the workflow",
-        "participant.approved" => "approved and signed",
-        "participant.rejected" => "rejected the document",
-        "level.activated" => "completed a level, and the next one started",
-        "workflow.approved" => "gave the final approval",
-        "workflow.signed_document_created" => "made the signed copy",
-        other => other,
-    }
-    .to_string()
+fn described(action: &str) -> Option<&'static str> {
+    Some(match action {
+        "workflow.created" => "{0} created the workflow",
+        "workflow.updated" => "{0} changed the draft",
+        "workflow.fields_placed" => "{0} placed the signature boxes",
+        "signatory.added" => "{0} added a signatory",
+        "signatory.removed" => "{0} removed a signatory",
+        "workflow.started" => "{0} started the workflow",
+        "participant.approved" => "{0} approved and signed",
+        "participant.rejected" => "{0} rejected the document",
+        "level.activated" => "{0} completed a level, and the next one started",
+        "workflow.approved" => "{0} gave the final approval",
+        "workflow.signed_document_created" => "{0} made the signed copy",
+        _ => return None,
+    })
 }
 
 /// `YYYY-MM-DD HH:MM:SS UTC`, to the second.
@@ -509,10 +606,13 @@ impl Clock {
     }
 
     /// What the subtitle says about times.
-    fn explained(&self) -> String {
+    fn explained(&self, wording: &Wording) -> String {
         match &self.timezone {
-            Some(timezone) => format!("Times are UTC, with the organization's time ({timezone}) beside them."),
-            None => "Times are UTC.".to_string(),
+            Some(timezone) => wording.fill(
+                "Times are UTC, with the organization's time ({0}) beside them.",
+                &[timezone],
+            ),
+            None => wording.say("Times are UTC.").to_string(),
         }
     }
 

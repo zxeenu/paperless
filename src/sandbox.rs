@@ -19,7 +19,7 @@ use tokio::process::Command;
 use crate::active_content::{self, Cleaned, Removed};
 use crate::config::sandbox::Sandbox as SandboxConfig;
 use crate::models::Document;
-use crate::signing::{self, audit_trail::Trail, stamp::Stamp};
+use crate::signing::{self, TrailPages, stamp::Stamp};
 
 /// The child's subcommands. They run before the app is configured.
 pub const COMMAND: &str = "sandbox:inspect";
@@ -81,7 +81,7 @@ struct Answer {
 #[derive(Serialize)]
 struct SigningRequest<'a> {
     stamps: &'a [Stamp],
-    trail: &'a Trail,
+    trail: &'a TrailPages,
     pdf_length: usize,
     image_lengths: Vec<usize>,
 }
@@ -89,7 +89,7 @@ struct SigningRequest<'a> {
 #[derive(Deserialize)]
 struct ReceivedSigning {
     stamps: Vec<Stamp>,
-    trail: Trail,
+    trail: TrailPages,
     pdf_length: usize,
     image_lengths: Vec<usize>,
 }
@@ -335,7 +335,7 @@ impl Inspector {
         pdf: &[u8],
         images: &[Vec<u8>],
         stamps: &[Stamp],
-        trail: &Trail,
+        trail: &TrailPages,
     ) -> laravel::Result<Vec<u8>> {
         if matches!(self.mode, Mode::InPlace) {
             return signing::render(pdf, images, stamps, trail);

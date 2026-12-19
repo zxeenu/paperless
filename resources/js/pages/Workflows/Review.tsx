@@ -29,7 +29,7 @@ import {
     IconSignature,
 } from "@tabler/icons-react";
 import { useState } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import ApprovalTimeline from "@/components/ApprovalTimeline";
 import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
@@ -208,15 +208,17 @@ function SignaturePreview({ review }: { review: NonNullable<PageProps["electroni
             </Text>
             {!review.saved_signature && (
                 <Alert color="orange" variant="light" p="xs">
-                    <Text size="xs">
-                        <Trans
-                            t={t}
-                            i18nKey="review.saveSignatureFirst"
-                            components={{
-                                link: <Anchor component={Link} href="/signatures" size="xs" />,
-                            }}
-                        />
-                    </Text>
+                    <Group justify="space-between" gap="xs">
+                        <Text size="xs">{t("review.saveSignatureFirst")}</Text>
+                        <Button
+                            component={Link}
+                            href="/signatures"
+                            size="compact-xs"
+                            leftSection={<IconSignature size={12} />}
+                        >
+                            {t("review.goToSignatures")}
+                        </Button>
+                    </Group>
                 </Alert>
             )}
         </Stack>

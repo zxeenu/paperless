@@ -1,4 +1,5 @@
 use laravel::console::{Console, command};
+use laravel::db::sqlx::types::uuid;
 use laravel::hash::{self, PasswordHash};
 use laravel::model::{create, update};
 use laravel::str;
@@ -7,7 +8,10 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::config::domains::Domains;
 use crate::features;
-use crate::models::{DynamicPlatformConfig, PlatformConfigKey, Role, Tenant, TenantUser, User, UserRole};
+use crate::models::{
+    ConfigKey, DynamicPlatformConfig, DynamicTenantConfig, PlatformConfigKey, Role, Tenant, TenantAlias, TenantUser,
+    User, UserAlias, UserRole,
+};
 use crate::text;
 
 /// Creates the demo account the platform domain's sign-in page fills in: the organization's Admin
@@ -97,6 +101,78 @@ async fn demo_users(
 
     Ok(0)
 }
+
+/// Made-up Dhivehi first names and family names, combined for sample members.
+const DHIVEHI_FIRST_NAMES: [&str; 14] = [
+    "އަޙްމަދު",
+    "މުޙައްމަދު",
+    "އިބްރާހީމް",
+    "ޢަލީ",
+    "ޙަސަން",
+    "ޙުސައިން",
+    "އާދަމް",
+    "ޢާއިޝަތު",
+    "ފާޠިމަތު",
+    "މަރިޔަމް",
+    "ޚަދީޖާ",
+    "ޒައިނަބު",
+    "ހަވްވާ",
+    "އާމިނަތު",
+];
+const DHIVEHI_FAMILY_NAMES: [&str; 10] = ["ރަޝީދު", "ނަސީމް", "ޝަރީފް", "ވަޙީދު", "ސަލީމް", "ޒާހިރު", "ފަހުމީ", "ނާޒިމް", "ޖަމީލް", "ރިޟާ"];
+
+/// Gives an organization its name in another language, and each of its members without one a
+/// made-up name in it, so workflows can be tried with audit trails in that language. Adds the
+/// language to the organization's languages if it isn't there. Names are made up in Dhivehi only.
+#[command("demo:names")]
+async fn demo_names(
+    /// The organization, by slug.
+    #[arg(long)]
+    tenant: String,
+    /// The organization's name in Dhivehi.
+    #[arg(long)]
+    name: String,
+    console: &mut Console,
+) -> laravel::Result<u8> {
+    let Some(tenant) = organization(console, &tenant).await? else {
+        return Ok(1);
+    };
+    let members: Vec<uuid::Uuid> = TenantUser::query()
+        .filter(TenantUser::tenant_id.eq(tenant.id))
+        .order_by(TenantUser::created_at.asc())
+        .pluck(TenantUser::user_id)
+        .await?;
+    let Some(&first) = members.first() else {
+        console.error(format!("{} has no members yet.", tenant.name));
+        return Ok(1);
+    };
+
+    let mut languages = DynamicTenantConfig::extra_languages(tenant.id).await?;
+    if !languages.iter().any(|code| code == DHIVEHI) {
+        languages.push(DHIVEHI.to_string());
+        DynamicTenantConfig::set(tenant.id, ConfigKey::ExtraLanguages, json!(languages), first).await?;
+    }
+    TenantAlias::set(tenant.id, DHIVEHI, Some(&text::clean_line(&name))).await?;
+    console.info(format!("{} is named {name} in Dhivehi.", tenant.name));
+
+    for user_id in members {
+        if UserAlias::of(user_id).await?.contains_key(DHIVEHI) {
+            continue;
+        }
+        let pick = user_id.as_u128();
+        let name = format!(
+            "{} {}",
+            DHIVEHI_FIRST_NAMES[(pick % DHIVEHI_FIRST_NAMES.len() as u128) as usize],
+            DHIVEHI_FAMILY_NAMES[(pick / 31 % DHIVEHI_FAMILY_NAMES.len() as u128) as usize],
+        );
+        UserAlias::set(user_id, DHIVEHI, Some(&name)).await?;
+        console.info(format!("Member {user_id} is named {name} in Dhivehi."));
+    }
+
+    Ok(0)
+}
+
+const DHIVEHI: &str = "dv";
 
 /// `first.last@domain` from a made-up name, numbered when someone already has it, so sample
 /// members look like the organization's own people.

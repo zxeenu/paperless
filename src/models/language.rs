@@ -63,12 +63,12 @@ impl Language {
 }
 
 impl Language {
-    /// The languages besides English the organization's audit trails are written in.
-    pub async fn of_audit_trail(tenant_id: uuid::Uuid) -> laravel::Result<Vec<Language>> {
-        let codes: Vec<String> = DynamicTenantConfig::audit_trail_languages(tenant_id)
-            .await?
-            .into_iter()
-            .filter(|code| code != Language::ENGLISH)
+    /// The languages besides English among an audit trail's `languages` (codes).
+    pub async fn of_audit_trail(languages: &[String]) -> laravel::Result<Vec<Language>> {
+        let codes: Vec<String> = languages
+            .iter()
+            .filter(|code| *code != Language::ENGLISH)
+            .cloned()
             .collect();
         if codes.is_empty() {
             return Ok(Vec::new());

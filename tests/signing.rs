@@ -2,14 +2,17 @@
 #![allow(clippy::disallowed_methods)]
 
 use app::active_content;
+use app::features;
 use app::models::{
-    Document, DocumentDownload, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
-    DocumentWorkflowFieldValue, DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowSigningAttempt,
-    IdentityConfirmation, NotificationDelivery, NotificationType, PermissionName, SigningSource, Tenant, TenantUser,
-    User, UserSignatureDocument, WorkflowFieldType, WorkflowStatus,
+    ConfigKey, Document, DocumentDownload, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog,
+    DocumentWorkflowField, DocumentWorkflowFieldValue, DocumentWorkflowLevel, DocumentWorkflowParticipant,
+    DocumentWorkflowSigningAttempt, DynamicTenantConfig, IdentityConfirmation, NotificationDelivery, NotificationType,
+    PermissionName, SigningSource, Tenant, TenantAlias, TenantUser, User, UserAlias, UserSignatureDocument,
+    WorkflowFieldType, WorkflowStatus,
 };
 use app::signing::{self, Trigger, fonts};
 use app::testing::{grant, pdf, pdf_with_active_content};
+use laravel::feature::HasFeatures as _;
 use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
@@ -53,6 +56,11 @@ async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
 }
 
 /// An approved workflow whose one signatory signed a signature box and a date box.
+/// The text of the signed copy's page `page` as a reader copies it, each line ending in `\n`.
+fn trail_text(pdf: &lopdf::Document, page: u32) -> String {
+    pdf.extract_text(&[page]).unwrap().replace(" \n", "\n")
+}
+
 async fn approved_workflow() -> laravel::Result<Approved> {
     approved_workflow_of(pdf()).await
 }
@@ -194,7 +202,7 @@ async fn approved_workflows_get_a_signed_copy(_app: Application) -> laravel::Res
     // An audit trail follows the document's own page.
     let pages = pdf.get_pages();
     assert_eq!(pages.len(), 2);
-    let trail = fonts::page_text(&pdf, pages[&2]);
+    let trail = trail_text(&pdf, 2);
     for expected in [
         "Audit trail\n".to_string(),
         format!("{}\n", workflow.id),
@@ -204,7 +212,7 @@ async fn approved_workflows_get_a_signed_copy(_app: Application) -> laravel::Res
         format!("{} approved and signed\n", approved.signatory.name),
         "Done by Grace Hopper <grace@example.com>, impersonating them\n".to_string(),
         format!("{} ({})\n", approved.tenant.name, approved.tenant.domain),
-        "Page 1 of 1\n".to_string(),
+        "1 / 1\n".to_string(),
     ] {
         assert!(trail.contains(&expected), "{expected} is missing from the trail");
     }
@@ -309,7 +317,7 @@ async fn the_trail_says_how_each_signatory_confirmed_it_was_them(_app: Applicati
     let workflow = DocumentWorkflow::find_or_fail(approved.workflow.id).await?;
     let signed = Document::find_or_fail(workflow.signed_document_id.expect("the signed copy was made")).await?;
     let pdf = lopdf::Document::load_mem(&storage::get(&signed.storage_key).await?).unwrap();
-    let trail = fonts::page_text(&pdf, pdf.get_pages()[&2]);
+    let trail = trail_text(&pdf, 2);
 
     assert!(trail.contains("Identity confirmed\n"));
     assert!(trail.contains("With a two-factor code\n"));
@@ -336,7 +344,7 @@ async fn the_trail_names_the_organization_as_the_history_recorded_it(_app: Appli
     let workflow = DocumentWorkflow::find_or_fail(approved.workflow.id).await?;
     let signed = Document::find_or_fail(workflow.signed_document_id.expect("the signed copy was made")).await?;
     let pdf = lopdf::Document::load_mem(&storage::get(&signed.storage_key).await?).unwrap();
-    let trail = fonts::page_text(&pdf, pdf.get_pages()[&2]);
+    let trail = trail_text(&pdf, 2);
 
     assert!(trail.contains("Acme Ltd (acme.test)\n"));
     assert!(!trail.contains("Acme Group"));
@@ -362,7 +370,7 @@ async fn the_trail_shows_times_in_utc_and_the_organizations_timezone(_app: Appli
     let workflow = DocumentWorkflow::find_or_fail(approved.workflow.id).await?;
     let signed = Document::find_or_fail(workflow.signed_document_id.expect("the signed copy was made")).await?;
     let pdf = lopdf::Document::load_mem(&storage::get(&signed.storage_key).await?).unwrap();
-    let trail = fonts::page_text(&pdf, pdf.get_pages()[&2]);
+    let trail = trail_text(&pdf, 2);
 
     let utc = |at: &laravel::time::Timestamp| at.strftime("%Y-%m-%d %H:%M:%S UTC").to_string();
     let maldives = |at: &laravel::time::Timestamp| at.in_tz("Indian/Maldives").unwrap();
@@ -719,11 +727,7 @@ async fn a_successful_retry_ends_the_failure(app: Application) -> laravel::Resul
     let workflow = DocumentWorkflow::find_or_fail(approved.workflow.id).await?;
     let signed = Document::find_or_fail(workflow.signed_document_id.expect("made")).await?;
     let pdf = lopdf::Document::load_mem(&storage::get(&signed.storage_key).await?).unwrap();
-    let trail: String = pdf
-        .get_pages()
-        .values()
-        .map(|page| fonts::page_text(&pdf, *page))
-        .collect();
+    let trail: String = pdf.get_pages().keys().map(|&page| trail_text(&pdf, page)).collect();
     assert!(trail.contains("Audit trail\n"));
     assert!(!trail.contains("signed_document_failed"));
 
@@ -772,6 +776,123 @@ async fn the_daily_check_finds_approved_workflows_without_a_signed_copy(app: App
     assert_eq!(attempt.source, SigningSource::Check);
 
     app.command("signing:check").await.assert_successful();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn with_the_typeset_trail_the_copy_carries_one_trail_per_chosen_language(
+    _app: Application,
+) -> laravel::Result<()> {
+    let _disk = storage::fake("s3")?;
+    let approved = approved_workflow().await?;
+    let tenant = &approved.tenant;
+    tenant.features().activate(features::typst_audit_trail).await?;
+    for (key, value) in [
+        (ConfigKey::ExtraLanguages, serde_json::json!(["dv"])),
+        (ConfigKey::AuditTrailMode, serde_json::json!("both")),
+        (ConfigKey::AuditTrailLanguage, serde_json::json!("dv")),
+    ] {
+        DynamicTenantConfig::set(tenant.id, key, value, approved.owner.id).await?;
+    }
+    // As if created under that setting.
+    approved
+        .workflow
+        .versioned_update()
+        .audit_trail_languages(laravel::db::Json(vec!["en".to_string(), "dv".to_string()]))
+        .await?;
+    let workflow = DocumentWorkflow::find_or_fail(approved.workflow.id).await?;
+    // The organization dropping Dhivehi since: the workflow still keeps names in and writes the
+    // trail in the languages it was saved with.
+    DynamicTenantConfig::set(
+        tenant.id,
+        ConfigKey::AuditTrailMode,
+        serde_json::json!("english"),
+        approved.owner.id,
+    )
+    .await?;
+    DynamicTenantConfig::set(
+        tenant.id,
+        ConfigKey::ExtraLanguages,
+        serde_json::json!([]),
+        approved.owner.id,
+    )
+    .await?;
+
+    TenantAlias::set(tenant.id, "dv", Some("އެކްމީ")).await?;
+    UserAlias::set(approved.signatory.id, "dv", Some("އޭޑާ")).await?;
+    DocumentWorkflowAuditLog::factory()
+        .for_(DocumentWorkflowAuditLog::document_workflow, &approved.workflow)
+        .for_(DocumentWorkflowAuditLog::user, &approved.signatory)
+        .state(|log, _| log.action("participant.approved"))
+        .create()
+        .await?;
+    // Renamed since: the trail keeps the names from when it happened.
+    UserAlias::set(approved.signatory.id, "dv", Some("އެލިސް")).await?;
+    let pages = signing::trail_pages(&workflow, &approved.original, approved.original.sha256.as_ref()).await?;
+    let signing::TrailPages::Typeset(trails) = &pages else {
+        panic!("the typeset trail");
+    };
+    // Values in a right-to-left trail are set apart with direction isolates.
+    let dhivehi = serde_json::to_string(&trails[1])?.replace(['\u{2068}', '\u{2069}'], "");
+    assert_eq!(
+        trails
+            .iter()
+            .map(|trail| (trail.language.as_str(), trail.rtl))
+            .collect::<Vec<_>>(),
+        [("en", false), ("dv", true)]
+    );
+    assert_eq!(trails[1].title, "އޮޑިޓް ޓްރެއިލް");
+    assert!(dhivehi.contains("އޭޑާ ތާއީދުކޮށް ސޮއިކުރި"), "{dhivehi}");
+    assert!(dhivehi.contains("އެކްމީ ("), "{dhivehi}");
+    assert!(!dhivehi.contains("އެލިސް"), "{dhivehi}");
+    assert!(serde_json::to_string(&trails[0])?.contains(&format!("{} approved and signed", approved.signatory.name)));
+
+    signing::sign(approved.workflow.id).await?;
+
+    let workflow = DocumentWorkflow::find_or_fail(approved.workflow.id).await?;
+    let signed = Document::find_or_fail(workflow.signed_document_id.expect("the signed copy was made")).await?;
+    let pdf = lopdf::Document::load_mem(&storage::get(&signed.storage_key).await?).unwrap();
+    active_content::ensure_none(&pdf)?;
+    // The document's page, then one page of each trail.
+    assert_eq!(pdf.get_pages().len(), 3);
+    let english = pdf.extract_text(&[2]).unwrap();
+    assert!(english.starts_with("Audit trail"), "{english}");
+    assert!(
+        pdf.extract_text(&[3])
+            .unwrap()
+            .contains(&approved.workflow.id.to_string())
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn without_the_typeset_trail_the_copy_keeps_the_drawn_english_one(_app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3")?;
+    let approved = approved_workflow().await?;
+    // On by default, so a platform admin turned it off.
+    approved
+        .tenant
+        .features()
+        .deactivate(features::typst_audit_trail)
+        .await?;
+    for (key, value) in [
+        (ConfigKey::ExtraLanguages, serde_json::json!(["dv"])),
+        (ConfigKey::AuditTrailMode, serde_json::json!("language")),
+        (ConfigKey::AuditTrailLanguage, serde_json::json!("dv")),
+    ] {
+        DynamicTenantConfig::set(approved.tenant.id, key, value, approved.owner.id).await?;
+    }
+
+    signing::sign(approved.workflow.id).await?;
+
+    let workflow = DocumentWorkflow::find_or_fail(approved.workflow.id).await?;
+    let signed = Document::find_or_fail(workflow.signed_document_id.expect("the signed copy was made")).await?;
+    let pdf = lopdf::Document::load_mem(&storage::get(&signed.storage_key).await?).unwrap();
+    let trail = fonts::page_text(&pdf, pdf.get_pages()[&2]);
+
+    assert!(trail.starts_with("Audit trail\n"), "{trail}");
 
     Ok(())
 }

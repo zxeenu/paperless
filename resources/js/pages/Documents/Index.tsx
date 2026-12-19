@@ -19,6 +19,7 @@ import {
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import {
+    IconChecklist,
     IconDownload,
     IconEdit,
     IconFileText,
@@ -422,6 +423,15 @@ export default function Documents(props: PageProps) {
         {
             label: t("actions.signatureWorkflow"),
             actions: [
+                {
+                    key: "view-approvals",
+                    label: t("actions.viewApprovals"),
+                    icon: <IconChecklist size={16} />,
+                    color: "blue",
+                    hidden: (document) => !document.current_workflow_id,
+                    run: (document) =>
+                        router.visit(`/workflows/${document.current_workflow_id}/approvals`),
+                },
                 {
                     key: "configure-workflow",
                     label: t("actions.configureWorkflow"),

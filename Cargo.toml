@@ -49,6 +49,9 @@ qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
 rustybuzz = "0.20.1"
 subsetter = "0.2.6"
 unicode-bidi = "0.3.18"
+typst = { version = "=0.15.1", default-features = false }
+typst-pdf = { version = "=0.15.1", default-features = false }
+typst-layout = { version = "=0.15.1", default-features = false }
 
 # Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
 [profile.dev]

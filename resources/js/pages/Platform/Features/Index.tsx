@@ -1,9 +1,12 @@
-import { router } from "@inertiajs/react";
+import { Link, router } from "@inertiajs/react";
 import {
+    Alert,
+    Anchor,
     Badge,
     Box,
     Divider,
     Group,
+    List,
     Paper,
     ScrollArea,
     Stack,
@@ -12,8 +15,9 @@ import {
     Text,
     Title,
 } from "@mantine/core";
+import { IconLanguage } from "@tabler/icons-react";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { EnglishText } from "@/components/EnglishText";
 import PageHeader from "@/components/PageHeader";
 import i18n from "@/i18n";
@@ -53,6 +57,46 @@ function FeatureSwitch({ path, active, label }: { path: string; active: boolean;
                 )
             }
         />
+    );
+}
+
+/** How to set an organization up for audit trails in another language, which need this flag. */
+function TypesetTrailGuide() {
+    const { t } = useTranslation("platform");
+    const link = (href: string) => <Anchor component={Link} href={href} size="sm" />;
+
+    return (
+        <Alert
+            color="blue"
+            variant="light"
+            icon={<IconLanguage size={18} />}
+            title={t("index.trailGuideTitle")}
+        >
+            <Stack gap="xs">
+                <Text size="sm">{t("index.trailGuideIntro")}</Text>
+                <List type="ordered" size="sm" spacing={4}>
+                    <List.Item>{t("index.trailGuideFlag")}</List.Item>
+                    <List.Item>
+                        <Trans
+                            t={t}
+                            i18nKey="index.trailGuideLanguage"
+                            components={{ link: link("/platform/languages") }}
+                        />
+                    </List.Item>
+                    <List.Item>
+                        <Trans
+                            t={t}
+                            i18nKey="index.trailGuideSettings"
+                            components={{ link: link("/platform/settings") }}
+                        />
+                    </List.Item>
+                    <List.Item>{t("index.trailGuideNames")}</List.Item>
+                </List>
+                <Text size="sm" c="dimmed">
+                    {t("index.trailGuideNewWorkflows")}
+                </Text>
+            </Stack>
+        </Alert>
     );
 }
 
@@ -150,6 +194,7 @@ export default function PlatformFeaturesIndex({
                                     label={feature.label}
                                     description={feature.description}
                                 />
+                                {feature.name === "typst_audit_trail" && <TypesetTrailGuide />}
                                 <ScrollArea>
                                     <Table verticalSpacing="xs" miw={520}>
                                         <Table.Thead>

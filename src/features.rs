@@ -52,6 +52,14 @@ pub fn telegram_notifications(_tenant: &Tenant) -> bool {
     false
 }
 
+/// The signed copy's audit trail typeset with Typst, in the organization's audit-trail languages
+/// (`audit_trail.mode`), instead of drawn in English. On for every organization; platform admins
+/// can turn it off for one, and the drawn trail stays for that.
+#[flag]
+pub fn typst_audit_trail(_tenant: &Tenant) -> bool {
+    true
+}
+
 /// How a feature is shown to platform admins.
 pub struct About {
     pub label: String,
@@ -84,6 +92,10 @@ pub fn about(name: &str) -> About {
         "telegram_notifications" => (
             "Telegram notifications",
             "Lets the organization's members get their notifications in Telegram. Each organization opts in on its own, the one running the platform included. Members connect Telegram under Settings, then choose which notifications go there; it also needs the platform's Telegram switch on.",
+        ),
+        "typst_audit_trail" => (
+            "Typeset audit trail",
+            "Typesets the audit trail at the end of the organization's signed copies, in the languages its audit-trail setting chooses: English, another language it uses such as Dhivehi, or both as two separate trails. On by default. Off, the trail is drawn the older way, in English only, whatever the setting says. Signed copies already made don't change.",
         ),
         _ => {
             return About {

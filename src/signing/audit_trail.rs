@@ -21,6 +21,17 @@ pub struct Trail {
     pub sections: Vec<Section>,
     /// Shown at the foot of every trail page, before its page number.
     pub footer: String,
+    /// The language it's written in, such as `en` or `dv`. Only the Typst trail uses it (and
+    /// `rtl`); these pages are always in English.
+    #[serde(default = "english")]
+    pub language: String,
+    /// Written right to left, as Dhivehi is.
+    #[serde(default)]
+    pub rtl: bool,
+}
+
+fn english() -> String {
+    "en".to_string()
 }
 
 #[derive(Serialize, Deserialize)]
@@ -34,8 +45,12 @@ pub enum Entry {
     /// A label and its value side by side; `mono` for ids and hashes.
     Field { label: String, value: String, mono: bool },
     /// A field giving the document's own page count, which the trail follows, counted when
-    /// it's drawn.
-    PageCount { label: String },
+    /// it's drawn. `value` is how to write it, with `{pages}` for the count; English when `None`.
+    PageCount {
+        label: String,
+        #[serde(default)]
+        value: Option<String>,
+    },
     /// A line of emphasis inside a section, such as a level's name.
     Subheading(String),
     /// A paragraph of small, grey text.
@@ -181,7 +196,7 @@ fn layout(trail: &Trail, page_count: usize) -> Vec<Line> {
                 Entry::Field { label, value, mono } => {
                     lines.extend(field_lines(label, value, *mono, value_width));
                 }
-                Entry::PageCount { label } => {
+                Entry::PageCount { label, .. } => {
                     let value = format!("{page_count}, followed by this audit trail");
                     lines.extend(field_lines(label, &value, false, value_width));
                 }
@@ -457,6 +472,8 @@ mod tests {
                     .collect(),
             }],
             footer: "Paperless · workflow 1234".into(),
+            language: "en".into(),
+            rtl: false,
         }
     }
 
@@ -538,6 +555,8 @@ mod tests {
                 ],
             }],
             footer: "Paperless".into(),
+            language: "en".into(),
+            rtl: false,
         };
         append(&mut document, &trail).unwrap();
 

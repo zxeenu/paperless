@@ -123,6 +123,17 @@ impl DocumentWorkflowAuditLog {
     /// approvals page: the level, a reason, how identity was confirmed, and what a draft edit or
     /// box placement changed.
     pub fn details(&self) -> Vec<String> {
+        self.details_in(&|english| english.to_string(), &crate::signing::wording::fill)
+    }
+
+    /// [`Self::details`], with each phrase written by `say` and `fill` from its English, `fill`
+    /// putting the values in place of `{0}`, `{1}`…; for the signed copy's audit trail in another
+    /// language.
+    pub fn details_in(
+        &self,
+        say: &dyn Fn(&'static str) -> String,
+        fill: &dyn Fn(&'static str, &[&str]) -> String,
+    ) -> Vec<String> {
         let Some(metadata) = &self.metadata else {
             return Vec::new();
         };
@@ -139,33 +150,35 @@ impl DocumentWorkflowAuditLog {
 
         if let Some(name) = metadata.get("name") {
             match name {
-                serde_json::Value::String(name) => details.push(format!("Named “{name}”")),
-                changed => details.push(format!(
-                    "Renamed from “{}” to “{}”",
-                    text(&changed["from"]),
-                    text(&changed["to"])
+                serde_json::Value::String(name) => details.push(fill("Named “{0}”", &[name])),
+                changed => details.push(fill(
+                    "Renamed from “{0}” to “{1}”",
+                    &[&text(&changed["from"]), &text(&changed["to"])],
                 )),
             }
         }
         if let Some(signatory) = metadata.get("signatory") {
-            details.push(person(signatory));
+            details.push(fill("{0}", &[&person(signatory)]));
         }
         if let Some(level) = metadata.get("level").and_then(serde_json::Value::as_i64) {
-            details.push(format!("Level {level}"));
+            details.push(fill("Level {0}", &[&level.to_string()]));
         }
         if let Some(reason) = metadata.get("reason").and_then(serde_json::Value::as_str) {
-            details.push(format!("Reason: {reason}"));
+            details.push(fill("Reason: {0}", &[reason]));
         }
         match metadata
             .get("identity_confirmed_with")
             .and_then(serde_json::Value::as_str)
         {
-            Some("two_factor") => details.push("Identity confirmed with a two-factor code".into()),
-            Some("password") => details.push("Identity confirmed with their password".into()),
+            Some("two_factor") => details.push(say("Identity confirmed with a two-factor code")),
+            Some("password") => details.push(say("Identity confirmed with their password")),
             _ => {}
         }
         for entry in list("typed") {
-            details.push(format!("Typed “{}” on page {}", text(&entry["value"]), entry["page"]));
+            details.push(fill(
+                "Typed “{0}” on page {1}",
+                &[&text(&entry["value"]), &entry["page"].to_string()],
+            ));
         }
         for level in list("level_signatories") {
             let names: Vec<String> = level["signatories"]
@@ -174,40 +187,47 @@ impl DocumentWorkflowAuditLog {
                 .flatten()
                 .map(person)
                 .collect();
-            details.push(format!("{}: {}", text(&level["name"]), names.join(", ")));
+            details.push(fill("{0}: {1}", &[&text(&level["name"]), &names.join(", ")]));
         }
         if let Some(levels) = metadata.get("levels") {
-            details.push(format!("Levels: {} → {}", levels["from"], levels["to"]));
+            details.push(fill(
+                "Levels: {0} → {1}",
+                &[&levels["from"].to_string(), &levels["to"].to_string()],
+            ));
         }
         for level in list("renamed_levels") {
-            details.push(format!(
-                "Level {} renamed from “{}” to “{}”",
-                level["level"],
-                text(&level["from"]),
-                text(&level["to"])
+            details.push(fill(
+                "Level {0} renamed from “{1}” to “{2}”",
+                &[&level["level"].to_string(), &text(&level["from"]), &text(&level["to"])],
             ));
         }
         for entry in list("added") {
-            details.push(format!("Added {} to level {}", person(&entry), entry["level"]));
+            details.push(fill(
+                "Added {0} to level {1}",
+                &[&person(&entry), &entry["level"].to_string()],
+            ));
         }
         for entry in list("removed") {
-            details.push(format!("Removed {} from level {}", person(&entry), entry["level"]));
+            details.push(fill(
+                "Removed {0} from level {1}",
+                &[&person(&entry), &entry["level"].to_string()],
+            ));
         }
         for entry in list("moved") {
-            details.push(format!(
-                "Moved {} from level {} to level {}",
-                person(&entry),
-                entry["from"],
-                entry["to"]
+            details.push(fill(
+                "Moved {0} from level {1} to level {2}",
+                &[&person(&entry), &entry["from"].to_string(), &entry["to"].to_string()],
             ));
         }
         for entry in list("boxes") {
-            details.push(format!(
-                "{}: {} {} (was {})",
-                person(&entry),
-                entry["to"],
-                if entry["to"] == 1 { "box" } else { "boxes" },
-                entry["from"]
+            let phrase = if entry["to"] == 1 {
+                "{0}: {1} box (was {2})"
+            } else {
+                "{0}: {1} boxes (was {2})"
+            };
+            details.push(fill(
+                phrase,
+                &[&person(&entry), &entry["to"].to_string(), &entry["from"].to_string()],
             ));
         }
 
@@ -221,13 +241,21 @@ fn recorded(name: &Option<String>, email: &Option<String>) -> Option<(String, St
 
 impl Hooks for DocumentWorkflowAuditLog {
     async fn creating(log: &mut Draft<Self>) -> laravel::Result<()> {
+        // An entry takes its organization from its workflow, and keeps names in the languages
+        // the workflow's audit trail needs.
+        let workflow = match log.get(DocumentWorkflowAuditLog::document_workflow_id) {
+            Some(&parent_id) => Some(DocumentWorkflow::unscoped().find_or_fail(parent_id).await?),
+            None => None,
+        };
         if log.get(DocumentWorkflowAuditLog::tenant_id).is_none()
-            && let Some(&parent_id) = log.get(DocumentWorkflowAuditLog::document_workflow_id)
+            && let Some(workflow) = &workflow
         {
-            // An entry takes its organization from its workflow, so this is how it learns it.
-            let tenant_id = DocumentWorkflow::unscoped().find_or_fail(parent_id).await?.tenant_id;
-            log.set(DocumentWorkflowAuditLog::tenant_id, tenant_id);
+            log.set(DocumentWorkflowAuditLog::tenant_id, workflow.tenant_id);
         }
+        let languages = match &workflow {
+            Some(workflow) => workflow.name_languages().await?,
+            None => Vec::new(),
+        };
 
         if log.get(DocumentWorkflowAuditLog::actor_type) != Some(&AuditActorType::System)
             && log.get(DocumentWorkflowAuditLog::ip_address).is_none()
@@ -246,24 +274,20 @@ impl Hooks for DocumentWorkflowAuditLog {
         if let Some(&Some(user_id)) = log.get(DocumentWorkflowAuditLog::user_id)
             && let Some(user) = User::find(user_id).await?
         {
-            if let Some(&tenant_id) = log.get(DocumentWorkflowAuditLog::tenant_id) {
-                log.set(
-                    DocumentWorkflowAuditLog::actor_aliases,
-                    UserAlias::recorded(user.id, tenant_id).await?,
-                );
-            }
+            log.set(
+                DocumentWorkflowAuditLog::actor_aliases,
+                UserAlias::recorded(user.id, &languages).await?,
+            );
             log.set(DocumentWorkflowAuditLog::actor_name, Some(user.name));
             log.set(DocumentWorkflowAuditLog::actor_email, Some(user.email));
         }
         if let Some(&Some(impersonator_id)) = log.get(DocumentWorkflowAuditLog::impersonator_id)
             && let Some(impersonator) = User::find(impersonator_id).await?
         {
-            if let Some(&tenant_id) = log.get(DocumentWorkflowAuditLog::tenant_id) {
-                log.set(
-                    DocumentWorkflowAuditLog::impersonator_aliases,
-                    UserAlias::recorded(impersonator.id, tenant_id).await?,
-                );
-            }
+            log.set(
+                DocumentWorkflowAuditLog::impersonator_aliases,
+                UserAlias::recorded(impersonator.id, &languages).await?,
+            );
             log.set(DocumentWorkflowAuditLog::impersonator_name, Some(impersonator.name));
             log.set(DocumentWorkflowAuditLog::impersonator_email, Some(impersonator.email));
         }
@@ -272,7 +296,7 @@ impl Hooks for DocumentWorkflowAuditLog {
         {
             log.set(
                 DocumentWorkflowAuditLog::tenant_aliases,
-                TenantAlias::recorded(tenant.id).await?,
+                TenantAlias::recorded(tenant.id, &languages).await?,
             );
             log.set(DocumentWorkflowAuditLog::tenant_name, Some(tenant.name));
             log.set(DocumentWorkflowAuditLog::tenant_domain, Some(tenant.domain));

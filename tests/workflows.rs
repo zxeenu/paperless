@@ -1200,6 +1200,11 @@ async fn a_draft_cannot_start_while_the_organization_has_no_name_in_its_audit_tr
         .create()
         .await?;
     let workflow = draft_workflow(&document, &[&owner]).await?;
+    // Created while the organization had chosen Dhivehi.
+    workflow
+        .versioned_update()
+        .audit_trail_languages(laravel::db::Json(vec!["en".to_string(), "dv".to_string()]))
+        .await?;
     DocumentWorkflowField::factory()
         .for_(
             DocumentWorkflowField::document_workflow_participant,
@@ -1207,6 +1212,14 @@ async fn a_draft_cannot_start_while_the_organization_has_no_name_in_its_audit_tr
         )
         .create()
         .await?;
+    // Going back to English since doesn't reach the draft.
+    DynamicTenantConfig::set(
+        tenant.id,
+        ConfigKey::AuditTrailMode,
+        serde_json::json!("english"),
+        owner.id,
+    )
+    .await?;
     let start = || {
         app.post(format!("/workflows/{}/start", workflow.id))
             .header("Host", &tenant.domain)
@@ -1284,6 +1297,13 @@ async fn creating_a_workflow_needs_your_name_in_the_audit_trails_language(app: A
 
     UserAlias::set(owner.id, "dv", Some("އޭޑާ")).await?;
     create().await.assert_ok();
+    // Saved with it: its checks and signed copy follow these, whatever the organization chooses later.
+    let workflow = DocumentWorkflow::query()
+        .filter(DocumentWorkflow::original_document_id.eq(document.id))
+        .first()
+        .await?
+        .expect("the workflow was created");
+    assert_eq!(*workflow.audit_trail_languages, ["dv"]);
 
     Ok(())
 }

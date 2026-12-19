@@ -24718,6 +24718,23 @@
                 },
                 "required": ["id", "original_filename", "uploaded_at"]
             },
+            "ApprovalsLanguage": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "In English, such as `Dhivehi`."
+                    },
+                    "native_name": {
+                        "type": "string",
+                        "description": "In the language itself, such as `ދިވެހި`."
+                    }
+                },
+                "required": ["code", "name", "native_name"]
+            },
             "ApprovalsRecall": {
                 "type": "object",
                 "properties": {
@@ -24847,6 +24864,13 @@
                         ],
                         "description": "Once an administrator cancelled it."
                     },
+                    "audit_trail_languages": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ApprovalsLanguage"
+                        },
+                        "description": "The languages its signed copy's audit trail is written in, one trail each, as saved when\nit was created."
+                    },
                     "can": {
                         "$ref": "#/components/schemas/ApprovalsAbilities"
                     }
@@ -24859,6 +24883,7 @@
                     "document",
                     "created_by",
                     "created_at",
+                    "audit_trail_languages",
                     "can"
                 ]
             },
@@ -25437,6 +25462,11 @@
                     },
                     "workflow_counts": {
                         "$ref": "#/components/schemas/DocumentWorkflowCounts"
+                    },
+                    "current_workflow_id": {
+                        "type": ["string", "null"],
+                        "format": "uuid",
+                        "description": "Its running or approved workflow (a document has at most one), when the viewer may see\nits approvals: `DocumentWorkflowPolicy::view`."
                     },
                     "folder_ids": {
                         "type": "array",
@@ -27586,6 +27616,10 @@
                             "$ref": "#/components/schemas/AliasField"
                         },
                         "description": "The organization's name in each language it uses besides English."
+                    },
+                    "audit_trail_languages_available": {
+                        "type": "boolean",
+                        "description": "Whether audit trails can be in other languages: off while the platform has turned the\ntypeset trail off for the organization, which then gets English trails whatever it chooses."
                     }
                 },
                 "required": [
@@ -27597,7 +27631,8 @@
                     "configs",
                     "recall_approval",
                     "timezones",
-                    "aliases"
+                    "aliases",
+                    "audit_trail_languages_available"
                 ]
             },
             "OrganizationStats": {

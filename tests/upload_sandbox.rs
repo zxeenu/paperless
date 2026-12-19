@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use app::active_content;
 use app::sandbox::{DAMAGED, Inspector, Kind};
+use app::signing::TrailPages;
 use app::signing::audit_trail::{Entry, Section, Trail};
 use app::signing::fonts;
 use app::signing::stamp::{Stamp, StampContent};
@@ -153,14 +154,17 @@ async fn the_child_runs_within_its_limits(_app: Application) -> laravel::Result<
     Ok(())
 }
 
-fn trail() -> Trail {
+fn trail_in(language: &str, rtl: bool) -> Trail {
     Trail {
         title: "Audit trail".into(),
         subtitle: "How it was approved.".into(),
         sections: vec![Section {
             heading: "Original document".into(),
             entries: vec![
-                Entry::PageCount { label: "Pages".into() },
+                Entry::PageCount {
+                    label: "Pages".into(),
+                    value: None,
+                },
                 Entry::Field {
                     label: "Signed".into(),
                     value: "ޢަލީ <ali@example.com>".into(),
@@ -169,7 +173,13 @@ fn trail() -> Trail {
             ],
         }],
         footer: "Paperless".into(),
+        language: language.into(),
+        rtl,
     }
+}
+
+fn trail() -> TrailPages {
+    TrailPages::Drawn(trail_in("en", false))
 }
 
 fn at(page: u32, content: StampContent) -> Stamp {
@@ -182,6 +192,25 @@ fn at(page: u32, content: StampContent) -> Stamp {
         rotation: 0.0,
         content,
     }
+}
+
+#[laravel::test]
+async fn the_child_typesets_the_trail_within_the_least_memory_it_gets(_app: Application) -> laravel::Result<()> {
+    let sandbox = Inspector::process(env!("CARGO_BIN_EXE_paperless"), 256 * MB, Duration::from_secs(20));
+    let pages = TrailPages::Typeset(vec![trail_in("en", false), trail_in("dv", true)]);
+
+    let signed = sandbox.sign(&pdf(), &[], &[], &pages).await?;
+
+    let document = lopdf::Document::load_mem(&signed).unwrap();
+    assert_eq!(document.get_pages().len(), 3, "the page, then a trail in each language");
+    assert!(
+        document
+            .extract_text(&[2])
+            .unwrap()
+            .contains("1, followed by this audit trail")
+    );
+
+    Ok(())
 }
 
 #[laravel::test]

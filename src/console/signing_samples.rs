@@ -3,6 +3,7 @@ use laravel::storage;
 use lopdf::{Object, Stream, dictionary};
 
 use crate::sandbox::Inspector;
+use crate::signing::TrailPages;
 use crate::signing::audit_trail::{Entry, Section, Trail};
 use crate::signing::stamp::{Stamp, StampContent};
 
@@ -17,6 +18,10 @@ async fn signing_samples(
     /// Also write it to this file, to look at without the bucket.
     #[arg(long)]
     copy_to: Option<String>,
+    /// Typeset the audit trail with Typst, once left to right and once right to left as for
+    /// Dhivehi, instead of drawing it.
+    #[arg(long)]
+    typeset: bool,
     console: &mut Console,
 ) -> laravel::Result<u8> {
     if laravel::config().app.env.is_production() {
@@ -50,7 +55,8 @@ async fn signing_samples(
         value: value.into(),
         mono: false,
     };
-    let trail = Trail {
+    let trail = |language: &str, rtl: bool| {
+        Trail {
         title: "Audit trail".into(),
         subtitle: "How “ކޮންޓްރެކްޓް 2026” was approved: a sample with names in several scripts. Times are UTC, with the organization's time (Indian/Maldives) beside them.".into(),
         sections: vec![
@@ -59,7 +65,10 @@ async fn signing_samples(
                 entries: vec![
                     field("Name", "ކޮންޓްރެކްޓް 2026"),
                     field("Organization", "Eggbase (eggbase.net)"),
-                    Entry::PageCount { label: "Pages".into() },
+                    Entry::PageCount {
+                        label: "Pages".into(),
+                        value: None,
+                    },
                     Entry::Field {
                         label: "Approved".into(),
                         value: "2026-12-12 10:30:00 UTC · 2026-12-12 15:30:00 Indian/Maldives".into(),
@@ -104,6 +113,14 @@ async fn signing_samples(
             },
         ],
         footer: "Paperless · sample · ކޮންޓްރެކްޓް 2026".into(),
+        language: language.into(),
+        rtl,
+    }
+    };
+    let pages = if typeset {
+        TrailPages::Typeset(vec![trail("en", false), trail("dv", true)])
+    } else {
+        TrailPages::Drawn(trail("en", false))
     };
 
     let mut blank = Vec::new();
@@ -112,7 +129,7 @@ async fn signing_samples(
         .map_err(|error| laravel::Error::msg(format!("{error}")))?;
     let bytes = laravel::resolve::<Inspector>()
         .await?
-        .sign(&blank, &[], &stamps, &trail)
+        .sign(&blank, &[], &stamps, &pages)
         .await?;
     let key = format!("{FOLDER}/{}-scripts.pdf", laravel::now().strftime("%Y%m%d-%H%M%S"));
     if let Some(path) = &copy_to {

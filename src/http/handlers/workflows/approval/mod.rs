@@ -137,7 +137,7 @@ async fn approve(
         .decision_at(Some(laravel::now()))
         .decided_name(Some(actor.name.clone()))
         .decided_email(Some(actor.email.clone()))
-        .decided_aliases(UserAlias::recorded(actor.id, participant.tenant_id).await?)
+        .decided_aliases(UserAlias::recorded(actor.id, &workflow.name_languages().await?).await?)
         .identity_confirmed_with(confirmed_with)
         .await?;
     laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
@@ -300,7 +300,7 @@ async fn reject(
         .decision_at(Some(now.clone()))
         .decided_name(Some(actor.name.clone()))
         .decided_email(Some(actor.email.clone()))
-        .decided_aliases(UserAlias::recorded(actor.id, participant.tenant_id).await?)
+        .decided_aliases(UserAlias::recorded(actor.id, &workflow.name_languages().await?).await?)
         .rejection_reason(Some(reason.clone()))
         .identity_confirmed_with(confirmed_with)
         .await?;

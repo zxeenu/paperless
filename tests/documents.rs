@@ -308,6 +308,51 @@ async fn documents_page_links_to_the_workflow_draft(app: Application) -> laravel
 }
 
 #[laravel::test]
+async fn documents_page_links_to_the_running_or_approved_workflows_approvals(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let tenant = Tenant::factory().create().await?;
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    let mut current = Vec::new();
+    for status in [WorkflowStatus::Pending, WorkflowStatus::Approved, WorkflowStatus::Draft] {
+        let document = Document::factory()
+            .for_tenant(tenant.id)
+            .uploaded_by(user.id)
+            .create()
+            .await?;
+        let workflow = DocumentWorkflow::factory()
+            .for_(DocumentWorkflow::original_document, &document)
+            .for_(DocumentWorkflow::created_by_user, &user)
+            .state(move |workflow, _| workflow.status(status))
+            .create()
+            .await?;
+        let expected = (status != WorkflowStatus::Draft).then(|| workflow.id.to_string());
+        current.push((document.id.to_string(), expected));
+    }
+
+    app.get("/documents")
+        .header("Host", &tenant.domain)
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .satisfies("documents", move |documents: serde_json::Value| {
+            current.iter().all(|(document_id, expected)| {
+                documents
+                    .as_array()
+                    .and_then(|documents| documents.iter().find(|document| document["id"] == *document_id))
+                    .is_some_and(|document| document["current_workflow_id"].as_str() == expected.as_deref())
+            })
+        });
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn tenant_members_can_download_completed_documents(app: Application) -> laravel::Result<()> {
     let _fake_disk = storage::fake("s3").unwrap();
 

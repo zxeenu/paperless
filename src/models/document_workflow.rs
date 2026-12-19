@@ -1,5 +1,6 @@
 use laravel::Enum;
 use laravel::auth::{Access, policy};
+use laravel::db::Json;
 use laravel::db::sqlx::types::uuid;
 use laravel::http::StatusCode;
 use laravel::model::{BelongsTo, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model};
@@ -10,7 +11,8 @@ use crate::models::permission::allow_with;
 use crate::models::tenant_owned::TenantOwned;
 use crate::models::{
     Document, DocumentWorkflowAuditLog, DocumentWorkflowComment, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowRecall, Folder, ParticipantStatus, PermissionName, RecallStatus, Tenant, User, WorkflowLevelStatus,
+    DocumentWorkflowRecall, DynamicTenantConfig, Folder, ParticipantStatus, PermissionName, RecallStatus, Tenant, User,
+    WorkflowLevelStatus,
 };
 use model_macros::{tenant_owned, versioned};
 
@@ -151,6 +153,11 @@ pub struct DocumentWorkflow {
 
     pub recall_policy: RecallPolicy,
 
+    /// The languages its signed copy's audit trail is written in, by code, saved from the
+    /// organization's setting when it was created: every name check and the trail read these.
+    #[default]
+    pub audit_trail_languages: Json<Vec<String>>,
+
     pub recalled_at: Option<Timestamp>,
     pub started_at: Option<Timestamp>,
     pub completed_at: Option<Timestamp>,
@@ -201,6 +208,18 @@ pub struct DocumentWorkflow {
 
 // Who may see or act on a workflow; `DocumentWorkflowPolicy` widens these, such as through folders that show workflows.
 impl DocumentWorkflow {
+    /// The languages its history keeps names in: the organization's now, and always the ones its
+    /// audit trail was saved with, so the trail has them even after the organization drops one.
+    pub async fn name_languages(&self) -> laravel::Result<Vec<String>> {
+        let mut languages = DynamicTenantConfig::extra_languages(self.tenant_id).await?;
+        for code in self.audit_trail_languages.iter() {
+            if !languages.contains(code) {
+                languages.push(code.clone());
+            }
+        }
+        Ok(languages)
+    }
+
     pub fn allows(&self, action: WorkflowAction) -> bool {
         self.status.allows(action)
     }

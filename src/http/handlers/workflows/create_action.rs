@@ -12,7 +12,7 @@ use super::draft::{SaveWorkflowRequest, ensure_signatories_are_members, snapshot
 use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::models::{
     Document, DocumentPolicy, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, RecallPolicy, User, UserAlias, WorkflowStatus, WorkflowType,
+    DocumentWorkflowParticipant, DynamicTenantConfig, RecallPolicy, User, UserAlias, WorkflowStatus, WorkflowType,
 };
 
 #[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
@@ -42,11 +42,14 @@ pub async fn handler(
 
     user.authorize(DocumentPolicy::start_workflow, &document).await?;
     laravel::abort_if(document.upload_ended.is_none(), StatusCode::CONFLICT)?;
+    // Saved with the workflow: its checks and its signed copy follow these, whatever the
+    // organization chooses later.
+    let languages = DynamicTenantConfig::audit_trail_languages(document.tenant_id).await?;
     // The signed copy's audit trail names whoever created the workflow.
-    UserAlias::ensure_named_for_audit_trail(user.id, document.tenant_id).await?;
+    UserAlias::ensure_named_for_audit_trail(user.id, &languages).await?;
     ensure_signatories_are_members(document.tenant_id, &request.levels).await?;
 
-    let workflow = create(&document, &user, &request).await?;
+    let workflow = create(&document, &user, &request, languages).await?;
 
     Ok(Json(CreateWorkflowResponse { id: workflow.id }))
 }
@@ -55,12 +58,13 @@ pub(crate) async fn create(
     document: &Document,
     user: &User,
     request: &SaveWorkflowRequest,
+    audit_trail_languages: Vec<String>,
 ) -> laravel::Result<DocumentWorkflow> {
     laravel::abort_if(has_blocking_workflow(document).await?, StatusCode::CONFLICT)?;
 
     // The request lock already stops two creates for one document; the unique index catches
     // whatever gets past it.
-    match create_draft(document, user, request).await {
+    match create_draft(document, user, request, audit_trail_languages).await {
         Err(error) if db::is_unique_violation(&error) => laravel::abort!(StatusCode::CONFLICT),
         result => result,
     }
@@ -81,6 +85,7 @@ async fn create_draft(
     document: &Document,
     user: &User,
     request: &SaveWorkflowRequest,
+    audit_trail_languages: Vec<String>,
 ) -> laravel::Result<DocumentWorkflow> {
     db::transaction(async |_| {
         let workflow = create!(DocumentWorkflow {
@@ -92,6 +97,7 @@ async fn create_draft(
             status: WorkflowStatus::Draft,
             max_level: request.levels.len() as i16,
             recall_policy: RecallPolicy::Owner,
+            audit_trail_languages: laravel::db::Json(audit_trail_languages),
         })
         .await?;
 

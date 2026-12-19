@@ -242,9 +242,10 @@ async fn two_creates(fixture: &Fixture) -> laravel::Result<Option<String>> {
     };
     let (first, second) = (request(), request());
 
+    let english = || vec!["en".to_string()];
     let (once, twice) = tokio::join!(
-        create_action::create(&document, &fixture.owner, &first),
-        create_action::create(&document, &fixture.owner, &second),
+        create_action::create(&document, &fixture.owner, &first, english()),
+        create_action::create(&document, &fixture.owner, &second, english()),
     );
     let succeeded = usize::from(once.is_ok()) + usize::from(twice.is_ok());
     let created = DocumentWorkflow::query()

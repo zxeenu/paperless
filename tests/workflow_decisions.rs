@@ -704,7 +704,18 @@ async fn signatories_need_a_name_in_the_audit_trails_language_to_decide(app: App
     ] {
         DynamicTenantConfig::set(running.tenant.id, key, value, running.first.id).await?;
     }
+    // Created before the organization chose Dhivehi, so its trail stays English and needs no
+    // Dhivehi names.
+    decide(&app, &running, &running.second, json!({ "decision": "approve" }))
+        .await
+        .assert_ok();
 
+    // One created after it did.
+    running
+        .workflow
+        .versioned_update()
+        .audit_trail_languages(laravel::db::Json(vec!["dv".to_string()]))
+        .await?;
     for decision in [
         json!({ "decision": "approve" }),
         json!({ "decision": "reject", "reason": "Wrong totals" }),
@@ -720,6 +731,18 @@ async fn signatories_need_a_name_in_the_audit_trails_language_to_decide(app: App
         participant(&running, &running.first).await?.status,
         ParticipantStatus::Pending
     );
+    // Going back to English later doesn't reach the workflow: it keeps the languages it was
+    // created with.
+    DynamicTenantConfig::set(
+        running.tenant.id,
+        ConfigKey::AuditTrailMode,
+        json!("english"),
+        running.first.id,
+    )
+    .await?;
+    decide(&app, &running, &running.first, json!({ "decision": "approve" }))
+        .await
+        .assert_status(409);
 
     UserAlias::set(running.first.id, "dv", Some("އޭޑާ")).await?;
     decide(&app, &running, &running.first, json!({ "decision": "approve" }))

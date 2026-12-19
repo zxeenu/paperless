@@ -1,7 +1,9 @@
 #![allow(clippy::disallowed_methods)]
 
+use app::features;
 use app::models::{DynamicTenantConfig, Language, PermissionName, Tenant, TenantUser, User};
 use app::testing::grant;
+use laravel::feature::HasFeatures as _;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -238,6 +240,32 @@ async fn the_language_modes_take_only_their_own_options(app: Application) -> lar
                 && language["value"] == ""
                 && language["choices"] == json!([{ "value": "dv", "label": "Dhivehi (ދިވެހި)" }])
         });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_organization_page_says_whether_audit_trails_can_be_in_other_languages(
+    app: Application,
+) -> laravel::Result<()> {
+    let acme = Tenant::factory().create().await?;
+    let manager = manager_of(&acme).await?;
+    let page = || {
+        app.get("/organization")
+            .header("Host", &acme.domain)
+            .acting_as(&manager)
+    };
+
+    page()
+        .await
+        .assert_inertia()
+        .equals("audit_trail_languages_available", true);
+
+    acme.features().deactivate(features::typst_audit_trail).await?;
+    page()
+        .await
+        .assert_inertia()
+        .equals("audit_trail_languages_available", false);
 
     Ok(())
 }

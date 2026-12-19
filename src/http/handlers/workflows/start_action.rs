@@ -64,7 +64,7 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
         .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
 
     workflow.ensure_allows(WorkflowAction::Start)?;
-    TenantAlias::ensure_named_for_audit_trail(workflow.tenant_id).await?;
+    TenantAlias::ensure_named_for_audit_trail(workflow.tenant_id, &workflow.audit_trail_languages).await?;
     ensure_creator_named_for_audit_trail(&workflow, actor).await?;
 
     if let Some(names) = signatories_without_boxes(workflow.tenant_id, &[workflow.id])
@@ -192,10 +192,11 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
 /// the audit trail is written in, since it names them.
 async fn ensure_creator_named_for_audit_trail(workflow: &DocumentWorkflow, actor: &User) -> laravel::Result<()> {
     if workflow.created_by_user_id == actor.id {
-        return UserAlias::ensure_named_for_audit_trail(actor.id, workflow.tenant_id).await;
+        return UserAlias::ensure_named_for_audit_trail(actor.id, &workflow.audit_trail_languages).await;
     }
 
-    let missing = UserAlias::missing_for_audit_trail(workflow.created_by_user_id, workflow.tenant_id).await?;
+    let missing =
+        UserAlias::missing_for_audit_trail(workflow.created_by_user_id, &workflow.audit_trail_languages).await?;
     if !missing.is_empty() {
         let creator = User::find_or_fail(workflow.created_by_user_id).await?;
         laravel::abort!(

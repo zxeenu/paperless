@@ -1,6 +1,16 @@
 # Dhivehi Audit Trail with Typst — Design Note
 
-Paperless, 13 Dec 2026 (reviewed against the code 15 Dec 2026). A proposal, not built yet (Languages in `TODO.md`), to render the signed copy's audit-trail pages with Typst, so they can be in Dhivehi (bilingual with English), with styled layout and rich text.
+Paperless, 13 Dec 2026 (reviewed against the code 15 Dec 2026). Built on 19 Dec 2026 behind the per-organization `typst_audit_trail` flag: see "The signed copy" in `docs/features.md` for what it does. The drawn trail (`signing::audit_trail`) stays for organizations without the flag.
+
+**As built:**
+
+- **Layout:** `audit_trail.mode` decides it per organization. `both` means two separate, complete trails, one in English and then one in the chosen language, not side by side or stacked labels.
+- **Content:** the same as the drawn trail. Rejection reasons are included, as plain text; rich-text comments remain a later feature.
+- **Fonts:** MV Faseyha regular and bold for Thaana, Faruma as a fallback, and Noto Sans for Latin, all committed under `resources/fonts`. Confirm Faseyha's licence allows embedding before signed copies rely on it.
+- **Thaana copy and search:** Typst draws each letter and its fili separately and gives both the cluster's text, so `typeset::split_thaana_clusters` remaps them, as the drawn trail does.
+- **Wording:** in `signing::wording`, a first draft of the Dhivehi that still needs review (Languages in `TODO.md`).
+
+The rest of this note is the original proposal.
 
 ---
 

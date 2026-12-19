@@ -103,7 +103,7 @@ pub async fn handler(
 
     // Before asking who they are: no code is worth typing for a workflow that's finished.
     workflow.ensure_allows(WorkflowAction::Decide)?;
-    UserAlias::ensure_named_for_audit_trail(user.id, workflow.tenant_id).await?;
+    UserAlias::ensure_named_for_audit_trail(user.id, &workflow.audit_trail_languages).await?;
 
     let confirmed_with = if DynamicTenantConfig::flag(workflow.tenant_id, ConfigKey::ConfirmIdentityWhenSigning).await?
     {

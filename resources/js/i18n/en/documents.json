@@ -43,6 +43,7 @@
         "editDraft": "Edit levels and signatories",
         "continuePlacement": "Continue signature placement",
         "startWorkflow": "Start workflow",
+        "viewApprovals": "View approvals",
         "discardDraft": "Discard draft",
         "workflowSubject": "The workflow for “{{name}}”",
         "draftSubject": "The draft workflow for “{{name}}”"

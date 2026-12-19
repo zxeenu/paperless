@@ -2,7 +2,12 @@
 
 ## Unreleased
 
-- A new setting on the Organization page chooses the language of signed copies' audit trails: English, another language your organization uses, or both. Audit trails are still in English for now. Once you pick another language, creating a workflow needs your own name written in it, starting one also needs the organization's, and signatories can't approve or reject until their own name is.
+- Signed copies get a new typeset audit trail. Platform admins can switch an organization back to the older one on the Features page, and forward again at any time; the page also explains how to set an organization up for audit trails in another language.
+- A workflow's approvals page shows the languages its audit trail is written in.
+- The Organization page explains how to get signed copies' audit trails in Dhivehi or another language.
+- On the Documents page, open a document's approvals straight from its actions while its workflow is running or once it's approved.
+- When you haven't saved a signature yet, the notice on the overview and review pages now has a button that takes you to Signatures.
+- A new setting on the Organization page chooses the language of signed copies' audit trails: English, another language your organization uses, or both. Audit trails follow it, Dhivehi written right to left with the names people saved in it. Once you pick another language, creating a workflow needs your own name written in it, starting one also needs the organization's, and signatories can't approve or reject until their own name is. Each workflow keeps the choice made when it was created, so changing the setting later only affects new workflows.
 - If your organization uses other languages, such as Dhivehi, write your name in them under Settings → Profile. Administrators can write the organization's name in them on the Organization page.
 - Choose the languages your organization uses besides English, such as Dhivehi, on the Organization page. They'll be used for names written in other languages, and for Paperless's own text where it's translated.
 - Platform administrators have a new Languages page listing the languages organizations can use besides English, starting with Dhivehi. Add a language, or turn one off without losing anything written in it.

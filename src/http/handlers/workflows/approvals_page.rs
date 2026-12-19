@@ -13,8 +13,8 @@ use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::{
     CantSign, Document, DocumentPolicy, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
     DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowPolicy, DocumentWorkflowRecall,
-    DocumentWorkflowSigningAttempt, IdentityConfirmation, ParticipantStatus, RecallStatus, User, WorkflowAction,
-    WorkflowLevelStatus, WorkflowStatus, WorkflowType,
+    DocumentWorkflowSigningAttempt, IdentityConfirmation, Language, ParticipantStatus, RecallStatus, User,
+    WorkflowAction, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
 };
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -51,7 +51,19 @@ pub struct ApprovalsWorkflow {
     pub recall: Option<ApprovalsRecall>,
     /// Once an administrator cancelled it.
     pub cancellation: Option<ApprovalsCancellation>,
+    /// The languages its signed copy's audit trail is written in, one trail each, as saved when
+    /// it was created.
+    pub audit_trail_languages: Vec<ApprovalsLanguage>,
     pub can: ApprovalsAbilities,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct ApprovalsLanguage {
+    pub code: String,
+    /// In English, such as `Dhivehi`.
+    pub name: String,
+    /// In the language itself, such as `ދިވެހި`.
+    pub native_name: String,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -215,6 +227,7 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
         .await?;
 
     let levels = approval_levels(workflow.tenant_id, workflow.id).await?;
+    let audit_trail_languages = audit_trail_languages(&workflow.audit_trail_languages).await?;
 
     let history = workflow
         .audit_logs
@@ -328,6 +341,7 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
                 signed_document,
                 signing_failed_at: signing_failed_at.map(|at| at.to_string()),
                 retry_signing_in,
+                audit_trail_languages,
                 recall,
                 cancellation,
                 can,
@@ -447,4 +461,37 @@ fn approval_level(level: &DocumentWorkflowLevel, cant_sign: &HashMap<uuid::Uuid,
             })
             .collect(),
     }
+}
+
+/// `codes` with their names, in order; English isn't a row, and a language deleted since keeps
+/// its code as its name.
+async fn audit_trail_languages(codes: &[String]) -> laravel::Result<Vec<ApprovalsLanguage>> {
+    let languages: HashMap<String, Language> = Language::query()
+        .filter(Language::code.is_in(codes))
+        .get()
+        .await?
+        .into_iter()
+        .map(|language| (language.code.clone(), language))
+        .collect();
+
+    Ok(codes
+        .iter()
+        .map(|code| match languages.get(code) {
+            Some(language) => ApprovalsLanguage {
+                code: code.clone(),
+                name: language.name.clone(),
+                native_name: language.native_name.clone(),
+            },
+            None if code == Language::ENGLISH => ApprovalsLanguage {
+                code: code.clone(),
+                name: "English".to_string(),
+                native_name: "English".to_string(),
+            },
+            None => ApprovalsLanguage {
+                code: code.clone(),
+                name: code.clone(),
+                native_name: code.clone(),
+            },
+        })
+        .collect())
 }

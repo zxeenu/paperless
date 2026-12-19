@@ -22,8 +22,9 @@ const DEMO_PLATFORM_ADMIN: &str = "demo.platform.admin@eggbase.net";
 
 /// Migrate, provision, and seed a fresh development environment: Eggbase on the platform domain
 /// and Acme beside it, an account for each kind of person (all with the password `password`),
-/// sample members, and the features worth having locally. Only the demo accounts are exempt
-/// from two-factor sign-in, so the others go through setting it up and the code step.
+/// sample members, Eggbase and its members named in Dhivehi, and the features worth having
+/// locally. Only the demo accounts are exempt from two-factor sign-in, so the others go through
+/// setting it up and the code step.
 #[command("setup:fresh:dev")]
 async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
     if is_production() {
@@ -154,6 +155,7 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
                 "--email-domain",
                 EGGBASE_EMAIL_DOMAIN,
             ],
+            &["demo:names", "--tenant", "eggbase", "--name", "އެގްބޭސް"],
             &[
                 "demo:users",
                 "--tenant",

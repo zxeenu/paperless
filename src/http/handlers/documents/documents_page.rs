@@ -68,6 +68,9 @@ pub struct DocumentListItem {
     pub draft_signatories_without_boxes: Vec<String>,
 
     pub workflow_counts: DocumentWorkflowCounts,
+    /// Its running or approved workflow (a document has at most one), when the viewer may see
+    /// its approvals: `DocumentWorkflowPolicy::view`.
+    pub current_workflow_id: Option<uuid::Uuid>,
     /// Which of the folders the viewer may add to the document is in.
     pub folder_ids: Vec<uuid::Uuid>,
 }
@@ -151,6 +154,25 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
 
     let mut workflow_counts = workflow_counts_by_document(tenant_id, &document_ids).await?;
 
+    let mut current_workflow_ids = HashMap::new();
+    for workflow in DocumentWorkflow::scoped(tenant_id)
+        .filter(
+            DocumentWorkflow::original_document_id.is_in(&document_ids)
+                & DocumentWorkflow::status.is_in([
+                    WorkflowStatus::Pending,
+                    WorkflowStatus::RecallPending,
+                    WorkflowStatus::Approved,
+                ])
+                & DocumentWorkflow::deleted_at.is_null(),
+        )
+        .get()
+        .await?
+    {
+        if user.can(DocumentWorkflowPolicy::view, &workflow).await? {
+            current_workflow_ids.insert(workflow.original_document_id, workflow.id);
+        }
+    }
+
     let folders = Folder::scoped(tenant_id)
         .filter(Folder::addable_by(tenant_id, user.id))
         .order_by(Folder::name.asc())
@@ -197,6 +219,7 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
             draft_workflow_id: draft_workflow_ids.remove(&document.id),
 
             workflow_counts: workflow_counts.remove(&document.id).unwrap_or_default(),
+            current_workflow_id: current_workflow_ids.remove(&document.id),
             folder_ids: filings
                 .iter()
                 .filter(|filing| filing.document_id == document.id)

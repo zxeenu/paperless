@@ -2487,6 +2487,13 @@ export interface components {
             sha256?: string | null;
             uploaded_at: string;
         };
+        ApprovalsLanguage: {
+            code: string;
+            /** @description In English, such as `Dhivehi`. */
+            name: string;
+            /** @description In the language itself, such as `ދިވެހި`. */
+            native_name: string;
+        };
         ApprovalsRecall: {
             /** Format: uuid */
             id: string;
@@ -2534,6 +2541,11 @@ export interface components {
             recall?: components["schemas"]["ApprovalsRecall"] | null;
             /** @description Once an administrator cancelled it. */
             cancellation?: components["schemas"]["ApprovalsCancellation"] | null;
+            /**
+             * @description The languages its signed copy's audit trail is written in, one trail each, as saved when
+             *     it was created.
+             */
+            audit_trail_languages: components["schemas"]["ApprovalsLanguage"][];
             can: components["schemas"]["ApprovalsAbilities"];
         };
         Approver: {
@@ -2736,6 +2748,12 @@ export interface components {
             /** @description Signatories of the draft who still need a signature box before it can start. */
             draft_signatories_without_boxes: string[];
             workflow_counts: components["schemas"]["DocumentWorkflowCounts"];
+            /**
+             * Format: uuid
+             * @description Its running or approved workflow (a document has at most one), when the viewer may see
+             *     its approvals: `DocumentWorkflowPolicy::view`.
+             */
+            current_workflow_id?: string | null;
             /** @description Which of the folders the viewer may add to the document is in. */
             folder_ids: string[];
         };
@@ -3540,6 +3558,11 @@ export interface components {
             timezones: string[];
             /** @description The organization's name in each language it uses besides English. */
             aliases: components["schemas"]["AliasField"][];
+            /**
+             * @description Whether audit trails can be in other languages: off while the platform has turned the
+             *     typeset trail off for the organization, which then gets English trails whatever it chooses.
+             */
+            audit_trail_languages_available: boolean;
         };
         OrganizationStats: {
             /** Format: uint64 */

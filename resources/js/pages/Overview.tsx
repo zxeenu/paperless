@@ -27,7 +27,7 @@ import {
     IconUpload,
 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
 import { WorkflowStatusBadge } from "@/components/WorkflowBadges";
@@ -246,15 +246,17 @@ export default function Overview(props: PageProps) {
 
             {!props.saved_signature && (
                 <Alert color="orange" variant="light" icon={<IconSignature size={18} />}>
-                    <Text size="sm">
-                        <Trans
-                            t={t}
-                            i18nKey="overview.noSignatureYet"
-                            components={{
-                                link: <Anchor component={Link} href="/signatures" size="sm" />,
-                            }}
-                        />
-                    </Text>
+                    <Group justify="space-between" gap="sm">
+                        <Text size="sm">{t("overview.noSignatureYet")}</Text>
+                        <Button
+                            component={Link}
+                            href="/signatures"
+                            size="xs"
+                            leftSection={<IconSignature size={14} />}
+                        >
+                            {t("overview.saveSignature")}
+                        </Button>
+                    </Group>
                 </Alert>
             )}
 

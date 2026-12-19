@@ -1,11 +1,13 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
+use laravel::feature::HasFeatures as _;
 use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
 
 use super::alerts::{OrganizationAlert, organization_alerts};
+use crate::features;
 use crate::http::handlers::roles::{PermissionOption, permission_options};
 use crate::models::{
     AliasField, Document, DocumentKind, DocumentWorkflow, DynamicTenantConfig, Language, PermissionName,
@@ -31,6 +33,9 @@ pub struct OrganizationPageProps {
     pub timezones: Vec<String>,
     /// The organization's name in each language it uses besides English.
     pub aliases: Vec<AliasField>,
+    /// Whether audit trails can be in other languages: off while the platform has turned the
+    /// typeset trail off for the organization, which then gets English trails whatever it chooses.
+    pub audit_trail_languages_available: bool,
 }
 
 /// Whose recalls need approval, and who could be chosen.
@@ -81,6 +86,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
 
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     let tenant = Tenant::find_or_fail(tenant_id).await?;
+    let audit_trail_languages_available = tenant.features().active(features::typst_audit_trail).await?;
 
     let workflows = || DocumentWorkflow::scoped(tenant_id).filter(DocumentWorkflow::deleted_at.is_null());
 
@@ -133,6 +139,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
                 &Language::of_organization(tenant_id).await?,
                 &TenantAlias::of(tenant_id).await?,
             ),
+            audit_trail_languages_available,
         },
     ))
 }

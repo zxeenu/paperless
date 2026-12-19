@@ -34,6 +34,11 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
             table.string("recall_policy").default("owner");
 
+            // The organization's audit-trail languages when the workflow was created, by code:
+            // the checks and the signed copy read these, so changing the setting later doesn't
+            // reach a workflow already under way.
+            table.json("audit_trail_languages").default(r#"["en"]"#);
+
             table.timestamp("recalled_at").nullable();
             table.timestamp("cancelled_at").nullable();
             table.text("cancellation_reason").nullable();
