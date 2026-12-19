@@ -35,7 +35,8 @@
         "user": "User",
         "role": "Role",
         "joined": "Joined",
-        "joined2": "Joined {{joinedAt}}"
+        "joined2": "Joined {{joinedAt}}",
+        "title": "Users"
     },
     "log": {
         "changesToMadeIn": "Changes to {{email}} made in this organization, and to their account itself."
@@ -64,7 +65,8 @@
         "grantCount_other": "{{count}} direct permissions",
         "rolesAndGrants": "{{roles}} and {{grants}}",
         "permissionCount_one": "{{count}} permission",
-        "permissionCount_other": "{{count}} permissions"
+        "permissionCount_other": "{{count}} permissions",
+        "title": "Removed users"
     },
     "accessManager": {
         "expires": "Expires",
@@ -153,13 +155,15 @@
         "by": "By",
         "where": "Where",
         "impersonatedBy": "impersonated by {{impersonatorName}}",
-        "theirAccount": "Their account"
+        "theirAccount": "Their account",
+        "title": "{{name}}'s log"
     },
     "usersTabs": {
         "members": "Members",
         "removed": "Removed"
     },
     "access": {
-        "backToUsers": "Users"
+        "backToUsers": "Users",
+        "title": "{{name}}'s access"
     }
 }

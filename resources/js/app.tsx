@@ -15,7 +15,7 @@ import "@mantine/notifications/styles.css";
 import "@mantine/nprogress/styles.css";
 
 import type { components } from "@/types/api";
-import { direction, language } from "./i18n";
+import { direction, language, languageFor } from "./i18n";
 import AppLayout from "./layouts/AppLayout";
 
 type SharedPageProps = components["schemas"]["SharedPageProps"];
@@ -57,6 +57,16 @@ const theme =
               },
           })
         : undefined;
+
+// Text is translated as each module loads, so a visit to a page in another language, such as from an
+// organization's page to the platform's, loads it afresh.
+router.on("before", (event) => {
+    const { method, url, prefetch } = event.detail.visit;
+    if (method === "get" && !prefetch && languageFor(url.pathname) !== language) {
+        event.preventDefault();
+        window.location.href = url.href;
+    }
+});
 
 void createInertiaApp({
     serverHead: true,

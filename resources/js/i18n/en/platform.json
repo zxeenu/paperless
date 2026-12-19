@@ -135,7 +135,13 @@
         "notifications_one": "{{count}} notification",
         "notifications_other": "{{count}} notifications",
         "holders_one": "{{count}} holder",
-        "holders_other": "{{count}} holders"
+        "holders_other": "{{count}} holders",
+        "featuresTitle": "Features",
+        "impersonationLogsTitle": "Impersonation logs",
+        "allUsersTitle": "All users",
+        "platformSettingsTitle": "Platform settings",
+        "notificationsTitle": "Notifications",
+        "organizationsTitle": "Organizations"
     },
     "log": {
         "everyChangeToIn": "Every change to {{email}}, in every organization."

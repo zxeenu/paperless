@@ -1,7 +1,7 @@
 import { Badge, Group, Stack, Text, Tooltip } from "@mantine/core";
 import { IconShieldLock } from "@tabler/icons-react";
-
 import { useTranslation } from "react-i18next";
+import { EnglishText } from "@/components/EnglishText";
 import i18n from "@/i18n";
 export const TWO_FACTOR_NOTE = i18n.t("users:permissionLabel.anyoneHoldingThisMust");
 
@@ -30,11 +30,11 @@ export function PermissionLabel({
 }: {
     permission: { label: string; requires_two_factor: boolean };
 }) {
-    if (!permission.requires_two_factor) return permission.label;
+    if (!permission.requires_two_factor) return <EnglishText>{permission.label}</EnglishText>;
 
     return (
         <Group gap={6} component="span" wrap="nowrap">
-            {permission.label}
+            <EnglishText>{permission.label}</EnglishText>
             <TwoFactorBadge />
         </Group>
     );
@@ -53,7 +53,9 @@ export function PermissionBadge({
         <Tooltip
             label={
                 <Stack gap={4}>
-                    <Text size="xs">{permission.description}</Text>
+                    <Text size="xs">
+                        <EnglishText>{permission.description}</EnglishText>
+                    </Text>
                     {permission.requires_two_factor && (
                         <Group gap={4} wrap="nowrap" align="flex-start">
                             <IconShieldLock size={12} style={{ flexShrink: 0, marginTop: 2 }} />
@@ -74,7 +76,7 @@ export function PermissionBadge({
                     permission.requires_two_factor ? <IconShieldLock size={12} /> : undefined
                 }
             >
-                {permission.label}
+                <EnglishText>{permission.label}</EnglishText>
             </Badge>
         </Tooltip>
     );

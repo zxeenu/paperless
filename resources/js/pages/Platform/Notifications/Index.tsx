@@ -39,7 +39,10 @@ export default function PlatformNotifications(props: PageProps) {
 
     return (
         <Stack gap="lg">
-            <PageHeader title={props.title} description={t("index.turnEachNotificationOn")} />
+            <PageHeader
+                title={t("index.notificationsTitle")}
+                description={t("index.turnEachNotificationOn")}
+            />
 
             <NotificationSettingsGrid items={props.settings} level="platform" />
 

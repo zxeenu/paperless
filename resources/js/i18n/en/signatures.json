@@ -61,6 +61,7 @@
         "boxesOnPage_one": "{{count}} box on page {{pages}}",
         "boxesOnPage_other": "{{count}} boxes on page {{pages}}",
         "boxesOnPages_one": "{{count}} box on pages {{pages}}",
-        "boxesOnPages_other": "{{count}} boxes on pages {{pages}}"
+        "boxesOnPages_other": "{{count}} boxes on pages {{pages}}",
+        "title": "Signatures"
     }
 }

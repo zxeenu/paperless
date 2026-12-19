@@ -30,6 +30,7 @@ import {
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import { EnglishText } from "@/components/EnglishText";
 import PageHeader from "@/components/PageHeader";
 import { PermissionBadge, PermissionLabel } from "@/components/PermissionLabel";
 import i18n from "@/i18n";
@@ -97,7 +98,7 @@ function RoleForm({
                                 key={permission.name}
                                 value={permission.name}
                                 label={<PermissionLabel permission={permission} />}
-                                description={permission.description}
+                                description={<EnglishText>{permission.description}</EnglishText>}
                             />
                         ))}
                     </Stack>
@@ -247,7 +248,7 @@ export default function RolesIndex(props: PageProps) {
     return (
         <Stack gap="lg">
             <PageHeader
-                title={props.title}
+                title={t("index.title")}
                 description={t("index.rolesBundlePermissionsAssign")}
                 actions={
                     <Button

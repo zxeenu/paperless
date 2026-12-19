@@ -126,7 +126,7 @@ function FolderSection({ title, folders }: { title: string; folders: FolderItem[
     );
 }
 
-export default function FoldersIndex({ title, folders }: PageProps) {
+export default function FoldersIndex({ folders }: PageProps) {
     const { t } = useTranslation("folders");
 
     const [creating, setCreating] = useState(false);
@@ -134,7 +134,7 @@ export default function FoldersIndex({ title, folders }: PageProps) {
     return (
         <Stack gap="lg">
             <PageHeader
-                title={title}
+                title={t("index.title")}
                 description={t("index.organizeDocumentsIntoFolders")}
                 actions={
                     <Button

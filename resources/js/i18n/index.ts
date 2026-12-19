@@ -8,7 +8,6 @@ import dvLayout from "./dv/layout.json";
 import dvNotifications from "./dv/notifications.json";
 import dvOrganization from "./dv/organization.json";
 import dvOverview from "./dv/overview.json";
-import dvPlatform from "./dv/platform.json";
 import dvPublic from "./dv/public.json";
 import dvRoles from "./dv/roles.json";
 import dvSettings from "./dv/settings.json";
@@ -67,7 +66,6 @@ export const resources = {
         organization: dvOrganization,
         notifications: dvNotifications,
         overview: dvOverview,
-        platform: dvPlatform,
         settings: dvSettings,
         public: dvPublic,
     },
@@ -85,7 +83,19 @@ const LANGUAGE_KEY = "paperless.language";
  */
 export const canPreviewDhivehi = import.meta.env.DEV;
 
-function chosenLanguage(): Language {
+/**
+ * The platform's pages are for its own administrators and always show English: every page under
+ * `/platform`, and every page on the platform's own domain, which the server marks with
+ * `<meta name="english-only">` (`resources/views/app.html`).
+ */
+const onEnglishOnlyDomain =
+    typeof document !== "undefined" && document.querySelector('meta[name="english-only"]') !== null;
+
+function isEnglishOnly(path: string) {
+    return onEnglishOnlyDomain || path === "/platform" || path.startsWith("/platform/");
+}
+
+function savedLanguage(): Language {
     if (!canPreviewDhivehi || typeof window === "undefined") return "en";
     try {
         return window.localStorage.getItem(LANGUAGE_KEY) === "dv" ? "dv" : "en";
@@ -94,7 +104,17 @@ function chosenLanguage(): Language {
     }
 }
 
-export const language = chosenLanguage();
+/** The language a page at `path` shows in. */
+export function languageFor(path: string): Language {
+    return isEnglishOnly(path) ? "en" : savedLanguage();
+}
+
+const here = typeof window === "undefined" ? "/" : window.location.pathname;
+
+/** Whether this page may switch language at all. */
+export const canChooseLanguage = canPreviewDhivehi && !isEnglishOnly(here);
+
+export const language = languageFor(here);
 export const direction = language === "dv" ? "rtl" : "ltr";
 
 /** Saves the preview language and reloads, so direction and fonts are set before the first render. */

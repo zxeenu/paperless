@@ -21,7 +21,8 @@
         "whetherRecallingARunning": "Whether recalling a running workflow needs approval from someone allowed to decide recall requests.",
         "allowedPermissions": "Allowed permissions",
         "whatRolesAndDirect": "What roles and direct grants here may give. Platform admins choose these. A shield means holders must sign in with two-factor; hover for details.",
-        "none": "None"
+        "none": "None",
+        "title": "Organization"
     },
     "impersonationLogs": {
         "everyRequestMadeIn": "Every request made in the organization while someone was impersonating a member.",
@@ -32,7 +33,8 @@
         "noRequestsMatch": "No requests match",
         "nobodyHasImpersonatedAnyone": "Nobody has impersonated anyone here yet",
         "requests_one": "{{count}} request",
-        "requests_other": "{{count}} requests"
+        "requests_other": "{{count}} requests",
+        "title": "Impersonation logs"
     },
     "impersonationLogTable": {
         "noUserAgent": "No user agent",
@@ -95,6 +97,7 @@
         "valueEmpty": "empty",
         "notSetFor": "Not set for {{scope}}: {{inheritedFrom}} applies ({{value}}).",
         "notSetForLocked": "Not set for {{scope}}: {{inheritedFrom}} applies ({{value}}, locked).",
-        "notSetForHidden": "Not set for {{scope}}: {{inheritedFrom}} applies ({{value}}, hidden)."
+        "notSetForHidden": "Not set for {{scope}}: {{inheritedFrom}} applies ({{value}}, hidden).",
+        "set": "Set"
     }
 }

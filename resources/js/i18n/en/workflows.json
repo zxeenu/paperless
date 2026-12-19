@@ -41,7 +41,8 @@
         "missingOne": "{{name}} still needs a signature box.",
         "missingTwo": "{{first}} and {{second}} still need signature boxes.",
         "missingMany_one": "{{first}}, {{second}} and {{count}} other still need signature boxes.",
-        "missingMany_other": "{{first}}, {{second}} and {{count}} others still need signature boxes."
+        "missingMany_other": "{{first}}, {{second}} and {{count}} others still need signature boxes.",
+        "title": "Organization workflows"
     },
     "workflowSummary": {
         "draft": "Draft",
@@ -338,7 +339,8 @@
         "type": "Type",
         "status": "Status",
         "progress": "Progress",
-        "created": "Created"
+        "created": "Created",
+        "title": "Workflows"
     },
     "approvals": {
         "ofApproved": "{{approved}} of {{length}} approved",

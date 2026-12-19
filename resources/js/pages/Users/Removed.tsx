@@ -63,7 +63,10 @@ export default function UsersRemoved(props: PageProps) {
 
     return (
         <Stack gap="lg">
-            <PageHeader title={props.title} description={t("removed.peopleRemovedFromYour")} />
+            <PageHeader
+                title={t("removed.title")}
+                description={t("removed.peopleRemovedFromYour")}
+            />
 
             <UsersTabs current="removed" />
 

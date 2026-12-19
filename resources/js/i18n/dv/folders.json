@@ -14,7 +14,8 @@
         "sharedWithMe": "އަޅުގަނޑާ ހިއްސާކުރެވިފައި",
         "noFoldersYet": "އަދި އެއްވެސް ފޯލްޑަރެއް ނެތް.",
         "documentCount_one": "{{count}} ޑޮކިއުމަންޓް",
-        "documentCount_other": "{{count}} ޑޮކިއުމަންޓް"
+        "documentCount_other": "{{count}} ޑޮކިއުމަންޓް",
+        "title": "ފޯލްޑަރުތައް"
     },
     "show": {
         "documents": "ޑޮކިއުމަންޓްތައް",
@@ -77,7 +78,8 @@
         "when": "ވަގުތު",
         "what": "ކަން",
         "by": "ކުރީ",
-        "impersonatedBy": "{{impersonatorName}} އިމްޕަރސަނޭޓް ކޮށްގެން"
+        "impersonatedBy": "{{impersonatorName}} އިމްޕަރސަނޭޓް ކޮށްގެން",
+        "title": "{{folder}}ގެ ތާރީޚު"
     },
     "folders": {
         "theNewOwnerCan": "އާ ވެރިފަރާތަށް މިއީގެ ނަން ބަދަލުކޮށް، ހިއްސާކޮށް، ފޮހެލެވޭނެ. {{name}} އަށް މި ފޯލްޑަރު ގެއްލޭނެ، އެހެން ހިއްސާތަކުން ފެންނަ އެއްޗެހި ނޫނީ. މިކަން ފޯލްޑަރުގެ ތާރީޚުގައި ރެކޯޑްކުރެވޭނެ.",
@@ -102,6 +104,7 @@
         "created": "ހެދި",
         "leftTheOrganization": "އިދާރާއިން ދޫކޮށްފި",
         "folderActions": "ފޯލްޑަރާ ގުޅޭ ކަންތައްތައް",
-        "changeTheOwnerOf": "{{name}} ގެ ވެރިފަރާތް ބަދަލުކުރައްވާ"
+        "changeTheOwnerOf": "{{name}} ގެ ވެރިފަރާތް ބަދަލުކުރައްވާ",
+        "title": "އިދާރާގެ ފޯލްޑަރުތައް"
     }
 }

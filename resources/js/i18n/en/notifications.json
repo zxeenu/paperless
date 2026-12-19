@@ -13,14 +13,16 @@
         "nothingHasBeenSent": "Nothing has been sent to your Telegram yet",
         "noNotificationsYet": "No notifications yet",
         "notifications_one": "{{count}} notification",
-        "notifications_other": "{{count}} notifications"
+        "notifications_other": "{{count}} notifications",
+        "title": "Notifications"
     },
     "notifications": {
         "chooseWhichNotificationsThe": "Choose which notifications the organization's members get, and whether they can change that. Platform admins decide some for every organization.",
         "sent": "Sent",
         "everyNotificationForThe": "Every notification for the organization's members, in the app and by email, and the ones a setting turned off.",
         "notifications_one": "{{count}} notification",
-        "notifications_other": "{{count}} notifications"
+        "notifications_other": "{{count}} notifications",
+        "title": "Notifications"
     },
     "notificationDeliveryFilters": {
         "inTheApp": "In the app",

@@ -44,7 +44,10 @@ export default function PlatformImpersonationLogs(props: PageProps) {
 
     return (
         <Stack gap="lg">
-            <PageHeader title={props.title} description={t("index.everyRequestMadeWhile")} />
+            <PageHeader
+                title={t("index.impersonationLogsTitle")}
+                description={t("index.everyRequestMadeWhile")}
+            />
 
             <Group justify="flex-end" gap="sm">
                 <Select

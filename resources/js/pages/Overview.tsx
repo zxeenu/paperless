@@ -223,7 +223,7 @@ export default function Overview(props: PageProps) {
     return (
         <Stack gap="lg">
             <PageHeader
-                title={props.title}
+                title={t("overview.title")}
                 description={t("overview.whatNeedsYourAttention")}
                 actions={
                     <Button

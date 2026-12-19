@@ -37,7 +37,7 @@ export default function OrganizationImpersonationLogs(props: PageProps) {
     return (
         <Stack gap="lg">
             <PageHeader
-                title={props.title}
+                title={t("impersonationLogs.title")}
                 description={t("impersonationLogs.everyRequestMadeIn")}
             />
 

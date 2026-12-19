@@ -177,7 +177,7 @@ export default function GroupsIndex(props: PageProps) {
     return (
         <Stack gap="lg">
             <PageHeader
-                title={props.title}
+                title={t("index.title")}
                 description={t("index.groupsOfPeopleSuch")}
                 actions={
                     <Button

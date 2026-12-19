@@ -39,6 +39,7 @@
         "noRolesYet": "No roles yet.",
         "holdersLosePermissions_one": "The 1 person holding it loses its permissions until it's reactivated. They keep the role, so reactivating it gives the permissions back.",
         "holdersLosePermissions_other": "The {{count}} people holding it lose its permissions until it's reactivated. They keep the role, so reactivating it gives the permissions back.",
-        "editRole": "Edit {{name}}"
+        "editRole": "Edit {{name}}",
+        "title": "Roles"
     }
 }

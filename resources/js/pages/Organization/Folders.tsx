@@ -160,7 +160,7 @@ export default function OrganizationFolders(props: PageProps) {
 
     return (
         <Stack gap="lg">
-            <PageHeader title={props.title} description={t("folders.everyFolderInThe")} />
+            <PageHeader title={t("folders.title")} description={t("folders.everyFolderInThe")} />
 
             <Group justify="space-between" gap="sm">
                 <Switch

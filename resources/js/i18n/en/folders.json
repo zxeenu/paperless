@@ -14,7 +14,8 @@
         "sharedWithMe": "Shared with me",
         "noFoldersYet": "No folders yet.",
         "documentCount_one": "{{count}} document",
-        "documentCount_other": "{{count}} documents"
+        "documentCount_other": "{{count}} documents",
+        "title": "Folders"
     },
     "show": {
         "documents": "Documents",
@@ -77,7 +78,8 @@
         "when": "When",
         "what": "What",
         "by": "By",
-        "impersonatedBy": "impersonated by {{impersonatorName}}"
+        "impersonatedBy": "impersonated by {{impersonatorName}}",
+        "title": "{{folder}} history"
     },
     "folders": {
         "theNewOwnerCan": "The new owner can rename, share and delete it. {{name}} loses it, keeping only what other shares show them. This is recorded in the folder's history.",
@@ -102,6 +104,7 @@
         "created": "Created",
         "leftTheOrganization": "Left the organization",
         "folderActions": "Folder actions",
-        "changeTheOwnerOf": "Change the owner of {{name}}"
+        "changeTheOwnerOf": "Change the owner of {{name}}",
+        "title": "Organization folders"
     }
 }

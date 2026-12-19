@@ -23,6 +23,7 @@
         "allDocuments": "All documents",
         "documentsYouUploadWill": "Documents you upload will appear here.",
         "uploading": "Uploading",
-        "noSignatureYet": "You haven't saved a signature yet, so you can't sign documents. <link>Save one now</link>"
+        "noSignatureYet": "You haven't saved a signature yet, so you can't sign documents. <link>Save one now</link>",
+        "title": "Overview"
     }
 }

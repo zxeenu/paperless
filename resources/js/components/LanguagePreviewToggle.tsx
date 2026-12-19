@@ -1,13 +1,16 @@
 import { ActionIcon, Tooltip } from "@mantine/core";
 import { IconLanguage } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
-import { canPreviewDhivehi, language, previewLanguage } from "@/i18n";
+import { canChooseLanguage, language, previewLanguage } from "@/i18n";
 
-/** Switches the interface between English and Dhivehi, in local development only. */
+/**
+ * Switches the interface between English and Dhivehi, in local development only and never on the
+ * platform's pages.
+ */
 export default function LanguagePreviewToggle() {
     const { t } = useTranslation("layout");
 
-    if (!canPreviewDhivehi) return null;
+    if (!canChooseLanguage) return null;
 
     const label = language === "dv" ? t("language.toEnglish") : t("language.toDhivehi");
 

@@ -33,7 +33,7 @@ export default function OrganizationNotifications(props: PageProps) {
     return (
         <Stack gap="lg">
             <PageHeader
-                title={props.title}
+                title={t("notifications.title")}
                 description={t("notifications.chooseWhichNotificationsThe")}
             />
 

@@ -35,7 +35,8 @@
         "user": "ޔޫޒަރު",
         "role": "ރޯލް",
         "joined": "ގުޅުނު",
-        "joined2": "ގުޅުނީ {{joinedAt}}"
+        "joined2": "ގުޅުނީ {{joinedAt}}",
+        "title": "ޔޫޒަރުން"
     },
     "log": {
         "changesToMadeIn": "{{email}} އަށް މި އިދާރާގައި ގެނެވުނު ބަދަލުތަކާއި، އެ ފަރާތުގެ އެކައުންޓަށް ގެނެވުނު ބަދަލުތައް."
@@ -64,7 +65,8 @@
         "grantCount_other": "{{count}} ސީދާ ހުއްދަ",
         "rolesAndGrants": "{{roles}} އާއި {{grants}}",
         "permissionCount_one": "{{count}} ހުއްދަ",
-        "permissionCount_other": "{{count}} ހުއްދަ"
+        "permissionCount_other": "{{count}} ހުއްދަ",
+        "title": "ނަގާލެވުނު ޔޫޒަރުން"
     },
     "accessManager": {
         "expires": "ހަމަވާ ތާރީޚު",
@@ -153,13 +155,15 @@
         "by": "ކުރީ",
         "where": "ކޮންތާކު",
         "impersonatedBy": "{{impersonatorName}} އިމްޕަރސަނޭޓް ކޮށްގެން",
-        "theirAccount": "އެ ފަރާތުގެ އެކައުންޓް"
+        "theirAccount": "އެ ފަރާތުގެ އެކައުންޓް",
+        "title": "{{name}}ގެ ލޮގް"
     },
     "usersTabs": {
         "members": "މެމްބަރުން",
         "removed": "ނަގާލެވިފައި"
     },
     "access": {
-        "backToUsers": "ޔޫޒަރުން"
+        "backToUsers": "ޔޫޒަރުން",
+        "title": "{{name}}ގެ ހުއްދަތައް"
     }
 }

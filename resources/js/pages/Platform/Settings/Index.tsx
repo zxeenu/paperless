@@ -177,7 +177,6 @@ function OrganizationsTable({
 }
 
 export default function PlatformSettingsIndex({
-    title,
     configs,
     organization_configs,
     across_organizations,
@@ -188,7 +187,10 @@ export default function PlatformSettingsIndex({
 
     return (
         <Stack gap="lg">
-            <PageHeader title={title} description={t("index.settingsThatApplyTo")} />
+            <PageHeader
+                title={t("index.platformSettingsTitle")}
+                description={t("index.settingsThatApplyTo")}
+            />
 
             <Paper withBorder radius="sm" p="md">
                 <Stack gap="md">

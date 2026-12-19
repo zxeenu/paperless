@@ -20,6 +20,7 @@
         "group": "Group",
         "canShareFoldersWith2": "Can share folders with it",
         "noGroupsYet": "No groups yet.",
-        "editGroup": "Edit {{name}}"
+        "editGroup": "Edit {{name}}",
+        "title": "Groups"
     }
 }

@@ -56,8 +56,16 @@ import {
     Wordmark,
 } from "@/components/Brand";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
-import i18n from "@/i18n";
+import i18n, { language } from "@/i18n";
 import type { components } from "@/types/api";
+
+/**
+ * The landing page's headings are set tight for Latin letters. Thaana's marks above and below the
+ * letters need the room, so in Dhivehi the lines are taller and the letters keep their spacing.
+ */
+const thaana = language === "dv";
+const headingLineHeight = (latin: number) => (thaana ? 1.5 : latin);
+const tracking = (latin: string) => (thaana ? "normal" : latin);
 
 type PageProps = components["schemas"]["LandingPageProps"];
 
@@ -401,7 +409,12 @@ function ProductPreview() {
                             <Text size="xs" c={muted} fw={700} tt="uppercase" lts={1}>
                                 {t("landing.tuesday08December")}
                             </Text>
-                            <Title order={3} c={ink} mt={5} style={{ letterSpacing: "-.04em" }}>
+                            <Title
+                                order={3}
+                                c={ink}
+                                mt={5}
+                                style={{ letterSpacing: tracking("-.04em") }}
+                            >
                                 {t("landing.goodMorningAlex")}
                             </Title>
                         </Box>
@@ -424,7 +437,12 @@ function ProductPreview() {
                                 bg="var(--landing-card-inner)"
                                 style={{ borderColor: "var(--landing-border)" }}
                             >
-                                <Text fw={750} fz={25} c={ink} style={{ letterSpacing: "-.05em" }}>
+                                <Text
+                                    fw={750}
+                                    fz={25}
+                                    c={ink}
+                                    style={{ letterSpacing: tracking("-.05em") }}
+                                >
                                     {value}
                                 </Text>
                                 <Text size="xs" c={muted}>
@@ -707,9 +725,9 @@ export default function Landing({
                                 mt="xl"
                                 c={ink}
                                 fz="clamp(3.2rem, 6.4vw, 5.7rem)"
-                                lh={0.99}
+                                lh={headingLineHeight(0.99)}
                                 fw={650}
-                                style={{ letterSpacing: "-.075em" }}
+                                style={{ letterSpacing: tracking("-.075em") }}
                             >
                                 {t("landing.headlineDocuments")}
                                 <br />
@@ -841,9 +859,9 @@ export default function Landing({
                                 order={2}
                                 c={ink}
                                 fz="clamp(2.2rem, 4vw, 3.7rem)"
-                                lh={1.08}
+                                lh={headingLineHeight(1.08)}
                                 mt="md"
-                                style={{ letterSpacing: "-.065em" }}
+                                style={{ letterSpacing: tracking("-.065em") }}
                             >
                                 {t("landing.approvalsInsideYourOrganization")}
                             </Title>
@@ -922,9 +940,9 @@ export default function Landing({
                                 order={2}
                                 c={ink}
                                 fz="clamp(2.2rem, 4vw, 3.7rem)"
-                                lh={1.08}
+                                lh={headingLineHeight(1.08)}
                                 mt="md"
-                                style={{ letterSpacing: "-.065em" }}
+                                style={{ letterSpacing: tracking("-.065em") }}
                             >
                                 {t("landing.lessChasing")}
                                 <br />
@@ -957,7 +975,7 @@ export default function Landing({
                                     order={3}
                                     c={ink}
                                     fz={21}
-                                    style={{ letterSpacing: "-.045em" }}
+                                    style={{ letterSpacing: tracking("-.045em") }}
                                 >
                                     {title}
                                 </Title>
@@ -983,10 +1001,10 @@ export default function Landing({
                                 <Title
                                     order={2}
                                     fz="clamp(2.3rem, 4.4vw, 4rem)"
-                                    lh={1.05}
+                                    lh={headingLineHeight(1.05)}
                                     mt="md"
                                     c="#fff"
-                                    style={{ letterSpacing: "-.065em" }}
+                                    style={{ letterSpacing: tracking("-.065em") }}
                                 >
                                     {t("landing.fromUploadToSigned")}
                                 </Title>
@@ -1069,10 +1087,10 @@ export default function Landing({
                         order={2}
                         c={ink}
                         fz="clamp(2.2rem, 4vw, 3.7rem)"
-                        lh={1.08}
+                        lh={headingLineHeight(1.08)}
                         mt="md"
                         maw={720}
-                        style={{ letterSpacing: "-.065em" }}
+                        style={{ letterSpacing: tracking("-.065em") }}
                     >
                         {t("landing.oneAgreementFromStart")}
                     </Title>
@@ -1107,7 +1125,7 @@ export default function Landing({
                             <ThemeIcon size={44} radius="md" variant="light" color="green" mb="md">
                                 <IconFileCertificate size={22} stroke={1.6} />
                             </ThemeIcon>
-                            <Title order={3} c={ink} style={{ letterSpacing: "-.04em" }}>
+                            <Title order={3} c={ink} style={{ letterSpacing: tracking("-.04em") }}>
                                 {t("landing.theSignedCopy")}
                             </Title>
                             <Text c={muted} lh={1.7} mt="sm">
@@ -1139,9 +1157,9 @@ export default function Landing({
                                 order={2}
                                 c={ink}
                                 fz="clamp(2.2rem, 4vw, 3.7rem)"
-                                lh={1.08}
+                                lh={headingLineHeight(1.08)}
                                 mt="md"
-                                style={{ letterSpacing: "-.065em" }}
+                                style={{ letterSpacing: tracking("-.065em") }}
                             >
                                 {t("landing.aRecordThatHolds")}
                             </Title>
@@ -1171,7 +1189,11 @@ export default function Landing({
                                 >
                                     <Icon size={20} stroke={1.6} />
                                 </ThemeIcon>
-                                <Text fw={650} c={ink} style={{ letterSpacing: "-.02em" }}>
+                                <Text
+                                    fw={650}
+                                    c={ink}
+                                    style={{ letterSpacing: tracking("-.02em") }}
+                                >
                                     {title}
                                 </Text>
                                 <Text c={muted} size="sm" lh={1.7} mt={6}>
@@ -1192,9 +1214,9 @@ export default function Landing({
                                 order={2}
                                 c={ink}
                                 fz="clamp(2.2rem, 4vw, 3.7rem)"
-                                lh={1.08}
+                                lh={headingLineHeight(1.08)}
                                 mt="md"
-                                style={{ letterSpacing: "-.065em" }}
+                                style={{ letterSpacing: tracking("-.065em") }}
                             >
                                 {t("landing.useOurSharedInstance")}
                             </Title>
@@ -1224,7 +1246,12 @@ export default function Landing({
                                 >
                                     <Icon size={20} stroke={1.6} />
                                 </ThemeIcon>
-                                <Text fw={650} c={ink} fz="lg" style={{ letterSpacing: "-.02em" }}>
+                                <Text
+                                    fw={650}
+                                    c={ink}
+                                    fz="lg"
+                                    style={{ letterSpacing: tracking("-.02em") }}
+                                >
                                     {title}
                                 </Text>
                                 <Text c={muted} size="sm" lh={1.7} mt={6}>
@@ -1282,9 +1309,9 @@ export default function Landing({
                                     order={2}
                                     c={ink}
                                     fz="clamp(2.2rem, 4vw, 3.5rem)"
-                                    lh={1.08}
+                                    lh={headingLineHeight(1.08)}
                                     mt="md"
-                                    style={{ letterSpacing: "-.065em" }}
+                                    style={{ letterSpacing: tracking("-.065em") }}
                                 >
                                     {registrationOpen
                                         ? t("landing.startOnYourOwn")
@@ -1334,9 +1361,9 @@ export default function Landing({
                                 order={2}
                                 c={ink}
                                 fz="clamp(2.2rem, 4vw, 3.5rem)"
-                                lh={1.08}
+                                lh={headingLineHeight(1.08)}
                                 mt="md"
-                                style={{ letterSpacing: "-.065em" }}
+                                style={{ letterSpacing: tracking("-.065em") }}
                             >
                                 {t("landing.whatYouCanDo")}
                             </Title>
@@ -1355,7 +1382,7 @@ export default function Landing({
                                         border: "1px solid var(--landing-border)",
                                     },
                                     control: { color: ink },
-                                    label: { fontWeight: 650, letterSpacing: "-.01em" },
+                                    label: { fontWeight: 650, letterSpacing: tracking("-.01em") },
                                     content: { color: muted, lineHeight: 1.75 },
                                 }}
                             >
@@ -1415,10 +1442,10 @@ export default function Landing({
                                 order={2}
                                 c={fixedInk}
                                 fz="clamp(2.2rem, 4.4vw, 4rem)"
-                                lh={1.05}
+                                lh={headingLineHeight(1.05)}
                                 mt="md"
                                 maw={650}
-                                style={{ letterSpacing: "-.065em" }}
+                                style={{ letterSpacing: tracking("-.065em") }}
                             >
                                 {t("landing.seeWhatAClearer")}
                             </Title>

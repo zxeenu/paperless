@@ -29,6 +29,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import AccessStatusBadge from "@/components/AccessStatusBadge";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import { EnglishText } from "@/components/EnglishText";
 import { PermissionBadge, TwoFactorBadge } from "@/components/PermissionLabel";
 import i18n from "@/i18n";
 import { formatDate, getDisplayTimeZone } from "@/lib/format";
@@ -220,7 +221,7 @@ function GrantPermissionForm({ context, onDone }: { context: Context; onDone: ()
                 {chosen && (
                     <Stack gap={4}>
                         <Text size="xs" c="dimmed">
-                            {chosen.description}
+                            <EnglishText>{chosen.description}</EnglishText>
                         </Text>
                         {chosen.requires_two_factor && (
                             <TwoFactorNote setUp={context.access.would_set_up_two_factor} />

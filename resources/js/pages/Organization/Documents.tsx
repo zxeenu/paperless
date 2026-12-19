@@ -108,7 +108,10 @@ export default function OrganizationDocuments(props: PageProps) {
 
     return (
         <Stack gap="lg">
-            <PageHeader title={props.title} description={t("organization.description")} />
+            <PageHeader
+                title={t("organization.title")}
+                description={t("organization.description")}
+            />
 
             <Group justify="flex-end" gap="sm">
                 <Select

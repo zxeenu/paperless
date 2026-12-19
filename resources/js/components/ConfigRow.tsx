@@ -8,6 +8,7 @@ import ConfigInput, {
     TYPE_LABELS,
     valueOf,
 } from "@/components/ConfigInput";
+import { EnglishText } from "@/components/EnglishText";
 /** A setting as a row shows it: a platform setting, or an organization's own. */
 export type ConfigRowItem = {
     key: string;
@@ -82,7 +83,7 @@ export default function ConfigRow({
                 <Box style={{ minWidth: 0 }}>
                     <Group gap={6}>
                         <Text size="sm" fw={500}>
-                            {config.label}
+                            <EnglishText>{config.label}</EnglishText>
                         </Text>
                         <Badge size="xs" variant="light" color="gray" tt="none">
                             {TYPE_LABELS[config.type]}
@@ -100,7 +101,7 @@ export default function ConfigRow({
                         )}
                     </Group>
                     <Text size="xs" c="dimmed">
-                        {config.description}
+                        <EnglishText>{config.description}</EnglishText>
                     </Text>
                     <Text size="xs" c="dimmed" ff="monospace">
                         {config.key}

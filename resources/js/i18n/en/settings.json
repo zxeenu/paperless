@@ -49,7 +49,8 @@
         "openSettingsFromAn": "Open Settings from an organization to choose its notifications.",
         "connectedAs": "Connected as <b>@{{username}}</b>.",
         "connecting": "Connecting <b>@{{username}}</b>.",
-        "usernameExample": "@ada_lovelace"
+        "usernameExample": "@ada_lovelace",
+        "title": "Settings"
     },
     "twoFactor": {
         "signingInAsksFor": "Signing in asks for a code from an app on your phone as well as your password, so a stolen password isn't enough.",
@@ -68,7 +69,8 @@
         "begin": "Begin",
         "backToSettings": "Settings",
         "recoveryCodesLeft_one": "{{count}} recovery code left",
-        "recoveryCodesLeft_other": "{{count}} recovery codes left"
+        "recoveryCodesLeft_other": "{{count}} recovery codes left",
+        "title": "Two-factor sign-in"
     },
     "show": {
         "platformAdmin": "Platform admin",
@@ -86,7 +88,8 @@
         "inAndWhereEach": "In {{name}}, and where each ability comes from.",
         "youHaveNoExtra": "You have no extra abilities here. You can still work with your own documents and the workflows you're part of.",
         "notAvailableToYou": "Not available to you",
-        "askAnOrganizationAdmin": "Ask an organization admin if you need any of these."
+        "askAnOrganizationAdmin": "Ask an organization admin if you need any of these.",
+        "title": "Profile"
     },
     "twoFactorSetup": {
         "yourPassword": "Your password",

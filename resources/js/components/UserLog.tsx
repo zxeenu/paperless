@@ -14,7 +14,10 @@ export default function UserLog({ props, description }: { props: PageProps; desc
 
     return (
         <Stack gap="lg">
-            <PageHeader title={props.title} description={description} />
+            <PageHeader
+                title={t("userLog.title", { name: props.user.name })}
+                description={description}
+            />
 
             {props.entries.length === 0 ? (
                 <Paper withBorder radius="sm">

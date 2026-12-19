@@ -505,7 +505,7 @@ export default function SignaturesIndex(props: PageProps) {
 
     return (
         <Stack gap="lg">
-            <PageHeader title={props.title} description={t("index.documentsWaitingForYour")} />
+            <PageHeader title={t("index.title")} description={t("index.documentsWaitingForYour")} />
 
             <Grid gap="lg">
                 <Grid.Col span={{ base: 12, md: 8 }}>

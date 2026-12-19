@@ -356,7 +356,7 @@ export default function WorkflowsIndex(props: PageProps) {
     return (
         <Stack gap="lg">
             <WorkflowChanges onChange={refresh} />
-            <PageHeader title={props.title} description={t("index.workflowsYouStartedAnd")} />
+            <PageHeader title={t("index.title")} description={t("index.workflowsYouStartedAnd")} />
 
             <Group justify="space-between" gap="sm">
                 <ScrollArea type="never" maw="100%">

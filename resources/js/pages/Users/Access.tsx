@@ -20,7 +20,10 @@ export default function UserAccess(props: PageProps) {
                 </Group>
             </Anchor>
 
-            <PageHeader title={props.title} description={props.user.email} />
+            <PageHeader
+                title={t("access.title", { name: props.user.name })}
+                description={props.user.email}
+            />
 
             <AccessManager
                 userName={props.user.name}

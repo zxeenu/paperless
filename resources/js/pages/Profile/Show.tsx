@@ -19,6 +19,7 @@ import {
 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { EnglishText } from "@/components/EnglishText";
 import PageHeader from "@/components/PageHeader";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
@@ -97,7 +98,7 @@ export default function ProfileShow(props: PageProps) {
 
     return (
         <Stack gap="lg">
-            <PageHeader title={props.title} description={t("show.yourAccountAndWhat")} />
+            <PageHeader title={t("show.title")} description={t("show.yourAccountAndWhat")} />
 
             <Paper withBorder radius="sm" p="lg">
                 <Group gap="lg" align="flex-start" wrap="nowrap">
@@ -174,10 +175,10 @@ export default function ProfileShow(props: PageProps) {
                                     </ThemeIcon>
                                     <div>
                                         <Text size="sm" fw={500}>
-                                            {ability.label}
+                                            <EnglishText>{ability.label}</EnglishText>
                                         </Text>
                                         <Text size="xs" c="dimmed">
-                                            {ability.description}
+                                            <EnglishText>{ability.description}</EnglishText>
                                         </Text>
                                     </div>
                                 </Group>
@@ -217,10 +218,10 @@ export default function ProfileShow(props: PageProps) {
                                 </ThemeIcon>
                                 <div>
                                     <Text size="sm" c="dimmed" fw={500}>
-                                        {ability.label}
+                                        <EnglishText>{ability.label}</EnglishText>
                                     </Text>
                                     <Text size="xs" c="dimmed">
-                                        {ability.description}
+                                        <EnglishText>{ability.description}</EnglishText>
                                     </Text>
                                 </div>
                             </Group>

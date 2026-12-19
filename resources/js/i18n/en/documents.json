@@ -123,6 +123,7 @@
         "everyone": "Everyone",
         "uploadedBy": "Uploaded by",
         "search": "Search by filename",
-        "searchLabel": "Search documents"
+        "searchLabel": "Search documents",
+        "title": "Organization documents"
     }
 }

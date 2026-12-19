@@ -3,6 +3,7 @@ import { Badge, Box, Button, Group, SegmentedControl, Stack, Text } from "@manti
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import ConfigInput, { draftOf, TYPE_LABELS, valueOf } from "@/components/ConfigInput";
+import { EnglishText } from "@/components/EnglishText";
 import i18n from "@/i18n";
 import type { components } from "@/types/api";
 
@@ -105,7 +106,7 @@ export default function ConfigRuleRow({
             <Box style={{ minWidth: 0 }}>
                 <Group gap={6}>
                     <Text size="sm" fw={500}>
-                        {config.label}
+                        <EnglishText>{config.label}</EnglishText>
                     </Text>
                     <Badge size="xs" variant="light" color="gray" tt="none">
                         {TYPE_LABELS[config.type]}
@@ -119,7 +120,7 @@ export default function ConfigRuleRow({
                         >
                             {
                                 {
-                                    change: "Set",
+                                    change: t("configRuleRow.set"),
                                     see: t("configRuleRow.setAndLocked"),
                                     hidden: t("configRuleRow.setAndHidden"),
                                 }[accessOf(config.rule)]
@@ -128,7 +129,7 @@ export default function ConfigRuleRow({
                     )}
                 </Group>
                 <Text size="xs" c="dimmed">
-                    {config.description}
+                    <EnglishText>{config.description}</EnglishText>
                 </Text>
                 <Text size="xs" c="dimmed" ff="monospace">
                     {config.key}

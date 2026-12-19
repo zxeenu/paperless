@@ -37,6 +37,7 @@ import { type FormEvent, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import ConfigRuleRow from "@/components/ConfigRuleRow";
+import { EnglishText } from "@/components/EnglishText";
 import LogoForm from "@/components/LogoForm";
 import PageHeader from "@/components/PageHeader";
 import { PermissionBadge, PermissionLabel } from "@/components/PermissionLabel";
@@ -192,7 +193,7 @@ function TenantForm({
                                 <Checkbox
                                     key={permission.name}
                                     value={permission.name}
-                                    label={permission.label}
+                                    label={<EnglishText>{permission.label}</EnglishText>}
                                 />
                             ))}
                         </Stack>
@@ -263,7 +264,7 @@ function PermissionsForm({
                                 key={permission.name}
                                 value={permission.name}
                                 label={<PermissionLabel permission={permission} />}
-                                description={permission.description}
+                                description={<EnglishText>{permission.description}</EnglishText>}
                             />
                         ))}
                     </Stack>
@@ -409,11 +410,11 @@ function FeaturesList({ tenant }: { tenant: Tenant }) {
                     <Group justify="space-between" wrap="nowrap" align="flex-start">
                         <Stack gap={4} style={{ minWidth: 0 }}>
                             <Text fw={600} size="sm">
-                                {feature.label}
+                                <EnglishText>{feature.label}</EnglishText>
                             </Text>
                             {feature.description && (
                                 <Text size="sm" c="dimmed">
-                                    {feature.description}
+                                    <EnglishText>{feature.description}</EnglishText>
                                 </Text>
                             )}
                             <Text size="xs" c="dimmed">
@@ -611,7 +612,7 @@ export default function PlatformTenantsIndex(props: PageProps) {
     return (
         <Stack gap="lg">
             <PageHeader
-                title={props.title}
+                title={t("index.organizationsTitle")}
                 description={t("index.everyOrganizationOnThe")}
                 actions={
                     <Button

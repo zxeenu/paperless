@@ -13,14 +13,16 @@
         "nothingHasBeenSent": "އަދި ޓެލެގްރާމަށް އެއްވެސް އެއްޗެއް ފޮނުވާފައި ނުވޭ",
         "noNotificationsYet": "އަދި އެއްވެސް ނޮޓިފިކޭޝަނެއް ނެތް",
         "notifications_one": "{{count}} ނޮޓިފިކޭޝަން",
-        "notifications_other": "{{count}} ނޮޓިފިކޭޝަން"
+        "notifications_other": "{{count}} ނޮޓިފިކޭޝަން",
+        "title": "ނޮޓިފިކޭޝަންތައް"
     },
     "notifications": {
         "chooseWhichNotificationsThe": "އިދާރާގެ މެމްބަރުންނަށް ލިބޭނެ ނޮޓިފިކޭޝަންތަކާއި، އެ ފަރާތްތަކަށް އެކަން ބަދަލުކުރެވޭނެތޯ ހޮއްވަވާ. ބައެއް ނޮޓިފިކޭޝަންތައް ހުރިހާ އިދާރާއަކަށް ކަނޑައަޅަނީ ޕްލެޓްފޯމް އެޑްމިނުން.",
         "sent": "ފޮނުވުނު",
         "everyNotificationForThe": "އިދާރާގެ މެމްބަރުންނަށް އެޕްގައި އަދި އީމެއިލުން ދިޔަ ކޮންމެ ނޮޓިފިކޭޝަނެއް، އަދި ސެޓިންގަކުން ބަންދުކުރެވުނު ނޮޓިފިކޭޝަންތައް.",
         "notifications_one": "{{count}} ނޮޓިފިކޭޝަން",
-        "notifications_other": "{{count}} ނޮޓިފިކޭޝަން"
+        "notifications_other": "{{count}} ނޮޓިފިކޭޝަން",
+        "title": "ނޮޓިފިކޭޝަންތައް"
     },
     "notificationDeliveryFilters": {
         "inTheApp": "އެޕްގައި",

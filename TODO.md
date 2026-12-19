@@ -128,11 +128,13 @@ Next once the pilot gate is passed, ahead of the rest of `docs/backlog.md`.
 Behind an organization flag (`dhivehi_interface`, `Tenant`-scoped like `telegram_notifications`), after groundwork everyone gets.
 
 - [ ] **Groundwork, for everyone and without the flag:**
-    - [ ] Text the server sends (flash messages, validation errors, refusals, page titles, notification titles and bodies) as keys with values, translated on the server or in the browser.
+    - [ ] Text the server sends (flash messages, validation errors, refusals, notification titles and bodies) as keys with values, translated on the server or in the browser.
     - [ ] The same for emails, Telegram messages and notifications.
+    - Permission, notification-type, setting and feature names and descriptions stay English, by decision; `EnglishText` (`resources/js/components/EnglishText.tsx`) keeps them left to right on a right-to-left page.
 - [ ] **Behind the flag:** (a local-development preview exists: the language button in the header, `canPreviewDhivehi` in `resources/js/i18n/index.ts`, with Dhivehi for every translated namespace in `resources/js/i18n/dv/`)
     - [ ] A language setting per person, with an organization default, the way timezones work (their own choice, else the organization's).
     - [ ] With the flag off, Dhivehi isn't offered and any saved choice is ignored, so they see English.
+    - The platform's pages stay English, by decision (`/platform`, and the `english-only` meta in the root view on its own domain).
     - [ ] Right-to-left layout through Mantine's `DirectionProvider`; check icons, spacing and tables.
     - [ ] Signature placement in right-to-left (`PdfSignaturePlacement.tsx`), the hardest part.
     - [ ] An interface font: Faseyha (regular and bold, in `resources/fonts`; the local preview uses it, loaded by the development server only) once its licence is confirmed, else Noto Sans Thaana (OFL). Faruma has no bold, and signed PDFs already embed it; the README lists its licence as to check before going live.

@@ -41,7 +41,8 @@
         "missingOne": "{{name}} އަށް އަދިވެސް ސޮއި ބޮކްސެއް ބޭނުންވޭ.",
         "missingTwo": "{{first}} އާއި {{second}} އަށް އަދިވެސް ސޮއި ބޮކްސް ބޭނުންވޭ.",
         "missingMany_one": "{{first}}، {{second}} އާއި އިތުރު {{count}} ފަރާތަކަށް އަދިވެސް ސޮއި ބޮކްސް ބޭނުންވޭ.",
-        "missingMany_other": "{{first}}، {{second}} އާއި އިތުރު {{count}} ފަރާތަކަށް އަދިވެސް ސޮއި ބޮކްސް ބޭނުންވޭ."
+        "missingMany_other": "{{first}}، {{second}} އާއި އިތުރު {{count}} ފަރާތަކަށް އަދިވެސް ސޮއި ބޮކްސް ބޭނުންވޭ.",
+        "title": "އިދާރާގެ ވޯކްފްލޯތައް"
     },
     "workflowSummary": {
         "draft": "ޑްރާފްޓް",
@@ -338,7 +339,8 @@
         "type": "ބާވަތް",
         "status": "ހާލަތު",
         "progress": "ކުރިއެރުން",
-        "created": "ހެދި"
+        "created": "ހެދި",
+        "title": "ވޯކްފްލޯތައް"
     },
     "approvals": {
         "ofApproved": "{{length}} ން {{approved}} ތަސްދީޤުކޮށްފި",

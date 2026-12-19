@@ -47,7 +47,10 @@ export default function PlatformUsersIndex(props: PageProps) {
 
     return (
         <Stack gap="lg">
-            <PageHeader title={props.title} description={t("index.everyoneOnThePlatform")} />
+            <PageHeader
+                title={t("index.allUsersTitle")}
+                description={t("index.everyoneOnThePlatform")}
+            />
 
             <Group justify="flex-end">
                 <Select

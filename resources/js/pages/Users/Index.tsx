@@ -364,7 +364,7 @@ export default function UsersIndex(props: PageProps) {
     return (
         <Stack gap="lg">
             <PageHeader
-                title={props.title}
+                title={t("index.title")}
                 description={t("index.everyoneInYourOrganization")}
                 actions={
                     props.can_manage_users && (

@@ -42,7 +42,7 @@ export default function FolderHistory(props: PageProps) {
             </Breadcrumbs>
 
             <PageHeader
-                title={props.title}
+                title={t("history.title", { folder: folder.name })}
                 description={
                     folder.deleted ? t("history.everyChangeToThe") : t("history.everyChangeToThe2")
                 }

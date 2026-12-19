@@ -14,6 +14,7 @@ import {
 } from "@mantine/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { EnglishText } from "@/components/EnglishText";
 import PageHeader from "@/components/PageHeader";
 import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
@@ -58,10 +59,12 @@ function FeatureSwitch({ path, active, label }: { path: string; active: boolean;
 function FeatureHeading({ label, description }: { label: string; description?: string | null }) {
     return (
         <Box style={{ minWidth: 0 }}>
-            <Text fw={600}>{label}</Text>
+            <Text fw={600}>
+                <EnglishText>{label}</EnglishText>
+            </Text>
             {description && (
                 <Text size="sm" c="dimmed">
-                    {description}
+                    <EnglishText>{description}</EnglishText>
                 </Text>
             )}
         </Box>
@@ -69,7 +72,6 @@ function FeatureHeading({ label, description }: { label: string; description?: s
 }
 
 export default function PlatformFeaturesIndex({
-    title,
     app_wide: appWide,
     per_organization: perOrganization,
     recent_changes: recentChanges,
@@ -78,7 +80,10 @@ export default function PlatformFeaturesIndex({
 
     return (
         <Stack gap="lg">
-            <PageHeader title={title} description={t("index.switchFeaturesOnOr")} />
+            <PageHeader
+                title={t("index.featuresTitle")}
+                description={t("index.switchFeaturesOnOr")}
+            />
 
             <Stack gap="xs">
                 <Box>

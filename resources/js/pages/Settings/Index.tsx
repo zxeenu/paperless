@@ -376,7 +376,6 @@ function TwoFactorCard({ enabled, warning }: { enabled: boolean; warning?: strin
 }
 
 export default function SettingsIndex({
-    title,
     profile,
     notifications,
     telegram,
@@ -387,7 +386,7 @@ export default function SettingsIndex({
 
     return (
         <Stack gap="lg">
-            <PageHeader title={title} description={t("index.manageYourAccount")} />
+            <PageHeader title={t("index.title")} description={t("index.manageYourAccount")} />
 
             <Tabs defaultValue="profile" keepMounted={false}>
                 <Tabs.List style={{ overflowX: "auto", flexWrap: "nowrap" }}>

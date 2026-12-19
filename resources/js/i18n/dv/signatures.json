@@ -61,6 +61,7 @@
         "boxesOnPage_one": "ޞަފްޙާ {{pages}} ގައި {{count}} ބޮކްސް",
         "boxesOnPage_other": "ޞަފްޙާ {{pages}} ގައި {{count}} ބޮކްސް",
         "boxesOnPages_one": "ޞަފްޙާ {{pages}} ގައި {{count}} ބޮކްސް",
-        "boxesOnPages_other": "ޞަފްޙާ {{pages}} ގައި {{count}} ބޮކްސް"
+        "boxesOnPages_other": "ޞަފްޙާ {{pages}} ގައި {{count}} ބޮކްސް",
+        "title": "ސޮއިތައް"
     }
 }

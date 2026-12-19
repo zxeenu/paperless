@@ -9,7 +9,6 @@ import type { components } from "@/types/api";
 type PageProps = components["schemas"]["TwoFactorPageProps"];
 
 export default function TwoFactor({
-    title,
     enabled,
     required,
     setup,
@@ -30,7 +29,10 @@ export default function TwoFactor({
                     <IconArrowLeft size={14} /> {t("twoFactor.backToSettings")}
                 </Group>
             </Anchor>
-            <PageHeader title={title} description={t("twoFactor.signingInAsksFor")} />
+            <PageHeader
+                title={t("twoFactor.title")}
+                description={t("twoFactor.signingInAsksFor")}
+            />
 
             {freshCodes && <RecoveryCodes codes={freshCodes} />}
 

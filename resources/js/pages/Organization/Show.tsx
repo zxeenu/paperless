@@ -64,7 +64,6 @@ function Figure({ label, value }: { label: string; value: number }) {
 }
 
 export default function OrganizationShow({
-    title,
     organization,
     alerts,
     stats,
@@ -78,7 +77,7 @@ export default function OrganizationShow({
     return (
         <Stack gap="lg">
             <PageHeader
-                title={title}
+                title={t("show.title")}
                 description={t("show.howIsSetUp", { name: organization.name })}
             />
 

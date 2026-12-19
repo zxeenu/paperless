@@ -58,7 +58,7 @@ export default function NotificationsIndex(props: PageProps) {
             )}
 
             <PageHeader
-                title={props.title}
+                title={t("index.title")}
                 description={t("index.whatYouVeBeen")}
                 actions={
                     <Button

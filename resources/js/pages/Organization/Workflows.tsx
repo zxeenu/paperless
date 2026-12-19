@@ -168,7 +168,10 @@ export default function OrganizationWorkflows(props: PageProps) {
 
     return (
         <Stack gap="lg">
-            <PageHeader title={props.title} description={t("workflows.everyWorkflowInThe")} />
+            <PageHeader
+                title={t("workflows.title")}
+                description={t("workflows.everyWorkflowInThe")}
+            />
 
             <Group justify="space-between" gap="sm">
                 <ScrollArea type="never" maw="100%">

@@ -1,6 +1,7 @@
 import { router } from "@inertiajs/react";
 import { Anchor, Checkbox, Paper, ScrollArea, Stack, Switch, Table, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
+import { EnglishText } from "@/components/EnglishText";
 import i18n from "@/i18n";
 import type { components } from "@/types/api";
 
@@ -140,10 +141,10 @@ export default function NotificationSettingsGrid({
                             <Table.Tr key={type.type}>
                                 <Table.Td>
                                     <Text size="sm" fw={500}>
-                                        {type.label}
+                                        <EnglishText>{type.label}</EnglishText>
                                     </Text>
                                     <Text size="xs" c="dimmed">
-                                        {type.description}
+                                        <EnglishText>{type.description}</EnglishText>
                                     </Text>
                                 </Table.Td>
                                 {channels.map(([channel]) => {
