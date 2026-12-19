@@ -128,7 +128,7 @@ Next once the pilot gate is passed, ahead of the rest of `docs/backlog.md`.
 Behind an organization flag (`dhivehi_interface`, `Tenant`-scoped like `telegram_notifications`), after groundwork everyone gets.
 
 - [ ] **Groundwork, for everyone and without the flag:**
-    - [ ] Move every interface string in `resources/js/` into the translation files (react-i18next, `resources/js/i18n/`; the layout, header, sidebar, shared components, documents, workflows, signing, folders, groups, users, roles, organization, notifications and the overview are done). The files left are listed in `resources/js/i18n/untranslated.json`, by area: platform, settings and profile, and the public pages (landing, sign-in, registration).
+    - [ ] Move every interface string in `resources/js/` into the translation files (react-i18next, `resources/js/i18n/`; the layout, header, sidebar, shared components, documents, workflows, signing, folders, groups, users, roles, organization, notifications, the overview and the platform pages are done). The files left are listed in `resources/js/i18n/untranslated.json`, by area: settings and profile, and the public pages (landing, sign-in, registration).
     - [ ] Text the server sends (flash messages, validation errors, refusals, page titles, notification titles and bodies) as keys with values, translated on the server or in the browser.
     - [ ] The same for emails, Telegram messages and notifications.
 - [ ] **Behind the flag:** (a local-development preview exists: the language button in the header, `canPreviewDhivehi` in `resources/js/i18n/index.ts`, with Dhivehi for every translated namespace in `resources/js/i18n/dv/`)

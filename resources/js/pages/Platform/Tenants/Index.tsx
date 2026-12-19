@@ -34,11 +34,13 @@ import {
     IconTrash,
 } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import ConfigRuleRow from "@/components/ConfigRuleRow";
 import LogoForm from "@/components/LogoForm";
 import PageHeader from "@/components/PageHeader";
 import { PermissionBadge, PermissionLabel } from "@/components/PermissionLabel";
+import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
@@ -73,6 +75,8 @@ function TenantForm({
     options: PermissionOption[];
     onDone: () => void;
 }) {
+    const { t } = useTranslation("platform");
+
     const form = useForm({
         name: tenant?.name ?? "",
         slug: tenant?.slug ?? "",
@@ -107,7 +111,7 @@ function TenantForm({
         <form onSubmit={submit}>
             <Stack gap="md">
                 <TextInput
-                    label="Name"
+                    label={t("index.name")}
                     required
                     data-autofocus
                     value={form.data.name}
@@ -122,8 +126,8 @@ function TenantForm({
                     error={form.errors.name}
                 />
                 <TextInput
-                    label="Slug"
-                    description="Letters, numbers and dashes."
+                    label={t("index.slug")}
+                    description={t("index.lettersNumbersAndDashes")}
                     required
                     value={form.data.slug}
                     onChange={(event) => {
@@ -133,11 +137,9 @@ function TenantForm({
                     error={form.errors.slug}
                 />
                 <TextInput
-                    label="Domain"
+                    label={t("index.domain")}
                     description={
-                        tenant
-                            ? "Members sign in here. Changing it means they'll have to sign in again on the new domain."
-                            : "Members sign in here, such as acme.example.com."
+                        tenant ? t("index.membersSignInHere") : t("index.membersSignInHere2")
                     }
                     required
                     value={form.data.domain}
@@ -146,15 +148,17 @@ function TenantForm({
                 />
                 {!tenant && (
                     <>
-                        <Divider label="First admin (optional)" labelPosition="left" mt="xs" />
+                        <Divider
+                            label={t("index.firstAdminOptional")}
+                            labelPosition="left"
+                            mt="xs"
+                        />
                         <Text size="xs" c="dimmed" mt={-8}>
-                            They get the organization's protected Admin role. A new account gets an
-                            email to choose its password; an existing one just joins. Leave these
-                            empty to add an admin later.
+                            {t("index.theyGetTheOrganization")}
                         </Text>
                         <TextInput
-                            label="Name"
-                            description="Needed only for someone without an account."
+                            label={t("index.name")}
+                            description={t("index.neededOnlyForSomeone")}
                             value={form.data.admin_name}
                             onChange={(event) =>
                                 form.setData("admin_name", event.currentTarget.value)
@@ -162,7 +166,7 @@ function TenantForm({
                             error={form.errors.admin_name}
                         />
                         <TextInput
-                            label="Email"
+                            label={t("index.email")}
                             type="email"
                             value={form.data.admin_email}
                             onChange={(event) =>
@@ -175,8 +179,8 @@ function TenantForm({
                 )}
                 {!tenant && (
                     <Checkbox.Group
-                        label="Allowed permissions"
-                        description="What its roles and grants may use. You can change this later."
+                        label={t("index.allowedPermissions")}
+                        description={t("index.whatItsRolesAnd")}
                         value={form.data.permissions}
                         onChange={(value) =>
                             form.setData("permissions", value as Tenant["permissions"])
@@ -196,10 +200,10 @@ function TenantForm({
                 )}
                 <Group justify="flex-end">
                     <Button variant="default" onClick={onDone}>
-                        Cancel
+                        {t("index.cancel")}
                     </Button>
                     <Button type="submit" loading={form.processing}>
-                        {tenant ? "Save organization" : "Create organization"}
+                        {tenant ? t("index.saveOrganization") : t("index.createOrganization")}
                     </Button>
                 </Group>
             </Stack>
@@ -209,10 +213,12 @@ function TenantForm({
 
 function deleteTenant(tenant: Tenant) {
     modals.openConfirmModal({
-        title: `Delete ${tenant.name}?`,
-        children:
-            "Its roles, grants and allowed permissions are deleted too. This can't be undone.",
-        labels: { confirm: "Delete organization", cancel: "Cancel" },
+        title: i18n.t("platform:index.delete", { name: tenant.name }),
+        children: i18n.t("platform:index.itsRolesGrantsAnd"),
+        labels: {
+            confirm: i18n.t("platform:index.deleteOrganization"),
+            cancel: i18n.t("platform:index.cancel"),
+        },
         confirmProps: { color: "red" },
         onConfirm: () => router.delete(`/platform/tenants/${tenant.id}`, { preserveScroll: true }),
     });
@@ -227,6 +233,8 @@ function PermissionsForm({
     options: PermissionOption[];
     onDone: () => void;
 }) {
+    const { t } = useTranslation("platform");
+
     const form = useForm({ permissions: tenant.permissions });
 
     function submit(event: FormEvent) {
@@ -241,8 +249,8 @@ function PermissionsForm({
         <form onSubmit={submit}>
             <Stack gap="md">
                 <Checkbox.Group
-                    label="Allowed permissions"
-                    description="The organization's roles and grants can only use these. Taking one away stops it working there, without changing anyone's roles."
+                    label={t("index.allowedPermissions")}
+                    description={t("index.theOrganizationSRoles")}
                     value={form.data.permissions}
                     onChange={(value) =>
                         form.setData("permissions", value as Tenant["permissions"])
@@ -262,10 +270,10 @@ function PermissionsForm({
                 </Checkbox.Group>
                 <Group justify="flex-end">
                     <Button variant="default" onClick={onDone}>
-                        Cancel
+                        {t("index.cancel")}
                     </Button>
                     <Button type="submit" loading={form.processing}>
-                        Save permissions
+                        {t("index.savePermissions")}
                     </Button>
                 </Group>
             </Stack>
@@ -282,6 +290,8 @@ function CopyForm({
     tenants: TenantOption[];
     onDone: () => void;
 }) {
+    const { t } = useTranslation("platform");
+
     const form = useForm({ from_tenant_id: "" });
 
     function submit(event: FormEvent) {
@@ -296,9 +306,9 @@ function CopyForm({
         <form onSubmit={submit}>
             <Stack gap="md">
                 <Select
-                    label="Copy from"
-                    description={`${tenant.name} will be allowed exactly what this organization is allowed.`}
-                    placeholder="Choose an organization"
+                    label={t("index.copyFrom")}
+                    description={t("index.willBeAllowedExactly", { name: tenant.name })}
+                    placeholder={t("index.chooseAnOrganization")}
                     required
                     searchable
                     data-autofocus
@@ -311,14 +321,14 @@ function CopyForm({
                 />
                 <Group justify="flex-end">
                     <Button variant="default" onClick={onDone}>
-                        Cancel
+                        {t("index.cancel")}
                     </Button>
                     <Button
                         type="submit"
                         loading={form.processing}
                         disabled={!form.data.from_tenant_id}
                     >
-                        Copy permissions
+                        {t("index.copyPermissions")}
                     </Button>
                 </Group>
             </Stack>
@@ -335,10 +345,12 @@ function setProtected(role: TenantRole, protect: boolean) {
     }
 
     modals.openConfirmModal({
-        title: `Remove protection from ${role.name}?`,
-        children:
-            "The organization's role managers will be able to change, deactivate or delete it, and nobody will have to keep holding it. If it's their only protected role, they could lock themselves out.",
-        labels: { confirm: "Remove protection", cancel: "Cancel" },
+        title: i18n.t("platform:index.removeProtectionFrom", { name: role.name }),
+        children: i18n.t("platform:index.theOrganizationSRole"),
+        labels: {
+            confirm: i18n.t("platform:index.removeProtection"),
+            cancel: i18n.t("platform:index.cancel"),
+        },
         confirmProps: { color: "red" },
         onConfirm: () => router.delete(path, { preserveScroll: true, preserveState: true }),
     });
@@ -346,14 +358,19 @@ function setProtected(role: TenantRole, protect: boolean) {
 
 /** The platform's rules for this organization's settings, over its rules for every organization. */
 function SettingsList({ tenant }: { tenant: Tenant }) {
+    const { t } = useTranslation("platform");
+
     return (
         <Stack gap="md">
             <Text size="sm" c="dimmed">
-                A value set here applies to {tenant.name} only, in place of the{" "}
-                <Anchor component={Link} href="/platform/settings" size="sm">
-                    rule for every organization
-                </Anchor>
-                . Lock it to stop {tenant.name} changing it.
+                <Trans
+                    t={t}
+                    i18nKey="index.settingsApplyTo"
+                    values={{ name: tenant.name }}
+                    components={{
+                        link: <Anchor component={Link} href="/platform/settings" size="sm" />,
+                    }}
+                />
             </Text>
             {tenant.configs.map((config, index) => (
                 <Stack key={`${tenant.id}-${config.key}`} gap="md">
@@ -362,7 +379,7 @@ function SettingsList({ tenant }: { tenant: Tenant }) {
                         config={config}
                         basePath={`/platform/tenants/${tenant.id}/config-rules`}
                         scope={tenant.name}
-                        inheritedFrom="the rule for every organization"
+                        inheritedFrom={t("index.theRuleForEveryOrganization")}
                     />
                 </Stack>
             ))}
@@ -372,14 +389,19 @@ function SettingsList({ tenant }: { tenant: Tenant }) {
 
 /** The features switched for this organization alone, each with its switch. */
 function FeaturesList({ tenant }: { tenant: Tenant }) {
+    const { t } = useTranslation("platform");
+
     return (
         <Stack gap="md">
             <Text size="sm" c="dimmed">
-                These apply to {tenant.name} only. Every switch is recorded, and the{" "}
-                <Anchor component={Link} href="/platform/features" size="sm">
-                    Features page
-                </Anchor>{" "}
-                shows them across every organization.
+                <Trans
+                    t={t}
+                    i18nKey="index.featuresApplyTo"
+                    values={{ name: tenant.name }}
+                    components={{
+                        link: <Anchor component={Link} href="/platform/features" size="sm" />,
+                    }}
+                />
             </Text>
             {tenant.features.map((feature, index) => (
                 <Stack key={feature.name} gap="md">
@@ -396,13 +418,16 @@ function FeaturesList({ tenant }: { tenant: Tenant }) {
                             )}
                             <Text size="xs" c="dimmed">
                                 {feature.last_change
-                                    ? `Switched ${formatDate(feature.last_change.at)} by ${feature.last_change.by_name ?? "the console"}`
-                                    : "Never switched"}
+                                    ? t("index.switched", {
+                                          at: formatDate(feature.last_change.at),
+                                          by: feature.last_change.by_name ?? t("index.theConsole"),
+                                      })
+                                    : t("index.neverSwitched")}
                             </Text>
                         </Stack>
                         <Switch
                             checked={feature.active}
-                            aria-label={`${feature.label} for ${tenant.name}`}
+                            aria-label={t("index.for", { label: feature.label, name: tenant.name })}
                             onChange={(event) =>
                                 router.put(
                                     `/platform/tenants/${tenant.id}/features/${encodeURIComponent(feature.name)}`,
@@ -420,10 +445,12 @@ function FeaturesList({ tenant }: { tenant: Tenant }) {
 
 /** The organization's roles, each with a switch for its protection. */
 function RolesList({ tenant }: { tenant: Tenant }) {
+    const { t } = useTranslation("platform");
+
     if (tenant.roles.length === 0) {
         return (
             <Text size="sm" c="dimmed">
-                {tenant.name} has no roles yet.
+                {t("index.hasNoRolesYet", { name: tenant.name })}
             </Text>
         );
     }
@@ -433,12 +460,11 @@ function RolesList({ tenant }: { tenant: Tenant }) {
     return (
         <Stack gap="md">
             <Text size="sm" c="dimmed">
-                Protected roles can't be changed, deactivated or deleted by the organization, and
-                someone in it always holds them, so nobody gets locked out.
+                {t("index.protectedRolesCanT")}
             </Text>
             {protectedCount === 0 && (
                 <Text size="sm" c="orange">
-                    No role is protected, so the organization could lose all of its admins.
+                    {t("index.noRoleIsProtected")}
                 </Text>
             )}
             <Stack gap={0}>
@@ -453,7 +479,7 @@ function RolesList({ tenant }: { tenant: Tenant }) {
                                     </Text>
                                     {!role.active && (
                                         <Badge size="xs" variant="light" color="gray">
-                                            Deactivated
+                                            {t("index.deactivated")}
                                         </Badge>
                                     )}
                                 </Group>
@@ -463,20 +489,18 @@ function RolesList({ tenant }: { tenant: Tenant }) {
                                     </Text>
                                 )}
                                 <Text size="xs" c="dimmed">
-                                    {role.holder_count === 1
-                                        ? "1 holder"
-                                        : `${role.holder_count} holders`}
+                                    {t("index.holders", { count: role.holder_count })}
                                 </Text>
                             </Stack>
                             <Switch
                                 checked={role.protected}
                                 disabled={!role.active && !role.protected}
-                                label="Protected"
+                                label={t("index.protected")}
                                 labelPosition="left"
                                 onChange={(event) =>
                                     setProtected(role, event.currentTarget.checked)
                                 }
-                                aria-label={`Protect ${role.name}`}
+                                aria-label={t("index.protect", { name: role.name })}
                             />
                         </Group>
                     </Stack>
@@ -487,6 +511,8 @@ function RolesList({ tenant }: { tenant: Tenant }) {
 }
 
 export default function PlatformTenantsIndex(props: PageProps) {
+    const { t } = useTranslation("platform");
+
     const [dialog, setDialog] = useState<Dialog>(null);
     const close = () => setDialog(null);
     // Looked up on every render so the drawer shows each change once the page reloads.
@@ -519,44 +545,44 @@ export default function PlatformTenantsIndex(props: PageProps) {
             actions: [
                 {
                     key: "details",
-                    label: "Edit details",
+                    label: t("index.editDetails"),
                     icon: <IconPencil size={16} />,
                     run: (tenant) => setDialog({ kind: "details", tenant }),
                 },
                 {
                     key: "logo",
-                    label: "Change logo",
+                    label: t("index.changeLogo"),
                     icon: <IconPhoto size={16} />,
                     run: (tenant) => setDialog({ kind: "logo", tenant }),
                 },
                 {
                     key: "permissions",
-                    label: "Edit permissions",
+                    label: t("index.editPermissions"),
                     icon: <IconKey size={16} />,
                     run: (tenant) => setDialog({ kind: "permissions", tenant }),
                 },
                 {
                     key: "roles",
-                    label: "Roles",
+                    label: t("index.roles"),
                     icon: <IconShieldLock size={16} />,
                     run: (tenant) => setDialog({ kind: "roles", tenantId: tenant.id }),
                 },
                 {
                     key: "features",
-                    label: "Features",
+                    label: t("index.features"),
                     icon: <IconFlag size={16} />,
                     hidden: (tenant) => tenant.features.length === 0,
                     run: (tenant) => setDialog({ kind: "features", tenantId: tenant.id }),
                 },
                 {
                     key: "settings",
-                    label: "Settings",
+                    label: t("index.settings"),
                     icon: <IconAdjustments size={16} />,
                     run: (tenant) => setDialog({ kind: "settings", tenantId: tenant.id }),
                 },
                 {
                     key: "copy",
-                    label: "Copy from another organization",
+                    label: t("index.copyFromAnotherOrganization"),
                     icon: <IconCopy size={16} />,
                     hidden: () => props.tenant_options.length < 2,
                     run: (tenant) => setDialog({ kind: "copy", tenant }),
@@ -567,14 +593,14 @@ export default function PlatformTenantsIndex(props: PageProps) {
             actions: [
                 {
                     key: "delete",
-                    label: "Delete",
+                    label: t("index.delete2"),
                     icon: <IconTrash size={16} />,
                     color: "red",
                     disabled: (tenant) =>
                         tenant.member_count > 0
-                            ? "Remove its members first"
+                            ? t("index.removeItsMembersFirst")
                             : tenant.has_documents
-                              ? "It has documents or signatures"
+                              ? t("index.itHasDocumentsOr")
                               : false,
                     run: deleteTenant,
                 },
@@ -586,21 +612,21 @@ export default function PlatformTenantsIndex(props: PageProps) {
         <Stack gap="lg">
             <PageHeader
                 title={props.title}
-                description="Every organization on the platform, and the permissions its admins can build roles from and grant."
+                description={t("index.everyOrganizationOnThe")}
                 actions={
                     <Button
                         size="sm"
                         leftSection={<IconPlus size={16} />}
                         onClick={() => setDialog({ kind: "new" })}
                     >
-                        New organization
+                        {t("index.newOrganization")}
                     </Button>
                 }
             />
 
             <Group justify="flex-end">
                 <TextInput
-                    placeholder="Search by name, slug or domain"
+                    placeholder={t("index.searchByNameSlug")}
                     leftSection={<IconSearch size={16} />}
                     value={search}
                     onChange={(event) => {
@@ -608,7 +634,7 @@ export default function PlatformTenantsIndex(props: PageProps) {
                         searchLater(event.currentTarget.value);
                     }}
                     w={{ base: "100%", sm: 280 }}
-                    aria-label="Search organizations"
+                    aria-label={t("index.searchOrganizations")}
                 />
             </Group>
 
@@ -617,9 +643,9 @@ export default function PlatformTenantsIndex(props: PageProps) {
                     <Table verticalSpacing="sm" horizontalSpacing="md" miw={640}>
                         <Table.Thead>
                             <Table.Tr>
-                                <Table.Th>Organization</Table.Th>
-                                <Table.Th>Allowed permissions</Table.Th>
-                                <Table.Th>Members</Table.Th>
+                                <Table.Th>{t("index.organization")}</Table.Th>
+                                <Table.Th>{t("index.allowedPermissions")}</Table.Th>
+                                <Table.Th>{t("index.members")}</Table.Th>
                                 <Table.Th />
                             </Table.Tr>
                         </Table.Thead>
@@ -651,7 +677,7 @@ export default function PlatformTenantsIndex(props: PageProps) {
                                         <Group gap={4}>
                                             {tenant.permissions.length === 0 ? (
                                                 <Text size="sm" c="dimmed">
-                                                    None
+                                                    {t("index.none")}
                                                 </Text>
                                             ) : (
                                                 tenant.permissions.map((name) => {
@@ -693,8 +719,8 @@ export default function PlatformTenantsIndex(props: PageProps) {
                         <IconBuilding size={32} stroke={1.5} color="gray" />
                         <Text size="sm" c="dimmed">
                             {props.filters.search
-                                ? "No organizations match your search."
-                                : "No organizations yet."}
+                                ? t("index.noOrganizationsMatchYour")
+                                : t("index.noOrganizationsYet")}
                         </Text>
                     </Stack>
                 )}
@@ -703,7 +729,9 @@ export default function PlatformTenantsIndex(props: PageProps) {
             <Modal
                 opened={dialog?.kind === "permissions"}
                 onClose={close}
-                title={`${dialog?.kind === "permissions" ? dialog.tenant.name : "Organization"} permissions`}
+                title={t("index.permissionsOf", {
+                    name: dialog?.kind === "permissions" ? dialog.tenant.name : "",
+                })}
                 size="lg"
             >
                 {dialog?.kind === "permissions" && (
@@ -720,7 +748,9 @@ export default function PlatformTenantsIndex(props: PageProps) {
                 opened={dialog?.kind === "new" || dialog?.kind === "details"}
                 onClose={close}
                 title={
-                    dialog?.kind === "details" ? `Edit ${dialog.tenant.name}` : "New organization"
+                    dialog?.kind === "details"
+                        ? t("index.edit2", { name: dialog.tenant.name })
+                        : t("index.newOrganization")
                 }
                 size="lg"
             >
@@ -737,7 +767,9 @@ export default function PlatformTenantsIndex(props: PageProps) {
             <Modal
                 opened={dialog?.kind === "logo"}
                 onClose={close}
-                title={`${dialog?.kind === "logo" ? dialog.tenant.name : "Organization"} logo`}
+                title={t("index.logoOf", {
+                    name: dialog?.kind === "logo" ? dialog.tenant.name : "",
+                })}
             >
                 {dialog?.kind === "logo" && (
                     <LogoForm
@@ -755,7 +787,7 @@ export default function PlatformTenantsIndex(props: PageProps) {
                 onClose={close}
                 position="right"
                 size="md"
-                title={`${rolesTenant?.name ?? "Organization"} roles`}
+                title={t("index.rolesOf", { name: rolesTenant?.name ?? "" })}
             >
                 {rolesTenant && <RolesList tenant={rolesTenant} />}
             </Drawer>
@@ -765,7 +797,7 @@ export default function PlatformTenantsIndex(props: PageProps) {
                 onClose={close}
                 position="right"
                 size="md"
-                title={`${featuresTenant?.name ?? "Organization"} features`}
+                title={t("index.featuresOf", { name: featuresTenant?.name ?? "" })}
             >
                 {featuresTenant && <FeaturesList tenant={featuresTenant} />}
             </Drawer>
@@ -775,7 +807,7 @@ export default function PlatformTenantsIndex(props: PageProps) {
                 onClose={close}
                 position="right"
                 size="md"
-                title={`${settingsTenant?.name ?? "Organization"} settings`}
+                title={t("index.settingsOf", { name: settingsTenant?.name ?? "" })}
             >
                 {settingsTenant && <SettingsList tenant={settingsTenant} />}
             </Drawer>
@@ -783,7 +815,9 @@ export default function PlatformTenantsIndex(props: PageProps) {
             <Modal
                 opened={dialog?.kind === "copy"}
                 onClose={close}
-                title={`Copy permissions to ${dialog?.kind === "copy" ? dialog.tenant.name : "organization"}`}
+                title={t("index.copyPermissionsTo", {
+                    name: dialog?.kind === "copy" ? dialog.tenant.name : "",
+                })}
             >
                 {dialog?.kind === "copy" && (
                     <CopyForm

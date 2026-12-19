@@ -13,7 +13,9 @@ import {
     Title,
 } from "@mantine/core";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import PageHeader from "@/components/PageHeader";
+import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
@@ -21,9 +23,12 @@ type PageProps = components["schemas"]["PlatformFeaturesPageProps"];
 type LastChange = components["schemas"]["LastChange"];
 
 function describeChange(change: LastChange | null | undefined) {
-    if (!change) return "Never switched";
+    if (!change) return i18n.t("platform:index.neverSwitched");
 
-    return `Switched ${formatDate(change.at)} by ${change.by_name ?? "the console"}`;
+    return i18n.t("platform:index.switched", {
+        at: formatDate(change.at),
+        by: change.by_name ?? i18n.t("platform:index.theConsole"),
+    });
 }
 
 /** A switch that saves as soon as it's flipped, and waits for the server before moving again. */
@@ -69,25 +74,23 @@ export default function PlatformFeaturesIndex({
     per_organization: perOrganization,
     recent_changes: recentChanges,
 }: PageProps) {
+    const { t } = useTranslation("platform");
+
     return (
         <Stack gap="lg">
-            <PageHeader
-                title={title}
-                description="Switch features on or off without a deploy. Every switch is recorded below."
-            />
+            <PageHeader title={title} description={t("index.switchFeaturesOnOr")} />
 
             <Stack gap="xs">
                 <Box>
-                    <Title order={4}>Platform only</Title>
+                    <Title order={4}>{t("index.platformOnly")}</Title>
                     <Text size="sm" c="dimmed">
-                        For running the platform itself. These never reach organizations or their
-                        members.
+                        {t("index.forRunningThePlatform")}
                     </Text>
                 </Box>
                 <Paper withBorder radius="sm" p="md">
                     {appWide.length === 0 ? (
                         <Text size="sm" c="dimmed">
-                            No platform-only features yet.
+                            {t("index.noPlatformOnlyFeatures")}
                         </Text>
                     ) : (
                         <Stack gap="md">
@@ -107,7 +110,11 @@ export default function PlatformFeaturesIndex({
                                         <FeatureSwitch
                                             path={`/platform/features/${encodeURIComponent(feature.name)}`}
                                             active={feature.active}
-                                            label={`Turn ${feature.label} ${feature.active ? "off" : "on"}`}
+                                            label={
+                                                feature.active
+                                                    ? t("index.turnOff", { feature: feature.label })
+                                                    : t("index.turnOn", { feature: feature.label })
+                                            }
                                         />
                                     </Group>
                                 </Stack>
@@ -119,17 +126,15 @@ export default function PlatformFeaturesIndex({
 
             <Stack gap="xs">
                 <Box>
-                    <Title order={4}>Per organization</Title>
+                    <Title order={4}>{t("index.perOrganization")}</Title>
                     <Text size="sm" c="dimmed">
-                        Each organization opts in on its own, including the one that runs the
-                        platform. The platform's Telegram switch can only turn Telegram off
-                        everywhere; it never opts an organization in.
+                        {t("index.eachOrganizationOptsIn")}
                     </Text>
                 </Box>
                 {perOrganization.length === 0 ? (
                     <Paper withBorder radius="sm" p="md">
                         <Text size="sm" c="dimmed">
-                            No features are switched per organization yet.
+                            {t("index.noFeaturesAreSwitched")}
                         </Text>
                     </Paper>
                 ) : (
@@ -144,9 +149,9 @@ export default function PlatformFeaturesIndex({
                                     <Table verticalSpacing="xs" miw={520}>
                                         <Table.Thead>
                                             <Table.Tr>
-                                                <Table.Th>Organization</Table.Th>
-                                                <Table.Th>Last switched</Table.Th>
-                                                <Table.Th w={80}>On</Table.Th>
+                                                <Table.Th>{t("index.organization")}</Table.Th>
+                                                <Table.Th>{t("index.lastSwitched")}</Table.Th>
+                                                <Table.Th w={80}>{t("index.on")}</Table.Th>
                                             </Table.Tr>
                                         </Table.Thead>
                                         <Table.Tbody>
@@ -171,7 +176,10 @@ export default function PlatformFeaturesIndex({
                                                         <FeatureSwitch
                                                             path={`/platform/tenants/${organization.tenant.id}/features/${encodeURIComponent(feature.name)}`}
                                                             active={organization.active}
-                                                            label={`${feature.label} for ${organization.tenant.name}`}
+                                                            label={t("index.for", {
+                                                                label: feature.label,
+                                                                name: organization.tenant.name,
+                                                            })}
                                                         />
                                                     </Table.Td>
                                                 </Table.Tr>
@@ -186,22 +194,22 @@ export default function PlatformFeaturesIndex({
             </Stack>
 
             <Stack gap="xs">
-                <Title order={4}>Recent changes</Title>
+                <Title order={4}>{t("index.recentChanges")}</Title>
                 <Paper withBorder radius="sm" p="md">
                     {recentChanges.length === 0 ? (
                         <Text size="sm" c="dimmed">
-                            Nothing has been switched yet.
+                            {t("index.nothingHasBeenSwitched")}
                         </Text>
                     ) : (
                         <ScrollArea>
                             <Table verticalSpacing="xs" miw={600}>
                                 <Table.Thead>
                                     <Table.Tr>
-                                        <Table.Th>When</Table.Th>
-                                        <Table.Th>Feature</Table.Th>
-                                        <Table.Th>Organization</Table.Th>
-                                        <Table.Th>Change</Table.Th>
-                                        <Table.Th>By</Table.Th>
+                                        <Table.Th>{t("index.when")}</Table.Th>
+                                        <Table.Th>{t("index.feature")}</Table.Th>
+                                        <Table.Th>{t("index.organization")}</Table.Th>
+                                        <Table.Th>{t("index.change")}</Table.Th>
+                                        <Table.Th>{t("index.by")}</Table.Th>
                                     </Table.Tr>
                                 </Table.Thead>
                                 <Table.Tbody>
@@ -224,7 +232,7 @@ export default function PlatformFeaturesIndex({
                                                             : "dimmed"
                                                     }
                                                 >
-                                                    {change.organization_name ?? "All"}
+                                                    {change.organization_name ?? t("index.all")}
                                                 </Text>
                                             </Table.Td>
                                             <Table.Td>
@@ -232,7 +240,7 @@ export default function PlatformFeaturesIndex({
                                                     variant="light"
                                                     color={change.active ? "teal" : "gray"}
                                                 >
-                                                    {change.active ? "On" : "Off"}
+                                                    {change.active ? t("index.on") : t("index.off")}
                                                 </Badge>
                                             </Table.Td>
                                             <Table.Td>
@@ -240,7 +248,7 @@ export default function PlatformFeaturesIndex({
                                                     size="sm"
                                                     c={change.by_name ? undefined : "dimmed"}
                                                 >
-                                                    {change.by_name ?? "Console"}
+                                                    {change.by_name ?? t("index.console")}
                                                 </Text>
                                             </Table.Td>
                                         </Table.Tr>

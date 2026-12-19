@@ -1,5 +1,6 @@
 import { router } from "@inertiajs/react";
 import { Group, Pagination, Select, Stack, Text, Title } from "@mantine/core";
+import { useTranslation } from "react-i18next";
 import NotificationDeliveryFilters, {
     type DeliveryFilterValues,
     deliveryFilterQuery,
@@ -12,6 +13,8 @@ import type { components } from "@/types/api";
 type PageProps = components["schemas"]["PlatformNotificationsPageProps"];
 
 export default function PlatformNotifications(props: PageProps) {
+    const { t } = useTranslation("platform");
+
     const { filters } = props;
 
     const values: DeliveryFilterValues = {
@@ -36,27 +39,22 @@ export default function PlatformNotifications(props: PageProps) {
 
     return (
         <Stack gap="lg">
-            <PageHeader
-                title={props.title}
-                description="Turn each notification on or off for every organization, and choose whether organizations can change it."
-            />
+            <PageHeader title={props.title} description={t("index.turnEachNotificationOn")} />
 
             <NotificationSettingsGrid items={props.settings} level="platform" />
 
             <Group justify="space-between" align="flex-end">
                 <Stack gap="xs">
-                    <Title order={4}>Sent</Title>
+                    <Title order={4}>{t("index.sent")}</Title>
                     <Text size="sm" c="dimmed">
-                        Every notification in every organization, in the app and by email, and the
-                        ones a setting turned off. Choose an organization to pick one of its
-                        members.
+                        {t("index.everyNotificationInEvery")}
                     </Text>
                 </Stack>
             </Group>
 
             <Group gap="xs" wrap="wrap">
                 <Select
-                    placeholder="Every organization"
+                    placeholder={t("index.everyOrganization")}
                     data={props.tenant_options.map((tenant) => ({
                         value: tenant.id,
                         label: tenant.name,
@@ -66,7 +64,7 @@ export default function PlatformNotifications(props: PageProps) {
                     searchable
                     clearable
                     w={{ base: "100%", sm: 240 }}
-                    aria-label="Organization"
+                    aria-label={t("index.organization")}
                 />
                 <NotificationDeliveryFilters
                     people={props.members}
@@ -80,7 +78,7 @@ export default function PlatformNotifications(props: PageProps) {
             <NotificationDeliveryTable
                 deliveries={props.deliveries}
                 extraColumn={{
-                    label: "Organization",
+                    label: t("index.organization"),
                     render: (delivery) => (
                         <Text size="sm">
                             {props.tenant_options.find((tenant) => tenant.id === delivery.tenant_id)
@@ -94,7 +92,7 @@ export default function PlatformNotifications(props: PageProps) {
             {props.last_page > 1 && (
                 <Group justify="space-between">
                     <Text size="sm" c="dimmed">
-                        {props.total} notifications
+                        {t("index.notifications", { count: props.total })}
                     </Text>
                     <Pagination
                         total={props.last_page}

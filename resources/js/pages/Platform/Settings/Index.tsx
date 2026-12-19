@@ -14,9 +14,11 @@ import {
 } from "@mantine/core";
 import { IconSearch } from "@tabler/icons-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import ConfigRow from "@/components/ConfigRow";
 import ConfigRuleRow, { ACCESS_LABELS, accessOf, describe } from "@/components/ConfigRuleRow";
 import PageHeader from "@/components/PageHeader";
+import i18n from "@/i18n";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["PlatformSettingsPageProps"];
@@ -26,9 +28,9 @@ type ConfigLevel = components["schemas"]["ConfigLevel"];
 
 const DECIDED_BY: Record<ConfigLevel, string> = {
     default: "Default",
-    platform: "Rule for every organization",
-    platform_for_organization: "Rule for this organization",
-    organization: "The organization",
+    platform: i18n.t("platform:index.ruleForEveryOrganization"),
+    platform_for_organization: i18n.t("platform:index.ruleForThisOrganization"),
+    organization: i18n.t("platform:index.theOrganization"),
 };
 
 function matches(state: OrganizationState, search: string) {
@@ -65,6 +67,8 @@ function OrganizationsTable({
     organizations: OrganizationState[];
     search: string;
 }) {
+    const { t } = useTranslation("platform");
+
     const [shown, setShown] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
     // From the latest props, so a saved rule shows straight away.
@@ -78,14 +82,13 @@ function OrganizationsTable({
         <Stack gap="xs">
             <Group justify="space-between" gap="xs">
                 <Text size="xs" c="dimmed">
-                    {organizations.length}{" "}
-                    {organizations.length === 1 ? "organization" : "organizations"}
-                    {ownRules > 0 && ` · ${ownRules} with their own rule`}
-                    {hidden > 0 && ` · hidden from ${hidden}`}
+                    {t("index.organizationCount", { count: organizations.length })}
+                    {ownRules > 0 && t("index.withTheirOwnRule", { ownRules })}
+                    {hidden > 0 && t("index.hiddenFrom", { hidden })}
                 </Text>
                 {search.trim() === "" && (
                     <Button variant="subtle" size="compact-xs" onClick={() => setShown(!shown)}>
-                        {shown ? "Hide organizations" : "Show organizations"}
+                        {shown ? t("index.hideOrganizations") : t("index.showOrganizations")}
                     </Button>
                 )}
             </Group>
@@ -93,17 +96,17 @@ function OrganizationsTable({
             {open &&
                 (visible.length === 0 ? (
                     <Text size="xs" c="dimmed">
-                        No organization matches.
+                        {t("index.noOrganizationMatches")}
                     </Text>
                 ) : (
                     <ScrollArea>
                         <Table verticalSpacing="xs" miw={640}>
                             <Table.Thead>
                                 <Table.Tr>
-                                    <Table.Th>Organization</Table.Th>
-                                    <Table.Th>Value</Table.Th>
-                                    <Table.Th>Decided by</Table.Th>
-                                    <Table.Th>For them</Table.Th>
+                                    <Table.Th>{t("index.organization")}</Table.Th>
+                                    <Table.Th>{t("index.value")}</Table.Th>
+                                    <Table.Th>{t("index.decidedBy")}</Table.Th>
+                                    <Table.Th>{t("index.forThem")}</Table.Th>
                                     <Table.Th w={70} />
                                 </Table.Tr>
                             </Table.Thead>
@@ -133,7 +136,7 @@ function OrganizationsTable({
                                                 size="compact-xs"
                                                 onClick={() => setEditingId(state.tenant.id)}
                                             >
-                                                Edit
+                                                {t("index.edit")}
                                             </Button>
                                         </Table.Td>
                                     </Table.Tr>
@@ -146,7 +149,11 @@ function OrganizationsTable({
             <Modal
                 opened={editing !== null}
                 onClose={() => setEditingId(null)}
-                title={editing ? `${config.label} for ${editing.tenant.name}` : undefined}
+                title={
+                    editing
+                        ? t("index.for", { label: config.label, name: editing.tenant.name })
+                        : undefined
+                }
                 size="lg"
             >
                 {editing && (
@@ -175,14 +182,13 @@ export default function PlatformSettingsIndex({
     organization_configs,
     across_organizations,
 }: PageProps) {
+    const { t } = useTranslation("platform");
+
     const [search, setSearch] = useState("");
 
     return (
         <Stack gap="lg">
-            <PageHeader
-                title={title}
-                description="Settings that apply to every organization on the platform."
-            />
+            <PageHeader title={title} description={t("index.settingsThatApplyTo")} />
 
             <Paper withBorder radius="sm" p="md">
                 <Stack gap="md">
@@ -197,16 +203,13 @@ export default function PlatformSettingsIndex({
 
             <Group justify="space-between" align="flex-end" gap="md">
                 <Stack gap={4} style={{ flex: 1, minWidth: 280 }}>
-                    <Title order={4}>Organization settings</Title>
+                    <Title order={4}>{t("index.organizationSettings")}</Title>
                     <Text size="sm" c="dimmed">
-                        Each organization chooses these on its Organization page. Set a value for
-                        every organization, then choose whether they can change it, only see it, or
-                        not see it at all. Any organization can get its own rule, which replaces the
-                        one for every organization there.
+                        {t("index.eachOrganizationChoosesThese")}
                     </Text>
                 </Stack>
                 <TextInput
-                    placeholder="Find an organization"
+                    placeholder={t("index.findAnOrganization")}
                     leftSection={<IconSearch size={16} />}
                     value={search}
                     onChange={(event) => setSearch(event.currentTarget.value)}

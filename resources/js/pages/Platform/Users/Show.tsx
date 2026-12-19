@@ -28,9 +28,11 @@ import {
     IconUserShare,
 } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
+import { useTranslation } from "react-i18next";
 import AccessManager from "@/components/AccessManager";
 import PageHeader from "@/components/PageHeader";
 import { createPasswordLink, showPasswordLink } from "@/components/PasswordLink";
+import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
 
@@ -38,11 +40,9 @@ type PageProps = components["schemas"]["PlatformUserPageProps"];
 type User = PageProps["user"];
 type Membership = PageProps["memberships"][number];
 
-function waitingOn(count: number) {
-    return count === 1 ? "1 running workflow" : `${count} running workflows`;
-}
-
 function DetailsForm({ user, memberships }: { user: User; memberships: Membership[] }) {
+    const { t } = useTranslation("platform");
+
     const waiting = memberships.filter((membership) => membership.pending_signatures > 0);
 
     const form = useForm({
@@ -60,20 +60,20 @@ function DetailsForm({ user, memberships }: { user: User; memberships: Membershi
     return (
         <Paper withBorder radius="sm" p="md">
             <Title order={4} mb="sm">
-                Details
+                {t("show.details")}
             </Title>
             <form onSubmit={submit}>
                 <Stack gap="md">
                     <Group grow align="flex-start">
                         <TextInput
-                            label="Name"
+                            label={t("show.name")}
                             required
                             value={form.data.name}
                             onChange={(event) => form.setData("name", event.currentTarget.value)}
                             error={form.errors.name}
                         />
                         <TextInput
-                            label="Email"
+                            label={t("show.email")}
                             type="email"
                             required
                             value={form.data.email}
@@ -82,8 +82,8 @@ function DetailsForm({ user, memberships }: { user: User; memberships: Membershi
                         />
                     </Group>
                     <Switch
-                        label="Platform admin"
-                        description="Can manage every organization's users from here, and holds every organization's Admin role once permissions are seeded."
+                        label={t("show.platformAdmin")}
+                        description={t("show.canManageEveryOrganization")}
                         checked={form.data.platform_admin}
                         disabled={user.is_you}
                         onChange={(event) =>
@@ -92,8 +92,8 @@ function DetailsForm({ user, memberships }: { user: User; memberships: Membershi
                         error={form.errors.platform_admin}
                     />
                     <Switch
-                        label="Disabled"
-                        description="Blocks signing in and ends their current sessions."
+                        label={t("show.disabled")}
+                        description={t("show.blocksSigningInAnd")}
                         color="red"
                         checked={form.data.disabled}
                         disabled={user.is_you}
@@ -101,25 +101,23 @@ function DetailsForm({ user, memberships }: { user: User; memberships: Membershi
                         error={form.errors.disabled}
                     />
                     {form.data.disabled && !user.disabled_at && waiting.length > 0 && (
-                        <Alert color="orange" title={`${user.name} still has to sign`}>
+                        <Alert color="orange" title={t("show.stillHasToSign", { name: user.name })}>
                             <Stack gap={4}>
                                 {waiting.map((membership) => (
                                     <Text key={membership.id} size="sm">
-                                        {waitingOn(membership.pending_signatures)} in{" "}
-                                        {membership.tenant.name}
+                                        {t("show.in", {
+                                            count: membership.pending_signatures,
+                                            name: membership.tenant.name,
+                                        })}
                                     </Text>
                                 ))}
-                                <Text size="sm">
-                                    Once disabled, these wait on them until someone in the
-                                    organization changes their signatories. Each organization sees
-                                    them as an alert.
-                                </Text>
+                                <Text size="sm">{t("show.onceDisabledTheseWait")}</Text>
                             </Stack>
                         </Alert>
                     )}
                     <Group justify="flex-end">
                         <Button type="submit" loading={form.processing} disabled={!form.isDirty}>
-                            Save details
+                            {t("show.saveDetails")}
                         </Button>
                     </Group>
                 </Stack>
@@ -130,9 +128,12 @@ function DetailsForm({ user, memberships }: { user: User; memberships: Membershi
 
 function sendPasswordReset(user: User) {
     modals.openConfirmModal({
-        title: `Send ${user.name} a password reset link?`,
-        children: `We'll email ${user.email} a link to choose a new password. Their current password keeps working until they do.`,
-        labels: { confirm: "Send link", cancel: "Cancel" },
+        title: i18n.t("platform:show.sendAPasswordReset", { name: user.name }),
+        children: i18n.t("platform:show.weLlEmailA", { email: user.email }),
+        labels: {
+            confirm: i18n.t("platform:show.sendLink"),
+            cancel: i18n.t("platform:show.cancel"),
+        },
         onConfirm: () =>
             router.post(
                 `/platform/users/${user.id}/password-reset`,
@@ -144,10 +145,9 @@ function sendPasswordReset(user: User) {
 
 function resetTwoFactor(user: User) {
     modals.openConfirmModal({
-        title: `Reset ${user.name}'s two-factor sign-in?`,
-        children:
-            "Only do this once you're sure it's really them asking, outside Paperless. Two-factor sign-in is turned off for them and they're signed out everywhere; they get an email saying so, and set it up again when they next sign in where it's required.",
-        labels: { confirm: "Reset", cancel: "Cancel" },
+        title: i18n.t("platform:show.resetSTwoFactor", { name: user.name }),
+        children: i18n.t("platform:show.onlyDoThisOnce"),
+        labels: { confirm: i18n.t("platform:show.reset"), cancel: i18n.t("platform:show.cancel") },
         confirmProps: { color: "red" },
         onConfirm: () =>
             router.delete(`/platform/users/${user.id}/two-factor`, { preserveScroll: true }),
@@ -156,9 +156,18 @@ function resetTwoFactor(user: User) {
 
 function impersonate(user: User, membership: Membership) {
     modals.openConfirmModal({
-        title: `Impersonate ${user.name} in ${membership.tenant.name}?`,
-        children: `You'll be taken to ${membership.tenant.domain} and signed in as ${user.name}. Stopping brings you back here.`,
-        labels: { confirm: "Impersonate", cancel: "Cancel" },
+        title: i18n.t("platform:show.impersonateIn", {
+            name: user.name,
+            organization: membership.tenant.name,
+        }),
+        children: i18n.t("platform:show.youLlBeTaken", {
+            domain: membership.tenant.domain,
+            name: user.name,
+        }),
+        labels: {
+            confirm: i18n.t("platform:show.impersonate"),
+            cancel: i18n.t("platform:show.cancel"),
+        },
         confirmProps: { color: "orange" },
         onConfirm: () =>
             router.post(`/platform/users/${user.id}/impersonation`, {
@@ -169,24 +178,23 @@ function impersonate(user: User, membership: Membership) {
 
 function removeMembership(user: User, membership: Membership) {
     modals.openConfirmModal({
-        title: `Remove ${user.name} from ${membership.tenant.name}?`,
+        title: i18n.t("platform:show.removeFrom", {
+            name: user.name,
+            organization: membership.tenant.name,
+        }),
         children: (
             <Stack gap="sm">
-                <Text size="sm">
-                    They won't be able to open the organization's pages. Their roles there are kept,
-                    in case they're added back.
-                </Text>
+                <Text size="sm">{i18n.t("platform:show.theyWonTBe")}</Text>
                 {membership.pending_signatures > 0 && (
                     <Alert color="orange">
-                        They still have to sign {waitingOn(membership.pending_signatures)} there,
-                        which will wait on them until someone in the organization changes their
-                        signatories. Removing them from its Users page lets its admins choose
-                        replacements first.
+                        {i18n.t("platform:show.theyStillHaveTo", {
+                            count: membership.pending_signatures,
+                        })}
                     </Alert>
                 )}
             </Stack>
         ),
-        labels: { confirm: "Remove", cancel: "Cancel" },
+        labels: { confirm: i18n.t("platform:show.remove"), cancel: i18n.t("platform:show.cancel") },
         confirmProps: { color: "red" },
         onConfirm: () =>
             router.delete(`/platform/memberships/${membership.id}`, { preserveScroll: true }),
@@ -194,6 +202,8 @@ function removeMembership(user: User, membership: Membership) {
 }
 
 function MembershipCard({ props, membership }: { props: PageProps; membership: Membership }) {
+    const { t } = useTranslation("platform");
+
     const { user } = props;
 
     return (
@@ -205,7 +215,10 @@ function MembershipCard({ props, membership }: { props: PageProps; membership: M
                         <Title order={4}>{membership.tenant.name}</Title>
                     </Group>
                     <Text size="xs" c="dimmed">
-                        {membership.tenant.domain} · member since {formatDate(membership.joined_at)}
+                        {t("show.memberSince", {
+                            domain: membership.tenant.domain,
+                            joinedAt: formatDate(membership.joined_at),
+                        })}
                     </Text>
                 </div>
                 <Group gap="xs" wrap="nowrap">
@@ -220,7 +233,7 @@ function MembershipCard({ props, membership }: { props: PageProps; membership: M
                             })
                         }
                     >
-                        Notifications
+                        {t("show.notifications")}
                     </Button>
                     {!user.is_you && !user.disabled_at && (
                         <Button
@@ -230,7 +243,7 @@ function MembershipCard({ props, membership }: { props: PageProps; membership: M
                             leftSection={<IconUserShare size={14} />}
                             onClick={() => impersonate(user, membership)}
                         >
-                            Impersonate
+                            {t("show.impersonate")}
                         </Button>
                     )}
                     <Button
@@ -240,7 +253,7 @@ function MembershipCard({ props, membership }: { props: PageProps; membership: M
                         leftSection={<IconUserMinus size={14} />}
                         onClick={() => removeMembership(user, membership)}
                     >
-                        Remove
+                        {t("show.remove")}
                     </Button>
                 </Group>
             </Group>
@@ -262,6 +275,8 @@ function MembershipCard({ props, membership }: { props: PageProps; membership: M
 }
 
 function AddMembership({ props }: { props: PageProps }) {
+    const { t } = useTranslation("platform");
+
     const [tenantId, setTenantId] = useState<string | null>(null);
     const form = useForm({ tenant_id: "" });
 
@@ -281,8 +296,8 @@ function AddMembership({ props }: { props: PageProps }) {
             <form onSubmit={submit}>
                 <Group align="flex-end">
                     <Select
-                        label="Add to an organization"
-                        placeholder="Choose an organization"
+                        label={t("show.addToAnOrganization")}
+                        placeholder={t("show.chooseAnOrganization")}
                         searchable
                         data={props.tenant_options.map((tenant) => ({
                             value: tenant.id,
@@ -294,7 +309,7 @@ function AddMembership({ props }: { props: PageProps }) {
                         style={{ flex: 1 }}
                     />
                     <Button type="submit" disabled={!tenantId} loading={form.processing}>
-                        Add
+                        {t("show.add")}
                     </Button>
                 </Group>
             </form>
@@ -303,6 +318,8 @@ function AddMembership({ props }: { props: PageProps }) {
 }
 
 export default function PlatformUserShow(props: PageProps) {
+    const { t } = useTranslation("platform");
+
     const { user } = props;
 
     return (
@@ -310,7 +327,7 @@ export default function PlatformUserShow(props: PageProps) {
             <Anchor component={Link} href="/platform/users" size="sm">
                 <Group gap={4}>
                     <IconArrowLeft size={14} />
-                    All users
+                    {t("show.allUsers")}
                 </Group>
             </Anchor>
 
@@ -326,7 +343,7 @@ export default function PlatformUserShow(props: PageProps) {
                             component={Link}
                             href={`/platform/users/${user.id}/log`}
                         >
-                            Log
+                            {t("show.log")}
                         </Button>
                         <Button
                             size="sm"
@@ -339,7 +356,7 @@ export default function PlatformUserShow(props: PageProps) {
                                 )
                             }
                         >
-                            Create reset link
+                            {t("show.createResetLink")}
                         </Button>
                         <Button
                             size="sm"
@@ -347,7 +364,7 @@ export default function PlatformUserShow(props: PageProps) {
                             leftSection={<IconKey size={16} />}
                             onClick={() => sendPasswordReset(user)}
                         >
-                            Send password reset
+                            {t("show.sendPasswordReset")}
                         </Button>
                         {user.two_factor && !user.is_you && !user.platform_admin && (
                             <Button
@@ -357,7 +374,7 @@ export default function PlatformUserShow(props: PageProps) {
                                 leftSection={<IconShieldOff size={16} />}
                                 onClick={() => resetTwoFactor(user)}
                             >
-                                Reset two-factor
+                                {t("show.resetTwoFactor")}
                             </Button>
                         )}
                     </Group>
@@ -367,12 +384,12 @@ export default function PlatformUserShow(props: PageProps) {
             <Group gap="xs">
                 {user.platform_admin && (
                     <Badge variant="light" leftSection={<IconShieldStar size={12} />}>
-                        Platform admin
+                        {t("show.platformAdmin")}
                     </Badge>
                 )}
                 {user.disabled_at && (
                     <Badge variant="light" color="red" leftSection={<IconBan size={12} />}>
-                        Disabled since {formatDate(user.disabled_at)}
+                        {t("show.disabledSince", { disabledAt: formatDate(user.disabled_at) })}
                     </Badge>
                 )}
             </Group>
@@ -383,11 +400,11 @@ export default function PlatformUserShow(props: PageProps) {
                 memberships={props.memberships}
             />
 
-            <Title order={3}>Organizations</Title>
+            <Title order={3}>{t("show.organizations")}</Title>
 
             {props.memberships.length === 0 && (
                 <Text size="sm" c="dimmed">
-                    They don't belong to any organization yet.
+                    {t("show.theyDonTBelong")}
                 </Text>
             )}
 

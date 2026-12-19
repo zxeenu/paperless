@@ -3,6 +3,7 @@ import { Group, Pagination, Paper, Select, Stack, Text, TextInput } from "@manti
 import { useDebouncedCallback } from "@mantine/hooks";
 import { IconSearch, IconUserShare } from "@tabler/icons-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import ImpersonationLogTable from "@/components/ImpersonationLogTable";
 import PageHeader from "@/components/PageHeader";
 import type { components } from "@/types/api";
@@ -16,6 +17,8 @@ type Filters = {
 };
 
 export default function PlatformImpersonationLogs(props: PageProps) {
+    const { t } = useTranslation("platform");
+
     const { filters } = props;
     const [search, setSearch] = useState(filters.search);
 
@@ -41,14 +44,11 @@ export default function PlatformImpersonationLogs(props: PageProps) {
 
     return (
         <Stack gap="lg">
-            <PageHeader
-                title={props.title}
-                description="Every request made while impersonating, in every organization."
-            />
+            <PageHeader title={props.title} description={t("index.everyRequestMadeWhile")} />
 
             <Group justify="flex-end" gap="sm">
                 <Select
-                    placeholder="Every organization"
+                    placeholder={t("index.everyOrganization")}
                     data={props.tenant_options.map((tenant) => ({
                         value: tenant.id,
                         label: tenant.name,
@@ -58,20 +58,20 @@ export default function PlatformImpersonationLogs(props: PageProps) {
                     searchable
                     clearable
                     w={{ base: "100%", sm: 220 }}
-                    aria-label="Organization"
+                    aria-label={t("index.organization")}
                 />
                 <Select
-                    placeholder="Everyone"
+                    placeholder={t("index.everyone")}
                     data={props.people.map((person) => ({ value: person.id, label: person.name }))}
                     value={filters.person ?? null}
                     onChange={(person) => applyFilters({ person })}
                     searchable
                     clearable
                     w={{ base: "100%", sm: 220 }}
-                    aria-label="Person"
+                    aria-label={t("index.person")}
                 />
                 <TextInput
-                    placeholder="Search by path"
+                    placeholder={t("index.searchByPath")}
                     leftSection={<IconSearch size={16} />}
                     value={search}
                     onChange={(event) => {
@@ -79,7 +79,7 @@ export default function PlatformImpersonationLogs(props: PageProps) {
                         searchLater(event.currentTarget.value);
                     }}
                     w={{ base: "100%", sm: 260 }}
-                    aria-label="Search logs"
+                    aria-label={t("index.searchLogs")}
                 />
             </Group>
 
@@ -88,7 +88,9 @@ export default function PlatformImpersonationLogs(props: PageProps) {
                     <Stack align="center" py="xl" px="md" gap="xs">
                         <IconUserShare size={32} stroke={1.5} color="gray" />
                         <Text size="sm" fw={500}>
-                            {filtered ? "No requests match" : "Nobody has impersonated anyone yet"}
+                            {filtered
+                                ? t("index.noRequestsMatch")
+                                : t("index.nobodyHasImpersonatedAnyone")}
                         </Text>
                     </Stack>
                 </Paper>
@@ -96,7 +98,7 @@ export default function PlatformImpersonationLogs(props: PageProps) {
                 <ImpersonationLogTable
                     logs={props.logs}
                     extraColumn={{
-                        label: "Organization",
+                        label: t("index.organization"),
                         render: (log) =>
                             log.tenant ? (
                                 <Stack gap={0}>
@@ -109,7 +111,7 @@ export default function PlatformImpersonationLogs(props: PageProps) {
                                 </Stack>
                             ) : (
                                 <Text size="sm" c="dimmed">
-                                    Platform
+                                    {t("index.platform")}
                                 </Text>
                             ),
                     }}
@@ -119,7 +121,7 @@ export default function PlatformImpersonationLogs(props: PageProps) {
             {props.last_page > 1 && (
                 <Group justify="space-between">
                     <Text size="sm" c="dimmed">
-                        {props.total} requests
+                        {t("index.requests", { count: props.total })}
                     </Text>
                     <Pagination
                         total={props.last_page}

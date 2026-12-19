@@ -15,6 +15,7 @@ import {
 import { useDebouncedCallback } from "@mantine/hooks";
 import { IconBan, IconSearch, IconShieldStar, IconUsers } from "@tabler/icons-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import PageHeader from "@/components/PageHeader";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
@@ -22,6 +23,8 @@ import type { components } from "@/types/api";
 type PageProps = components["schemas"]["PlatformUsersPageProps"];
 
 export default function PlatformUsersIndex(props: PageProps) {
+    const { t } = useTranslation("platform");
+
     const { filters } = props;
     const [search, setSearch] = useState(filters.search);
 
@@ -44,14 +47,11 @@ export default function PlatformUsersIndex(props: PageProps) {
 
     return (
         <Stack gap="lg">
-            <PageHeader
-                title={props.title}
-                description="Everyone on the platform, across every organization."
-            />
+            <PageHeader title={props.title} description={t("index.everyoneOnThePlatform")} />
 
             <Group justify="flex-end">
                 <Select
-                    placeholder="All organizations"
+                    placeholder={t("index.allOrganizations")}
                     data={props.tenant_options.map((tenant) => ({
                         value: tenant.id,
                         label: tenant.name,
@@ -61,10 +61,10 @@ export default function PlatformUsersIndex(props: PageProps) {
                     clearable
                     searchable
                     w={{ base: "100%", sm: 220 }}
-                    aria-label="Filter by organization"
+                    aria-label={t("index.filterByOrganization")}
                 />
                 <TextInput
-                    placeholder="Search by name or email"
+                    placeholder={t("index.searchByNameOr")}
                     leftSection={<IconSearch size={16} />}
                     value={search}
                     onChange={(event) => {
@@ -72,7 +72,7 @@ export default function PlatformUsersIndex(props: PageProps) {
                         searchLater(event.currentTarget.value);
                     }}
                     w={{ base: "100%", sm: 280 }}
-                    aria-label="Search users"
+                    aria-label={t("index.searchUsers")}
                 />
             </Group>
 
@@ -82,8 +82,8 @@ export default function PlatformUsersIndex(props: PageProps) {
                         <IconUsers size={32} stroke={1.5} color="gray" />
                         <Text size="sm" c="dimmed" ta="center">
                             {filters.search || filters.tenant_id
-                                ? "No users match these filters."
-                                : "No users yet."}
+                                ? t("index.noUsersMatchThese")
+                                : t("index.noUsersYet")}
                         </Text>
                     </Stack>
                 ) : (
@@ -96,9 +96,9 @@ export default function PlatformUsersIndex(props: PageProps) {
                         >
                             <Table.Thead>
                                 <Table.Tr>
-                                    <Table.Th>User</Table.Th>
-                                    <Table.Th>Organizations</Table.Th>
-                                    <Table.Th>Joined</Table.Th>
+                                    <Table.Th>{t("index.user")}</Table.Th>
+                                    <Table.Th>{t("index.organizations2")}</Table.Th>
+                                    <Table.Th>{t("index.joined")}</Table.Th>
                                 </Table.Tr>
                             </Table.Thead>
                             <Table.Tbody>
@@ -120,7 +120,7 @@ export default function PlatformUsersIndex(props: PageProps) {
                                                         variant="light"
                                                         leftSection={<IconShieldStar size={10} />}
                                                     >
-                                                        Platform admin
+                                                        {t("index.platformAdmin")}
                                                     </Badge>
                                                 )}
                                                 {user.disabled && (
@@ -130,7 +130,7 @@ export default function PlatformUsersIndex(props: PageProps) {
                                                         color="red"
                                                         leftSection={<IconBan size={10} />}
                                                     >
-                                                        Disabled
+                                                        {t("index.disabled")}
                                                     </Badge>
                                                 )}
                                             </Group>
@@ -145,7 +145,7 @@ export default function PlatformUsersIndex(props: PageProps) {
                                             >
                                                 {user.tenants.length
                                                     ? user.tenants.join(", ")
-                                                    : "None"}
+                                                    : t("index.none")}
                                             </Text>
                                         </Table.Td>
                                         <Table.Td>
@@ -163,7 +163,7 @@ export default function PlatformUsersIndex(props: PageProps) {
 
             <Group justify="space-between" align="center">
                 <Text size="xs" c="dimmed">
-                    {props.total} user{props.total === 1 ? "" : "s"}
+                    {t("index.userCount", { count: props.total })}
                 </Text>
                 <Pagination
                     value={props.current_page}
