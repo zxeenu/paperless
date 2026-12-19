@@ -18,6 +18,7 @@ import {
     IconShieldStar,
 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import PageHeader from "@/components/PageHeader";
 import { formatDate } from "@/lib/format";
 import type { components } from "@/types/api";
@@ -48,6 +49,8 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function SourceBadge({ source }: { source: AbilitySource }) {
+    const { t } = useTranslation("settings");
+
     if (source.kind === "platform_admin") {
         return (
             <Badge
@@ -56,7 +59,7 @@ function SourceBadge({ source }: { source: AbilitySource }) {
                 tt="none"
                 leftSection={<IconShieldStar size={12} />}
             >
-                Platform admin
+                {t("show.platformAdmin")}
             </Badge>
         );
     }
@@ -79,21 +82,22 @@ function SourceBadge({ source }: { source: AbilitySource }) {
                 )
             }
         >
-            {source.kind === "role" ? `${source.name} role` : "Granted directly"}
+            {source.kind === "role"
+                ? t("show.role", { name: source.name })
+                : t("show.grantedDirectly")}
             {until}
         </Badge>
     );
 }
 
 export default function ProfileShow(props: PageProps) {
+    const { t } = useTranslation("settings");
+
     const { user, organization } = props;
 
     return (
         <Stack gap="lg">
-            <PageHeader
-                title={props.title}
-                description="Your account, and what you can do in this organization."
-            />
+            <PageHeader title={props.title} description={t("show.yourAccountAndWhat")} />
 
             <Paper withBorder radius="sm" p="lg">
                 <Group gap="lg" align="flex-start" wrap="nowrap">
@@ -109,30 +113,34 @@ export default function ProfileShow(props: PageProps) {
                                     color="violet"
                                     leftSection={<IconShieldStar size={12} />}
                                 >
-                                    Platform admin
+                                    {t("show.platformAdmin")}
                                 </Badge>
                             )}
                         </Group>
                         <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing="lg">
-                            <Detail label="Email">
+                            <Detail label={t("show.email")}>
                                 <Group gap={6} wrap="nowrap">
                                     {user.email}
                                     {!user.email_verified && (
                                         <Badge size="xs" color="orange" variant="light">
-                                            Unverified
+                                            {t("show.unverified")}
                                         </Badge>
                                     )}
                                 </Group>
                             </Detail>
-                            <Detail label="Member since">{formatDate(user.joined_at)}</Detail>
-                            <Detail label="This organization">
+                            <Detail label={t("show.memberSince")}>
+                                {formatDate(user.joined_at)}
+                            </Detail>
+                            <Detail label={t("show.thisOrganization")}>
                                 {organization.name}
                                 <Text size="xs" c="dimmed">
-                                    Joined {formatDate(organization.joined_at)}
+                                    {t("show.joined", {
+                                        joinedAt: formatDate(organization.joined_at),
+                                    })}
                                 </Text>
                             </Detail>
-                            <Detail label="Organizations">
-                                {props.organizations.join(", ") || "None"}
+                            <Detail label={t("show.organizations")}>
+                                {props.organizations.join(", ") || t("show.none")}
                             </Detail>
                         </SimpleGrid>
                     </Stack>
@@ -142,16 +150,15 @@ export default function ProfileShow(props: PageProps) {
             <Paper withBorder radius="sm" p="lg">
                 <Stack gap="md">
                     <div>
-                        <Title order={4}>What you can do</Title>
+                        <Title order={4}>{t("show.whatYouCanDo")}</Title>
                         <Text size="xs" c="dimmed">
-                            In {organization.name}, and where each ability comes from.
+                            {t("show.inAndWhereEach", { name: organization.name })}
                         </Text>
                     </div>
 
                     {props.abilities.length === 0 ? (
                         <Text size="sm" c="dimmed">
-                            You have no extra abilities here. You can still work with your own
-                            documents and the workflows you're part of.
+                            {t("show.youHaveNoExtra")}
                         </Text>
                     ) : (
                         props.abilities.map((ability) => (
@@ -193,9 +200,9 @@ export default function ProfileShow(props: PageProps) {
                 <Paper withBorder radius="sm" p="lg">
                     <Stack gap="md">
                         <div>
-                            <Title order={4}>Not available to you</Title>
+                            <Title order={4}>{t("show.notAvailableToYou")}</Title>
                             <Text size="xs" c="dimmed">
-                                Ask an organization admin if you need any of these.
+                                {t("show.askAnOrganizationAdmin")}
                             </Text>
                         </div>
                         {props.missing.map((ability) => (

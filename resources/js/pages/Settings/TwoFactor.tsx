@@ -1,6 +1,7 @@
 import { Link, usePage } from "@inertiajs/react";
 import { Alert, Anchor, Badge, Group, Stack, Text } from "@mantine/core";
 import { IconAlertTriangle, IconArrowLeft, IconShieldCheck } from "@tabler/icons-react";
+import { useTranslation } from "react-i18next";
 import PageHeader from "@/components/PageHeader";
 import { Card, PasswordAction, RecoveryCodes, SetupSteps } from "@/components/TwoFactorSetup";
 import type { components } from "@/types/api";
@@ -15,6 +16,8 @@ export default function TwoFactor({
     recovery_codes_left,
     few_recovery_codes,
 }: PageProps) {
+    const { t } = useTranslation("settings");
+
     const { flash } = usePage();
     const freshCodes = Array.isArray(flash.recovery_codes)
         ? (flash.recovery_codes as string[])
@@ -24,55 +27,48 @@ export default function TwoFactor({
         <Stack gap="lg" maw={640}>
             <Anchor component={Link} href="/settings" size="sm">
                 <Group gap={4}>
-                    <IconArrowLeft size={14} /> Settings
+                    <IconArrowLeft size={14} /> {t("twoFactor.backToSettings")}
                 </Group>
             </Anchor>
-            <PageHeader
-                title={title}
-                description="Signing in asks for a code from an app on your phone as well as your password, so a stolen password isn't enough."
-            />
+            <PageHeader title={title} description={t("twoFactor.signingInAsksFor")} />
 
             {freshCodes && <RecoveryCodes codes={freshCodes} />}
 
             {enabled ? (
                 <>
-                    <Card title="Two-factor sign-in">
+                    <Card title={t("twoFactor.twoFactorSignIn")}>
                         <Group>
                             <Badge color="green" leftSection={<IconShieldCheck size={12} />}>
-                                On
+                                {t("twoFactor.on")}
                             </Badge>
                             <Text size="sm" c="dimmed">
-                                {recovery_codes_left} recovery{" "}
-                                {recovery_codes_left === 1 ? "code" : "codes"} left
+                                {t("twoFactor.recoveryCodesLeft", { count: recovery_codes_left })}
                             </Text>
                         </Group>
                     </Card>
                     {few_recovery_codes && !freshCodes && (
                         <Alert color="orange" icon={<IconAlertTriangle size={16} />}>
-                            You're running out of recovery codes. Make new ones below, so losing
-                            your phone doesn't lock you out.
+                            {t("twoFactor.youReRunningOut")}
                         </Alert>
                     )}
-                    <Card title="New recovery codes">
-                        <Text size="sm">
-                            Makes a new set of recovery codes. The old ones stop working.
-                        </Text>
+                    <Card title={t("twoFactor.newRecoveryCodes")}>
+                        <Text size="sm">{t("twoFactor.makesANewSet")}</Text>
                         <PasswordAction
                             method="post"
                             url="/settings/two-factor/recovery-codes"
-                            label="Make new codes"
+                            label={t("twoFactor.makeNewCodes")}
                         />
                     </Card>
-                    <Card title="Turn off">
+                    <Card title={t("twoFactor.turnOff")}>
                         {required ? (
                             <Text size="sm" c="dimmed">
-                                You need two-factor sign-in here, so it can't be turned off.
+                                {t("twoFactor.youNeedTwoFactor")}
                             </Text>
                         ) : (
                             <PasswordAction
                                 method="delete"
                                 url="/settings/two-factor"
-                                label="Turn off"
+                                label={t("twoFactor.turnOff")}
                                 color="red"
                             />
                         )}
@@ -81,19 +77,23 @@ export default function TwoFactor({
             ) : setup ? (
                 <>
                     <SetupSteps setup={setup} />
-                    <Card title="Start again">
+                    <Card title={t("twoFactor.startAgain")}>
                         <PasswordAction
                             method="delete"
                             url="/settings/two-factor"
-                            label="Cancel setup"
+                            label={t("twoFactor.cancelSetup")}
                             color="gray"
                         />
                     </Card>
                 </>
             ) : (
-                <Card title="Set up two-factor sign-in">
-                    <Text size="sm">Confirm your password to begin.</Text>
-                    <PasswordAction method="post" url="/settings/two-factor" label="Begin" />
+                <Card title={t("twoFactor.setUpTwoFactor")}>
+                    <Text size="sm">{t("twoFactor.confirmYourPasswordTo")}</Text>
+                    <PasswordAction
+                        method="post"
+                        url="/settings/two-factor"
+                        label={t("twoFactor.begin")}
+                    />
                 </Card>
             )}
         </Stack>

@@ -2,6 +2,7 @@ import { router } from "@inertiajs/react";
 import { Button, Group, Select, Stack, Text } from "@mantine/core";
 import { useState } from "react";
 
+import { useTranslation } from "react-i18next";
 /** The organization's timezone, chosen from every IANA name. */
 export default function TimezoneForm({
     timezone,
@@ -10,6 +11,8 @@ export default function TimezoneForm({
     timezone: string;
     timezones: string[];
 }) {
+    const { t } = useTranslation("settings");
+
     const [value, setValue] = useState(timezone);
     const [error, setError] = useState<string | undefined>();
     const [saving, setSaving] = useState(false);
@@ -33,21 +36,21 @@ export default function TimezoneForm({
     return (
         <Stack gap="sm">
             <Select
-                label="Timezone"
+                label={t("timezoneForm.timezone")}
                 data={timezones}
                 value={value}
                 onChange={(next) => next && setValue(next)}
                 searchable
                 allowDeselect={false}
-                nothingFoundMessage="No timezone by that name"
+                nothingFoundMessage={t("timezoneForm.noTimezoneByThat")}
                 error={error}
             />
             <Text size="xs" c="dimmed">
-                Times are kept in UTC. Signed copies show each time in UTC and in this timezone.
+                {t("timezoneForm.timesAreKeptIn")}
             </Text>
             <Group justify="flex-end">
                 <Button onClick={save} loading={saving} disabled={value === timezone}>
-                    Save timezone
+                    {t("timezoneForm.saveTimezone")}
                 </Button>
             </Group>
         </Stack>

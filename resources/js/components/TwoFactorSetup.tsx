@@ -17,6 +17,7 @@ import {
 } from "@mantine/core";
 import { IconAlertTriangle } from "@tabler/icons-react";
 import type { FormEvent, ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import type { components } from "@/types/api";
 
 /** The pieces of setting up two-factor sign-in, shared by the settings page and the page that
@@ -49,6 +50,8 @@ export function PasswordAction({
     label: string;
     color?: string;
 }) {
+    const { t } = useTranslation("settings");
+
     const form = useForm({ current_password: "" });
 
     function submit(event: FormEvent) {
@@ -60,7 +63,7 @@ export function PasswordAction({
         <form onSubmit={submit}>
             <Group align="flex-end">
                 <PasswordInput
-                    label="Your password"
+                    label={t("twoFactorSetup.yourPassword")}
                     autoComplete="current-password"
                     required
                     value={form.data.current_password}
@@ -79,6 +82,8 @@ export function PasswordAction({
 }
 
 export function SetupSteps({ setup }: { setup: Setup }) {
+    const { t } = useTranslation("settings");
+
     const form = useForm({ code: "" });
 
     function submit(event: FormEvent) {
@@ -87,25 +92,23 @@ export function SetupSteps({ setup }: { setup: Setup }) {
     }
 
     return (
-        <Card title="Add Paperless to your authenticator app">
-            <Text size="sm">
-                Scan this code with an authenticator app, such as Google Authenticator, Microsoft
-                Authenticator, 1Password or Bitwarden.
-            </Text>
+        <Card title={t("twoFactorSetup.addPaperlessToYour")}>
+            <Text size="sm">{t("twoFactorSetup.scanThisCodeWith")}</Text>
             <Image
                 src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(setup.qr_svg)}`}
-                alt="QR code for your authenticator app"
+                alt={t("twoFactorSetup.qrCodeForYour")}
                 w={200}
                 h={200}
                 bg="white"
                 radius="sm"
             />
             <Text size="sm">
-                Can't scan it? Enter this key instead:{" "}
+                {t("twoFactorSetup.cantScanIt")}{" "}
                 <CopyButton value={setup.secret}>
                     {({ copied, copy }) => (
                         <Anchor component="button" type="button" onClick={copy}>
-                            <Code>{setup.secret}</Code> {copied ? "Copied" : "Copy"}
+                            <Code>{setup.secret}</Code>{" "}
+                            {copied ? t("twoFactorSetup.copied") : t("twoFactorSetup.copy")}
                         </Anchor>
                     )}
                 </CopyButton>
@@ -113,7 +116,7 @@ export function SetupSteps({ setup }: { setup: Setup }) {
             <form onSubmit={submit}>
                 <Group align="flex-end">
                     <TextInput
-                        label="The code your app shows"
+                        label={t("twoFactorSetup.theCodeYourApp")}
                         placeholder="123456"
                         inputMode="numeric"
                         autoComplete="one-time-code"
@@ -125,7 +128,7 @@ export function SetupSteps({ setup }: { setup: Setup }) {
                         style={{ flex: 1 }}
                     />
                     <Button type="submit" loading={form.processing}>
-                        Turn on
+                        {t("twoFactorSetup.turnOn")}
                     </Button>
                 </Group>
             </form>
@@ -134,18 +137,16 @@ export function SetupSteps({ setup }: { setup: Setup }) {
 }
 
 export function RecoveryCodes({ codes }: { codes: string[] }) {
+    const { t } = useTranslation("settings");
+
     return (
         <Alert
             color="yellow"
             icon={<IconAlertTriangle size={16} />}
-            title="Save your recovery codes now"
+            title={t("twoFactorSetup.saveYourRecoveryCodes")}
         >
             <Stack gap="sm">
-                <Text size="sm">
-                    If you lose your phone, each of these signs you in once instead of a code from
-                    your app. Keep them somewhere safe, like a password manager. They won't be shown
-                    again.
-                </Text>
+                <Text size="sm">{t("twoFactorSetup.ifYouLoseYour")}</Text>
                 <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs">
                     {codes.map((code) => (
                         <Code key={code}>{code}</Code>
@@ -155,7 +156,7 @@ export function RecoveryCodes({ codes }: { codes: string[] }) {
                     <CopyButton value={codes.join("\n")}>
                         {({ copied, copy }) => (
                             <Button size="xs" variant="light" onClick={copy}>
-                                {copied ? "Copied" : "Copy all"}
+                                {copied ? t("twoFactorSetup.copied") : t("twoFactorSetup.copyAll")}
                             </Button>
                         )}
                     </CopyButton>
