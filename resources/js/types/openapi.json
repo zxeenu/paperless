@@ -30474,6 +30474,10 @@
                         "description": "The app's version, from `Cargo.toml` when it was built, shown in the signed-in header.",
                         "type": "string"
                     },
+                    "banner": {
+                        "description": "The platform's banner (`banner`), shown across the top of every page; `None` for none.",
+                        "type": ["string", "null"]
+                    },
                     "user_id": {
                         "description": "The signed-in user, whose `users.{id}` channel carries their notifications.",
                         "type": ["string", "null"],

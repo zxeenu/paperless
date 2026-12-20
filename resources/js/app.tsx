@@ -15,6 +15,7 @@ import "@mantine/notifications/styles.css";
 import "@mantine/nprogress/styles.css";
 
 import type { components } from "@/types/api";
+import { PublicLayout } from "./components/PlatformBanner";
 import { direction, language, languageFor } from "./i18n";
 import AppLayout from "./layouts/AppLayout";
 
@@ -32,6 +33,9 @@ const PagesForNoLayout = [
     "TwoFactorRequired",
     "Verify",
 ];
+// The marketing pages (the landing page, and the public PDF check in its style) don't show the
+// platform's banner; every other page does.
+const WithoutBanner = ["Landing", "Verify"];
 // Sign-up pages bring their own layout.
 const isWithoutLayout = (page: string) =>
     PagesForNoLayout.includes(page) || page.startsWith("Registration/");
@@ -94,7 +98,8 @@ router.on("before", (event) => {
 
 void createInertiaApp({
     serverHead: true,
-    layout: (page) => (isWithoutLayout(page) ? undefined : AppLayout),
+    layout: (page) =>
+        WithoutBanner.includes(page) ? undefined : isWithoutLayout(page) ? PublicLayout : AppLayout,
     progress: {
         color: "#F53003",
     },

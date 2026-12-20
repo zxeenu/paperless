@@ -9,7 +9,10 @@ use crate::config::rustfs::RustFs;
 use crate::http::cross_domain::url_on;
 use crate::http::handlers::platform;
 use crate::impersonation::IMPERSONATOR_SESSION_KEY;
-use crate::models::{ConfigKey, DynamicTenantConfig, NotificationDelivery, PermissionName, Tenant, TenantUser, User};
+use crate::models::{
+    ConfigKey, DynamicPlatformConfig, DynamicTenantConfig, NotificationDelivery, PermissionName, PlatformConfigKey,
+    Tenant, TenantUser, User,
+};
 use crate::tenancy::is_platform_only;
 
 pub struct HandleInertiaRequests;
@@ -21,6 +24,8 @@ pub struct SharedPageProps {
     pub environment: String,
     /// The app's version, from `Cargo.toml` when it was built, shown in the signed-in header.
     pub app_version: String,
+    /// The platform's banner (`banner`), shown across the top of every page; `None` for none.
+    pub banner: Option<String>,
     /// The signed-in user, whose `users.{id}` channel carries their notifications.
     pub user_id: Option<laravel::db::sqlx::types::uuid::Uuid>,
     pub user_name: Option<String>,
@@ -155,6 +160,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
             environment => environment,
             app_version => env!("CARGO_PKG_VERSION"),
+            banner => DynamicPlatformConfig::text(PlatformConfigKey::Banner).await?,
             user_id => user.as_ref().map(|user| user.id),
             user_name => user.as_ref().map(|user| user.name.clone()),
             tenant_id => tenant_id,

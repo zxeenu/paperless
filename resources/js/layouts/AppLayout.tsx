@@ -47,6 +47,10 @@ import ImpersonationBanner, {
 } from "@/components/ImpersonationBanner";
 import LanguagePreviewToggle from "@/components/LanguagePreviewToggle";
 import NotificationBell from "@/components/NotificationBell";
+import PlatformBanner, {
+    PLATFORM_BANNER_HEIGHT,
+    usePlatformBanner,
+} from "@/components/PlatformBanner";
 import TimeZoneNotice from "@/components/TimeZoneNotice";
 import UserMenu from "@/components/UserMenu";
 import UserNotifications from "@/components/UserNotifications";
@@ -336,6 +340,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
     }));
 
     const impersonating = useImpersonating();
+    const banner = usePlatformBanner();
     // The mobile drawer has room for labels, so it always shows them.
     const isMobile = useMediaQuery("(max-width: 48em)", false);
     const compact = collapsed && !isMobile;
@@ -421,7 +426,12 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
             <UserNotifications />
 
             <AppShell
-                header={{ height: impersonating ? 64 + IMPERSONATION_BANNER_HEIGHT : 64 }}
+                header={{
+                    height:
+                        64 +
+                        (impersonating ? IMPERSONATION_BANNER_HEIGHT : 0) +
+                        (banner ? PLATFORM_BANNER_HEIGHT : 0),
+                }}
                 navbar={{
                     width: collapsed ? 72 : 260,
                     breakpoint: "sm",
@@ -438,6 +448,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                             : undefined
                     }
                 >
+                    <PlatformBanner />
                     <ImpersonationBanner />
 
                     <Group h={64} px="md" justify="space-between">

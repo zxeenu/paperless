@@ -4531,6 +4531,8 @@ export interface components {
             environment: string;
             /** @description The app's version, from `Cargo.toml` when it was built, shown in the signed-in header. */
             app_version: string;
+            /** @description The platform's banner (`banner`), shown across the top of every page; `None` for none. */
+            banner?: string | null;
             /**
              * Format: uuid
              * @description The signed-in user, whose `users.{id}` channel carries their notifications.

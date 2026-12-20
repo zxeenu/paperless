@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Platform administrators can show a message across the top of every page, such as a notice that a server is only for trying things out, from Platform settings.
+
 - Each row's main actions are now buttons with their names, with the rest under "⋯". On the Documents page, a document's workflow action (Configure, Start or View approvals) comes first.
 - Starting a workflow takes you straight to its approvals page.
 - The Workflows page has an "Upload a document" button.

@@ -152,3 +152,66 @@ async fn the_console_sets_a_platform_setting_with_the_same_checks(app: Applicati
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_banner_shows_on_every_page_once_platform_admins_set_it(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let acme = Tenant::factory().create().await?;
+    let member = User::factory().create().await?;
+    app::models::TenantUser::factory()
+        .for_tenant(acme.id)
+        .for_user(member.id)
+        .create()
+        .await?;
+    app::testing::grant(acme.id, &member, app::models::PermissionName::ManageOrganization).await?;
+    let banner = "This is a demo environment. Please don't use it for real documents.";
+
+    app.get("/login")
+        .header("Host", PLATFORM)
+        .await
+        .assert_inertia()
+        .equals("banner", serde_json::Value::Null);
+
+    app.put("/platform/configs/banner")
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .json(json!({ "value": banner }))
+        .await
+        .assert_redirect();
+
+    // Signed out, signed in to an organization, and on the platform's own pages.
+    app.get("/login")
+        .header("Host", &acme.domain)
+        .await
+        .assert_inertia()
+        .equals("banner", banner);
+    app.get("/documents")
+        .header("Host", &acme.domain)
+        .acting_as(&member)
+        .await
+        .assert_inertia()
+        .equals("banner", banner);
+    app.get("/platform/settings")
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .equals("banner", banner);
+
+    // Organizations can't set it: it's a platform setting, not one of theirs.
+    app.put("/organization/configs/banner")
+        .header("Host", &acme.domain)
+        .acting_as(&member)
+        .json(json!({ "value": "Ours" }))
+        .await
+        .assert_not_found();
+
+    app.put("/platform/configs/banner")
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .json(json!({ "value": "x".repeat(301) }))
+        .await
+        .assert_invalid(&["value"]);
+
+    Ok(())
+}

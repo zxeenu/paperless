@@ -17,6 +17,8 @@ const DEMO_ADMIN: &str = "demo.admin@eggbase.net";
 /// What sample members' emails end in, in each organization.
 const EGGBASE_EMAIL_DOMAIN: &str = "eggbase.net";
 const ACME_EMAIL_DOMAIN: &str = "acme.localhost";
+/// Across the top of every page, so nobody mistakes this environment for a real one.
+const DEV_BANNER: &str = "This is a demo environment. Please don't use it for real documents or personal data.";
 /// A platform admin for demonstrating the platform pages.
 const DEMO_PLATFORM_ADMIN: &str = "demo.platform.admin@eggbase.net";
 
@@ -172,6 +174,7 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
             &["feature:enable", "ops_telegram"],
             &["feature:enable", "telegram_server_name"],
             &["settings:set", "telegram_server_name", "testing"],
+            &["settings:set", "banner", DEV_BANNER],
         ],
         None,
     )

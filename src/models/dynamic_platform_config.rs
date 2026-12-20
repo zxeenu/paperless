@@ -23,7 +23,12 @@ pub enum PlatformConfigKey {
     TelegramServerName,
     #[serde(rename = "two_factor_exempt_emails")]
     TwoFactorExemptEmails,
+    #[serde(rename = "banner")]
+    Banner,
 }
+
+/// The longest banner, in characters: one line on a wide screen.
+const MAX_BANNER_CHARACTERS: usize = 300;
 
 /// The most a platform admin can allow a PDF to be, in MB.
 const MAX_PDF_UPLOAD_MB_CEILING: u64 = 1024;
@@ -37,6 +42,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
         PlatformConfigKey::SignInPrefillPassword,
         PlatformConfigKey::TelegramServerName,
         PlatformConfigKey::TwoFactorExemptEmails,
+        PlatformConfigKey::Banner,
     ];
 
     fn name(self) -> &'static str {
@@ -48,6 +54,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::SignInPrefillPassword => "sign_in_prefill_password",
             PlatformConfigKey::TelegramServerName => "telegram_server_name",
             PlatformConfigKey::TwoFactorExemptEmails => "two_factor_exempt_emails",
+            PlatformConfigKey::Banner => "banner",
         }
     }
 
@@ -60,6 +67,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::SignInPrefillPassword => "Prefilled sign-in password",
             PlatformConfigKey::TelegramServerName => "Server name in Telegram",
             PlatformConfigKey::TwoFactorExemptEmails => "Accounts exempt from two-factor sign-in",
+            PlatformConfigKey::Banner => "Banner",
         }
     }
 
@@ -86,6 +94,9 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::TwoFactorExemptEmails => {
                 "Email addresses, separated by commas, that never have to set up two-factor sign-in and can't: shared accounts, such as a demo account whose password is shown to anyone. Everyone listed signs in with their password alone, whatever their role, so list only accounts that guard nothing real."
             }
+            PlatformConfigKey::Banner => {
+                "A message shown across the top of every page but the landing page, to everyone, signed in or not and in every organization, such as “This is the demo environment: don't enter real data.” Up to 300 characters, shown as written. Leave empty to show none."
+            }
         }
     }
 
@@ -97,7 +108,8 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             | PlatformConfigKey::SignInPrefillEmail
             | PlatformConfigKey::SignInPrefillPassword
             | PlatformConfigKey::TelegramServerName
-            | PlatformConfigKey::TwoFactorExemptEmails => ConfigType::String,
+            | PlatformConfigKey::TwoFactorExemptEmails
+            | PlatformConfigKey::Banner => ConfigType::String,
         }
     }
 
@@ -109,7 +121,8 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             | PlatformConfigKey::SignInPrefillEmail
             | PlatformConfigKey::SignInPrefillPassword
             | PlatformConfigKey::TelegramServerName
-            | PlatformConfigKey::TwoFactorExemptEmails => json!(""),
+            | PlatformConfigKey::TwoFactorExemptEmails
+            | PlatformConfigKey::Banner => json!(""),
         }
     }
 
@@ -135,6 +148,10 @@ impl ConfigKeyDefinition for PlatformConfigKey {
                 Some(list) if !email_list(list).all(|email| looks_like_email(&email)) => {
                     Err("Must be email addresses, separated by commas.")
                 }
+                _ => Ok(()),
+            },
+            PlatformConfigKey::Banner => match value.as_str() {
+                Some(text) if text.chars().count() > MAX_BANNER_CHARACTERS => Err("Must be 300 characters or fewer."),
                 _ => Ok(()),
             },
             PlatformConfigKey::SignInPrefillPassword | PlatformConfigKey::TelegramServerName => Ok(()),
@@ -322,6 +339,15 @@ mod tests {
         assert!(key.check(&json!("help@localhost")).is_err());
         assert!(key.check(&json!("help me@paperless.example")).is_err());
         assert!(key.check(&json!(true)).is_err());
+    }
+
+    #[test]
+    fn the_banner_is_at_most_300_characters() {
+        let key = PlatformConfigKey::Banner;
+
+        assert!(key.check(&json!("")).is_ok());
+        assert!(key.check(&json!("ސ".repeat(300))).is_ok());
+        assert!(key.check(&json!("a".repeat(301))).is_err());
     }
 
     #[test]
