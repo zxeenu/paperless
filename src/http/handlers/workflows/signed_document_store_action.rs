@@ -26,17 +26,14 @@ pub async fn handler(
 
     workflow.ensure_allows(WorkflowAction::MakeSignedCopy)?;
     if workflow.signed_document_id.is_some() {
-        laravel::abort!(StatusCode::CONFLICT, "The signed copy has already been made.");
+        laravel::abort!(StatusCode::CONFLICT, crate::tr!("workflows.theSignedCopyHas"));
     }
 
     let message = match signing::attempt(workflow.id, Trigger::retry_by(user.id)).await {
-        Ok(()) => Message::info("The signed copy is ready.").title("Signed copy made"),
+        Ok(()) => Message::info(crate::tr!("workflows.theSignedCopyIs")).title(crate::tr!("workflows.signedCopyMade")),
         Err(error) => {
             tracing::error!(%error, workflow_id = %workflow.id, "Retrying the signed copy failed");
-            Message::error(
-                "It couldn't be made this time. The reason is in the server log; try again, or ask an administrator.",
-            )
-            .title("Signed copy not made")
+            Message::error(crate::tr!("workflows.itCouldntBeMade")).title(crate::tr!("workflows.signedCopyNotMade"))
         }
     };
 

@@ -2,7 +2,7 @@ use laravel::db::sqlx::types::uuid;
 use laravel::mail;
 use laravel::queue::{Queueable, job};
 
-use crate::models::{NotificationChannel, NotificationDelivery, SkipReason, TelegramAccount};
+use crate::models::{DynamicTenantConfig, NotificationChannel, NotificationDelivery, SkipReason, TelegramAccount};
 use crate::notifications::outbox::{self, Failure};
 use crate::notifications::{self, NotificationEmail};
 use crate::telegram;
@@ -33,10 +33,14 @@ async fn send(delivery: &NotificationDelivery) -> Result<(), Failure> {
     let tenant = &*delivery.tenant;
     let user = &*delivery.user;
     let url = notifications::url_for(tenant, delivery.path.as_deref());
+    let language = DynamicTenantConfig::notification_language(tenant.id)
+        .await
+        .map_err(|error| Failure::Retry(error.to_string()))?;
 
     match delivery.channel {
         NotificationChannel::Email => mail::to(user)
             .send(NotificationEmail {
+                language: language.clone(),
                 subject: delivery.title.clone(),
                 body: delivery.body.clone(),
                 url,
@@ -62,7 +66,7 @@ async fn send(delivery: &NotificationDelivery) -> Result<(), Failure> {
             telegram::send_message(
                 &chat_id.to_string(),
                 None,
-                &notifications::telegram_message(tenant, &delivery.title, &delivery.body, url.as_deref()),
+                &notifications::telegram_message(tenant, &language, &delivery.title, &delivery.body, url.as_deref()),
             )
             .await
             .map_err(|error| Failure::Retry(error.to_string()))

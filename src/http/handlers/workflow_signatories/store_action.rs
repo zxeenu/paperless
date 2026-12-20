@@ -47,9 +47,7 @@ pub async fn handler(
     Ok(inertia
         .flash(
             "message",
-            Message::info(
-                "Signatory added. Their boxes can be placed by you or the workflow's creator, and then they can sign.",
-            ),
+            Message::info(crate::tr!("workflows.signatoryAddedTheirBoxes")),
         )
         .back())
 }

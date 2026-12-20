@@ -2,6 +2,7 @@ import { Link, router } from "@inertiajs/react";
 import {
     Anchor,
     Box,
+    Button,
     Drawer,
     Group,
     Pagination,
@@ -26,6 +27,7 @@ import {
     IconPlayerPlay,
     IconSearch,
     IconTrash,
+    IconUpload,
 } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -101,11 +103,7 @@ function workflowActions(inspect: (workflow: Workflow) => void): ActionSection<W
                     color: "teal",
                     hidden: (workflow) => !workflow.can.update,
                     run: async (workflow) => {
-                        if (
-                            await startWorkflow({ id: workflow.id, subject: `“${workflow.name}”` })
-                        ) {
-                            router.reload();
-                        }
+                        await startWorkflow({ id: workflow.id, subject: `“${workflow.name}”` });
                     },
                 },
                 {
@@ -268,11 +266,6 @@ function MobileWorkflowRow({
                         </Text>
                         <DocumentId id={workflow.document.id} />
                     </Box>
-                    <ActionMenu
-                        item={workflow}
-                        sections={actions}
-                        label={t("index.workflowActions")}
-                    />
                 </Group>
 
                 <Group gap="xs">
@@ -288,6 +281,8 @@ function MobileWorkflowRow({
                         name: workflow.created_by.name,
                     })}
                 </Text>
+
+                <ActionMenu item={workflow} sections={actions} label={t("index.workflowActions")} />
             </Stack>
         </Paper>
     );
@@ -374,7 +369,21 @@ export default function WorkflowsIndex(props: PageProps) {
     return (
         <Stack gap="lg">
             <WorkflowChanges onChange={refresh} />
-            <PageHeader title={t("index.title")} description={t("index.workflowsYouStartedAnd")} />
+            <PageHeader
+                title={t("index.title")}
+                description={t("index.workflowsYouStartedAnd")}
+                actions={
+                    <Button
+                        component={Link}
+                        href={url.GET("/documents", { params: { query: { upload: true } } })}
+                        size="sm"
+                        variant="default"
+                        leftSection={<IconUpload size={16} stroke={1.5} />}
+                    >
+                        {t("index.uploadADocument")}
+                    </Button>
+                }
+            />
 
             <Group justify="space-between" gap="sm">
                 <ScrollArea type="never" maw="100%">

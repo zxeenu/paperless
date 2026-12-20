@@ -79,13 +79,13 @@ pub async fn handler(
     let mut errors = InvalidInput::new();
     let max_bytes = DynamicPlatformConfig::max_pdf_upload_bytes().await?;
     if request.content_type != "application/pdf" || !text::names_a_pdf(&request.original_filename) {
-        errors.add("original_filename", "Only PDF files can be uploaded.");
+        errors.add("original_filename", crate::tr!("documents.onlyPdfFilesCan"));
     } else if request.size_bytes <= 0 {
-        errors.add("size_bytes", "The file is empty.");
+        errors.add("size_bytes", crate::tr!("documents.theFileIsEmpty"));
     } else if request.size_bytes > max_bytes {
         errors.add(
             "size_bytes",
-            format!("PDFs can be at most {} MB.", max_bytes / 1024 / 1024),
+            crate::tr!("documents.pdfsCanBeAt", maxBytes = max_bytes / 1024 / 1024),
         );
     }
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
@@ -94,7 +94,7 @@ pub async fn handler(
         .get()
         .await?;
     if folders.len() != request.folder_ids.len() {
-        errors.add("folder_ids", "You can only add documents to folders you may add to.");
+        errors.add("folder_ids", crate::tr!("documents.youCanOnlyAdd"));
     }
     if !errors.is_empty() {
         return Err(errors.into());

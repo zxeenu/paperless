@@ -54,10 +54,7 @@ pub async fn create_reset_link(
 
 /// What to say when [`create_reset_link`] makes none.
 pub fn too_soon(user: &User) -> String {
-    format!(
-        "A link for {} was made less than a minute ago. Wait a moment, then try again.",
-        user.name
-    )
+    crate::tr!("auth.resetLinkTooSoon", name = user.name)
 }
 
 fn reset_url(current_url: &str, domain: &str, email: &str, token: &str) -> String {

@@ -57,8 +57,7 @@ impl Role {
         if protected && self.deactivated_at.is_some() {
             laravel::abort!(
                 StatusCode::CONFLICT,
-                "The {} role is deactivated; reactivate it first.",
-                self.name
+                crate::tr!("users.theRoleIsDeactivated", name = self.name)
             );
         }
 
@@ -72,8 +71,7 @@ impl Role {
         if self.protected {
             laravel::abort!(
                 StatusCode::CONFLICT,
-                "The {} role is protected, so it can't be changed or deleted.",
-                self.name
+                crate::tr!("users.theRoleIsProtected", name = self.name)
             );
         }
 
@@ -109,8 +107,7 @@ impl Role {
         if !still_held {
             laravel::abort!(
                 StatusCode::CONFLICT,
-                "They're the last person holding the {} role. Give it to someone else first, so the organization isn't locked out.",
-                self.name
+                crate::tr!("users.theyreTheLastPerson", name = self.name)
             );
         }
 
@@ -300,14 +297,14 @@ pub struct RolePolicy;
 impl RolePolicy {
     /// Creating roles, changing them and the permissions they grant, and deactivating them.
     pub async fn manage(user: &User) -> laravel::Result<Access> {
-        allow_with(user, PermissionName::ManageRoles, "You aren't allowed to manage roles.").await
+        allow_with(user, PermissionName::ManageRoles, "users.notAllowedToManageRoles").await
     }
 
     pub fn delete(user: &User) -> Access {
         if user.is_platform_admin() {
             Access::allow()
         } else {
-            Access::deny("Only platform admins can delete roles; deactivate them instead.")
+            Access::deny(crate::tr!("users.onlyPlatformAdminsDeleteRoles"))
         }
     }
 
@@ -316,7 +313,7 @@ impl RolePolicy {
         if user.is_platform_admin() {
             Access::allow()
         } else {
-            Access::deny("Only platform admins can protect roles.")
+            Access::deny(crate::tr!("users.onlyPlatformAdminsProtectRoles"))
         }
     }
 }

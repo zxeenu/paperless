@@ -73,11 +73,17 @@ async fn recent_malware(tenant_id: uuid::Uuid) -> laravel::Result<Option<Organiz
             let uploader = document.created_by_user.as_ref();
             OrganizationAlertLink {
                 label: document.original_filename.clone(),
-                detail: format!(
-                    "{} found, uploaded by {}",
-                    document.scan_result.as_deref().unwrap_or("Malware"),
-                    uploader.map_or("someone no longer here", |user| user.name.as_str())
-                ),
+                detail: match uploader {
+                    Some(user) => crate::tr!(
+                        "organization.alerts.malwareFoundBy",
+                        malware = document.scan_result.as_deref().unwrap_or("Malware"),
+                        name = user.name
+                    ),
+                    None => crate::tr!(
+                        "organization.alerts.malwareFoundByFormerMember",
+                        malware = document.scan_result.as_deref().unwrap_or("Malware")
+                    ),
+                },
                 href: uploader.map_or_else(users_page::path, log_page::path),
             }
         })
@@ -87,11 +93,11 @@ async fn recent_malware(tenant_id: uuid::Uuid) -> laravel::Result<Option<Organiz
     Ok(Some(OrganizationAlert {
         key: "malware_found".to_string(),
         title: if count == 1 {
-            "A file with malware was uploaded this week".to_string()
+            crate::tr!("organization.alerts.oneMalwareFile")
         } else {
-            format!("{count} files with malware were uploaded this week")
+            crate::tr!("organization.alerts.malwareFiles", count = count)
         },
-        description: "Each was refused and kept away from everyone. The computers they came from may be infected, so check with the people who uploaded them.".to_string(),
+        description: crate::tr!("organization.alerts.malwareDescription"),
         links,
     }))
 }
@@ -113,7 +119,11 @@ async fn stranded_workflows(tenant_id: uuid::Uuid) -> laravel::Result<Option<Org
                 )
             })
             .3
-            .push(format!("{} ({})", participant.user.name, reason.describe()));
+            .push(format!(
+                "{} ({})",
+                participant.user.name,
+                crate::i18n::translate(crate::i18n::current(), reason.describe(), &[])
+            ));
     }
     if workflows.is_empty() {
         return Ok(None);
@@ -133,11 +143,11 @@ async fn stranded_workflows(tenant_id: uuid::Uuid) -> laravel::Result<Option<Org
     Ok(Some(OrganizationAlert {
         key: "stranded_workflows".to_string(),
         title: if count == 1 {
-            "A workflow is waiting on someone who can't sign".to_string()
+            crate::tr!("organization.alerts.oneStrandedWorkflow")
         } else {
-            format!("{count} workflows are waiting on people who can't sign")
+            crate::tr!("organization.alerts.strandedWorkflows", count = count)
         },
-        description: "They were removed from the organization or their account was disabled, so these workflows can't move on. Add someone in their place, or remove them, from each workflow's approvals page.".to_string(),
+        description: crate::tr!("organization.alerts.strandedDescription"),
         links,
     }))
 }

@@ -284,9 +284,7 @@ export default function SignaturePlacementPage({
         setStartError(null);
 
         try {
-            if (await startWorkflow({ id: workflow.id, subject: `“${workflow.name}”` })) {
-                router.visit(url.GET("/documents"));
-            }
+            await startWorkflow({ id: workflow.id, subject: `“${workflow.name}”` });
         } catch (caught) {
             setStartError(
                 caught instanceof Error ? caught.message : t("signaturePlacement.couldNotStartThe"),

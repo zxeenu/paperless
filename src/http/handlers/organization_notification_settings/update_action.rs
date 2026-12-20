@@ -53,10 +53,10 @@ pub async fn handler(
     Ok(inertia
         .flash(
             "message",
-            Message::info(format!(
-                "{} by {} is saved.",
-                r#type.label(),
-                channel.label().to_lowercase()
+            Message::info(crate::tr!(
+                "organization.byIsSaved2",
+                notification = r#type.label(),
+                channel = channel.label().to_lowercase()
             )),
         )
         .back())

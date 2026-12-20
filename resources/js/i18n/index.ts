@@ -117,6 +117,15 @@ export const canChooseLanguage = canPreviewDhivehi && !isEnglishOnly(here);
 export const language = languageFor(here);
 export const direction = language === "dv" ? "rtl" : "ltr";
 
+/**
+ * Tells the server the language the page is shown in (the `language` cookie, which the `localize`
+ * middleware reads), so its messages, refusals and field errors come back in it too.
+ */
+function tellServer(next: Language) {
+    // biome-ignore lint/suspicious/noDocumentCookie: one fixed name, and a value from `Language`; the Cookie Store API isn't in every browser the app supports.
+    document.cookie = `language=${next}; path=/; max-age=31536000; SameSite=Lax`;
+}
+
 /** Saves the preview language and reloads, so direction and fonts are set before the first render. */
 export function previewLanguage(next: Language) {
     try {
@@ -124,37 +133,72 @@ export function previewLanguage(next: Language) {
     } catch {
         return;
     }
+    tellServer(next);
     window.location.reload();
 }
 
 if (typeof document !== "undefined") {
+    // English-only pages keep the choice for the others: the server answers them in English anyway.
+    if (!isEnglishOnly(here)) tellServer(language);
     document.documentElement.lang = language;
     document.documentElement.dir = direction;
-    // Checked against DEV directly, so a production build leaves the fonts out entirely.
-    if (import.meta.env.DEV && language === "dv") void loadThaanaFont();
 }
 
-/**
- * Faseyha, from resources/fonts. Its licence isn't confirmed yet (README, "Third-party fonts"), so
- * it's only served by the development server.
- */
 /**
  * Thaana reads small beside Latin at the same size, so its letters are drawn larger. Only Faseyha's
  * glyphs grow: Latin names and numbers in the same line, and the spacing, stay as they are.
  */
 const THAANA_SCALE = "120%";
 
-async function loadThaanaFont() {
-    const [{ default: regular }, { default: bold }] = await Promise.all([
-        import("../../fonts/Faseyha_reg_hinted_v2.ttf?url"),
-        import("../../fonts/Faseyha_bld_hinted_v2.ttf?url"),
-    ]);
-    const face = (url: string, weight: string) =>
-        `@font-face { font-family: "Faseyha"; src: url("${url}") format("truetype"); font-weight: ${weight}; font-display: swap; size-adjust: ${THAANA_SCALE}; }`;
+/**
+ * Badges' small capitals (11px at the default size) dwarf Thaana at the same size, so badges use
+ * this face ("Faseyha Badge", in the theme in app.tsx), drawn larger; Latin text in a badge keeps
+ * its usual face and size. Matched to English badges' capitals by rendering both.
+ */
+const THAANA_BADGE_SCALE = "170%";
+
+/**
+ * Thaana, and the Arabic comma, semicolon, question mark and sallallahou ligature Dhivehi uses.
+ * Faseyha has Latin letters too; limited to these, Latin text and digits fall through to the usual
+ * face at their usual size.
+ */
+const THAANA_RANGE = "U+0780-07BF, U+060C, U+061B, U+061F, U+FDF2";
+
+/**
+ * Faseyha's own vertical metrics put its text about 4px above the middle of a fixed-height box such
+ * as a button, since its vowel marks sit mostly above the letters. These keep the line's height
+ * (2564 units of 2048, so the marks have the room they had) and move the baseline down until the
+ * ink is centred, fitted by measuring rendered buttons in both weights; Windows, which otherwise
+ * reads the font's taller metrics, gets the same.
+ */
+const THAANA_METRICS = "ascent-override: 91.9%; descent-override: 33.3%; line-gap-override: 0%;";
+
+/**
+ * Faseyha, from resources/fonts. Its licence isn't confirmed yet (README, "Third-party fonts"), so
+ * it's only served by the development server.
+ */
+function loadThaanaFont() {
+    // Addressed beside this module on the dev server, which serves the files as they are. Not
+    // `import("…?url")`, a module request the Content-Security-Policy refuses, and not
+    // `new URL("…", import.meta.url)` written out, which Vite would copy into production builds.
+    const thisModule = import.meta.url;
+    const regular = new URL("../../fonts/Faseyha_reg_hinted_v2.ttf", thisModule).href;
+    const bold = new URL("../../fonts/Faseyha_bld_hinted_v2.ttf", thisModule).href;
+    const face = (family: string, url: string, weight: string, scale: string) =>
+        `@font-face { font-family: "${family}"; src: url("${url}") format("truetype"); font-weight: ${weight}; font-display: swap; unicode-range: ${THAANA_RANGE}; size-adjust: ${scale}; ${THAANA_METRICS} }`;
     const style = document.createElement("style");
-    style.textContent = face(regular, "100 500") + face(bold, "600 900");
+    style.textContent = [
+        face("Faseyha", regular, "100 500", THAANA_SCALE),
+        face("Faseyha", bold, "600 900", THAANA_SCALE),
+        face("Faseyha Badge", regular, "100 500", THAANA_BADGE_SCALE),
+        face("Faseyha Badge", bold, "600 900", THAANA_BADGE_SCALE),
+    ].join("\n");
     document.head.append(style);
 }
+
+// Checked against DEV directly, so a production build leaves the fonts out entirely. Below the
+// constants above, which it reads.
+if (import.meta.env.DEV && typeof document !== "undefined" && language === "dv") loadThaanaFont();
 
 void i18n.use(initReactI18next).init({
     lng: language,

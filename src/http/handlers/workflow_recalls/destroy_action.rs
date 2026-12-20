@@ -26,9 +26,6 @@ pub async fn handler(
     withdraw(recall.id, &user).await?;
 
     Ok(inertia
-        .flash(
-            "message",
-            Message::info("You withdrew the recall request. The workflow carries on."),
-        )
+        .flash("message", Message::info(crate::tr!("workflows.youWithdrewTheRecall")))
         .back())
 }

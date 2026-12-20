@@ -20,10 +20,7 @@ async fn ensure_organization_may_change(tenant_id: uuid::Uuid, key: ConfigKey) -
         laravel::abort!(StatusCode::NOT_FOUND);
     }
     if !resolved.organization_may_change {
-        laravel::abort!(
-            StatusCode::CONFLICT,
-            "The platform has set this for your organization, so it can't be changed here."
-        );
+        laravel::abort!(StatusCode::CONFLICT, crate::tr!("organization.thePlatformHasSet"));
     }
 
     Ok(())

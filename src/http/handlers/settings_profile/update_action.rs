@@ -39,7 +39,7 @@ pub async fn handler(
         .filter(|timezone| !timezone.is_empty());
     if timezone.is_some_and(|timezone| !Tenant::is_timezone(timezone)) {
         let mut errors = InvalidInput::new();
-        errors.add("timezone", "Choose a timezone from the list.");
+        errors.add("timezone", crate::tr!("settings.chooseATimezoneFrom"));
         return Err(errors.into());
     }
 
@@ -51,5 +51,7 @@ pub async fn handler(
         .timezone(timezone.map(str::to_string))
         .await?;
 
-    Ok(inertia.flash("message", Message::info("Your profile is saved.")).back())
+    Ok(inertia
+        .flash("message", Message::info(crate::tr!("settings.yourProfileIsSaved")))
+        .back())
 }

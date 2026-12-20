@@ -66,10 +66,7 @@ pub(crate) async fn ensure_allowed(tenant_id: uuid::Uuid, names: &[PermissionNam
 
     if names.iter().any(|name| !allowed.contains(name)) {
         let mut errors = InvalidInput::new();
-        errors.add(
-            "permissions",
-            "This organization isn't allowed one of these permissions.",
-        );
+        errors.add("permissions", crate::tr!("users.thisOrganizationIsntAllowed"));
         return Err(errors.into());
     }
 
@@ -90,7 +87,7 @@ pub(crate) async fn ensure_name_is_free(
 
     if taken {
         let mut errors = InvalidInput::new();
-        errors.add("name", "Another role already has this name.");
+        errors.add("name", crate::tr!("users.anotherRoleAlreadyHas"));
         return Err(errors.into());
     }
 

@@ -1,0 +1,39 @@
+{
+    "couldntBeCheckedFor": "{{filename}} couldn't be checked for viruses yet, so it isn't available. It's tried again automatically.",
+    "itWasntSaved": "It {{reason}}, so it wasn't saved.",
+    "listAnd": "{{rest}} and {{last}}",
+    "notAllowedToSeeEveryDocument": "You aren't allowed to see every document in the organization.",
+    "onlyInvolvedCanDownload": "Only people involved with the document or shown it through a folder, or someone allowed to download any document, can download it.",
+    "onlyPdfFilesCan": "Only PDF files can be uploaded.",
+    "onlyUploaderCanRename": "Only the document's uploader can rename it.",
+    "onlyUploaderOrStarterCanStart": "Only the document's uploader, or someone allowed to start workflows who can see the document, can start a workflow on it.",
+    "onlyUploaderSeesDownloads": "Only the document's uploader, or someone allowed to see every document, can see who downloaded it.",
+    "pdfMadeSafe": "PDF made safe",
+    "pdfsCanBeAt": "PDFs can be at most {{maxBytes}} MB.",
+    "refusals": {
+        "damaged": "is damaged and can't be opened",
+        "imageTooLarge": "is {{width}} × {{height}} pixels; it must be at most {{maxSide}} pixels wide or tall and {{megapixels}} megapixels in all",
+        "noPages": "has no pages",
+        "notAPdf": "isn't a PDF",
+        "notAReadableImage": "isn't a readable PNG, JPEG, GIF, WebP or BMP image",
+        "notAReadablePng": "isn't a readable PNG",
+        "passwordProtected": "is password-protected",
+        "tooLarge": "is larger than {{max}} MB",
+        "wrongSize": "isn't the size its upload was signed for"
+    },
+    "removedContent": {
+        "attachedFiles": "attached files",
+        "automaticActions": "actions that run on their own",
+        "outsideActions": "actions that reach outside the document",
+        "scripts": "scripts"
+    },
+    "soItWasntUploaded": "{{filename}} {{reason}}, so it wasn't uploaded.",
+    "thatIsntASha": "That isn't a SHA-256: give 64 hexadecimal characters, or choose the PDF.",
+    "theDocumentIsntAvailable": "The document isn't available yet.",
+    "theFileIsEmpty": "The file is empty.",
+    "uploadDelayed": "Upload delayed",
+    "uploadRefused": "Upload refused",
+    "virusFoundNotSaved": "The virus check found {{malware}} in it, so it wasn't saved.",
+    "weRemovedFromSo": "We removed {{list}} from {{filename}}, so it can't run anything when it's opened. Its pages are unchanged.",
+    "youCanOnlyAdd": "You can only add documents to folders you may add to."
+}

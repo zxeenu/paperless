@@ -45,9 +45,10 @@ pub async fn handler(
     Ok(inertia
         .flash(
             "message",
-            Message::info(format!(
-                "{} was taken out of {}.",
-                document.original_filename, folder.name
+            Message::info(crate::tr!(
+                "folders.wasTakenOutOf",
+                filename = document.original_filename,
+                folder = folder.name
             )),
         )
         .back())

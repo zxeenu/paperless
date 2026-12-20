@@ -1,0 +1,9 @@
+{
+    "notYourSignature": "މިއީ ތިޔަ ފަރާތުގެ ސޭވްކުރެވިފައިވާ ސޮއި ނޫން.",
+    "signatureNotSaved": "ސޮއި ސޭވް ނުކުރެވުނު",
+    "signaturesMustBeSmallPngs": "ސޮއި ހުންނަންވާނީ 1 MB އަށްވުރެ ކުޑަ PNG ފޮޓޯއަކަށް.",
+    "theImageIsEmpty": "ފޮޓޯގައި އެއްޗެއް ނެތް.",
+    "theSignatureWasRefused": "ސޮއި ބަލައެއް ނުގަނެވުނު: {{reason}}.",
+    "yourSignatureIsSaved": "ތިޔަ ފަރާތުގެ ސޮއި ސޭވްކުރެވިއްޖެ.",
+    "yourSignatureMustBe": "ތިޔަ ފަރާތުގެ ސޮއި ހުންނަންވާނީ 1 MB ނުވަތަ އޭގެ ކުޑަ ސައިޒަކަށް."
+}

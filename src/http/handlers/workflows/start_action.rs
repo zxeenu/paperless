@@ -72,7 +72,7 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
         .await?
         .remove(&workflow.id)
     {
-        laravel::abort!(StatusCode::UNPROCESSABLE_ENTITY, "{}", describe_missing_boxes(&names));
+        laravel::abort!(StatusCode::UNPROCESSABLE_ENTITY, describe_missing_boxes(&names));
     }
 
     let document = Document::scoped(workflow.tenant_id)
@@ -80,7 +80,7 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
         .await?;
 
     if document.upload_ended.is_none() || document.deleted_at.is_some() || document.deactivated_at.is_some() {
-        laravel::abort!(StatusCode::CONFLICT, "The document is no longer available to sign.");
+        laravel::abort!(StatusCode::CONFLICT, crate::tr!("workflows.theDocumentIsNo"));
     }
 
     let mut first_level = DocumentWorkflowLevel::scoped(workflow.tenant_id)
@@ -93,7 +93,7 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
         .ok_or_else(|| {
             laravel::abort_with(
                 StatusCode::UNPROCESSABLE_ENTITY,
-                "The workflow needs at least one approval level.",
+                crate::tr!("workflows.theWorkflowNeedsAt"),
             )
         })?;
 
@@ -108,7 +108,7 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
     if first_level.participants.is_empty() {
         laravel::abort!(
             StatusCode::UNPROCESSABLE_ENTITY,
-            "The first approval level needs at least one signatory."
+            crate::tr!("workflows.theFirstApprovalLevel")
         );
     }
 
@@ -171,10 +171,12 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
         &signatories,
         Notification {
             r#type: NotificationType::SignatureRequested,
-            title: "Your signature is needed".to_string(),
-            body: format!(
-                "{} asked you to sign “{}” ({level_name}).",
-                actor.name, document.original_filename
+            title: crate::text!("notifications.yourSignatureIsNeeded"),
+            body: crate::text!(
+                "notifications.askedYouToSign",
+                actor = actor.name,
+                filename = document.original_filename,
+                levelName = level_name
             ),
             path: Some(review_page::path(&workflow)),
         },
@@ -182,14 +184,24 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
     .await?;
 
     let count = first_level.participants.len();
-    Message::info(format!(
-        "“{}” went to {count} {} in {level_name}.",
-        workflow.name,
-        if count == 1 { "signatory" } else { "signatories" },
-    ))
-    .title("Workflow started")
-    .send_to(actor.id)
-    .await?;
+    let started = if count == 1 {
+        crate::tr!(
+            "workflows.wentToOneSignatory",
+            workflow = workflow.name,
+            levelName = level_name
+        )
+    } else {
+        crate::tr!(
+            "workflows.wentToSignatories",
+            workflow = workflow.name,
+            count = count,
+            levelName = level_name
+        )
+    };
+    Message::info(started)
+        .title(crate::tr!("workflows.workflowStarted"))
+        .send_to(actor.id)
+        .await?;
 
     DocumentWorkflow::scoped(workflow.tenant_id)
         .find_or_fail(workflow.id)
@@ -209,9 +221,11 @@ async fn ensure_creator_named_for_audit_trail(workflow: &DocumentWorkflow, actor
         let creator = User::find_or_fail(workflow.created_by_user_id).await?;
         laravel::abort!(
             StatusCode::CONFLICT,
-            "{} needs to add their name in {} under Settings → Profile before this workflow can start: signed copies record who created it.",
-            creator.name,
-            Language::names(&missing)
+            crate::tr!(
+                "workflows.needsToAddTheir",
+                creator = creator.name,
+                missing = Language::names(&missing)
+            )
         );
     }
 

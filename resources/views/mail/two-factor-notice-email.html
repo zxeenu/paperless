@@ -2,13 +2,15 @@
 {% import "laravel::mail.components" as mail %}
 
 {% block content %}
-    <h1>{{ headline }}</h1>
-    <p>Hi {{ name }},</p>
-    <p>{{ message }}</p>
+    <div dir="{{ direction() }}">
+        <h1>{{ headline }}</h1>
+        <p>{{ t("mail.hi", name=name) }}</p>
+        <p>{{ message }}</p>
+    </div>
 {% endblock %}
 
 {% block subcopy %}
     {% call mail.subcopy() %}
-        If this wasn't you, change your password straight away and tell your organization's administrator: someone may have access to your account.
+        <div dir="{{ direction() }}">{{ t("mail.twoFactorWarning") }}</div>
     {% endcall %}
 {% endblock %}

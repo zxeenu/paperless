@@ -23,6 +23,6 @@ pub async fn handler(user: Authenticated<User>, inertia: Inertia) -> laravel::Re
     }
 
     Ok(inertia
-        .flash("message", Message::info("Telegram is disconnected."))
+        .flash("message", Message::info(crate::tr!("settings.telegramIsDisconnected2")))
         .back())
 }

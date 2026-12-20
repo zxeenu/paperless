@@ -26,11 +26,12 @@ pub async fn handler(user: Authenticated<User>, inertia: Inertia) -> laravel::Re
     }
 
     let message = if account.send_code().await? {
-        Message::info(format!("@{bot} sent you a code in Telegram. Enter it here."))
+        Message::info(crate::tr!("settings.sentYouACode", bot = bot))
     } else {
-        Message::warning(format!(
-            "@{bot} hasn't seen your Start from @{} yet. Open the bot with the button, press Start, then try again.",
-            account.username
+        Message::warning(crate::tr!(
+            "settings.hasntSeenYourStart",
+            bot = bot,
+            username = account.username
         ))
     };
 

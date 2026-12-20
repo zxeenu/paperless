@@ -30,6 +30,6 @@ pub async fn handler(
     update_permission_assignment(&mut assignment, &request, viewer.id).await?;
 
     Ok(inertia
-        .flash("message", Message::info("The permission grant was saved."))
+        .flash("message", Message::info(crate::tr!("users.thePermissionGrantWas")))
         .back())
 }

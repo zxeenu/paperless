@@ -43,20 +43,23 @@ pub async fn handler(
         if !TenantUser::is_member(tenant_id, user_id).await? {
             laravel::abort!(
                 StatusCode::UNPROCESSABLE_ENTITY,
-                "Everyone chosen must be a member of the organization."
+                crate::tr!("organization.everyoneChosenMustBe")
             );
         }
     }
     if request.scope == RecallApprovalScope::Selected && request.user_ids.is_empty() {
         laravel::abort!(
             StatusCode::UNPROCESSABLE_ENTITY,
-            "Choose at least one member, or pick another option."
+            crate::tr!("organization.chooseAtLeastOne")
         );
     }
 
     RecallApprovalPolicy::set(tenant_id, request.scope, &request.user_ids, user.id).await?;
 
     Ok(inertia
-        .flash("message", Message::info("Recall approval is updated."))
+        .flash(
+            "message",
+            Message::info(crate::tr!("organization.recallApprovalIsUpdated")),
+        )
         .back())
 }

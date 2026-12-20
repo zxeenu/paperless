@@ -19,17 +19,19 @@ use serde::Serialize;
 use crate::events::notifications::InboxNotificationArrived;
 use crate::features;
 use crate::http::cross_domain::url_on;
+use crate::i18n::Text;
 use crate::models::{
-    DeliveryStatus, NotificationChannel, NotificationDelivery, NotificationSettings, NotificationType, SkipReason,
-    TelegramAccount, Tenant, TenantUser, User,
+    DeliveryStatus, DynamicTenantConfig, NotificationChannel, NotificationDelivery, NotificationSettings,
+    NotificationType, SkipReason, TelegramAccount, Tenant, TenantUser, User,
 };
 use crate::telegram::escape;
 
 /// What to tell people: one of the [`NotificationType`]s, in words.
 pub struct Notification {
     pub r#type: NotificationType,
-    pub title: String,
-    pub body: String,
+    /// Written in the organization's notification language when it's sent.
+    pub title: Text,
+    pub body: Text,
     /// Where it leads in the organization, such as `/workflows/{id}/approvals`.
     pub path: Option<String>,
 }
@@ -69,6 +71,8 @@ impl From<&NotificationDelivery> for InboxItem {
 #[derive(Mailable)]
 #[mail(subject = "{subject}", view = "mail.notification")]
 pub struct NotificationEmail {
+    /// The organization's notification language, which the email's own words are in too.
+    pub language: String,
     pub subject: String,
     pub body: String,
     /// The notification's page, on the organization's domain.
@@ -102,6 +106,9 @@ pub async fn notify(tenant_id: uuid::Uuid, user_ids: &[uuid::Uuid], notification
     user_ids.dedup();
 
     let tenant = Tenant::find_or_fail(tenant_id).await?;
+    let language = DynamicTenantConfig::notification_language(tenant_id).await?;
+    let title = notification.title.in_language(&language);
+    let body = notification.body.in_language(&language);
     let users = User::query().filter(User::id.is_in(&user_ids)).get().await?;
     let members = TenantUser::query()
         .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.is_in(&user_ids))
@@ -147,8 +154,8 @@ pub async fn notify(tenant_id: uuid::Uuid, user_ids: &[uuid::Uuid], notification
                 status: status,
                 skipped_by: (skip_reason == Some(SkipReason::Setting)).then_some(resolved.decided_by),
                 skip_reason: skip_reason,
-                title: notification.title.clone(),
-                body: notification.body.clone(),
+                title: title.clone(),
+                body: body.clone(),
                 path: notification.path.clone(),
                 next_attempt_at: (status == DeliveryStatus::Pending).then(|| now.clone()),
                 sent_at: (status == DeliveryStatus::Sent).then_some(now),
@@ -200,7 +207,7 @@ pub fn url_for(tenant: &Tenant, path: Option<&str>) -> Option<String> {
 }
 
 /// A notification as a Telegram message: whose it is, what happened, and a link to it.
-pub fn telegram_message(tenant: &Tenant, title: &str, body: &str, url: Option<&str>) -> String {
+pub fn telegram_message(tenant: &Tenant, language: &str, title: &str, body: &str, url: Option<&str>) -> String {
     let mut html = format!(
         "<b>{}</b>\n<b>{}</b>\n{}",
         escape(&tenant.name),
@@ -208,7 +215,11 @@ pub fn telegram_message(tenant: &Tenant, title: &str, body: &str, url: Option<&s
         escape(body)
     );
     if let Some(url) = url {
-        html.push_str(&format!("\n<a href=\"{}\">Open in Paperless</a>", escape(url)));
+        html.push_str(&format!(
+            "\n<a href=\"{}\">{}</a>",
+            escape(url),
+            escape(&crate::i18n::translate(language, "mail.openInPaperless", &[]))
+        ));
     }
 
     html

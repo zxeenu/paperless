@@ -41,6 +41,9 @@ pub async fn handler(
     .await?;
 
     Ok(inertia
-        .flash("message", Message::info("The organization's names are saved."))
+        .flash(
+            "message",
+            Message::info(crate::tr!("organization.theOrganizationsNamesAre")),
+        )
         .back())
 }

@@ -28,7 +28,7 @@ pub async fn handler(
     Ok(inertia
         .flash(
             "message",
-            Message::info(format!("The {} role is now protected.", role.name)),
+            Message::info(crate::tr!("users.theRoleIsNow", role = role.name)),
         )
         .back())
 }

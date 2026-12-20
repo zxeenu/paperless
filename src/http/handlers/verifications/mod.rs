@@ -25,10 +25,7 @@ pub struct SignedCopyMatch {
 fn normalized(sha256: &str) -> laravel::Result<String> {
     let sha256 = sha256.trim().to_ascii_lowercase();
     if sha256.len() != 64 || !sha256.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        laravel::abort!(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            "That isn't a SHA-256: give 64 hexadecimal characters, or choose the PDF."
-        );
+        laravel::abort!(StatusCode::UNPROCESSABLE_ENTITY, crate::tr!("documents.thatIsntASha"));
     }
     Ok(sha256)
 }

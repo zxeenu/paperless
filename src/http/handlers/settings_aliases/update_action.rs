@@ -60,5 +60,7 @@ pub async fn handler(
     })
     .await?;
 
-    Ok(inertia.flash("message", Message::info("Your names are saved.")).back())
+    Ok(inertia
+        .flash("message", Message::info(crate::tr!("settings.yourNamesAreSaved")))
+        .back())
 }

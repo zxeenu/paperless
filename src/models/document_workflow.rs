@@ -58,16 +58,16 @@ impl WorkflowStatus {
         self.allowed_actions().contains(&action)
     }
 
-    /// Fits after "This workflow is …".
+    /// The key of what fits after "This workflow is …".
     fn describe(self) -> &'static str {
         match self {
-            Self::Draft => "still a draft",
-            Self::Pending => "waiting for decisions",
-            Self::RecallPending => "waiting on a recall",
-            Self::Approved => "approved",
-            Self::Rejected => "rejected",
-            Self::Recalled => "recalled",
-            Self::Cancelled => "cancelled",
+            Self::Draft => "workflows.states.draft",
+            Self::Pending => "workflows.states.pending",
+            Self::RecallPending => "workflows.states.recallPending",
+            Self::Approved => "workflows.states.approved",
+            Self::Rejected => "workflows.states.rejected",
+            Self::Recalled => "workflows.states.recalled",
+            Self::Cancelled => "workflows.states.cancelled",
         }
     }
 }
@@ -100,19 +100,19 @@ pub enum WorkflowAction {
 }
 
 impl WorkflowAction {
-    /// Fits after "so it can't …".
+    /// The key of what fits after "so it can't …".
     fn describe(self) -> &'static str {
         match self {
-            Self::Edit => "be changed",
-            Self::PlaceFields => "have its signature boxes placed",
-            Self::Start => "be started",
-            Self::Decide => "be approved or rejected",
-            Self::Recall => "be recalled",
-            Self::DecideRecall => "have a recall decided",
-            Self::Cancel => "be cancelled",
-            Self::ChangeSignatories => "have its signatories changed",
-            Self::Discard => "be discarded",
-            Self::MakeSignedCopy => "get a signed copy",
+            Self::Edit => "workflows.actions.edit",
+            Self::PlaceFields => "workflows.actions.placeFields",
+            Self::Start => "workflows.actions.start",
+            Self::Decide => "workflows.actions.decide",
+            Self::Recall => "workflows.actions.recall",
+            Self::DecideRecall => "workflows.actions.decideRecall",
+            Self::Cancel => "workflows.actions.cancel",
+            Self::ChangeSignatories => "workflows.actions.changeSignatories",
+            Self::Discard => "workflows.actions.discard",
+            Self::MakeSignedCopy => "workflows.actions.makeSignedCopy",
         }
     }
 }
@@ -232,9 +232,11 @@ impl DocumentWorkflow {
         if !self.allows(action) {
             laravel::abort!(
                 StatusCode::CONFLICT,
-                "This workflow is {}, so it can't {}.",
-                self.status.describe(),
-                action.describe()
+                crate::tr!(
+                    "workflows.thisWorkflowIsSo",
+                    status = crate::i18n::translate(crate::i18n::current(), self.status.describe(), &[]),
+                    action = crate::i18n::translate(crate::i18n::current(), action.describe(), &[])
+                )
             );
         }
 
@@ -245,7 +247,7 @@ impl DocumentWorkflow {
     /// check here and answer as if it were gone.
     pub fn ensure_exists(&self) -> laravel::Result<()> {
         if self.deleted_at.is_some() {
-            laravel::abort!(StatusCode::NOT_FOUND, "This workflow was discarded.");
+            laravel::abort!(StatusCode::NOT_FOUND, crate::tr!("workflows.thisWorkflowWasDiscarded"));
         }
 
         Ok(())
@@ -268,16 +270,13 @@ impl DocumentWorkflow {
                 && participant.deleted_at.is_none()
         });
         let Some((level, participant)) = in_current_level else {
-            laravel::abort!(
-                StatusCode::FORBIDDEN,
-                "You aren't a signatory in this workflow's current level."
-            );
+            laravel::abort!(StatusCode::FORBIDDEN, crate::tr!("workflows.youArentASignatory"));
         };
         if level.status != WorkflowLevelStatus::Active {
-            laravel::abort!(StatusCode::CONFLICT, "This workflow isn't waiting for decisions.");
+            laravel::abort!(StatusCode::CONFLICT, crate::tr!("workflows.thisWorkflowIsntWaiting"));
         }
         if participant.status != ParticipantStatus::Pending {
-            laravel::abort!(StatusCode::CONFLICT, "You've already decided on this workflow.");
+            laravel::abort!(StatusCode::CONFLICT, crate::tr!("workflows.youveAlreadyDecidedOn"));
         }
 
         Ok(())
@@ -337,7 +336,7 @@ impl DocumentWorkflow {
         if !participant.is_waiting_in(level) {
             laravel::abort!(
                 StatusCode::CONFLICT,
-                format!("{name} already decided, so they stay in the workflow.")
+                crate::tr!("workflows.alreadyDecidedSoThey", name = name)
             );
         }
 
@@ -355,10 +354,7 @@ impl DocumentWorkflow {
         if !others_waiting {
             laravel::abort!(
                 StatusCode::CONFLICT,
-                format!(
-                    "{name} is the last one {} waits for. Choose someone to sign in their place.",
-                    level.display_name()
-                )
+                crate::tr!("workflows.isTheLastOne", name = name, levelName = level.display_name())
             );
         }
 
@@ -397,7 +393,7 @@ impl DocumentWorkflowPolicy {
         allow_with(
             user,
             PermissionName::ViewAnyWorkflow,
-            "You aren't allowed to see every workflow in the organization.",
+            "workflows.notAllowedToSeeEveryWorkflow",
         )
         .await
     }
@@ -407,7 +403,7 @@ impl DocumentWorkflowPolicy {
         if workflow.is_started_by(user.id) {
             Access::allow()
         } else {
-            Access::deny("Only the workflow's creator can change or start it.")
+            Access::deny(crate::tr!("workflows.onlyCreatorCanChange"))
         }
     }
 
@@ -422,9 +418,7 @@ impl DocumentWorkflowPolicy {
             return Ok(Access::allow());
         }
 
-        Ok(Access::deny(
-            "Only the workflow's creator, or someone allowed to discard any draft, can discard it.",
-        ))
+        Ok(Access::deny(crate::tr!("workflows.onlyCreatorCanDiscard")))
     }
 
     /// Recalling a running workflow, or asking to: its creator.
@@ -432,7 +426,7 @@ impl DocumentWorkflowPolicy {
         if workflow.is_started_by(user.id) {
             Access::allow()
         } else {
-            Access::deny("Only the workflow's creator can recall it.")
+            Access::deny(crate::tr!("workflows.onlyCreatorCanRecall"))
         }
     }
 
@@ -440,7 +434,7 @@ impl DocumentWorkflowPolicy {
     /// its creator, who recalls it instead so the organization's recall approval still applies.
     pub async fn cancel(user: &User, workflow: &DocumentWorkflow) -> laravel::Result<Access> {
         if workflow.is_started_by(user.id) {
-            return Ok(Access::deny("You started this workflow, so recall it instead."));
+            return Ok(Access::deny(crate::tr!("workflows.youStartedSoRecall")));
         }
         if user
             .has_permission(workflow.tenant_id, PermissionName::CancelAnyWorkflow)
@@ -449,7 +443,7 @@ impl DocumentWorkflowPolicy {
             return Ok(Access::allow());
         }
 
-        Ok(Access::deny("You aren't allowed to cancel workflows."))
+        Ok(Access::deny(crate::tr!("workflows.notAllowedToCancel")))
     }
 
     /// Changing the signatories of a running workflow: anyone holding
@@ -462,9 +456,7 @@ impl DocumentWorkflowPolicy {
             return Ok(Access::allow());
         }
 
-        Ok(Access::deny(
-            "You aren't allowed to change the signatories of running workflows.",
-        ))
+        Ok(Access::deny(crate::tr!("workflows.notAllowedToChangeSignatories")))
     }
 
     /// Placing the boxes of signatories added to a running workflow: whoever may change its
@@ -479,9 +471,7 @@ impl DocumentWorkflowPolicy {
             return Ok(Access::allow());
         }
 
-        Ok(Access::deny(
-            "Only the workflow's creator, or someone allowed to change signatories of running workflows, can place new signatories' boxes.",
-        ))
+        Ok(Access::deny(crate::tr!("workflows.onlyCreatorPlacesNewBoxes")))
     }
 
     /// Approving or refusing a recall request: anyone holding `workflows.decide_recalls` in the
@@ -494,7 +484,7 @@ impl DocumentWorkflowPolicy {
             return Ok(Access::allow());
         }
 
-        Ok(Access::deny("You aren't allowed to decide recall requests."))
+        Ok(Access::deny(crate::tr!("workflows.notAllowedToDecideRecalls")))
     }
 
     /// Making the signed copy of an approved workflow when it wasn't made: its creator, or anyone
@@ -508,9 +498,7 @@ impl DocumentWorkflowPolicy {
             return Ok(Access::allow());
         }
 
-        Ok(Access::deny(
-            "Only the workflow's creator, or someone allowed to retry signed copies, can make it.",
-        ))
+        Ok(Access::deny(crate::tr!("workflows.onlyCreatorRetriesSignedCopy")))
     }
 
     /// The creator and signatories may see a workflow's approvals; so may anyone holding
@@ -538,9 +526,7 @@ impl DocumentWorkflowPolicy {
             return Ok(Access::allow());
         }
 
-        Ok(Access::deny(
-            "Only the workflow's creator and signatories, or someone allowed to see every workflow, can see its approvals.",
-        ))
+        Ok(Access::deny(crate::tr!("workflows.onlyInvolvedSeeApprovals")))
     }
 }
 

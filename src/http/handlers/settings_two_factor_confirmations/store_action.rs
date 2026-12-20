@@ -37,15 +37,12 @@ pub async fn handler(
     request: ValidRequest<ConfirmTwoFactor>,
 ) -> laravel::Result<HttpResponse> {
     if user.has_two_factor() || user.two_factor_secret.is_none() {
-        laravel::abort!(StatusCode::CONFLICT, "Start setting up two-factor sign-in first.");
+        laravel::abort!(StatusCode::CONFLICT, crate::tr!("settings.startSettingUpTwo"));
     }
 
     let Some(step) = two_factor::check_setup_code(&user, &request.code)? else {
         let mut errors = InvalidInput::new();
-        errors.add(
-            "code",
-            "That code doesn't match. Check that your phone's clock is right, and enter the newest code.",
-        );
+        errors.add("code", crate::tr!("settings.thatCodeDoesntMatch"));
         return Err(errors.into());
     };
 
@@ -55,6 +52,6 @@ pub async fn handler(
 
     Ok(inertia
         .flash(RECOVERY_CODES, codes)
-        .flash("message", Message::info("Two-factor sign-in is on."))
+        .flash("message", Message::info(crate::tr!("settings.twoFactorSignIn")))
         .back())
 }

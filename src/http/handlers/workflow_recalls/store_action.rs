@@ -41,17 +41,16 @@ pub async fn handler(
 
     let reason = input.reason.trim().to_string();
     if reason.is_empty() {
-        laravel::abort!(StatusCode::UNPROCESSABLE_ENTITY, "Give a reason for recalling.");
+        laravel::abort!(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            crate::tr!("workflows.giveAReasonForRecalling")
+        );
     }
 
     let message = match request(workflow.id, &user, reason).await? {
-        RecallOutcome::Recalled => Message::info("The workflow is recalled. Its signatories were told."),
-        RecallOutcome::AwaitingApproval => {
-            Message::info("Your recall request is waiting for approval. Decisions are paused until then.")
-        }
-        RecallOutcome::NobodyCanDecide => Message::warning(
-            "Recalls here need approval, but nobody in the organization may decide recall requests yet. Ask an admin to give someone that permission, then try again.",
-        ),
+        RecallOutcome::Recalled => Message::info(crate::tr!("workflows.theWorkflowIsRecalled")),
+        RecallOutcome::AwaitingApproval => Message::info(crate::tr!("workflows.yourRecallRequestIs")),
+        RecallOutcome::NobodyCanDecide => Message::warning(crate::tr!("workflows.recallsHereNeedApproval")),
     };
 
     Ok(inertia.flash("message", message).back())

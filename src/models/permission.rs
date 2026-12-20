@@ -185,20 +185,22 @@ impl GrantStatus {
     }
 }
 
-/// Allows a user who holds `permission` in the current tenant, and denies everyone else.
+/// Allows a user who holds `permission` in the current tenant, and denies everyone else with the
+/// message at the `denial` key.
 pub(crate) async fn allow_with(
     user: &User,
     permission: PermissionName,
     denial: &'static str,
 ) -> laravel::Result<Access> {
+    let denied = || Access::deny(crate::i18n::translate(crate::i18n::current(), denial, &[]));
     let Some(tenant_id) = current_tenant_id() else {
-        return Ok(Access::deny(denial));
+        return Ok(denied());
     };
 
     Ok(if user.has_permission(tenant_id, permission).await? {
         Access::allow()
     } else {
-        Access::deny(denial)
+        denied()
     })
 }
 

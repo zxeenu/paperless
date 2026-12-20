@@ -50,7 +50,7 @@ impl UserSignatureDocumentPolicy {
         if signature.user_id == user.id && signature.deleted_at.is_none() {
             Access::allow()
         } else {
-            Access::deny("This isn't your saved signature.")
+            Access::deny(crate::tr!("signatures.notYourSignature"))
         }
     }
 }

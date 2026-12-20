@@ -87,14 +87,21 @@ async fn send(reminder: &DocumentWorkflowReminder) -> laravel::Result<()> {
         &[participant.user_id],
         Notification {
             r#type: NotificationType::SignatureReminder,
-            title: "Your signature is still needed".to_string(),
-            body: format!(
-                "“{}” is still waiting for you to approve or reject it ({}). Half of its {days} {} to sign {} passed.",
-                workflow.name,
-                level.display_name(),
-                if days == 1 { "day" } else { "days" },
-                if days == 1 { "has" } else { "have" },
-            ),
+            title: crate::text!("notifications.yourSignatureIsStill"),
+            body: if days == 1 {
+                crate::text!(
+                    "notifications.stillWaitingOneDay",
+                    workflow = workflow.name,
+                    levelName = level.display_name()
+                )
+            } else {
+                crate::text!(
+                    "notifications.stillWaitingDays",
+                    workflow = workflow.name,
+                    levelName = level.display_name(),
+                    days = days
+                )
+            },
             path: Some(review_page::path(&workflow)),
         },
     )

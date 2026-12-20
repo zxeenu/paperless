@@ -49,7 +49,7 @@ pub async fn link_uploaded_signature(event: Event<SignatureUploaded>) -> laravel
         storage::delete(&document.storage_key).await?;
 
         Message::error(&reason)
-            .title("Signature not saved")
+            .title(crate::tr!("signatures.signatureNotSaved"))
             .send_to(user_id)
             .await?;
 
@@ -77,7 +77,9 @@ pub async fn link_uploaded_signature(event: Event<SignatureUploaded>) -> laravel
         })
         .await?;
 
-        Message::info("Your signature is saved.").send_to(user_id).await?;
+        Message::info(crate::tr!("signatures.yourSignatureIsSaved"))
+            .send_to(user_id)
+            .await?;
 
         SignatureProcessed {
             user_id,
@@ -93,9 +95,9 @@ pub async fn link_uploaded_signature(event: Event<SignatureUploaded>) -> laravel
 /// Why the uploaded file can't be a signature, if it can't: it must be a PNG of 1 MB or less,
 /// and decode, within the size limits, in the upload sandbox.
 async fn refusal(document: &Document) -> laravel::Result<Option<String>> {
-    const NOT_A_SMALL_PNG: &str = "Signatures must be PNG images of 1 MB or less.";
+    let not_a_small_png = || crate::tr!("signatures.signaturesMustBeSmallPngs");
     if document.size_bytes.is_none_or(|size| size > MAX_SIGNATURE_BYTES) {
-        return Ok(Some(NOT_A_SMALL_PNG.to_string()));
+        return Ok(Some(not_a_small_png()));
     }
 
     let bytes = storage::get(&document.storage_key).await?;
@@ -103,12 +105,14 @@ async fn refusal(document: &Document) -> laravel::Result<Option<String>> {
         || !bytes.starts_with(&PNG_MAGIC)
         || bytes.get(12..16) != Some(b"IHDR".as_slice())
     {
-        return Ok(Some(NOT_A_SMALL_PNG.to_string()));
+        return Ok(Some(not_a_small_png()));
     }
 
     let inspector = laravel::resolve::<Inspector>().await?;
-    Ok(inspector
-        .inspect(Kind::Signature, &bytes)
-        .await?
-        .map(|reason| format!("The signature {reason}.")))
+    Ok(inspector.inspect(Kind::Signature, &bytes).await?.map(|reason| {
+        crate::tr!(
+            "signatures.theSignatureWasRefused",
+            reason = crate::i18n::refusal(crate::i18n::current(), &reason)
+        )
+    }))
 }

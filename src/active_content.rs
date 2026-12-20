@@ -25,12 +25,13 @@ pub enum Removed {
 }
 
 impl Removed {
+    /// The key of what was removed, as a list item.
     pub fn describe(self) -> &'static str {
         match self {
-            Removed::Scripts => "scripts",
-            Removed::AutomaticActions => "actions that run on their own",
-            Removed::OutsideActions => "actions that reach outside the document",
-            Removed::AttachedFiles => "attached files",
+            Removed::Scripts => "documents.removedContent.scripts",
+            Removed::AutomaticActions => "documents.removedContent.automaticActions",
+            Removed::OutsideActions => "documents.removedContent.outsideActions",
+            Removed::AttachedFiles => "documents.removedContent.attachedFiles",
         }
     }
 }
@@ -280,7 +281,10 @@ pub fn ensure_none(document: &lopdf::Document) -> laravel::Result<()> {
 
     Err(laravel::Error::msg(format!(
         "The PDF still has active content after cleaning: {}.",
-        left.iter().map(|kind| kind.describe()).collect::<Vec<_>>().join(", ")
+        left.iter()
+            .map(|kind| crate::i18n::translate(crate::i18n::ENGLISH, kind.describe(), &[]))
+            .collect::<Vec<_>>()
+            .join(", ")
     )))
 }
 

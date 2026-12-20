@@ -29,7 +29,7 @@ pub async fn handler(
     if TenantUser::is_member(tenant_id, user.id).await? {
         laravel::abort!(
             StatusCode::CONFLICT,
-            format!("{} already belongs to the organization.", user.name)
+            crate::tr!("users.alreadyBelongsToThe", name = user.name)
         );
     }
     let removal = TenantUserRemoval::latest(tenant_id, user.id)
@@ -40,6 +40,9 @@ pub async fn handler(
     WorkflowChanged::announce_for_signatory(tenant_id, user.id).await;
 
     Ok(inertia
-        .flash("message", Message::info(format!("{} is a member again.", user.name)))
+        .flash(
+            "message",
+            Message::info(crate::tr!("users.isAMemberAgain", user = user.name)),
+        )
         .back())
 }

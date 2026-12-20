@@ -108,22 +108,18 @@ impl User {
     /// `users.impersonate`, impersonating must never gain the user anything: platform admins
     /// can only be impersonated by platform admins, and nobody can impersonate someone holding a
     /// permission they don't hold themselves.
-    pub async fn impersonation_refusal(
-        &self,
-        target: &User,
-        tenant_id: uuid::Uuid,
-    ) -> laravel::Result<Option<&'static str>> {
+    pub async fn impersonation_refusal(&self, target: &User, tenant_id: uuid::Uuid) -> laravel::Result<Option<String>> {
         if target.id == self.id {
-            return Ok(Some("This is you"));
+            return Ok(Some(crate::tr!("users.thisIsYou")));
         }
         if !self.has_permission(tenant_id, PermissionName::ImpersonateUsers).await? {
-            return Ok(Some("You aren't allowed to impersonate users."));
+            return Ok(Some(crate::tr!("users.notAllowedToImpersonate")));
         }
         if self.is_platform_admin() {
             return Ok(None);
         }
         if target.is_platform_admin() {
-            return Ok(Some("Platform admins can't be impersonated."));
+            return Ok(Some(crate::tr!("users.platformAdminsCantBeImpersonated")));
         }
 
         let own = self.held_permissions(tenant_id).await?;
@@ -133,7 +129,7 @@ impl User {
             .iter()
             .any(|permission| !own.contains(permission));
 
-        Ok(gains_permissions.then_some("They hold permissions you don't, so you can't impersonate them."))
+        Ok(gains_permissions.then(|| crate::tr!("users.theyHoldPermissionsYouDont")))
     }
 
     /// Whether the user holds `permission` in the tenant, directly or through a role.
@@ -253,29 +249,24 @@ pub struct UserPolicy;
 #[policy]
 impl UserPolicy {
     pub async fn view_any(user: &User) -> laravel::Result<Access> {
-        allow_with(user, PermissionName::ViewUsers, "You aren't allowed to view users.").await
+        allow_with(user, PermissionName::ViewUsers, "users.notAllowedToViewUsers").await
     }
 
     /// Adding people to the organization and removing them. Their account is their own: nobody in
     /// the organization changes their name, email, password or two-factor sign-in.
     pub async fn manage(user: &User) -> laravel::Result<Access> {
-        allow_with(user, PermissionName::ManageUsers, "You aren't allowed to manage users.").await
+        allow_with(user, PermissionName::ManageUsers, "users.notAllowedToManageUsers").await
     }
 
     pub async fn impersonate(user: &User) -> laravel::Result<Access> {
-        allow_with(
-            user,
-            PermissionName::ImpersonateUsers,
-            "You aren't allowed to impersonate users.",
-        )
-        .await
+        allow_with(user, PermissionName::ImpersonateUsers, "users.notAllowedToImpersonate").await
     }
 
     /// Impersonating one particular member of the current tenant. See
     /// [`User::impersonation_refusal`].
     pub async fn impersonate_member(user: &User, target: &User) -> laravel::Result<Access> {
         let Some(tenant_id) = current_tenant_id() else {
-            return Ok(Access::deny("You aren't allowed to impersonate users."));
+            return Ok(Access::deny(crate::tr!("users.notAllowedToImpersonate")));
         };
 
         Ok(match user.impersonation_refusal(target, tenant_id).await? {
@@ -286,19 +277,14 @@ impl UserPolicy {
 
     /// Assigning roles and granting permissions, changing their expiry, and deactivating them.
     pub async fn manage_access(user: &User) -> laravel::Result<Access> {
-        allow_with(
-            user,
-            PermissionName::ManageAccess,
-            "You aren't allowed to manage users' access.",
-        )
-        .await
+        allow_with(user, PermissionName::ManageAccess, "users.notAllowedToManageAccess").await
     }
 
     pub fn delete_access(user: &User) -> Access {
         if user.is_platform_admin() {
             Access::allow()
         } else {
-            Access::deny("Only platform admins can delete access; deactivate it instead.")
+            Access::deny(crate::tr!("users.onlyPlatformAdminsDeleteAccess"))
         }
     }
 }

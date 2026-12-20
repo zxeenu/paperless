@@ -29,8 +29,12 @@ async fn failed_email(tenant: &Tenant) -> laravel::Result<NotificationDelivery> 
         &[user.id],
         Notification {
             r#type: NotificationType::SignatureRequested,
-            title: "Your signature is needed".to_string(),
-            body: "Please sign.".to_string(),
+            title: app::text!("notifications.yourSignatureIsNeeded"),
+            body: app::text!(
+                "notifications.isReadyForYour",
+                workflow = "Contract",
+                levelName = "Level 1"
+            ),
             path: None,
         },
     )

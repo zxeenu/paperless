@@ -41,15 +41,15 @@ pub async fn handler(
 
     let reason = input.reason.trim().to_string();
     if reason.is_empty() {
-        laravel::abort!(StatusCode::UNPROCESSABLE_ENTITY, "Give a reason for cancelling.");
+        laravel::abort!(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            crate::tr!("workflows.giveAReasonForCancelling")
+        );
     }
 
     cancel(workflow.id, &user, reason).await?;
 
     Ok(inertia
-        .flash(
-            "message",
-            Message::info("The workflow is cancelled. Its creator and signatories were told."),
-        )
+        .flash("message", Message::info(crate::tr!("workflows.theWorkflowIsCancelled")))
         .back())
 }

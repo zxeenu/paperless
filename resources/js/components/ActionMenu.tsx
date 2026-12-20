@@ -1,4 +1,4 @@
-import { ActionIcon, type MantineColor, Menu, Text } from "@mantine/core";
+import { ActionIcon, Button, Group, type MantineColor, Menu, Text, Tooltip } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconCheck, IconDots } from "@tabler/icons-react";
 import { Fragment, type ReactNode } from "react";
@@ -20,12 +20,16 @@ export interface Action<T> {
     disabled?: (item: T) => string | false;
     /** Marks the action as the current choice, such as the active mode. */
     checked?: (item: T) => boolean;
+    /** Shown beside the menu before any other action, when it shows at all. */
+    primary?: boolean;
     run: (item: T) => void | Promise<void>;
 }
 
 export interface ActionSection<T> {
     label?: string | ((item: T) => string);
     hidden?: (item: T) => boolean;
+    /** Keeps its actions in the menu, under their heading, such as actions for platform admins. */
+    menuOnly?: boolean;
     actions: Action<T>[];
 }
 
@@ -104,15 +108,161 @@ export function ActionMenuItems<T>({
     });
 }
 
-/** A "more actions" button that opens the item's actions. */
+/**
+ * Splits off `count` actions to show beside the menu: the primary ones first, then the rest in
+ * order. Sections marked `menuOnly` keep theirs in the menu.
+ */
+function splitInline<T>(sections: ActionSection<T>[], item: T, count: number) {
+    const visible = visibleSections(sections, item);
+    const candidates = visible
+        .filter((section) => !section.menuOnly)
+        .flatMap((section) => section.actions);
+    const inline = [
+        ...candidates.filter((action) => action.primary),
+        ...candidates.filter((action) => !action.primary),
+    ].slice(0, count);
+
+    const rest = visible
+        .map((section) => ({
+            ...section,
+            actions: section.actions.filter((action) => !inline.includes(action)),
+        }))
+        .filter((section) => section.actions.length > 0);
+
+    return { inline, rest };
+}
+
+/** An action as an icon button, named by its tooltip, with the reason it can't run beneath. */
+function InlineAction<T>({ action, item }: { action: Action<T>; item: T }) {
+    const reason = action.disabled?.(item) || null;
+    const checked = action.checked?.(item) ?? false;
+
+    return (
+        <Tooltip
+            label={
+                <>
+                    {action.label}
+                    {reason && (
+                        <Text size="xs" c="dimmed">
+                            {reason}
+                        </Text>
+                    )}
+                </>
+            }
+            withArrow
+        >
+            <ActionIcon
+                variant={checked ? "light" : "subtle"}
+                color={reason ? "gray" : (action.color ?? "gray")}
+                size="lg"
+                aria-label={action.label}
+                aria-pressed={action.checked ? checked : undefined}
+                // Disabled this way rather than with `disabled`, so the tooltip still says why.
+                data-disabled={reason !== null || undefined}
+                onClick={(event) => {
+                    if (reason) {
+                        event.preventDefault();
+                        return;
+                    }
+                    void runAction(action, item);
+                }}
+            >
+                {action.icon}
+            </ActionIcon>
+        </Tooltip>
+    );
+}
+
+/** An action as a small button with its icon and label, for cards, where there's room for words. */
+function LabelledAction<T>({ action, item }: { action: Action<T>; item: T }) {
+    const reason = action.disabled?.(item) || null;
+    const checked = action.checked?.(item) ?? false;
+
+    return (
+        <Tooltip label={reason} disabled={reason === null} withArrow multiline maw={260}>
+            <Button
+                size="xs"
+                variant={checked ? "light" : "default"}
+                color={reason ? "gray" : action.color}
+                leftSection={action.icon}
+                aria-pressed={action.checked ? checked : undefined}
+                // Disabled this way rather than with `disabled`, so the tooltip still says why.
+                data-disabled={reason !== null || undefined}
+                onClick={(event) => {
+                    if (reason) {
+                        event.preventDefault();
+                        return;
+                    }
+                    void runAction(action, item);
+                }}
+            >
+                {action.label}
+            </Button>
+        </Tooltip>
+    );
+}
+
+/**
+ * The item's first actions as buttons (`inline`, 3 unless set), each named beside its icon, and a
+ * "more actions" button that opens the rest. The buttons wrap onto more lines where they need to;
+ * `labelled={false}` shows icons alone, named by their tooltips, for where there's no room.
+ */
 export default function ActionMenu<T>({
     item,
     sections,
     label,
+    inline = 3,
+    labelled = true,
 }: {
     item: T;
     sections: ActionSection<T>[];
     label?: string;
+    inline?: number;
+    labelled?: boolean;
+}) {
+    const { inline: shown, rest } = splitInline(sections, item, inline);
+
+    const more = (rest.length > 0 || shown.length === 0) && (
+        <MoreActions item={item} sections={rest} label={label} compact={labelled} />
+    );
+
+    if (!labelled) {
+        return (
+            <Group gap={2} wrap="nowrap" justify="flex-end">
+                {shown.map((action) => (
+                    <InlineAction key={action.key} action={action} item={item} />
+                ))}
+                {more}
+            </Group>
+        );
+    }
+
+    // The buttons wrap among themselves; the "more" button stays beside them at its own size.
+    return (
+        <Group gap="xs" wrap="nowrap" justify="flex-end" align="flex-start">
+            {shown.length > 0 && (
+                <Group gap="xs" justify="flex-end" style={{ minWidth: 0 }}>
+                    {shown.map((action) => (
+                        <LabelledAction key={action.key} action={action} item={item} />
+                    ))}
+                </Group>
+            )}
+            {more && <div style={{ flexShrink: 0 }}>{more}</div>}
+        </Group>
+    );
+}
+
+function MoreActions<T>({
+    item,
+    sections,
+    label,
+    compact,
+}: {
+    item: T;
+    sections: ActionSection<T>[];
+    label?: string;
+    /** As tall as the labelled buttons beside it. */
+    compact: boolean;
 }) {
     const { t } = useTranslation();
 
@@ -120,9 +270,9 @@ export default function ActionMenu<T>({
         <Menu shadow="md" position="bottom-end" width={270} withinPortal>
             <Menu.Target>
                 <ActionIcon
-                    variant="subtle"
+                    variant={compact ? "default" : "subtle"}
                     color="gray"
-                    size="lg"
+                    size={compact ? "input-xs" : "lg"}
                     aria-label={label ?? t("actions.label")}
                 >
                     <IconDots size={18} stroke={1.5} />

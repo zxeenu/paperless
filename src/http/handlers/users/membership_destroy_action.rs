@@ -61,18 +61,15 @@ pub async fn handler(
         laravel::abort!(StatusCode::NOT_FOUND);
     }
     if user.id == viewer.id {
-        laravel::abort!(StatusCode::CONFLICT, "You can't remove yourself from the organization.");
+        laravel::abort!(StatusCode::CONFLICT, crate::tr!("users.youCantRemoveYourself"));
     }
     if user.is_platform_admin() {
-        laravel::abort!(
-            StatusCode::CONFLICT,
-            "Platform admins can only be removed on the platform."
-        );
+        laravel::abort!(StatusCode::CONFLICT, crate::tr!("users.platformAdminsCanOnly"));
     }
     // Before any replacement, so a refusal here changes nothing.
     Role::ensure_not_last_protected_holder(tenant_id, user.id).await?;
 
-    let reason = format!("{} was removed from the organization.", user.name);
+    let reason = crate::tr!("users.wasRemovedFromThe", name = user.name);
     for replacement in &request.replacements {
         let participant = DocumentWorkflowParticipant::scoped(tenant_id)
             .filter(
@@ -104,15 +101,9 @@ pub async fn handler(
 
     let waiting = DocumentWorkflowParticipant::awaiting(tenant_id, user.id).await?.len();
     let message = match waiting {
-        0 => format!("{} was removed from the organization.", user.name),
-        1 => format!(
-            "{} was removed from the organization. A running workflow still waits on them: change its signatories from its approvals page.",
-            user.name
-        ),
-        n => format!(
-            "{} was removed from the organization. {n} running workflows still wait on them: change their signatories from each one's approvals page.",
-            user.name
-        ),
+        0 => crate::tr!("users.wasRemovedFromThe", name = user.name),
+        1 => crate::tr!("users.wasRemovedOneWorkflowWaits", name = user.name),
+        count => crate::tr!("users.wasRemovedWorkflowsWait", name = user.name, count = count),
     };
 
     Ok(inertia.flash("message", Message::info(message)).back())

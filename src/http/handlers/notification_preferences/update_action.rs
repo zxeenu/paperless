@@ -42,12 +42,19 @@ pub async fn handler(
     Ok(inertia
         .flash(
             "message",
-            Message::info(format!(
-                "{} by {} is {}.",
-                r#type.label(),
-                channel.label().to_lowercase(),
-                if request.enabled { "on" } else { "off" }
-            )),
+            Message::info(if request.enabled {
+                crate::tr!(
+                    "settings.notificationTurnedOn",
+                    notification = r#type.label(),
+                    channel = channel.label().to_lowercase()
+                )
+            } else {
+                crate::tr!(
+                    "settings.notificationTurnedOff",
+                    notification = r#type.label(),
+                    channel = channel.label().to_lowercase()
+                )
+            }),
         )
         .back())
 }

@@ -94,7 +94,10 @@ pub async fn handler(
                 .unwrap_or_default();
 
             if reason.is_empty() {
-                laravel::abort!(StatusCode::UNPROCESSABLE_ENTITY, "Give a reason for rejecting.");
+                laravel::abort!(
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    crate::tr!("workflows.giveAReasonForRejecting")
+                );
             }
 
             Decision::Reject { reason }
@@ -129,9 +132,9 @@ pub async fn handler(
     .await?;
 
     let message = match (approving, workflow.status) {
-        (true, WorkflowStatus::Approved) => Message::info("You signed the last approval; the workflow is approved."),
-        (true, _) => Message::info("Your approval is recorded."),
-        (false, _) => Message::info("You rejected the workflow."),
+        (true, WorkflowStatus::Approved) => Message::info(crate::tr!("workflows.youSignedTheLast")),
+        (true, _) => Message::info(crate::tr!("workflows.yourApprovalIsRecorded")),
+        (false, _) => Message::info(crate::tr!("workflows.youRejectedTheWorkflow")),
     };
 
     Ok(Json(DecisionResponse {
@@ -157,8 +160,8 @@ async fn confirm_identity(
         laravel::abort!(
             StatusCode::PRECONDITION_REQUIRED,
             match with {
-                IdentityConfirmation::TwoFactor => "Enter the code from your authenticator app to confirm it's you.",
-                IdentityConfirmation::Password => "Enter your password to confirm it's you.",
+                IdentityConfirmation::TwoFactor => crate::tr!("workflows.enterTheCodeToConfirm"),
+                IdentityConfirmation::Password => crate::tr!("workflows.enterYourPasswordToConfirm"),
             }
         );
     };
@@ -175,8 +178,8 @@ async fn confirm_identity(
         laravel::abort!(
             StatusCode::UNPROCESSABLE_ENTITY,
             match with {
-                IdentityConfirmation::TwoFactor => "That code isn't right. Check your authenticator app and try again.",
-                IdentityConfirmation::Password => "That password isn't right.",
+                IdentityConfirmation::TwoFactor => crate::tr!("workflows.thatCodeIsntRight"),
+                IdentityConfirmation::Password => crate::tr!("workflows.thatPasswordIsntRight"),
             }
         );
     };

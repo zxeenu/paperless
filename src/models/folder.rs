@@ -392,12 +392,12 @@ impl Folder {
             &[new_owner_id],
             Notification {
                 r#type: NotificationType::FolderOwnerChanged,
-                title: format!("{} is now yours", self.name),
-                body: format!(
-                    "{} gave you the {} folder, which {} owned. You can now rename, share and delete it.",
-                    named(by_user_id),
-                    self.name,
-                    named(previous_owner_id)
+                title: crate::text!("notifications.isNowYours2", name = self.name),
+                body: crate::text!(
+                    "notifications.gaveYouTheFolder",
+                    by = named(by_user_id),
+                    name = self.name,
+                    previousOwner = named(previous_owner_id)
                 ),
                 path: Some(folder_page::path(self)),
             },
@@ -408,12 +408,16 @@ impl Folder {
             &[previous_owner_id],
             Notification {
                 r#type: NotificationType::FolderOwnerChanged,
-                title: format!("{} was given to {}", self.name, named(new_owner_id)),
-                body: format!(
-                    "{} gave the {} folder to {}. You no longer own it, and see it only if it's shared with you.",
-                    named(by_user_id),
-                    self.name,
-                    named(new_owner_id)
+                title: crate::text!(
+                    "notifications.wasGivenTo2",
+                    name = self.name,
+                    newOwner = named(new_owner_id)
+                ),
+                body: crate::text!(
+                    "notifications.gaveTheFolderTo",
+                    by = named(by_user_id),
+                    name = self.name,
+                    newOwner = named(new_owner_id)
                 ),
                 path: None,
             },
@@ -514,7 +518,7 @@ impl FolderPolicy {
         Ok(if folder.is_visible_to(user.id).await? {
             Access::allow()
         } else {
-            Access::deny("This folder isn't shared with you.")
+            Access::deny(crate::tr!("folders.notSharedWithYou"))
         })
     }
 
@@ -523,7 +527,7 @@ impl FolderPolicy {
         if folder.is_owned_by(user.id) {
             Access::allow()
         } else {
-            Access::deny("Only the folder's owner can change it.")
+            Access::deny(crate::tr!("folders.onlyOwnerCanChange"))
         }
     }
 
@@ -532,7 +536,7 @@ impl FolderPolicy {
         Ok(if folder.accepts_documents_from(user.id).await? {
             Access::allow()
         } else {
-            Access::deny("You aren't allowed to add documents to this folder.")
+            Access::deny(crate::tr!("folders.notAllowedToAddDocuments"))
         })
     }
 
@@ -545,7 +549,7 @@ impl FolderPolicy {
             {
                 Access::allow()
             } else {
-                Access::deny("Only the folder's owner, or whoever added the document, can take it out.")
+                Access::deny(crate::tr!("folders.onlyOwnerOrFilerCanTakeOut"))
             },
         )
     }
@@ -554,19 +558,14 @@ impl FolderPolicy {
         allow_with(
             user,
             PermissionName::ShareFoldersWithOrganization,
-            "You aren't allowed to share folders with the whole organization.",
+            "folders.notAllowedToShareWithEveryone",
         )
         .await
     }
 
     /// Seeing every folder in the organization and giving any of them a new owner.
     pub async fn reassign(user: &User) -> laravel::Result<Access> {
-        allow_with(
-            user,
-            PermissionName::ReassignFolders,
-            "You aren't allowed to give folders new owners.",
-        )
-        .await
+        allow_with(user, PermissionName::ReassignFolders, "folders.notAllowedToReassign").await
     }
 
     /// The folder's history: its owner, and those allowed to reassign folders.
@@ -579,7 +578,7 @@ impl FolderPolicy {
             {
                 Access::allow()
             } else {
-                Access::deny("Only the folder's owner, or someone allowed to reassign folders, can see its history.")
+                Access::deny(crate::tr!("folders.onlyOwnerOrReassignerSeesHistory"))
             },
         )
     }

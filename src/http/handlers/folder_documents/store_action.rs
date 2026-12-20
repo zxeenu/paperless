@@ -43,15 +43,15 @@ pub async fn handler(
 
     if document_ids.len() != request.document_ids.len() {
         let mut errors = InvalidInput::new();
-        errors.add("document_ids", "You can only file your own documents.");
+        errors.add("document_ids", crate::tr!("folders.youCanOnlyFile"));
         return Err(errors.into());
     }
 
     db::transaction(async |_| folder.file(&document_ids, user.id).await).await?;
 
     let message = match document_ids.len() {
-        1 => format!("The document was filed in {}.", folder.name),
-        count => format!("{count} documents were filed in {}.", folder.name),
+        1 => crate::tr!("folders.oneDocumentFiled", folder = folder.name),
+        count => crate::tr!("folders.documentsFiled", count = count, folder = folder.name),
     };
 
     Ok(inertia.flash("message", Message::info(message)).back())

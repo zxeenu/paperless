@@ -43,7 +43,7 @@ impl ImpersonationLogPolicy {
         allow_with(
             user,
             PermissionName::ViewImpersonationLogs,
-            "You aren't allowed to see the impersonation logs.",
+            "users.notAllowedToSeeImpersonationLogs",
         )
         .await
     }

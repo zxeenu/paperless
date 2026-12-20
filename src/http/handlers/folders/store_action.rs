@@ -30,7 +30,7 @@ pub async fn handler(
     Ok(inertia
         .flash(
             "message",
-            Message::info(format!("The {} folder was created.", folder.name)),
+            Message::info(crate::tr!("folders.theFolderWasCreated", folder = folder.name)),
         )
         .back())
 }

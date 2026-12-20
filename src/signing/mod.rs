@@ -249,8 +249,8 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
             &[workflow.created_by_user_id],
             Notification {
                 r#type: NotificationType::SignedCopyReady,
-                title: "Signed copy ready".to_string(),
-                body: format!("The signed copy of “{}” is ready to download.", workflow.name),
+                title: crate::text!("notifications.signedCopyReady2"),
+                body: crate::text!("notifications.theSignedCopyOf", workflow = workflow.name),
                 path: Some(approvals_page::path(&workflow)),
             },
         )

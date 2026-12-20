@@ -223,6 +223,7 @@ export default function RolesIndex(props: PageProps) {
         },
         {
             label: t("index.platformAdmin"),
+            menuOnly: true,
             hidden: () => !props.can_protect,
             actions: [
                 {
@@ -322,7 +323,8 @@ export default function RolesIndex(props: PageProps) {
                                         )}
                                     </Table.Td>
                                     <Table.Td>
-                                        <Group gap={4}>
+                                        {/* Capped, so a role with many permissions wraps them onto more lines rather than pushing Status off the page. */}
+                                        <Group gap={4} maw={440}>
                                             {role.permissions.length === 0 ? (
                                                 <Text size="sm" c="dimmed">
                                                     {t("index.none")}
@@ -352,7 +354,7 @@ export default function RolesIndex(props: PageProps) {
                                     <Table.Td>
                                         <Text size="sm">{role.member_count}</Text>
                                     </Table.Td>
-                                    <Table.Td>
+                                    <Table.Td style={{ whiteSpace: "nowrap" }}>
                                         {role.active ? (
                                             <Badge
                                                 color="green"

@@ -1,0 +1,16 @@
+{
+    "acceptTheInvitation": "Accept the invitation",
+    "emailChangedBody": "The email you sign in to Paperless with was changed to {{newEmail}} by {{by}} on {{at}}. This address no longer works for signing in or resetting your password.",
+    "emailChangedHeading": "Your sign-in email was changed",
+    "emailChangedSubject": "Your Paperless sign-in email was changed",
+    "emailChangedWarning": "If you didn't expect this, tell your organization's administrator straight away: whoever has the new address can take over your account.",
+    "hi": "Hi {{name}},",
+    "invitationBody": "{{inviter}} has invited you to join {{organization}} on Paperless, where its documents are shared, approved and signed.",
+    "invitationHeading": "Join {{organization}} on Paperless",
+    "invitationIgnore": "If you weren't expecting this, you can ignore this email: no account is made unless you accept.",
+    "invitationNextSteps": "You'll give your name and choose a password. The link works for 7 days.",
+    "invitationSubject": "You're invited to {{organization}} on Paperless",
+    "notificationFooter": "You're getting this from {{organization}}. Choose which notifications you get in Settings.",
+    "openInPaperless": "Open in Paperless",
+    "twoFactorWarning": "If this wasn't you, change your password straight away and tell your organization's administrator: someone may have access to your account."
+}

@@ -15,7 +15,7 @@ pub async fn forbid_impersonation(request: Request, next: Next) -> laravel::Resu
         .is_ok_and(|session| session.has(IMPERSONATOR_SESSION_KEY));
 
     if impersonating && !laravel::config().app.env.is_local() {
-        laravel::abort!(StatusCode::FORBIDDEN, "This can't be done while impersonating.");
+        laravel::abort!(StatusCode::FORBIDDEN, crate::tr!("auth.thisCantBeDone"));
     }
 
     Ok(next.run(request).await)

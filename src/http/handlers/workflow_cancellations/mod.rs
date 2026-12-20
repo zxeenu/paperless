@@ -112,10 +112,12 @@ async fn tell_everyone_involved(workflow: &DocumentWorkflow, actor: &User, reaso
         &people,
         Notification {
             r#type: NotificationType::WorkflowCancelled,
-            title: "Workflow cancelled".to_string(),
-            body: format!(
-                "{} cancelled “{}”, so it no longer needs anyone's signature: {reason}",
-                actor.name, workflow.name
+            title: crate::text!("notifications.workflowCancelled2"),
+            body: crate::text!(
+                "notifications.cancelledSoItNo",
+                actor = actor.name,
+                workflow = workflow.name,
+                reason = reason
             ),
             path: Some(approvals_page::path(workflow)),
         },

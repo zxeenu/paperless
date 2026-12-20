@@ -11,7 +11,7 @@ pub async fn ensure_user_enabled(auth: Auth<User>, request: Request, next: Next)
         && user.is_disabled()
     {
         auth.logout().await?;
-        laravel::abort!(StatusCode::FORBIDDEN, "This account has been disabled.");
+        laravel::abort!(StatusCode::FORBIDDEN, crate::tr!("auth.thisAccountHasBeen"));
     }
 
     Ok(next.run(request).await)

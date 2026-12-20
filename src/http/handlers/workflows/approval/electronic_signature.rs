@@ -93,10 +93,7 @@ pub async fn approve(
         .exists()
         .await?;
     if !has_a_box {
-        laravel::abort!(
-            StatusCode::CONFLICT,
-            "Your signature boxes haven't been placed yet. The workflow's creator or whoever added you places them."
-        );
+        laravel::abort!(StatusCode::CONFLICT, crate::tr!("workflows.yourSignatureBoxesHavent"));
     }
 
     let signature = UserSignatureDocument::scoped(participant.tenant_id)
@@ -104,7 +101,12 @@ pub async fn approve(
         .order_by(UserSignatureDocument::created_at.desc())
         .first()
         .await?
-        .ok_or_else(|| laravel::abort_with(StatusCode::UNPROCESSABLE_ENTITY, "Save your signature before signing."))?;
+        .ok_or_else(|| {
+            laravel::abort_with(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                crate::tr!("workflows.saveYourSignatureBefore"),
+            )
+        })?;
 
     let typed = keep_texts(participant, texts).await?;
 
@@ -144,10 +146,7 @@ async fn keep_texts(
         .await?;
 
     if texts.iter().any(|(id, _)| !boxes.iter().any(|field| field.id == *id)) {
-        laravel::abort!(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            "Some of that text is for a box that isn't yours. Reload the page and try again."
-        );
+        laravel::abort!(StatusCode::UNPROCESSABLE_ENTITY, crate::tr!("workflows.someOfThatText"));
     }
 
     let mut typed = Vec::new();
@@ -160,14 +159,14 @@ async fn keep_texts(
         if value.chars().count() > MAX_TEXT_CHARS {
             laravel::abort!(
                 StatusCode::UNPROCESSABLE_ENTITY,
-                format!("Keep each text box to {MAX_TEXT_CHARS} characters.")
+                crate::tr!("workflows.keepEachTextBox", max = MAX_TEXT_CHARS)
             );
         }
         if value.is_empty() {
             if field.required {
                 laravel::abort!(
                     StatusCode::UNPROCESSABLE_ENTITY,
-                    "Fill in every text box before signing."
+                    crate::tr!("workflows.fillInEveryText")
                 );
             }
             continue;

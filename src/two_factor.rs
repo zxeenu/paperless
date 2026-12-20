@@ -189,15 +189,10 @@ pub const FEW_RECOVERY_CODES: usize = 2;
 /// with none left would lock them out.
 pub fn few_recovery_codes_warning(user: &User) -> Option<String> {
     let left = recovery_codes_left(user);
-    (user.has_two_factor() && left <= FEW_RECOVERY_CODES).then(|| {
-        let codes = match left {
-            0 => "no recovery codes".to_string(),
-            1 => "1 recovery code".to_string(),
-            n => format!("{n} recovery codes"),
-        };
-        format!(
-            "You have {codes} left. Make new ones under Settings → Security, so losing your phone doesn't lock you out."
-        )
+    (user.has_two_factor() && left <= FEW_RECOVERY_CODES).then(|| match left {
+        0 => crate::tr!("auth.noRecoveryCodesLeft"),
+        1 => crate::tr!("auth.oneRecoveryCodeLeft"),
+        count => crate::tr!("auth.recoveryCodesLeft", count = count),
     })
 }
 
@@ -258,6 +253,8 @@ pub async fn turn_off(user: &mut User) -> laravel::Result<()> {
 #[derive(Mailable)]
 #[mail(subject = "{headline}")]
 pub struct TwoFactorNoticeEmail {
+    /// The language of the page the change was made on.
+    pub language: String,
     pub name: String,
     pub headline: String,
     pub message: String,
@@ -298,40 +295,26 @@ pub async fn tell(user: &User, change: Change) -> laravel::Result<()> {
     UserLog::record(user.id, None, actor_id, action, metadata).await?;
 
     let (headline, message) = match change {
-        Change::TurnedOn => (
-            "Two-factor sign-in is on".to_string(),
-            "Signing in to Paperless now asks for a code from your authenticator app as well as your password."
-                .to_string(),
-        ),
-        Change::TurnedOff => (
-            "Two-factor sign-in is off".to_string(),
-            "Signing in to Paperless no longer asks for a code from your authenticator app.".to_string(),
-        ),
+        Change::TurnedOn => (crate::tr!("auth.twoFactorOn"), crate::tr!("auth.twoFactorOnMessage")),
+        Change::TurnedOff => (crate::tr!("auth.twoFactorOff"), crate::tr!("auth.twoFactorOffMessage")),
         Change::Reset { by, .. } => (
-            "Your two-factor sign-in was reset".to_string(),
-            format!(
-                "{by} reset your two-factor sign-in, and you were signed out. Next time you sign in, you'll be asked to set it up again if your organization requires it."
-            ),
+            crate::tr!("auth.twoFactorReset"),
+            crate::tr!("auth.twoFactorResetMessage", by = by),
         ),
         Change::RecoveryCodeUsed { left } => (
-            "A recovery code was used".to_string(),
-            format!(
-                "Someone signed in to your account with one of your recovery codes. You have {left} left; you can make new ones under Settings → Security."
-            ),
+            crate::tr!("auth.recoveryCodeUsed"),
+            crate::tr!("auth.recoveryCodeUsedMessage", left = left),
         ),
         Change::NewRecoveryCodes => (
-            "You have new recovery codes".to_string(),
-            "New recovery codes were made for your account, and the old ones no longer work.".to_string(),
+            crate::tr!("auth.newRecoveryCodes"),
+            crate::tr!("auth.newRecoveryCodesMessage"),
         ),
-        Change::WrongCodes => (
-            "Someone is entering wrong sign-in codes".to_string(),
-            "Someone entered your password correctly, then several wrong two-factor codes. They weren't signed in. If it was you, wait a few minutes and try again."
-                .to_string(),
-        ),
+        Change::WrongCodes => (crate::tr!("auth.wrongCodes"), crate::tr!("auth.wrongCodesMessage")),
     };
 
     mail::to(user)
         .queue(TwoFactorNoticeEmail {
+            language: crate::i18n::current().to_string(),
             name: user.name.clone(),
             headline,
             message,

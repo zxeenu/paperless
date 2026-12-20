@@ -137,20 +137,6 @@ async fn audit_trails_and_notifications_use_english_unless_a_language_the_organi
     assert_eq!(trail().await?, ["en"]);
     assert_eq!(notifications().await?, "en");
 
-    // Notification languages stay hidden until the platform offers them.
-    set(&app, &acme, &manager, "notifications.mode", json!("language"))
-        .await
-        .assert_not_found();
-    let admin = User::factory().admin().create().await?;
-    for key in ["notifications.mode", "notifications.language"] {
-        app.put(format!("/platform/config-rules/{key}"))
-            .header("Host", PLATFORM)
-            .acting_as(&admin)
-            .json(json!({ "value": if key == "notifications.mode" { json!("english") } else { json!("") }, "overridable": true }))
-            .await
-            .assert_redirect();
-    }
-
     // A mode that needs a language, with none chosen yet.
     set(&app, &acme, &manager, "audit_trail.mode", json!("both"))
         .await
@@ -191,13 +177,6 @@ async fn audit_trails_and_notifications_use_english_unless_a_language_the_organi
 async fn the_language_modes_take_only_their_own_options(app: Application) -> laravel::Result<()> {
     let acme = Tenant::factory().create().await?;
     let manager = manager_of(&acme).await?;
-    let admin = User::factory().admin().create().await?;
-    app.put("/platform/config-rules/notifications.mode")
-        .header("Host", PLATFORM)
-        .acting_as(&admin)
-        .json(json!({ "value": "english", "overridable": true }))
-        .await
-        .assert_redirect();
 
     for (key, value) in [
         ("audit_trail.mode", json!("french")),

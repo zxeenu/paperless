@@ -64,7 +64,7 @@ impl DocumentWorkflowLevel {
     /// Refuses with `409` once it has finished, so nobody can join it.
     pub fn ensure_can_join(&self) -> laravel::Result<()> {
         if !self.is_open() {
-            laravel::abort!(StatusCode::CONFLICT, "That level has finished, so nobody can join it.");
+            laravel::abort!(StatusCode::CONFLICT, crate::tr!("workflows.thatLevelHasFinished"));
         }
 
         Ok(())

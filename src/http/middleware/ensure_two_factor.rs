@@ -27,7 +27,7 @@ pub async fn ensure_two_factor(auth: Auth<User>, request: Request, next: Next) -
         && two_factor::required(&user, current_tenant_id()).await?
     {
         if request.wants_json() {
-            laravel::abort!(StatusCode::FORBIDDEN, "Set up two-factor sign-in first.");
+            laravel::abort!(StatusCode::FORBIDDEN, crate::tr!("auth.setUpTwoFactor"));
         }
         return Ok(Redirect::to(settings_two_factor::show_page::path()).into_response());
     }

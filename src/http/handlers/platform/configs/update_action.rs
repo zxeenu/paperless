@@ -28,7 +28,7 @@ pub async fn handler(
 
     if let Err(message) = key.check(&request.value) {
         let mut errors = InvalidInput::new();
-        errors.add("value", message);
+        errors.add("value", crate::i18n::translate(crate::i18n::ENGLISH, message, &[]));
         return Err(errors.into());
     }
 

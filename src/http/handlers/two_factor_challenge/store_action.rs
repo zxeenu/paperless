@@ -38,7 +38,7 @@ pub async fn handler(
     request: ValidRequest<TwoFactorChallenge>,
 ) -> laravel::Result<Redirect> {
     let Some((mut user, remember)) = two_factor::pending(&session).await? else {
-        return Ok(Redirect::to(login_page::path()).with("status", "That took too long. Sign in again."));
+        return Ok(Redirect::to(login_page::path()).with("status", crate::tr!("auth.thatTookTooLong")));
     };
 
     // Per person, so guessing the six digits from several places doesn't get more tries, and hourly
@@ -68,11 +68,8 @@ pub async fn handler(
 
         let mut errors = InvalidInput::new();
         match recovery {
-            Some(_) => errors.add("recovery_code", "That recovery code isn't right, or was already used."),
-            None => errors.add(
-                "code",
-                "That code isn't right. Check your authenticator app and try again.",
-            ),
+            Some(_) => errors.add("recovery_code", crate::tr!("auth.thatRecoveryCodeIsnt")),
+            None => errors.add("code", crate::tr!("auth.thatCodeIsntRight")),
         };
         return Err(errors.into());
     }
@@ -83,7 +80,7 @@ pub async fn handler(
 
     // Disabled while they were finding their code.
     if user.is_disabled() {
-        return Ok(Redirect::to(login_page::path()).with("status", "This account has been disabled."));
+        return Ok(Redirect::to(login_page::path()).with("status", crate::tr!("auth.accountDisabled")));
     }
 
     auth.login(&user).remember(remember).await?;

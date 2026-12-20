@@ -35,7 +35,7 @@ pub async fn handler(
     Ok(inertia
         .flash(
             "message",
-            Message::info(format!("The draft “{}” was discarded.", workflow.name)),
+            Message::info(crate::tr!("workflows.theDraftWasDiscarded", workflow = workflow.name)),
         )
         .back())
 }

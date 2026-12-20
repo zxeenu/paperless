@@ -100,7 +100,7 @@ pub async fn handler(
     Ok(inertia
         .flash(
             "message",
-            Message::info(format!("Sharing for {} was saved.", folder.name)),
+            Message::info(crate::tr!("folders.sharingForWasSaved", folder = folder.name)),
         )
         .back())
 }
@@ -109,14 +109,14 @@ pub async fn handler(
 fn ensure_adders_shared(request: &UpdateFolderSharingRequest) -> laravel::Result<()> {
     let mut errors = InvalidInput::new();
     if request.adding_user_ids.iter().any(|id| !request.user_ids.contains(id)) {
-        errors.add("adding_user_ids", "Only people it's shared with can add documents.");
+        errors.add("adding_user_ids", crate::tr!("folders.onlyPeopleItsShared"));
     }
     if request
         .adding_group_ids
         .iter()
         .any(|id| !request.group_ids.contains(id))
     {
-        errors.add("adding_group_ids", "Only groups it's shared with can add documents.");
+        errors.add("adding_group_ids", crate::tr!("folders.onlyGroupsItsShared"));
     }
 
     if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
@@ -140,10 +140,7 @@ async fn ensure_recipients(
         .iter()
         .any(|id| *id == folder.owner_user_id || !members.contains(id))
     {
-        errors.add(
-            "user_ids",
-            "Folders can only be shared with other members of the organization.",
-        );
+        errors.add("user_ids", crate::tr!("folders.foldersCanOnlyBe"));
     }
 
     let shareable = Group::shareable_by(user, folder.tenant_id).await?;
@@ -151,7 +148,7 @@ async fn ensure_recipients(
         .iter()
         .any(|id| !shareable.iter().any(|group| group.id == *id))
     {
-        errors.add("group_ids", "You aren't allowed to share with one of these groups.");
+        errors.add("group_ids", crate::tr!("folders.youArentAllowedTo"));
     }
 
     if errors.is_empty() { Ok(()) } else { Err(errors.into()) }

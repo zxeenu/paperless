@@ -49,7 +49,10 @@ pub async fn handler(
     copy.sync_permissions(&permissions, user.id).await?;
 
     Ok(inertia
-        .flash("message", Message::info(format!("{} was created.", copy.name)))
+        .flash(
+            "message",
+            Message::info(crate::tr!("users.wasCreated2", copy = copy.name)),
+        )
         .back())
 }
 

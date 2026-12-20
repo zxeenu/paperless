@@ -45,25 +45,30 @@ async fn add_in_transaction(
         )
         .first()
         .await?
-        .ok_or_else(|| laravel::abort_with(StatusCode::UNPROCESSABLE_ENTITY, "This workflow has no such level."))?;
+        .ok_or_else(|| {
+            laravel::abort_with(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                crate::tr!("workflows.thisWorkflowHasNo"),
+            )
+        })?;
     level.ensure_can_join()?;
 
     // Otherwise whoever may change signatories could put themselves in place of those the creator
     // chose, and sign the workflow through alone.
     if user_id == actor.id {
-        laravel::abort!(
-            StatusCode::FORBIDDEN,
-            "You can't add yourself as a signatory. Choose someone else."
-        );
+        laravel::abort!(StatusCode::FORBIDDEN, crate::tr!("workflows.youCantAddYourself"));
     }
     if !TenantUser::is_member(workflow.tenant_id, user_id).await? {
-        laravel::abort!(StatusCode::UNPROCESSABLE_ENTITY, "Choose a member of the organization.");
+        laravel::abort!(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            crate::tr!("workflows.chooseAMemberOf")
+        );
     }
     let user = User::find_or_fail(user_id).await?;
     if signs_in(&workflow, user.id).await? {
         laravel::abort!(
             StatusCode::CONFLICT,
-            format!("{} already signs in this workflow.", user.name)
+            crate::tr!("workflows.alreadySignsInThis", name = user.name)
         );
     }
 
@@ -90,20 +95,24 @@ async fn add_in_transaction(
     let told = if level.status == WorkflowLevelStatus::Active {
         Notification {
             r#type: NotificationType::SignatureRequested,
-            title: "Your signature is needed".to_string(),
-            body: format!(
-                "{} added you to “{}” ({level_name}). You can sign once your signature boxes are placed.",
-                actor.name, workflow.name
+            title: crate::text!("notifications.yourSignatureIsNeeded"),
+            body: crate::text!(
+                "notifications.addedYouToYou",
+                actor = actor.name,
+                workflow = workflow.name,
+                levelName = level_name
             ),
             path: Some(review_page::path(&workflow)),
         }
     } else {
         Notification {
             r#type: NotificationType::SignatoriesChanged,
-            title: "You were added as a signatory".to_string(),
-            body: format!(
-                "{} added you to “{}” ({level_name}). You'll be told when it's your turn.",
-                actor.name, workflow.name
+            title: crate::text!("notifications.youWereAddedAs"),
+            body: crate::text!(
+                "notifications.addedYouToYoull",
+                actor = actor.name,
+                workflow = workflow.name,
+                levelName = level_name
             ),
             path: Some(review_page::path(&workflow)),
         }
@@ -114,9 +123,12 @@ async fn add_in_transaction(
         &workflow,
         actor,
         &[user.id],
-        format!(
-            "{} added {} to “{}” ({level_name}). They can sign once you or whoever added them places their signature boxes.",
-            actor.name, user.name, workflow.name
+        crate::text!(
+            "notifications.addedThemCreator",
+            actor = actor.name,
+            user = user.name,
+            workflow = workflow.name,
+            levelName = level_name
         ),
     )
     .await
@@ -241,10 +253,12 @@ async fn remove_in_transaction(
         &[user.id],
         Notification {
             r#type: NotificationType::SignatoriesChanged,
-            title: "You were removed as a signatory".to_string(),
-            body: format!(
-                "{} removed you from “{}”, so it no longer needs your signature: {reason}",
-                actor.name, workflow.name
+            title: crate::text!("notifications.youWereRemovedAs"),
+            body: crate::text!(
+                "notifications.removedYouFromSo",
+                actor = actor.name,
+                workflow = workflow.name,
+                reason = reason
             ),
             path: None,
         },
@@ -254,12 +268,13 @@ async fn remove_in_transaction(
         &workflow,
         actor,
         &[user.id],
-        format!(
-            "{} removed {} from “{}” ({}): {reason}",
-            actor.name,
-            user.name,
-            workflow.name,
-            level.display_name()
+        crate::text!(
+            "notifications.removedThemCreator",
+            actor = actor.name,
+            user = user.name,
+            workflow = workflow.name,
+            levelName = level.display_name(),
+            reason = reason
         ),
     )
     .await
@@ -302,7 +317,7 @@ async fn tell_creator(
     workflow: &DocumentWorkflow,
     actor: &User,
     told: &[uuid::Uuid],
-    body: String,
+    body: crate::i18n::Text,
 ) -> laravel::Result<()> {
     let creator = workflow.created_by_user_id;
     if creator == actor.id || told.contains(&creator) {
@@ -314,7 +329,7 @@ async fn tell_creator(
         &[creator],
         Notification {
             r#type: NotificationType::SignatoriesChanged,
-            title: "Signatories changed".to_string(),
+            title: crate::text!("notifications.signatoriesChanged2"),
             body,
             path: Some(approvals_page::path(workflow)),
         },

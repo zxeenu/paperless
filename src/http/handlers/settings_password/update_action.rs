@@ -40,9 +40,6 @@ pub async fn handler(
     }
 
     Ok(inertia
-        .flash(
-            "message",
-            Message::info("Your password is changed. You're signed out everywhere else."),
-        )
+        .flash("message", Message::info(crate::tr!("settings.yourPasswordIsChanged")))
         .back())
 }

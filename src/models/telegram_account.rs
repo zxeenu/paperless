@@ -112,9 +112,7 @@ impl TelegramAccount {
         telegram::send_message(
             &chat.to_string(),
             None,
-            &format!(
-                "Your code to connect Telegram: <b>{code}</b>\nIt expires in 10 minutes. If you didn't ask for it, ignore this message."
-            ),
+            &crate::tr!("settings.telegramCodeMessage", code = code),
         )
         .await?;
 

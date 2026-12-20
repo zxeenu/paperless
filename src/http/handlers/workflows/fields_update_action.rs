@@ -114,7 +114,7 @@ pub async fn handler(
 
     Ok(Json(UpdateFieldsResponse {
         fields: every_box.iter().map(PlacementField::from).collect(),
-        message: Some(Message::info("Signature placement saved.")),
+        message: Some(Message::info(crate::tr!("workflows.signaturePlacementSaved2"))),
     }))
 }
 
@@ -211,21 +211,18 @@ fn ensure_fields_are_placeable(fields: &[FieldInput], participant_ids: &[uuid::U
         if !participant_ids.contains(&field.participant_id) {
             errors.add(
                 format!("fields.{index}.participant_id"),
-                "Boxes can't be placed for this signatory.",
+                crate::tr!("workflows.boxesCantBePlaced"),
             );
         }
 
         if field.x + field.width > 1.0 + PAGE_EDGE_TOLERANCE {
-            errors.add(
-                format!("fields.{index}.width"),
-                "The box runs past the right edge of the page.",
-            );
+            errors.add(format!("fields.{index}.width"), crate::tr!("workflows.theBoxRunsPast"));
         }
 
         if field.y + field.height > 1.0 + PAGE_EDGE_TOLERANCE {
             errors.add(
                 format!("fields.{index}.height"),
-                "The box runs past the bottom of the page.",
+                crate::tr!("workflows.theBoxRunsPastThe"),
             );
         }
     }
@@ -393,11 +390,8 @@ async fn tell_who_can_sign_now(
         &ready,
         Notification {
             r#type: NotificationType::SignatureRequested,
-            title: "Your signature is needed".to_string(),
-            body: format!(
-                "Your signature boxes on “{}” are placed, so you can sign it now.",
-                workflow.name
-            ),
+            title: crate::text!("notifications.yourSignatureIsNeeded"),
+            body: crate::text!("notifications.yourSignatureBoxesOn", workflow = workflow.name),
             path: Some(review_page::path(workflow)),
         },
     )

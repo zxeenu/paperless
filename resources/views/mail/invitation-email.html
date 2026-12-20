@@ -2,16 +2,18 @@
 {% import "laravel::mail.components" as mail %}
 
 {% block content %}
-    <h1>Join {{ organization }} on Paperless</h1>
-    <p>{{ inviter }} has invited you to join {{ organization }} on Paperless, where its documents are shared, approved and signed.</p>
+    <div dir="{{ direction() }}">
+        <h1>{{ t("mail.invitationHeading", organization=organization) }}</h1>
+        <p>{{ t("mail.invitationBody", inviter=inviter, organization=organization) }}</p>
 
-    {{ mail.button("Accept the invitation", url) }}
+        {{ mail.button(t("mail.acceptTheInvitation"), url) }}
 
-    <p>You'll give your name and choose a password. The link works for 7 days.</p>
+        <p>{{ t("mail.invitationNextSteps") }}</p>
+    </div>
 {% endblock %}
 
 {% block subcopy %}
     {% call mail.subcopy() %}
-        If you weren't expecting this, you can ignore this email: no account is made unless you accept.
+        <div dir="{{ direction() }}">{{ t("mail.invitationIgnore") }}</div>
     {% endcall %}
 {% endblock %}

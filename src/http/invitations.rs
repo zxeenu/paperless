@@ -2,14 +2,17 @@ use laravel::mail::{self, Mailable};
 
 use crate::http::cross_domain::url_on;
 use crate::http::handlers::invitation_acceptances;
-use crate::models::{Tenant, User, UserCreationRequest};
+use crate::models::{DynamicTenantConfig, Tenant, User, UserCreationRequest};
 
 /// The flash key carrying an invitation link back to the page that made it.
 pub const INVITATION_LINK: &str = "invitation_link";
 
 #[derive(Mailable)]
-#[mail(subject = "You're invited to {organization} on Paperless")]
+#[mail(subject = "{subject}")]
 pub struct InvitationEmail {
+    /// The organization's notification language: the person has no language of their own yet.
+    pub language: String,
+    pub subject: String,
     pub organization: String,
     pub inviter: String,
     pub url: String,
@@ -30,8 +33,15 @@ pub async fn send_invitation(
         &invitation_acceptances::create_page::path(token),
     );
 
+    let language = DynamicTenantConfig::notification_language(tenant.id).await?;
     mail::to(invitation.email.as_str())
         .queue(InvitationEmail {
+            subject: crate::i18n::translate(
+                &language,
+                "mail.invitationSubject",
+                &[("organization", tenant.name.clone())],
+            ),
+            language,
             organization: tenant.name.clone(),
             inviter: inviter.name.clone(),
             url: url.clone(),

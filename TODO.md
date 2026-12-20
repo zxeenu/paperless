@@ -113,9 +113,7 @@ Organizations choose extra languages, Dhivehi first; that one setting allows nam
 - [ ] **Typeset audit trail, now on by default:** have the Dhivehi in `src/signing/wording.rs` reviewed by someone fluent in formal Dhivehi before an organization chooses Dhivehi (it's a first draft, and the trail is evidence); retire the drawn trail once the typeset one has run without trouble.
     - Names inside entry details (signatories added, removed or moved, a draft's levels) come from the entry's metadata and stay in English; keep names in other languages there too if a Dhivehi-only trail should have none.
     - Copied Dhivehi from the typeset trail has every letter once and in order, but poppler adds a space before some vowel marks; check how Acrobat and browsers copy it.
-- [ ] **Groundwork, for everyone and without the flag:**
-    - [ ] Text the server sends (flash messages, validation errors, refusals, notification titles and bodies) as keys with values, translated on the server or in the browser.
-    - Permission, notification-type, setting and feature names and descriptions stay English, by decision; `EnglishText` (`resources/js/components/EnglishText.tsx`) keeps them left to right on a right-to-left page.
+- Permission, notification-type, setting and feature names and descriptions stay English, by decision; `EnglishText` (`resources/js/components/EnglishText.tsx`) keeps them left to right on a right-to-left page. So do the platform's own messages, console output and the user, folder and audit logs' descriptions.
 - [ ] **The Dhivehi interface, for organizations that use Dhivehi:** (a local-development preview exists: the language button in the header, `canPreviewDhivehi` in `resources/js/i18n/index.ts`, with Dhivehi for every translated namespace in `resources/js/i18n/dv/`)
     - [ ] A language setting per person, with an organization default, the way timezones work (their own choice, else the organization's), offering English and the organization's `languages.extra`.
     - [ ] Where the organization doesn't use Dhivehi, it isn't offered and any saved choice is ignored, so they see English.
@@ -125,7 +123,7 @@ Organizations choose extra languages, Dhivehi first; that one setting allows nam
     - [ ] An interface font: Faseyha (regular and bold, in `resources/fonts`; the local preview uses it, loaded by the development server only) once its licence is confirmed, else Noto Sans Thaana (OFL). Faruma has no bold, and signed PDFs already embed it; the README lists its licence as to check before going live.
 - [ ] **Translation:**
     - [ ] A glossary of the key terms (approval, recall, audit trail, signatory, level…).
-    - [ ] Reviewed by a native speaker familiar with official and government Dhivehi.
+    - [ ] Reviewed by a native speaker familiar with official and government Dhivehi: the interface (`resources/js/i18n/dv/`) and the server's messages, emails and notifications (`resources/lang/dv/`), both first drafts.
 - [ ] **Checks and decisions:**
     - [ ] Mixed Dhivehi and English text (names, numbers) through the input cleaning: `text::clean_line` drops format characters, LRM and RLM among them, so check that doesn't scramble the order they display in.
     - [ ] Turn it on for one pilot organization first, and use their feedback to choose what to translate next.

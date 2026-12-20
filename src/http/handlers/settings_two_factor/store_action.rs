@@ -27,13 +27,10 @@ pub async fn handler(
     _request: ValidRequest<ConfirmPassword>,
 ) -> laravel::Result<HttpResponse> {
     if user.has_two_factor() {
-        laravel::abort!(StatusCode::CONFLICT, "Two-factor sign-in is already on.");
+        laravel::abort!(StatusCode::CONFLICT, crate::tr!("settings.twoFactorSignInIs"));
     }
     if two_factor::is_exempt(&user).await? {
-        laravel::abort!(
-            StatusCode::CONFLICT,
-            "This account is shared, so the platform exempts it from two-factor sign-in, and it can't be set up on it."
-        );
+        laravel::abort!(StatusCode::CONFLICT, crate::tr!("settings.thisAccountIsShared"));
     }
 
     let mut user = (*user).clone();

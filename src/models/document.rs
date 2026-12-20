@@ -256,7 +256,7 @@ impl DocumentPolicy {
         allow_with(
             user,
             PermissionName::ViewAnyDocument,
-            "You aren't allowed to see every document in the organization.",
+            "documents.notAllowedToSeeEveryDocument",
         )
         .await
     }
@@ -274,9 +274,7 @@ impl DocumentPolicy {
             return Ok(Access::allow());
         }
 
-        Ok(Access::deny(
-            "Only people involved with the document or shown it through a folder, or someone allowed to download any document, can download it.",
-        ))
+        Ok(Access::deny(crate::tr!("documents.onlyInvolvedCanDownload")))
     }
 
     /// Who opened or downloaded the document and its signed copies: its uploader, and anyone who
@@ -290,9 +288,7 @@ impl DocumentPolicy {
             return Ok(Access::allow());
         }
 
-        Ok(Access::deny(
-            "Only the document's uploader, or someone allowed to see every document, can see who downloaded it.",
-        ))
+        Ok(Access::deny(crate::tr!("documents.onlyUploaderSeesDownloads")))
     }
 
     /// Only the uploader renames a document.
@@ -300,7 +296,7 @@ impl DocumentPolicy {
         if document.is_uploaded_by(user.id) {
             Access::allow()
         } else {
-            Access::deny("Only the document's uploader can rename it.")
+            Access::deny(crate::tr!("documents.onlyUploaderCanRename"))
         }
     }
 
@@ -318,9 +314,7 @@ impl DocumentPolicy {
             return Ok(Access::allow());
         }
 
-        Ok(Access::deny(
-            "Only the document's uploader, or someone allowed to start workflows who can see the document, can start a workflow on it.",
-        ))
+        Ok(Access::deny(crate::tr!("documents.onlyUploaderOrStarterCanStart")))
     }
 }
 

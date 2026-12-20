@@ -5,6 +5,7 @@ use crate::config::trusted_external_domains::TrustedExternalDomains;
 use crate::config::trusted_proxies::TrustedProxies;
 use crate::http::middleware::alert_server_errors::alert_server_errors;
 use crate::http::middleware::clean_text_input::clean_text_input;
+use crate::http::middleware::localize::{COOKIE as LANGUAGE_COOKIE, localize};
 use crate::http::middleware::remember_origin::remember_origin;
 use crate::http::middleware::security_headers::security_headers;
 use crate::http::middleware::{HandleInertiaRequests, SharedPageProps, example_middleware};
@@ -12,6 +13,7 @@ use crate::models::User;
 use crate::notifications::mailpit::MailpitTransport;
 use crate::routes;
 use laravel::config::mail::MailerConfig;
+use laravel::cookie::EncryptCookies;
 use laravel::foundation::ApplicationBuilder;
 use laravel::http::middleware::ConvertEmptyStringsToNull;
 use laravel::{Application, inertia, model};
@@ -39,6 +41,12 @@ pub fn configure() -> ApplicationBuilder {
                         document.add_server("/", "");
                     }),
             ));
+        })
+        .with_views(|views, _| {
+            views.minijinja(|environment| {
+                environment.add_function("t", crate::i18n::template_message);
+                environment.add_function("direction", crate::i18n::template_direction);
+            });
         })
         .with_config(|config, _env| {
             config.mail.add_mailer("mailpit", MailerConfig::custom("mailpit"));
@@ -105,6 +113,9 @@ pub fn configure() -> ApplicationBuilder {
             // A setting's `value` is checked against its type, and an empty text setting, such as
             // no welcome message, is a real value rather than a missing one.
             middleware.replace(ConvertEmptyStringsToNull::except(["value"]));
+            // Set by the frontend to the language the page is shown in, so the server answers in
+            // it too; it isn't a secret.
+            middleware.replace(EncryptCookies::except([LANGUAGE_COOKIE]));
 
             middleware.web(|web| {
                 // Before anything reads the input, so validation and handlers see it clean.
@@ -113,7 +124,9 @@ pub fn configure() -> ApplicationBuilder {
                     .append(remember_origin)
                     .append(security_headers)
                     .append(inertia::middleware(HandleInertiaRequests))
-                    .append(example_middleware);
+                    .append(example_middleware)
+                    // Innermost, so it sees the errors a handler's refusal flashed or answered with.
+                    .append(localize);
             });
             middleware.api(|api| {
                 api.prepend(alert_server_errors);

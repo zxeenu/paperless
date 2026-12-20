@@ -39,19 +39,19 @@ impl UpdateAliasesRequest {
         for alias in &self.aliases {
             let field = format!("aliases.{}", alias.code);
             let Some(language) = offered.iter().find(|language| language.code == alias.code) else {
-                errors.add(&field, "Your organization doesn't use this language.");
+                errors.add(&field, crate::tr!("settings.yourOrganizationDoesntUse"));
                 continue;
             };
             if names
                 .iter()
                 .any(|(seen, _): &(&Language, _)| seen.code == language.code)
             {
-                errors.add(&field, "Give each language once.");
+                errors.add(&field, crate::tr!("settings.giveEachLanguageOnce"));
                 continue;
             }
             let name = text::clean_line(alias.name.as_deref().unwrap_or_default());
             if name.chars().count() > MAX_NAME_LENGTH {
-                errors.add(&field, "Must be 255 characters or fewer.");
+                errors.add(&field, crate::tr!("settings.mustBe255Characters"));
                 continue;
             }
             names.push((language, Some(name).filter(|name| !name.is_empty())));

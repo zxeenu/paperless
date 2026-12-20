@@ -49,9 +49,9 @@ function confirmStart(subject: string) {
 }
 
 /**
- * Asks for confirmation, then starts the workflow. `subject` names it in the confirmation,
- * such as `“Q3 Approval”`. Resolves to whether it started; throws with the server's reason
- * when it can't.
+ * Asks for confirmation, then starts the workflow and goes to its approvals page, where its
+ * progress shows. `subject` names it in the confirmation, such as `“Q3 Approval”`. Resolves to
+ * whether it started; throws with the server's reason when it can't.
  */
 export async function startWorkflow(workflow: { id: string; subject: string }): Promise<boolean> {
     if (!(await confirmStart(workflow.subject))) return false;
@@ -66,7 +66,14 @@ export async function startWorkflow(workflow: { id: string; subject: string }): 
     }
 
     // The server tells the user and the first signatories over Reverb.
-    return data.status !== "draft";
+    if (data.status === "draft") return false;
+
+    router.visit(
+        url.GET("/workflows/{document_workflow}/approvals", {
+            params: { path: { document_workflow: workflow.id } },
+        }),
+    );
+    return true;
 }
 
 /**

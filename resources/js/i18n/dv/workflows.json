@@ -346,7 +346,8 @@
         "status": "ހާލަތު",
         "progress": "ކުރިއެރުން",
         "created": "ހެދި",
-        "title": "ވޯކްފްލޯތައް"
+        "title": "ވޯކްފްލޯތައް",
+        "uploadADocument": "ޑޮކިއުމަންޓެއް އަޕްލޯޑް ކުރައްވާ"
     },
     "approvals": {
         "ofApproved": "{{length}} ން {{approved}} ތަސްދީޤުކޮށްފި",

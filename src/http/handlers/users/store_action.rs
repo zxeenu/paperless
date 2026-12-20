@@ -45,10 +45,7 @@ pub async fn handler(
     let Some(user) = User::query().filter(User::email.eq(&email)).first().await? else {
         if UserCreationRequest::is_open_for(tenant_id, &email).await? {
             let mut errors = InvalidInput::new();
-            errors.add(
-                "email",
-                "They've already been invited. Resend the invitation from the list instead.",
-            );
+            errors.add("email", crate::tr!("users.theyveAlreadyBeenInvited"));
             return Err(errors.into());
         }
 
@@ -60,14 +57,14 @@ pub async fn handler(
         return Ok(inertia
             .flash(
                 "message",
-                Message::info(format!("{email} was invited, and the invitation is on its way.")),
+                Message::info(crate::tr!("users.wasInvitedAndThe", email = email)),
             )
             .back());
     };
 
     if TenantUser::is_member(tenant_id, user.id).await? {
         let mut errors = InvalidInput::new();
-        errors.add("email", "They already belong to this organization.");
+        errors.add("email", crate::tr!("users.theyAlreadyBelongTo"));
         return Err(errors.into());
     }
 
@@ -83,9 +80,10 @@ pub async fn handler(
     Ok(inertia
         .flash(
             "message",
-            Message::info(format!(
-                "{} already had an account, and now belongs to {}.",
-                user.name, tenant.name
+            Message::info(crate::tr!(
+                "users.alreadyHadAnAccount",
+                user = user.name,
+                tenant = tenant.name
             )),
         )
         .back())

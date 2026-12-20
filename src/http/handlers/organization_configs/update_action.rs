@@ -46,6 +46,9 @@ pub async fn handler(
     DynamicTenantConfig::set(tenant_id, key, request.value.clone(), user.id).await?;
 
     Ok(inertia
-        .flash("message", Message::info(format!("{} was saved.", key.label())))
+        .flash(
+            "message",
+            Message::info(crate::tr!("organization.wasSaved2", key = key.label())),
+        )
         .back())
 }

@@ -115,14 +115,7 @@ export default function PdfVerifier<Result>({
                 }}
             >
                 {(dragging) => (
-                    <Stack
-                        align="center"
-                        justify="center"
-                        gap="sm"
-                        ta="center"
-                        mih={brand ? 240 : undefined}
-                        py="md"
-                    >
+                    <Stack align="center" justify="center" gap="sm" ta="center" mih={260} py="md">
                         <ThemeIcon
                             size={64}
                             radius={brand ? 999 : "xl"}

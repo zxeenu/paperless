@@ -77,13 +77,17 @@ pub async fn signatories_without_boxes(
 /// "Aisha still needs a signature box", or the same for a few people at once.
 pub fn describe_missing_boxes(names: &[String]) -> String {
     match names {
-        [] => "Every signatory has a signature box.".to_string(),
-        [one] => format!("{one} still needs a signature box."),
-        [first, second] => format!("{first} and {second} still need signature boxes."),
-        [first, second, rest @ ..] => {
-            let others = rest.len();
-            let noun = if others == 1 { "other" } else { "others" };
-            format!("{first}, {second} and {others} {noun} still need signature boxes.")
+        [] => crate::tr!("workflows.boxes.everyoneHasOne"),
+        [one] => crate::tr!("workflows.boxes.oneNeedsOne", name = one),
+        [first, second] => crate::tr!("workflows.boxes.twoNeedThem", first = first, second = second),
+        [first, second, rest @ ..] if rest.len() == 1 => {
+            crate::tr!("workflows.boxes.twoAndOneOtherNeedThem", first = first, second = second)
         }
+        [first, second, rest @ ..] => crate::tr!(
+            "workflows.boxes.twoAndOthersNeedThem",
+            first = first,
+            second = second,
+            others = rest.len()
+        ),
     }
 }

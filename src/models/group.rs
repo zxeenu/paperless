@@ -161,12 +161,7 @@ pub struct GroupPolicy;
 #[policy]
 impl GroupPolicy {
     pub async fn manage(user: &User) -> laravel::Result<Access> {
-        allow_with(
-            user,
-            PermissionName::ManageGroups,
-            "You aren't allowed to manage groups.",
-        )
-        .await
+        allow_with(user, PermissionName::ManageGroups, "users.notAllowedToManageGroups").await
     }
 }
 

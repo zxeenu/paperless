@@ -19,7 +19,7 @@ async fn ensure_organization_may_change(
     if !settings.organization_may_change(r#type, channel) {
         laravel::abort!(
             StatusCode::CONFLICT,
-            "Platform admins decide this one for every organization."
+            crate::tr!("organization.platformAdminsDecideThis")
         );
     }
 

@@ -4,8 +4,11 @@ use crate::models::{Tenant, User};
 
 /// Tells someone, at the address they had, that the email they sign in with was changed.
 #[derive(Mailable)]
-#[mail(subject = "Your Paperless sign-in email was changed")]
+#[mail(subject = "{subject}")]
 pub struct EmailChangedEmail {
+    /// The language of the page the change was made on.
+    pub language: String,
+    pub subject: String,
     pub name: String,
     pub new_email: String,
     /// Who changed it, as the person will read it.
@@ -29,6 +32,8 @@ pub async fn tell_old_address(
     let at = laravel::now().in_tz(&user.reads_times_in(tenant))?;
     mail::to(user)
         .queue(EmailChangedEmail {
+            language: crate::i18n::current().to_string(),
+            subject: crate::tr!("mail.emailChangedSubject"),
             name: user.name.clone(),
             new_email: new_email.to_string(),
             by,

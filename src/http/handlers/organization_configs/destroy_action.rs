@@ -33,7 +33,7 @@ pub async fn handler(
     Ok(inertia
         .flash(
             "message",
-            Message::info(format!("{} is back to its default.", key.label())),
+            Message::info(crate::tr!("organization.isBackToIts", key = key.label())),
         )
         .back())
 }

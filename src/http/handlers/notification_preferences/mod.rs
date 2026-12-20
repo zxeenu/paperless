@@ -16,7 +16,7 @@ async fn ensure_member_may_change(
 ) -> laravel::Result<()> {
     let settings = NotificationSettings::load(Some(tenant_id), &[]).await?;
     if !settings.member_may_change(r#type, channel) {
-        laravel::abort!(StatusCode::CONFLICT, "Your organization decides this one for everyone.");
+        laravel::abort!(StatusCode::CONFLICT, crate::tr!("settings.yourOrganizationDecidesThis"));
     }
 
     Ok(())

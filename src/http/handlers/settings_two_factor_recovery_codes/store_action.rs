@@ -26,7 +26,7 @@ pub async fn handler(
     _request: ValidRequest<ConfirmPassword>,
 ) -> laravel::Result<HttpResponse> {
     if !user.has_two_factor() {
-        laravel::abort!(StatusCode::CONFLICT, "Turn two-factor sign-in on first.");
+        laravel::abort!(StatusCode::CONFLICT, crate::tr!("settings.turnTwoFactorSign"));
     }
 
     let (codes, hashed) = two_factor::new_recovery_codes();

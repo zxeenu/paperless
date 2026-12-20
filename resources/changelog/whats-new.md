@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Each row's main actions are now buttons with their names, with the rest under "⋯". On the Documents page, a document's workflow action (Configure, Start or View approvals) comes first.
+- Starting a workflow takes you straight to its approvals page.
+- The Workflows page has an "Upload a document" button.
+- The Check a PDF page is larger and centred, and the Roles page no longer pushes a role's status off the screen when it has many permissions.
+
+- Organizations can choose the language every member's notifications are written in, on the Organization page: English, or another language the organization uses, such as Dhivehi. It covers the notification inbox, emails and Telegram, and invitations too.
+
 - The home page describes what's new: folders, times to sign with reminders, English and Dhivehi, checking a signed copy, upload scanning and two-factor sign-in.
 - Anyone can check whether a PDF is a signed copy Paperless issued, by dropping it on the new Check a signed PDF page, without signing in; it only says when the approval finished. Signed in, "Check a PDF" also shows which of your organization's workflows a file belongs to, as its signed copy or its original. The file never leaves your device, and every signed copy's audit trail now says where to check it.
 - Signed copies get a new typeset audit trail. Platform admins can switch an organization back to the older one on the Features page, and forward again at any time; the page also explains how to set an organization up for audit trails in another language.

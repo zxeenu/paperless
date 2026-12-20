@@ -38,7 +38,7 @@ impl SaveGroupRequest {
             .exists()
             .await?;
         if taken {
-            errors.add("name", "Another group already has this name.");
+            errors.add("name", crate::tr!("users.anotherGroupAlreadyHas"));
         }
 
         let members = TenantUser::query()
@@ -46,10 +46,10 @@ impl SaveGroupRequest {
             .pluck(TenantUser::user_id)
             .await?;
         if self.member_ids.iter().any(|id| !members.contains(id)) {
-            errors.add("member_ids", "Only members of the organization can be in a group.");
+            errors.add("member_ids", crate::tr!("users.onlyMembersOfThe"));
         }
         if self.sharer_ids.iter().any(|id| !members.contains(id)) {
-            errors.add("sharer_ids", "Only members of the organization can share with a group.");
+            errors.add("sharer_ids", crate::tr!("users.onlyMembersOfTheOrganization"));
         }
 
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }

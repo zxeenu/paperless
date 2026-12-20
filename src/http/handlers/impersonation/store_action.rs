@@ -37,10 +37,10 @@ pub async fn handler(
     }
 
     if target.id == actor.id {
-        laravel::abort!(StatusCode::CONFLICT, "You can't impersonate yourself.");
+        laravel::abort!(StatusCode::CONFLICT, crate::tr!("users.youCantImpersonateYourself"));
     }
     if target.is_disabled() {
-        laravel::abort!(StatusCode::CONFLICT, "This user is disabled.");
+        laravel::abort!(StatusCode::CONFLICT, crate::tr!("users.thisUserIsDisabled"));
     }
     actor.authorize(UserPolicy::impersonate_member, &target).await?;
 

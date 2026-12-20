@@ -152,9 +152,10 @@ async fn would_set_up_two_factor(user: &User) -> laravel::Result<bool> {
 /// them needs two-factor sign-in they'll be asked to set up before they can carry on.
 pub async fn granted_message(granted: String, user: &User, permissions: &[PermissionName]) -> laravel::Result<Message> {
     if privileged(permissions) && would_set_up_two_factor(user).await? {
-        return Ok(Message::warning(format!(
-            "{granted} {} doesn't have two-factor sign-in yet, so they'll be asked to set it up before they can carry on.",
-            user.name
+        return Ok(Message::warning(crate::tr!(
+            "users.doesntHaveTwoFactor",
+            granted = granted,
+            user = user.name
         )));
     }
 
@@ -176,7 +177,7 @@ pub async fn assign_role(
         .first()
         .await?;
     let Some(role) = role else {
-        return Err(invalid("role_id", "Choose one of the organization's roles."));
+        return Err(invalid("role_id", &crate::tr!("users.chooseOneOfTheRoles")));
     };
 
     let already = RoleAssignment::scoped(role.tenant_id)
@@ -188,10 +189,7 @@ pub async fn assign_role(
         .exists()
         .await?;
     if already {
-        return Err(invalid(
-            "role_id",
-            "They already have this role; change its expiry or reactivate it instead.",
-        ));
+        return Err(invalid("role_id", &crate::tr!("users.alreadyHasRole")));
     }
 
     create!(RoleAssignment {
@@ -224,10 +222,7 @@ pub async fn grant_permission(
     ensure_expiry_ahead(expires_at.as_ref(), None)?;
 
     if !TenantPermission::allowed(tenant_id).await?.contains(&name) {
-        return Err(invalid(
-            "permission",
-            "This organization isn't allowed this permission.",
-        ));
+        return Err(invalid("permission", &crate::tr!("users.permissionNotAllowedHere")));
     }
 
     let permission = Permission::query()
@@ -237,7 +232,7 @@ pub async fn grant_permission(
         .ok_or_else(|| {
             laravel::abort_with(
                 StatusCode::INTERNAL_SERVER_ERROR,
-                "Permissions aren't seeded; run `db:seed permissions`.",
+                crate::tr!("users.permissionsArentSeededRun"),
             )
         })?;
 
@@ -250,10 +245,7 @@ pub async fn grant_permission(
         .exists()
         .await?;
     if already {
-        return Err(invalid(
-            "permission",
-            "They already have this permission directly; change its expiry or reactivate it instead.",
-        ));
+        return Err(invalid("permission", &crate::tr!("users.alreadyHasPermission")));
     }
 
     create!(PermissionAssignment {
@@ -443,7 +435,7 @@ async fn permission_name(grant: &PermissionAssignment) -> laravel::Result<Permis
 fn ensure_expiry_ahead(expires_at: Option<&Timestamp>, current: Option<&Timestamp>) -> laravel::Result<()> {
     match expires_at {
         Some(expires_at) if Some(expires_at) != current && *expires_at <= laravel::now().timestamp() => {
-            Err(invalid("expires_at", "The expiry must be in the future."))
+            Err(invalid("expires_at", &crate::tr!("users.expiryMustBeInFuture")))
         }
         _ => Ok(()),
     }

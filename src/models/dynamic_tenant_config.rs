@@ -61,11 +61,11 @@ pub const MAX_SLA_DAYS: i16 = 365;
 pub const DEFAULT_SLA_DAYS: i16 = 3;
 
 impl ConfigType {
-    /// Why `value` can't be stored as this type, if it can't.
+    /// Why `value` can't be stored as this type, if it can't, as the key of the message.
     pub fn check(self, value: &Value) -> Result<(), &'static str> {
         match (self, value) {
             (ConfigType::String, Value::String(text)) if text.chars().count() > MAX_STRING_LENGTH => {
-                Err("Must be 1000 characters or fewer.")
+                Err("organization.settingChecks.mustBeShortText")
             }
             (ConfigType::String, Value::String(_))
             | (ConfigType::Bool, Value::Bool(_))
@@ -74,13 +74,13 @@ impl ConfigType {
             (ConfigType::LanguageList, Value::Array(codes)) => check_language_list(codes),
             (ConfigType::Choice, Value::String(_)) => Ok(()),
             (ConfigType::Language, Value::String(code)) => check_language(code),
-            (ConfigType::String, _) => Err("Must be text."),
-            (ConfigType::Bool, _) => Err("Must be true or false."),
-            (ConfigType::Number, _) => Err("Must be a number."),
-            (ConfigType::Object, _) => Err("Must be a JSON object, such as {\"name\": \"value\"}."),
-            (ConfigType::LanguageList, _) => Err("Must be a list of language codes, such as [\"dv\"]."),
-            (ConfigType::Choice, _) => Err("Must be one of the options."),
-            (ConfigType::Language, _) => Err("Must be a language code, such as \"dv\", or empty."),
+            (ConfigType::String, _) => Err("organization.settingChecks.mustBeText"),
+            (ConfigType::Bool, _) => Err("organization.settingChecks.mustBeTrueOrFalse"),
+            (ConfigType::Number, _) => Err("organization.settingChecks.mustBeNumber"),
+            (ConfigType::Object, _) => Err("organization.settingChecks.mustBeObject"),
+            (ConfigType::LanguageList, _) => Err("organization.settingChecks.mustBeLanguageList"),
+            (ConfigType::Choice, _) => Err("organization.settingChecks.mustBeAnOption"),
+            (ConfigType::Language, _) => Err("organization.settingChecks.mustBeLanguageCode"),
         }
     }
 }
@@ -88,18 +88,18 @@ impl ConfigType {
 /// Language codes, each once, English left out (it's always there).
 fn check_language_list(codes: &[Value]) -> Result<(), &'static str> {
     if codes.len() > MAX_LANGUAGES {
-        return Err("Choose 20 languages or fewer.");
+        return Err("organization.settingChecks.tooManyLanguages");
     }
     let mut seen = Vec::new();
     for code in codes {
         let Some(code) = code.as_str().filter(|code| Language::is_code(code)) else {
-            return Err("Must be a list of language codes, such as [\"dv\"].");
+            return Err("organization.settingChecks.mustBeLanguageList");
         };
         if code == Language::ENGLISH {
-            return Err("English is always there, so leave it out.");
+            return Err("organization.settingChecks.leaveEnglishOut");
         }
         if seen.contains(&code) {
-            return Err("Each language only once.");
+            return Err("organization.settingChecks.eachLanguageOnce");
         }
         seen.push(code);
     }
@@ -111,16 +111,19 @@ fn check_language_list(codes: &[Value]) -> Result<(), &'static str> {
 fn check_language(code: &str) -> Result<(), &'static str> {
     match code {
         "" => Ok(()),
-        Language::ENGLISH => Err("English is always there, so leave this empty for English."),
+        Language::ENGLISH => Err("organization.settingChecks.leaveEmptyForEnglish"),
         code if Language::is_code(code) => Ok(()),
-        _ => Err("Must be a language code, such as \"dv\", or empty."),
+        _ => Err("organization.settingChecks.mustBeLanguageCode"),
     }
 }
 
 /// Refuses (`422`, on `value`) a value that doesn't fit `key`, or names a language that isn't
 /// turned on. Every route that saves an organization setting, at any level, goes through this.
 pub async fn ensure_fits(key: ConfigKey, value: &Value) -> laravel::Result<()> {
-    let mut message = key.check(value).err().map(str::to_string);
+    let mut message = key
+        .check(value)
+        .err()
+        .map(|refusal| crate::i18n::translate(crate::i18n::current(), refusal, &[]));
 
     if message.is_none() && matches!(key.value_type(), ConfigType::LanguageList | ConfigType::Language) {
         let enabled = Language::enabled_codes().await?;
@@ -132,7 +135,7 @@ pub async fn ensure_fits(key: ConfigKey, value: &Value) -> laravel::Result<()> {
         message = codes
             .into_iter()
             .find(|code| !enabled.iter().any(|enabled| enabled == code))
-            .map(|code| format!("{code} isn't a language organizations can use."));
+            .map(|code| crate::tr!("organization.settingChecks.languageNotOffered", code = code));
     }
 
     match message {
@@ -311,14 +314,14 @@ impl ConfigKeyDefinition for ConfigKey {
         if self.value_type() == ConfigType::Choice
             && !self.options().iter().any(|(option, _)| value.as_str() == Some(*option))
         {
-            return Err("Must be one of the options.");
+            return Err("organization.settingChecks.mustBeAnOption");
         }
         if self == ConfigKey::WorkflowMaxSlaDays
             && !value
                 .as_u64()
                 .is_some_and(|days| days <= u64::from(MAX_SLA_DAYS as u16))
         {
-            return Err("Must be a whole number of days from 0 to 365.");
+            return Err("organization.settingChecks.mustBeDays");
         }
 
         Ok(())
@@ -383,8 +386,10 @@ impl ConfigKey {
     /// Whether organizations neither see nor change the setting until the platform sets a rule
     /// for it, for every organization or for one: for what isn't ready to be offered yet.
     pub fn hidden_by_default(self) -> bool {
-        // Nothing sends notifications in another language yet.
-        matches!(self, ConfigKey::NotificationMode | ConfigKey::NotificationLanguage)
+        // Nothing is held back at the moment: a key matched here is offered only where the
+        // platform sets a rule for it.
+        let _ = self;
+        false
     }
 
     /// A choice's options, as value and label; empty for every other type.
@@ -1088,27 +1093,6 @@ mod tests {
             overridable,
             hidden: false,
         })
-    }
-
-    #[test]
-    fn a_setting_hidden_by_default_stays_hidden_until_the_platform_sets_a_rule() {
-        let key = ConfigKey::NotificationMode;
-
-        let nobody = resolve_config(key, None, None, Some(json!("language")));
-        assert_eq!(
-            (nobody.value, nobody.decided_by),
-            (json!("english"), ConfigLevel::Default)
-        );
-        assert!(nobody.hidden && !nobody.organization_may_change);
-
-        let opened = resolve_config(key, rule(json!("english"), true), None, Some(json!("language")));
-        assert_eq!(
-            (opened.value, opened.decided_by),
-            (json!("language"), ConfigLevel::Organization)
-        );
-        assert!(!opened.hidden);
-
-        assert!(!resolve_config(ConfigKey::AuditTrailMode, None, None, None).hidden);
     }
 
     #[test]

@@ -30,10 +30,7 @@ pub async fn handler(
 ) -> laravel::Result<HttpResponse> {
     let was_on = user.has_two_factor();
     if was_on && two_factor::required(&user, current_tenant_id()).await? {
-        laravel::abort!(
-            StatusCode::CONFLICT,
-            "You need two-factor sign-in here, so it can't be turned off."
-        );
+        laravel::abort!(StatusCode::CONFLICT, crate::tr!("settings.youNeedTwoFactor"));
     }
 
     let mut user = (*user).clone();
@@ -46,6 +43,6 @@ pub async fn handler(
     two_factor::tell(&user, Change::TurnedOff).await?;
 
     Ok(inertia
-        .flash("message", Message::info("Two-factor sign-in is off."))
+        .flash("message", Message::info(crate::tr!("settings.twoFactorSignInIsOff")))
         .back())
 }

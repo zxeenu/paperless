@@ -47,7 +47,7 @@ pub async fn handler(
 
     let role = assign_role(tenant_id, user.id, request.role_id, request.expires_at, viewer.id).await?;
 
-    let granted = format!("{} now has the {} role.", user.name, role.name);
+    let granted = crate::tr!("users.nowHasTheRole", name = user.name, role = role.name);
     let message = granted_message(granted, &user, &role.granted_permissions().await?).await?;
 
     Ok(inertia.flash("message", message).back())

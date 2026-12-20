@@ -119,10 +119,6 @@ Ideas for making Paperless fit real internal approval processes. Probably most v
 
 ### Organizations and accounts
 
-- [ ] **Notifications in the organization's language** (back from `TODO.md`): send every member's notifications, emails and Telegram messages in `DynamicTenantConfig::notification_language`. The `notifications.mode` and `notifications.language` settings exist, hidden from organizations by default; show them once this works.
-    - [ ] Notification titles and bodies, emails and Telegram messages as keys with values, translated on the server (building on the server-side translation under Languages in `TODO.md`).
-    - [ ] Their Dhivehi translated and reviewed along with the screens.
-
 - [ ] **Passkeys (WebAuthn)** as a second kind of factor beside the authenticator app (see Two-factor sign-in under Users and accounts in `docs/features.md`): registering and naming keys under Settings → Security, signing in with one at the challenge, removing them, and what an admin's reset clears.
 - [ ] Single sign-on (SAML, OIDC) and SCIM provisioning for larger organizations.
 - [ ] Organization branding beyond the logo, and its own landing page.

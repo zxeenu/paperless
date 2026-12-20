@@ -114,8 +114,13 @@ async fn request_in_transaction(
         &deciders,
         Notification {
             r#type: NotificationType::RecallRequested,
-            title: "A recall needs your decision".to_string(),
-            body: format!("{} asked to recall “{}”: {reason}", actor.name, workflow.name),
+            title: crate::text!("notifications.aRecallNeedsYour"),
+            body: crate::text!(
+                "notifications.askedToRecall2",
+                actor = actor.name,
+                workflow = workflow.name,
+                reason = reason
+            ),
             path: Some(approvals_page::path(&workflow)),
         },
     )
@@ -143,10 +148,7 @@ async fn decide_in_transaction(
     let (workflow, recall) = locked_with_pending(recall_id).await?;
 
     if recall.requested_by_user_id == actor.id {
-        laravel::abort!(
-            StatusCode::FORBIDDEN,
-            "You can't decide your own recall request. You can withdraw it instead."
-        );
+        laravel::abort!(StatusCode::FORBIDDEN, crate::tr!("workflows.youCantDecideYour"));
     }
 
     let (status, action) = match decision {
@@ -179,23 +181,48 @@ async fn decide_in_transaction(
 
     audit(&workflow, actor, action, &recall, json!({ "comment": comment })).await?;
 
-    let (title, verb, outcome) = match decision {
-        RecallDecision::Approve => ("Recall approved", "approved", "so it's recalled"),
-        RecallDecision::Refuse => ("Recall refused", "refused", "so it carries on"),
+    let (title, body) = match (decision, &comment) {
+        (RecallDecision::Approve, None) => (
+            crate::text!("notifications.recallApproved"),
+            crate::text!(
+                "notifications.recallApprovedBody",
+                actor = actor.name,
+                workflow = workflow.name
+            ),
+        ),
+        (RecallDecision::Approve, Some(comment)) => (
+            crate::text!("notifications.recallApproved"),
+            crate::text!(
+                "notifications.recallApprovedBodyWithComment",
+                actor = actor.name,
+                workflow = workflow.name,
+                comment = comment
+            ),
+        ),
+        (RecallDecision::Refuse, None) => (
+            crate::text!("notifications.recallRefused"),
+            crate::text!(
+                "notifications.recallRefusedBody",
+                actor = actor.name,
+                workflow = workflow.name
+            ),
+        ),
+        (RecallDecision::Refuse, Some(comment)) => (
+            crate::text!("notifications.recallRefused"),
+            crate::text!(
+                "notifications.recallRefusedBodyWithComment",
+                actor = actor.name,
+                workflow = workflow.name,
+                comment = comment
+            ),
+        ),
     };
-    let mut body = format!(
-        "{} {verb} your request to recall “{}”, {outcome}.",
-        actor.name, workflow.name
-    );
-    if let Some(comment) = &comment {
-        body.push_str(&format!(" “{comment}”"));
-    }
     notify(
         workflow.tenant_id,
         &[requester.id],
         Notification {
             r#type: NotificationType::RecallDecided,
-            title: title.to_string(),
+            title,
             body,
             path: Some(approvals_page::path(&workflow)),
         },
@@ -213,10 +240,7 @@ pub async fn withdraw(recall_id: uuid::Uuid, actor: &User) -> laravel::Result<()
         let (workflow, recall) = locked_with_pending(recall_id).await?;
 
         if recall.requested_by_user_id != actor.id {
-            laravel::abort!(
-                StatusCode::FORBIDDEN,
-                "Only whoever asked for the recall can withdraw it."
-            );
+            laravel::abort!(StatusCode::FORBIDDEN, crate::tr!("workflows.onlyWhoeverAskedFor"));
         }
 
         let updated = DocumentWorkflowRecall::scoped(recall.tenant_id)
@@ -258,7 +282,7 @@ async fn locked_with_pending(recall_id: uuid::Uuid) -> laravel::Result<(Document
     let recall = DocumentWorkflowRecall::unscoped().find_or_fail(recall_id).await?;
     recall.ensure_belongs_to(workflow.tenant_id)?;
     if recall.status != RecallStatus::Pending {
-        laravel::abort!(StatusCode::CONFLICT, "This recall request was already settled.");
+        laravel::abort!(StatusCode::CONFLICT, crate::tr!("workflows.thisRecallRequestWas"));
     }
 
     Ok((workflow, recall))
@@ -354,10 +378,12 @@ async fn tell_signatories(workflow: &DocumentWorkflow, recalled_by: &User, reaso
         &signatories,
         Notification {
             r#type: NotificationType::WorkflowRecalled,
-            title: "Workflow recalled".to_string(),
-            body: format!(
-                "{} recalled “{}”, so it no longer needs your signature: {reason}",
-                recalled_by.name, workflow.name
+            title: crate::text!("notifications.workflowRecalled2"),
+            body: crate::text!(
+                "notifications.recalledSoItNo",
+                recalledBy = recalled_by.name,
+                workflow = workflow.name,
+                reason = reason
             ),
             path: Some(approvals_page::path(workflow)),
         },

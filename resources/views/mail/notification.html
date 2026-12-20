@@ -2,16 +2,18 @@
 {% import "laravel::mail.components" as mail %}
 
 {% block content %}
-    <h1>{{ subject }}</h1>
-    <p>{{ body }}</p>
+    <div dir="{{ direction() }}">
+        <h1>{{ subject }}</h1>
+        <p>{{ body }}</p>
 
-    {% if url %}
-        {{ mail.button("Open in Paperless", url) }}
-    {% endif %}
+        {% if url %}
+            {{ mail.button(t("mail.openInPaperless"), url) }}
+        {% endif %}
+    </div>
 {% endblock %}
 
 {% block subcopy %}
     {% call mail.subcopy() %}
-        You're getting this from {{ organization }}. Choose which notifications you get in Settings.
+        <div dir="{{ direction() }}">{{ t("mail.notificationFooter", organization=organization) }}</div>
     {% endcall %}
 {% endblock %}

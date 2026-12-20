@@ -46,7 +46,11 @@ pub async fn handler(
 
     grant_permission(tenant_id, user.id, request.permission, request.expires_at, viewer.id).await?;
 
-    let granted = format!("{} can now {}.", user.name, request.permission.label().to_lowercase());
+    let granted = crate::tr!(
+        "users.canNow",
+        name = user.name,
+        permission = request.permission.label().to_lowercase()
+    );
     let message = granted_message(granted, &user, &[request.permission]).await?;
 
     Ok(inertia.flash("message", message).back())

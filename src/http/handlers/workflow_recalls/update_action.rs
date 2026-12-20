@@ -64,8 +64,8 @@ pub async fn handler(
     decide(recall.id, &user, decision, comment).await?;
 
     let message = match decision {
-        RecallDecision::Approve => "You approved the recall. The workflow is recalled.",
-        RecallDecision::Refuse => "You refused the recall. The workflow carries on.",
+        RecallDecision::Approve => crate::tr!("workflows.youApprovedTheRecall"),
+        RecallDecision::Refuse => crate::tr!("workflows.youRefusedTheRecall"),
     };
 
     Ok(inertia.flash("message", Message::info(message)).back())

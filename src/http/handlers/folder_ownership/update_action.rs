@@ -42,9 +42,9 @@ pub async fn handler(
 
     let mut errors = InvalidInput::new();
     if request.user_id == folder.owner_user_id {
-        errors.add("user_id", "They already own it.");
+        errors.add("user_id", crate::tr!("folders.theyAlreadyOwnIt"));
     } else if !TenantUser::is_member(folder.tenant_id, request.user_id).await? {
-        errors.add("user_id", "Folders can only be given to members of the organization.");
+        errors.add("user_id", crate::tr!("folders.foldersCanOnlyBeGiven"));
     }
     if !errors.is_empty() {
         return Err(errors.into());
@@ -56,7 +56,7 @@ pub async fn handler(
     Ok(inertia
         .flash(
             "message",
-            Message::info(format!("{} now owns {}.", owner.name, folder.name)),
+            Message::info(crate::tr!("folders.nowOwns2", owner = owner.name, folder = folder.name)),
         )
         .back())
 }

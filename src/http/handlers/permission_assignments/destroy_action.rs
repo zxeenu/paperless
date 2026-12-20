@@ -27,6 +27,9 @@ pub async fn handler(
     delete_permission_assignment(&mut assignment, viewer.id).await?;
 
     Ok(inertia
-        .flash("message", Message::info("The permission grant was deleted."))
+        .flash(
+            "message",
+            Message::info(crate::tr!("users.thePermissionGrantWasDeleted")),
+        )
         .back())
 }

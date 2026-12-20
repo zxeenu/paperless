@@ -47,7 +47,10 @@ pub async fn use_uploaded_logo(event: Event<LogoUploaded>) -> laravel::Result<()
 
         storage::delete(&document.storage_key).await?;
 
-        Message::error(&reason).title("Logo not saved").send_to(user_id).await?;
+        Message::error(&reason)
+            .title(crate::tr!("organization.logoNotSaved"))
+            .send_to(user_id)
+            .await?;
 
         return LogoProcessed {
             user_id,
@@ -60,7 +63,7 @@ pub async fn use_uploaded_logo(event: Event<LogoUploaded>) -> laravel::Result<()
 
     tenant.use_logo(document.id, user_id).await?;
 
-    Message::info(format!("{}'s logo is updated.", tenant.name))
+    Message::info(crate::tr!("organization.sLogoIsUpdated", tenant = tenant.name))
         .send_to(user_id)
         .await?;
 
@@ -76,21 +79,23 @@ pub async fn use_uploaded_logo(event: Event<LogoUploaded>) -> laravel::Result<()
 /// Why the uploaded file can't be the logo, if it can't: it must be a small image of the type
 /// it was declared as, and decode, within the size limits, in the upload sandbox.
 async fn refusal(document: &Document) -> laravel::Result<Option<String>> {
-    const NOT_A_SMALL_IMAGE: &str = "Logos must be PNG, JPEG, GIF, WebP or BMP images of 1 MB or less.";
+    let not_a_small_image = || crate::tr!("organization.logosMustBeSmallImages");
     if document.size_bytes.is_none_or(|size| size > MAX_LOGO_BYTES) {
-        return Ok(Some(NOT_A_SMALL_IMAGE.to_string()));
+        return Ok(Some(not_a_small_image()));
     }
 
     let bytes = storage::get(&document.storage_key).await?;
     if bytes.len() as i64 > MAX_LOGO_BYTES || image_type(&bytes) != Some(document.content_type.as_str()) {
-        return Ok(Some(NOT_A_SMALL_IMAGE.to_string()));
+        return Ok(Some(not_a_small_image()));
     }
 
     let inspector = laravel::resolve::<Inspector>().await?;
-    Ok(inspector
-        .inspect(Kind::Logo, &bytes)
-        .await?
-        .map(|reason| format!("The logo {reason}.")))
+    Ok(inspector.inspect(Kind::Logo, &bytes).await?.map(|reason| {
+        crate::tr!(
+            "organization.theLogoWasRefused",
+            reason = crate::i18n::refusal(crate::i18n::current(), &reason)
+        )
+    }))
 }
 
 /// The image type `bytes` start like, from the signature every file of that type begins with.

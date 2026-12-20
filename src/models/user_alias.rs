@@ -42,8 +42,7 @@ impl UserAlias {
         if !missing.is_empty() {
             laravel::abort!(
                 laravel::http::StatusCode::CONFLICT,
-                "Add your name in {} under Settings → Profile first: this organization's signed copies record it.",
-                Language::names(&missing)
+                crate::tr!("settings.addYourNameFirst", languages = Language::names(&missing))
             );
         }
 

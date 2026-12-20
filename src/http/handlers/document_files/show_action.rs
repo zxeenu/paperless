@@ -28,7 +28,7 @@ pub async fn handler(
     document.ensure_is_document()?;
     user.authorize(DocumentPolicy::download, &document).await?;
     if document.upload_ended.is_none() {
-        laravel::abort!(StatusCode::CONFLICT, "The document isn't available yet.");
+        laravel::abort!(StatusCode::CONFLICT, crate::tr!("documents.theDocumentIsntAvailable"));
     }
 
     if fetches_from_the_start(&request) {

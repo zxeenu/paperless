@@ -30,6 +30,6 @@ pub async fn handler(
     update_role_assignment(&mut assignment, &request, viewer.id).await?;
 
     Ok(inertia
-        .flash("message", Message::info("The role assignment was saved."))
+        .flash("message", Message::info(crate::tr!("users.theRoleAssignmentWas")))
         .back())
 }

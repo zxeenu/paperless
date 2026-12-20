@@ -64,7 +64,7 @@ pub async fn handler(auth: Auth<User>, session: Session, login: ValidRequest<Log
             rate_limit::hit(&ip_key, ip_limit).await?;
 
             let mut errors = InvalidInput::new();
-            errors.add("email", "These credentials do not match our records.");
+            errors.add("email", crate::tr!("auth.theseCredentialsDoNot"));
             return Err(errors.into());
         }
     };
@@ -74,7 +74,7 @@ pub async fn handler(auth: Auth<User>, session: Session, login: ValidRequest<Log
 
     if user.is_disabled() {
         let mut errors = InvalidInput::new();
-        errors.add("email", "This account has been disabled.");
+        errors.add("email", crate::tr!("auth.thisAccountHasBeen"));
         return Err(errors.into());
     }
 

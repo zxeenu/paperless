@@ -26,8 +26,13 @@ async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
 fn signature_requested() -> Notification {
     Notification {
         r#type: NotificationType::SignatureRequested,
-        title: "Your signature is needed".to_string(),
-        body: "Ada asked you to sign “contract.pdf”.".to_string(),
+        title: app::text!("notifications.yourSignatureIsNeeded"),
+        body: app::text!(
+            "notifications.askedYouToSign",
+            actor = "Ada",
+            filename = "contract.pdf",
+            levelName = "Level 1"
+        ),
         path: Some("/workflows/1/review".to_string()),
     }
 }
@@ -435,8 +440,8 @@ async fn by_default_only_what_needs_people_is_emailed(_app: Application) -> lara
         &[starter.id],
         Notification {
             r#type: NotificationType::WorkflowApproved,
-            title: "Workflow approved".to_string(),
-            body: "Everyone approved “contract.pdf”.".to_string(),
+            title: app::text!("notifications.workflowApproved2"),
+            body: app::text!("notifications.everyoneApproved2", workflow = "contract.pdf"),
             path: None,
         },
     )

@@ -41,7 +41,7 @@ pub async fn handler(
         .exists()
         .await?;
     if !fileable {
-        laravel::abort!(StatusCode::FORBIDDEN, "You can only file your own documents.");
+        laravel::abort!(StatusCode::FORBIDDEN, crate::tr!("folders.youCanOnlyFile"));
     }
 
     let folders = Folder::scoped(document.tenant_id)
@@ -50,7 +50,7 @@ pub async fn handler(
         .await?;
     if folders.len() != request.folder_ids.len() {
         let mut errors = InvalidInput::new();
-        errors.add("folder_ids", "You can only file documents in folders you may add to.");
+        errors.add("folder_ids", crate::tr!("folders.youCanOnlyFileDocuments"));
         return Err(errors.into());
     }
 
@@ -64,8 +64,16 @@ pub async fn handler(
     .await?;
 
     let message = match folders.as_slice() {
-        [folder] => format!("{} was filed in {}.", document.original_filename, folder.name),
-        _ => format!("{} was filed in {} folders.", document.original_filename, folders.len()),
+        [folder] => crate::tr!(
+            "folders.documentFiledIn",
+            filename = document.original_filename,
+            folder = folder.name
+        ),
+        _ => crate::tr!(
+            "folders.documentFiledInFolders",
+            filename = document.original_filename,
+            count = folders.len()
+        ),
     };
 
     Ok(inertia.flash("message", Message::info(message)).back())

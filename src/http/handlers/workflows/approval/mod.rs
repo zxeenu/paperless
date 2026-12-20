@@ -245,8 +245,12 @@ async fn activate(workflow: &DocumentWorkflow, mut level: DocumentWorkflowLevel,
         &signatories,
         Notification {
             r#type: NotificationType::SignatureRequested,
-            title: "Your signature is needed".to_string(),
-            body: format!("“{}” is ready for your signature ({level_name}).", workflow.name),
+            title: crate::text!("notifications.yourSignatureIsNeeded"),
+            body: crate::text!(
+                "notifications.isReadyForYour",
+                workflow = workflow.name,
+                levelName = level_name
+            ),
             path: Some(review_page::path(workflow)),
         },
     )
@@ -277,8 +281,8 @@ async fn complete(workflow: &DocumentWorkflow, actor: &User) -> laravel::Result<
         &[workflow.created_by_user_id],
         Notification {
             r#type: NotificationType::WorkflowApproved,
-            title: "Workflow approved".to_string(),
-            body: format!("Everyone approved “{}”.", workflow.name),
+            title: crate::text!("notifications.workflowApproved2"),
+            body: crate::text!("notifications.everyoneApproved2", workflow = workflow.name),
             path: Some(approvals_page::path(workflow)),
         },
     )
@@ -346,8 +350,13 @@ async fn reject(
         &[workflow.created_by_user_id],
         Notification {
             r#type: NotificationType::WorkflowRejected,
-            title: "Workflow rejected".to_string(),
-            body: format!("{} rejected “{}”: {reason}", actor.name, workflow.name),
+            title: crate::text!("notifications.workflowRejected2"),
+            body: crate::text!(
+                "notifications.rejected2",
+                actor = actor.name,
+                workflow = workflow.name,
+                reason = reason
+            ),
             path: Some(approvals_page::path(workflow)),
         },
     )

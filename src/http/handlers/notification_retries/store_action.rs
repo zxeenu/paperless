@@ -24,13 +24,10 @@ pub async fn handler(
     user.authorize(NotificationSettingPolicy::manage, ()).await?;
 
     if !delivery.retry().await? {
-        laravel::abort!(
-            StatusCode::CONFLICT,
-            "Only a notification that failed can be sent again."
-        );
+        laravel::abort!(StatusCode::CONFLICT, crate::tr!("settings.onlyANotificationThat"));
     }
 
     Ok(inertia
-        .flash("message", Message::info("The notification will be sent again shortly."))
+        .flash("message", Message::info(crate::tr!("settings.theNotificationWillBe")))
         .back())
 }

@@ -31,11 +31,11 @@ pub async fn start_upload(
 ) -> laravel::Result<(StatusCode, Json<UploadResponse>)> {
     let mut errors = InvalidInput::new();
     if !LOGO_TYPES.contains(&request.content_type.as_str()) {
-        errors.add("content_type", "Logos must be PNG, JPEG, GIF, WebP or BMP images.");
+        errors.add("content_type", crate::tr!("organization.logosMustBePng"));
     } else if request.size_bytes <= 0 {
-        errors.add("size_bytes", "The image is empty.");
+        errors.add("size_bytes", crate::tr!("organization.theImageIsEmpty"));
     } else if request.size_bytes > MAX_LOGO_BYTES {
-        errors.add("size_bytes", "Logos can be at most 1 MB.");
+        errors.add("size_bytes", crate::tr!("organization.logosCanBeAt"));
     }
     if !errors.is_empty() {
         return Err(errors.into());

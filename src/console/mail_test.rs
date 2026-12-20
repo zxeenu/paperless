@@ -28,6 +28,7 @@ async fn mail_test(
 
     mail::to(Address::new(to.clone()))
         .send(NotificationEmail {
+            language: crate::i18n::ENGLISH.to_string(),
             subject: "Paperless test email".to_string(),
             body: format!("If you can read this, {} can send email.", config.app.name),
             url: Some(config.app.url.clone()),

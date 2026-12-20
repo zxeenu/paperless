@@ -39,7 +39,7 @@ pub async fn handler(session: Session, inertia: Inertia) -> laravel::Result<Resp
     Ok(inertia
         .flash(
             "message",
-            Message::info(format!("A new code is on its way to {}.", pending.email)),
+            Message::info(crate::tr!("auth.aNewCodeIs", email = pending.email)),
         )
         .back()
         .into_response())

@@ -104,7 +104,7 @@ pub async fn handler(viewer: Authenticated<User>, Query(filters): Query<UsersQue
     let mut refusals = Vec::with_capacity(users.len());
     for user in &users {
         refusals.push(if can_impersonate {
-            viewer.impersonation_refusal(user, tenant_id).await?.map(str::to_string)
+            viewer.impersonation_refusal(user, tenant_id).await?
         } else {
             None
         });

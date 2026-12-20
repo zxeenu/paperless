@@ -135,10 +135,7 @@ async fn retire_logo(
         .await?
         == 0
     {
-        laravel::abort!(
-            StatusCode::CONFLICT,
-            "The logo changed while it was being replaced. Try again."
-        );
+        laravel::abort!(StatusCode::CONFLICT, crate::tr!("organization.theLogoChangedWhile"));
     }
 
     Ok(())
@@ -160,7 +157,7 @@ impl TenantPolicy {
         allow_with(
             user,
             PermissionName::ManageOrganization,
-            "You aren't allowed to change the organization's details.",
+            "organization.notAllowedToChangeDetails",
         )
         .await
     }

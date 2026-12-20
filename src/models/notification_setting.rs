@@ -576,7 +576,7 @@ impl NotificationSettingPolicy {
         allow_with(
             user,
             PermissionName::ManageNotifications,
-            "You aren't allowed to manage the organization's notifications.",
+            "settings.notAllowedToManageNotifications",
         )
         .await
     }

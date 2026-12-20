@@ -240,16 +240,21 @@ async fn tell_about_removed(uploader: Option<uuid::Uuid>, filename: &str, remove
         return Ok(());
     };
 
-    let kinds: Vec<&str> = removed.iter().map(|kind| kind.describe()).collect();
+    let kinds: Vec<String> = removed
+        .iter()
+        .map(|kind| crate::i18n::translate(crate::i18n::current(), kind.describe(), &[]))
+        .collect();
     let list = match kinds.split_last() {
-        Some((last, [])) => last.to_string(),
-        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
+        Some((last, [])) => last.clone(),
+        Some((last, rest)) => crate::tr!("documents.listAnd", rest = rest.join(", "), last = last),
         None => return Ok(()),
     };
-    Message::info(format!(
-        "We removed {list} from {filename}, so it can't run anything when it's opened. Its pages are unchanged."
+    Message::info(crate::tr!(
+        "documents.weRemovedFromSo",
+        list = list,
+        filename = filename
     ))
-    .title("PDF made safe")
+    .title(crate::tr!("documents.pdfMadeSafe"))
     .send_to(user_id)
     .await
 }
@@ -275,12 +280,10 @@ pub async fn scan_failed(document: Document, error: &str) -> laravel::Result<()>
     }
 
     if let Some(user_id) = user_id {
-        Message::warning(format!(
-            "{filename} couldn't be checked for viruses yet, so it isn't available. It's tried again automatically."
-        ))
-        .title("Upload delayed")
-        .send_to(user_id)
-        .await?;
+        Message::warning(crate::tr!("documents.couldntBeCheckedFor", filename = filename))
+            .title(crate::tr!("documents.uploadDelayed"))
+            .send_to(user_id)
+            .await?;
     }
 
     Ok(())
@@ -328,16 +331,18 @@ async fn quarantine(document: Document, malware: String) -> laravel::Result<()> 
             &[user_id],
             Notification {
                 r#type: NotificationType::UploadFailed,
-                title: format!("{filename} was refused"),
-                body: format!(
-                    "The virus check found {malware} in {filename}, so it was removed and isn't available to anyone. If you didn't expect this, check the computer it came from."
+                title: crate::text!("notifications.wasRefused2", filename = filename),
+                body: crate::text!(
+                    "notifications.theVirusCheckFound",
+                    malware = malware,
+                    filename = filename
                 ),
                 path: (kind == DocumentKind::Document).then(documents_page::path),
             },
         )
         .await?;
     }
-    let why = format!("The virus check found {malware} in it, so it wasn't saved.");
+    let why = crate::tr!("documents.virusFoundNotSaved", malware = malware);
     turned_away(document_id, tenant_id, kind, user_id, why).await?;
 
     let days = laravel::config().section::<ClamAv>().quarantine_retention_days;
@@ -385,16 +390,20 @@ pub async fn refuse(document: Document, reason: String) -> laravel::Result<()> {
     storage::delete(&document.storage_key).await?;
 
     if let Some(user_id) = document.created_by_user_id {
-        Message::error(format!(
-            "{} {reason}, so it wasn't uploaded.",
-            document.original_filename
+        Message::error(crate::tr!(
+            "documents.soItWasntUploaded",
+            filename = document.original_filename,
+            reason = crate::i18n::refusal(crate::i18n::current(), &reason)
         ))
-        .title("Upload refused")
+        .title(crate::tr!("documents.uploadRefused"))
         .send_to(user_id)
         .await?;
     }
 
-    let why = format!("It {reason}, so it wasn't saved.");
+    let why = crate::tr!(
+        "documents.itWasntSaved",
+        reason = crate::i18n::refusal(crate::i18n::current(), &reason)
+    );
     turned_away(
         document.id,
         document.tenant_id,
@@ -454,11 +463,8 @@ pub async fn abandon(document: Document) -> laravel::Result<()> {
             &[user_id],
             Notification {
                 r#type: NotificationType::UploadFailed,
-                title: format!("{} wasn't uploaded", document.original_filename),
-                body: format!(
-                    "The upload of {} never finished, so it was removed. Upload it again if you still need it.",
-                    document.original_filename
-                ),
+                title: crate::text!("notifications.wasntUploaded2", filename = document.original_filename),
+                body: crate::text!("notifications.theUploadOfNever", filename = document.original_filename),
                 path: (document.kind == DocumentKind::Document).then(documents_page::path),
             },
         )

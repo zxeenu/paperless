@@ -270,10 +270,6 @@ function MobileDocumentRow({
                             </Text>
                         </Box>
                     </Group>
-
-                    <Group justify="flex-end">
-                        <ActionMenu item={document} sections={actions} label={t("actions.label")} />
-                    </Group>
                 </Group>
 
                 <Group justify="space-between" align="center">
@@ -283,6 +279,8 @@ function MobileDocumentRow({
                         {formatDate(document.upload_started)}
                     </Text>
                 </Group>
+
+                <ActionMenu item={document} sections={actions} label={t("actions.label")} />
 
                 <Box>
                     <Text size="xs" c="dimmed" mb={5}>
@@ -300,7 +298,7 @@ export default function Documents(props: PageProps) {
     const { t } = useTranslation("documents");
     const isMobile = useMediaQuery("(max-width: 48em)");
     const { tenant_id: tenantId } = useSharedPageProps();
-    const [uploadOpened, setUploadOpened] = useState(false);
+    const [uploadOpened, setUploadOpened] = useState(props.opens_upload);
     // Files dropped on the page, listed in the drawer it opens.
     const [droppedFiles, setDroppedFiles] = useState<File[]>([]);
 
@@ -328,6 +326,15 @@ export default function Documents(props: PageProps) {
     function closeUpload() {
         setUploadOpened(false);
         setDroppedFiles([]);
+        // Opened from a link (`?upload=true`): drop the flag, so reloading the page doesn't reopen it.
+        if (props.opens_upload) {
+            router.replace({
+                url: url.GET("/documents", { params: { query: { page: props.current_page } } }),
+                props: (current) => ({ ...current, opens_upload: false }),
+                preserveScroll: true,
+                preserveState: true,
+            });
+        }
     }
 
     async function openBuilder(document: Document) {
@@ -437,6 +444,7 @@ export default function Documents(props: PageProps) {
             actions: [
                 {
                     key: "view-approvals",
+                    primary: true,
                     label: t("actions.viewApprovals"),
                     icon: <IconChecklist size={16} />,
                     color: "blue",
@@ -452,6 +460,7 @@ export default function Documents(props: PageProps) {
                 },
                 {
                     key: "configure-workflow",
+                    primary: true,
                     label: t("actions.configureWorkflow"),
                     icon: <IconEdit size={16} />,
                     hidden: (document) => Boolean(document.draft_workflow_id),
@@ -482,6 +491,7 @@ export default function Documents(props: PageProps) {
                 },
                 {
                     key: "start-workflow",
+                    primary: true,
                     label: t("actions.startWorkflow"),
                     icon: <IconPlayerPlay size={16} />,
                     color: "teal",
@@ -492,14 +502,12 @@ export default function Documents(props: PageProps) {
                     run: async (document) => {
                         if (!document.draft_workflow_id) return;
 
-                        const started = await startWorkflow({
+                        await startWorkflow({
                             id: document.draft_workflow_id,
                             subject: t("actions.workflowSubject", {
                                 name: document.original_filename,
                             }),
                         });
-
-                        if (started) router.reload();
                     },
                 },
                 {

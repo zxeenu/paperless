@@ -43,9 +43,9 @@ pub async fn handler(
 ) -> laravel::Result<(StatusCode, Json<UploadResponse>)> {
     let mut errors = InvalidInput::new();
     if request.size_bytes <= 0 {
-        errors.add("size_bytes", "The image is empty.");
+        errors.add("size_bytes", crate::tr!("signatures.theImageIsEmpty"));
     } else if request.size_bytes > MAX_SIGNATURE_BYTES {
-        errors.add("size_bytes", "Your signature must be 1 MB or smaller.");
+        errors.add("size_bytes", crate::tr!("signatures.yourSignatureMustBe"));
     }
     if !errors.is_empty() {
         return Err(errors.into());

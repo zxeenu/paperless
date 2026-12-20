@@ -109,7 +109,7 @@ pub async fn handler(
                 .map(|participant| (participant, level))
         })
         .max_by_key(|(_, level)| level.status == WorkflowLevelStatus::Active)
-        .ok_or_else(|| laravel::abort_with(StatusCode::FORBIDDEN, "You aren't a signatory in this workflow."))?;
+        .ok_or_else(|| laravel::abort_with(StatusCode::FORBIDDEN, crate::tr!("workflows.youArentASignatoryIn")))?;
 
     let document = Document::scoped(workflow.tenant_id)
         .find_or_fail(workflow.original_document_id)

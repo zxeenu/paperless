@@ -21,5 +21,7 @@ pub async fn handler(user: Authenticated<User>, inertia: Inertia) -> laravel::Re
     let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     Tenant::find_or_fail(tenant_id).await?.remove_logo(&user).await?;
 
-    Ok(inertia.flash("message", Message::info("The logo was removed.")).back())
+    Ok(inertia
+        .flash("message", Message::info(crate::tr!("organization.theLogoWasRemoved")))
+        .back())
 }

@@ -42,9 +42,9 @@ pub async fn handler(
         errors.add(
             "code",
             match problem {
-                CodeProblem::TooManyAttempts => "Too many wrong codes. Send a new one.",
-                CodeProblem::Expired => "This code has expired. Send a new one.",
-                CodeProblem::Wrong => "That code isn't right. Check the message from the bot and try again.",
+                CodeProblem::TooManyAttempts => crate::tr!("settings.tooManyWrongCodes"),
+                CodeProblem::Expired => crate::tr!("settings.codeExpired"),
+                CodeProblem::Wrong => crate::tr!("settings.telegramCodeWrong"),
             },
         );
         return Err(errors.into());
@@ -59,5 +59,7 @@ pub async fn handler(
     )
     .await?;
 
-    Ok(inertia.flash("message", Message::info("Telegram is connected.")).back())
+    Ok(inertia
+        .flash("message", Message::info(crate::tr!("settings.telegramIsConnected2")))
+        .back())
 }

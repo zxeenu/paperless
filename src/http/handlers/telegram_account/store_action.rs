@@ -41,10 +41,7 @@ pub async fn handler(
             .all(|character| character.is_ascii_alphanumeric() || character == '_');
     if !valid {
         let mut errors = InvalidInput::new();
-        errors.add(
-            "username",
-            "That isn't a Telegram username: 5 to 32 letters, digits and underscores, such as @ada_lovelace.",
-        );
+        errors.add("username", crate::tr!("settings.thatIsntATelegram"));
         return Err(errors.into());
     }
 
@@ -53,9 +50,7 @@ pub async fn handler(
     Ok(inertia
         .flash(
             "message",
-            Message::info(format!(
-                "Now open @{bot} in Telegram and press Start, then come back here."
-            )),
+            Message::info(crate::tr!("settings.nowOpenInTelegram", bot = bot)),
         )
         .back())
 }

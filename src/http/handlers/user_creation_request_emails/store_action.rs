@@ -28,10 +28,7 @@ pub async fn handler(
     viewer.authorize(UserPolicy::manage, ()).await?;
 
     if !invitation.is_open() {
-        laravel::abort!(
-            StatusCode::CONFLICT,
-            "This invitation was already used, revoked or has expired."
-        );
+        laravel::abort!(StatusCode::CONFLICT, crate::tr!("users.thisInvitationWasAlready"));
     }
 
     let tenant = Tenant::find_or_fail(invitation.tenant_id).await?;
@@ -42,7 +39,7 @@ pub async fn handler(
     Ok(inertia
         .flash(
             "message",
-            Message::info(format!("The invitation to {} was sent again.", invitation.email)),
+            Message::info(crate::tr!("users.theInvitationToWasSent", email = invitation.email)),
         )
         .back())
 }

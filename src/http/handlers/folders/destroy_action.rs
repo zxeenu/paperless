@@ -29,7 +29,7 @@ pub async fn handler(
 
     inertia.flash(
         "message",
-        Message::info(format!("The {} folder was deleted.", folder.name)),
+        Message::info(crate::tr!("folders.theFolderWasDeleted", folder = folder.name)),
     );
 
     Ok(redirect!(super::folders_page::handler))

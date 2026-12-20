@@ -45,6 +45,9 @@ pub async fn handler(
     role.sync_permissions(&request.permissions, user.id).await?;
 
     Ok(inertia
-        .flash("message", Message::info(format!("The {} role was created.", role.name)))
+        .flash(
+            "message",
+            Message::info(crate::tr!("users.theRoleWasCreated", role = role.name)),
+        )
         .back())
 }

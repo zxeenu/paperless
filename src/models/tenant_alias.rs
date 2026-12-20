@@ -48,8 +48,7 @@ impl TenantAlias {
         if !missing.is_empty() {
             laravel::abort!(
                 laravel::http::StatusCode::CONFLICT,
-                "The organization's name in {} is needed first, since signed copies record it: someone who manages the organization can add it on the Organization page.",
-                Language::names(&missing)
+                crate::tr!("organization.nameNeededFirst", languages = Language::names(&missing))
             );
         }
 

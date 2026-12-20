@@ -31,7 +31,7 @@ export default function VerificationsIndex() {
                 description={t("verifications.description")}
             />
 
-            <Paper withBorder radius="md" p="lg" maw={760}>
+            <Paper withBorder radius="md" p="xl" w="100%" maw={880} mx="auto">
                 <PdfVerifier check={check}>
                     {(answer) => (
                         <Stack gap="sm">

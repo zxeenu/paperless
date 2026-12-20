@@ -2,7 +2,7 @@ import "../css/app.css";
 
 import { createInertiaApp, router } from "@inertiajs/react";
 import { configureEcho } from "@laravel/echo-react";
-import { createTheme, DirectionProvider, MantineProvider } from "@mantine/core";
+import { Badge, createTheme, DirectionProvider, MantineProvider } from "@mantine/core";
 import { ModalsProvider } from "@mantine/modals";
 import { Notifications } from "@mantine/notifications";
 import { NavigationProgress } from "@mantine/nprogress";
@@ -40,6 +40,17 @@ const queryClient = new QueryClient();
 // lines, so the marks above and below the letters aren't cut off where a box clips its content.
 const THAANA_LINE_HEIGHT = "1.8";
 const THAANA_HEADING_LINE_HEIGHT = "1.6";
+// Badges draw Thaana from a larger face ("Faseyha Badge", see i18n/index.ts) to match their Latin
+// capitals, and get two pixels more height for the marks above and below the letters.
+const THAANA_BADGE_FONT =
+    '"Faseyha Badge", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+const THAANA_BADGE_HEIGHTS: Record<string, string> = {
+    xs: "1.125rem",
+    sm: "1.25rem",
+    md: "1.375rem",
+    lg: "1.75rem",
+    xl: "2.125rem",
+};
 const theme =
     language === "dv"
         ? createTheme({
@@ -55,6 +66,18 @@ const theme =
                           { lineHeight: THAANA_HEADING_LINE_HEIGHT },
                       ]),
                   ),
+              },
+              components: {
+                  Badge: Badge.extend({
+                      styles: { root: { fontFamily: THAANA_BADGE_FONT } },
+                      vars: (_theme, props) => {
+                          const height =
+                              THAANA_BADGE_HEIGHTS[
+                                  typeof props.size === "string" ? props.size : "md"
+                              ];
+                          return { root: height ? { "--badge-height": height } : {} };
+                      },
+                  }),
               },
           })
         : undefined;
@@ -100,7 +123,11 @@ void createInertiaApp({
                 <DirectionProvider initialDirection={direction} detectDirection={false}>
                     <MantineProvider defaultColorScheme="auto" theme={theme}>
                         <ModalsProvider>
-                            <Notifications position="bottom-left" limit={3} />
+                            {/* At the start of the reading direction: bottom left, or bottom right in Dhivehi. */}
+                            <Notifications
+                                position={direction === "rtl" ? "bottom-right" : "bottom-left"}
+                                limit={3}
+                            />
                             <NavigationProgress />
                             <App {...props} />
                         </ModalsProvider>

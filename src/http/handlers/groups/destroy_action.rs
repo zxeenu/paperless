@@ -33,7 +33,7 @@ pub async fn handler(
     Ok(inertia
         .flash(
             "message",
-            Message::info(format!("The {} group was deleted.", group.name)),
+            Message::info(crate::tr!("users.theGroupWasDeleted", group = group.name)),
         )
         .back())
 }

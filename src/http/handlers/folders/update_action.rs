@@ -44,7 +44,7 @@ pub async fn handler(
     Ok(inertia
         .flash(
             "message",
-            Message::info(format!("The folder is now called {}.", folder.name)),
+            Message::info(crate::tr!("folders.theFolderIsNow", folder = folder.name)),
         )
         .back())
 }

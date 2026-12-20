@@ -2,13 +2,15 @@
 {% import "laravel::mail.components" as mail %}
 
 {% block content %}
-    <h1>Your sign-in email was changed</h1>
-    <p>Hi {{ name }},</p>
-    <p>The email you sign in to Paperless with was changed to {{ new_email }} by {{ by }} on {{ at }}. This address no longer works for signing in or resetting your password.</p>
+    <div dir="{{ direction() }}">
+        <h1>{{ t("mail.emailChangedHeading") }}</h1>
+        <p>{{ t("mail.hi", name=name) }}</p>
+        <p>{{ t("mail.emailChangedBody", newEmail=new_email, by=by, at=at) }}</p>
+    </div>
 {% endblock %}
 
 {% block subcopy %}
     {% call mail.subcopy() %}
-        If you didn't expect this, tell your organization's administrator straight away: whoever has the new address can take over your account.
+        <div dir="{{ direction() }}">{{ t("mail.emailChangedWarning") }}</div>
     {% endcall %}
 {% endblock %}

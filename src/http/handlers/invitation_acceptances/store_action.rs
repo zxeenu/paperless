@@ -39,10 +39,7 @@ pub async fn handler(Params(token): Params<String>, form: ValidRequest<AcceptInv
 
     let refused = || {
         let mut errors = InvalidInput::new();
-        errors.add(
-            "invitation",
-            "This invitation can't be used. Ask whoever invited you to send a new one.",
-        );
+        errors.add("invitation", crate::tr!("users.thisInvitationCantBe"));
         Err(errors.into())
     };
     let Some(invitation) = open_invitation(&token).await? else {
@@ -54,10 +51,10 @@ pub async fn handler(Params(token): Params<String>, form: ValidRequest<AcceptInv
     if !has_account && (name.is_empty() || form.password.is_none()) {
         let mut errors = InvalidInput::new();
         if name.is_empty() {
-            errors.add("name", "Enter your name.");
+            errors.add("name", crate::tr!("users.enterYourName2"));
         }
         if form.password.is_none() {
-            errors.add("password", "Choose a password.");
+            errors.add("password", crate::tr!("users.chooseAPassword2"));
         }
         return Err(errors.into());
     }
@@ -73,9 +70,9 @@ pub async fn handler(Params(token): Params<String>, form: ValidRequest<AcceptInv
     WorkflowChanged::announce_for_signatory(invitation.tenant_id, user.id).await;
 
     let status = if has_account {
-        "You've joined. Sign in with your account as usual."
+        crate::tr!("users.youveJoined")
     } else {
-        "Your account is ready. Sign in with your email and the password you chose."
+        crate::tr!("users.yourAccountIsReady")
     };
 
     Ok(redirect!(login_page::handler).with("status", status))

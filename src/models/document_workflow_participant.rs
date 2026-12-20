@@ -53,8 +53,8 @@ pub enum CantSign {
 impl CantSign {
     pub fn describe(self) -> &'static str {
         match self {
-            Self::NotMember => "removed from the organization",
-            Self::Disabled => "account disabled",
+            Self::NotMember => "workflows.cantSign.notMember",
+            Self::Disabled => "workflows.cantSign.disabled",
         }
     }
 }

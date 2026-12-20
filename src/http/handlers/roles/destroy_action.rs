@@ -35,6 +35,9 @@ pub async fn handler(
         .await?;
 
     Ok(inertia
-        .flash("message", Message::info(format!("The {} role was deleted.", role.name)))
+        .flash(
+            "message",
+            Message::info(crate::tr!("users.theRoleWasDeleted", role = role.name)),
+        )
         .back())
 }

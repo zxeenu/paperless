@@ -47,6 +47,9 @@ pub async fn handler(
     .await?;
 
     Ok(inertia
-        .flash("message", Message::info(format!("The {} group was saved.", group.name)))
+        .flash(
+            "message",
+            Message::info(crate::tr!("users.theGroupWasSaved", group = group.name)),
+        )
         .back())
 }

@@ -7,6 +7,7 @@ pub mod events;
 pub mod features;
 pub mod grants;
 pub mod http;
+pub mod i18n;
 pub mod impersonation;
 pub mod jobs;
 pub mod listeners;

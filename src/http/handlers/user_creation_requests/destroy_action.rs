@@ -26,10 +26,7 @@ pub async fn handler(
     viewer.authorize(UserPolicy::manage, ()).await?;
 
     if !invitation.is_open() {
-        laravel::abort!(
-            StatusCode::CONFLICT,
-            "This invitation was already used, revoked or has expired."
-        );
+        laravel::abort!(StatusCode::CONFLICT, crate::tr!("users.thisInvitationWasAlready"));
     }
 
     invitation.revoke(viewer.id).await?;
@@ -37,7 +34,7 @@ pub async fn handler(
     Ok(inertia
         .flash(
             "message",
-            Message::info(format!("The invitation to {} was revoked.", invitation.email)),
+            Message::info(crate::tr!("users.theInvitationToWas", email = invitation.email)),
         )
         .back())
 }

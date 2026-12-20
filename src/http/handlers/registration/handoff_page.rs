@@ -22,10 +22,7 @@ pub async fn handler(auth: Auth<User>, Params(token): Params<String>) -> laravel
     }
 
     let Some(handoff) = redeem_handoff(&token).await? else {
-        laravel::abort!(
-            StatusCode::NOT_FOUND,
-            "This sign-in link has expired or was already used. Sign in with your email and password."
-        );
+        laravel::abort!(StatusCode::NOT_FOUND, crate::tr!("auth.thisSignInLink"));
     };
 
     if current_tenant_id() != Some(handoff.tenant_id)

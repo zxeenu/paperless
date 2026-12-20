@@ -48,17 +48,17 @@ pub async fn handler(
 
     let reason = input.reason.trim().to_string();
     if reason.is_empty() {
-        laravel::abort!(StatusCode::UNPROCESSABLE_ENTITY, "Give a reason for removing them.");
+        laravel::abort!(StatusCode::UNPROCESSABLE_ENTITY, crate::tr!("workflows.giveAReasonFor"));
     }
 
     let message = match input.replacement_user_id {
         Some(replacement) => {
             replace(workflow.id, &user, participant_id, replacement, reason).await?;
-            "Signatory replaced. Everyone affected was told; the new signatory can sign once their boxes are placed."
+            crate::tr!("workflows.signatoryReplaced")
         }
         None => {
             remove(workflow.id, &user, participant_id, reason).await?;
-            "Signatory removed. They and the creator were told."
+            crate::tr!("workflows.signatoryRemoved")
         }
     };
 

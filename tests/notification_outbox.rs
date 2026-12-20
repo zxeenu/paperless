@@ -52,8 +52,13 @@ async fn on_telegram() -> laravel::Result<(Tenant, User)> {
 fn signature_requested() -> Notification {
     Notification {
         r#type: NotificationType::SignatureRequested,
-        title: "Your signature is needed".to_string(),
-        body: "Ada asked you to sign “contract.pdf”.".to_string(),
+        title: app::text!("notifications.yourSignatureIsNeeded"),
+        body: app::text!(
+            "notifications.askedYouToSign",
+            actor = "Ada",
+            filename = "contract.pdf",
+            levelName = "Level 1"
+        ),
         path: None,
     }
 }

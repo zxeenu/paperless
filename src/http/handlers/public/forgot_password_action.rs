@@ -44,8 +44,5 @@ pub async fn handler(passwords: Passwords<User>, form: ValidRequest<ForgotPasswo
     }
 
     // The same answer either way, so this page doesn't reveal who has an account here...
-    Ok(redirect!(forgot_password_page::handler).with(
-        "status",
-        "If that email belongs to an account here, a link to reset its password is on its way.",
-    ))
+    Ok(redirect!(forgot_password_page::handler).with("status", crate::tr!("auth.resetLinkOnItsWay")))
 }

@@ -327,8 +327,8 @@ async fn lists_show_only_the_current_organization(app: Application) -> laravel::
         &[w.ada.id],
         Notification {
             r#type: NotificationType::SignatureRequested,
-            title: "B's news".to_string(),
-            body: "Only for B.".to_string(),
+            title: app::text!("notifications.workflowApproved2"),
+            body: app::text!("notifications.everyoneApproved2", workflow = "B's contract"),
             path: None,
         },
     )

@@ -2903,6 +2903,8 @@ export interface components {
              *     `None` for no limit; the workflow builder offers 3, or this if it's less.
              */
             max_sla_days?: number | null;
+            /** @description Whether the page opens with the upload drawer showing (`?upload=true`). */
+            opens_upload: boolean;
         };
         /** @description What a signatory reviews before signing. */
         ElectronicSignatureReview: {
@@ -6065,6 +6067,8 @@ export interface operations {
         parameters: {
             query?: {
                 page?: number;
+                /** @description Opens the upload drawer, for links from elsewhere that start with an upload. */
+                upload?: boolean;
             };
             header?: never;
             path?: never;

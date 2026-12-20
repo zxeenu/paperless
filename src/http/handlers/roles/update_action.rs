@@ -69,6 +69,9 @@ pub async fn handler(
     role.sync_permissions(&permissions, user.id).await?;
 
     Ok(inertia
-        .flash("message", Message::info(format!("The {} role was saved.", role.name)))
+        .flash(
+            "message",
+            Message::info(crate::tr!("users.theRoleWasSaved", role = role.name)),
+        )
         .back())
 }

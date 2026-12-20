@@ -1,0 +1,9 @@
+{
+    "notYourSignature": "This isn't your saved signature.",
+    "signatureNotSaved": "Signature not saved",
+    "signaturesMustBeSmallPngs": "Signatures must be PNG images of 1 MB or less.",
+    "theImageIsEmpty": "The image is empty.",
+    "theSignatureWasRefused": "The signature {{reason}}.",
+    "yourSignatureIsSaved": "Your signature is saved.",
+    "yourSignatureMustBe": "Your signature must be 1 MB or smaller."
+}

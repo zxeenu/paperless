@@ -44,12 +44,16 @@ pub async fn ensure_slas_fit(tenant_id: uuid::Uuid, levels: &[SaveWorkflowLevel]
         let field = format!("levels.{index}.sla_days");
         match level.sla_days {
             Some(days) if days < 1 => {
-                errors.add(field, "Give at least 1 day, or leave it empty.");
+                errors.add(field, crate::tr!("workflows.giveAtLeast1"));
             }
             Some(days) if days > max => {
                 errors.add(
                     field,
-                    format!("Give at most {max} {}.", if max == 1 { "day" } else { "days" }),
+                    if max == 1 {
+                        crate::tr!("workflows.giveAtMostOneDay")
+                    } else {
+                        crate::tr!("workflows.giveAtMostDays", max = max)
+                    },
                 );
             }
             _ => {}
@@ -85,9 +89,9 @@ pub async fn ensure_signatories_are_members(
             let field = format!("levels.{level_index}.user_ids.{user_index}");
 
             if !members.contains(user_id) {
-                errors.add(field, "This signatory is not a member of the organization.");
+                errors.add(field, crate::tr!("workflows.thisSignatoryIsNot"));
             } else if !seen.insert(*user_id) {
-                errors.add(field, "This signatory is already in another level.");
+                errors.add(field, crate::tr!("workflows.thisSignatoryIsAlready"));
             }
         }
     }

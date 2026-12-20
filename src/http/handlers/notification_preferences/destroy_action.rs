@@ -30,10 +30,10 @@ pub async fn handler(
     Ok(inertia
         .flash(
             "message",
-            Message::info(format!(
-                "{} by {} follows the organization again.",
-                r#type.label(),
-                channel.label().to_lowercase()
+            Message::info(crate::tr!(
+                "settings.byFollowsTheOrganization",
+                notification = r#type.label(),
+                channel = channel.label().to_lowercase()
             )),
         )
         .back())

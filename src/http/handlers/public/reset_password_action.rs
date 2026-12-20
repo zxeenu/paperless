@@ -41,7 +41,7 @@ pub async fn handler(passwords: Passwords<User>, form: ValidRequest<ResetPasswor
 
     if !usable_here {
         let mut errors = InvalidInput::new();
-        errors.add("email", "This password reset token is invalid.");
+        errors.add("email", crate::tr!("auth.thisPasswordResetToken"));
         return Err(errors.into());
     }
 
@@ -50,5 +50,5 @@ pub async fn handler(passwords: Passwords<User>, form: ValidRequest<ResetPasswor
         UserLog::record(user.id, None, Some(user.id), "password.reset", None).await?;
     }
 
-    Ok(redirect!(login_page::handler).with("status", "Your password has been reset. Sign in with it."))
+    Ok(redirect!(login_page::handler).with("status", crate::tr!("auth.passwordReset")))
 }

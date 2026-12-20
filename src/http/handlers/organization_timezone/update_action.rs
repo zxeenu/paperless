@@ -37,7 +37,7 @@ pub async fn handler(
     let timezone = request.timezone.trim();
     if !Tenant::is_timezone(timezone) {
         let mut errors = InvalidInput::new();
-        errors.add("timezone", "Choose a timezone from the list.");
+        errors.add("timezone", crate::tr!("organization.chooseATimezoneFrom"));
         return Err(errors.into());
     }
 
@@ -48,7 +48,10 @@ pub async fn handler(
     Ok(inertia
         .flash(
             "message",
-            Message::info(format!("The organization's timezone is now {timezone}.")),
+            Message::info(crate::tr!(
+                "organization.theOrganizationsTimezoneIs",
+                timezone = timezone
+            )),
         )
         .back())
 }
