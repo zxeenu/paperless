@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- After you sign in, your browser's Back button no longer takes you back to the sign-in page.
+
 - Creating an organization now opens over the home page, step by step, and closing it takes you back to where you were.
 
 - New organizations can choose to work in Dhivehi as they sign up, giving their names in Dhivehi and choosing Dhivehi audit trails and notifications, ready from the first day.

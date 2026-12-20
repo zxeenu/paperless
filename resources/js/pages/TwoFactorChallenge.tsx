@@ -32,7 +32,10 @@ export default function TwoFactorChallenge({ organization_name, logo_url }: Page
         form.transform((data) =>
             useRecovery ? { recovery_code: data.recovery_code } : { code: data.code },
         );
-        form.post(url.POST("/two-factor-challenge"), { onError: () => form.reset() });
+        form.post(url.POST("/two-factor-challenge"), {
+            replace: true,
+            onError: () => form.reset(),
+        });
     }
 
     function switchMode() {

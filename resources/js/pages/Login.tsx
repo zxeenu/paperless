@@ -49,7 +49,8 @@ export default function Login({
 
     function submit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        post(url.POST("/login"));
+        // In place of this page, so Back doesn't return to it once signed in.
+        post(url.POST("/login"), { replace: true });
     }
 
     return (
