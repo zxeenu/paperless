@@ -168,6 +168,16 @@ impl DocumentWorkflowAuditLog {
         if let Some(level) = metadata.get("level").and_then(serde_json::Value::as_i64) {
             details.push(fill("Level {0}", &[&level.to_string()]));
         }
+        if let Some(deadline) = metadata
+            .get("deadline_at")
+            .and_then(serde_json::Value::as_str)
+            .and_then(|deadline| deadline.parse::<Timestamp>().ok())
+        {
+            details.push(fill(
+                "Deadline {0}",
+                &[&deadline.strftime("%Y-%m-%d %H:%M UTC").to_string()],
+            ));
+        }
         if let Some(reason) = metadata.get("reason").and_then(serde_json::Value::as_str) {
             details.push(fill("Reason: {0}", &[reason]));
         }

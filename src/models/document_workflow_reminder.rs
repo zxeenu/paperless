@@ -27,6 +27,8 @@ pub struct DocumentWorkflowReminder {
     /// When it stopped applying: its signatory decided or was removed, or the workflow ended.
     /// Unsent, it never goes out; sent or not, its deadline no longer stands.
     pub cancelled_at: Option<Timestamp>,
+    /// When the workflow's history recorded the deadline passing while it still stood.
+    pub deadline_passed_at: Option<Timestamp>,
 
     pub created_at: Timestamp,
     pub updated_at: Timestamp,

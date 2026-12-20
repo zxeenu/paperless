@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A workflow's history, and its signed copy's audit trail, now show when a signatory was reminded and when a deadline passed.
+
 - Workflow lists can be sorted by the soonest deadline, so the most urgent signatures come first.
 
 - Platform administrators have a Logs page with the app's warnings and errors, by day and service, searchable and filterable by level.

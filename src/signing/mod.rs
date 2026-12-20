@@ -601,6 +601,8 @@ fn described(action: &str) -> Option<&'static str> {
         "level.activated" => "{0} completed a level, and the next one started",
         "workflow.approved" => "{0} gave the final approval",
         "workflow.signed_document_created" => "{0} made the signed copy",
+        "reminder.sent" => "{0} reminded a signatory",
+        "deadline.passed" => "A signatory's deadline passed",
         _ => return None,
     })
 }

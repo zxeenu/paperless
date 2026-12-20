@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Signature reminders and passed deadlines in the workflow's history: `SendSignatureReminders` records `reminder.sent` and, once per signatory, `deadline.passed` (new `document_workflow_reminders.deadline_passed_at`, added to the create migration; run `migrate:fresh` in development), shown on the approvals page and in the signed copy's audit trail.
 - Sorting workflow lists by deadline: `?sort=deadline` on `/workflows` and `/organization/workflows` (`WorkflowSort`), soonest deadline first and workflows without one last, with a sort select beside the search.
 - Platform Logs page (`GET /platform/logs`): the drained log files by day and service, a file's entries newest first with level and text filters and each entry's request, error and causes with its JSON in a collapsible viewer (`@mantine/code-highlight`), and "Copy latest now" (`POST /platform/log-drains`).
 - `logs:drain`, every 15 minutes: copies log files (`LOG_DRAIN_SOURCE`, default `storage/logs`) to `logs/` in the app's bucket when new or grown, and deletes copies past `LOG_DRAIN_DAYS` (default 90). Production mounts each service's logs volume read-only into the scheduler (`storage/drain/<service>`), so files land at `logs/<service>/`.

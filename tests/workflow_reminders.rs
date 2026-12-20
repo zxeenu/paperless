@@ -738,3 +738,56 @@ async fn workflow_lists_sort_by_the_soonest_deadline(app: Application) -> larave
 
     Ok(())
 }
+
+async fn history_of(workflow: &DocumentWorkflow, action: &str) -> laravel::Result<Vec<DocumentWorkflowAuditLog>> {
+    DocumentWorkflowAuditLog::query()
+        .filter(DocumentWorkflowAuditLog::document_workflow_id.eq(workflow.id) & DocumentWorkflowAuditLog::action.eq(action))
+        .order_by(DocumentWorkflowAuditLog::created_at.asc())
+        .get()
+        .await
+}
+
+#[laravel::test]
+async fn reminders_and_passed_deadlines_go_in_the_workflows_history(app: Application) -> laravel::Result<()> {
+    let setup = setup().await?;
+    let workflow = started(&app, &setup, json!(2), json!(null)).await?;
+    let deadline = reminder_of(&workflow, &setup.first)
+        .await?
+        .expect("level 1 has a time to sign")
+        .deadline_at;
+
+    // Half-way: both in level 1 are reminded, and the history says so, by Paperless.
+    app.travel(25.hours());
+    app.job(SendSignatureReminders).await.assert_succeeded();
+    let reminded = history_of(&workflow, "reminder.sent").await?;
+    assert_eq!(reminded.len(), 2);
+    assert!(reminded.iter().all(|entry| entry.actor().is_none()));
+    let details = reminded[0].details();
+    assert!(details.iter().any(|line| line.contains(&setup.first.email) || line.contains(&setup.second.email)));
+    assert!(details.contains(&"Level 1".to_string()));
+    assert!(details.contains(&format!("Deadline {}", deadline.strftime("%Y-%m-%d %H:%M UTC"))));
+    assert!(history_of(&workflow, "deadline.passed").await?.is_empty());
+
+    // One decides in time; the other's deadline passes, recorded once however often the job runs.
+    decide(&app, &setup, &workflow, &setup.first, json!({ "decision": "approve" }))
+        .await
+        .assert_ok();
+    app.travel(24.hours());
+    app.job(SendSignatureReminders).await.assert_succeeded();
+    app.job(SendSignatureReminders).await.assert_succeeded();
+    let passed = history_of(&workflow, "deadline.passed").await?;
+    assert_eq!(passed.len(), 1);
+    assert!(passed[0].details().iter().any(|line| line.contains(&setup.second.email)));
+    assert!(reminder_of(&workflow, &setup.second).await?.expect("scheduled").deadline_passed_at.is_some());
+
+    // The approvals page shows both, as Paperless's.
+    app.get(format!("/workflows/{}/approvals", workflow.id))
+        .header("Host", &setup.tenant.domain)
+        .acting_as(&setup.owner)
+        .await
+        .assert_inertia()
+        .equals("history.0.action", "deadline.passed")
+        .equals("history.0.actor_name", Value::Null);
+
+    Ok(())
+}

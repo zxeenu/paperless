@@ -16,6 +16,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.timestamp("deadline_at");
             table.timestamp("sent_at").nullable();
             table.timestamp("cancelled_at").nullable();
+            // When the workflow's history recorded the deadline passing, so it's recorded once.
+            table.timestamp("deadline_passed_at").nullable();
 
             table.timestamps();
 
