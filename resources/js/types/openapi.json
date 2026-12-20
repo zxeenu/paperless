@@ -9704,6 +9704,279 @@
                 }
             }
         },
+        "/platform/log-drains": {
+            "post": {
+                "operationId": "platform.logDrains.storeAction.handler",
+                "tags": ["StoreAction"],
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/logs": {
+            "get": {
+                "operationId": "logsPage.handler",
+                "tags": ["LogsPage"],
+                "parameters": [
+                    {
+                        "name": "file",
+                        "in": "query",
+                        "description": "The file to show, as listed in `files`; the newest when missing.",
+                        "schema": {
+                            "type": ["string", "null"]
+                        }
+                    },
+                    {
+                        "name": "level",
+                        "in": "query",
+                        "description": "`error` for errors only, `warn` for warnings only.",
+                        "schema": {
+                            "type": ["string", "null"]
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "description": "Matches anywhere in an entry's line.",
+                        "schema": {
+                            "type": "string",
+                            "default": ""
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LogsPageProps"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/platform/memberships/{tenant_user}": {
             "delete": {
                 "operationId": "platform.memberships.destroyAction.handler",
@@ -12852,6 +13125,135 @@
                         }
                     }
                 },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/test-error": {
+            "get": {
+                "operationId": "platform.testErrors.showAction.handler",
+                "tags": ["ShowAction"],
+                "parameters": [
+                    {
+                        "name": "panic",
+                        "in": "query",
+                        "description": "Panic rather than return an error, to see how a panic is caught and logged.",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
+                    }
+                ],
                 "responses": {
                     "400": {
                         "description": "The request failed.",
@@ -27636,6 +28038,71 @@
                 "required": ["at"],
                 "description": "Who last switched a feature, and when."
             },
+            "LogEntry": {
+                "type": "object",
+                "properties": {
+                    "time": {
+                        "type": ["string", "null"]
+                    },
+                    "level": {
+                        "type": ["string", "null"]
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "target": {
+                        "type": ["string", "null"],
+                        "description": "The module that logged it."
+                    },
+                    "request_method": {
+                        "type": ["string", "null"]
+                    },
+                    "request_path": {
+                        "type": ["string", "null"]
+                    },
+                    "request_id": {
+                        "type": ["string", "null"]
+                    },
+                    "context": {
+                        "type": ["string", "null"],
+                        "description": "The job, command or scheduled task that logged it, when it wasn't a request."
+                    },
+                    "error_type": {
+                        "type": ["string", "null"]
+                    },
+                    "error_location": {
+                        "type": ["string", "null"]
+                    },
+                    "error_causes": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "raw": {
+                        "type": "string",
+                        "description": "The line as written, for anything the fields above leave out."
+                    }
+                },
+                "required": ["message", "error_causes", "raw"]
+            },
+            "LogFile": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "service": {
+                        "type": ["string", "null"],
+                        "description": "The service that wrote it (`app`, `queue`, `scheduler`, `reverb`); `None` in development."
+                    },
+                    "date": {
+                        "type": ["string", "null"],
+                        "description": "Its day, from its name."
+                    }
+                },
+                "required": ["key"]
+            },
             "Login": {
                 "type": "object",
                 "properties": {
@@ -27692,6 +28159,63 @@
                     }
                 },
                 "required": ["registration_open", "home_url", "find_organization"]
+            },
+            "LogsPageProps": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "files": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LogFile"
+                        },
+                        "description": "The copies in storage, newest day first."
+                    },
+                    "file": {
+                        "type": ["string", "null"],
+                        "description": "The file shown."
+                    },
+                    "entries": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LogEntry"
+                        }
+                    },
+                    "matched": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0,
+                        "description": "How many entries matched, of which `entries` holds the newest `SHOWN`."
+                    },
+                    "problem": {
+                        "type": ["string", "null"],
+                        "description": "Why the file couldn't be shown, such as being too big."
+                    },
+                    "filters": {
+                        "$ref": "#/components/schemas/LogsQuery"
+                    }
+                },
+                "required": ["title", "files", "entries", "matched", "filters"]
+            },
+            "LogsQuery": {
+                "type": "object",
+                "properties": {
+                    "file": {
+                        "type": ["string", "null"],
+                        "description": "The file to show, as listed in `files`; the newest when missing."
+                    },
+                    "level": {
+                        "type": ["string", "null"],
+                        "description": "`error` for errors only, `warn` for warnings only."
+                    },
+                    "search": {
+                        "type": "string",
+                        "description": "Matches anywhere in an entry's line.",
+                        "default": ""
+                    }
+                }
             },
             "MarkReadRequest": {
                 "type": "object",

@@ -12,6 +12,7 @@ pub mod impersonation;
 pub mod jobs;
 pub mod listeners;
 pub mod live_updates;
+pub mod log_drain;
 pub mod maintenance;
 pub mod malware;
 pub mod messages;

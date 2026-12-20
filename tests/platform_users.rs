@@ -616,3 +616,18 @@ async fn local_tools_are_never_linked_outside_local_development(app: Application
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_test_error_exists_only_in_local_development(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+
+    for path in ["/platform/test-error", "/platform/test-error?panic=true"] {
+        app.get(path)
+            .header("Host", PLATFORM)
+            .acting_as(&admin)
+            .await
+            .assert_not_found();
+    }
+
+    Ok(())
+}

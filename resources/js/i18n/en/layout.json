@@ -20,7 +20,10 @@
         "platformSettings": "Platform settings",
         "settings": "Settings",
         "languages": "Languages",
-        "verifications": "Check a PDF"
+        "verifications": "Check a PDF",
+        "testError": "Throw a test error",
+        "testPanic": "Throw a test panic",
+        "logs": "Logs"
     },
     "groups": {
         "workspace": "Workspace",

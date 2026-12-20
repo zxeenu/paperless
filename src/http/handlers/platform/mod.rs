@@ -5,6 +5,8 @@ pub mod configs;
 pub mod features;
 pub mod impersonation_logs;
 pub mod languages;
+pub mod log_drains;
+pub mod logs;
 pub mod memberships;
 pub mod notification_retries;
 pub mod notification_settings;
@@ -19,6 +21,7 @@ pub mod tenant_logos;
 pub mod tenant_permission_copies;
 pub mod tenant_permissions;
 pub mod tenants;
+pub mod test_errors;
 pub mod users;
 
 use laravel::db::sqlx::types::uuid;

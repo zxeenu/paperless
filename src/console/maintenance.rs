@@ -137,3 +137,25 @@ async fn db_grants(console: &mut Console) -> laravel::Result<u8> {
     }
     Ok(1)
 }
+
+/// Copies the log files that are new or have grown to `logs/` in storage, and deletes copies
+/// there older than `LOG_DRAIN_DAYS`. Runs every fifteen minutes.
+#[command("logs:drain")]
+async fn logs_drain(console: &mut Console) -> laravel::Result<u8> {
+    let drained = crate::log_drain::drain(laravel::now().date()).await?;
+
+    for key in &drained.copied {
+        console.info(format!("Copied {key}"));
+    }
+    for key in &drained.expired {
+        console.info(format!("Deleted {key}, past the retention"));
+    }
+    console.info(format!(
+        "{} copied, {} unchanged, {} deleted.",
+        drained.copied.len(),
+        drained.unchanged,
+        drained.expired.len()
+    ));
+
+    Ok(0)
+}

@@ -28,8 +28,19 @@ x-app: &app
         APP_KEY: ${APP_KEY:?}
         APP_URL: https://${DOMAIN}
         PLATFORM_DOMAIN: ${DOMAIN}
-        LOG_CHANNEL: stderr
+        # Everything from LOG_LEVEL up to stderr (Docker's logs, rotated above), and warnings and
+        # errors to a daily file in storage/logs, kept LOG_DAILY_DAYS days on each service's own
+        # volume (below), so they outlast deploys and Docker's rotation. Both as JSON lines.
+        LOG_CHANNEL: stderr,daily
+        LOG_FORMAT: json
         LOG_LEVEL: ${LOG_LEVEL:-info}
+        LOG_DAILY_LEVEL: warn
+        LOG_DAILY_DAYS: ${LOG_DAILY_DAYS:-30}
+        # logs:drain (in the scheduler, every 15 minutes, and from the Logs page in the app) copies
+        # every service's files to logs/ in the bucket, kept LOG_DRAIN_DAYS days; the scheduler
+        # and the app mount them all here, read-only.
+        LOG_DRAIN_SOURCE: /app/storage/drain
+        LOG_DRAIN_DAYS: ${LOG_DRAIN_DAYS:-90}
         SERVER_HOST: 0.0.0.0
         SERVER_PORT: "8000"
 
@@ -100,6 +111,13 @@ x-app: &app
 services:
     app:
         <<: *app
+        volumes:
+            - app-logs:/app/storage/logs
+            # Every service's logs, read-only, for the Logs page's "Copy latest now".
+            - app-logs:/app/storage/drain/app:ro
+            - queue-logs:/app/storage/drain/queue:ro
+            - scheduler-logs:/app/storage/drain/scheduler:ro
+            - reverb-logs:/app/storage/drain/reverb:ro
         deploy:
             resources:
                 limits:
@@ -126,6 +144,7 @@ services:
     queue:
         <<: *app
         command: ["queue:work"]
+        volumes: [queue-logs:/app/storage/logs]
         # Holds whole PDFs while making signed copies.
         deploy:
             resources:
@@ -136,6 +155,13 @@ services:
     scheduler:
         <<: *app
         command: ["schedule:work"]
+        volumes:
+            - scheduler-logs:/app/storage/logs
+            # Every service's logs, read-only, for logs:drain.
+            - app-logs:/app/storage/drain/app:ro
+            - queue-logs:/app/storage/drain/queue:ro
+            - scheduler-logs:/app/storage/drain/scheduler:ro
+            - reverb-logs:/app/storage/drain/reverb:ro
         deploy:
             resources:
                 limits:
@@ -145,6 +171,7 @@ services:
     reverb:
         <<: *app
         command: ["reverb:start"]
+        volumes: [reverb-logs:/app/storage/logs]
         deploy:
             resources:
                 limits:
@@ -212,6 +239,12 @@ networks:
         external: true
 
 volumes:
+    # Each service's warnings and errors (storage/logs), one volume each so no two processes
+    # write the same file. Read with: docker compose exec app sh -c 'tail -n 50 storage/logs/*.log'
+    app-logs:
+    queue-logs:
+    scheduler-logs:
+    reverb-logs:
     # Last night's dump and bucket mirror, kept so the next run copies only what changed.
     backup-staging:
     backup-cache:

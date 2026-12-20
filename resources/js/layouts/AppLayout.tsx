@@ -18,10 +18,13 @@ import {
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import {
     IconBell,
+    IconBug,
     IconBuilding,
     IconDatabase,
     IconFiles,
+    IconFileText,
     IconFlag,
+    IconFlame,
     IconFolder,
     IconGalaxy,
     IconHome,
@@ -199,6 +202,11 @@ const platformLanguagesNavigation: NavigationItem = {
     icon: IconLanguage,
     href: url.GET("/platform/languages"),
 };
+const platformLogsNavigation: NavigationItem = {
+    labelKey: "logs",
+    icon: IconFileText,
+    href: url.GET("/platform/logs"),
+};
 const platformSettingsNavigation: NavigationItem = {
     labelKey: "platformSettings",
     icon: IconSettings,
@@ -211,6 +219,7 @@ const platformNavigation = [
     platformNotificationsNavigation,
     platformFeaturesNavigation,
     platformLanguagesNavigation,
+    platformLogsNavigation,
     platformSettingsNavigation,
 ];
 
@@ -343,13 +352,40 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         ...(canManageNotifications ? [organizationNotifications] : []),
     ];
 
-    const localToolsNavigation: NavigationItem[] = useRunningTools(localTools).map((tool) => ({
-        name: tool.label,
-        icon: tool.label === "Mailpit" ? IconMail : IconDatabase,
-        href: tool.url,
-        external: true,
-        newTab: true,
-    }));
+    // Local tools reach only platform admins in development, as does the route that fails on
+    // purpose. It's linked, never probed like the tools: each visit fails, and alerts.
+    const testError = (panic: boolean) => {
+        const path = url.GET("/platform/test-error", { params: { query: { panic } } });
+
+        return platformUrl ? new URL(path, platformUrl).toString() : path;
+    };
+    const localToolsNavigation: NavigationItem[] = [
+        ...useRunningTools(localTools).map((tool) => ({
+            name: tool.label,
+            icon: tool.label === "Mailpit" ? IconMail : IconDatabase,
+            href: tool.url,
+            external: true,
+            newTab: true,
+        })),
+        ...(localTools.length > 0
+            ? [
+                  {
+                      labelKey: "testError" as const,
+                      icon: IconBug,
+                      href: testError(false),
+                      external: true,
+                      newTab: true,
+                  },
+                  {
+                      labelKey: "testPanic" as const,
+                      icon: IconFlame,
+                      href: testError(true),
+                      external: true,
+                      newTab: true,
+                  },
+              ]
+            : []),
+    ];
 
     const impersonating = useImpersonating();
     const banner = usePlatformBanner();

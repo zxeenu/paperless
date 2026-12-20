@@ -19,7 +19,10 @@
         "features": "ފީޗަރތައް",
         "platformSettings": "ޕްލެޓްފޯމް ސެޓިންގްސް",
         "settings": "ސެޓިންގްސް",
-        "verifications": "PDF އެއް ބައްލަވާ"
+        "verifications": "PDF އެއް ބައްލަވާ",
+        "testError": "ޓެސްޓް އެރަރއެއް ދޭ",
+        "testPanic": "ޓެސްޓް ޕެނިކެއް ދޭ",
+        "logs": "ލޮގްތައް"
     },
     "groups": {
         "workspace": "މަސައްކަތު ޖާގަ",

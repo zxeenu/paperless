@@ -72,6 +72,7 @@ fn schedule(schedule: &mut Schedule) {
         .daily_at("03:30")
         .on_one_runner();
     schedule.job(PurgeQuarantine).daily_at("04:00").on_one_runner();
+    schedule.command("logs:drain").every_fifteen_minutes().on_one_runner();
 
     schedule
         .job(SendHeartbeat)

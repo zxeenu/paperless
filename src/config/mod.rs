@@ -2,6 +2,7 @@ pub mod clamav;
 mod cors;
 mod database;
 pub mod domains;
+pub mod log_drain;
 pub mod mailpit;
 pub mod migration_database;
 pub mod object_storage;

@@ -26,6 +26,7 @@
         "@inertiajs/react": "^3.8.0",
         "@inertiajs/vite": "^3.8.0",
         "@laravel/echo-react": "^2.6.3",
+        "@mantine/code-highlight": "^9.9.1",
         "@mantine/core": "^9.9.1",
         "@mantine/dates": "^9.9.1",
         "@mantine/hooks": "^9.9.1",

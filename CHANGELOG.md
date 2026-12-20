@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Platform Logs page (`GET /platform/logs`): the drained log files by day and service, a file's entries newest first with level and text filters and each entry's request, error and causes with its JSON in a collapsible viewer (`@mantine/code-highlight`), and "Copy latest now" (`POST /platform/log-drains`).
+- `logs:drain`, every 15 minutes: copies log files (`LOG_DRAIN_SOURCE`, default `storage/logs`) to `logs/` in the app's bucket when new or grown, and deletes copies past `LOG_DRAIN_DAYS` (default 90). Production mounts each service's logs volume read-only into the scheduler (`storage/drain/<service>`), so files land at `logs/<service>/`.
+- `GET /platform/test-error` (`?panic=true` to panic instead), local development only (`404` elsewhere): fails on purpose so a platform admin can see what a server error logs and alerts; linked as "Throw a test error" and "Throw a test panic" under Local tools.
 - Search in the signed-in header (`SearchSpotlight`, `@mantine/spotlight`, Ctrl/⌘+K): `GET /search?q=` finds documents, workflows and folders the user may open by ID, member email or name, each once with badges for how it matched (`SearchMatch`).
 - Signature deadlines shown as "Due in …" and "Overdue by …" badges (`DeadlineBadge`) on each waiting signatory in approval timelines (`Approver.deadline_at`) and on running workflows in every workflow list (`WorkflowListItem.deadline_at`); an overdue filter (`?overdue=true`, with `overdue_count`) on `/workflows` and `/organization/workflows`.
 - A signature deadlines calendar on the dashboard (`DeadlineCalendar`, a month view), loading the user's own deadlines and those of signatories in their running workflows from `GET /dashboard/deadlines?month=…&page=…`, 100 to a page, page after page, per month in the user's timezone; the page gets `has_deadlines`. Indexes `document_workflow_reminders.deadline_at` (in the create migration: run `migrate:fresh` locally). Adds `@mantine/schedule` and moves every `@mantine/*` package to 9.9.1.
@@ -89,6 +92,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Production logs as JSON (`LOG_FORMAT=json`), to stderr from `LOG_LEVEL` up and, for warnings and errors, to daily files (`LOG_CHANNEL=stderr,daily`, `LOG_DAILY_LEVEL=warn`, kept `LOG_DAILY_DAYS`, default 30) on a logs volume per service (`app-logs`, `queue-logs`, `scheduler-logs`, `reverb-logs`), so they outlast deploys. `.env.example` does the same for development (14 days, in `storage/logs`).
 - `ActionMenu` shows an item's first three actions as labelled buttons (`inline`, `labelled={false}` for icons with tooltips) beside a "more" menu for the rest; actions can be `primary` (shown first) and sections `menuOnly`. The documents page makes its workflow action primary; the roles page's platform-admin actions stay in the menu.
 - Starting a workflow (`startWorkflow` in `resources/js/lib/workflows.ts`) goes to its approvals page, from every page that starts one.
 - The workflows page has an "Upload a document" shortcut to `/documents?upload=true`, which opens the upload drawer (`DocumentsQuery.upload`, `DocumentsPageProps.opens_upload`).

@@ -218,5 +218,30 @@
         "cancel": "Cancel",
         "save": "Save",
         "add": "Add"
+    },
+    "logs": {
+        "title": "Logs",
+        "description": "Warnings and errors from every service, as copied to storage every 15 minutes. Newest first.",
+        "copyNow": "Copy latest now",
+        "noFilesYet": "No log files in storage yet",
+        "noFilesExplained": "Warnings and errors are written to each service's daily log file and copied here every 15 minutes, once LOG_CHANNEL includes daily.",
+        "file": "Log file",
+        "undated": "Undated",
+        "allLevels": "All",
+        "errors": "Errors",
+        "warnings": "Warnings",
+        "search": "Search this file",
+        "showingNewest": "The newest {{shown}} of {{matched}} entries",
+        "entries_one": "{{count}} entry",
+        "entries_other": "{{count}} entries",
+        "requestId": "Request",
+        "errorType": "Error",
+        "where": "Where",
+        "causes": "Causes",
+        "copy": "Copy",
+        "copied": "Copied",
+        "expandAll": "Expand all",
+        "collapseAll": "Collapse all",
+        "copyValue": "Copy {{label}}"
     }
 }

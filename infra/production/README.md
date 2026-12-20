@@ -146,6 +146,8 @@ A static page (`proxy/maintenance/maintenance.html`), served by a small unprivil
 ```bash
 ./compose.sh all ps                         # every project
 docker compose logs -f app                  # the app's project: or queue, scheduler, reverb, backup
+docker compose exec app sh -c 'tail -n 50 storage/logs/*.log'   # warnings and errors kept on disk (JSON), per service
+docker compose exec scheduler /app/paperless logs:drain   # copy them to logs/<service>/ in the bucket now (otherwise every 15 minutes)
 ./compose.sh proxy logs -f traefik          # another project: database, storage, auxiliaries, proxy
 ./compose.sh storage restart                # one project, leaving the others running
 docker compose run --rm app <command>       # an app command, as app_user (feature:list, user:create, ...)

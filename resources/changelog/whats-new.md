@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Platform administrators have a Logs page with the app's warnings and errors, by day and service, searchable and filterable by level.
+
 - Search from the top of any page (or press Ctrl K, ⌘ K on a Mac): find documents, workflows and folders by their ID, someone's email or a name, with labels showing how each one is related, such as "Signatory: Jane".
 
 - Workflows show how long each signatory has left to sign ("Due in 5h") or how long they're overdue, on the approvals page and in every workflow list, and the workflow lists can show only the overdue ones.
