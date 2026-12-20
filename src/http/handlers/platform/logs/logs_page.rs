@@ -79,35 +79,28 @@ pub async fn handler(_admin: Authenticated<User>, Query(filters): Query<LogsQuer
     let mut files: Vec<LogFile> = keys.into_iter().map(log_file).collect();
     files.sort_by(|a, b| b.date.cmp(&a.date).then(a.service.cmp(&b.service)));
 
-    // Only a listed file is read: the key comes from the query string.
-    let file = match &filters.file {
-        Some(key) => files.iter().find(|file| &file.key == key),
-        None => files.first(),
-    }
-    .map(|file| file.key.clone());
+    // Only a listed file is read: the key comes from the query string. A search without a file,
+    // as an alert's link to its request id, looks through each service's file for the newest day.
+    let candidates: Vec<&LogFile> = match &filters.file {
+        Some(key) => files.iter().filter(|file| &file.key == key).collect(),
+        None if filters.search.trim().is_empty() => files.first().into_iter().collect(),
+        None => files.iter().take_while(|file| file.date == files[0].date).collect(),
+    };
 
-    let (mut entries, mut matched, mut problem) = (Vec::new(), 0, None);
-    if let Some(key) = &file {
-        match storage::get_with_limit(key, MAX_BYTES).await {
-            Ok(contents) => {
-                let search = filters.search.trim().to_lowercase();
-                let matching = String::from_utf8_lossy(&contents)
-                    .lines()
-                    .rev()
-                    .filter(|line| !line.trim().is_empty())
-                    .map(log_entry)
-                    .filter(|entry| {
-                        filters
-                            .level
-                            .as_ref()
-                            .is_none_or(|level| entry.level.as_ref() == Some(level))
-                    })
-                    .filter(|entry| search.is_empty() || entry.raw.to_lowercase().contains(&search))
-                    .collect::<Vec<_>>();
-                matched = matching.len() as u64;
-                entries = matching.into_iter().take(SHOWN).collect();
-            }
-            Err(error) => problem = Some(format!("This file couldn't be read: {error}")),
+    let (mut file, mut entries, mut matched, mut problem) = (None, Vec::new(), 0, None);
+    for candidate in candidates {
+        let (matching, unreadable) = match storage::get_with_limit(&candidate.key, MAX_BYTES).await {
+            Ok(contents) => (matching(&contents, &filters), None),
+            Err(error) => (Vec::new(), Some(format!("This file couldn't be read: {error}"))),
+        };
+        if file.is_none() || !matching.is_empty() {
+            file = Some(candidate.key.clone());
+            problem = unreadable;
+            matched = matching.len() as u64;
+            entries = matching.into_iter().take(SHOWN).collect();
+        }
+        if !entries.is_empty() {
+            break;
         }
     }
 
@@ -123,6 +116,25 @@ pub async fn handler(_admin: Authenticated<User>, Query(filters): Query<LogsQuer
             filters,
         },
     ))
+}
+
+/// A file's entries that pass the filters, newest first.
+fn matching(contents: &[u8], filters: &LogsQuery) -> Vec<LogEntry> {
+    let search = filters.search.trim().to_lowercase();
+
+    String::from_utf8_lossy(contents)
+        .lines()
+        .rev()
+        .filter(|line| !line.trim().is_empty())
+        .map(log_entry)
+        .filter(|entry| {
+            filters
+                .level
+                .as_ref()
+                .is_none_or(|level| entry.level.as_ref() == Some(level))
+        })
+        .filter(|entry| search.is_empty() || entry.raw.to_lowercase().contains(&search))
+        .collect()
 }
 
 /// `logs/app/laravel.2026-12-20.log` as its service and day.

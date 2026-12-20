@@ -8,7 +8,7 @@ use app::models::{Document, DynamicPlatformConfig, PlatformConfigKey, Tenant, Te
 use app::testing::pdf;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel::{broadcast, cache, storage};
+use laravel::{broadcast, storage};
 use serde_json::{Value, json};
 
 const MB: i64 = 1024 * 1024;
@@ -232,7 +232,7 @@ async fn a_file_of_another_size_than_signed_is_refused_and_ops_hear(app: Applica
     broadcasts.assert_broadcasted_where::<UserNotified>(|event| {
         event.payload["message"] == "contract.pdf isn't the size its upload was signed for, so it wasn't uploaded."
     });
-    assert!(cache::has("ops:alert:upload-size-mismatch").await?);
+    assert!(app::ops::alert_cache()?.has("ops:alert:upload-size-mismatch").await?);
 
     Ok(())
 }

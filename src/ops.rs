@@ -338,9 +338,15 @@ pub async fn missing_signed_copies(after_minutes: i64) -> laravel::Result<Vec<Do
         .await
 }
 
+/// Where alerts remember what they've sent: the database, or this process's memory while the
+/// database can't be reached, so an outage still alerts, a few times rather than never.
+pub fn alert_cache() -> laravel::Result<cache::Repository> {
+    cache::store("failover")
+}
+
 /// Whether an alert with `key` would go out now, not having gone out within the last hour.
 pub async fn alert_is_due(key: &str) -> laravel::Result<bool> {
-    Ok(!cache::has(&format!("ops:alert:{key}")).await?)
+    Ok(!alert_cache()?.has(&format!("ops:alert:{key}")).await?)
 }
 
 /// Sends an alert unless the same one went out within the last hour. The hour starts only once
@@ -348,11 +354,12 @@ pub async fn alert_is_due(key: &str) -> laravel::Result<bool> {
 /// post, and let go if the post fails, so the next check tries again.
 pub async fn alert(key: &str, html: &str) -> laravel::Result<()> {
     let key = format!("ops:alert:{key}");
-    if !cache::add(&key, true, ALERT_EVERY_MINUTES.minutes()).await? {
+    let sent = alert_cache()?;
+    if !sent.add(&key, true, ALERT_EVERY_MINUTES.minutes()).await? {
         return Ok(());
     }
     if let Err(error) = telegram::post_to_ops(OpsTopic::Alerts, html).await {
-        cache::forget(&key).await?;
+        sent.forget(&key).await?;
         return Err(error);
     }
 

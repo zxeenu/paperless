@@ -63,6 +63,25 @@ async fn platform_admins_read_the_drained_logs_newest_first(app: Application) ->
 }
 
 #[laravel::test]
+async fn an_alerts_link_finds_its_request_in_whichever_service_logged_it(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("s3")?;
+    storage::put("logs/app/laravel.2026-12-20.log", format!("{WARNING}\n")).await?;
+    storage::put("logs/queue/laravel.2026-12-20.log", format!("{ERROR}\n")).await?;
+    storage::put("logs/app/laravel.2026-12-19.log", format!("{ERROR}\n")).await?;
+    let admin = User::factory().admin().create().await?;
+
+    app.get("/platform/logs?search=req-1")
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .equals("file", "logs/queue/laravel.2026-12-20.log")
+        .equals("entries.0.request_id", "req-1");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn copying_now_drains_this_process_logs(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("s3")?;
     let admin = User::factory().admin().create().await?;
