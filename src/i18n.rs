@@ -38,6 +38,7 @@ namespaces!(
     "mail",
     "notifications",
     "organization",
+    "registration",
     "settings",
     "signatures",
     "auth",

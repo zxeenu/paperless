@@ -332,7 +332,10 @@ async fn an_organization_working_in_dhivehi_starts_set_up_for_it(app: Applicatio
 
     create(json!({ "name": "Northwind Traders", "dhivehi": true, "organization_name_dv": " " }))
         .await
-        .assert_invalid(&["organization_name_dv", "your_name_dv"]);
+        .assert_invalid_messages(&[
+            ("organization_name_dv", "Enter the organization's name in Dhivehi."),
+            ("your_name_dv", "Enter your name in Dhivehi."),
+        ]);
     assert!(
         !Tenant::query()
             .filter(Tenant::slug.eq("northwind-traders"))
