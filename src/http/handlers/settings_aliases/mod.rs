@@ -33,10 +33,21 @@ impl UpdateAliasesRequest {
     /// Each name to save, cleaned, by language (`None` to remove it), for languages in `offered`
     /// only. Errors go on `aliases.<code>`.
     pub(crate) fn names<'a>(&self, offered: &'a [Language]) -> laravel::Result<Vec<(&'a Language, Option<String>)>> {
-        let mut errors = InvalidInput::new();
-        let mut names = Vec::new();
+        names(&self.aliases, offered)
+    }
+}
 
-        for alias in &self.aliases {
+/// Each of `aliases`, cleaned, by language (`None` for an empty name), for languages in `offered`
+/// only. Errors go on `aliases.<code>`.
+pub(crate) fn names<'a>(
+    aliases: &[AliasInput],
+    offered: &'a [Language],
+) -> laravel::Result<Vec<(&'a Language, Option<String>)>> {
+    let mut errors = InvalidInput::new();
+    let mut names = Vec::new();
+
+    {
+        for alias in aliases {
             let field = format!("aliases.{}", alias.code);
             let Some(language) = offered.iter().find(|language| language.code == alias.code) else {
                 errors.add(&field, crate::tr!("settings.yourOrganizationDoesntUse"));
@@ -56,11 +67,11 @@ impl UpdateAliasesRequest {
             }
             names.push((language, Some(name).filter(|name| !name.is_empty())));
         }
+    }
 
-        if errors.is_empty() {
-            Ok(names)
-        } else {
-            Err(errors.into())
-        }
+    if errors.is_empty() {
+        Ok(names)
+    } else {
+        Err(errors.into())
     }
 }

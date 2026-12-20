@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Accepting an invitation to an organization that uses other languages asks a new account for its name in each (`aliases` on `POST /invitations/{token}`, required; `invitation.aliases` on the page). Existing accounts only join, as before.
 - Signature reminders and passed deadlines in the workflow's history: `SendSignatureReminders` records `reminder.sent` and, once per signatory, `deadline.passed` (new `document_workflow_reminders.deadline_passed_at`, added to the create migration; run `migrate:fresh` in development), shown on the approvals page and in the signed copy's audit trail.
 - Sorting workflow lists by deadline: `?sort=deadline` on `/workflows` and `/organization/workflows` (`WorkflowSort`), soonest deadline first and workflows without one last, with a sort select beside the search.
 - Platform Logs page (`GET /platform/logs`): the drained log files by day and service, a file's entries newest first with level and text filters and each entry's request, error and causes with its JSON in a collapsible viewer (`@mantine/code-highlight`), and "Copy latest now" (`POST /platform/log-drains`).

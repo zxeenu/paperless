@@ -11,7 +11,7 @@ import {
     TextInput,
     Title,
 } from "@mantine/core";
-import { IconAlertCircle, IconLock, IconMail, IconUser } from "@tabler/icons-react";
+import { IconAlertCircle, IconLanguage, IconLock, IconMail, IconUser } from "@tabler/icons-react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
@@ -23,8 +23,14 @@ type Invitation = NonNullable<PageProps["invitation"]>;
 
 function AcceptForm({ token, invitation }: { token: string; invitation: Invitation }) {
     const { t } = useTranslation("public");
+    const { t: tCommon } = useTranslation();
 
-    const form = useForm({ name: "", password: "", password_confirmation: "" });
+    const form = useForm({
+        name: "",
+        password: "",
+        password_confirmation: "",
+        aliases: invitation.aliases.map((field) => ({ code: field.code, name: "" })),
+    });
     const errors = form.errors as Record<string, string | undefined>;
 
     function submit(event: FormEvent) {
@@ -62,6 +68,37 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
                             onChange={(event) => form.setData("name", event.currentTarget.value)}
                             error={form.errors.name}
                         />
+                        {invitation.aliases.map((field, index) => (
+                            <TextInput
+                                key={field.code}
+                                label={tCommon("aliasesForm.nameIn", {
+                                    language: field.language,
+                                    native: field.native_name,
+                                })}
+                                description={
+                                    index === 0
+                                        ? t("acceptInvitation.namesInOtherLanguages", {
+                                              organization: invitation.organization,
+                                          })
+                                        : undefined
+                                }
+                                leftSection={<IconLanguage size={16} />}
+                                dir={field.direction}
+                                maxLength={255}
+                                required
+                                value={form.data.aliases[index]?.name ?? ""}
+                                onChange={(event) => {
+                                    const name = event.currentTarget.value;
+                                    form.setData(
+                                        "aliases",
+                                        form.data.aliases.map((alias, at) =>
+                                            at === index ? { ...alias, name } : alias,
+                                        ),
+                                    );
+                                }}
+                                error={errors[`aliases.${field.code}`]}
+                            />
+                        ))}
                         <PasswordInput
                             label={t("acceptInvitation.password")}
                             leftSection={<IconLock size={16} />}

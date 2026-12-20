@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
@@ -6,7 +8,7 @@ use serde::Serialize;
 
 use super::open_invitation;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
-use crate::models::{Tenant, User};
+use crate::models::{AliasField, Language, Tenant, User};
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct AcceptInvitationPageProps {
@@ -23,6 +25,9 @@ pub struct InvitationDetails {
     /// The email got an account since it was invited, so accepting only adds the membership and
     /// asks for no name or password.
     pub has_account: bool,
+    /// The organization's languages besides English, a name in each needed for a new account;
+    /// empty when it uses only English, or the email has an account.
+    pub aliases: Vec<AliasField>,
 }
 
 /// Where an invitation's link leads: a form for the person's name and password.
@@ -38,11 +43,23 @@ pub async fn handler(Params(token): Params<String>, request: Request) -> laravel
     rate_limit::attempt(&format!("invitation-page:{}", request.ip()), Limit::per_minute(30)).await??;
 
     let invitation = match open_invitation(&token).await? {
-        Some(invitation) => Some(InvitationDetails {
-            organization: Tenant::find_or_fail(invitation.tenant_id).await?.name,
-            has_account: User::query().filter(User::email.eq(&invitation.email)).exists().await?,
-            email: invitation.email,
-        }),
+        Some(invitation) => {
+            let has_account = User::query().filter(User::email.eq(&invitation.email)).exists().await?;
+            let aliases = if has_account {
+                Vec::new()
+            } else {
+                AliasField::list(
+                    &Language::of_organization(invitation.tenant_id).await?,
+                    &BTreeMap::new(),
+                )
+            };
+            Some(InvitationDetails {
+                organization: Tenant::find_or_fail(invitation.tenant_id).await?.name,
+                has_account,
+                aliases,
+                email: invitation.email,
+            })
+        }
         None => None,
     };
 

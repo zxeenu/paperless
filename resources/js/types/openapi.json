@@ -25647,6 +25647,13 @@
                     "password": {
                         "type": ["string", "null"],
                         "description": "Their password; needed unless the email already has an account."
+                    },
+                    "aliases": {
+                        "type": ["array", "null"],
+                        "items": {
+                            "$ref": "#/components/schemas/AliasInput"
+                        },
+                        "description": "Their name in each language the organization uses besides English, as the page lists\nthem; needed for each unless the email already has an account."
                     }
                 }
             },
@@ -27964,9 +27971,16 @@
                     "has_account": {
                         "type": "boolean",
                         "description": "The email got an account since it was invited, so accepting only adds the membership and\nasks for no name or password."
+                    },
+                    "aliases": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AliasField"
+                        },
+                        "description": "The organization's languages besides English, a name in each needed for a new account;\nempty when it uses only English, or the email has an account."
                     }
                 },
-                "required": ["email", "organization", "has_account"]
+                "required": ["email", "organization", "has_account", "aliases"]
             },
             "InvitationListItem": {
                 "type": "object",

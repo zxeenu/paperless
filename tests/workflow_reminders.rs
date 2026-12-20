@@ -741,7 +741,10 @@ async fn workflow_lists_sort_by_the_soonest_deadline(app: Application) -> larave
 
 async fn history_of(workflow: &DocumentWorkflow, action: &str) -> laravel::Result<Vec<DocumentWorkflowAuditLog>> {
     DocumentWorkflowAuditLog::query()
-        .filter(DocumentWorkflowAuditLog::document_workflow_id.eq(workflow.id) & DocumentWorkflowAuditLog::action.eq(action))
+        .filter(
+            DocumentWorkflowAuditLog::document_workflow_id.eq(workflow.id)
+                & DocumentWorkflowAuditLog::action.eq(action),
+        )
         .order_by(DocumentWorkflowAuditLog::created_at.asc())
         .get()
         .await
@@ -763,7 +766,11 @@ async fn reminders_and_passed_deadlines_go_in_the_workflows_history(app: Applica
     assert_eq!(reminded.len(), 2);
     assert!(reminded.iter().all(|entry| entry.actor().is_none()));
     let details = reminded[0].details();
-    assert!(details.iter().any(|line| line.contains(&setup.first.email) || line.contains(&setup.second.email)));
+    assert!(
+        details
+            .iter()
+            .any(|line| line.contains(&setup.first.email) || line.contains(&setup.second.email))
+    );
     assert!(details.contains(&"Level 1".to_string()));
     assert!(details.contains(&format!("Deadline {}", deadline.strftime("%Y-%m-%d %H:%M UTC"))));
     assert!(history_of(&workflow, "deadline.passed").await?.is_empty());
@@ -777,8 +784,19 @@ async fn reminders_and_passed_deadlines_go_in_the_workflows_history(app: Applica
     app.job(SendSignatureReminders).await.assert_succeeded();
     let passed = history_of(&workflow, "deadline.passed").await?;
     assert_eq!(passed.len(), 1);
-    assert!(passed[0].details().iter().any(|line| line.contains(&setup.second.email)));
-    assert!(reminder_of(&workflow, &setup.second).await?.expect("scheduled").deadline_passed_at.is_some());
+    assert!(
+        passed[0]
+            .details()
+            .iter()
+            .any(|line| line.contains(&setup.second.email))
+    );
+    assert!(
+        reminder_of(&workflow, &setup.second)
+            .await?
+            .expect("scheduled")
+            .deadline_passed_at
+            .is_some()
+    );
 
     // The approvals page shows both, as Paperless's.
     app.get(format!("/workflows/{}/approvals", workflow.id))

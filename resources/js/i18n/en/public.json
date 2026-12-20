@@ -30,7 +30,8 @@
         "invitation": "Invitation",
         "youVeBeenInvited": "You've been invited to Paperless.",
         "thisInvitationCanT": "This invitation can't be used. Ask whoever invited you to send a new one.",
-        "goToSignIn": "Go to sign in"
+        "goToSignIn": "Go to sign in",
+        "namesInOtherLanguages": "{{organization}} also writes names in these languages, in its documents and signed copies."
     },
     "findOrganization": {
         "signIn": "Sign in",

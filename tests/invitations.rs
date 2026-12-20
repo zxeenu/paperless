@@ -2,6 +2,7 @@
 #![allow(clippy::disallowed_methods)]
 
 use app::http::invitations::InvitationEmail;
+use app::models::{ConfigKey, DynamicTenantConfig, UserAlias};
 use app::models::{CreationRequestStatus, PermissionName, Tenant, TenantUser, User, UserCreationRequest, UserLog};
 use app::testing::grant;
 use laravel::mail;
@@ -398,6 +399,81 @@ async fn managing_invitations_needs_the_permission_and_the_organization(app: App
         .assert_not_found();
 
     assert!(UserCreationRequest::find_or_fail(invitation.id).await?.is_open());
+
+    Ok(())
+}
+
+/// An organization that uses Dhivehi besides English.
+async fn using_dhivehi() -> laravel::Result<Tenant> {
+    let tenant = Tenant::factory().create().await?;
+    let admin = User::factory().create().await?;
+    DynamicTenantConfig::set(tenant.id, ConfigKey::ExtraLanguages, json!(["dv"]), admin.id).await?;
+    Ok(tenant)
+}
+
+#[laravel::test]
+async fn a_new_account_needs_a_name_in_each_of_the_organizations_languages(app: Application) -> laravel::Result<()> {
+    let tenant = using_dhivehi().await?;
+    invitation_for(&tenant, "ada@example.com", "the-token").await?;
+    let accept = |body: serde_json::Value| {
+        app.post("/invitations/the-token")
+            .header("Host", &tenant.domain)
+            .json(body)
+    };
+
+    app.get("/invitations/the-token")
+        .header("Host", &tenant.domain)
+        .await
+        .assert_inertia()
+        .has_count("invitation.aliases", 1)
+        .equals("invitation.aliases.0.code", "dv")
+        .equals("invitation.aliases.0.direction", "rtl");
+
+    accept(new_account("Ada")).await.assert_invalid(&["aliases.dv"]);
+    let mut blank = new_account("Ada");
+    blank["aliases"] = json!([{ "code": "dv", "name": "   " }]);
+    accept(blank).await.assert_invalid(&["aliases.dv"]);
+    assert!(!User::query().filter(User::email.eq("ada@example.com")).exists().await?);
+
+    let mut named = new_account("Ada");
+    named["aliases"] = json!([{ "code": "dv", "name": " އޭޑާ " }]);
+    accept(named).await.assert_redirect();
+    let ada = User::query()
+        .filter(User::email.eq("ada@example.com"))
+        .first()
+        .await?
+        .expect("the account was made");
+    assert_eq!(UserAlias::of(ada.id).await?.get("dv").map(String::as_str), Some("އޭޑާ"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_existing_account_joins_without_names_and_cant_change_them(app: Application) -> laravel::Result<()> {
+    let tenant = using_dhivehi().await?;
+    let ada = User::factory()
+        .state(|user, _| user.email("ada@example.com".to_string()))
+        .create()
+        .await?;
+    invitation_for(&tenant, "ada@example.com", "the-token").await?;
+
+    app.get("/invitations/the-token")
+        .header("Host", &tenant.domain)
+        .await
+        .assert_inertia()
+        .has_count("invitation.aliases", 0);
+    // The link alone doesn't prove it's them, so it sets nothing on their account.
+    app.post("/invitations/the-token")
+        .header("Host", &tenant.domain)
+        .json(json!({ "aliases": [{ "code": "dv", "name": "Mallory" }] }))
+        .await
+        .assert_invalid(&["aliases.dv"]);
+    app.post("/invitations/the-token")
+        .header("Host", &tenant.domain)
+        .json(json!({}))
+        .await
+        .assert_redirect();
+    assert!(UserAlias::of(ada.id).await?.is_empty());
 
     Ok(())
 }

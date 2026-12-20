@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- When your organization uses more than one language, people you invite give their name in each as they create their account, so they're ready to sign straight away.
+
 - A workflow's history, and its signed copy's audit trail, now show when a signatory was reminded and when a deadline passed.
 
 - Workflow lists can be sorted by the soonest deadline, so the most urgent signatures come first.

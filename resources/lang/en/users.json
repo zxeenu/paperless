@@ -64,5 +64,6 @@
     "youCantImpersonateYourself": "You can't impersonate yourself.",
     "youCantRemoveYourself": "You can't remove yourself from the organization.",
     "yourAccountIsReady": "Your account is ready. Sign in with your email and the password you chose.",
-    "youveJoined": "You've joined. Sign in with your account as usual."
+    "youveJoined": "You've joined. Sign in with your account as usual.",
+    "enterYourNameIn": "Enter your name in {{language}}."
 }

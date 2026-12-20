@@ -2483,6 +2483,11 @@ export interface components {
             name?: string | null;
             /** @description Their password; needed unless the email already has an account. */
             password?: string | null;
+            /**
+             * @description Their name in each language the organization uses besides English, as the page lists
+             *     them; needed for each unless the email already has an account.
+             */
+            aliases?: components["schemas"]["AliasInput"][] | null;
         };
         AcceptInvitationPageProps: {
             token: string;
@@ -3378,6 +3383,11 @@ export interface components {
              *     asks for no name or password.
              */
             has_account: boolean;
+            /**
+             * @description The organization's languages besides English, a name in each needed for a new account;
+             *     empty when it uses only English, or the email has an account.
+             */
+            aliases: components["schemas"]["AliasField"][];
         };
         /** @description An invitation waiting to be accepted, known only by its email until then. */
         InvitationListItem: {
