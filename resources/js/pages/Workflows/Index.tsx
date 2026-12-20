@@ -34,7 +34,13 @@ import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
-import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
+import {
+    DeadlineBadge,
+    isOverdue,
+    OverdueToggle,
+    WorkflowStatusBadge,
+    WorkflowTypeBadge,
+} from "@/components/WorkflowBadges";
 import WorkflowChanges from "@/components/WorkflowChanges";
 import WorkflowProgress from "@/components/WorkflowProgress";
 import WorkflowProperties from "@/components/WorkflowProperties";
@@ -209,7 +215,10 @@ function WorkflowRow({
                 <WorkflowTypeBadge type={workflow.type} />
             </Table.Td>
             <Table.Td>
-                <WorkflowStatusBadge status={workflow.status} />
+                <Stack gap={4} align="flex-start">
+                    <WorkflowStatusBadge status={workflow.status} />
+                    <DeadlineBadge deadlineAt={workflow.deadline_at} />
+                </Stack>
             </Table.Td>
             <Table.Td>
                 <WorkflowProgress workflow={workflow} />
@@ -270,6 +279,7 @@ function MobileWorkflowRow({
 
                 <Group gap="xs">
                     <WorkflowStatusBadge status={workflow.status} />
+                    <DeadlineBadge deadlineAt={workflow.deadline_at} />
                     <WorkflowTypeBadge type={workflow.type} />
                 </Group>
 
@@ -315,7 +325,10 @@ export default function WorkflowsIndex(props: PageProps) {
         if (!data && response.status !== 403 && response.status !== 404) return;
 
         const after = data ?? null;
-        const stillListed = after !== null && (!filters.status || after.status === filters.status);
+        const stillListed =
+            after !== null &&
+            (!filters.status || after.status === filters.status) &&
+            (!filters.overdue || isOverdue(after.deadline_at));
         setWorkflows((current) =>
             stillListed
                 ? current.map((workflow) => (workflow.id === workflowId ? after : workflow))
@@ -336,16 +349,19 @@ export default function WorkflowsIndex(props: PageProps) {
     function applyFilters(next: {
         status?: WorkflowStatus | null;
         search?: string;
+        overdue?: boolean;
         page?: number;
     }) {
         const status = next.status === undefined ? filters.status : next.status;
         const term = (next.search ?? search).trim();
+        const overdue = next.overdue ?? filters.overdue;
 
         router.get(
             url.GET("/workflows"),
             {
                 ...(status ? { status } : {}),
                 ...(term ? { search: term } : {}),
+                ...(overdue ? { overdue: true } : {}),
                 ...(next.page && next.page > 1 ? { page: next.page } : {}),
             },
             { preserveState: true, preserveScroll: true, replace: true },
@@ -364,7 +380,7 @@ export default function WorkflowsIndex(props: PageProps) {
         ),
     ];
 
-    const filtered = Boolean(filters.status || filters.search);
+    const filtered = Boolean(filters.status || filters.search || filters.overdue);
 
     return (
         <Stack gap="lg">
@@ -386,17 +402,24 @@ export default function WorkflowsIndex(props: PageProps) {
             />
 
             <Group justify="space-between" gap="sm">
-                <ScrollArea type="never" maw="100%">
-                    <SegmentedControl
-                        value={filters.status ?? "all"}
-                        onChange={(value) =>
-                            applyFilters({
-                                status: value === "all" ? null : (value as WorkflowStatus),
-                            })
-                        }
-                        data={statusOptions}
+                <Group gap="sm" wrap="nowrap" maw="100%" style={{ minWidth: 0 }}>
+                    <ScrollArea type="never" style={{ minWidth: 0 }}>
+                        <SegmentedControl
+                            value={filters.status ?? "all"}
+                            onChange={(value) =>
+                                applyFilters({
+                                    status: value === "all" ? null : (value as WorkflowStatus),
+                                })
+                            }
+                            data={statusOptions}
+                        />
+                    </ScrollArea>
+                    <OverdueToggle
+                        count={props.overdue_count}
+                        checked={filters.overdue}
+                        onChange={(overdue) => applyFilters({ overdue })}
                     />
-                </ScrollArea>
+                </Group>
 
                 <TextInput
                     placeholder={t("index.searchByWorkflowOr")}

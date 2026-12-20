@@ -23,6 +23,7 @@ import {
     IconX,
 } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import { DeadlineBadge } from "@/components/WorkflowBadges";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
@@ -220,6 +221,7 @@ function ApproverRow({
                     </Box>
                 </Group>
                 <Group gap={6} wrap="nowrap" style={{ flexShrink: 0 }}>
+                    {waiting && <DeadlineBadge deadlineAt={approver.deadline_at} />}
                     {waiting && approver.cant_sign && (
                         <Tooltip
                             multiline

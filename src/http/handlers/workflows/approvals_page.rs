@@ -10,11 +10,13 @@ use serde::Serialize;
 
 use super::fields_update_action::may_place_new_boxes;
 use crate::http::middleware::EnsureTenantOwnership;
+use laravel::time::Timestamp;
+
 use crate::models::{
     CantSign, Document, DocumentPolicy, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
     DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowPolicy, DocumentWorkflowRecall,
-    DocumentWorkflowSigningAttempt, IdentityConfirmation, Language, ParticipantStatus, RecallStatus, User,
-    WorkflowAction, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
+    DocumentWorkflowReminder, DocumentWorkflowSigningAttempt, IdentityConfirmation, Language, ParticipantStatus,
+    RecallStatus, User, WorkflowAction, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
 };
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -171,6 +173,8 @@ pub struct Approver {
     pub box_count: u64,
     /// Why they can't sign any more, while they're still to decide.
     pub cant_sign: Option<CantSign>,
+    /// When their time to sign runs out, while they're still to decide in a level that has one.
+    pub deadline_at: Option<String>,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -426,11 +430,29 @@ pub async fn approval_levels(tenant_id: uuid::Uuid, workflow_id: uuid::Uuid) -> 
         Some(level) => DocumentWorkflowParticipant::cant_sign(level.tenant_id, &undecided).await?,
         None => HashMap::new(),
     };
+    let waiting: Vec<uuid::Uuid> = levels
+        .iter()
+        .flat_map(|level| {
+            level
+                .participants
+                .iter()
+                .filter(|participant| participant.is_waiting_in(level))
+        })
+        .map(|participant| participant.id)
+        .collect();
+    let deadlines = DocumentWorkflowReminder::deadlines_of(tenant_id, &waiting).await?;
 
-    Ok(levels.iter().map(|level| approval_level(level, &cant_sign)).collect())
+    Ok(levels
+        .iter()
+        .map(|level| approval_level(level, &cant_sign, &deadlines))
+        .collect())
 }
 
-fn approval_level(level: &DocumentWorkflowLevel, cant_sign: &HashMap<uuid::Uuid, CantSign>) -> ApprovalLevel {
+fn approval_level(
+    level: &DocumentWorkflowLevel,
+    cant_sign: &HashMap<uuid::Uuid, CantSign>,
+    deadlines: &HashMap<uuid::Uuid, Timestamp>,
+) -> ApprovalLevel {
     ApprovalLevel {
         id: level.id,
         level: level.level,
@@ -459,6 +481,10 @@ fn approval_level(level: &DocumentWorkflowLevel, cant_sign: &HashMap<uuid::Uuid,
                     cant_sign: participant
                         .is_waiting_in(level)
                         .then(|| cant_sign.get(&participant.user_id).copied())
+                        .flatten(),
+                    deadline_at: participant
+                        .is_waiting_in(level)
+                        .then(|| deadlines.get(&participant.id).map(ToString::to_string))
                         .flatten(),
                 }
             })

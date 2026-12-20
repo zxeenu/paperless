@@ -591,3 +591,111 @@ async fn a_months_deadlines_come_a_hundred_to_a_page_in_the_users_timezone(app: 
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_approvals_page_shows_each_waiting_signatorys_deadline(app: Application) -> laravel::Result<()> {
+    let setup = setup().await?;
+    let workflow = started(&app, &setup, json!(2), json!(3)).await?;
+    let deadline = reminder_of(&workflow, &setup.first)
+        .await?
+        .expect("level 1 has a time to sign")
+        .deadline_at
+        .to_string();
+    let approvals = || {
+        app.get(format!("/workflows/{}/approvals", workflow.id))
+            .header("Host", &setup.tenant.domain)
+            .acting_as(&setup.owner)
+    };
+
+    // Level 2 hasn't started, so its clock hasn't either.
+    approvals()
+        .await
+        .assert_inertia()
+        .equals("levels.0.approvers.0.deadline_at", deadline.clone())
+        .equals("levels.0.approvers.1.deadline_at", deadline)
+        .equals("levels.1.approvers.0.deadline_at", Value::Null);
+
+    // Reminded half-way, then deciding: the deadline no longer applies to them.
+    app.travel(25.hours());
+    app.job(SendSignatureReminders).await.assert_succeeded();
+    decide(&app, &setup, &workflow, &setup.first, json!({ "decision": "approve" }))
+        .await
+        .assert_ok();
+    let reminder = reminder_of(&workflow, &setup.first).await?.expect("it was scheduled");
+    assert!(reminder.sent_at.is_some() && reminder.cancelled_at.is_some());
+    approvals()
+        .await
+        .assert_inertia()
+        .equals("levels.0.approvers.0.deadline_at", Value::Null);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn workflow_lists_show_the_soonest_deadline_and_filter_the_overdue(app: Application) -> laravel::Result<()> {
+    let setup = setup().await?;
+    let workflow = started(&app, &setup, json!(2), json!(3)).await?;
+    let deadline = reminder_of(&workflow, &setup.first)
+        .await?
+        .expect("level 1 has a time to sign")
+        .deadline_at;
+    let admin = member_of(&setup.tenant).await?;
+    grant(setup.tenant.id, &admin, PermissionName::ViewAnyWorkflow).await?;
+    let list = |path: &str, user: &User| {
+        app.get(path)
+            .header("Host", &setup.tenant.domain)
+            .acting_as(user)
+    };
+
+    list("/workflows", &setup.owner)
+        .await
+        .assert_inertia()
+        .equals("workflows.0.deadline_at", deadline.to_string())
+        .equals("overdue_count", 0);
+    list("/workflows?overdue=true", &setup.owner)
+        .await
+        .assert_inertia()
+        .has_count("workflows", 0);
+
+    // Past level 1's two days, with one still to decide.
+    decide(&app, &setup, &workflow, &setup.first, json!({ "decision": "approve" }))
+        .await
+        .assert_ok();
+    app.travel(49.hours());
+    for path in ["/workflows?overdue=true", "/organization/workflows?overdue=true"] {
+        list(
+            path,
+            if path.starts_with("/organization") {
+                &admin
+            } else {
+                &setup.owner
+            },
+        )
+        .await
+        .assert_inertia()
+        .equals("overdue_count", 1)
+        .has_count("workflows", 1)
+        .equals("workflows.0.id", workflow.id.to_string());
+    }
+    // Someone it doesn't involve has nothing overdue of their own.
+    list("/workflows", &admin)
+        .await
+        .assert_inertia()
+        .equals("overdue_count", 0);
+
+    // Once the last of them decides, level 2's clock starts and nothing is overdue.
+    decide(&app, &setup, &workflow, &setup.second, json!({ "decision": "approve" }))
+        .await
+        .assert_ok();
+    let level_two = reminder_of(&workflow, &setup.last)
+        .await?
+        .expect("level 2 has a time to sign")
+        .deadline_at;
+    list("/workflows", &setup.owner)
+        .await
+        .assert_inertia()
+        .equals("workflows.0.deadline_at", level_two.to_string())
+        .equals("overdue_count", 0);
+
+    Ok(())
+}

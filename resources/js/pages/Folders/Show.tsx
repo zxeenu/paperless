@@ -36,7 +36,7 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import PageHeader from "@/components/PageHeader";
-import { WorkflowStatusBadge } from "@/components/WorkflowBadges";
+import { DeadlineBadge, WorkflowStatusBadge } from "@/components/WorkflowBadges";
 import WorkflowProgress from "@/components/WorkflowProgress";
 import i18n from "@/i18n";
 import { openDocument } from "@/lib/documents";
@@ -374,7 +374,10 @@ function WorkflowsTable({ workflows }: { workflows: FolderWorkflow[] }) {
                                     </Stack>
                                 </Table.Td>
                                 <Table.Td>
-                                    <WorkflowStatusBadge status={workflow.status} />
+                                    <Stack gap={4} align="flex-start">
+                                        <WorkflowStatusBadge status={workflow.status} />
+                                        <DeadlineBadge deadlineAt={workflow.deadline_at} />
+                                    </Stack>
                                 </Table.Td>
                                 <Table.Td>
                                     <WorkflowProgress workflow={workflow} />

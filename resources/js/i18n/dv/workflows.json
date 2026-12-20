@@ -347,7 +347,9 @@
         "progress": "ކުރިއެރުން",
         "created": "ހެދި",
         "title": "ވޯކްފްލޯތައް",
-        "uploadADocument": "ޑޮކިއުމަންޓެއް އަޕްލޯޑް ކުރައްވާ"
+        "uploadADocument": "ޑޮކިއުމަންޓެއް އަޕްލޯޑް ކުރައްވާ",
+        "overdue": "ސުންގަޑި ފަހަނައެޅިފައި · {{count}}",
+        "showOverdue": "ސުންގަޑި ފަހަނައެޅިފައިވާ ވޯކްފްލޯތައް އެކަނި ދައްކާ"
     },
     "approvals": {
         "ofApproved": "{{length}} ން {{approved}} ތަސްދީޤުކޮށްފި",
@@ -473,5 +475,24 @@
         "savingFor": "ތިޔަ ސޭވްކުރައްވަނީ {{names}} ގެ ސޮއި ބޮކްސްތައް.",
         "removeAllBoxes_one": "{{name}} ގެ ސޮއި ބޮކްސް ނަގާލަންތޯ؟",
         "removeAllBoxes_other": "{{name}} ގެ ހުރިހާ {{count}} ސޮއި ބޮކްސް ނަގާލަންތޯ؟"
+    },
+    "deadline": {
+        "dueIn": {
+            "minutes_one": "{{count}} މިނެޓުން ސުންގަޑި",
+            "minutes_other": "{{count}} މިނެޓުން ސުންގަޑި",
+            "hours_one": "{{count}} ގަޑިއިރުން ސުންގަޑި",
+            "hours_other": "{{count}} ގަޑިއިރުން ސުންގަޑި",
+            "days_one": "{{count}} ދުވަހުން ސުންގަޑި",
+            "days_other": "{{count}} ދުވަހުން ސުންގަޑި"
+        },
+        "overdueBy": {
+            "minutes_one": "ސުންގަޑި ފަހަނައެޅިތާ {{count}} މިނެޓު",
+            "minutes_other": "ސުންގަޑި ފަހަނައެޅިތާ {{count}} މިނެޓު",
+            "hours_one": "ސުންގަޑި ފަހަނައެޅިތާ {{count}} ގަޑިއިރު",
+            "hours_other": "ސުންގަޑި ފަހަނައެޅިތާ {{count}} ގަޑިއިރު",
+            "days_one": "ސުންގަޑި ފަހަނައެޅިތާ {{count}} ދުވަސް",
+            "days_other": "ސުންގަޑި ފަހަނައެޅިތާ {{count}} ދުވަސް"
+        },
+        "exactly": "ސޮއިކުރާނެ ވަގުތު ހަމަވަނީ {{at}}"
     }
 }

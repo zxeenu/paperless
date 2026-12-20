@@ -10,8 +10,8 @@ use serde::Serialize;
 use super::fields_update_action::may_place_new_boxes;
 use crate::models::{
     Document, DocumentKind, DocumentPolicy, DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, DocumentWorkflowPolicy, ParticipantStatus, User, WorkflowAction, WorkflowStatus,
-    WorkflowType,
+    DocumentWorkflowParticipant, DocumentWorkflowPolicy, DocumentWorkflowReminder, ParticipantStatus, User,
+    WorkflowAction, WorkflowStatus, WorkflowType,
 };
 use crate::tenancy::current_tenant_id;
 
@@ -26,6 +26,9 @@ pub struct WorkflowsQuery {
     #[default]
     #[validate(max_length(100))]
     pub search: String,
+    /// Only running workflows with a signatory past their deadline.
+    #[default]
+    pub overdue: bool,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -33,6 +36,8 @@ pub struct WorkflowsPageProps {
     pub title: String,
     pub workflows: Vec<WorkflowListItem>,
     pub status_counts: WorkflowStatusCounts,
+    /// How many of the user's workflows are overdue, ignoring the other filters.
+    pub overdue_count: u64,
     pub filters: WorkflowsQuery,
     pub current_page: u64,
     pub last_page: u64,
@@ -59,6 +64,9 @@ pub struct WorkflowListItem {
     pub created_at: String,
     pub started_at: Option<String>,
     pub completed_at: Option<String>,
+    /// While it runs, the soonest deadline of a signatory still to decide in the current level;
+    /// `None` when the level has no time to sign.
+    pub deadline_at: Option<String>,
 
     /// Whether its signed copy, with every signature stamped in, has been made.
     pub signed: bool,
@@ -125,10 +133,19 @@ pub async fn handler(user: Authenticated<User>, Query(filters): Query<WorkflowsQ
     // A pasted workflow or document ID finds it too, as shared from the approvals page.
     let pasted_id: Vec<uuid::Uuid> = uuid::Uuid::parse_str(search).into_iter().collect();
 
-    let visible = DocumentWorkflow::scoped(tenant_id)
+    let involved = DocumentWorkflow::scoped(tenant_id)
         .filter(DocumentWorkflow::deleted_at.is_null())
-        .filter(DocumentWorkflow::created_by_user_id.eq(user.id) | DocumentWorkflow::id.is_in(&participating))
+        .filter(DocumentWorkflow::created_by_user_id.eq(user.id) | DocumentWorkflow::id.is_in(&participating));
+    let overdue = DocumentWorkflowReminder::overdue_workflow_ids(tenant_id).await?;
+    let overdue_count = involved
+        .clone()
+        .filter(DocumentWorkflow::id.is_in(&overdue))
+        .count()
+        .await?;
+
+    let visible = involved
         .filter(filters.status.map(|status| DocumentWorkflow::status.eq(status)))
+        .filter(filters.overdue.then(|| DocumentWorkflow::id.is_in(&overdue)))
         .filter(matching_documents.as_ref().map(|document_ids| {
             DocumentWorkflow::name.contains(search)
                 | DocumentWorkflow::original_document_id.is_in(document_ids)
@@ -158,6 +175,7 @@ pub async fn handler(user: Authenticated<User>, Query(filters): Query<WorkflowsQ
             title: "Workflows".to_string(),
             workflows,
             status_counts: status_counts(tenant_id, Some((user.id, &participating))).await?,
+            overdue_count,
             filters,
             current_page,
             last_page,
@@ -192,6 +210,26 @@ pub(crate) fn with_list_details(workflows: db::Builder<DocumentWorkflow>) -> db:
 pub(crate) async fn list_item(viewer: &User, workflow: &DocumentWorkflow) -> laravel::Result<WorkflowListItem> {
     let participants = workflow.levels.iter().flat_map(|level| level.participants.iter());
 
+    let waiting: Vec<uuid::Uuid> = if workflow.status == WorkflowStatus::Pending {
+        workflow
+            .levels
+            .iter()
+            .flat_map(|level| {
+                level
+                    .participants
+                    .iter()
+                    .filter(|participant| participant.is_waiting_in(level))
+            })
+            .map(|participant| participant.id)
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let deadline_at = DocumentWorkflowReminder::deadlines_of(workflow.tenant_id, &waiting)
+        .await?
+        .into_values()
+        .min();
+
     let current_level_name = workflow.current_level.and_then(|current| {
         workflow
             .levels
@@ -223,6 +261,7 @@ pub(crate) async fn list_item(viewer: &User, workflow: &DocumentWorkflow) -> lar
         created_at: workflow.created_at.to_string(),
         started_at: workflow.started_at.as_ref().map(ToString::to_string),
         completed_at: workflow.completed_at.as_ref().map(ToString::to_string),
+        deadline_at: deadline_at.as_ref().map(ToString::to_string),
         signed: workflow.signed_document_id.is_some(),
         can: WorkflowAbilities {
             update: workflow.allows(WorkflowAction::Edit)

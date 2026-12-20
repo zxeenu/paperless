@@ -7952,6 +7952,15 @@
                             "type": ["string", "null"],
                             "format": "uuid"
                         }
+                    },
+                    {
+                        "name": "overdue",
+                        "in": "query",
+                        "description": "Only running workflows with a signatory past their deadline.",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
                     }
                 ],
                 "responses": {
@@ -22383,6 +22392,15 @@
                             "type": "string",
                             "default": ""
                         }
+                    },
+                    {
+                        "name": "overdue",
+                        "in": "query",
+                        "description": "Only running workflows with a signatory past their deadline.",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
                     }
                 ],
                 "responses": {
@@ -25640,6 +25658,10 @@
                             }
                         ],
                         "description": "Why they can't sign any more, while they're still to decide."
+                    },
+                    "deadline_at": {
+                        "type": ["string", "null"],
+                        "description": "When their time to sign runs out, while they're still to decide in a level that has one."
                     }
                 },
                 "required": [
@@ -28490,6 +28512,10 @@
                     "completed_at": {
                         "type": ["string", "null"]
                     },
+                    "deadline_at": {
+                        "type": ["string", "null"],
+                        "description": "While it runs, the soonest deadline of a signatory still to decide in the current level;\n`None` when the level has no time to sign."
+                    },
                     "signed": {
                         "type": "boolean",
                         "description": "Whether its signed copy, with every signature stamped in, has been made."
@@ -28534,6 +28560,12 @@
                         "$ref": "#/components/schemas/WorkflowStatusCounts",
                         "description": "Every workflow in the organization by status, ignoring the other filters."
                     },
+                    "overdue_count": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0,
+                        "description": "How many workflows in the organization are overdue, ignoring the other filters."
+                    },
                     "owners": {
                         "type": "array",
                         "items": {
@@ -28568,6 +28600,7 @@
                     "title",
                     "workflows",
                     "status_counts",
+                    "overdue_count",
                     "owners",
                     "filters",
                     "current_page",
@@ -28604,6 +28637,11 @@
                         "type": ["string", "null"],
                         "format": "uuid",
                         "description": "Only workflows this member started."
+                    },
+                    "overdue": {
+                        "type": "boolean",
+                        "description": "Only running workflows with a signatory past their deadline.",
+                        "default": false
                     }
                 }
             },
@@ -32482,6 +32520,10 @@
                     "completed_at": {
                         "type": ["string", "null"]
                     },
+                    "deadline_at": {
+                        "type": ["string", "null"],
+                        "description": "While it runs, the soonest deadline of a signatory still to decide in the current level;\n`None` when the level has no time to sign."
+                    },
                     "signed": {
                         "type": "boolean",
                         "description": "Whether its signed copy, with every signature stamped in, has been made."
@@ -32773,6 +32815,12 @@
                     "status_counts": {
                         "$ref": "#/components/schemas/WorkflowStatusCounts"
                     },
+                    "overdue_count": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0,
+                        "description": "How many of the user's workflows are overdue, ignoring the other filters."
+                    },
                     "filters": {
                         "$ref": "#/components/schemas/WorkflowsQuery"
                     },
@@ -32801,6 +32849,7 @@
                     "title",
                     "workflows",
                     "status_counts",
+                    "overdue_count",
                     "filters",
                     "current_page",
                     "last_page",
@@ -32831,6 +32880,11 @@
                         "type": "string",
                         "description": "Matches the workflow's name or its document's filename.",
                         "default": ""
+                    },
+                    "overdue": {
+                        "type": "boolean",
+                        "description": "Only running workflows with a signatory past their deadline.",
+                        "default": false
                     }
                 }
             }

@@ -347,7 +347,9 @@
         "progress": "Progress",
         "created": "Created",
         "title": "Workflows",
-        "uploadADocument": "Upload a document"
+        "uploadADocument": "Upload a document",
+        "overdue": "Overdue · {{count}}",
+        "showOverdue": "Show only overdue workflows"
     },
     "approvals": {
         "ofApproved": "{{approved}} of {{length}} approved",
@@ -473,5 +475,24 @@
         "savingFor": "You're saving the signature boxes for {{names}}.",
         "removeAllBoxes_one": "Remove the signature box for {{name}}?",
         "removeAllBoxes_other": "Remove all {{count}} signature boxes for {{name}}?"
+    },
+    "deadline": {
+        "dueIn": {
+            "minutes_one": "Due in {{count}} min",
+            "minutes_other": "Due in {{count}} min",
+            "hours_one": "Due in {{count}}h",
+            "hours_other": "Due in {{count}}h",
+            "days_one": "Due in {{count}} day",
+            "days_other": "Due in {{count}} days"
+        },
+        "overdueBy": {
+            "minutes_one": "Overdue by {{count}} min",
+            "minutes_other": "Overdue by {{count}} min",
+            "hours_one": "Overdue by {{count}}h",
+            "hours_other": "Overdue by {{count}}h",
+            "days_one": "Overdue by {{count}} day",
+            "days_other": "Overdue by {{count}} days"
+        },
+        "exactly": "Time to sign runs out {{at}}"
     }
 }

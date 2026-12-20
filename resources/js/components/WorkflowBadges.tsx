@@ -1,5 +1,7 @@
-import { Badge } from "@mantine/core";
-import { IconSignature } from "@tabler/icons-react";
+import { Badge, Chip, Tooltip } from "@mantine/core";
+import { IconAlarm, IconSignature } from "@tabler/icons-react";
+import { useTranslation } from "react-i18next";
+import { formatDate } from "@/lib/format";
 import {
     WORKFLOW_STATUSES,
     WORKFLOW_TYPES,
@@ -28,5 +30,79 @@ export function WorkflowStatusBadge({ status }: { status: WorkflowStatus }) {
         <Badge variant="light" color={color} size="sm">
             {label}
         </Badge>
+    );
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/** `ms` as the largest whole unit that reads naturally: minutes, then hours up to two days, then days. */
+function span(ms: number): { unit: "minutes" | "hours" | "days"; count: number } {
+    if (ms < HOUR_MS) return { unit: "minutes", count: Math.max(1, Math.floor(ms / 60_000)) };
+    if (ms < 48 * HOUR_MS) return { unit: "hours", count: Math.floor(ms / HOUR_MS) };
+
+    return { unit: "days", count: Math.floor(ms / (24 * HOUR_MS)) };
+}
+
+/** Whether a deadline has run out. */
+export function isOverdue(deadlineAt: string | null | undefined): boolean {
+    return Boolean(deadlineAt) && new Date(deadlineAt as string).getTime() < Date.now();
+}
+
+/**
+ * How long is left to sign ("Due in 5h"), or how long ago it ran out ("Overdue by 1 day"):
+ * grey with time to spare, orange within a day, red once overdue. Its exact time on hover.
+ */
+export function DeadlineBadge({ deadlineAt }: { deadlineAt: string | null | undefined }) {
+    const { t } = useTranslation("workflows");
+    if (!deadlineAt) return null;
+
+    const left = new Date(deadlineAt).getTime() - Date.now();
+    const { unit, count } = span(Math.abs(left));
+    const color = left < 0 ? "red" : left < 24 * HOUR_MS ? "orange" : "gray";
+    const label =
+        left < 0
+            ? t(`deadline.overdueBy.${unit}`, { count })
+            : t(`deadline.dueIn.${unit}`, { count });
+
+    return (
+        <Tooltip label={t("deadline.exactly", { at: formatDate(deadlineAt) })} withArrow>
+            <Badge
+                variant={left < 0 ? "filled" : "light"}
+                color={color}
+                size="sm"
+                leftSection={<IconAlarm size={12} />}
+                style={{ flexShrink: 0 }}
+            >
+                {label}
+            </Badge>
+        </Tooltip>
+    );
+}
+
+/** Narrows a workflow list to the overdue ones; shown while any are, or while it's on. */
+export function OverdueToggle({
+    count,
+    checked,
+    onChange,
+}: {
+    count: number;
+    checked: boolean;
+    onChange: (checked: boolean) => void;
+}) {
+    const { t } = useTranslation("workflows");
+    if (count === 0 && !checked) return null;
+
+    return (
+        <Chip
+            checked={checked}
+            onChange={onChange}
+            color="red"
+            variant="light"
+            icon={<IconAlarm size={14} />}
+            aria-label={t("index.showOverdue")}
+            style={{ flexShrink: 0 }}
+        >
+            {t("index.overdue", { count })}
+        </Chip>
     );
 }

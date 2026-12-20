@@ -31,7 +31,7 @@ import { useTranslation } from "react-i18next";
 import DeadlineCalendar from "@/components/DeadlineCalendar";
 import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
-import { WorkflowStatusBadge } from "@/components/WorkflowBadges";
+import { DeadlineBadge, WorkflowStatusBadge } from "@/components/WorkflowBadges";
 import i18n from "@/i18n";
 import { UPLOAD_HASH } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
@@ -197,7 +197,10 @@ function InProgressRow({ workflow }: { workflow: Workflow }) {
                     </Text>
                     <DocumentId id={workflow.document.id} />
                 </Box>
-                <WorkflowStatusBadge status={workflow.status} />
+                <Stack gap={4} align="flex-end" style={{ flexShrink: 0 }}>
+                    <WorkflowStatusBadge status={workflow.status} />
+                    <DeadlineBadge deadlineAt={workflow.deadline_at} />
+                </Stack>
             </Group>
             <Group gap="xs" wrap="nowrap">
                 <Progress

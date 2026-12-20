@@ -113,7 +113,9 @@ pub fn content_security_policy(nonce: &str, origins: &Origins, local: bool, api_
     let docs = if api_docs { "https://unpkg.com" } else { "" };
 
     [
-        "default-src 'self'".to_string(),
+        // Firefox checks some of the dev server's module requests, such as an imported `.json`
+        // file's (`?import`), against default-src rather than script-src.
+        format!("default-src 'self' {vite}"),
         format!("script-src 'nonce-{nonce}' 'strict-dynamic' 'self' {vite}"),
         format!("style-src 'self' 'unsafe-inline' {fonts} {docs} {vite}"),
         format!("font-src 'self' data: {fonts} {docs} {vite}"),
@@ -159,6 +161,7 @@ mod tests {
             policy.contains("img-src 'self' data: blob: https://s3.paperless.test;"),
             "{policy}"
         );
+        assert!(policy.starts_with("default-src 'self';"), "{policy}");
         assert!(policy.contains("object-src 'none'"));
         assert!(policy.contains("frame-ancestors 'self'"));
         assert!(!policy.contains("vite."), "no dev server outside development: {policy}");
@@ -174,6 +177,10 @@ mod tests {
     fn development_adds_vites_dev_server() {
         let policy = content_security_policy("abc", &origins(), true, true);
 
+        assert!(
+            policy.starts_with("default-src 'self' https://vite.paperless.test;"),
+            "{policy}"
+        );
         assert!(
             policy.contains("script-src 'nonce-abc' 'strict-dynamic' 'self' https://vite.paperless.test;"),
             "{policy}"

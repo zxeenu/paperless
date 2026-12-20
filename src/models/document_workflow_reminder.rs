@@ -1,14 +1,17 @@
+use std::collections::HashMap;
+
 use laravel::db::sqlx::types::uuid;
 use laravel::model::{BelongsTo, create, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use model_macros::tenant_owned;
 
-use crate::models::{DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant};
+use crate::models::{DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, WorkflowStatus};
 
 /// A reminder to a signatory who hasn't decided, due half-way through their level's SLA,
 /// counted from when the level activated or from when they were added to it.
-/// `SendSignatureReminders` sends it, unless it's cancelled first.
+/// `SendSignatureReminders` sends it, unless it's cancelled first. It also carries the
+/// signatory's deadline, which stands until it's cancelled, sent or not.
 #[tenant_owned]
 #[model]
 pub struct DocumentWorkflowReminder {
@@ -21,6 +24,8 @@ pub struct DocumentWorkflowReminder {
     /// When the SLA runs out for this signatory.
     pub deadline_at: Timestamp,
     pub sent_at: Option<Timestamp>,
+    /// When it stopped applying: its signatory decided or was removed, or the workflow ended.
+    /// Unsent, it never goes out; sent or not, its deadline no longer stands.
     pub cancelled_at: Option<Timestamp>,
 
     pub created_at: Timestamp,
@@ -60,14 +65,10 @@ impl DocumentWorkflowReminder {
         Ok(())
     }
 
-    /// Cancels the participant's reminder that hasn't gone out: they decided or were removed.
+    /// Cancels the participant's reminder: they decided or were removed.
     pub async fn cancel_for_participant(tenant_id: uuid::Uuid, participant_id: uuid::Uuid) -> laravel::Result<()> {
         Self::scoped(tenant_id)
-            .filter(
-                Self::document_workflow_participant_id.eq(participant_id)
-                    & Self::sent_at.is_null()
-                    & Self::cancelled_at.is_null(),
-            )
+            .filter(Self::document_workflow_participant_id.eq(participant_id) & Self::cancelled_at.is_null())
             .update()
             .cancelled_at(Some(laravel::now()))
             .await?;
@@ -75,15 +76,50 @@ impl DocumentWorkflowReminder {
         Ok(())
     }
 
-    /// Cancels every reminder of the workflow that hasn't gone out: it was rejected, recalled or
-    /// cancelled.
+    /// Cancels every reminder of the workflow: it was rejected, recalled or cancelled.
     pub async fn cancel_for_workflow(workflow: &DocumentWorkflow) -> laravel::Result<()> {
         Self::scoped(workflow.tenant_id)
-            .filter(Self::document_workflow_id.eq(workflow.id) & Self::sent_at.is_null() & Self::cancelled_at.is_null())
+            .filter(Self::document_workflow_id.eq(workflow.id) & Self::cancelled_at.is_null())
             .update()
             .cancelled_at(Some(laravel::now()))
             .await?;
 
         Ok(())
+    }
+
+    /// The deadline that stands for each of `participants` who has one.
+    pub async fn deadlines_of(
+        tenant_id: uuid::Uuid,
+        participants: &[uuid::Uuid],
+    ) -> laravel::Result<HashMap<uuid::Uuid, Timestamp>> {
+        if participants.is_empty() {
+            return Ok(HashMap::new());
+        }
+
+        Ok(Self::scoped(tenant_id)
+            .filter(Self::document_workflow_participant_id.is_in(participants) & Self::cancelled_at.is_null())
+            .get()
+            .await?
+            .into_iter()
+            .map(|reminder| (reminder.document_workflow_participant_id, reminder.deadline_at))
+            .collect())
+    }
+
+    /// The workflows with a deadline that has run out and still stands. Only running workflows
+    /// count as overdue: a recall pauses one without ending its deadlines.
+    pub async fn overdue_workflow_ids(tenant_id: uuid::Uuid) -> laravel::Result<Vec<uuid::Uuid>> {
+        let workflow_ids = Self::scoped(tenant_id)
+            .filter(Self::deadline_at.lt(laravel::now()) & Self::cancelled_at.is_null())
+            .pluck(Self::document_workflow_id)
+            .await?;
+
+        DocumentWorkflow::scoped(tenant_id)
+            .filter(
+                DocumentWorkflow::id.is_in(&workflow_ids)
+                    & DocumentWorkflow::status.eq(WorkflowStatus::Pending)
+                    & DocumentWorkflow::deleted_at.is_null(),
+            )
+            .pluck(DocumentWorkflow::id)
+            .await
     }
 }

@@ -2651,6 +2651,8 @@ export interface components {
             box_count: number;
             /** @description Why they can't sign any more, while they're still to decide. */
             cant_sign?: components["schemas"]["CantSign"] | null;
+            /** @description When their time to sign runs out, while they're still to decide in a level that has one. */
+            deadline_at?: string | null;
         };
         AssignRoleRequest: {
             /** Format: uuid */
@@ -3715,6 +3717,11 @@ export interface components {
             created_at: string;
             started_at?: string | null;
             completed_at?: string | null;
+            /**
+             * @description While it runs, the soonest deadline of a signatory still to decide in the current level;
+             *     `None` when the level has no time to sign.
+             */
+            deadline_at?: string | null;
             /** @description Whether its signed copy, with every signature stamped in, has been made. */
             signed: boolean;
             can: components["schemas"]["WorkflowAbilities"];
@@ -3726,6 +3733,11 @@ export interface components {
             workflows: components["schemas"]["OrganizationWorkflowItem"][];
             /** @description Every workflow in the organization by status, ignoring the other filters. */
             status_counts: components["schemas"]["WorkflowStatusCounts"];
+            /**
+             * Format: uint64
+             * @description How many workflows in the organization are overdue, ignoring the other filters.
+             */
+            overdue_count: number;
             owners: components["schemas"]["Owner"][];
             filters: components["schemas"]["OrganizationWorkflowsQuery"];
             /** Format: uint64 */
@@ -3754,6 +3766,11 @@ export interface components {
              * @description Only workflows this member started.
              */
             owner?: string | null;
+            /**
+             * @description Only running workflows with a signatory past their deadline.
+             * @default false
+             */
+            overdue: boolean;
         };
         /** @description Someone who owns documents or workflows, as the organization's lists show them. */
         Owner: {
@@ -5276,6 +5293,11 @@ export interface components {
             created_at: string;
             started_at?: string | null;
             completed_at?: string | null;
+            /**
+             * @description While it runs, the soonest deadline of a signatory still to decide in the current level;
+             *     `None` when the level has no time to sign.
+             */
+            deadline_at?: string | null;
             /** @description Whether its signed copy, with every signature stamped in, has been made. */
             signed: boolean;
             can: components["schemas"]["WorkflowAbilities"];
@@ -5377,6 +5399,11 @@ export interface components {
             title: string;
             workflows: components["schemas"]["WorkflowListItem"][];
             status_counts: components["schemas"]["WorkflowStatusCounts"];
+            /**
+             * Format: uint64
+             * @description How many of the user's workflows are overdue, ignoring the other filters.
+             */
+            overdue_count: number;
             filters: components["schemas"]["WorkflowsQuery"];
             /** Format: uint64 */
             current_page: number;
@@ -5399,6 +5426,11 @@ export interface components {
              * @default
              */
             search: string;
+            /**
+             * @description Only running workflows with a signatory past their deadline.
+             * @default false
+             */
+            overdue: boolean;
         };
     };
     responses: never;
@@ -12280,6 +12312,8 @@ export interface operations {
                 search?: string;
                 /** @description Only workflows this member started. */
                 owner?: string | null;
+                /** @description Only running workflows with a signatory past their deadline. */
+                overdue?: boolean;
             };
             header?: never;
             path?: never;
@@ -24800,6 +24834,8 @@ export interface operations {
                 status?: components["schemas"]["WorkflowStatus"] | null;
                 /** @description Matches the workflow's name or its document's filename. */
                 search?: string;
+                /** @description Only running workflows with a signatory past their deadline. */
+                overdue?: boolean;
             };
             header?: never;
             path?: never;

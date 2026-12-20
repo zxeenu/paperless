@@ -29,7 +29,12 @@ import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import DocumentId from "@/components/DocumentId";
 import OwnerCell from "@/components/OwnerCell";
 import PageHeader from "@/components/PageHeader";
-import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
+import {
+    DeadlineBadge,
+    OverdueToggle,
+    WorkflowStatusBadge,
+    WorkflowTypeBadge,
+} from "@/components/WorkflowBadges";
 import WorkflowProgress from "@/components/WorkflowProgress";
 import { downloadDocument, downloadSignedDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
@@ -142,11 +147,13 @@ export default function OrganizationWorkflows(props: PageProps) {
         status?: WorkflowStatus | null;
         owner?: string | null;
         search?: string;
+        overdue?: boolean;
         page?: number;
     }) {
         const status = next.status === undefined ? filters.status : next.status;
         const owner = next.owner === undefined ? filters.owner : next.owner;
         const term = (next.search ?? search).trim();
+        const overdue = next.overdue ?? filters.overdue;
 
         router.get(
             url.GET("/organization/workflows"),
@@ -154,6 +161,7 @@ export default function OrganizationWorkflows(props: PageProps) {
                 ...(status ? { status } : {}),
                 ...(owner ? { owner } : {}),
                 ...(term ? { search: term } : {}),
+                ...(overdue ? { overdue: true } : {}),
                 ...(next.page && next.page > 1 ? { page: next.page } : {}),
             },
             { preserveState: true, preserveScroll: true, replace: true },
@@ -172,7 +180,7 @@ export default function OrganizationWorkflows(props: PageProps) {
         ),
     ];
 
-    const filtered = Boolean(filters.status || filters.owner || filters.search);
+    const filtered = Boolean(filters.status || filters.owner || filters.search || filters.overdue);
 
     return (
         <Stack gap="lg">
@@ -182,17 +190,24 @@ export default function OrganizationWorkflows(props: PageProps) {
             />
 
             <Group justify="space-between" gap="sm">
-                <ScrollArea type="never" maw="100%">
-                    <SegmentedControl
-                        value={filters.status ?? "all"}
-                        onChange={(value) =>
-                            applyFilters({
-                                status: value === "all" ? null : (value as WorkflowStatus),
-                            })
-                        }
-                        data={statusOptions}
+                <Group gap="sm" wrap="nowrap" maw="100%" style={{ minWidth: 0 }}>
+                    <ScrollArea type="never" style={{ minWidth: 0 }}>
+                        <SegmentedControl
+                            value={filters.status ?? "all"}
+                            onChange={(value) =>
+                                applyFilters({
+                                    status: value === "all" ? null : (value as WorkflowStatus),
+                                })
+                            }
+                            data={statusOptions}
+                        />
+                    </ScrollArea>
+                    <OverdueToggle
+                        count={props.overdue_count}
+                        checked={filters.overdue}
+                        onChange={(overdue) => applyFilters({ overdue })}
                     />
-                </ScrollArea>
+                </Group>
 
                 <Group gap="sm" w={{ base: "100%", md: "auto" }}>
                     <Select
@@ -262,6 +277,9 @@ export default function OrganizationWorkflows(props: PageProps) {
                                             <Table.Td>
                                                 <Stack gap={4} align="flex-start">
                                                     <WorkflowStatusBadge status={workflow.status} />
+                                                    <DeadlineBadge
+                                                        deadlineAt={workflow.deadline_at}
+                                                    />
                                                     <WorkflowTypeBadge type={workflow.type} />
                                                 </Stack>
                                             </Table.Td>
@@ -306,6 +324,7 @@ export default function OrganizationWorkflows(props: PageProps) {
                                     <OwnerCell owner={workflow.owner} />
                                     <Group gap="xs">
                                         <WorkflowStatusBadge status={workflow.status} />
+                                        <DeadlineBadge deadlineAt={workflow.deadline_at} />
                                         <WorkflowTypeBadge type={workflow.type} />
                                     </Group>
                                     <WorkflowProgress workflow={workflow} />

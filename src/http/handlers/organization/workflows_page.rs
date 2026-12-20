@@ -10,7 +10,9 @@ use super::{Owner, owner_options};
 use crate::http::handlers::workflows::workflows_page::{
     WorkflowListItem, WorkflowStatusCounts, list_item, status_counts, with_list_details,
 };
-use crate::models::{Document, DocumentKind, DocumentWorkflow, DocumentWorkflowPolicy, User, WorkflowStatus};
+use crate::models::{
+    Document, DocumentKind, DocumentWorkflow, DocumentWorkflowPolicy, DocumentWorkflowReminder, User, WorkflowStatus,
+};
 use crate::tenancy::current_tenant_id;
 
 #[laravel::query]
@@ -26,6 +28,9 @@ pub struct OrganizationWorkflowsQuery {
     pub search: String,
     /// Only workflows this member started.
     pub owner: Option<uuid::Uuid>,
+    /// Only running workflows with a signatory past their deadline.
+    #[default]
+    pub overdue: bool,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -34,6 +39,8 @@ pub struct OrganizationWorkflowsPageProps {
     pub workflows: Vec<OrganizationWorkflowItem>,
     /// Every workflow in the organization by status, ignoring the other filters.
     pub status_counts: WorkflowStatusCounts,
+    /// How many workflows in the organization are overdue, ignoring the other filters.
+    pub overdue_count: u64,
     pub owners: Vec<Owner>,
     pub filters: OrganizationWorkflowsQuery,
     pub current_page: u64,
@@ -79,9 +86,12 @@ pub async fn handler(
     // A pasted workflow or document ID finds it too, as shared from the approvals page.
     let pasted_id: Vec<uuid::Uuid> = uuid::Uuid::parse_str(search).into_iter().collect();
 
+    let overdue = DocumentWorkflowReminder::overdue_workflow_ids(tenant_id).await?;
+
     let visible = DocumentWorkflow::scoped(tenant_id)
         .filter(DocumentWorkflow::deleted_at.is_null())
         .filter(filters.status.map(|status| DocumentWorkflow::status.eq(status)))
+        .filter(filters.overdue.then(|| DocumentWorkflow::id.is_in(&overdue)))
         .filter(
             filters
                 .owner
@@ -119,6 +129,7 @@ pub async fn handler(
             title: "Organization workflows".to_string(),
             workflows,
             status_counts: status_counts(tenant_id, None).await?,
+            overdue_count: overdue.len() as u64,
             owners: owner_options(tenant_id).await?,
             filters,
             current_page,
