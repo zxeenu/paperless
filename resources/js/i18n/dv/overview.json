@@ -25,6 +25,23 @@
         "uploading": "އަޕްލޯޑް ކުރަނީ",
         "noSignatureYet": "ތިޔަ ފަރާތުން އަދި ސޮއިއެއް ސޭވްކުރައްވާފައި ނުވާތީ، ޑޮކިއުމަންޓްތަކުގައި ސޮއިއެއް ނުކުރެވޭނެ.",
         "saveSignature": "ސޮއިއެއް ސޭވްކުރައްވާ",
-        "title": "ޚުލާޞާ"
+        "title": "ޚުލާޞާ",
+        "signatureDeadlines": "ސޮއިކުރަންޖެހޭ ސުންގަޑިތައް",
+        "deadlineOf": "{{signatory}}: {{workflow}}",
+        "previousMonth": "ކުރީމަސް",
+        "nextMonth": "އަންނަމަސް",
+        "thisMonth": "މިމަސް",
+        "moreDeadlines_one": "އިތުރު {{count}}",
+        "moreDeadlines_other": "އިތުރު {{count}}",
+        "noDeadlines": "ސުންގަޑިއެއް ނެތް",
+        "legendYours": "ތިޔަބޭފުޅާ ސޮއިކުރަންޖެހޭ",
+        "legendOthers": "އެހެން މީހުންނަށް މަޑުކުރަނީ",
+        "legendSoon": "އެއް ދުވަހުގެ ތެރޭގައި",
+        "legendOverdue": "ސުންގަޑި ހަމަވެފައި",
+        "deadlinesExplained": "ސޮއިކުރަން ދީފައިވާ ވަގުތު ހަމަވާ ދުވަސް، ވަގުތެއް ކަނޑައަޅާފައިވާ ލެވެލްތަކަށް.",
+        "deadlinesFailed": "ސުންގަޑިތައް ލޯޑެއް ނުކުރެވުނު. ކުޑަ ވަގުތަކުން އަލުން މަސައްކަތްކޮށްލައްވާ.",
+        "loadingDeadlines": "ސުންގަޑިތައް ލޯޑުކުރަނީ",
+        "dueAt": "ސުންގަޑި {{time}}",
+        "noDeadlinesThatDay": "އެދުވަހު ސުންގަޑިއެއް ނެތް"
     }
 }

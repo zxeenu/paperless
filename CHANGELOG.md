@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- A signature deadlines calendar on the dashboard (`DeadlineCalendar`, a month view), loading the user's own deadlines and those of signatories in their running workflows from `GET /dashboard/deadlines?month=…&page=…`, 100 to a page, page after page, per month in the user's timezone; the page gets `has_deadlines`. Indexes `document_workflow_reminders.deadline_at` (in the create migration: run `migrate:fresh` locally). Adds `@mantine/schedule` and moves every `@mantine/*` package to 9.9.1.
 - A `banner` platform setting (up to 300 characters, `PUT /platform/configs/banner`), shown across the top of every page but the landing page and the public PDF check, signed in or not, through the new `banner` shared prop (`PlatformBanner`, `PublicLayout`). `setup:fresh:dev` sets it to a demo-environment warning.
 - Server messages in the page's language: `src/i18n.rs` with `tr!` and `text!`, and dictionaries in `resources/lang/{en,dv}/*.json` (Dhivehi a first draft). Flash messages, refusals, policies' denials, field errors (the framework's own rules too, in flashed `errors` and `422` JSON) and the two-factor and email-change emails follow the `language` cookie, which the frontend sets and `EncryptCookies` now leaves unencrypted, through the new `localize` middleware at the end of the `web` group; the platform's domain stays English. Notifications are written once in the organization's `notifications.language`, emails and Telegram included, and invitation emails too; `Notification.title` and `.body` are now `i18n::Text`. Email templates get `t(...)` and `direction()`. `tests/translations.rs` checks the dictionaries against the code.
 
@@ -143,6 +144,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- On phones the signed-in header keeps its controls on one line inside the header (the version is hidden below `sm` and the organization name truncates) rather than wrapping over the page.
 - Background code that follows ids checks the organization of what it loads (`ensure_belongs_to`, `ensure_stored_in_its_folder`): approvals (levels, participants, the next level's signatories, the saved signature image), recall decisions, `uploads::finish` and `finish_scan`, and the signature and logo upload listeners.
 - Replacing a signatory through another workflow's URL is `404` (`workflow_signatories::replace` checks the participant belongs to the workflow in the path; removing already did).
 - `notify` records people who aren't members of the organization as `skipped` with the new `SkipReason::NotMember` (`not_member`), instead of delivering to them.

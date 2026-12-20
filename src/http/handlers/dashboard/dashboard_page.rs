@@ -8,6 +8,7 @@ use laravel::{
 use route_macros::get;
 use serde::Serialize;
 
+use super::deadlines_query;
 use crate::http::handlers::signatures::saved::{SavedSignature, saved_signature};
 use crate::http::handlers::signatures::signatures_page::{
     SignatureRequest, SignatureTab, participations, signature_request, with_request_details,
@@ -33,6 +34,9 @@ pub struct DashboardPageProps {
     pub activity: Vec<ActivityEntry>,
     pub recent_documents: Vec<RecentDocument>,
     pub saved_signature: Option<SavedSignature>,
+    /// Whether any signature still to be given has a deadline, so the calendar is worth showing;
+    /// it loads them a month at a time from `/dashboard/deadlines`.
+    pub has_deadlines: bool,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -79,6 +83,10 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
 
     let waiting = participations(SignatureTab::Waiting, tenant_id, user.id).await?;
     let waiting_for_you = waiting.clone().count().await?;
+    let has_deadlines = deadlines_query::pending_reminders(tenant_id, &user)
+        .await?
+        .exists()
+        .await?;
     let waiting = with_request_details(waiting)
         .order_by(DocumentWorkflowParticipant::updated_at.asc())
         .limit(5)
@@ -179,6 +187,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
             activity,
             recent_documents,
             saved_signature: saved_signature(tenant_id, user.id).await?,
+            has_deadlines,
         },
     ))
 }

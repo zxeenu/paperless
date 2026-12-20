@@ -768,6 +768,155 @@
                 }
             }
         },
+        "/dashboard/deadlines": {
+            "get": {
+                "operationId": "deadlinesQuery.handler",
+                "tags": ["DeadlinesQuery"],
+                "parameters": [
+                    {
+                        "name": "month",
+                        "in": "query",
+                        "required": true,
+                        "description": "Any day of the month to show, as `YYYY-MM-DD`; the month runs in the user's timezone.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "The page, from 1, which the paginator reads; the calendar asks for each until `last_page`.",
+                        "schema": {
+                            "type": ["integer", "null"],
+                            "format": "uint64",
+                            "minimum": 0
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DeadlinesResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/documents": {
             "get": {
                 "operationId": "documents.documentsPage.handler",
@@ -25781,6 +25930,10 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "has_deadlines": {
+                        "type": "boolean",
+                        "description": "Whether any signature still to be given has a deadline, so the calendar is worth showing;\nit loads them a month at a time from `/dashboard/deadlines`."
                     }
                 },
                 "required": [
@@ -25789,7 +25942,8 @@
                     "waiting",
                     "in_progress",
                     "activity",
-                    "recent_documents"
+                    "recent_documents",
+                    "has_deadlines"
                 ]
             },
             "DashboardStats": {
@@ -25819,6 +25973,28 @@
                     }
                 },
                 "required": ["waiting_for_you", "in_progress", "drafts", "approved_this_month"]
+            },
+            "DeadlinesResponse": {
+                "type": "object",
+                "properties": {
+                    "deadlines": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SignatureDeadline"
+                        }
+                    },
+                    "current_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "last_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    }
+                },
+                "required": ["deadlines", "current_page", "last_page"]
             },
             "DecisionRequest": {
                 "type": "object",
@@ -30655,6 +30831,41 @@
                     }
                 },
                 "required": ["participant_id", "user_id"]
+            },
+            "SignatureDeadline": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "workflow_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "workflow_name": {
+                        "type": "string"
+                    },
+                    "signatory_name": {
+                        "type": "string",
+                        "description": "Who still has to decide."
+                    },
+                    "yours": {
+                        "type": "boolean",
+                        "description": "Whether it's the user's own signature, rather than one they're waiting on."
+                    },
+                    "deadline_at": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "workflow_id",
+                    "workflow_name",
+                    "signatory_name",
+                    "yours",
+                    "deadline_at"
+                ]
             },
             "SignaturePlacementPageProps": {
                 "type": "object",

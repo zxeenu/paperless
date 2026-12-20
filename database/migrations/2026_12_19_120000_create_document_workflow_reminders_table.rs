@@ -31,6 +31,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
                 .name("document_workflow_reminders_participant_tenant_foreign");
 
             table.index(["due_at"]);
+            table.index(["deadline_at"]);
             table.index(["document_workflow_id"]);
             table.index(["document_workflow_participant_id"]);
         })

@@ -51,10 +51,38 @@ export function formatDay(value: string | null | undefined): string {
     }).format(new Date(value));
 }
 
+/** The time of day, in the display timezone, such as `4:30 PM`. */
+export function formatTime(value: string): string {
+    return new Intl.DateTimeFormat(undefined, {
+        timeStyle: "short",
+        timeZone: getDisplayTimeZone(),
+    }).format(new Date(value));
+}
+
 export function formatBytes(bytes: number | null | undefined): string {
     if (bytes === null || bytes === undefined) return "—";
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
 
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** A time as `YYYY-MM-DD HH:mm:ss` on the display timezone's clock, as calendars take it. */
+export function toDisplayDateTime(value: string | Date): string {
+    const parts = Object.fromEntries(
+        new Intl.DateTimeFormat("en-CA", {
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hourCycle: "h23",
+            timeZone: getDisplayTimeZone(),
+        })
+            .formatToParts(new Date(value))
+            .map((part) => [part.type, part.value]),
+    );
+
+    return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
 }

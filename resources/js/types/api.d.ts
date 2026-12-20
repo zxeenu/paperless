@@ -100,6 +100,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/deadlines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["deadlinesQuery.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents": {
         parameters: {
             query?: never;
@@ -2725,6 +2741,11 @@ export interface components {
             activity: components["schemas"]["ActivityEntry"][];
             recent_documents: components["schemas"]["RecentDocument"][];
             saved_signature?: components["schemas"]["SavedSignature"] | null;
+            /**
+             * @description Whether any signature still to be given has a deadline, so the calendar is worth showing;
+             *     it loads them a month at a time from `/dashboard/deadlines`.
+             */
+            has_deadlines: boolean;
         };
         DashboardStats: {
             /** Format: uint64 */
@@ -2741,6 +2762,13 @@ export interface components {
              * @description Workflows the user started that were approved since the start of the month.
              */
             approved_this_month: number;
+        };
+        DeadlinesResponse: {
+            deadlines: components["schemas"]["SignatureDeadline"][];
+            /** Format: uint64 */
+            current_page: number;
+            /** Format: uint64 */
+            last_page: number;
         };
         DecisionRequest: {
             /** @enum {string} */
@@ -4620,6 +4648,18 @@ export interface components {
              */
             user_id: string;
         };
+        SignatureDeadline: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workflow_id: string;
+            workflow_name: string;
+            /** @description Who still has to decide. */
+            signatory_name: string;
+            /** @description Whether it's the user's own signature, rather than one they're waiting on. */
+            yours: boolean;
+            deadline_at: string;
+        };
         SignaturePlacementPageProps: {
             workflow: components["schemas"]["PlacementWorkflow"];
             document: components["schemas"]["PlacementDocument"];
@@ -5962,6 +6002,129 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardPageProps"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "deadlinesQuery.handler": {
+        parameters: {
+            query: {
+                /** @description Any day of the month to show, as `YYYY-MM-DD`; the month runs in the user's timezone. */
+                month: string;
+                /** @description The page, from 1, which the paginator reads; the calendar asks for each until `last_page`. */
+                page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeadlinesResponse"];
                 };
             };
             /** @description The request failed. */

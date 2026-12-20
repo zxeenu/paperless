@@ -9,8 +9,10 @@ use app::models::{
     UserSignatureDocument, WorkflowStatus,
 };
 use app::testing::grant;
+use laravel::model::create;
 use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
+use laravel::time::{Timestamp, ToSpan};
 use serde_json::{Value, json};
 
 struct Setup {
@@ -458,6 +460,134 @@ async fn the_history_records_each_levels_time_to_sign_and_its_changes(app: Appli
         details("workflow.updated").await?,
         ["Level 1: time to sign changed from 3 days to no limit"]
     );
+
+    Ok(())
+}
+
+fn dashboard(app: &Application, setup: &Setup, user: &User) -> TestRequest {
+    app.get("/dashboard")
+        .header("Host", &setup.tenant.domain)
+        .acting_as(user)
+}
+
+fn deadlines(app: &Application, setup: &Setup, user: &User, month: &str, page: u64) -> TestRequest {
+    app.get(format!("/dashboard/deadlines?month={month}&page={page}"))
+        .header("Host", &setup.tenant.domain)
+        .header("Accept", "application/json")
+        .acting_as(user)
+}
+
+/// The month `at` falls in, in the organization's timezone, as the calendar asks for it.
+fn month_of(setup: &Setup, at: Timestamp) -> laravel::Result<String> {
+    Ok(at.in_tz(&setup.tenant.timezone)?.date().first_of_month().to_string())
+}
+
+async fn participant_of(workflow: &DocumentWorkflow, user: &User) -> laravel::Result<DocumentWorkflowParticipant> {
+    Ok(participants(workflow)
+        .await?
+        .into_iter()
+        .find(|participant| participant.user_id == user.id)
+        .expect("they sign in the workflow"))
+}
+
+#[laravel::test]
+async fn the_dashboard_shows_the_deadlines_of_signatures_still_to_be_given(app: Application) -> laravel::Result<()> {
+    let setup = setup().await?;
+    let workflow = started(&app, &setup, json!(2), json!(3)).await?;
+    let deadline = reminder_of(&workflow, &setup.first)
+        .await?
+        .expect("level 1 has a time to sign")
+        .deadline_at;
+    let month = month_of(&setup, deadline)?;
+    let next_month = month_of(&setup, deadline.in_tz("UTC")?.checked_add(40.days())?.timestamp())?;
+
+    dashboard(&app, &setup, &setup.owner)
+        .await
+        .assert_inertia()
+        .equals("has_deadlines", true);
+    dashboard(&app, &setup, &setup.last)
+        .await
+        .assert_inertia()
+        .equals("has_deadlines", false);
+
+    // The owner waits on both of level 1; level 2 hasn't started, so it has no deadline yet.
+    let response = deadlines(&app, &setup, &setup.owner, &month, 1).await;
+    response.assert_ok();
+    let body: Value = response.json();
+    assert_eq!(body["deadlines"].as_array().map(Vec::len), Some(2));
+    assert_eq!(body["deadlines"][0]["workflow_id"], json!(workflow.id));
+    assert_eq!(body["deadlines"][0]["workflow_name"], json!("Q3 contract"));
+    assert_eq!(body["deadlines"][0]["yours"], json!(false));
+    assert_eq!(body["deadlines"][0]["deadline_at"], json!(deadline.to_string()));
+    assert_eq!(body["last_page"], json!(1));
+    let body: Value = deadlines(&app, &setup, &setup.owner, &next_month, 1).await.json();
+    assert_eq!(body["deadlines"], json!([]));
+
+    // A signatory sees their own deadline, not the others' they sign alongside.
+    let body: Value = deadlines(&app, &setup, &setup.first, &month, 1).await.json();
+    assert_eq!(body["deadlines"].as_array().map(Vec::len), Some(1));
+    assert_eq!(body["deadlines"][0]["signatory_name"], json!(setup.first.name));
+    assert_eq!(body["deadlines"][0]["yours"], json!(true));
+    let body: Value = deadlines(&app, &setup, &setup.last, &month, 1).await.json();
+    assert_eq!(body["deadlines"], json!([]));
+
+    // Once they've decided, it's gone from both.
+    let first = participant_of(&workflow, &setup.first).await?;
+    DocumentWorkflowReminder::cancel_for_participant(setup.tenant.id, first.id).await?;
+    let body: Value = deadlines(&app, &setup, &setup.first, &month, 1).await.json();
+    assert_eq!(body["deadlines"], json!([]));
+    let body: Value = deadlines(&app, &setup, &setup.owner, &month, 1).await.json();
+    assert_eq!(body["deadlines"].as_array().map(Vec::len), Some(1));
+    assert_eq!(body["deadlines"][0]["signatory_name"], json!(setup.second.name));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_months_deadlines_come_a_hundred_to_a_page_in_the_users_timezone(app: Application) -> laravel::Result<()> {
+    let mut setup = setup().await?;
+    setup.tenant.update().timezone("Indian/Maldives").await?;
+    let workflow = started(&app, &setup, json!(2), json!(null)).await?;
+    let second = participant_of(&workflow, &setup.second).await?;
+    let remind = async |deadline_at: Timestamp| {
+        create!(DocumentWorkflowReminder {
+            tenant_id: setup.tenant.id,
+            document_workflow_id: workflow.id,
+            document_workflow_participant_id: second.id,
+            due_at: deadline_at,
+            deadline_at,
+        })
+        .await
+    };
+
+    // 01:00 on 1 February in the Maldives (UTC+5) is still 31 January in UTC.
+    let first_of_february: Timestamp = "2027-01-31T20:00:00Z".parse()?;
+    remind(first_of_february).await?;
+    for minute in 0..100 {
+        remind(first_of_february.checked_add((minute + 1).minutes())?).await?;
+    }
+    remind("2027-01-31T18:00:00Z".parse()?).await?;
+
+    let body: Value = deadlines(&app, &setup, &setup.owner, "2027-02-01", 1).await.json();
+    assert_eq!(body["deadlines"].as_array().map(Vec::len), Some(100));
+    assert_eq!(
+        body["deadlines"][0]["deadline_at"],
+        json!(first_of_february.to_string())
+    );
+    assert_eq!(
+        (body["current_page"].clone(), body["last_page"].clone()),
+        (json!(1), json!(2))
+    );
+
+    // Any day of the month will do.
+    let body: Value = deadlines(&app, &setup, &setup.owner, "2027-02-17", 2).await.json();
+    assert_eq!(body["deadlines"].as_array().map(Vec::len), Some(1));
+    assert_eq!(body["current_page"], json!(2));
+
+    // 23:00 on 31 January in the Maldives.
+    let body: Value = deadlines(&app, &setup, &setup.owner, "2027-01-01", 1).await.json();
+    assert_eq!(body["deadlines"].as_array().map(Vec::len), Some(1));
+    assert_eq!(body["deadlines"][0]["deadline_at"], json!("2027-01-31T18:00:00Z"));
 
     Ok(())
 }

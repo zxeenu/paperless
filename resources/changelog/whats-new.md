@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The dashboard has a calendar of signature deadlines: the signatures you still have to give, and the ones your workflows are waiting on, each on the day its time to sign runs out, in red once overdue.
+
 - Platform administrators can show a message across the top of every page, such as a notice that a server is only for trying things out, from Platform settings.
 
 - Each row's main actions are now buttons with their names, with the rest under "⋯". On the Documents page, a document's workflow action (Configure, Start or View approvals) comes first.

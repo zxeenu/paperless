@@ -25,6 +25,23 @@
         "uploading": "Uploading",
         "noSignatureYet": "You haven't saved a signature yet, so you can't sign documents.",
         "saveSignature": "Save a signature",
-        "title": "Overview"
+        "title": "Overview",
+        "signatureDeadlines": "Signature deadlines",
+        "deadlineOf": "{{signatory}}: {{workflow}}",
+        "previousMonth": "Previous month",
+        "nextMonth": "Next month",
+        "thisMonth": "This month",
+        "moreDeadlines_one": "+{{count}} more",
+        "moreDeadlines_other": "+{{count}} more",
+        "noDeadlines": "No deadlines",
+        "legendYours": "Yours to sign",
+        "legendOthers": "Waiting on others",
+        "legendSoon": "Due within a day",
+        "legendOverdue": "Overdue",
+        "deadlinesExplained": "When the time to sign runs out, for levels that have one.",
+        "deadlinesFailed": "The deadlines couldn't be loaded. Try again in a moment.",
+        "loadingDeadlines": "Loading deadlines",
+        "dueAt": "Due {{time}}",
+        "noDeadlinesThatDay": "No deadlines that day"
     }
 }

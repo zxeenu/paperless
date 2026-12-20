@@ -28,6 +28,7 @@ import {
 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import DeadlineCalendar from "@/components/DeadlineCalendar";
 import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
 import { WorkflowStatusBadge } from "@/components/WorkflowBadges";
@@ -297,6 +298,15 @@ export default function Overview(props: PageProps) {
                                 </Stack>
                             )}
                         </Section>
+
+                        {props.has_deadlines && (
+                            <Section title={t("overview.signatureDeadlines")}>
+                                <Text size="xs" c="dimmed" mb="sm">
+                                    {t("overview.deadlinesExplained")}
+                                </Text>
+                                <DeadlineCalendar />
+                            </Section>
+                        )}
 
                         <Section
                             title={t("overview.yourWorkflowsInProgress")}

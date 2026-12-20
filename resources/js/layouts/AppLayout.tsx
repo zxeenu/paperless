@@ -263,11 +263,22 @@ function Brand({ logoUrl, subtitle }: { logoUrl?: string | null; subtitle?: stri
     );
 
     return (
-        <UnstyledButton component={Link} href={url.GET("/dashboard")} aria-label={t("home")}>
-            <Group gap="sm" wrap="nowrap">
+        <UnstyledButton
+            component={Link}
+            href={url.GET("/dashboard")}
+            aria-label={t("home")}
+            style={{ minWidth: 0 }}
+        >
+            <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
                 {mark}
                 <Stack gap={2} style={{ minWidth: 0 }}>
-                    <Text fw={800} size="lg" lh={1} style={{ letterSpacing: "-0.02em" }}>
+                    <Text
+                        fw={800}
+                        size="lg"
+                        lh={1}
+                        truncate="end"
+                        style={{ letterSpacing: "-0.02em" }}
+                    >
                         Paperless
                     </Text>
                     {subtitle && (
@@ -451,8 +462,9 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                     <PlatformBanner />
                     <ImpersonationBanner />
 
-                    <Group h={64} px="md" justify="space-between">
-                        <Group>
+                    <Group h={64} px="md" justify="space-between" wrap="nowrap" gap="xs">
+                        {/* Gives way to the controls on narrow screens, the organization's name first. */}
+                        <Group wrap="nowrap" gap="sm" style={{ minWidth: 0, overflow: "hidden" }}>
                             <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
 
                             <Brand
@@ -465,8 +477,8 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                             />
                         </Group>
 
-                        <Group gap="sm">
-                            <Text size="sm" c="dimmed">
+                        <Group gap={6} wrap="nowrap" style={{ flexShrink: 0 }}>
+                            <Text size="sm" c="dimmed" visibleFrom="sm" me={6}>
                                 {/* i18n-ignore: a version number */}v{appVersion}
                             </Text>
 
