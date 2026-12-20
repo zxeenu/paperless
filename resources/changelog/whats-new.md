@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- When you approve and sign, you can type your code or password straight away and press Enter to finish.
+
 - After you sign in, your browser's Back button no longer takes you back to the sign-in page.
 
 - Creating an organization now opens over the home page, step by step, and closing it takes you back to where you were.

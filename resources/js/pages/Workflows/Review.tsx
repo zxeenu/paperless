@@ -28,7 +28,7 @@ import {
     IconLock,
     IconSignature,
 } from "@tabler/icons-react";
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ApprovalTimeline from "@/components/ApprovalTimeline";
 import DocumentId from "@/components/DocumentId";
@@ -86,10 +86,13 @@ function IdentityInput({
     method,
     value,
     onChange,
+    focused = false,
 }: {
     method: IdentityConfirmation;
     value: string;
     onChange: (value: string) => void;
+    /** Takes the focus when its dialog opens. */
+    focused?: boolean;
 }) {
     const { t } = useTranslation("workflows");
 
@@ -104,6 +107,7 @@ function IdentityInput({
             maxLength={8}
             value={value}
             onChange={(event) => onChange(event.currentTarget.value)}
+            data-autofocus={focused || undefined}
         />
     ) : (
         <PasswordInput
@@ -113,6 +117,7 @@ function IdentityInput({
             autoComplete="current-password"
             value={value}
             onChange={(event) => onChange(event.currentTarget.value)}
+            data-autofocus={focused || undefined}
         />
     );
 }
@@ -373,7 +378,8 @@ function ApproveModal({
     const [error, setError] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
 
-    async function submit() {
+    async function submit(event: FormEvent) {
+        event.preventDefault();
         setSending(true);
         setError(null);
 
@@ -393,7 +399,15 @@ function ApproveModal({
             onClose={onClose}
             title={signing ? t("review.approveAndSign") : t("review.approve")}
         >
-            <Stack gap="sm">
+            <Stack
+                component="form"
+                gap="sm"
+                onSubmit={submit}
+                // The Enter that opened this, still held down, mustn't also sign.
+                onKeyDown={(event) => {
+                    if (event.key === "Enter" && event.repeat) event.preventDefault();
+                }}
+            >
                 <Text size="sm">
                     {signing
                         ? t("review.yourSavedSignatureWill", {
@@ -407,6 +421,7 @@ function ApproveModal({
                         method={confirmWith}
                         value={confirmation}
                         onChange={setConfirmation}
+                        focused
                     />
                 )}
                 {error && (
@@ -418,7 +433,12 @@ function ApproveModal({
                     <Button variant="default" onClick={onClose}>
                         {t("review.cancel")}
                     </Button>
-                    <Button color="teal" loading={sending} onClick={submit}>
+                    <Button
+                        type="submit"
+                        color="teal"
+                        loading={sending}
+                        data-autofocus={!confirmWith || undefined}
+                    >
                         {signing ? t("review.approveAndSign2") : t("review.approve2")}
                     </Button>
                 </Group>

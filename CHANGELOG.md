@@ -157,6 +157,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Enter submits the approve dialog on a workflow's review page, which opens with the focus on the code or password, or on the approve button when neither is asked for.
 - Signing in, and the two-factor step, replace the sign-in page in the browser's history (`replace` on both visits), so Back no longer returns to it.
 - Deciding, being removed, or the workflow ending now cancels a signatory's reminder even after it went out, so its deadline stops counting.
 - In development, the Content-Security-Policy's `default-src` allows Vite's dev server, which Firefox checks some module requests against (an imported `.json` file's `?import`).
