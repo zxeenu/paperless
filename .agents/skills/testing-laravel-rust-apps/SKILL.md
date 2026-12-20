@@ -85,19 +85,18 @@ async fn users_can_create_a_post(app: Application) -> laravel::Result<()> {
 
 Always bind the fake handle to a named variable—never `let _ = mail::fake();`, which drops the guard immediately and disables the fake.
 
-| Subsystem     | Fake                                        |
-| ------------- | ------------------------------------------- |
-| Queues        | `let queue = queue::fake();`                |
-| Mail          | `let mail = mail::fake();`                  |
-| Notifications | `let notifications = notification::fake();` |
-| Events        | `let events = event::fake();`               |
-| HTTP client   | `let http = client::fake();`                |
-| File storage  | `let disk = storage::fake("public");`       |
-| Broadcasting  | `let broadcast = broadcast::fake();`        |
-| Feature flags | `let features = feature::fake();`           |
-| Processes     | `let process = process::fake();`            |
+| Subsystem     | Fake                                  |
+| ------------- | ------------------------------------- |
+| Queues        | `let queue = queue::fake();`          |
+| Mail          | `let mail = mail::fake();`            |
+| Events        | `let events = event::fake();`         |
+| HTTP client   | `let http = client::fake();`          |
+| File storage  | `let disk = storage::fake("public");` |
+| Broadcasting  | `let broadcast = broadcast::fake();`  |
+| Feature flags | `let features = feature::fake();`     |
+| Processes     | `let process = process::fake();`      |
 
-Prefer faking notifications as a whole (`notification::fake()`) rather than faking individual delivery channels like SMS or Slack separately. For custom application services bound in the container, use `app.swap(MyService::fake())` or `app.swap_as(...)` before sending requests.
+Notifications sent with this app's `notify` are asserted through their `NotificationDelivery` rows (see `settings-and-notifications`), not `notification::fake()`. For custom application services bound in the container, use `app.swap(MyService::fake())` or `app.swap_as(...)` before sending requests.
 
 ## 4. Testing Jobs, Listeners, and Scheduled Code Directly
 

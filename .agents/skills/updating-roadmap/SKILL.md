@@ -11,7 +11,7 @@ description: Keeps TODO.md, docs/ and the changelogs in step when work lands —
 Every finished change is also recorded in two changelogs, each for its own readers:
 
 - `CHANGELOG.md` (repository root): every change, for developers and operators.
-- `resources/changelog/whats-new.md`: only what people using the app will notice, shown in the app's "What's new" page.
+- `resources/changelog/whats-new.md`: only what people using the app will notice, written for the app's "What's new" page (not built yet; see `TODO.md`).
 
 Do this as part of the change that finishes the work, not as a separate pass.
 

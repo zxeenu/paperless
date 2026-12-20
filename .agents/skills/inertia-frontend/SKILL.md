@@ -21,7 +21,7 @@ Put reusable components in `resources/js/components/`, layouts in `resources/js/
 
 ## Backend-to-Frontend Conventions
 
-- Render pages from `web` routes using `inertia::render("Resource/Page", props! { ... })`. Inertia routes must run `HandleInertiaRequests` (registered on the `web` middleware group in `src/app.rs`).
+- Render pages from `web` routes using `inertia::render("Resource/Page", ResourcePageProps { ... })`. Inertia routes must run `HandleInertiaRequests` (registered on the `web` middleware group in `src/app.rs`).
 - Pass only the props the page needs—avoid dumping sensitive columns (like password hashes or tokens) into serialized props.
 - Use `HandleInertiaRequests::share` for shared props, such as an authenticated user summary or the app name.
 - For a one-time message after a form submission, call `inertia::flash` before returning the redirect. Read the message from `usePage().flash` and check its type before rendering it, for example with `typeof toast === 'string'`.
@@ -30,12 +30,12 @@ Put reusable components in `resources/js/components/`, layouts in `resources/js/
 
 ## React, Inertia v3 & Tailwind v4 Conventions
 
-- Type every page component's props explicitly to match the Rust `props! { ... }` payload.
+- Type every page component's props with the schema generated from its Rust props (`components["schemas"]["…PageProps"]`), never by hand.
 - Build every link, `router` visit and form URL with `url` from `@/lib/url`, which takes what `api` takes and is typed from the same `api.d.ts`: `url.GET("/folders/{folder}", { params: { path: { folder: folder.id } } })`, `router.delete(url.DELETE("/groups/{group}", { params: { path: { group: group.id } } }))`, `url.GET("/workflows", { params: { query: { status: "pending" } } })`. A route, method or parameter that doesn't exist is a type error, so links follow the server through `npm run types:api`. Never write a path by hand.
 - Always use Inertia's `<Link>` component (not `<a>` tags) for internal links so navigation stays client-side.
-- Prefer Inertia's `<Form>` component from `@inertiajs/react` for form submissions (it handles CSRF, validation errors, `processing`, and resets cleanly). Use `useForm` only when you need programmatic control, and never submit raw `<form>` elements without Inertia.
+- Submit forms with Inertia's `useForm`, typed with the request's generated schema (`useForm<components["schemas"]["Login"]>`), never a raw `<form>` without it.
 - Always handle the initial `undefined` state with a loading or skeleton state when rendering deferred props.
-- Configure Tailwind CSS v4 theme tokens in `resources/css/app.css` with `@import "tailwindcss";` and `@theme` (do not create a `tailwind.config.js`). Avoid deprecated v3 utilities (`bg-opacity-*` → `bg-blue-500/50`, `flex-shrink-*` → `shrink-*`, `flex-grow-*` → `grow-*`), prefer `gap-*` over margins for spacing between siblings, and match existing `dark:` variants if the app supports dark mode.
+- Build interfaces from Mantine components and their style props; public pages also use the palette in `@/components/Brand`. Tailwind CSS v4 is set up in `resources/css/app.css` (`@theme` tokens, no `tailwind.config.js`) but pages hardly use its classes.
 - If SSR is enabled, keep initial server and client renders identical—pass timestamps, locale, or random values from Rust props, or initialize browser-only state inside `useEffect`.
 - If frontend changes aren't appearing or you hit a Vite manifest error, run `npm run build` (or ensure `npm run dev` is running).
 

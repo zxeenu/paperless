@@ -66,9 +66,9 @@ Types and their defaults are in `src/models/notification_setting.rs`. Sending is
         &[user_id],
         Notification {
             r#type: NotificationType::UploadFailed,
-            title: format!("{} wasn't uploaded", name),
-            body: "…what happened, and what to do…".to_string(),
-            path: Some("/documents".to_string()), // where it leads in the organization
+            title: crate::text!("notifications.wasntUploaded2", filename = name),
+            body: crate::text!("notifications.theUploadOfNever", filename = name),
+            path: Some(documents_page::path()), // where it leads in the organization
         },
     )
     .await?;

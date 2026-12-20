@@ -8,18 +8,7 @@ description: How this app adds an Inertia page, end to end — the `_page` handl
 
 A page is two halves with one name: a `_page` handler that calls `inertia::render("Name", props)`, and `resources/js/pages/Name.tsx`. The name is the file's path under `pages/` without `.tsx` (`"Users/Access"` is `pages/Users/Access.tsx`).
 
-Which layout a page gets is decided in `resources/js/app.tsx`:
-
-```tsx
-const PagesForNoLayout = [
-    "Login",
-    "ForgotPassword",
-    "ResetPassword",
-    "Error",
-    "Landing",
-    "FindOrganization",
-];
-```
+Which layout a page gets is decided in `resources/js/app.tsx`. Pages listed in `PagesForNoLayout` get no sidebar (`PublicLayout`, which only adds the platform's banner), and the ones also in `WithoutBanner` get no banner either.
 
 Every other page renders inside `AppLayout`: the header, the sidebar and the notification bell, all of which assume someone is signed in. So:
 
@@ -82,14 +71,17 @@ This regenerates `resources/js/types/api.d.ts`, where the props appear as `compo
 ```tsx
 import { Stack } from "@mantine/core";
 import PageHeader from "@/components/PageHeader";
+import { useTranslation } from "react-i18next";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["GroupsPageProps"];
 
 export default function GroupsIndex({ title, groups }: PageProps) {
+    const { t } = useTranslation("groups");
+
     return (
         <Stack gap="lg">
-            <PageHeader title={title} description="Who's in each group, and what it can open." />
+            <PageHeader title={title} description={t("index.description")} />
 
             {/* … */}
         </Stack>
@@ -147,10 +139,13 @@ With no layout, the page brings its own frame. Follow `ForgotPassword.tsx` or `F
 import { Link, useForm } from "@inertiajs/react";
 import { Box, Button, Container, Paper, Stack, Text, Title } from "@mantine/core";
 import { IconArrowLeft } from "@tabler/icons-react";
+import { useTranslation } from "react-i18next";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
+import { url } from "@/lib/url";
 
 export default function FindOrganization() {
+    const { t } = useTranslation("public");
     const { status } = useSharedPageProps();
 
     return (
@@ -158,13 +153,13 @@ export default function FindOrganization() {
             <Box pos="absolute" top="var(--mantine-spacing-md)" left="var(--mantine-spacing-md)">
                 <Button
                     component={Link}
-                    href="/login"
+                    href={url.GET("/login")}
                     variant="subtle"
                     color="gray"
                     size="sm"
                     leftSection={<IconArrowLeft size={16} />}
                 >
-                    Sign in
+                    {t("findOrganization.signIn")}
                 </Button>
             </Box>
 
@@ -175,7 +170,7 @@ export default function FindOrganization() {
             <Container size={420} my="xl">
                 <Stack gap="lg">
                     <Stack align="center" gap="xs">
-                        <Title order={2}>Find where to sign in</Title>
+                        <Title order={2}>{t("findOrganization.findWhereToSign")}</Title>
                         <Text c="dimmed" size="sm" ta="center">
                             …
                         </Text>
