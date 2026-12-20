@@ -39,6 +39,8 @@ pub fn configure() -> ApplicationBuilder {
             ("CLAMAV_ADDRESS", ""),
             // Checks run in the test process; `tests/upload_sandbox.rs` runs the real child.
             ("UPLOAD_SANDBOX", "off"),
+            // Whatever `.env` says; `tests/seal.rs` makes its own certificate.
+            ("SEAL_PROVIDER", "off"),
             ("AWS_BUCKET", "paperless-test"),
             // No credentials, as on CI: a test that touches storage must fake it, rather than
             // pass here by reaching the RustFS in `.env`.

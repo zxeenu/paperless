@@ -16,14 +16,8 @@ import { useTranslation } from "react-i18next";
 import { ghostButton, green, solidButton } from "@/components/Brand";
 import FileDropZone from "@/components/FileDropZone";
 import { formatBytes } from "@/lib/format";
-
-/** The file's SHA-256 in lowercase hex, worked out in the browser: the file isn't sent anywhere. */
-export async function sha256Of(file: File): Promise<string> {
-    const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(
-        "",
-    );
-}
+import { type FileSeal, readSeal, sha256Hex } from "@/lib/seal";
+import type { components } from "@/types/api";
 
 const SHA256 = /^[0-9a-f]{64}$/;
 
@@ -40,7 +34,8 @@ const brandDrop = {
 
 /**
  * Checks a PDF, or a SHA-256 pasted in, with `check`, and shows `children` with its answer. Only
- * the hash leaves the browser.
+ * the hash leaves the browser. `children` also gets what the file's own seal says, for a file
+ * Paperless has no record of; a pasted hash has none.
  */
 export default function PdfVerifier<Result>({
     check,
@@ -48,22 +43,26 @@ export default function PdfVerifier<Result>({
     brand = false,
 }: {
     check: (sha256: string) => Promise<Result>;
-    children: (result: Result) => ReactNode;
+    children: (result: Result, seal: FileSeal | null) => ReactNode;
     /** In the public pages' palette, which `brandPalette` sets above, rather than the app's theme. */
     brand?: boolean;
 }) {
     const { t } = useTranslation("public");
     const [file, setFile] = useState<File | null>(null);
     const [typed, setTyped] = useState("");
-    const [checked, setChecked] = useState<{ sha256: string; result: Result } | null>(null);
+    const [checked, setChecked] = useState<{
+        sha256: string;
+        result: Result;
+        seal: FileSeal | null;
+    } | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [checking, setChecking] = useState(false);
 
-    async function run(sha256: string) {
+    async function run(sha256: string, seal: FileSeal | null = null) {
         setChecking(true);
         setError(null);
         try {
-            setChecked({ sha256, result: await check(sha256) });
+            setChecked({ sha256, seal, result: await check(sha256) });
         } catch (reason) {
             setChecked(null);
             setError(reason instanceof Error ? reason.message : t("pdfVerifier.couldNotCheck"));
@@ -87,7 +86,14 @@ export default function PdfVerifier<Result>({
             setError(t("pdfVerifier.browserCantHash"));
             return;
         }
-        await run(await sha256Of(chosen));
+        let bytes: ArrayBuffer;
+        try {
+            bytes = await chosen.arrayBuffer();
+        } catch {
+            setError(t("pdfVerifier.couldNotCheck"));
+            return;
+        }
+        await run(await sha256Hex(bytes), await readSeal(bytes));
     }
 
     function submit(event: FormEvent) {
@@ -215,7 +221,7 @@ export default function PdfVerifier<Result>({
 
             {checked && (
                 <Stack gap="xs">
-                    {children(checked.result)}
+                    {children(checked.result, checked.seal)}
                     <Text size="xs" c="dimmed">
                         {t("pdfVerifier.sha256")}{" "}
                         <Code dir="ltr" style={{ wordBreak: "break-all" }}>
@@ -225,5 +231,19 @@ export default function PdfVerifier<Result>({
                 </Stack>
             )}
         </Stack>
+    );
+}
+
+/** Whose seal a signed copy carries, under the answer. */
+export function SealDetails({ seal }: { seal: components["schemas"]["SealMatch"] }) {
+    const { t } = useTranslation("public");
+
+    return (
+        <Text size="xs" c="dimmed">
+            {t("pdfVerifier.sealedBy", { signer: seal.signer })}{" "}
+            <Code dir="ltr" style={{ wordBreak: "break-all" }}>
+                {seal.certificate_sha256}
+            </Code>
+        </Text>
     );
 }

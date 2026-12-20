@@ -32,7 +32,7 @@ One item per area, for what isn't covered elsewhere. Each links to its own secti
 - [ ] **Workflow integrity.** Most is in Workflows and Data integrity; also write the state invariants down in `docs/workflow-design.md` as rules (for example "an approved workflow has every level completed and a signed copy, or a failed attempt being retried"), each enforced by a constraint or a guard and named by a test. Plus replay and idempotency tests for every action (a repeated request or job changes nothing), and the notification outbox (Reliable communication).
 - [ ] **Audit evidence.**
     - [ ] An immutable audit export with a signed summary (moved here from Someday): a workflow's history, its documents' hashes and the signed copy's, in a documented format (JSON plus a readable PDF), with a summary signed by the platform's key so it can be checked offline.
-    - [ ] Clock authority: servers sync with NTP, every timestamp is stored in UTC from the database's clock (not the browser's), and the deployment docs say so. Decide whether signed copies need an RFC 3161 timestamp from a trusted authority (through the signing provider, Workflows in `TODO.md`).
+    - [ ] Clock authority: servers sync with NTP, every timestamp is stored in UTC from the database's clock (not the browser's), and the deployment docs say so. Decide whether signed copies need an RFC 3161 timestamp from a trusted authority (A trusted certificate for the seal, below).
     - [ ] Retention and legal review: how long audit entries are kept (Retention under Someday) and a legal review of the audit trail as evidence, per jurisdiction where pilots run.
     - [ ] Separate explanations of electronic and digital signatures (see Before a pilot).
 - [ ] **Secrets and cryptography.**
@@ -94,15 +94,12 @@ Ideas for making Paperless fit real internal approval processes. Probably most v
 
 ### Documents
 
-- [ ] **Cryptographic PDF signatures through a replaceable signing provider** (PAdES, so any PDF reader shows tampering; moved back from `TODO.md`). A trusted issuer's certificate, the step towards advanced electronic signatures (see the README's "Signature type"), plugs into its provider later. Keep today's approval flow, identity confirmation, visible stamps and audit pages unchanged; once the finished copy is rendered, Paperless applies a standards-compatible PDF signature (PAdES/CMS) with a key it holds. Self-signed certificates to start, behind a provider boundary so a certificate from a trusted issuer (or a signing service) plugs in later without changing workflows or the audit trail. No change to what Paperless claims a signature is.
-    - [ ] Decide whose key signs: one custodial key per signatory (a distinct signature per person, applied in level order) or one Paperless key attesting the finished copy. The provider boundary supports either; per signatory also needs a choice of per person or per membership, and what happens to a key when someone leaves or is anonymized (past signatures still verify, the key stops signing).
-    - [ ] Choose the implementation: the RustCrypto `cms` crates and a hand-written lopdf incremental update, or an external signer. It must support several signatures, each added as an incremental update that leaves earlier ones valid.
-    - [ ] Keys are encrypted at rest behind the key provider, never sent to the browser, with backup, rotation and revocation written down.
-    - [ ] Order in `signing::sign`: render with audit pages, then encrypt if "Encrypt the signed copy" is on, then sign; encrypting rewrites the file, so it can't come after. The recorded SHA-256 and the verify page are of the file after the last signature.
-    - [ ] The signed-copy Retry reuses existing keys and certificates; it never provisions new ones.
-    - [ ] The audit log records the signatures (`workflow.signed_document_created` metadata: certificate fingerprints, signing order, when Paperless signed, distinct from the approval times).
-    - [ ] Readers show a self-signed signature as "validity unknown": say so in the electronic-signature limits (Before a pilot in `TODO.md`). RFC 3161 timestamps (Audit evidence, above) come through the same provider later.
-    - [ ] Tests: every signature verifies independently; a changed PDF is detected; several signatories; encrypted and unencrypted copies; a retry and a signing failure leave the recorded approvals unchanged.
+- [ ] **A trusted certificate for the seal** (the seal itself, self-signed, is built: Signing in `docs/features.md`), so readers show Paperless as a known signer instead of an unknown one.
+    - [ ] Ask the lawyer first whether the Maldives' Electronic Transactions Act (2/2022) gives a certificate-based signature more weight, and from which issuers.
+    - [ ] Choose an issuer on Adobe's trust list that signs through an API, with the key in its hardware, and add it as a `SealProvider`. It may need another algorithm than ECDSA, and charges per signature.
+    - [ ] An RFC 3161 timestamp from a trusted authority on each seal (PAdES B-T), proving when it was made and keeping it valid after the certificate expires. `Slot` has room for it.
+    - [ ] Rotation and revocation written down, including a leaked key.
+- [ ] **A signature per signatory,** if organizations need it: a key each, applied in level order as incremental updates that leave earlier ones valid, before the seal. Decide per person or per membership, and what happens to a key when someone leaves or is anonymized. Keys held by Paperless still only prove what Paperless says.
 - [ ] Document versioning and supersession: a new version of an approved document, linked to the one it replaces.
 - [ ] Retention and legal-hold policies: how long documents and their history are kept, and holds that stop deletion.
 

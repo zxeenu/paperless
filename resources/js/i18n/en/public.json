@@ -80,6 +80,7 @@
         "accountabilityInsideYourOrganization": "Accountability inside your organization: roles, permissions, who signed when",
         "anAuditTrailYou": "An audit trail you host yourself, attached to every signed copy",
         "sendingDocumentsToPeople": "Sending documents to people outside your organization to sign",
+        "aCertificatePerSignatory": "A certificate-based digital signature from each signatory",
         "advancedOrQualifiedElectronic": "Advanced or qualified electronic signatures (eIDAS)",
         "aPublicSigningNetwork": "A public signing network or signer identity checks",
         "fingerprintedFiles": "Fingerprinted files",
@@ -314,6 +315,9 @@
         "begin": "Begin"
     },
     "pdfVerifier": {
+        "sealedBy": "Sealed by {{signer}}, with the certificate whose SHA-256 is",
+        "sealChanged": "This file carries a Paperless seal, but it was changed after it was sealed. Don't rely on it: ask for the signed copy again.",
+        "sealUnknown": "This file carries a seal in Paperless's name, but Paperless has no record of issuing it. Don't rely on it.",
         "staysOnYourDevice": "The file stays on your device: only its SHA-256 fingerprint is sent.",
         "chooseAPdf": "Choose a PDF",
         "check": "Check",

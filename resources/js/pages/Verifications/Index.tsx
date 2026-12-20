@@ -3,7 +3,7 @@ import { Alert, Anchor, Group, Paper, Stack, Table, Text } from "@mantine/core";
 import { IconCircleCheck, IconCircleX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import PageHeader from "@/components/PageHeader";
-import PdfVerifier from "@/components/PdfVerifier";
+import PdfVerifier, { SealDetails } from "@/components/PdfVerifier";
 import { WorkflowStatusBadge } from "@/components/WorkflowBadges";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
@@ -22,7 +22,7 @@ async function check(sha256: string): Promise<Answer> {
 
 /** A member checks a PDF, and sees which of their organization's workflows it belongs to. */
 export default function VerificationsIndex() {
-    const { t } = useTranslation("documents");
+    const { t } = useTranslation(["documents", "public"]);
 
     return (
         <Stack gap="lg">
@@ -33,7 +33,7 @@ export default function VerificationsIndex() {
 
             <Paper withBorder radius="md" p="xl" w="100%" maw={880} mx="auto">
                 <PdfVerifier check={check}>
-                    {(answer) => (
+                    {(answer, seal) => (
                         <Stack gap="sm">
                             {answer.signed_copy ? (
                                 <Alert
@@ -51,9 +51,17 @@ export default function VerificationsIndex() {
                                     variant="light"
                                     icon={<IconCircleX size={18} />}
                                 >
-                                    {t("verifications.noMatch")}
+                                    {seal === "changed"
+                                        ? t("public:pdfVerifier.sealChanged")
+                                        : seal === "intact"
+                                          ? t("public:pdfVerifier.sealUnknown")
+                                          : t("verifications.noMatch")}
                                 </Alert>
                             ) : null}
+
+                            {answer.signed_copy?.seal && (
+                                <SealDetails seal={answer.signed_copy.seal} />
+                            )}
 
                             {answer.workflows.length > 0 && (
                                 <Table verticalSpacing="xs">

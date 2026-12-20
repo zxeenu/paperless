@@ -22,7 +22,7 @@ const DEV_BANNER: &str = "This is a demo environment. Please don't use it for re
 /// A platform admin for demonstrating the platform pages.
 const DEMO_PLATFORM_ADMIN: &str = "demo.platform.admin@eggbase.net";
 
-/// Migrate, provision, and seed a fresh development environment: Eggbase on the platform domain
+/// Migrate, provision, and seed a fresh development environment, with a certificate for the seal: Eggbase on the platform domain
 /// and Acme beside it, an account for each kind of person (all with the password `password`),
 /// sample members, Eggbase and its members named in Dhivehi, and the features worth having
 /// locally. Only the demo accounts are exempt from two-factor sign-in, so the others go through
@@ -37,7 +37,7 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
     let platform = laravel::config().section::<Domains>().platform.clone();
     let acme = format!("acme.{platform}");
     let exempt = [DEMO_USER, DEMO_ADMIN, DEMO_PLATFORM_ADMIN].join(", ");
-    run_steps(console, &[&["dev:certs"]], None).await?;
+    run_steps(console, &[&["dev:certs"], &["seal:generate"]], None).await?;
     // As migration_user when it's set up: it owns the tables, so it can grant app_user its share.
     let migration_url = laravel::config().section::<MigrationDatabase>().url.clone();
     run_steps(
@@ -186,7 +186,7 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
     Ok(0)
 }
 
-/// Set up a new server: storage, default settings, and its first platform admin. Migrations
+/// Set up a new server: storage, the seal's certificate and key, default settings, and its first platform admin. Migrations
 /// are already done: deploy.sh runs them as the migration user, which the app can't change tables as.
 /// Every feature stays as it is, off on a new server, so a second run undoes no one's choices.
 #[command("setup:fresh:prod")]
@@ -202,6 +202,7 @@ async fn setup_fresh_prod(
         console,
         &[
             &["setup"],
+            &["seal:generate"],
             &["settings:defaults"],
             &["settings:set", "telegram_server_name", ""],
             &["platform:admin", &email, "--name", &name],

@@ -4,6 +4,8 @@
 
 - When you approve and sign, you can type your code or password straight away and press Enter to finish.
 
+- Signed copies can now carry a Paperless seal, where it's turned on, so a PDF reader can show whether a copy was changed after it was made. Check a PDF recognizes the seal too, and tells you when a sealed copy was changed.
+
 - After you sign in, your browser's Back button no longer takes you back to the sign-in page.
 
 - Creating an organization now opens over the home page, step by step, and closing it takes you back to where you were.

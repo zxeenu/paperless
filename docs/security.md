@@ -166,7 +166,7 @@ Grouped by attacker. **Control** is in the code today; **Gap** points at the wor
 - **Presigned links are bearer tokens.** Anyone with a link can fetch that one file until it expires; the roadmap shortens it rather than removing it.
 - **One database and one bucket for every organization.** Isolation is in the application (tenant ownership, policies, membership), tested route by route, not in separate stores.
 - **Live updates carry ids only,** and a subscription no longer outlives someone's access: removal and disabling close their connections. If Reverb can't be reached at that moment, the connection is down anyway.
-- **Electronic, not digital, signatures.** A signed copy proves an authenticated person's decision through its audit trail and hash, not through a certificate (Clear electronic-signature limits, Before a pilot).
+- **Electronic, not digital, signatures.** A signed copy proves an authenticated person's decision through its audit trail and hash, not through a certificate of theirs (Clear electronic-signature limits, Before a pilot). The optional seal is Paperless's own signature on the whole file: whoever takes its key from the queue worker or the app can seal a forged copy, which the recorded hash (`/verify`) would still refuse.
 
 ## Gaps found writing this
 

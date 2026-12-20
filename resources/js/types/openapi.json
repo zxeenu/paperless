@@ -31322,6 +31322,20 @@
                 ],
                 "description": "Where a file stands with the malware scanner. Only `Clean` and `NotScanned` files are ever\nshown, downloaded or signed."
             },
+            "SealMatch": {
+                "type": "object",
+                "properties": {
+                    "signer": {
+                        "type": "string"
+                    },
+                    "certificate_sha256": {
+                        "type": "string",
+                        "description": "The SHA-256 fingerprint of the certificate it was sealed with."
+                    }
+                },
+                "required": ["signer", "certificate_sha256"],
+                "description": "Whose seal a signed copy carries: Paperless's own, so it names no organization."
+            },
             "SearchKind": {
                 "type": "string",
                 "enum": ["document", "workflow", "folder"]
@@ -32020,6 +32034,17 @@
                     "approved_at": {
                         "type": ["string", "null"],
                         "description": "When its workflow was approved."
+                    },
+                    "seal": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/SealMatch"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "The seal it was issued with, if it was sealed."
                     }
                 },
                 "description": "A signed copy Paperless issued, as anyone may learn of it."

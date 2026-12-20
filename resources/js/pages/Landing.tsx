@@ -294,7 +294,7 @@ const fitFor = [
 /** What it doesn't do today, so nobody adopts it for the wrong job. */
 const notFor = [
     i18n.t("public:landing.sendingDocumentsToPeople"),
-    "Certificate-based digital signatures that PDF readers verify",
+    i18n.t("public:landing.aCertificatePerSignatory"),
     i18n.t("public:landing.advancedOrQualifiedElectronic"),
     i18n.t("public:landing.aPublicSigningNetwork"),
 ];

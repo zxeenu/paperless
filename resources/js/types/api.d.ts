@@ -4677,6 +4677,12 @@ export interface components {
          *     shown, downloaded or signed.
          */
         ScanStatus: "clean" | "not_scanned" | "pending" | "infected" | "failed";
+        /** @description Whose seal a signed copy carries: Paperless's own, so it names no organization. */
+        SealMatch: {
+            signer: string;
+            /** @description The SHA-256 fingerprint of the certificate it was sealed with. */
+            certificate_sha256: string;
+        };
         /** @enum {string} */
         SearchKind: "document" | "workflow" | "folder";
         SearchMatch: {
@@ -4932,6 +4938,8 @@ export interface components {
         SignedCopyMatch: {
             /** @description When its workflow was approved. */
             approved_at?: string | null;
+            /** @description The seal it was issued with, if it was sealed. */
+            seal?: components["schemas"]["SealMatch"] | null;
         };
         SignedDocument: {
             /** Format: uuid */

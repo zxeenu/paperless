@@ -1,7 +1,9 @@
 // Tests read what's stored directly, across organizations, to check it.
 #![allow(clippy::disallowed_methods)]
 
-use app::models::{Document, DocumentWorkflow, PermissionName, Tenant, TenantUser, User, WorkflowStatus};
+use app::models::{
+    Document, DocumentWorkflow, DocumentWorkflowAuditLog, PermissionName, Tenant, TenantUser, User, WorkflowStatus,
+};
 use app::testing::grant;
 use laravel::testing::prelude::*;
 use serde_json::Value;
@@ -177,6 +179,41 @@ async fn a_workflow_that_wasnt_approved_has_no_signed_copy_to_confirm(app: Appli
         .await
         .assert_ok()
         .assert_json_path_where("signed_copy", |found: Value| found.is_null());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_sealed_copys_answer_says_whose_seal_it_carries(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let owner = member_of(&tenant).await?;
+    let workflow = approved(&tenant, &owner, WorkflowStatus::Approved).await?;
+
+    // Made before copies were sealed.
+    let answer: Value = app.get(format!("/verify/{SIGNED}")).await.assert_ok().json();
+    assert!(answer["signed_copy"]["seal"].is_null());
+
+    let seal = serde_json::json!({ "signer": "Paperless", "certificate_sha256": "c".repeat(64) });
+    let metadata = serde_json::json!({ "sha256": SIGNED, "seal": seal });
+    DocumentWorkflowAuditLog::factory()
+        .for_(DocumentWorkflowAuditLog::document_workflow, &workflow)
+        .state(move |log, _| {
+            log.action("workflow.signed_document_created")
+                .metadata(Some(metadata.clone()))
+        })
+        .create()
+        .await?;
+
+    let answer: Value = app.get(format!("/verify/{SIGNED}")).await.assert_ok().json();
+    assert_eq!(answer["signed_copy"]["seal"], seal);
+    let answer: Value = app
+        .get(format!("/verifications/{SIGNED}"))
+        .header("Host", &tenant.domain)
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(answer["signed_copy"]["seal"], seal);
 
     Ok(())
 }

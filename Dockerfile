@@ -31,7 +31,7 @@ COPY --from=binary /usr/local/bin/paperless /app/paperless
 COPY --from=assets /app/public /app/public
 COPY resources/views /app/resources/views
 COPY resources/images /app/resources/images
-RUN mkdir -p storage/app storage/logs && chown -R paperless:paperless /app/storage
+RUN mkdir -p storage/app storage/logs storage/seal && chown -R paperless:paperless /app/storage
 USER paperless
 ENV SERVER_HOST=0.0.0.0 SERVER_PORT=8000
 EXPOSE 8000

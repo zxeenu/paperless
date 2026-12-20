@@ -75,6 +75,8 @@ step "Migrating and setting up storage"
     docker compose run --rm --no-deps -e DATABASE_URL app db:seed permissions --force
 )
 docker compose run --rm --no-deps app setup
+# The seal's key isn't in the backup; a new server makes its own.
+docker compose run --rm --no-deps app seal:generate
 
 step "Starting the app"
 if [ "$rehearsal" = 1 ]; then

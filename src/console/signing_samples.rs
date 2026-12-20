@@ -2,17 +2,16 @@ use laravel::console::{Console, command};
 use laravel::storage;
 use lopdf::{Object, Stream, dictionary};
 
-use crate::sandbox::Inspector;
-use crate::signing::TrailPages;
 use crate::signing::audit_trail::{Entry, Section, Trail};
 use crate::signing::stamp::{Stamp, StampContent};
+use crate::signing::{TrailPages, make_copy};
 
 /// Where the samples go in the bucket, outside `documents/`, so nothing treats them as uploads.
 const FOLDER: &str = "samples/signing";
 
 /// Saves a sample signed page and audit trail, with names and reasons in Latin, Greek, Cyrillic
 /// and Thaana, to the bucket under `samples/signing/`, to check how signed copies print. Made in
-/// the sandbox, as signed copies are.
+/// the sandbox and sealed if `SEAL_PROVIDER` is set, as signed copies are.
 #[command("signing:samples")]
 async fn signing_samples(
     /// Also write it to this file, to look at without the bucket.
@@ -127,10 +126,7 @@ async fn signing_samples(
     blank_page()
         .save_to(&mut blank)
         .map_err(|error| laravel::Error::msg(format!("{error}")))?;
-    let bytes = laravel::resolve::<Inspector>()
-        .await?
-        .sign(&blank, &[], &stamps, &pages)
-        .await?;
+    let (bytes, signer) = make_copy(&blank, &[], &stamps, &pages).await?;
     let key = format!("{FOLDER}/{}-scripts.pdf", laravel::now().strftime("%Y%m%d-%H%M%S"));
     if let Some(path) = &copy_to {
         std::fs::write(path, &bytes)?;
@@ -138,6 +134,10 @@ async fn signing_samples(
     storage::put(&key, bytes).await?;
 
     console.success(format!("Saved {key} in the bucket."));
+    match signer {
+        Some(signer) => console.info(format!("Sealed by {}.", signer.name)),
+        None => console.info("Not sealed: SEAL_PROVIDER is off."),
+    }
 
     Ok(0)
 }

@@ -10,7 +10,7 @@ import {
 import type { ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { fixedInk, green, ink, muted } from "@/components/Brand";
-import PdfVerifier from "@/components/PdfVerifier";
+import PdfVerifier, { SealDetails } from "@/components/PdfVerifier";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { language } from "@/i18n";
 import { api } from "@/lib/api";
@@ -136,15 +136,26 @@ export function VerifyChecker() {
             }}
         >
             <PdfVerifier check={check} brand>
-                {(answer) =>
+                {(answer, seal) =>
                     answer.signed_copy ? (
-                        <Verdict found>
-                            {t("verifyPdf.isASignedCopy", {
-                                approvedAt: formatDate(answer.signed_copy.approved_at),
-                            })}
-                        </Verdict>
+                        <>
+                            <Verdict found>
+                                {t("verifyPdf.isASignedCopy", {
+                                    approvedAt: formatDate(answer.signed_copy.approved_at),
+                                })}
+                            </Verdict>
+                            {answer.signed_copy.seal && (
+                                <SealDetails seal={answer.signed_copy.seal} />
+                            )}
+                        </>
                     ) : (
-                        <Verdict found={false}>{t("verifyPdf.notASignedCopy")}</Verdict>
+                        <Verdict found={false}>
+                            {seal === "changed"
+                                ? t("pdfVerifier.sealChanged")
+                                : seal === "intact"
+                                  ? t("pdfVerifier.sealUnknown")
+                                  : t("verifyPdf.notASignedCopy")}
+                        </Verdict>
                     )
                 }
             </PdfVerifier>

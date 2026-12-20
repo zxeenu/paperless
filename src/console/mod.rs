@@ -9,6 +9,7 @@ mod make_model;
 mod ops_test;
 mod organization_create;
 mod platform_admin;
+mod seal;
 mod settings_set;
 mod setup;
 mod setup_fresh;
@@ -40,7 +41,7 @@ fn refused_command(args: &[String]) -> Option<&'static str> {
         .find(|command| args.iter().any(|arg| arg == command))
 }
 
-use crate::jobs::{CheckStaleUploads, PurgeQuarantine, SendHeartbeat, SendSignatureReminders};
+use crate::jobs::{CheckSeal, CheckStaleUploads, PurgeQuarantine, SendHeartbeat, SendSignatureReminders};
 use crate::notifications::outbox;
 use crate::ops;
 
@@ -71,6 +72,7 @@ fn schedule(schedule: &mut Schedule) {
         .command("signing:check --alert")
         .daily_at("03:30")
         .on_one_runner();
+    schedule.job(CheckSeal).daily_at("03:45").on_one_runner();
     schedule.job(PurgeQuarantine).daily_at("04:00").on_one_runner();
     schedule.command("logs:drain").every_fifteen_minutes().on_one_runner();
 

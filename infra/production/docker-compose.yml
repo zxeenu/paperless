@@ -83,6 +83,9 @@ x-app: &app
         CLAMAV_ADDRESS: clamav:3310
         UPLOAD_SANDBOX_MEMORY_MB: ${UPLOAD_SANDBOX_MEMORY_MB:-1024}
         UPLOAD_SANDBOX_SECONDS: ${UPLOAD_SANDBOX_SECONDS:-30}
+        # The seal on signed copies: off, or certificate with the files setup:fresh:prod makes on
+        # the seal volume (README "The seal on signed copies").
+        SEAL_PROVIDER: ${SEAL_PROVIDER:-off}
         QUARANTINE_RETENTION_DAYS: ${QUARANTINE_RETENTION_DAYS:-30}
 
         MAIL_MAILER: resend
@@ -113,6 +116,8 @@ services:
         <<: *app
         volumes:
             - app-logs:/app/storage/logs
+            # Retry makes signed copies here too, and setup:fresh:prod makes the files.
+            - seal:/app/storage/seal
             # Every service's logs, read-only, for the Logs page's "Copy latest now".
             - app-logs:/app/storage/drain/app:ro
             - queue-logs:/app/storage/drain/queue:ro
@@ -144,7 +149,7 @@ services:
     queue:
         <<: *app
         command: ["queue:work"]
-        volumes: [queue-logs:/app/storage/logs]
+        volumes: [queue-logs:/app/storage/logs, seal:/app/storage/seal]
         # Holds whole PDFs while making signed copies.
         deploy:
             resources:
@@ -245,6 +250,8 @@ volumes:
     queue-logs:
     scheduler-logs:
     reverb-logs:
+    # The seal's certificate and private key. Not in the nightly backup.
+    seal:
     # Last night's dump and bucket mirror, kept so the next run copies only what changed.
     backup-staging:
     backup-cache:

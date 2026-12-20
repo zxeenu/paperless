@@ -33,6 +33,7 @@ use crate::models::{
 use crate::notifications::{Notification, notify};
 use crate::ops;
 use crate::sandbox::Inspector;
+use crate::seal::{self, Signer, Slot};
 use crate::telegram::escape;
 use audit_trail::{Entry, Section, Trail};
 use laravel::feature::HasFeatures as _;
@@ -117,9 +118,16 @@ pub enum TrailPages {
 }
 
 /// The signed copy itself: `pdf` with each stamp drawn on its page, showing `images` by index,
-/// and the trail's pages after it, with no active content. Parses `pdf` and the images, so it runs in the sandbox (see
+/// and the trail's pages after it, with no active content, and room for its seal if it gets one.
+/// Parses `pdf` and the images, so it runs in the sandbox (see
 /// [`Inspector::sign`]), never on its own in the worker.
-pub fn render(pdf: &[u8], images: &[Vec<u8>], stamps: &[Stamp], trail: &TrailPages) -> laravel::Result<Vec<u8>> {
+pub fn render(
+    pdf: &[u8],
+    images: &[Vec<u8>],
+    stamps: &[Stamp],
+    trail: &TrailPages,
+    slot: Option<&Slot>,
+) -> laravel::Result<Vec<u8>> {
     let pdf_error = |error: lopdf::Error| laravel::Error::msg(format!("{error}"));
     let mut document = lopdf::Document::load_mem(pdf).map_err(pdf_error)?;
     if document.is_encrypted() {
@@ -138,11 +146,35 @@ pub fn render(pdf: &[u8], images: &[Vec<u8>], stamps: &[Stamp], trail: &TrailPag
             }
         }
     }
+    if let Some(slot) = slot {
+        seal::add_slot(&mut document, slot).map_err(pdf_error)?;
+    }
     active_content::ensure_none(&document)?;
 
     let mut signed = Vec::new();
     document.save_to(&mut signed)?;
     Ok(signed)
+}
+
+/// Renders the signed copy in the sandbox, where the PDF and the images are parsed, then seals it
+/// here, if it's to be sealed, and says who the seal names.
+pub async fn make_copy(
+    pdf: &[u8],
+    images: &[Vec<u8>],
+    stamps: &[Stamp],
+    trail: &TrailPages,
+) -> laravel::Result<(Vec<u8>, Option<Signer>)> {
+    let sandbox = laravel::resolve::<Inspector>().await?;
+    let Some(provider) = seal::provider()? else {
+        return Ok((sandbox.sign(pdf, images, stamps, trail, None).await?, None));
+    };
+
+    let signer = Signer::of(provider.as_ref())?;
+    signer.ensure_valid()?;
+    let slot = Slot::new(&signer.name, &Timestamp::now());
+    let copy = sandbox.sign(pdf, images, stamps, trail, Some(&slot)).await?;
+
+    Ok((seal::fill(copy, &slot, provider.as_ref()).await?, Some(signer)))
 }
 
 /// Makes the signed copy of an approved workflow's document, once, and says whether it did.
@@ -193,11 +225,7 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
     let images: Vec<Vec<u8>> = signatures.into_iter().map(|signed| signed.image).collect();
     let trail = trail_pages(&workflow, &original, expected).await?;
 
-    // The PDF and the images are parsed in the sandbox, not here.
-    let signed_pdf = laravel::resolve::<Inspector>()
-        .await?
-        .sign(&pdf, &images, &stamps, &trail)
-        .await?;
+    let (signed_pdf, signer) = make_copy(&pdf, &images, &stamps, &trail).await?;
     let signed_sha256 = sha256(&signed_pdf);
     let key = Document::storage_key_for(workflow.tenant_id, &format!("signed/{}.pdf", str::uuid()))?;
     storage::put(&key, signed_pdf.clone()).await?;
@@ -237,10 +265,16 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
             document_workflow_id: workflow.id,
             tenant_id: workflow.tenant_id,
             actor_type: AuditActorType::System,
-            action: "workflow.signed_document_created",
+            action: CREATED_ACTION,
             subject_type: Some("document"),
             subject_id: Some(signed.id),
-            metadata: Some(serde_json::json!({ "sha256": signed_sha256 })),
+            metadata: Some(match &signer {
+                None => serde_json::json!({ "sha256": signed_sha256 }),
+                Some(signer) => serde_json::json!({
+                    "sha256": signed_sha256,
+                    "seal": { "signer": signer.name, "certificate_sha256": signer.fingerprint },
+                }),
+            }),
         })
         .await?;
 
@@ -320,6 +354,9 @@ pub async fn give_up(workflow_id: uuid::Uuid, error: &laravel::Error) -> laravel
     )
     .await
 }
+
+/// The audit-log action for making the signed copy, with its hash and seal in the metadata.
+pub const CREATED_ACTION: &str = "workflow.signed_document_created";
 
 /// The audit-log action for giving up on the signed copy. Kept out of the copy's own audit trail,
 /// which records how the document was approved.

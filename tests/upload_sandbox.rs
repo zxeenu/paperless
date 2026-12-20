@@ -199,7 +199,7 @@ async fn the_child_typesets_the_trail_within_the_least_memory_it_gets(_app: Appl
     let sandbox = Inspector::process(env!("CARGO_BIN_EXE_paperless"), 256 * MB, Duration::from_secs(20));
     let pages = TrailPages::Typeset(vec![trail_in("en", false), trail_in("dv", true)]);
 
-    let signed = sandbox.sign(&pdf(), &[], &[], &pages).await?;
+    let signed = sandbox.sign(&pdf(), &[], &[], &pages, None).await?;
 
     let document = lopdf::Document::load_mem(&signed).unwrap();
     assert_eq!(document.get_pages().len(), 3, "the page, then a trail in each language");
@@ -220,7 +220,9 @@ async fn the_child_makes_the_signed_copy(_app: Application) -> laravel::Result<(
         at(1, StampContent::Text("2026-12-12".into())),
     ];
 
-    let signed = sandbox().sign(&pdf(), &[png(600, 200)], &stamps, &trail()).await?;
+    let signed = sandbox()
+        .sign(&pdf(), &[png(600, 200)], &stamps, &trail(), None)
+        .await?;
 
     let document = lopdf::Document::load_mem(&signed).unwrap();
     let pages = document.get_pages();
@@ -238,13 +240,14 @@ async fn the_child_makes_the_signed_copy(_app: Application) -> laravel::Result<(
 async fn what_the_child_cant_sign_is_an_error(_app: Application) -> laravel::Result<()> {
     let sandbox = sandbox();
 
-    assert!(sandbox.sign(b"hello", &[], &[], &trail()).await.is_err());
+    assert!(sandbox.sign(b"hello", &[], &[], &trail(), None).await.is_err());
     let unreadable = sandbox
         .sign(
             &pdf(),
             &[b"not a png".to_vec()],
             &[at(1, StampContent::Image(0))],
             &trail(),
+            None,
         )
         .await
         .unwrap_err();
@@ -253,7 +256,7 @@ async fn what_the_child_cant_sign_is_an_error(_app: Application) -> laravel::Res
         "{unreadable}"
     );
     let missing = sandbox
-        .sign(&pdf(), &[], &[at(1, StampContent::Image(0))], &trail())
+        .sign(&pdf(), &[], &[at(1, StampContent::Image(0))], &trail(), None)
         .await;
     assert!(missing.is_err());
 
@@ -268,7 +271,7 @@ async fn a_signing_child_that_hangs_or_crashes_is_an_error(_app: Application) ->
     let started = std::time::Instant::now();
     assert!(
         limited("sleep 30", "signing-hangs")
-            .sign(&pdf(), &[], &[], &trail())
+            .sign(&pdf(), &[], &[], &trail(), None)
             .await
             .is_err()
     );
@@ -279,14 +282,14 @@ async fn a_signing_child_that_hangs_or_crashes_is_an_error(_app: Application) ->
 
     assert!(
         limited("kill -SEGV $$", "signing-crashes")
-            .sign(&pdf(), &[], &[], &trail())
+            .sign(&pdf(), &[], &[], &trail(), None)
             .await
             .is_err()
     );
     // A signed copy with a failing exit doesn't count.
     assert!(
         limited("printf '{\"error\":null}\\n%%PDF-1.7'; exit 3", "signing-fails")
-            .sign(&pdf(), &[], &[], &trail())
+            .sign(&pdf(), &[], &[], &trail(), None)
             .await
             .is_err()
     );

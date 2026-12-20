@@ -19,6 +19,7 @@ use tokio::process::Command;
 use crate::active_content::{self, Cleaned, Removed};
 use crate::config::sandbox::Sandbox as SandboxConfig;
 use crate::models::Document;
+use crate::seal::Slot;
 use crate::signing::{self, TrailPages, stamp::Stamp};
 
 /// The child's subcommands. They run before the app is configured.
@@ -82,6 +83,7 @@ struct Answer {
 struct SigningRequest<'a> {
     stamps: &'a [Stamp],
     trail: &'a TrailPages,
+    slot: Option<&'a Slot>,
     pdf_length: usize,
     image_lengths: Vec<usize>,
 }
@@ -90,6 +92,7 @@ struct SigningRequest<'a> {
 struct ReceivedSigning {
     stamps: Vec<Stamp>,
     trail: TrailPages,
+    slot: Option<Slot>,
     pdf_length: usize,
     image_lengths: Vec<usize>,
 }
@@ -248,7 +251,7 @@ fn sign_answer(_args: &[String], bytes: &[u8]) -> Option<Vec<u8>> {
         .map(|length| take(*length).map(<[u8]>::to_vec))
         .collect::<Option<Vec<_>>>()?;
 
-    let (error, signed) = match signing::render(pdf, &images, &request.stamps, &request.trail) {
+    let (error, signed) = match signing::render(pdf, &images, &request.stamps, &request.trail, request.slot.as_ref()) {
         Ok(signed) => (None, signed),
         Err(error) => (Some(error.to_string()), Vec::new()),
     };
@@ -336,14 +339,16 @@ impl Inspector {
         images: &[Vec<u8>],
         stamps: &[Stamp],
         trail: &TrailPages,
+        slot: Option<&Slot>,
     ) -> laravel::Result<Vec<u8>> {
         if matches!(self.mode, Mode::InPlace) {
-            return signing::render(pdf, images, stamps, trail);
+            return signing::render(pdf, images, stamps, trail, slot);
         }
 
         let header = serde_json::to_vec(&SigningRequest {
             stamps,
             trail,
+            slot,
             pdf_length: pdf.len(),
             image_lengths: images.iter().map(Vec::len).collect(),
         })?;

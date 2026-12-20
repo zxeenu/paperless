@@ -23,6 +23,7 @@ pub mod origin;
 pub mod registration;
 pub mod routes;
 pub mod sandbox;
+pub mod seal;
 #[path = "../database/seeders/mod.rs"]
 pub mod seeders;
 pub mod signing;
