@@ -2,7 +2,10 @@
 #![allow(clippy::disallowed_methods)]
 
 use app::features;
-use app::models::{PermissionName, Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User};
+use app::models::{
+    DynamicTenantConfig, Language, PermissionName, Role, RoleAssignment, Tenant, TenantAlias, TenantPermission,
+    TenantUser, User, UserAlias,
+};
 use app::registration::RegistrationCodeEmail;
 use laravel::testing::prelude::*;
 use laravel::{feature, mail};
@@ -291,6 +294,165 @@ async fn platform_admins_open_registration_from_the_features_page(app: Applicati
         .assert_redirect();
 
     app.get("/register").header("Host", PLATFORM).await.assert_ok();
+
+    Ok(())
+}
+
+/// A sign-up with its email confirmed, at the organization step.
+async fn verified_sign_up(app: &Application) -> laravel::testing::TestResponse {
+    let mail = mail::fake();
+    let started = app.post("/register").header("Host", PLATFORM).json(account()).await;
+    let code = mail.queued::<RegistrationCodeEmail>()[0].mailable().code.clone();
+
+    app.post("/register/verify")
+        .header("Host", PLATFORM)
+        .with_cookies_from(&started)
+        .json(json!({ "code": code }))
+        .await
+}
+
+#[laravel::test]
+async fn an_organization_working_in_dhivehi_starts_set_up_for_it(app: Application) -> laravel::Result<()> {
+    open_registration();
+    let verified = verified_sign_up(&app).await;
+    let create = |body: serde_json::Value| {
+        app.post("/register/organization")
+            .header("Host", PLATFORM)
+            .with_cookies_from(&verified)
+            .json(body)
+    };
+
+    app.get("/register/organization")
+        .header("Host", PLATFORM)
+        .with_cookies_from(&verified)
+        .await
+        .assert_inertia()
+        .equals("dhivehi.code", "dv")
+        .equals("dhivehi.direction", "rtl");
+
+    create(json!({ "name": "Northwind Traders", "dhivehi": true, "organization_name_dv": " " }))
+        .await
+        .assert_invalid(&["organization_name_dv", "your_name_dv"]);
+    assert!(
+        !Tenant::query()
+            .filter(Tenant::slug.eq("northwind-traders"))
+            .exists()
+            .await?
+    );
+
+    create(json!({
+        "name": "Northwind Traders",
+        "dhivehi": true,
+        "organization_name_dv": " ނޯތްވިންޑް ޓްރޭޑަރސް ",
+        "your_name_dv": "އޭޑާ",
+        "audit_trail_in_dhivehi": true,
+        "notifications_in_dhivehi": false,
+    }))
+    .await
+    .assert_redirect();
+
+    let tenant = Tenant::query()
+        .filter(Tenant::slug.eq("northwind-traders"))
+        .first()
+        .await?
+        .expect("the organization was created");
+    let user = User::query()
+        .filter(User::email.eq("ada@northwind.example.com"))
+        .first()
+        .await?
+        .expect("the account was created");
+    assert_eq!(tenant.timezone, "Indian/Maldives");
+    assert_eq!(DynamicTenantConfig::extra_languages(tenant.id).await?, ["dv"]);
+    assert_eq!(
+        DynamicTenantConfig::audit_trail_languages(tenant.id).await?,
+        ["en", "dv"]
+    );
+    assert_eq!(DynamicTenantConfig::notification_language(tenant.id).await?, "en");
+    assert_eq!(
+        TenantAlias::scoped(tenant.id)
+            .filter(TenantAlias::language_code.eq("dv"))
+            .first()
+            .await?
+            .map(|alias| alias.name),
+        Some("ނޯތްވިންޑް ޓްރޭޑަރސް".to_string())
+    );
+    assert_eq!(UserAlias::of(user.id).await?.get("dv").map(String::as_str), Some("އޭޑާ"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn dhivehi_notifications_and_an_english_only_trail_can_be_chosen(app: Application) -> laravel::Result<()> {
+    open_registration();
+    let verified = verified_sign_up(&app).await;
+
+    app.post("/register/organization")
+        .header("Host", PLATFORM)
+        .with_cookies_from(&verified)
+        .json(json!({
+            "name": "Northwind Traders",
+            "dhivehi": true,
+            "organization_name_dv": "ނޯތްވިންޑް",
+            "your_name_dv": "އޭޑާ",
+            "audit_trail_in_dhivehi": false,
+            "notifications_in_dhivehi": true,
+        }))
+        .await
+        .assert_redirect();
+
+    let tenant = Tenant::query()
+        .filter(Tenant::slug.eq("northwind-traders"))
+        .first()
+        .await?
+        .expect("the organization was created");
+    assert_eq!(DynamicTenantConfig::audit_trail_languages(tenant.id).await?, ["en"]);
+    assert_eq!(DynamicTenantConfig::notification_language(tenant.id).await?, "dv");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn dhivehi_is_offered_only_while_it_is_turned_on(app: Application) -> laravel::Result<()> {
+    open_registration();
+    Language::query()
+        .filter(Language::code.eq("dv"))
+        .update()
+        .enabled(false)
+        .await?;
+    let verified = verified_sign_up(&app).await;
+
+    app.get("/register/organization")
+        .header("Host", PLATFORM)
+        .with_cookies_from(&verified)
+        .await
+        .assert_inertia()
+        .equals("dhivehi", serde_json::Value::Null);
+    app.post("/register/organization")
+        .header("Host", PLATFORM)
+        .with_cookies_from(&verified)
+        .json(json!({
+            "name": "Northwind Traders",
+            "dhivehi": true,
+            "organization_name_dv": "ނޯތްވިންޑް",
+            "your_name_dv": "އޭޑާ",
+        }))
+        .await
+        .assert_invalid(&["dhivehi"]);
+
+    // Without it, nothing changes: English only, on UTC.
+    app.post("/register/organization")
+        .header("Host", PLATFORM)
+        .with_cookies_from(&verified)
+        .json(json!({ "name": "Northwind Traders" }))
+        .await
+        .assert_redirect();
+    let tenant = Tenant::query()
+        .filter(Tenant::slug.eq("northwind-traders"))
+        .first()
+        .await?
+        .expect("the organization was created");
+    assert_eq!(tenant.timezone, "UTC");
+    assert!(DynamicTenantConfig::extra_languages(tenant.id).await?.is_empty());
 
     Ok(())
 }

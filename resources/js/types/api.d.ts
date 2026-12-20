@@ -4403,6 +4403,8 @@ export interface components {
         RegistrationOrganizationProps: {
             /** @description The domain organizations get a subdomain of, such as `paperless.example.com`. */
             platform_domain: string;
+            /** @description Dhivehi, offered to work in from the start, while the platform has it turned on. */
+            dhivehi?: components["schemas"]["AliasField"] | null;
         };
         RegistrationVerifyProps: {
             /** @description Where the code was sent. */
@@ -4973,6 +4975,16 @@ export interface components {
         };
         StoreRegistrationOrganization: {
             name: string;
+            /** @description Whether the organization also works in Dhivehi, as the page offers while it's turned on. */
+            dhivehi?: boolean | null;
+            /** @description With Dhivehi: the organization's name in it. */
+            organization_name_dv?: string | null;
+            /** @description With Dhivehi: the new account's name in it. */
+            your_name_dv?: string | null;
+            /** @description With Dhivehi: signed copies get a Dhivehi audit trail besides the English one. */
+            audit_trail_in_dhivehi?: boolean | null;
+            /** @description With Dhivehi: notifications are written in it rather than English. */
+            notifications_in_dhivehi?: boolean | null;
         };
         StoreTelegramAccountRequest: {
             /** @description Their Telegram username, with or without the @. */

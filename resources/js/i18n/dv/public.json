@@ -263,7 +263,14 @@
         "northwindTraders": "ނޯތްވިންޑް ޓްރޭޑަރސް",
         "yourAddress": "ތިޔަ ފަރާތުގެ އެޑްރެސް",
         "yourName": "your-name",
-        "createOrganization": "އިދާރާ ހައްދަވާ"
+        "createOrganization": "އިދާރާ ހައްދަވާ",
+        "alsoWorksIn": "އަހަރެމެންގެ އިދާރާގައި {{language}} ({{native}}) ބަހުންވެސް މަސައްކަތްކުރޭ",
+        "alsoWorksInExplained": "މިހާރު ތައްޔާރުކޮށްލާ: ނަންތަކާއި، ސޮއިކުރެވިފައިވާ ކޮޕީތަކާއި، ނޯޓިފިކޭޝަންތައް {{language}} ބަހުންވެސް. ފަހުން އިދާރާގެ ސެޓިންގްސްއިން ކޮންމެ ކަމެއް ބަދަލުކުރެވޭނެ.",
+        "organizationNameIn": "އިދާރާގެ ނަން {{language}} ބަހުން",
+        "yourNameIn": "ތިޔަ ފަރާތުގެ ނަން {{language}} ބަހުން",
+        "auditTrailIn": "ސޮއިކުރެވިފައިވާ ކޮޕީތަކަށް އިނގިރޭސި އޮޑިޓް ޓްރެއިލްގެ އިތުރުން {{language}} އޮޑިޓް ޓްރެއިލެއް",
+        "notificationsIn": "ނޯޓިފިކޭޝަންތައް {{language}} ބަހުން ފޮނުވާ",
+        "dhivehiSetUpExplained": "އިދާރާއިން ބޭނުންކުރާނީ ދިވެހިރާއްޖޭގެ ވަގުތު (UTC+5)."
     },
     "verify": {
         "checkYourEmail": "ތިޔަ ފަރާތުގެ އީމެއިލް ބައްލަވާ",

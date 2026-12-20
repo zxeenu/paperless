@@ -263,7 +263,14 @@
         "northwindTraders": "Northwind Traders",
         "yourAddress": "Your address",
         "yourName": "your-name",
-        "createOrganization": "Create organization"
+        "createOrganization": "Create organization",
+        "alsoWorksIn": "My organization also works in {{language}} ({{native}})",
+        "alsoWorksInExplained": "Set it up now: names, signed copies and notifications in {{language}} too. Everything can be changed later in the organization's settings.",
+        "organizationNameIn": "Organization's name in {{language}}",
+        "yourNameIn": "Your name in {{language}}",
+        "auditTrailIn": "Add a {{language}} audit trail to signed copies, beside the English one",
+        "notificationsIn": "Send notifications in {{language}}",
+        "dhivehiSetUpExplained": "The organization will use the Maldives' time (UTC+5)."
     },
     "verify": {
         "checkYourEmail": "Check your email",

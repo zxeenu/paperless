@@ -1,11 +1,12 @@
 import { useForm } from "@inertiajs/react";
-import { Box, Button, Group, Loader, Stack, Text, TextInput } from "@mantine/core";
+import { Box, Button, Checkbox, Group, Loader, Stack, Text, TextInput } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import {
     IconArrowRight,
     IconBuildingSkyscraper,
     IconCircleCheck,
     IconCircleX,
+    IconUser,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -18,10 +19,17 @@ import type { components } from "@/types/api";
 type PageProps = components["schemas"]["RegistrationOrganizationProps"];
 type OrganizationForm = components["schemas"]["StoreRegistrationOrganization"];
 
-export default function Organization({ platform_domain: platformDomain }: PageProps) {
+export default function Organization({ platform_domain: platformDomain, dhivehi }: PageProps) {
     const { t } = useTranslation("public");
 
-    const { data, setData, post, processing, errors } = useForm<OrganizationForm>({ name: "" });
+    const { data, setData, post, processing, errors } = useForm<OrganizationForm>({
+        name: "",
+        dhivehi: false,
+        organization_name_dv: "",
+        your_name_dv: "",
+        audit_trail_in_dhivehi: true,
+        notifications_in_dhivehi: true,
+    });
     const [name] = useDebouncedValue(data.name.trim(), 300);
 
     const subdomain = useQuery({
@@ -112,6 +120,87 @@ export default function Organization({ platform_domain: platformDomain }: PagePr
                             </Text>
                         </Group>
                     </Box>
+
+                    {dhivehi && (
+                        <Stack gap="sm">
+                            <Checkbox
+                                label={t("organization.alsoWorksIn", {
+                                    language: dhivehi.language,
+                                    native: dhivehi.native_name,
+                                })}
+                                description={t("organization.alsoWorksInExplained", {
+                                    language: dhivehi.language,
+                                })}
+                                checked={Boolean(data.dhivehi)}
+                                onChange={(event) =>
+                                    setData("dhivehi", event.currentTarget.checked)
+                                }
+                                error={errors.dhivehi}
+                            />
+                            {data.dhivehi && (
+                                <Stack gap="sm" pl="xl">
+                                    <TextInput
+                                        label={t("organization.organizationNameIn", {
+                                            language: dhivehi.language,
+                                        })}
+                                        leftSection={<IconBuildingSkyscraper size={16} />}
+                                        dir={dhivehi.direction}
+                                        required
+                                        maxLength={255}
+                                        value={data.organization_name_dv ?? ""}
+                                        onChange={(event) =>
+                                            setData(
+                                                "organization_name_dv",
+                                                event.currentTarget.value,
+                                            )
+                                        }
+                                        error={errors.organization_name_dv}
+                                    />
+                                    <TextInput
+                                        label={t("organization.yourNameIn", {
+                                            language: dhivehi.language,
+                                        })}
+                                        leftSection={<IconUser size={16} />}
+                                        dir={dhivehi.direction}
+                                        required
+                                        maxLength={255}
+                                        value={data.your_name_dv ?? ""}
+                                        onChange={(event) =>
+                                            setData("your_name_dv", event.currentTarget.value)
+                                        }
+                                        error={errors.your_name_dv}
+                                    />
+                                    <Checkbox
+                                        label={t("organization.auditTrailIn", {
+                                            language: dhivehi.language,
+                                        })}
+                                        checked={Boolean(data.audit_trail_in_dhivehi)}
+                                        onChange={(event) =>
+                                            setData(
+                                                "audit_trail_in_dhivehi",
+                                                event.currentTarget.checked,
+                                            )
+                                        }
+                                    />
+                                    <Checkbox
+                                        label={t("organization.notificationsIn", {
+                                            language: dhivehi.language,
+                                        })}
+                                        checked={Boolean(data.notifications_in_dhivehi)}
+                                        onChange={(event) =>
+                                            setData(
+                                                "notifications_in_dhivehi",
+                                                event.currentTarget.checked,
+                                            )
+                                        }
+                                    />
+                                    <Text size="xs" c={muted}>
+                                        {t("organization.dhivehiSetUpExplained")}
+                                    </Text>
+                                </Stack>
+                            )}
+                        </Stack>
+                    )}
 
                     <Button
                         type="submit"

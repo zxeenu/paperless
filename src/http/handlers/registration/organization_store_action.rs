@@ -5,13 +5,19 @@ use laravel::model::create;
 use laravel::prelude::*;
 use laravel::validation::{InvalidInput, ValidRequest};
 use route_macros::post;
+use serde_json::json;
 
 use super::{create_page, pending, verification_page};
 use crate::http::cross_domain::url_on;
 use crate::http::middleware::ensure_registration_open::ensure_registration_open;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
-use crate::models::{PermissionName, Role, Tenant, TenantPermission, TenantUser, User, UserRole};
+use crate::models::dynamic_tenant_config::LanguageMode;
+use crate::models::{
+    ConfigKey, DynamicTenantConfig, Language, PermissionName, Role, Tenant, TenantAlias, TenantPermission, TenantUser,
+    User, UserAlias, UserRole,
+};
 use crate::registration::{SESSION_KEY, SignInHandoff, domain_for, issue_handoff, subdomain_for, subdomain_problem};
+use crate::text;
 
 #[laravel::input]
 #[validate(anyone)]
@@ -19,10 +25,73 @@ use crate::registration::{SESSION_KEY, SignInHandoff, domain_for, issue_handoff,
 pub struct StoreRegistrationOrganization {
     #[validate(required, max_length(255))]
     pub name: String,
+    /// Whether the organization also works in Dhivehi, as the page offers while it's turned on.
+    pub dhivehi: Option<bool>,
+    /// With Dhivehi: the organization's name in it.
+    #[validate(max_length(255))]
+    pub organization_name_dv: Option<String>,
+    /// With Dhivehi: the new account's name in it.
+    #[validate(max_length(255))]
+    pub your_name_dv: Option<String>,
+    /// With Dhivehi: signed copies get a Dhivehi audit trail besides the English one.
+    pub audit_trail_in_dhivehi: Option<bool>,
+    /// With Dhivehi: notifications are written in it rather than English.
+    pub notifications_in_dhivehi: Option<bool>,
 }
 
+/// What an organization working in Dhivehi starts with, chosen when it's registered.
+struct Dhivehi {
+    organization_name: String,
+    your_name: String,
+    audit_trail: bool,
+    notifications: bool,
+}
+
+impl StoreRegistrationOrganization {
+    /// The Dhivehi set-up asked for, checked: both names given, and Dhivehi still turned on.
+    async fn dhivehi(&self) -> laravel::Result<Option<Dhivehi>> {
+        if self.dhivehi != Some(true) {
+            return Ok(None);
+        }
+        let mut errors = InvalidInput::new();
+        if !Language::enabled_codes().await?.iter().any(|code| code == DHIVEHI) {
+            errors.add("dhivehi", crate::tr!("registration.dhivehiIsntAvailable"));
+            return Err(errors.into());
+        }
+
+        let organization_name = text::clean_line(self.organization_name_dv.as_deref().unwrap_or_default());
+        let your_name = text::clean_line(self.your_name_dv.as_deref().unwrap_or_default());
+        if organization_name.is_empty() {
+            errors.add(
+                "organization_name_dv",
+                crate::tr!("registration.enterTheOrganizationsName"),
+            );
+        }
+        if your_name.is_empty() {
+            errors.add("your_name_dv", crate::tr!("registration.enterYourNameInDhivehi"));
+        }
+        if !errors.is_empty() {
+            return Err(errors.into());
+        }
+
+        Ok(Some(Dhivehi {
+            organization_name,
+            your_name,
+            audit_trail: self.audit_trail_in_dhivehi.unwrap_or(false),
+            notifications: self.notifications_in_dhivehi.unwrap_or(false),
+        }))
+    }
+}
+
+/// The language code organizations can opt into while registering.
+pub const DHIVEHI: &str = "dv";
+/// Where an organization working in Dhivehi keeps time.
+const MALDIVES: &str = "Indian/Maldives";
+
 /// Creates the account and its organization together, with every permission and the new account
-/// as its admin, then signs in on the organization's own subdomain.
+/// as its admin, then signs in on the organization's own subdomain. An organization that works in
+/// Dhivehi also starts with it among its languages, its own and the account's names in it, the
+/// Maldives' timezone, and the audit trail and notification languages it chose.
 #[post(
     path = "/register/organization",
     group = Web,
@@ -48,6 +117,7 @@ pub async fn handler(
 
     let name = form.name.trim().to_string();
     let subdomain = subdomain_for(&name);
+    let dhivehi = form.dhivehi().await?;
 
     if let Some(problem) = subdomain_problem(&subdomain).await? {
         let mut errors = InvalidInput::new();
@@ -75,9 +145,12 @@ pub async fn handler(
             name: name.clone(),
             slug: subdomain.clone(),
             domain: domain_for(&subdomain),
-            timezone: "UTC",
+            timezone: if dhivehi.is_some() { MALDIVES } else { "UTC" },
         })
         .await?;
+        if let Some(dhivehi) = &dhivehi {
+            set_up_dhivehi(&tenant, &user, dhivehi).await?;
+        }
 
         TenantPermission::sync(tenant.id, &PermissionName::ALL, Some(user.id)).await?;
         let admin_role = Role::ensure_admin(tenant.id).await?;
@@ -111,4 +184,38 @@ pub async fn handler(
             &super::handoff_page::path(&token),
         ))
         .into_response())
+}
+
+async fn set_up_dhivehi(tenant: &Tenant, user: &User, dhivehi: &Dhivehi) -> laravel::Result<()> {
+    let mode = |chosen: bool| {
+        json!(
+            if chosen {
+                LanguageMode::Both
+            } else {
+                LanguageMode::English
+            }
+            .name()
+        )
+    };
+
+    DynamicTenantConfig::set(tenant.id, ConfigKey::ExtraLanguages, json!([DHIVEHI]), user.id).await?;
+    DynamicTenantConfig::set(tenant.id, ConfigKey::AuditTrailMode, mode(dhivehi.audit_trail), user.id).await?;
+    DynamicTenantConfig::set(tenant.id, ConfigKey::AuditTrailLanguage, json!(DHIVEHI), user.id).await?;
+    DynamicTenantConfig::set(
+        tenant.id,
+        ConfigKey::NotificationMode,
+        json!(
+            if dhivehi.notifications {
+                LanguageMode::Language
+            } else {
+                LanguageMode::English
+            }
+            .name()
+        ),
+        user.id,
+    )
+    .await?;
+    DynamicTenantConfig::set(tenant.id, ConfigKey::NotificationLanguage, json!(DHIVEHI), user.id).await?;
+    TenantAlias::set(tenant.id, DHIVEHI, Some(&dhivehi.organization_name)).await?;
+    UserAlias::set(user.id, DHIVEHI, Some(&dhivehi.your_name)).await
 }
