@@ -203,7 +203,8 @@ pub async fn finish_scan(document: Document, scan: Scan) -> laravel::Result<()> 
 enum Inspection {
     /// Why it can't be a document.
     Refused(String),
-    /// It can, with its active content removed if it had any.
+    /// It can. A document's PDF is written anew without its active content; signatures and logos
+    /// stay as they came, as `None`.
     Passed(Option<Cleaned>),
 }
 
@@ -226,7 +227,7 @@ async fn inspect(document: &Document, key: &str, sha256: &str) -> laravel::Resul
     if let Some(reason) = inspector.inspect(Kind::Pdf, &bytes).await? {
         return Ok(Inspection::Refused(reason));
     }
-    Ok(Inspection::Passed(inspector.clean(&bytes).await?))
+    Ok(Inspection::Passed(Some(inspector.clean(&bytes).await?)))
 }
 
 /// Replaces the stored file with its cleaned copy, if there is one, and returns the size and hash
@@ -246,7 +247,9 @@ async fn store_cleaned(
     hasher.update(&cleaned.pdf);
     let (size_bytes, sha256) = (i64::try_from(cleaned.pdf.len())?, hex(hasher));
     storage::put(key, cleaned.pdf).await?;
-    tracing::info!(key, removed = ?cleaned.removed, "Removed a PDF's active content");
+    if !cleaned.removed.is_empty() {
+        tracing::info!(key, removed = ?cleaned.removed, "Removed a PDF's active content");
+    }
 
     Ok((size_bytes, sha256, cleaned.removed))
 }

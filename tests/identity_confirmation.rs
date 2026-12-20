@@ -10,6 +10,7 @@ use app::testing::two_factor_code;
 use laravel::http::StatusCode;
 use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
 use serde_json::json;
 
 struct Running {
@@ -263,6 +264,14 @@ async fn wrong_answers_are_rate_limited(app: Application) -> laravel::Result<()>
     for _ in 0..5 {
         attempt("guess").await.assert_status(StatusCode::UNPROCESSABLE_ENTITY);
     }
+    attempt("password").await.assert_status(StatusCode::TOO_MANY_REQUESTS);
+
+    // Waiting a minute gives five more, and then the hour's are used up.
+    app.travel(61.seconds());
+    for _ in 0..5 {
+        attempt("guess").await.assert_status(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    app.travel(61.seconds());
     attempt("password").await.assert_status(StatusCode::TOO_MANY_REQUESTS);
     assert_eq!(decided(&running).await?.status, ParticipantStatus::Pending);
 

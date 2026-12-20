@@ -129,7 +129,7 @@
     },
     "verifications": {
         "title": "Check a PDF",
-        "description": "Find out whether a PDF is a signed copy Paperless issued, or the original a workflow here started from.",
+        "description": "Find out whether a PDF is a signed copy Paperless issued, or the original a workflow here started from, as downloaded from Paperless.",
         "isASignedCopy": "This is a signed copy Paperless issued. Its approval finished on {{approvedAt}}.",
         "noMatch": "Paperless didn't issue this file, and none of the workflows you can see started from it. Any change, even saving it again, means it won't match.",
         "workflow": "Workflow",

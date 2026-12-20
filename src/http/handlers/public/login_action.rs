@@ -1,6 +1,7 @@
 use crate::http::handlers::two_factor_challenge;
 use crate::http::handlers::{dashboard, platform};
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
+use crate::http::password_checks::{account_key, account_limit};
 use crate::models::{Tenant, TenantUser, User};
 use crate::tenancy::may_sign_in_at;
 use crate::two_factor;
@@ -86,15 +87,6 @@ pub async fn handler(auth: Auth<User>, session: Session, login: ValidRequest<Log
     auth.login(&user).remember(login.remember).await?;
 
     home(&user, &login.request().host()).await
-}
-
-/// What tries at an account's password are counted under, wherever they come from.
-pub fn account_key(email: &str) -> String {
-    format!("login-account:{email}")
-}
-
-pub fn account_limit() -> Limit {
-    Limit::per_hour(20)
 }
 
 /// Where someone goes once signed in: the page they were trying to reach, or else their home.

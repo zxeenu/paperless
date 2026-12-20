@@ -54,7 +54,7 @@ const OUTSIDE_ACTIONS: [&[u8]; 9] = [
 const HARMLESS_OPENING_ACTIONS: [&[u8]; 1] = [b"GoTo"];
 
 /// Removes every kind of active content from `document` and drops the objects left unreferenced,
-/// returning what it removed. A PDF with none is left exactly as it was.
+/// returning what it removed.
 pub fn strip(document: &mut lopdf::Document) -> BTreeSet<Removed> {
     let found = Found::in_document(document);
     let mut removed = BTreeSet::new();
@@ -81,6 +81,8 @@ pub fn find(document: &lopdf::Document) -> BTreeSet<Removed> {
 /// What [`strip`] needs to know before changing anything: which objects are actions it removes,
 /// file attachments, or catalogs whose opening action goes.
 struct Found {
+    /// Every object that's only a name, by way of other references too: an action's type may be one.
+    names: HashMap<ObjectId, Vec<u8>>,
     removed_actions: HashMap<ObjectId, Removed>,
     attachments: HashSet<ObjectId>,
     removed_opening_actions: HashSet<ObjectId>,
@@ -88,7 +90,17 @@ struct Found {
 
 impl Found {
     fn in_document(document: &lopdf::Document) -> Self {
+        let names = document
+            .objects
+            .iter()
+            .filter(|(_, object)| matches!(object, Object::Name(_) | Object::Reference(_)))
+            .filter_map(|(id, object)| {
+                let (_, resolved) = document.dereference(object).ok()?;
+                Some((*id, resolved.as_name().ok()?.to_vec()))
+            })
+            .collect();
         let mut found = Found {
+            names,
             removed_actions: HashMap::new(),
             attachments: HashSet::new(),
             removed_opening_actions: HashSet::new(),
@@ -97,10 +109,10 @@ impl Found {
             let Some(dictionary) = dictionary_of(object) else {
                 continue;
             };
-            if let Some(kind) = action_kind(dictionary) {
+            if let Some(kind) = found.action_kind(dictionary) {
                 found.removed_actions.insert(*id, kind);
             }
-            if is_attachment(dictionary) {
+            if found.is_attachment_annotation(dictionary) {
                 found.attachments.insert(*id);
             }
             if let Ok(opening) = dictionary.get(b"OpenAction")
@@ -110,6 +122,31 @@ impl Found {
             }
         }
         found
+    }
+
+    /// The name `dictionary` has under `key`, written there or in an object it refers to.
+    fn name<'a>(&'a self, dictionary: &'a Dictionary, key: &[u8]) -> Option<&'a [u8]> {
+        match dictionary.get(key).ok()? {
+            Object::Name(name) => Some(name),
+            Object::Reference(id) => self.names.get(id).map(Vec::as_slice),
+            _ => None,
+        }
+    }
+
+    /// The kind of active content `dictionary` is, if it's an action [`strip`] removes.
+    fn action_kind(&self, dictionary: &Dictionary) -> Option<Removed> {
+        let action = self.name(dictionary, b"S")?;
+        if SCRIPT_ACTIONS.contains(&action) {
+            Some(Removed::Scripts)
+        } else if OUTSIDE_ACTIONS.contains(&action) {
+            Some(Removed::OutsideActions)
+        } else {
+            None
+        }
+    }
+
+    fn is_attachment_annotation(&self, dictionary: &Dictionary) -> bool {
+        self.name(dictionary, b"Subtype") == Some(b"FileAttachment".as_slice())
     }
 
     /// Whether `object`, or what it refers to, is an action [`strip`] removes, and which kind.
@@ -122,7 +159,7 @@ impl Found {
                 }
                 None => false,
             },
-            Object::Dictionary(dictionary) => match action_kind(dictionary) {
+            Object::Dictionary(dictionary) => match self.action_kind(dictionary) {
                 Some(kind) => {
                     removed.insert(kind);
                     true
@@ -136,7 +173,7 @@ impl Found {
     fn is_attachment(&self, object: &Object) -> bool {
         match object {
             Object::Reference(id) => self.attachments.contains(id),
-            Object::Dictionary(dictionary) => is_attachment(dictionary),
+            Object::Dictionary(dictionary) => self.is_attachment_annotation(dictionary),
             _ => false,
         }
     }
@@ -146,7 +183,7 @@ fn clean_object(object: &mut Object, id: Option<ObjectId>, found: &Found, remove
     match object {
         Object::Dictionary(dictionary) => clean_dictionary(dictionary, id, found, removed),
         Object::Stream(stream) => {
-            if stream.dict.get(b"Type").and_then(Object::as_name).ok() == Some(b"EmbeddedFile".as_slice()) {
+            if found.name(&stream.dict, b"Type") == Some(b"EmbeddedFile".as_slice()) {
                 removed.insert(Removed::AttachedFiles);
             }
             clean_dictionary(&mut stream.dict, id, found, removed);
@@ -195,7 +232,7 @@ fn clean_dictionary(dictionary: &mut Dictionary, id: Option<ObjectId>, found: &F
     }
 
     // Still referenced from somewhere other than `/A` or `/Next`: emptied, so nothing can run it.
-    if let Some(kind) = action_kind(dictionary) {
+    if let Some(kind) = found.action_kind(dictionary) {
         removed.insert(kind);
         *dictionary = Dictionary::new();
         return;
@@ -204,22 +241,6 @@ fn clean_dictionary(dictionary: &mut Dictionary, id: Option<ObjectId>, found: &F
     for (_, value) in dictionary.iter_mut() {
         clean_object(value, None, found, removed);
     }
-}
-
-/// The kind of active content `dictionary` is, if it's an action [`strip`] removes.
-fn action_kind(dictionary: &Dictionary) -> Option<Removed> {
-    let action = dictionary.get(b"S").and_then(Object::as_name).ok()?;
-    if SCRIPT_ACTIONS.contains(&action) {
-        Some(Removed::Scripts)
-    } else if OUTSIDE_ACTIONS.contains(&action) {
-        Some(Removed::OutsideActions)
-    } else {
-        None
-    }
-}
-
-fn is_attachment(dictionary: &Dictionary) -> bool {
-    dictionary.get(b"Subtype").and_then(Object::as_name).ok() == Some(b"FileAttachment".as_slice())
 }
 
 /// An opening action that only shows a place in the document: a destination, or a `GoTo`.
@@ -252,24 +273,25 @@ pub struct Cleaned {
     pub removed: Vec<Removed>,
 }
 
-/// `pdf` without its active content, or `None` when it has none, so it's left as it was. The
-/// result is read back and checked again, so saving can't bring anything back.
-pub fn clean(pdf: &[u8]) -> laravel::Result<Option<Cleaned>> {
+/// `pdf` written anew without its active content. Even a PDF with none is rewritten: objects
+/// `lopdf` can't read are skipped here, but another reader may repair them and run what they hold,
+/// so only what was read and checked is kept. The result is read back and checked again, so saving
+/// can't bring anything back.
+pub fn clean(pdf: &[u8]) -> laravel::Result<Cleaned> {
     let pdf_error = |error: lopdf::Error| laravel::Error::msg(format!("{error}"));
     let mut document = lopdf::Document::load_mem(pdf).map_err(pdf_error)?;
     let removed = strip(&mut document);
-    if removed.is_empty() {
-        return Ok(None);
-    }
 
     let mut cleaned = Vec::new();
     document.save_to(&mut cleaned)?;
+    // Freed before the copy is read: a large PDF has to fit in the sandbox's memory.
+    drop(document);
     ensure_none(&lopdf::Document::load_mem(&cleaned).map_err(pdf_error)?)?;
 
-    Ok(Some(Cleaned {
+    Ok(Cleaned {
         pdf: cleaned,
         removed: removed.into_iter().collect(),
-    }))
+    })
 }
 
 /// Refuses a document that still has active content.
@@ -309,7 +331,7 @@ mod tests {
         let dirty = pdf_with_active_content();
         assert_eq!(find(&load(&dirty)).len(), 4);
 
-        let cleaned = clean(&dirty).unwrap().expect("there was something to remove");
+        let cleaned = clean(&dirty).unwrap();
         assert_eq!(
             cleaned.removed,
             vec![
@@ -339,8 +361,58 @@ mod tests {
     }
 
     #[test]
-    fn a_pdf_without_active_content_is_left_as_it_was() {
-        assert!(clean(&pdf()).unwrap().is_none());
+    fn a_pdf_without_active_content_keeps_its_pages() {
+        let cleaned = clean(&pdf()).unwrap();
+
+        assert!(cleaned.removed.is_empty());
+        assert_eq!(load(&cleaned.pdf).get_pages().len(), load(&pdf()).get_pages().len());
+    }
+
+    /// A one-page PDF with a link whose action is the object `action`, and the object `name`.
+    fn pdf_with_link(action: &str, name: &str) -> Vec<u8> {
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Annots [4 0 R] >>",
+            "<< /Type /Annot /Subtype /Link /Rect [0 0 300 300] /A 5 0 R >>",
+            action,
+            name,
+        ];
+        let mut pdf = "%PDF-1.7\n".to_string();
+        let mut table = format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
+        for (index, object) in objects.iter().enumerate() {
+            table.push_str(&format!("{:010} 00000 n \n", pdf.len()));
+            pdf.push_str(&format!("{} 0 obj\n{object}\nendobj\n", index + 1));
+        }
+        let start = pdf.len();
+        pdf.push_str(&format!(
+            "{table}trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n",
+            objects.len() + 1
+        ));
+        pdf.into_bytes()
+    }
+
+    #[test]
+    fn an_action_whose_type_is_in_another_object_is_removed() {
+        let cleaned = clean(&pdf_with_link("<< /S 6 0 R /F (calc.exe) >>", "/Launch")).unwrap();
+
+        assert_eq!(cleaned.removed, vec![Removed::OutsideActions]);
+        assert!(!mentions(&load(&cleaned.pdf), b"calc.exe"));
+    }
+
+    #[test]
+    fn an_object_only_other_readers_can_repair_is_not_kept() {
+        for broken in [
+            "<< /S /Launch /F (calc.exe) /X --5 >>",
+            "<< /S /Launch /F (calc.exe) /X ) >>",
+            "<< /S /Launch /F (calc.exe) ",
+        ] {
+            let cleaned = clean(&pdf_with_link(broken, "null")).unwrap();
+            let kept = cleaned.pdf.windows(8).any(|window| window == b"calc.exe");
+
+            assert!(!kept, "{broken}");
+            assert_eq!(load(&cleaned.pdf).get_pages().len(), 1);
+        }
     }
 
     #[test]

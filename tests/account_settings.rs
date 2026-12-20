@@ -1,4 +1,5 @@
 use app::models::{Tenant, TenantUser, User};
+use laravel::http::{Method, StatusCode};
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -93,6 +94,42 @@ async fn people_change_their_password_with_their_current_one(app: Application) -
         .await
         .assert_redirect()
         .assert_authenticated_as(&ada);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn guessing_the_current_password_is_limited_everywhere_at_once(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let ada = member_of(&tenant).await?;
+    let pages = [
+        (Method::PUT, "/settings/password"),
+        (Method::POST, "/settings/two-factor"),
+        (Method::DELETE, "/settings/two-factor"),
+        (Method::POST, "/settings/two-factor/recovery-codes"),
+    ];
+    let attempt = |(method, path): (Method, &str), password: &str| {
+        app.request(method, path)
+            .header("Host", &tenant.domain)
+            .header("Accept", "application/json")
+            .acting_as(&ada)
+            .json(json!({
+                "current_password": password,
+                "password": "a-much-better-passphrase",
+                "password_confirmation": "a-much-better-passphrase",
+            }))
+    };
+
+    for number in 0..20 {
+        attempt(pages[number % pages.len()].clone(), "guess")
+            .await
+            .assert_status(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    for page in pages {
+        attempt(page, "password")
+            .await
+            .assert_status(StatusCode::TOO_MANY_REQUESTS);
+    }
 
     Ok(())
 }

@@ -167,6 +167,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Security: PDF cleaning could be bypassed: `active_content` now recognises an action whose type is in another object (`/S 6 0 R`), and every uploaded PDF is stored as written anew by `sandbox:clean` (`active_content::clean` always returns a PDF), so objects `lopdf` can't read but other readers repair aren't kept. An upload's stored `sha256` is never the original file's, and digital signatures already in an uploaded PDF no longer verify. PDFs stored before this aren't rewritten.
+- Security: tries at the current password in Settings (`PUT /settings/password`, `POST`/`DELETE /settings/two-factor`, `POST /settings/two-factor/recovery-codes`) had no limit: they now count with sign-in's 20 an hour per account (`ensure_current_password`, shared with accepting an invitation) and answer `429`. The code or password confirming a decision is counted before it's checked, and limited to 10 tries an hour as well as 5 a minute.
 - Security: an impersonated session works only in the organization it was started in (`impersonated_tenant_id` in the session, `confine_impersonation` on the Web and Platform groups, and the channel checks); it used to open every organization the person belongs to. Impersonations under way at deploy are signed out.
 - Security: the invitation link is no longer shown to the inviter (`invitation_link` is flashed in local development only), who could have made the invited person's account with it.
 - Security: `uploads::finish` checks and keeps a copy of each upload under a new key (`Document::checked_key`), so a file can't be replaced through its upload link after its malware scan.

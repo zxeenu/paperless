@@ -97,8 +97,8 @@ struct ReceivedSigning {
     image_lengths: Vec<usize>,
 }
 
-/// What `sandbox:clean` answers: this as one line of JSON, then the cleaned PDF when something was
-/// removed.
+/// What `sandbox:clean` answers: this as one line of JSON, then the cleaned PDF when there's no
+/// error.
 #[derive(Serialize, Deserialize)]
 struct CleaningAnswer {
     error: Option<String>,
@@ -223,8 +223,7 @@ fn inspect_answer(args: &[String], bytes: &[u8]) -> Option<Vec<u8>> {
 
 fn clean_answer(_args: &[String], bytes: &[u8]) -> Option<Vec<u8>> {
     let (error, removed, pdf) = match active_content::clean(bytes) {
-        Ok(Some(cleaned)) => (None, cleaned.removed, cleaned.pdf),
-        Ok(None) => (None, Vec::new(), Vec::new()),
+        Ok(cleaned) => (None, cleaned.removed, cleaned.pdf),
         Err(error) => (Some(error.to_string()), Vec::new(), Vec::new()),
     };
     let mut answer = serde_json::to_vec(&CleaningAnswer { error, removed }).ok()?;
@@ -377,10 +376,10 @@ impl Inspector {
         }
     }
 
-    /// `pdf` without its active content (see [`active_content::clean`]), made in the child, or
-    /// `None` when it has none. A child that gives no answer is an error, so the upload is tried
+    /// `pdf` without its active content (see [`active_content::clean`]), made in the
+    /// child. A child that gives no answer is an error, so the upload is tried
     /// again rather than kept with its active content.
-    pub async fn clean(&self, pdf: &[u8]) -> laravel::Result<Option<Cleaned>> {
+    pub async fn clean(&self, pdf: &[u8]) -> laravel::Result<Cleaned> {
         if matches!(self.mode, Mode::InPlace) {
             return active_content::clean(pdf);
         }
@@ -396,14 +395,11 @@ impl Inspector {
         if let Some(error) = header.error {
             return Err(laravel::Error::msg(error));
         }
-        if header.removed.is_empty() {
-            return Ok(None);
-        }
 
-        Ok(Some(Cleaned {
+        Ok(Cleaned {
             pdf: answer[split + 1..].to_vec(),
             removed: header.removed,
-        }))
+        })
     }
 
     /// Runs the child with `args`, sends it `input` and returns what it answered, up to

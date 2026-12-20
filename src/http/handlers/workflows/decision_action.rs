@@ -167,14 +167,15 @@ async fn confirm_identity(
     };
 
     // Per person, the same allowance as the sign-in code, so a password can't be guessed here.
-    let limit = Limit::per_minute(5);
-    let key = format!("confirm-identity:{}", user.id);
-    rate_limit::check(&key, limit).await??;
+    // Counted before the answer is checked, so requests sent at once don't all get in under it.
+    let minute_key = format!("confirm-identity:{}", user.id);
+    let hour_key = format!("confirm-identity-hour:{}", user.id);
+    rate_limit::attempt(&minute_key, Limit::per_minute(5)).await??;
+    rate_limit::attempt(&hour_key, Limit::per_hour(10)).await??;
 
     // Reloaded: a code used since the session started must not count again.
     let mut user = User::find_or_fail(user.id).await?;
     let Some(with) = two_factor::confirm_identity(session, &mut user, answer).await? else {
-        rate_limit::hit(&key, limit).await?;
         laravel::abort!(
             StatusCode::UNPROCESSABLE_ENTITY,
             match with {
@@ -184,6 +185,7 @@ async fn confirm_identity(
         );
     };
 
-    rate_limit::clear(&key).await?;
+    rate_limit::clear(&minute_key).await?;
+    rate_limit::clear(&hour_key).await?;
     Ok(with)
 }

@@ -19,7 +19,7 @@ pub const RECOVERY_CODES: &str = "recovery_codes";
 #[validate(authenticated)]
 #[derive(schemars::JsonSchema)]
 pub struct ConfirmPassword {
-    #[validate(required, current_password)]
+    #[validate(required)]
     #[schemars(with = "String")]
     pub current_password: Password,
 }

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Uploaded PDFs are now always saved as a fresh, safe copy. The pages are the same, but the file isn't identical to yours, so a digital signature it already had won't show as valid. To check an original under Check a PDF, use the copy you download from Paperless.
+- Too many wrong tries at your current password in Settings, or at your code or password when you approve, now make you wait, as they do when signing in.
+
 - Nobody is added to an organization without agreeing: people who already have an account now get an invitation too, and join by entering their password.
 - Reactivating someone who was removed sends them an invitation, and they get their old access back when they accept it.
 - Platform admins invite people to organizations, including a new organization's first admin, instead of adding them directly.

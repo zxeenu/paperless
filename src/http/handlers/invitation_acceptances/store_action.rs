@@ -1,4 +1,3 @@
-use laravel::auth::Auth;
 use laravel::db;
 use laravel::hash::Password;
 use laravel::prelude::*;
@@ -8,10 +7,10 @@ use route_macros::post;
 
 use super::open_invitation;
 use crate::events::workflows::WorkflowChanged;
-use crate::http::handlers::public::login_action::{account_key, account_limit};
 use crate::http::handlers::public::login_page;
 use crate::http::handlers::settings_aliases::{AliasInput, names};
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
+use crate::http::password_checks::ensure_current_password;
 use crate::models::{Language, User, UserAlias};
 use crate::tenancy::CurrentTenant;
 
@@ -49,7 +48,6 @@ pub struct AcceptInvitation {
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)
 )]
 pub async fn handler(
-    auth: Auth<User>,
     tenant: Option<CurrentTenant>,
     Params(token): Params<String>,
     form: ValidRequest<AcceptInvitation>,
@@ -65,9 +63,15 @@ pub async fn handler(
         return refused();
     };
 
-    let has_account = User::query().filter(User::email.eq(&invitation.email)).exists().await?;
-    if has_account {
-        confirm_account(&auth, &invitation.email, form.current_password.as_ref()).await?;
+    let account = User::query().filter(User::email.eq(&invitation.email)).first().await?;
+    let has_account = account.is_some();
+    if let Some(account) = &account {
+        let Some(password) = &form.current_password else {
+            let mut errors = InvalidInput::new();
+            errors.add("current_password", crate::tr!("users.enterYourPassword"));
+            return Err(errors.into());
+        };
+        ensure_current_password(account, password).await?;
     }
     let name = form.name.as_deref().map(str::trim).unwrap_or_default();
     let languages = if has_account {
@@ -129,25 +133,4 @@ pub async fn handler(
     };
 
     Ok(redirect!(login_page::handler).with("status", status))
-}
-
-/// Refuses (`422`) unless `password` is that of the account `email` has. Counted with sign-in's
-/// tries for the account, so this is no way around its limit.
-async fn confirm_account(auth: &Auth<User>, email: &str, password: Option<&Password>) -> laravel::Result<()> {
-    let refused = |problem: String| {
-        let mut errors = InvalidInput::new();
-        errors.add("current_password", problem);
-        Err(errors.into())
-    };
-    let Some(password) = password else {
-        return refused(crate::tr!("users.enterYourPassword"));
-    };
-
-    let key = account_key(email);
-    rate_limit::attempt(&key, account_limit()).await??;
-    if auth.validate(email, password).await?.is_none() {
-        return refused(crate::tr!("users.thatPasswordIsntRight"));
-    }
-
-    rate_limit::clear(&key).await
 }

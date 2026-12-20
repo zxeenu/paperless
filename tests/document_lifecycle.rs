@@ -123,7 +123,9 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
         .upload_ended
         .expect("Webhook should mark the document as complete");
 
-    assert_eq!(completed_document.size_bytes, Some(pdf_content.len() as i64));
+    // The PDF is stored as the sandbox wrote it anew.
+    let stored = storage::get(&completed_document.storage_key).await?;
+    assert_eq!(completed_document.size_bytes, Some(stored.len() as i64));
     assert!(completed_document.sha256.is_some());
 
     // Replay the same webhook.

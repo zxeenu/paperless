@@ -64,15 +64,12 @@ async fn the_child_checks_each_kind_of_file(_app: Application) -> laravel::Resul
 
 #[laravel::test]
 async fn the_child_strips_active_content(_app: Application) -> laravel::Result<()> {
-    let cleaned = sandbox()
-        .clean(&pdf_with_active_content())
-        .await?
-        .expect("there was something to remove");
+    let cleaned = sandbox().clean(&pdf_with_active_content()).await?;
 
     assert_eq!(cleaned.removed.len(), 4);
     let saved = lopdf::Document::load_mem(&cleaned.pdf).expect("the cleaned copy opens");
     assert!(active_content::find(&saved).is_empty());
-    assert!(sandbox().clean(&pdf()).await?.is_none());
+    assert!(sandbox().clean(&pdf()).await?.removed.is_empty());
 
     // A child that gives no answer is an error, never the file kept as it was.
     let silent = Inspector::process(stand_in("silent", "exit 0"), 512 * MB, Duration::from_secs(1));

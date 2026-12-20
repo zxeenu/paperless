@@ -110,6 +110,7 @@ async fn a_file_put_through_the_upload_link_after_its_checks_is_never_served(app
 
     let checked = Document::find_or_fail(document.id).await?;
     assert!(checked.upload_ended.is_some());
+    let stored = storage::get(&checked.storage_key).await?;
     assert_ne!(checked.storage_key, upload_key);
     assert!(!storage::exists(&upload_key).await?);
 
@@ -120,7 +121,7 @@ async fn a_file_put_through_the_upload_link_after_its_checks_is_never_served(app
     let after = Document::find_or_fail(document.id).await?;
     assert_eq!(after.storage_key, checked.storage_key);
     assert_eq!(after.sha256, checked.sha256);
-    assert_eq!(storage::get(&after.storage_key).await?, pdf());
+    assert_eq!(storage::get(&after.storage_key).await?, stored);
 
     Ok(())
 }
