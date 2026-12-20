@@ -31,6 +31,7 @@ pub mod role_assignments;
 pub mod role_copies;
 pub mod role_protections;
 pub mod roles;
+pub mod search;
 pub mod settings;
 pub mod settings_aliases;
 pub mod settings_password;

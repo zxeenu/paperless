@@ -17214,6 +17214,145 @@
                 }
             }
         },
+        "/search": {
+            "get": {
+                "operationId": "searchQuery.handler",
+                "tags": ["SearchQuery"],
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "A document's or workflow's ID, an email address (or part of one), or part of a name.",
+                        "schema": {
+                            "type": "string",
+                            "default": ""
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SearchResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/settings": {
             "get": {
                 "operationId": "settings.settingsPage.handler",
@@ -30584,6 +30723,118 @@
                     }
                 ],
                 "description": "Where a file stands with the malware scanner. Only `Clean` and `NotScanned` files are ever\nshown, downloaded or signed."
+            },
+            "SearchKind": {
+                "type": "string",
+                "enum": ["document", "workflow", "folder"]
+            },
+            "SearchMatch": {
+                "type": "object",
+                "properties": {
+                    "relation": {
+                        "$ref": "#/components/schemas/SearchRelation"
+                    },
+                    "detail": {
+                        "type": ["string", "null"],
+                        "description": "What it matched through: the person's name, or the document's filename."
+                    }
+                },
+                "required": ["relation"]
+            },
+            "SearchRelation": {
+                "oneOf": [
+                    {
+                        "type": "string",
+                        "const": "id",
+                        "description": "Its own ID."
+                    },
+                    {
+                        "type": "string",
+                        "const": "name",
+                        "description": "Its own name."
+                    },
+                    {
+                        "type": "string",
+                        "const": "document",
+                        "description": "A workflow on a document that matched."
+                    },
+                    {
+                        "type": "string",
+                        "const": "folder",
+                        "description": "A folder holding a document that matched."
+                    },
+                    {
+                        "type": "string",
+                        "const": "signatory",
+                        "description": "A workflow the matching person signs in."
+                    },
+                    {
+                        "type": "string",
+                        "const": "started_by",
+                        "description": "A workflow the matching person started."
+                    },
+                    {
+                        "type": "string",
+                        "const": "uploaded_by",
+                        "description": "A document the matching person uploaded."
+                    },
+                    {
+                        "type": "string",
+                        "const": "owner",
+                        "description": "A folder the matching person owns."
+                    }
+                ],
+                "description": "How a result is related to what was searched for."
+            },
+            "SearchResponse": {
+                "type": "object",
+                "properties": {
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SearchResult"
+                        },
+                        "description": "Documents, then workflows, then folders, each once, with every way it matched."
+                    }
+                },
+                "required": ["results"]
+            },
+            "SearchResult": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "$ref": "#/components/schemas/SearchKind"
+                    },
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "subtitle": {
+                        "type": ["string", "null"],
+                        "description": "A workflow's document."
+                    },
+                    "status": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/WorkflowStatus"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "A workflow's status."
+                    },
+                    "matches": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SearchMatch"
+                        }
+                    }
+                },
+                "required": ["kind", "id", "title", "matches"]
             },
             "SettingLevel": {
                 "oneOf": [

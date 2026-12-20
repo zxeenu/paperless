@@ -1508,6 +1508,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["searchQuery.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings": {
         parameters: {
             query?: never;
@@ -4540,6 +4556,38 @@ export interface components {
          *     shown, downloaded or signed.
          */
         ScanStatus: "clean" | "not_scanned" | "pending" | "infected" | "failed";
+        /** @enum {string} */
+        SearchKind: "document" | "workflow" | "folder";
+        SearchMatch: {
+            relation: components["schemas"]["SearchRelation"];
+            /** @description What it matched through: the person's name, or the document's filename. */
+            detail?: string | null;
+        };
+        /** @description How a result is related to what was searched for. */
+        SearchRelation:
+            | "id"
+            | "name"
+            | "document"
+            | "folder"
+            | "signatory"
+            | "started_by"
+            | "uploaded_by"
+            | "owner";
+        SearchResponse: {
+            /** @description Documents, then workflows, then folders, each once, with every way it matched. */
+            results: components["schemas"]["SearchResult"][];
+        };
+        SearchResult: {
+            kind: components["schemas"]["SearchKind"];
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** @description A workflow's document. */
+            subtitle?: string | null;
+            /** @description A workflow's status. */
+            status?: components["schemas"]["WorkflowStatus"] | null;
+            matches: components["schemas"]["SearchMatch"][];
+        };
         /** @description Which level's setting decided whether a notification goes out. */
         SettingLevel: ("platform" | "organization" | "user") | "default";
         SettingsPageProps: {
@@ -20203,6 +20251,127 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "searchQuery.handler": {
+        parameters: {
+            query?: {
+                /** @description A document's or workflow's ID, an email address (or part of one), or part of a name. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResponse"];
+                };
+            };
             /** @description The request failed. */
             400: {
                 headers: {

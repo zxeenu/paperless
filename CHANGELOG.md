@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Search in the signed-in header (`SearchSpotlight`, `@mantine/spotlight`, Ctrl/⌘+K): `GET /search?q=` finds documents, workflows and folders the user may open by ID, member email or name, each once with badges for how it matched (`SearchMatch`).
 - Signature deadlines shown as "Due in …" and "Overdue by …" badges (`DeadlineBadge`) on each waiting signatory in approval timelines (`Approver.deadline_at`) and on running workflows in every workflow list (`WorkflowListItem.deadline_at`); an overdue filter (`?overdue=true`, with `overdue_count`) on `/workflows` and `/organization/workflows`.
 - A signature deadlines calendar on the dashboard (`DeadlineCalendar`, a month view), loading the user's own deadlines and those of signatories in their running workflows from `GET /dashboard/deadlines?month=…&page=…`, 100 to a page, page after page, per month in the user's timezone; the page gets `has_deadlines`. Indexes `document_workflow_reminders.deadline_at` (in the create migration: run `migrate:fresh` locally). Adds `@mantine/schedule` and moves every `@mantine/*` package to 9.9.1.
 - A `banner` platform setting (up to 300 characters, `PUT /platform/configs/banner`), shown across the top of every page but the landing page and the public PDF check, signed in or not, through the new `banner` shared prop (`PlatformBanner`, `PublicLayout`). `setup:fresh:dev` sets it to a demo-environment warning.

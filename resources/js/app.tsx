@@ -14,6 +14,7 @@ import "@mantine/dates/styles.css";
 import "@mantine/notifications/styles.css";
 import "@mantine/nprogress/styles.css";
 import "@mantine/schedule/styles.css";
+import "@mantine/spotlight/styles.css";
 
 import type { components } from "@/types/api";
 import { PublicLayout } from "./components/PlatformBanner";

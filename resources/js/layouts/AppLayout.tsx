@@ -51,6 +51,7 @@ import PlatformBanner, {
     PLATFORM_BANNER_HEIGHT,
     usePlatformBanner,
 } from "@/components/PlatformBanner";
+import SearchSpotlight, { SearchTrigger } from "@/components/SearchSpotlight";
 import TimeZoneNotice from "@/components/TimeZoneNotice";
 import UserMenu from "@/components/UserMenu";
 import UserNotifications from "@/components/UserNotifications";
@@ -463,8 +464,16 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                     <ImpersonationBanner />
 
                     <Group h={64} px="md" justify="space-between" wrap="nowrap" gap="xs">
-                        {/* Gives way to the controls on narrow screens, the organization's name first. */}
-                        <Group wrap="nowrap" gap="sm" style={{ minWidth: 0, overflow: "hidden" }}>
+                        {/*
+                          The two sides share the width equally, so the search between them sits in
+                          the middle of the page. The brand gives way to the controls on narrow
+                          screens, the organization's name first.
+                        */}
+                        <Group
+                            wrap="nowrap"
+                            gap="sm"
+                            style={{ flex: "1 1 0", minWidth: 0, overflow: "hidden" }}
+                        >
                             <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
 
                             <Brand
@@ -477,11 +486,29 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                             />
                         </Group>
 
-                        <Group gap={6} wrap="nowrap" style={{ flexShrink: 0 }}>
+                        {!onPlatform && (
+                            <>
+                                <SearchSpotlight />
+                                <Box
+                                    visibleFrom="sm"
+                                    px="md"
+                                    style={{ flex: "0 1 592px", minWidth: 0 }}
+                                >
+                                    <SearchTrigger />
+                                </Box>
+                            </>
+                        )}
+
+                        <Group gap={6} wrap="nowrap" justify="flex-end" style={{ flex: "1 0 0" }}>
                             <Text size="sm" c="dimmed" visibleFrom="sm" me={6}>
                                 {/* i18n-ignore: a version number */}v{appVersion}
                             </Text>
 
+                            {!onPlatform && (
+                                <Box hiddenFrom="sm">
+                                    <SearchTrigger compact />
+                                </Box>
+                            )}
                             <NotificationBell />
                             <LanguagePreviewToggle />
                             <ColorSchemeToggle />

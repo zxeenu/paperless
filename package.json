@@ -33,6 +33,7 @@
         "@mantine/notifications": "^9.9.1",
         "@mantine/nprogress": "^9.9.1",
         "@mantine/schedule": "^9.9.1",
+        "@mantine/spotlight": "^9.9.1",
         "@tabler/icons-react": "^3.55.0",
         "@tailwindcss/vite": "^4.3.3",
         "@tanstack/react-query": "^5.108.5",

@@ -112,7 +112,7 @@ Ideas for making Paperless fit real internal approval processes. Probably most v
     - [ ] Messages cost money per template message, unlike the other channels: decide who pays, and whether `tenant_configs` limits them per organization.
     - [ ] Setup: a Meta business account, a verified sender number and templates per environment; add a `whatsapp:setup` command like `telegram:setup`, and ops alerts when sending fails.
 - [ ] **SMS as a notification channel,** once there's a reason, through the framework's SMS support (its `log` sender works the same way for development). Same shape as WhatsApp: platform switch, organization opt-in, a number verified by one-time code, queued and recorded deliveries. Messages cost money here too, so the same question of who pays applies; one verified number could serve both channels.
-- [ ] **Search across documents, workflows and audit history.**
+- [ ] **Search audit history,** and search by people's names (the header's search finds documents, workflows and folders by ID, email and name; see Foundation in `docs/features.md`).
 - [ ] CSV exports and reports.
 - [ ] Saved filters and dashboard views.
 - [ ] Webhooks and an API for integrations.

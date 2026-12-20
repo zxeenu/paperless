@@ -641,11 +641,7 @@ async fn workflow_lists_show_the_soonest_deadline_and_filter_the_overdue(app: Ap
         .deadline_at;
     let admin = member_of(&setup.tenant).await?;
     grant(setup.tenant.id, &admin, PermissionName::ViewAnyWorkflow).await?;
-    let list = |path: &str, user: &User| {
-        app.get(path)
-            .header("Host", &setup.tenant.domain)
-            .acting_as(user)
-    };
+    let list = |path: &str, user: &User| app.get(path).header("Host", &setup.tenant.domain).acting_as(user);
 
     list("/workflows", &setup.owner)
         .await
