@@ -97,7 +97,9 @@ pub use tenant_user::{TenantUser, TenantUserFactory};
 pub use tenant_user_removal::{TenantUserRemoval, TenantUserRemovalFactory};
 pub use user::{ActiveGrant, User, UserFactory, UserPolicy, UserRole};
 pub use user_alias::UserAlias;
-pub use user_creation_request::{CreationRequestStatus, UserCreationRequest, UserCreationRequestFactory};
+pub use user_creation_request::{
+    CreationRequestStatus, InvitedAccess, UserCreationRequest, UserCreationRequestFactory,
+};
 pub use user_log::UserLog;
 pub use user_signature_document::{UserSignatureDocument, UserSignatureDocumentFactory, UserSignatureDocumentPolicy};
 pub use versioned::{Versioned, require_version_increments};

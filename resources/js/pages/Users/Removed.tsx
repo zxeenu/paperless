@@ -3,6 +3,7 @@ import { Badge, Button, Group, Paper, ScrollArea, Stack, Table, Text } from "@ma
 import { modals } from "@mantine/modals";
 import { IconHistory, IconUserCheck, IconUserOff } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import { showInvitationLink } from "@/components/Invitations";
 import PageHeader from "@/components/PageHeader";
 import UsersTabs from "@/components/UsersTabs";
 import i18n from "@/i18n";
@@ -59,7 +60,15 @@ function reactivate(user: RemovedUser) {
             router.post(
                 url.POST("/users/{user}/membership", { params: { path: { user: user.id } } }),
                 {},
-                { preserveScroll: true },
+                {
+                    preserveScroll: true,
+                    onSuccess: (page) =>
+                        showInvitationLink(
+                            page.flash,
+                            user.email,
+                            i18n.t("users:index.anInvitationIsOn", { email: user.email }),
+                        ),
+                },
             ),
     });
 }
@@ -160,9 +169,12 @@ export default function UsersRemoved(props: PageProps) {
                                                         size="xs"
                                                         variant="light"
                                                         leftSection={<IconUserCheck size={14} />}
+                                                        disabled={user.invited}
                                                         onClick={() => reactivate(user)}
                                                     >
-                                                        {t("removed.reactivate2")}
+                                                        {user.invited
+                                                            ? t("removed.invited")
+                                                            : t("removed.reactivate2")}
                                                     </Button>
                                                 </Group>
                                             </Table.Td>

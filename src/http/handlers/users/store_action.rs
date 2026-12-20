@@ -1,14 +1,12 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{HttpResponse, Inertia};
-use laravel::model::create;
-use laravel::validation::{InvalidInput, ValidRequest};
+use laravel::validation::ValidRequest;
 use route_macros::post;
 
-use crate::events::workflows::WorkflowChanged;
-use crate::http::invitations::{INVITATION_LINK, send_invitation};
+use crate::http::invitations::{INVITATION_LINK, ensure_can_be_invited, send_invitation};
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
-use crate::models::{TenantUser, User, UserCreationRequest, UserLog, UserPolicy};
+use crate::models::{InvitedAccess, User, UserCreationRequest, UserPolicy};
 use crate::tenancy::CurrentTenant;
 
 #[laravel::input]
@@ -20,9 +18,8 @@ pub struct StoreUserRequest {
     pub email: String,
 }
 
-/// Adds someone to the organization by email. Someone who already has an account, from another
-/// organization, just joins this one; anyone else is invited, and their account is only made when
-/// they accept and give their own name.
+/// Invites someone to the organization by email: they belong to it only once they accept. Whether
+/// they already have an account, from another organization, isn't said.
 #[post(
     path = "/users",
     group = Web,
@@ -40,49 +37,17 @@ pub async fn handler(
 
     let email = request.email.trim().to_string();
 
-    let Some(user) = User::query().filter(User::email.eq(&email)).first().await? else {
-        if UserCreationRequest::is_open_for(tenant.id, &email).await? {
-            let mut errors = InvalidInput::new();
-            errors.add("email", crate::tr!("users.theyveAlreadyBeenInvited"));
-            return Err(errors.into());
-        }
+    ensure_can_be_invited(tenant.id, &email).await?;
 
-        let (invitation, token) = UserCreationRequest::invite(tenant.id, &email, viewer.id).await?;
-        let link = send_invitation(&invitation, &token, &tenant, &viewer, &request.request().url()).await?;
-
-        // The modal shows the link too, for when the email is slow to arrive, or goes to a log locally.
+    let (invitation, token) = UserCreationRequest::invite(tenant.id, &email, viewer.id, InvitedAccess::Member).await?;
+    if let Some(link) = send_invitation(&invitation, &token, &tenant, &viewer, &request.request().url()).await? {
         inertia.flash(INVITATION_LINK, link);
-        return Ok(inertia
-            .flash(
-                "message",
-                Message::info(crate::tr!("users.wasInvitedAndThe", email = email)),
-            )
-            .back());
-    };
-
-    if TenantUser::is_member(tenant.id, user.id).await? {
-        let mut errors = InvalidInput::new();
-        errors.add("email", crate::tr!("users.theyAlreadyBelongTo"));
-        return Err(errors.into());
     }
-
-    create!(TenantUser {
-        tenant_id: tenant.id,
-        user_id: user.id,
-        role: "member",
-    })
-    .await?;
-    UserLog::record(user.id, Some(tenant.id), Some(viewer.id), "membership.added", None).await?;
-    WorkflowChanged::announce_for_signatory(tenant.id, user.id).await;
 
     Ok(inertia
         .flash(
             "message",
-            Message::info(crate::tr!(
-                "users.alreadyHadAnAccount",
-                user = user.name,
-                tenant = tenant.name
-            )),
+            Message::info(crate::tr!("users.wasInvitedAndThe", email = email)),
         )
         .back())
 }

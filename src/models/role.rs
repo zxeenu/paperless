@@ -252,6 +252,24 @@ impl Role {
         Ok(role)
     }
 
+    /// Makes the user hold the role with no expiry, switching their assignment back on if it was
+    /// deactivated, as when they were removed from the organization.
+    pub async fn give(&self, user_id: uuid::Uuid) -> laravel::Result<()> {
+        RoleAssignment::scoped(self.tenant_id)
+            .filter(
+                RoleAssignment::role_id.eq(self.id)
+                    & RoleAssignment::user_id.eq(user_id)
+                    & RoleAssignment::deleted_at.is_null(),
+            )
+            .update()
+            .deactivated_at(None::<Timestamp>)
+            .deactivated_by_user_id(None::<uuid::Uuid>)
+            .expires_at(None::<Timestamp>)
+            .await?;
+
+        self.ensure_assigned(user_id).await
+    }
+
     /// Assigns the role to the user, unless they already hold it. A deactivated or expired
     /// assignment counts as held, so an admin's decision to revoke it stands.
     pub async fn ensure_assigned(&self, user_id: uuid::Uuid) -> laravel::Result<()> {

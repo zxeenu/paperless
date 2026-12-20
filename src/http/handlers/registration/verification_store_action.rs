@@ -6,7 +6,7 @@ use route_macros::post;
 use super::{organization_page, pending};
 use crate::http::middleware::ensure_registration_open::ensure_registration_open;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
-use crate::registration::{MAX_ATTEMPTS, SESSION_KEY};
+use crate::registration::SESSION_KEY;
 
 #[laravel::input]
 #[validate(anyone)]
@@ -21,7 +21,7 @@ pub struct VerifyRegistration {
     path = "/register/verify",
     group = Web,
     body = VerifyRegistration,
-    responses(StatusCode::FOUND, StatusCode::UNPROCESSABLE_ENTITY),
+    responses(StatusCode::FOUND, StatusCode::UNPROCESSABLE_ENTITY, StatusCode::TOO_MANY_REQUESTS),
     middleware(ensure_registration_open),
     middleware(laravel::auth::RedirectIfAuthenticated),
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)
@@ -36,10 +36,10 @@ pub async fn handler(session: Session, form: ValidRequest<VerifyRegistration>) -
         return Ok(redirect!(organization_page::handler));
     }
 
-    let problem = if pending.attempts >= MAX_ATTEMPTS {
-        Some("Too many wrong codes. Send a new one.")
-    } else if pending.code_has_expired() {
+    let problem = if pending.code_has_expired() {
         Some("This code has expired. Send a new one.")
+    } else if !pending.may_try_code().await? {
+        Some("Too many wrong codes. Send a new one.")
     } else {
         let code: String = form.code.chars().filter(char::is_ascii_digit).collect();
         let hash = PasswordHash::from(pending.code_hash.as_str());
@@ -48,9 +48,6 @@ pub async fn handler(session: Session, form: ValidRequest<VerifyRegistration>) -
     };
 
     if let Some(problem) = problem {
-        pending.attempts = pending.attempts.saturating_add(1);
-        session.put(SESSION_KEY, &pending);
-
         let mut errors = InvalidInput::new();
         errors.add("code", problem);
         return Err(errors.into());

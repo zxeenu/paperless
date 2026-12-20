@@ -346,7 +346,7 @@ async fn deciding_while_impersonating_is_refused(app: Application) -> laravel::R
     let impersonator = member_of(&running.tenant).await?;
 
     decide(&app, &running, &running.first, json!({ "decision": "approve" }))
-        .with_session(json!({ "impersonator_id": impersonator.id }))
+        .with_session(json!({ "impersonator_id": impersonator.id, "impersonated_tenant_id": running.tenant.id }))
         .await
         .assert_forbidden();
 

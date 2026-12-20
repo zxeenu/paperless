@@ -1,7 +1,7 @@
 use laravel::db::AnyTransaction;
 
-/// Invitations to join an organization, for email addresses with no account yet. Nothing is
-/// written to `users` or `tenant_users` until the person accepts and gives their own name.
+/// Invitations to join an organization, whether or not the email address has an
+/// account. Nothing is written to `users` or `tenant_users` until the person accepts.
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("user_creation_requests", |table| {
@@ -14,6 +14,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
                 .nullable()
                 .references("users")
                 .null_on_delete();
+
+            // What accepting gives them: `member`, `admin` or `former`.
+            table.string("access").default("member");
 
             // SHA-256 of the emailed token; the token itself is never stored.
             table.string("token_hash").unique();

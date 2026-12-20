@@ -252,3 +252,21 @@ pub fn two_factor_code(user: &crate::models::User, steps: i64) -> String {
 
     totp.generate(at.max(0) as u64).to_string()
 }
+
+/// Accepts the last invitation emailed, as someone whose account has the factories' password.
+pub async fn accept_last_invitation(
+    app: &Application,
+    mail: &laravel::mail::MailFake,
+    domain: &str,
+) -> laravel::testing::TestResponse {
+    use laravel::testing::MakesHttpRequests as _;
+
+    let sent = mail.queued::<crate::http::invitations::InvitationEmail>();
+    let url = &sent.last().expect("an invitation was emailed").mailable().url;
+    let token = url.rsplit('/').next().expect("the link ends in its token");
+
+    app.post(format!("/invitations/{token}"))
+        .header("Host", domain)
+        .json(serde_json::json!({ "current_password": "password" }))
+        .await
+}

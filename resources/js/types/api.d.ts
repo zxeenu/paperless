@@ -852,6 +852,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/platform/invitations/{user_creation_request}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["platform.tenantInvitations.destroyAction.handler"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/invitations/{user_creation_request}/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["platform.invitationEmails.storeAction.handler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/platform/languages": {
         parameters: {
             query?: never;
@@ -1108,6 +1140,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/platform/tenants/{tenant}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["platform.tenantInvitations.storeAction.handler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/platform/tenants/{tenant}/logo": {
         parameters: {
             query?: never;
@@ -1230,22 +1278,6 @@ export interface paths {
         get: operations["platform.users.logPage.handler"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/platform/users/{user}/memberships": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["platform.memberships.storeAction.handler"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2484,6 +2516,11 @@ export interface components {
             /** @description Their password; needed unless the email already has an account. */
             password?: string | null;
             /**
+             * @description The password of the account the email already has, proving it's theirs; needed when it has
+             *     one, instead of everything else.
+             */
+            current_password?: string | null;
+            /**
              * @description Their name in each language the organization uses besides English, as the page lists
              *     them; needed for each unless the email already has an account.
              */
@@ -2516,10 +2553,6 @@ export interface components {
             workflow_id: string;
             workflow_name: string;
             created_at: string;
-        };
-        AddMembershipRequest: {
-            /** Format: uuid */
-            tenant_id: string;
         };
         AddSignatoryRequest: {
             /**
@@ -3379,8 +3412,8 @@ export interface components {
             email: string;
             organization: string;
             /**
-             * @description The email got an account since it was invited, so accepting only adds the membership and
-             *     asks for no name or password.
+             * @description The email already has an account, so accepting only adds the membership, and asks for that
+             *     account's password.
              */
             has_account: boolean;
             /**
@@ -3389,14 +3422,17 @@ export interface components {
              */
             aliases: components["schemas"]["AliasField"][];
         };
-        /** @description An invitation waiting to be accepted, known only by its email until then. */
+        /** @description An invitation waiting to be accepted, as the organization's and the platform's pages list it. */
         InvitationListItem: {
             /** Format: uuid */
             id: string;
             email: string;
+            access: components["schemas"]["InvitedAccess"];
             invited_at: string;
             expires_at: string;
         };
+        /** @description What accepting an invitation gives besides membership. */
+        InvitedAccess: "member" | "admin" | "former";
         LandingPageProps: {
             /** @description Where to ask about an organisational setup: the platform's `contact_email_address`, if set. */
             contact_email?: string | null;
@@ -4218,6 +4254,8 @@ export interface components {
             logo_url?: string | null;
             /** Format: uint64 */
             member_count: number;
+            /** @description Its invitations waiting to be accepted, soonest to expire first. */
+            invitations: components["schemas"]["InvitationListItem"][];
             /** @description Whether it holds documents or signatures, which stop it being deleted. */
             has_documents: boolean;
             /** @description The permissions the organization's roles and grants may use. */
@@ -4272,6 +4310,16 @@ export interface components {
             /** @description Whether signing in asks them for a code from an authenticator app. */
             two_factor: boolean;
         };
+        /** @description An invitation waiting to be accepted, as the organization's and the platform's pages list it. */
+        PlatformUserInvitation: {
+            organization: string;
+            /** Format: uuid */
+            id: string;
+            email: string;
+            access: components["schemas"]["InvitedAccess"];
+            invited_at: string;
+            expires_at: string;
+        };
         PlatformUserListItem: {
             /** Format: uuid */
             id: string;
@@ -4287,7 +4335,9 @@ export interface components {
             title: string;
             user: components["schemas"]["PlatformUser"];
             memberships: components["schemas"]["PlatformMembership"][];
-            /** @description Organizations the user doesn't belong to yet. */
+            /** @description Invitations waiting for them to accept, soonest to expire first. */
+            invitations: components["schemas"]["PlatformUserInvitation"][];
+            /** @description Organizations the user doesn't belong to, and isn't invited to yet. */
             tenant_options: components["schemas"]["TenantOption"][];
         };
         PlatformUsersPageProps: {
@@ -4444,11 +4494,14 @@ export interface components {
             removed_at: string;
             /** @description Who removed them; `None` once that account is gone. */
             removed_by?: string | null;
+            /** @description Whether they have an invitation waiting to be accepted. */
+            invited: boolean;
             /** @description Their account is disabled, so they couldn't sign in even if let back in. */
             disabled: boolean;
             /**
              * Format: uint64
-             * @description Roles and direct grants the removal switched off, which reactivating switches back on.
+             * @description Roles and direct grants the removal switched off, which they get back by accepting an
+             *     invitation to reactivate them.
              */
             roles_to_restore: number;
             /** Format: uint64 */
@@ -4457,7 +4510,7 @@ export interface components {
         RemovedUsersPageProps: {
             title: string;
             users: components["schemas"]["RemovedUser"][];
-            /** @description Whether the viewer may let them back in: `UserPolicy::manage`. */
+            /** @description Whether the viewer may invite them back: `UserPolicy::manage`. */
             can_reactivate: boolean;
         };
         RenameDocumentRequest: {
@@ -5006,6 +5059,15 @@ export interface components {
             /** @description Their Telegram username, with or without the @. */
             username: string;
         };
+        StoreTenantInvitationRequest: {
+            /** Format: email */
+            email: string;
+            /**
+             * @description Whether they hold the organization's protected Admin role once they accept.
+             * @default false
+             */
+            as_admin: boolean;
+        };
         StoreTenantRequest: {
             name: string;
             slug: string;
@@ -5018,11 +5080,9 @@ export interface components {
             permissions: components["schemas"]["PermissionName"][];
             /**
              * Format: email
-             * @description The organization's first admin, if known yet. Someone who already has an account just
-             *     joins; a new account also needs `admin_name`.
+             * @description Who to invite as the organization's first admin, if known yet.
              */
             admin_email?: string | null;
-            admin_name?: string | null;
         };
         StoreUserRequest: {
             /** Format: email */
@@ -13666,6 +13726,230 @@ export interface operations {
             };
         };
     };
+    "platform.tenantInvitations.destroyAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_creation_request: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.invitationEmails.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_creation_request: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "languagesPage.handler": {
         parameters: {
             query?: never;
@@ -16437,6 +16721,122 @@ export interface operations {
             };
         };
     };
+    "platform.tenantInvitations.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreTenantInvitationRequest"];
+            };
+        };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "platform.tenantLogos.showAction.handler": {
         parameters: {
             query?: never;
@@ -17627,122 +18027,6 @@ export interface operations {
                     "application/json": components["schemas"]["UserLogPageProps"];
                 };
             };
-            /** @description The request failed. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The request failed. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The request failed. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The request failed. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The request failed. */
-            405: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The request failed. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The request failed. */
-            419: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The request failed validation. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ValidationErrorResponse"];
-                };
-            };
-            /** @description The request failed. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The request failed. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description The request failed. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    "platform.memberships.storeAction.handler": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                user: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AddMembershipRequest"];
-            };
-        };
-        responses: {
             /** @description The request failed. */
             400: {
                 headers: {

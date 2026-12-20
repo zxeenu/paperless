@@ -5,7 +5,7 @@ use laravel::db::sqlx::types::uuid;
 use laravel::http::StatusCode;
 
 use crate::config::domains::Domains;
-use crate::models::{ConfigKey, DynamicTenantConfig, Tenant, TenantUser, User};
+use crate::models::{ConfigKey, DynamicTenantConfig, Tenant, TenantUser, User, UserCreationRequest};
 
 /// The organization whose domain the request came to, for handlers and middleware to take as an argument:
 /// `CurrentTenant(tenant): CurrentTenant`, or `Option<CurrentTenant>` where a page also works
@@ -91,6 +91,19 @@ pub async fn may_sign_in_at(user: &User, host: &str) -> laravel::Result<bool> {
 
     match Tenant::for_host(host).await? {
         Some(tenant) => TenantUser::is_member(tenant.id, user.id).await,
+        None => Ok(false),
+    }
+}
+
+/// Whether `user` may reset their password at `host`: where they may sign in, and where they're
+/// invited, since accepting needs their password and they may belong nowhere else.
+pub async fn may_reset_password_at(user: &User, host: &str) -> laravel::Result<bool> {
+    if may_sign_in_at(user, host).await? {
+        return Ok(true);
+    }
+
+    match Tenant::for_host(host).await? {
+        Some(tenant) => UserCreationRequest::is_open_for(tenant.id, &user.email).await,
         None => Ok(false),
     }
 }

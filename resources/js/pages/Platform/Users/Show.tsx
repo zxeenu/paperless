@@ -30,6 +30,7 @@ import {
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import AccessManager from "@/components/AccessManager";
+import Invitations, { showInvitationLink } from "@/components/Invitations";
 import PageHeader from "@/components/PageHeader";
 import { createPasswordLink, showPasswordLink } from "@/components/PasswordLink";
 import i18n from "@/i18n";
@@ -308,20 +309,25 @@ function AddMembership({ props }: { props: PageProps }) {
     const { t } = useTranslation("platform");
 
     const [tenantId, setTenantId] = useState<string | null>(null);
-    const form = useForm({ tenant_id: "" });
+    const form = useForm({ email: props.user.email });
 
     if (props.tenant_options.length === 0) return null;
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.transform(() => ({ tenant_id: tenantId ?? "" }));
+        if (!tenantId) return;
+
+        form.transform(() => ({ email: props.user.email }));
         form.post(
-            url.POST("/platform/users/{user}/memberships", {
-                params: { path: { user: props.user.id } },
+            url.POST("/platform/tenants/{tenant}/invitations", {
+                params: { path: { tenant: tenantId } },
             }),
             {
                 preserveScroll: true,
-                onSuccess: () => setTenantId(null),
+                onSuccess: (page) => {
+                    setTenantId(null);
+                    showInvitationLink(page.flash, props.user.email, t("show.theInvitationIsOn"));
+                },
             },
         );
     }
@@ -332,6 +338,7 @@ function AddMembership({ props }: { props: PageProps }) {
                 <Group align="flex-end">
                     <Select
                         label={t("show.addToAnOrganization")}
+                        description={t("show.theyJoinOnceThey")}
                         placeholder={t("show.chooseAnOrganization")}
                         searchable
                         data={props.tenant_options.map((tenant) => ({
@@ -340,11 +347,11 @@ function AddMembership({ props }: { props: PageProps }) {
                         }))}
                         value={tenantId}
                         onChange={setTenantId}
-                        error={form.errors.tenant_id}
+                        error={form.errors.email}
                         style={{ flex: 1 }}
                     />
                     <Button type="submit" disabled={!tenantId} loading={form.processing}>
-                        {t("show.add")}
+                        {t("show.invite")}
                     </Button>
                 </Group>
             </form>
@@ -450,6 +457,8 @@ export default function PlatformUserShow(props: PageProps) {
             {props.memberships.map((membership) => (
                 <MembershipCard key={membership.id} props={props} membership={membership} />
             ))}
+
+            <Invitations invitations={props.invitations} platform />
 
             <AddMembership props={props} />
         </Stack>

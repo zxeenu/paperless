@@ -1,5 +1,6 @@
 pub mod alert_server_errors;
 pub mod clean_text_input;
+pub mod confine_impersonation;
 pub mod ensure_either_trusted_external_domain_or_platform_domain;
 pub mod ensure_not_production;
 pub mod ensure_platform_admin;

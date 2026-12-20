@@ -7,6 +7,7 @@
 use laravel::db::sqlx::types::uuid;
 use laravel::hash;
 use laravel::mail::Mailable;
+use laravel::rate_limit::{self, Limit};
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
@@ -16,8 +17,14 @@ use crate::models::Tenant;
 
 pub const SESSION_KEY: &str = "registration";
 
-/// How many wrong codes are accepted before a new one must be sent.
-pub const MAX_ATTEMPTS: u8 = 5;
+/// How many times a code may be tried before a new one must be sent.
+const MAX_ATTEMPTS: u32 = 5;
+
+/// How many codes may be tried for one email in an hour, however many are sent.
+const MAX_HOURLY_ATTEMPTS: u32 = 30;
+
+/// How long a code works.
+const CODE_MINUTES: i64 = 10;
 
 /// Subdomains the platform serves itself, or that people would mistake for it.
 const RESERVED_SUBDOMAINS: &[&str] = &[
@@ -40,7 +47,8 @@ pub struct PendingRegistration {
     pub password_hash: String,
     pub code_hash: String,
     pub code_expires_at: Timestamp,
-    pub attempts: u8,
+    /// What its tries are counted under.
+    pub code_id: uuid::Uuid,
     /// Set once the emailed code was entered.
     pub verified: bool,
 }
@@ -55,7 +63,7 @@ impl PendingRegistration {
             password_hash,
             code_hash: hash::make(&code).await?.into_string(),
             code_expires_at: code_expiry(),
-            attempts: 0,
+            code_id: laravel::str::uuid(),
             verified: false,
         };
 
@@ -67,9 +75,26 @@ impl PendingRegistration {
         let code = new_code();
         self.code_hash = hash::make(&code).await?.into_string();
         self.code_expires_at = code_expiry();
-        self.attempts = 0;
+        self.code_id = laravel::str::uuid();
 
         Ok(code)
+    }
+
+    /// Counts a try at the code and says whether it may be checked. Counted outside the session,
+    /// and before the code is checked, so requests sent at once don't all get in under the limit.
+    pub async fn may_try_code(&self) -> laravel::Result<bool> {
+        let this_code = rate_limit::attempt(
+            &format!("registration-try:{}", self.code_id),
+            Limit::per(MAX_ATTEMPTS, CODE_MINUTES.minutes()),
+        )
+        .await?;
+        if this_code.is_err() {
+            return Ok(false);
+        }
+
+        let email = format!("registration-tries:{}", self.email);
+        rate_limit::attempt(&email, Limit::per_hour(MAX_HOURLY_ATTEMPTS)).await??;
+        Ok(true)
     }
 
     pub fn code_has_expired(&self) -> bool {
@@ -90,7 +115,7 @@ fn new_code() -> String {
 }
 
 fn code_expiry() -> Timestamp {
-    (laravel::now() + 10.minutes()).timestamp()
+    (laravel::now() + CODE_MINUTES.minutes()).timestamp()
 }
 
 /// The subdomain an organization called `name` gets: lowercase letters, digits and single dashes.

@@ -10,7 +10,7 @@ async fn completing_an_upload_increments_the_version(_app: Application) -> larav
     let tenant = Tenant::factory().create().await?;
     let document = Document::factory().for_tenant(tenant.id).incomplete().create().await?;
 
-    assert!(complete_upload(document.clone(), 1024, "abc123".to_string()).await?);
+    assert!(complete_upload(document.clone(), &document.storage_key, 1024, "abc123".to_string()).await?);
 
     let completed = Document::find(document.id).await?.expect("document should exist");
 
@@ -30,7 +30,7 @@ async fn an_upload_still_completes_when_the_document_was_renamed_meanwhile(_app:
     // The webhook loaded `document` at version 1, then the user renamed it before the hash finished.
     assert!(document.rename("renamed.pdf".to_string()).await?);
 
-    assert!(complete_upload(document.clone(), 1024, "abc123".to_string()).await?);
+    assert!(complete_upload(document.clone(), &document.storage_key, 1024, "abc123".to_string()).await?);
 
     let completed = Document::find(document.id).await?.expect("document should exist");
 
@@ -47,8 +47,8 @@ async fn a_duplicate_delivery_does_not_complete_the_upload_twice(_app: Applicati
     let document = Document::factory().for_tenant(tenant.id).incomplete().create().await?;
 
     // Both deliveries loaded the document at version 1. The first one wins.
-    assert!(complete_upload(document.clone(), 1024, "first".to_string()).await?);
-    assert!(!complete_upload(document.clone(), 2048, "second".to_string()).await?);
+    assert!(complete_upload(document.clone(), &document.storage_key, 1024, "first".to_string()).await?);
+    assert!(!complete_upload(document.clone(), &document.storage_key, 2048, "second".to_string()).await?);
 
     let completed = Document::find(document.id).await?.expect("document should exist");
 

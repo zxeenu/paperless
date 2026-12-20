@@ -5,6 +5,7 @@ use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
 
+use crate::http::invitations::InvitationListItem;
 use crate::models::{NotificationSettingPolicy, TenantUser, User, UserCreationRequest, UserPolicy, UserRole};
 use crate::tenancy::CurrentTenant;
 
@@ -58,14 +59,6 @@ pub struct UserListItem {
 }
 
 /// An invitation waiting to be accepted, known only by its email until then.
-#[derive(Serialize, schemars::JsonSchema)]
-pub struct InvitationListItem {
-    pub id: uuid::Uuid,
-    pub email: String,
-    pub invited_at: String,
-    pub expires_at: String,
-}
-
 /// The organization's members, alphabetically, and the invitations waiting to be accepted.
 #[get(path = "/users", group = Web, props = UsersPageProps, query = UsersQuery)]
 pub async fn handler(
@@ -142,12 +135,7 @@ pub async fn handler(
         UserCreationRequest::open_in(tenant.id)
             .await?
             .into_iter()
-            .map(|invitation| InvitationListItem {
-                id: invitation.id,
-                invited_at: invitation.created_at.to_string(),
-                expires_at: invitation.expires_at.to_string(),
-                email: invitation.email,
-            })
+            .map(InvitationListItem::from)
             .collect()
     } else {
         Vec::new()

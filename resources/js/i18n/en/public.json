@@ -18,7 +18,7 @@
     },
     "acceptInvitation": {
         "emailAddress": "Email address",
-        "youAlreadyHaveA": "You already have a Paperless account with this email. Join, then sign in with it as usual.",
+        "youAlreadyHaveA": "You already have a Paperless account with this email. Enter its password to join, then sign in with it as usual.",
         "yourName": "Your name",
         "asOthersInThe": "As others in the organization will see it.",
         "password": "Password",

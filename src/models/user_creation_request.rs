@@ -1,13 +1,14 @@
 use laravel::Enum;
 use laravel::db::{self, sqlx::types::uuid};
 use laravel::hash::{self, Password, PasswordHash};
+use laravel::http::StatusCode;
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::{Timestamp, ToSpan};
 use model_macros::tenant_owned;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::models::{Tenant, TenantUser, User, UserLog, UserRole};
+use crate::models::{Role, Tenant, TenantUser, TenantUserRemoval, User, UserLog, UserRole};
 
 /// How long an invitation link works.
 const INVITATION_DAYS: i64 = 7;
@@ -20,8 +21,21 @@ pub enum CreationRequestStatus {
     Revoked,
 }
 
-/// An invitation to join an organization, for an email address with no account yet. The account
-/// and membership are only made when the person accepts, with the name they give themselves.
+/// What accepting an invitation gives besides membership.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum InvitedAccess {
+    /// Nothing: roles are given once they've joined.
+    Member,
+    /// The organization's protected Admin role. Only the platform invites admins.
+    Admin,
+    /// What a former member had when they were removed.
+    Former,
+}
+
+/// An invitation to join an organization, whether or not the email address has an account. The
+/// membership is only made when the person accepts, and with it the account they need, with the
+/// name they give themselves.
 #[tenant_owned]
 #[model]
 pub struct UserCreationRequest {
@@ -29,6 +43,8 @@ pub struct UserCreationRequest {
     pub tenant_id: uuid::Uuid,
     pub email: String,
     pub invited_by_user_id: Option<uuid::Uuid>,
+    #[default]
+    pub access: InvitedAccess,
     /// SHA-256 of the emailed token, which is never stored.
     pub token_hash: String,
     pub expires_at: Timestamp,
@@ -52,12 +68,18 @@ pub struct UserCreationRequest {
 impl UserCreationRequest {
     /// Invites `email` to the organization on behalf of `by_user_id`. Returns the invitation and
     /// the token for its link.
-    pub async fn invite(tenant_id: uuid::Uuid, email: &str, by_user_id: uuid::Uuid) -> laravel::Result<(Self, String)> {
+    pub async fn invite(
+        tenant_id: uuid::Uuid,
+        email: &str,
+        by_user_id: uuid::Uuid,
+        access: InvitedAccess,
+    ) -> laravel::Result<(Self, String)> {
         let token = new_token();
         let invitation = create!(UserCreationRequest {
             tenant_id: tenant_id,
             email: email,
             invited_by_user_id: Some(by_user_id),
+            access: access,
             token_hash: token_hash(&token),
             expires_at: new_expiry(),
         })
@@ -101,6 +123,43 @@ impl UserCreationRequest {
 
     pub fn is_open(&self) -> bool {
         self.status == CreationRequestStatus::Pending && self.expires_at > laravel::now().timestamp()
+    }
+
+    /// Refuses (`409`) once the invitation was accepted or revoked, or has expired.
+    pub fn ensure_open(&self) -> laravel::Result<()> {
+        if !self.is_open() {
+            laravel::abort!(StatusCode::CONFLICT, crate::tr!("users.thisInvitationWasAlready"));
+        }
+
+        Ok(())
+    }
+
+    /// The open invitations to any of the organizations, soonest to expire first.
+    pub async fn open_in_any(tenant_ids: &[uuid::Uuid]) -> laravel::Result<Vec<Self>> {
+        // The platform's page lists every organization.
+        Self::unscoped()
+            .filter(
+                Self::tenant_id.is_in(tenant_ids)
+                    & Self::status.eq(CreationRequestStatus::Pending)
+                    & Self::expires_at.gt(laravel::now().timestamp()),
+            )
+            .order_by(Self::expires_at.asc())
+            .get()
+            .await
+    }
+
+    /// The open invitations `email` has to any organization, soonest to expire first.
+    pub async fn open_for(email: &str) -> laravel::Result<Vec<Self>> {
+        // One person's invitations, across organizations, for the platform.
+        Self::unscoped()
+            .filter(
+                Self::email.eq(email)
+                    & Self::status.eq(CreationRequestStatus::Pending)
+                    & Self::expires_at.gt(laravel::now().timestamp()),
+            )
+            .order_by(Self::expires_at.asc())
+            .get()
+            .await
     }
 
     /// Replaces the link with a new one that works for another week; the old link stops working.
@@ -178,7 +237,15 @@ impl UserCreationRequest {
                 .accepted_user_id(Some(user.id))
                 .await?;
 
-            if !TenantUser::is_member(self.tenant_id, user.id).await? {
+            let removal = match self.access {
+                InvitedAccess::Former => TenantUserRemoval::latest(self.tenant_id, user.id).await?,
+                _ => None,
+            };
+            if TenantUser::is_member(self.tenant_id, user.id).await? {
+                // Already in, so there's no membership to make.
+            } else if let Some(removal) = removal {
+                Box::pin(TenantUser::reactivate(&removal, self.invited_by_user_id)).await?;
+            } else {
                 create!(TenantUser {
                     tenant_id: self.tenant_id,
                     user_id: user.id,
@@ -191,6 +258,19 @@ impl UserCreationRequest {
                     self.invited_by_user_id,
                     "membership.added",
                     Some(serde_json::json!({ "by": "Accepting an invitation" })),
+                )
+                .await?;
+            }
+
+            if self.access == InvitedAccess::Admin {
+                let role = Box::pin(Role::ensure_admin(self.tenant_id)).await?;
+                role.give(user.id).await?;
+                UserLog::record(
+                    user.id,
+                    Some(self.tenant_id),
+                    self.invited_by_user_id,
+                    "role.assigned",
+                    Some(serde_json::json!({ "role": role.name, "expires_at": null })),
                 )
                 .await?;
             }

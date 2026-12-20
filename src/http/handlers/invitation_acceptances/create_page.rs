@@ -23,15 +23,16 @@ pub struct AcceptInvitationPageProps {
 pub struct InvitationDetails {
     pub email: String,
     pub organization: String,
-    /// The email got an account since it was invited, so accepting only adds the membership and
-    /// asks for no name or password.
+    /// The email already has an account, so accepting only adds the membership, and asks for that
+    /// account's password.
     pub has_account: bool,
     /// The organization's languages besides English, a name in each needed for a new account;
     /// empty when it uses only English, or the email has an account.
     pub aliases: Vec<AliasField>,
 }
 
-/// Where an invitation's link leads: a form for the person's name and password.
+/// Where an invitation's link leads: a form for the person's name and password, or for the password of
+/// the account they already have.
 #[get(
     path = "/invitations/{token}",
     group = Web,

@@ -146,3 +146,33 @@ async fn an_unreachable_reverb_doesnt_stop_a_removal(_app: Application) -> larav
 
     Ok(())
 }
+
+#[laravel::test(app = app_with_reverb)]
+async fn impersonating_hears_only_the_organization_it_started_in(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let elsewhere = Tenant::factory().create().await?;
+    let impersonator = member_of(&tenant).await?;
+    let member = member_of(&tenant).await?;
+    TenantUser::factory()
+        .for_tenant(elsewhere.id)
+        .for_user(member.id)
+        .create()
+        .await?;
+    let listen = |channel: String| {
+        app.post("/broadcasting/auth")
+            .acting_as(&member)
+            .with_session(json!({ "impersonator_id": impersonator.id, "impersonated_tenant_id": tenant.id }))
+            .json(subscribe(channel))
+    };
+
+    listen(format!("presence-tenants.{}.documents", tenant.id))
+        .await
+        .assert_ok();
+    listen(format!("presence-tenants.{}.documents", elsewhere.id))
+        .await
+        .assert_forbidden();
+    // Their own channel carries messages from every organization they're in.
+    listen(format!("presence-users.{}", member.id)).await.assert_forbidden();
+
+    Ok(())
+}

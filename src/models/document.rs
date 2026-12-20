@@ -134,6 +134,24 @@ impl Document {
         Ok(format!("{}{name}", Self::storage_folder(tenant_id)))
     }
 
+    /// A new key beside the upload's own, for the copy that's checked and kept: no upload link was
+    /// signed for it, so the file can't be replaced.
+    pub fn checked_key(&self) -> laravel::Result<String> {
+        self.ensure_stored_in_its_folder()?;
+        let folder = Self::storage_folder(self.tenant_id);
+        let name = self.storage_key.strip_prefix(&folder).unwrap_or_default();
+        let (kind, file) = name.rsplit_once('/').map_or(("", name), |(kind, file)| (kind, file));
+        let slash = if kind.is_empty() { "" } else { "/" };
+        let extension = file
+            .rsplit_once('.')
+            .map_or(String::new(), |(_, extension)| format!(".{extension}"));
+
+        Self::storage_key_for(
+            self.tenant_id,
+            &format!("{kind}{slash}{}{extension}", laravel::str::uuid()),
+        )
+    }
+
     /// Where an infected file is kept until it's deleted: `tenants/<tenant>/quarantine/` and the
     /// rest of its key, outside the organization's `documents/`, so the webhook never finishes it
     /// and nothing serves it.

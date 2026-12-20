@@ -476,3 +476,27 @@ async fn dhivehi_is_offered_only_while_it_is_turned_on(app: Application) -> lara
 
     Ok(())
 }
+
+#[laravel::test]
+async fn codes_tried_at_once_share_the_limit(app: Application) -> laravel::Result<()> {
+    open_registration();
+    let mail = mail::fake();
+
+    let started = app.post("/register").header("Host", PLATFORM).json(account()).await;
+    let code = mail.queued::<RegistrationCodeEmail>()[0].mailable().code.clone();
+    let wrong = if code == "000000" { "111111" } else { "000000" };
+    let attempt = |code: &str| {
+        app.post("/register/verify")
+            .header("Host", PLATFORM)
+            .with_cookies_from(&started)
+            .json(json!({ "code": code }))
+    };
+
+    // Each is sent with the session as it was before any other, as simultaneous ones see it.
+    for _ in 0..5 {
+        attempt(wrong).await.assert_invalid(&["code"]);
+    }
+    attempt(&code).await.assert_invalid(&["code"]);
+
+    Ok(())
+}

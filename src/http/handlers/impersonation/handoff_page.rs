@@ -4,7 +4,7 @@ use route_macros::get;
 
 use crate::http::handlers::public::landing_page;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
-use crate::impersonation::{IMPERSONATOR_SESSION_KEY, RETURN_URL_SESSION_KEY, redeem_handoff};
+use crate::impersonation::{self, RETURN_URL_SESSION_KEY, redeem_handoff};
 use crate::models::{TenantUser, User};
 use crate::tenancy::CurrentTenant;
 
@@ -44,7 +44,7 @@ pub async fn handler(
         "Impersonation started from the platform"
     );
 
-    session.put(IMPERSONATOR_SESSION_KEY, impersonator.id);
+    impersonation::begin(&session, impersonator.id, tenant.id);
     session.put(RETURN_URL_SESSION_KEY, handoff.return_url);
     auth.login(&target).await?;
 

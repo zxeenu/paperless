@@ -7,7 +7,7 @@ use route_macros::post;
 use crate::http::handlers::public::login_page;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::models::{User, UserLog};
-use crate::tenancy::may_sign_in_at;
+use crate::tenancy::may_reset_password_at;
 
 #[laravel::input]
 #[validate(anyone)]
@@ -23,7 +23,7 @@ pub struct ResetPassword {
 }
 
 /// Saves a new password from a reset link, which signs the user out everywhere. A link only works
-/// at a domain where its account may sign in, like the domain it was sent to.
+/// at a domain where its account belongs or is invited, like the domain it was sent to.
 #[post(
     path = "/reset-password",
     group = Web,
@@ -35,7 +35,7 @@ pub struct ResetPassword {
 pub async fn handler(passwords: Passwords<User>, form: ValidRequest<ResetPassword>) -> laravel::Result<Redirect> {
     let user = User::query().filter(User::email.eq(&form.email)).first().await?;
     let usable_here = match &user {
-        Some(user) => may_sign_in_at(user, &form.request().host()).await?,
+        Some(user) => may_reset_password_at(user, &form.request().host()).await?,
         None => false,
     };
 

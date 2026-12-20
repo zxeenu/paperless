@@ -1,5 +1,4 @@
 use laravel::auth::{Authenticated, Authorizable};
-use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
 use route_macros::delete;
@@ -25,9 +24,7 @@ pub async fn handler(
 ) -> laravel::Result<HttpResponse> {
     viewer.authorize(UserPolicy::manage, ()).await?;
 
-    if !invitation.is_open() {
-        laravel::abort!(StatusCode::CONFLICT, crate::tr!("users.thisInvitationWasAlready"));
-    }
+    invitation.ensure_open()?;
 
     invitation.revoke(viewer.id).await?;
 

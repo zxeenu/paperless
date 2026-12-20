@@ -152,6 +152,7 @@ async fn platform_admins_edit_and_disable_users(app: Application) -> laravel::Re
 
 #[laravel::test]
 async fn platform_admins_manage_memberships_and_access_in_any_organization(app: Application) -> laravel::Result<()> {
+    let mail = laravel::mail::fake();
     let admin = User::factory().admin().create().await?;
     let acme = Tenant::factory().create().await?;
     app::testing::allow(acme.id, &PermissionName::ALL).await?;
@@ -174,17 +175,30 @@ async fn platform_admins_manage_memberships_and_access_in_any_organization(app: 
     .assert_not_found();
 
     post(
-        format!("/platform/users/{}/memberships", user.id),
-        json!({ "tenant_id": acme.id }),
+        format!("/platform/tenants/{}/invitations", acme.id),
+        json!({ "email": user.email }),
     )
     .await
     .assert_redirect();
+    assert!(!TenantUser::is_member(acme.id, user.id).await?);
+    app.get(format!("/platform/users/{}", user.id))
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .has_count("memberships", 0)
+        .has_count("invitations", 1)
+        .equals("invitations.0.organization", acme.name.clone())
+        .has_count("tenant_options", 1);
     post(
-        format!("/platform/users/{}/memberships", user.id),
-        json!({ "tenant_id": acme.id }),
+        format!("/platform/tenants/{}/invitations", acme.id),
+        json!({ "email": user.email }),
     )
     .await
     .assert_unprocessable();
+    app::testing::accept_last_invitation(&app, &mail, &acme.domain)
+        .await
+        .assert_redirect_to("/login");
 
     post(
         format!("/platform/users/{}/role-assignments", user.id),
@@ -238,11 +252,14 @@ async fn platform_admins_manage_memberships_and_access_in_any_organization(app: 
 
     // Their role and grant were switched off, so adding them back gives them nothing.
     post(
-        format!("/platform/users/{}/memberships", user.id),
-        json!({ "tenant_id": acme.id }),
+        format!("/platform/tenants/{}/invitations", acme.id),
+        json!({ "email": user.email }),
     )
     .await
     .assert_redirect();
+    app::testing::accept_last_invitation(&app, &mail, &acme.domain)
+        .await
+        .assert_redirect_to("/login");
     assert!(user.held_permissions(acme.id).await?.is_empty());
 
     Ok(())

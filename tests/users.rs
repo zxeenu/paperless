@@ -258,7 +258,7 @@ async fn impersonation_does_not_nest(app: Application) -> laravel::Result<()> {
     app.post(format!("/users/{}/impersonation", third.id))
         .header("Host", &tenant.domain)
         .acting_as(&target)
-        .with_session(json!({ "impersonator_id": actor.id }))
+        .with_session(json!({ "impersonator_id": actor.id, "impersonated_tenant_id": tenant.id }))
         .await
         .assert_forbidden();
 
@@ -363,6 +363,38 @@ async fn every_request_made_while_impersonating_is_recorded(app: Application) ->
         .await
         .assert_ok();
     assert_eq!(impersonation_logs().await?.len(), 3);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_impersonated_session_works_only_in_the_organization_it_started_in(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let actor = member_of(&tenant, "Ada").await?;
+    grant(tenant.id, &actor, PermissionName::ImpersonateUsers).await?;
+    let target = member_of(&tenant, "Grace").await?;
+    let elsewhere = Tenant::factory().create().await?;
+    TenantUser::factory()
+        .for_tenant(elsewhere.id)
+        .for_user(target.id)
+        .create()
+        .await?;
+
+    // The cookie copied to another organization they belong to, or to the platform.
+    for host in [elsewhere.domain.as_str(), "platform.paperless.test"] {
+        let started = app
+            .post(format!("/users/{}/impersonation", target.id))
+            .header("Host", &tenant.domain)
+            .acting_as(&actor)
+            .await;
+        app.get("/documents")
+            .header("Host", host)
+            .with_cookies_from(&started)
+            .await
+            .assert_forbidden()
+            .assert_guest()
+            .assert_session_missing("impersonator_id");
+    }
 
     Ok(())
 }

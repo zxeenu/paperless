@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Nobody is added to an organization without agreeing: people who already have an account now get an invitation too, and join by entering their password.
+- Reactivating someone who was removed sends them an invitation, and they get their old access back when they accept it.
+- Platform admins invite people to organizations, including a new organization's first admin, instead of adding them directly.
+
+- Invitation links now go only to the person you invite, by email, and are no longer shown to you. If the email doesn't arrive, send the invitation again from the Users page.
+
+- While you're signed in as someone else, you see only the organization you started in, and their live messages don't appear.
+
 - The home page shows a whole approval in pictures, from upload to signed copy, in English and in Dhivehi.
 
 - The approvals page shows the shield beside people who confirmed it was them before signing, which was hidden behind "…".

@@ -251,7 +251,7 @@ async fn a_signature_cannot_be_uploaded_while_impersonating(app: Application) ->
         .header("Host", &tenant.domain)
         .header("Accept", "application/json")
         .acting_as(&user)
-        .with_session(json!({ "impersonator_id": impersonator.id }))
+        .with_session(json!({ "impersonator_id": impersonator.id, "impersonated_tenant_id": tenant.id }))
         .json(json!({ "size_bytes": png_bytes().len() }))
         .await
         .assert_forbidden();

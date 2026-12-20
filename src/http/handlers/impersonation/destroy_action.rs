@@ -1,11 +1,10 @@
 use laravel::auth::{Auth, Authenticated};
-use laravel::db::sqlx::types::uuid;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::prelude::*;
 use route_macros::delete;
 
 use crate::http::handlers::users::users_page;
-use crate::impersonation::{IMPERSONATOR_SESSION_KEY, RETURN_URL_SESSION_KEY};
+use crate::impersonation::{self, RETURN_URL_SESSION_KEY};
 use crate::models::{TenantUser, User};
 use crate::tenancy::CurrentTenant;
 
@@ -19,7 +18,7 @@ pub async fn handler(
     tenant: Option<CurrentTenant>,
     session: Session,
 ) -> laravel::Result<HttpResponse> {
-    let Some(impersonator_id) = session.pull::<uuid::Uuid>(IMPERSONATOR_SESSION_KEY) else {
+    let Some(impersonator_id) = impersonation::end(&session) else {
         laravel::abort!(StatusCode::CONFLICT, crate::tr!("users.youArentImpersonatingAnyone"));
     };
 

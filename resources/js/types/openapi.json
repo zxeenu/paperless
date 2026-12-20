@@ -9320,6 +9320,262 @@
                 }
             }
         },
+        "/platform/invitations/{user_creation_request}": {
+            "delete": {
+                "operationId": "platform.tenantInvitations.destroyAction.handler",
+                "tags": ["DestroyAction"],
+                "parameters": [
+                    {
+                        "name": "user_creation_request",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/invitations/{user_creation_request}/email": {
+            "post": {
+                "operationId": "platform.invitationEmails.storeAction.handler",
+                "tags": ["StoreAction"],
+                "parameters": [
+                    {
+                        "name": "user_creation_request",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/platform/languages": {
             "get": {
                 "operationId": "languagesPage.handler",
@@ -12572,6 +12828,144 @@
                 }
             }
         },
+        "/platform/tenants/{tenant}/invitations": {
+            "post": {
+                "operationId": "platform.tenantInvitations.storeAction.handler",
+                "tags": ["StoreAction"],
+                "parameters": [
+                    {
+                        "name": "tenant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreTenantInvitationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/platform/tenants/{tenant}/logo": {
             "delete": {
                 "operationId": "platform.tenantLogos.destroyAction.handler",
@@ -13981,144 +14375,6 @@
                             }
                         }
                     },
-                    "400": {
-                        "description": "The request failed.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "The request failed.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "The request failed.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "The request failed.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "405": {
-                        "description": "The request failed.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "409": {
-                        "description": "The request failed.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "419": {
-                        "description": "The request failed.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "The request failed.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "The request failed.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "503": {
-                        "description": "The request failed.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "The request failed validation.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ValidationErrorResponse"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/platform/users/{user}/memberships": {
-            "post": {
-                "operationId": "platform.memberships.storeAction.handler",
-                "tags": ["StoreAction"],
-                "parameters": [
-                    {
-                        "name": "user",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/AddMembershipRequest"
-                            }
-                        }
-                    }
-                },
-                "responses": {
                     "400": {
                         "description": "The request failed.",
                         "content": {
@@ -25648,6 +25904,10 @@
                         "type": ["string", "null"],
                         "description": "Their password; needed unless the email already has an account."
                     },
+                    "current_password": {
+                        "type": ["string", "null"],
+                        "description": "The password of the account the email already has, proving it's theirs; needed when it has\none, instead of everything else."
+                    },
                     "aliases": {
                         "type": ["array", "null"],
                         "items": {
@@ -25724,16 +25984,6 @@
                     }
                 },
                 "required": ["id", "action", "workflow_id", "workflow_name", "created_at"]
-            },
-            "AddMembershipRequest": {
-                "type": "object",
-                "properties": {
-                    "tenant_id": {
-                        "type": "string",
-                        "format": "uuid"
-                    }
-                },
-                "required": ["tenant_id"]
             },
             "AddSignatoryRequest": {
                 "type": "object",
@@ -27970,7 +28220,7 @@
                     },
                     "has_account": {
                         "type": "boolean",
-                        "description": "The email got an account since it was invited, so accepting only adds the membership and\nasks for no name or password."
+                        "description": "The email already has an account, so accepting only adds the membership, and asks for that\naccount's password."
                     },
                     "aliases": {
                         "type": "array",
@@ -27992,6 +28242,9 @@
                     "email": {
                         "type": "string"
                     },
+                    "access": {
+                        "$ref": "#/components/schemas/InvitedAccess"
+                    },
                     "invited_at": {
                         "type": "string"
                     },
@@ -27999,8 +28252,28 @@
                         "type": "string"
                     }
                 },
-                "required": ["id", "email", "invited_at", "expires_at"],
-                "description": "An invitation waiting to be accepted, known only by its email until then."
+                "required": ["id", "email", "access", "invited_at", "expires_at"],
+                "description": "An invitation waiting to be accepted, as the organization's and the platform's pages list it."
+            },
+            "InvitedAccess": {
+                "oneOf": [
+                    {
+                        "type": "string",
+                        "const": "member",
+                        "description": "Nothing: roles are given once they've joined."
+                    },
+                    {
+                        "type": "string",
+                        "const": "admin",
+                        "description": "The organization's protected Admin role. Only the platform invites admins."
+                    },
+                    {
+                        "type": "string",
+                        "const": "former",
+                        "description": "What a former member had when they were removed."
+                    }
+                ],
+                "description": "What accepting an invitation gives besides membership."
             },
             "LandingPageProps": {
                 "type": "object",
@@ -30111,6 +30384,13 @@
                         "format": "uint64",
                         "minimum": 0
                     },
+                    "invitations": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InvitationListItem"
+                        },
+                        "description": "Its invitations waiting to be accepted, soonest to expire first."
+                    },
                     "has_documents": {
                         "type": "boolean",
                         "description": "Whether it holds documents or signatures, which stop it being deleted."
@@ -30150,6 +30430,7 @@
                     "slug",
                     "domain",
                     "member_count",
+                    "invitations",
                     "has_documents",
                     "permissions",
                     "roles",
@@ -30269,6 +30550,32 @@
                     "two_factor"
                 ]
             },
+            "PlatformUserInvitation": {
+                "type": "object",
+                "properties": {
+                    "organization": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "access": {
+                        "$ref": "#/components/schemas/InvitedAccess"
+                    },
+                    "invited_at": {
+                        "type": "string"
+                    },
+                    "expires_at": {
+                        "type": "string"
+                    }
+                },
+                "required": ["organization", "id", "email", "access", "invited_at", "expires_at"],
+                "description": "An invitation waiting to be accepted, as the organization's and the platform's pages list it."
+            },
             "PlatformUserListItem": {
                 "type": "object",
                 "properties": {
@@ -30324,15 +30631,22 @@
                             "$ref": "#/components/schemas/PlatformMembership"
                         }
                     },
+                    "invitations": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PlatformUserInvitation"
+                        },
+                        "description": "Invitations waiting for them to accept, soonest to expire first."
+                    },
                     "tenant_options": {
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/TenantOption"
                         },
-                        "description": "Organizations the user doesn't belong to yet."
+                        "description": "Organizations the user doesn't belong to, and isn't invited to yet."
                     }
                 },
-                "required": ["title", "user", "memberships", "tenant_options"]
+                "required": ["title", "user", "memberships", "invitations", "tenant_options"]
             },
             "PlatformUsersPageProps": {
                 "type": "object",
@@ -30746,6 +31060,10 @@
                         "type": ["string", "null"],
                         "description": "Who removed them; `None` once that account is gone."
                     },
+                    "invited": {
+                        "type": "boolean",
+                        "description": "Whether they have an invitation waiting to be accepted."
+                    },
                     "disabled": {
                         "type": "boolean",
                         "description": "Their account is disabled, so they couldn't sign in even if let back in."
@@ -30754,7 +31072,7 @@
                         "type": "integer",
                         "format": "uint64",
                         "minimum": 0,
-                        "description": "Roles and direct grants the removal switched off, which reactivating switches back on."
+                        "description": "Roles and direct grants the removal switched off, which they get back by accepting an\ninvitation to reactivate them."
                     },
                     "grants_to_restore": {
                         "type": "integer",
@@ -30767,6 +31085,7 @@
                     "name",
                     "email",
                     "removed_at",
+                    "invited",
                     "disabled",
                     "roles_to_restore",
                     "grants_to_restore"
@@ -30787,7 +31106,7 @@
                     },
                     "can_reactivate": {
                         "type": "boolean",
-                        "description": "Whether the viewer may let them back in: `UserPolicy::manage`."
+                        "description": "Whether the viewer may invite them back: `UserPolicy::manage`."
                     }
                 },
                 "required": ["title", "users", "can_reactivate"]
@@ -32208,6 +32527,21 @@
                 },
                 "required": ["username"]
             },
+            "StoreTenantInvitationRequest": {
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    },
+                    "as_admin": {
+                        "type": "boolean",
+                        "description": "Whether they hold the organization's protected Admin role once they accept.",
+                        "default": false
+                    }
+                },
+                "required": ["email"]
+            },
             "StoreTenantRequest": {
                 "type": "object",
                 "properties": {
@@ -32231,11 +32565,8 @@
                     },
                     "admin_email": {
                         "type": ["string", "null"],
-                        "description": "The organization's first admin, if known yet. Someone who already has an account just\njoins; a new account also needs `admin_name`.",
+                        "description": "Who to invite as the organization's first admin, if known yet.",
                         "format": "email"
-                    },
-                    "admin_name": {
-                        "type": ["string", "null"]
                     }
                 },
                 "required": ["name", "slug", "domain"]

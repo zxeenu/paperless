@@ -7,14 +7,17 @@ use serde::Serialize;
 
 use crate::http::handlers::platform::TenantOption;
 use crate::http::handlers::users::access::{TenantAccess, tenant_access};
-use crate::models::{DocumentWorkflowParticipant, Tenant, TenantUser, User};
+use crate::http::invitations::InvitationListItem;
+use crate::models::{DocumentWorkflowParticipant, Tenant, TenantUser, User, UserCreationRequest};
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct PlatformUserPageProps {
     pub title: String,
     pub user: PlatformUser,
     pub memberships: Vec<PlatformMembership>,
-    /// Organizations the user doesn't belong to yet.
+    /// Invitations waiting for them to accept, soonest to expire first.
+    pub invitations: Vec<PlatformUserInvitation>,
+    /// Organizations the user doesn't belong to, and isn't invited to yet.
     pub tenant_options: Vec<TenantOption>,
 }
 
@@ -30,6 +33,13 @@ pub struct PlatformUser {
     pub is_you: bool,
     /// Whether signing in asks them for a code from an authenticator app.
     pub two_factor: bool,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct PlatformUserInvitation {
+    pub organization: String,
+    #[serde(flatten)]
+    pub invitation: InvitationListItem,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -66,9 +76,17 @@ pub async fn handler(admin: Authenticated<User>, Bound(user): Bound<User>) -> la
     }
     items.sort_by(|a, b| a.tenant.name.cmp(&b.tenant.name));
 
-    let member_of: Vec<uuid::Uuid> = memberships.iter().map(|membership| membership.tenant_id).collect();
+    let mut taken: Vec<uuid::Uuid> = memberships.iter().map(|membership| membership.tenant_id).collect();
+    let mut invitations = Vec::new();
+    for invitation in UserCreationRequest::open_for(&user.email).await? {
+        taken.push(invitation.tenant_id);
+        invitations.push(PlatformUserInvitation {
+            organization: Tenant::find_or_fail(invitation.tenant_id).await?.name,
+            invitation: invitation.into(),
+        });
+    }
     let tenant_options = Tenant::query()
-        .filter(Tenant::id.is_not_in(&member_of))
+        .filter(Tenant::id.is_not_in(&taken))
         .order_by(Tenant::name.asc())
         .get()
         .await?
@@ -95,6 +113,7 @@ pub async fn handler(admin: Authenticated<User>, Bound(user): Bound<User>) -> la
                 email: user.email,
             },
             memberships: items,
+            invitations,
             tenant_options,
         },
     ))

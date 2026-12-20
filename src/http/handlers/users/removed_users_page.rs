@@ -4,14 +4,14 @@ use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
 
-use crate::models::{TenantUserRemoval, User, UserPolicy};
+use crate::models::{TenantUserRemoval, User, UserCreationRequest, UserPolicy};
 use crate::tenancy::CurrentTenant;
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct RemovedUsersPageProps {
     pub title: String,
     pub users: Vec<RemovedUser>,
-    /// Whether the viewer may let them back in: `UserPolicy::manage`.
+    /// Whether the viewer may invite them back: `UserPolicy::manage`.
     pub can_reactivate: bool,
 }
 
@@ -24,9 +24,12 @@ pub struct RemovedUser {
     pub removed_at: String,
     /// Who removed them; `None` once that account is gone.
     pub removed_by: Option<String>,
+    /// Whether they have an invitation waiting to be accepted.
+    pub invited: bool,
     /// Their account is disabled, so they couldn't sign in even if let back in.
     pub disabled: bool,
-    /// Roles and direct grants the removal switched off, which reactivating switches back on.
+    /// Roles and direct grants the removal switched off, which they get back by accepting an
+    /// invitation to reactivate them.
     pub roles_to_restore: u64,
     pub grants_to_restore: u64,
 }
@@ -44,6 +47,7 @@ pub async fn handler(viewer: Authenticated<User>, CurrentTenant(tenant): Current
             email: removal.user.email.clone(),
             removed_at: removal.removed_at.to_string(),
             removed_by: removal.removed_by_user.as_ref().map(|user| user.name.clone()),
+            invited: UserCreationRequest::is_open_for(tenant.id, &removal.user.email).await?,
             disabled: removal.user.is_disabled(),
             roles_to_restore: removal.roles_taken().count().await?,
             grants_to_restore: removal.grants_taken().count().await?,

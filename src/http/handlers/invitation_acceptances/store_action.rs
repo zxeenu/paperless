@@ -1,3 +1,4 @@
+use laravel::auth::Auth;
 use laravel::db;
 use laravel::hash::Password;
 use laravel::prelude::*;
@@ -7,6 +8,7 @@ use route_macros::post;
 
 use super::open_invitation;
 use crate::events::workflows::WorkflowChanged;
+use crate::http::handlers::public::login_action::{account_key, account_limit};
 use crate::http::handlers::public::login_page;
 use crate::http::handlers::settings_aliases::{AliasInput, names};
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
@@ -24,6 +26,10 @@ pub struct AcceptInvitation {
     #[validate(password, confirmed)]
     #[schemars(with = "Option<String>")]
     pub password: Option<Password>,
+    /// The password of the account the email already has, proving it's theirs; needed when it has
+    /// one, instead of everything else.
+    #[schemars(with = "Option<String>")]
+    pub current_password: Option<Password>,
     /// Their name in each language the organization uses besides English, as the page lists
     /// them; needed for each unless the email already has an account.
     #[validate(max_items(20))]
@@ -32,8 +38,8 @@ pub struct AcceptInvitation {
 
 /// Accepts an invitation: makes the person's account with the name and password they chose, and
 /// their name in each of the organization's other languages, and their membership, then sends
-/// them to sign in. An email that already has an account only joins, keeping its names and
-/// password: the link alone doesn't prove it's them.
+/// them to sign in. An email that already has an account only joins, with that account's password,
+/// and keeps its names: the link alone doesn't prove it's them.
 #[post(
     path = "/invitations/{token}",
     group = Web,
@@ -43,6 +49,7 @@ pub struct AcceptInvitation {
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)
 )]
 pub async fn handler(
+    auth: Auth<User>,
     tenant: Option<CurrentTenant>,
     Params(token): Params<String>,
     form: ValidRequest<AcceptInvitation>,
@@ -59,6 +66,9 @@ pub async fn handler(
     };
 
     let has_account = User::query().filter(User::email.eq(&invitation.email)).exists().await?;
+    if has_account {
+        confirm_account(&auth, &invitation.email, form.current_password.as_ref()).await?;
+    }
     let name = form.name.as_deref().map(str::trim).unwrap_or_default();
     let languages = if has_account {
         Vec::new()
@@ -96,8 +106,9 @@ pub async fn handler(
         .as_ref()
         .filter(|_| !has_account)
         .map(|password| (name, password));
+    // Boxed, as together these are too large for a thread's stack.
     let accepted = db::transaction(async |_| {
-        let Some(user) = invitation.accept(new_account).await? else {
+        let Some(user) = Box::pin(invitation.accept(new_account)).await? else {
             return Ok(None);
         };
         for (language, name) in &aliases {
@@ -118,4 +129,25 @@ pub async fn handler(
     };
 
     Ok(redirect!(login_page::handler).with("status", status))
+}
+
+/// Refuses (`422`) unless `password` is that of the account `email` has. Counted with sign-in's
+/// tries for the account, so this is no way around its limit.
+async fn confirm_account(auth: &Auth<User>, email: &str, password: Option<&Password>) -> laravel::Result<()> {
+    let refused = |problem: String| {
+        let mut errors = InvalidInput::new();
+        errors.add("current_password", problem);
+        Err(errors.into())
+    };
+    let Some(password) = password else {
+        return refused(crate::tr!("users.enterYourPassword"));
+    };
+
+    let key = account_key(email);
+    rate_limit::attempt(&key, account_limit()).await??;
+    if auth.validate(email, password).await?.is_none() {
+        return refused(crate::tr!("users.thatPasswordIsntRight"));
+    }
+
+    rate_limit::clear(&key).await
 }

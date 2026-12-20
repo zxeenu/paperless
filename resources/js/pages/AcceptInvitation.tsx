@@ -1,6 +1,7 @@
 import { Link, useForm } from "@inertiajs/react";
 import {
     Alert,
+    Anchor,
     Box,
     Button,
     Container,
@@ -29,6 +30,7 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
         name: "",
         password: "",
         password_confirmation: "",
+        current_password: "",
         aliases: invitation.aliases.map((field) => ({ code: field.code, name: "" })),
     });
     const errors = form.errors as Record<string, string | undefined>;
@@ -54,7 +56,24 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
                     value={invitation.email}
                 />
                 {invitation.has_account ? (
-                    <Text size="sm">{t("acceptInvitation.youAlreadyHaveA")}</Text>
+                    <>
+                        <Text size="sm">{t("acceptInvitation.youAlreadyHaveA")}</Text>
+                        <PasswordInput
+                            label={t("acceptInvitation.password")}
+                            leftSection={<IconLock size={16} />}
+                            autoComplete="current-password"
+                            required
+                            data-autofocus
+                            value={form.data.current_password}
+                            onChange={(event) =>
+                                form.setData("current_password", event.currentTarget.value)
+                            }
+                            error={form.errors.current_password}
+                        />
+                        <Anchor component={Link} href={url.GET("/forgot-password")} size="sm">
+                            {t("login.forgotPassword")}
+                        </Anchor>
+                    </>
                 ) : (
                     <>
                         <TextInput

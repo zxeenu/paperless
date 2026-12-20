@@ -153,9 +153,13 @@ async fn platform_changes_and_leaving_and_rejoining_are_logged(app: Application)
         .acting_as(&manager)
         .await
         .assert_redirect();
+    let mail = laravel::mail::fake();
     app.post(format!("/users/{}/membership", member.id))
         .header("Host", &tenant.domain)
         .acting_as(&manager)
+        .await
+        .assert_redirect();
+    app::testing::accept_last_invitation(&app, &mail, &tenant.domain)
         .await
         .assert_redirect();
 

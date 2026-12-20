@@ -2,10 +2,8 @@
 #![allow(clippy::disallowed_methods)]
 
 use app::http::invitations::InvitationEmail;
-use app::models::{
-    PermissionAssignment, PermissionName, Role, RoleAssignment, Tenant, TenantUser, User, UserCreationRequest,
-};
-use app::testing::grant;
+use app::models::{PermissionAssignment, PermissionName, Role, RoleAssignment, Tenant, TenantUser, User};
+use app::testing::{accept_last_invitation, grant};
 use laravel::auth::ResetPasswordEmail;
 use laravel::mail;
 use laravel::testing::TestRequest;
@@ -42,7 +40,7 @@ fn request(app: &Application, method: &str, path: String, tenant: &Tenant, user:
 }
 
 #[laravel::test]
-async fn adding_someone_with_an_account_elsewhere_just_adds_them(app: Application) -> laravel::Result<()> {
+async fn someone_with_an_account_elsewhere_joins_only_by_accepting(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let tenant = Tenant::factory().create().await?;
     let elsewhere = Tenant::factory().create().await?;
@@ -54,17 +52,39 @@ async fn adding_someone_with_an_account_elsewhere_just_adds_them(app: Applicatio
         .await;
     added.assert_redirect();
 
-    assert!(TenantUser::is_member(tenant.id, existing.id).await?);
-    assert_eq!(User::find_or_fail(existing.id).await?.name, existing.name);
-    assert!(mail.queued::<InvitationEmail>().is_empty());
-    assert!(UserCreationRequest::query().get().await?.is_empty());
+    assert!(!TenantUser::is_member(tenant.id, existing.id).await?);
+    let sent = mail.queued::<InvitationEmail>();
+    assert_eq!(sent.len(), 1);
+    assert!(sent[0].has_to(&existing.email));
+    let token = sent[0].mailable().url.rsplit('/').next().unwrap().to_string();
+    // The inviter is told the same as for a new email.
     request(&app, "GET", "/users".into(), &tenant, &manager)
         .with_cookies_from(&added)
         .await
         .assert_inertia()
+        .has_count("invitations", 1)
         .missing_flash("invitation_link");
 
-    // Adding them again is refused.
+    // The link alone doesn't prove it's them.
+    let accept = |body: serde_json::Value| {
+        app.post(format!("/invitations/{token}"))
+            .header("Host", &tenant.domain)
+            .json(body)
+    };
+    accept(json!({})).await.assert_invalid(&["current_password"]);
+    accept(json!({ "current_password": "not-theirs" }))
+        .await
+        .assert_invalid(&["current_password"]);
+    assert!(!TenantUser::is_member(tenant.id, existing.id).await?);
+
+    accept(json!({ "current_password": "password" }))
+        .await
+        .assert_redirect_to("/login")
+        .assert_guest();
+    assert!(TenantUser::is_member(tenant.id, existing.id).await?);
+    assert_eq!(User::find_or_fail(existing.id).await?.name, existing.name);
+
+    // Inviting a member is refused.
     request(&app, "POST", "/users".into(), &tenant, &manager)
         .json(json!({ "email": existing.email }))
         .await
@@ -185,7 +205,8 @@ async fn managing_users_needs_the_permission(app: Application) -> laravel::Resul
 }
 
 #[laravel::test]
-async fn removed_members_are_listed_and_can_be_let_back_in(app: Application) -> laravel::Result<()> {
+async fn removed_members_are_listed_and_get_their_access_back_by_accepting(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
     let tenant = Tenant::factory().create().await?;
     let manager = user_manager(&tenant).await?;
     let member = member_of(&tenant, User::factory().create().await?).await?;
@@ -232,6 +253,31 @@ async fn removed_members_are_listed_and_can_be_let_back_in(app: Application) -> 
     )
     .await
     .assert_redirect();
+
+    // Nothing comes back until they accept, and they're invited once.
+    assert!(!TenantUser::is_member(tenant.id, member.id).await?);
+    assert!(
+        !RoleAssignment::query()
+            .filter(RoleAssignment::user_id.eq(member.id) & RoleAssignment::deactivated_at.is_null())
+            .exists()
+            .await?
+    );
+    request(&app, "GET", "/users/removed".into(), &tenant, &manager)
+        .await
+        .assert_inertia()
+        .equals("users.0.invited", true);
+    request(
+        &app,
+        "POST",
+        format!("/users/{}/membership", member.id),
+        &tenant,
+        &manager,
+    )
+    .await
+    .assert_status(409);
+    accept_last_invitation(&app, &mail, &tenant.domain)
+        .await
+        .assert_redirect_to("/login");
 
     assert!(TenantUser::is_member(tenant.id, member.id).await?);
     let active_roles = RoleAssignment::query()
@@ -308,11 +354,15 @@ async fn only_former_members_are_reactivated_and_only_by_managers(app: Applicati
     .await
     .assert_forbidden();
 
-    // Added again by email, they're a member, not a former one.
+    // Invited again by email and accepting, they're a member, not a former one.
+    let mail = mail::fake();
     request(&app, "POST", "/users".into(), &tenant, &manager)
-        .json(json!({ "name": former.name, "email": former.email }))
+        .json(json!({ "email": former.email }))
         .await
         .assert_redirect();
+    accept_last_invitation(&app, &mail, &tenant.domain)
+        .await
+        .assert_redirect_to("/login");
     request(&app, "GET", "/users/removed".into(), &tenant, &manager)
         .await
         .assert_ok()

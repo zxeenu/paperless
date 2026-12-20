@@ -20,8 +20,6 @@ import { modals } from "@mantine/modals";
 import {
     IconBell,
     IconHistory,
-    IconMailForward,
-    IconMailOff,
     IconSearch,
     IconShieldLock,
     IconUserMinus,
@@ -32,6 +30,7 @@ import {
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import Invitations from "@/components/Invitations";
 import PageHeader from "@/components/PageHeader";
 import { PasswordLink } from "@/components/PasswordLink";
 import RemoveMemberModal from "@/components/RemoveMemberModal";
@@ -43,7 +42,6 @@ import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["UsersPageProps"];
 type User = PageProps["users"][number];
-type Invitation = PageProps["invitations"][number];
 
 const INVITATION_LINK_NOTE = i18n.t("users:index.itWorksOnceFor");
 
@@ -128,7 +126,7 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
         form.post(url.POST("/users"), {
             preserveScroll: true,
             onSuccess: (page) => {
-                // Only a new email is invited; someone who already has an account just joins.
+                // Only in local development, where email goes to a log.
                 const link = page.flash.invitation_link;
                 if (typeof link === "string") setInvitationLink(link);
                 else onDone();
@@ -170,98 +168,6 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
                 </Group>
             </Stack>
         </form>
-    );
-}
-
-function resendInvitation(invitation: Invitation) {
-    router.post(
-        url.POST("/user-creation-requests/{user_creation_request}/email", {
-            params: { path: { user_creation_request: invitation.id } },
-        }),
-        {},
-        {
-            preserveScroll: true,
-            onSuccess: (page) => {
-                const link = page.flash.invitation_link;
-                if (typeof link !== "string") return;
-
-                const id = modals.open({
-                    title: i18n.t("users:index.invitationFor", { email: invitation.email }),
-                    children: (
-                        <PasswordLink
-                            message={i18n.t("users:index.itSOnIts")}
-                            link={link}
-                            note={INVITATION_LINK_NOTE}
-                            onDone={() => modals.close(id)}
-                        />
-                    ),
-                });
-            },
-        },
-    );
-}
-
-function revokeInvitation(invitation: Invitation) {
-    modals.openConfirmModal({
-        title: i18n.t("users:index.revokeTheInvitationTo", { email: invitation.email }),
-        children: i18n.t("users:index.itsLinkStopsWorking"),
-        labels: { confirm: i18n.t("users:index.revoke"), cancel: i18n.t("users:index.cancel") },
-        confirmProps: { color: "red" },
-        onConfirm: () =>
-            router.delete(
-                url.DELETE("/user-creation-requests/{user_creation_request}", {
-                    params: { path: { user_creation_request: invitation.id } },
-                }),
-                { preserveScroll: true },
-            ),
-    });
-}
-
-function Invitations({ invitations }: { invitations: Invitation[] }) {
-    const { t } = useTranslation("users");
-
-    if (invitations.length === 0) return null;
-
-    return (
-        <Paper withBorder radius="sm" p="md">
-            <Stack gap="sm">
-                <Text fw={500} size="sm">
-                    {t("index.invitedNotYetJoined")}
-                </Text>
-                {invitations.map((invitation) => (
-                    <Group key={invitation.id} justify="space-between" wrap="wrap" gap="xs">
-                        <Stack gap={0}>
-                            <Text size="sm">{invitation.email}</Text>
-                            <Text size="xs" c="dimmed">
-                                {t("index.invitedLinkWorksUntil", {
-                                    invitedAt: formatDate(invitation.invited_at),
-                                    expiresAt: formatDate(invitation.expires_at),
-                                })}
-                            </Text>
-                        </Stack>
-                        <Group gap="xs">
-                            <Button
-                                size="xs"
-                                variant="default"
-                                leftSection={<IconMailForward size={14} />}
-                                onClick={() => resendInvitation(invitation)}
-                            >
-                                {t("index.resend")}
-                            </Button>
-                            <Button
-                                size="xs"
-                                variant="subtle"
-                                color="red"
-                                leftSection={<IconMailOff size={14} />}
-                                onClick={() => revokeInvitation(invitation)}
-                            >
-                                {t("index.revoke")}
-                            </Button>
-                        </Group>
-                    </Group>
-                ))}
-            </Stack>
-        </Paper>
     );
 }
 

@@ -1,21 +1,32 @@
 // Tests read what's stored directly, across organizations, to check it.
 #![allow(clippy::disallowed_methods)]
 
-use app::models::{Document, PermissionName, Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User};
+use app::http::invitations::InvitationEmail;
+use app::models::{
+    Document, PermissionName, Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User, UserCreationRequest,
+};
+use app::testing::accept_last_invitation;
 use app::testing::grant;
-use laravel::auth::ResetPasswordEmail;
 use laravel::mail;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
 const PLATFORM: &str = "platform.paperless.test";
 
+/// Who holds the organization's Admin role.
+async fn admins(tenant: &Tenant) -> laravel::Result<Vec<laravel::db::sqlx::types::uuid::Uuid>> {
+    let role = Role::admin(tenant.id).await?.expect("its Admin role");
+    RoleAssignment::query()
+        .filter(RoleAssignment::role_id.eq(role.id) & RoleAssignment::deactivated_at.is_null())
+        .pluck(RoleAssignment::user_id)
+        .await
+}
+
 #[laravel::test]
 async fn platform_admins_create_organizations_ready_to_use(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let admin = User::factory().admin().create().await?;
     let post = |mut body: serde_json::Value| {
-        body["admin_name"] = json!("Ada Lovelace");
         body["admin_email"] = json!("Ada@Acme.Example.com");
         app.post("/platform/tenants")
             .header("Host", PLATFORM)
@@ -49,8 +60,24 @@ async fn platform_admins_create_organizations_ready_to_use(app: Application) -> 
         .expect("the Admin role was created");
     assert!(admin_role.protected);
 
-    // Its first admin has a new account, belongs to it, holds the Admin role, and is emailed a
-    // link to choose a password on the organization's domain.
+    // Its first admin is invited, and has an account, membership and the Admin role only once they
+    // accept.
+    let sent = mail.queued::<InvitationEmail>();
+    assert_eq!(sent.len(), 1);
+    assert!(sent[0].has_to("ada@acme.example.com"));
+    let url = &sent[0].mailable().url;
+    assert!(url.contains("acme.example.com"));
+    assert_eq!(User::query().count().await?, 1, "only the platform admin");
+
+    app.post(format!("/invitations/{}", url.rsplit('/').next().unwrap()))
+        .header("Host", &tenant.domain)
+        .json(json!({
+            "name": "Ada Lovelace",
+            "password": "a-new-password",
+            "password_confirmation": "a-new-password",
+        }))
+        .await
+        .assert_redirect_to("/login");
     let first_admin = User::query()
         .filter(User::email.eq("ada@acme.example.com"))
         .first()
@@ -64,9 +91,6 @@ async fn platform_admins_create_organizations_ready_to_use(app: Application) -> 
             .exists()
             .await?
     );
-    let sent = mail.queued::<ResetPasswordEmail>();
-    assert_eq!(sent.len(), 1);
-    assert!(sent[0].mailable().url.contains("acme.example.com"));
 
     // Slugs and domains are unique, and domains are bare hosts.
     post(json!({ "name": "Acme 2", "slug": "acme", "domain": "acme2.example.com" }))
@@ -98,7 +122,6 @@ async fn the_first_admin_is_optional_and_may_already_have_an_account(app: Applic
             "name": "Globex",
             "slug": "globex",
             "domain": "globex.example.com",
-            "admin_name": "Someone else",
             "admin_email": existing.email.to_uppercase(),
         }))
         .await
@@ -109,29 +132,12 @@ async fn the_first_admin_is_optional_and_may_already_have_an_account(app: Applic
         .first()
         .await?
         .expect("the organization was created");
-    assert!(TenantUser::is_member(tenant.id, existing.id).await?);
-    assert_eq!(User::find_or_fail(existing.id).await?.name, existing.name);
-    assert!(mail.queued::<ResetPasswordEmail>().is_empty());
-
-    // A new account needs a name.
-    app.post("/platform/tenants")
-        .header("Host", PLATFORM)
-        .acting_as(&admin)
-        .json(json!({
-            "name": "Initech",
-            "slug": "initech",
-            "domain": "initech.example.com",
-            "admin_email": "nobody@initech.example.com",
-        }))
+    assert!(!TenantUser::is_member(tenant.id, existing.id).await?);
+    accept_last_invitation(&app, &mail, &tenant.domain)
         .await
-        .assert_unprocessable();
-    assert!(
-        Tenant::query()
-            .filter(Tenant::slug.eq("initech"))
-            .first()
-            .await?
-            .is_none()
-    );
+        .assert_redirect_to("/login");
+    assert!(TenantUser::is_member(tenant.id, existing.id).await?);
+    assert_eq!(admins(&tenant).await?, [existing.id]);
 
     // The first admin is optional: without one, the organization has only its Admin role.
     app.post("/platform/tenants")
@@ -327,6 +333,62 @@ async fn the_admin_role_follows_the_organizations_permissions(app: Application) 
         admin_role.granted_permissions().await?,
         vec![PermissionName::StartWorkflows, PermissionName::ViewUsers]
     );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn platform_admins_resend_and_revoke_any_organizations_invitations(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let admin = User::factory().admin().create().await?;
+    let tenant = Tenant::factory().create().await?;
+    let invite = |email: &str| {
+        app.post(format!("/platform/tenants/{}/invitations", tenant.id))
+            .header("Host", PLATFORM)
+            .acting_as(&admin)
+            .json(json!({ "email": email, "as_admin": true }))
+    };
+    invite("wrong@example.com").await.assert_redirect();
+    let invitation = UserCreationRequest::open_in(tenant.id).await?.remove(0);
+
+    app.get("/platform/tenants")
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .equals("tenants.0.invitations.0.email", "wrong@example.com")
+        .equals("tenants.0.invitations.0.access", "admin");
+
+    app.post(format!("/platform/invitations/{}/email", invitation.id))
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .await
+        .assert_redirect();
+    assert_eq!(mail.queued::<InvitationEmail>().len(), 2);
+
+    for status in [302, 409] {
+        app.delete(format!("/platform/invitations/{}", invitation.id))
+            .header("Host", PLATFORM)
+            .acting_as(&admin)
+            .await
+            .assert_status(status);
+    }
+    assert!(UserCreationRequest::open_in(tenant.id).await?.is_empty());
+
+    // A former admin invited as one gets the role back, though it was switched off.
+    let former = User::factory().create().await?;
+    let role = Role::ensure_admin(tenant.id).await?;
+    role.ensure_assigned(former.id).await?;
+    RoleAssignment::query()
+        .filter(RoleAssignment::user_id.eq(former.id))
+        .update()
+        .deactivated_at(Some(laravel::now().timestamp()))
+        .await?;
+    invite(&former.email).await.assert_redirect();
+    accept_last_invitation(&app, &mail, &tenant.domain)
+        .await
+        .assert_redirect_to("/login");
+    assert_eq!(admins(&tenant).await?, [former.id]);
 
     Ok(())
 }

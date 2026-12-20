@@ -83,14 +83,15 @@ async fn inviting_a_new_email_makes_no_account_until_it_is_accepted(app: Applica
     );
     assert_eq!(sent[0].mailable().inviter, manager.name);
 
-    // The page that invited them gets the link to hand over, and lists the invitation.
+    // The page that invited them lists the invitation, without its link: whoever opens that makes
+    // the account.
     app.get("/users")
         .header("Host", &tenant.domain)
         .acting_as(&manager)
         .with_cookies_from(&invited)
         .await
         .assert_inertia()
-        .flash("invitation_link", &url)
+        .missing_flash("invitation_link")
         .has_count("invitations", 1)
         .equals("invitations.0.email", "ada@example.com");
 
@@ -244,10 +245,12 @@ async fn an_email_that_got_an_account_meanwhile_just_joins(app: Application) -> 
         .assert_inertia()
         .equals("invitation.has_account", true);
 
-    // Whatever's sent, the account keeps its name and password.
+    // Whatever else is sent, the account keeps its name and password.
+    let mut accepting = new_account("Someone else");
+    accepting["current_password"] = json!("password");
     app.post("/invitations/the-token")
         .header("Host", &tenant.domain)
-        .json(new_account("Someone else"))
+        .json(accepting)
         .await
         .assert_redirect_to("/login");
 
@@ -465,12 +468,12 @@ async fn an_existing_account_joins_without_names_and_cant_change_them(app: Appli
     // The link alone doesn't prove it's them, so it sets nothing on their account.
     app.post("/invitations/the-token")
         .header("Host", &tenant.domain)
-        .json(json!({ "aliases": [{ "code": "dv", "name": "Mallory" }] }))
+        .json(json!({ "aliases": [{ "code": "dv", "name": "Mallory" }], "current_password": "password" }))
         .await
         .assert_invalid(&["aliases.dv"]);
     app.post("/invitations/the-token")
         .header("Host", &tenant.domain)
-        .json(json!({}))
+        .json(json!({ "current_password": "password" }))
         .await
         .assert_redirect();
     assert!(UserAlias::of(ada.id).await?.is_empty());

@@ -33,8 +33,9 @@ const CHANGED: &str = "changed while it was being checked";
 /// How many times to retry a write when the document keeps changing underneath us.
 const WRITE_ATTEMPTS: usize = 3;
 
-/// Checks a stored file's size, records its hash, and hands it to the malware scanner, or refuses
-/// a document over the size limit. Does nothing to uploads that are already settled or being scanned.
+/// Copies a file that arrived to a key of its own, and checks and keeps the copy: the upload link
+/// goes on working until it expires, so the file under its key could be replaced after its checks.
+/// Does nothing to uploads that are already settled or being scanned.
 pub async fn finish(document: Document) -> laravel::Result<()> {
     if document.upload_ended.is_some()
         || document.deleted_at.is_some()
@@ -46,7 +47,28 @@ pub async fn finish(document: Document) -> laravel::Result<()> {
     // It's read by its key, so the key must be in its own organization's folder.
     document.ensure_stored_in_its_folder()?;
 
-    let mut file = storage::read_stream(&document.storage_key).await?;
+    let (document_id, tenant_id, upload_key) = (document.id, document.tenant_id, document.storage_key.clone());
+    let key = document.checked_key()?;
+    storage::copy(&upload_key, &key).await?;
+    let checked = check(document, &key).await;
+
+    // The document may keep the copy even when a later step failed, so ask it rather than `checked`.
+    let kept = Document::scoped(tenant_id)
+        .filter(Document::id.eq(document_id) & Document::storage_key.eq(&key))
+        .exists()
+        .await?;
+    let unused = if kept { &upload_key } else { &key };
+    if let Err(error) = storage::delete(unused).await {
+        tracing::warn!(key = unused, %error, "Couldn't remove an upload's unused copy");
+    }
+
+    checked
+}
+
+/// Checks the size of the copy of an upload at `key`, records its hash, and hands it to the malware
+/// scanner as the document's file, or refuses a document over the size limit.
+async fn check(document: Document, key: &str) -> laravel::Result<()> {
+    let mut file = storage::read_stream(key).await?;
     let size_bytes = i64::try_from(file.metadata.size).map_err(|_| laravel::abort(StatusCode::PAYLOAD_TOO_LARGE))?;
 
     // The upload link was signed for the declared size, so storage refuses any other. A
@@ -76,32 +98,27 @@ pub async fn finish(document: Document) -> laravel::Result<()> {
         "Document integrity calculated"
     );
 
-    let (document_id, tenant_id, kind, key) = (
-        document.id,
-        document.tenant_id,
-        document.kind,
-        document.storage_key.clone(),
-    );
+    let (document_id, tenant_id, kind) = (document.id, document.tenant_id, document.kind);
 
     // Without a scanner, development completes uploads unscanned; production keeps them waiting
     // for one, unusable, and the scan job tells ops why.
     let scanner = laravel::resolve::<Scanner>().await?;
     if !scanner.is_configured() && !laravel::config().app.env.is_production() {
-        let (size_bytes, sha256, removed) = match inspect(&document, &sha256).await? {
+        let (size_bytes, sha256, removed) = match inspect(&document, key, &sha256).await? {
             Inspection::Refused(reason) => return refuse(document, reason).await,
-            Inspection::Passed(cleaned) => store_cleaned(&key, cleaned, size_bytes, sha256).await?,
+            Inspection::Passed(cleaned) => store_cleaned(key, cleaned, size_bytes, sha256).await?,
         };
         let uploader = document.created_by_user_id;
         let filename = document.original_filename.clone();
-        if !complete_upload(document, size_bytes, sha256).await? {
+        if !complete_upload(document, key, size_bytes, sha256).await? {
             tracing::info!(key, "Document already completed");
             return Ok(());
         }
         tell_about_removed(uploader, &filename, &removed).await?;
-        return announce(document_id, tenant_id, kind, &key).await;
+        return announce(document_id, tenant_id, kind, key).await;
     }
 
-    if !await_scan(document, size_bytes, sha256).await? {
+    if !await_scan(document, key, size_bytes, sha256).await? {
         tracing::info!(key, "Document already being scanned");
         return Ok(());
     }
@@ -156,7 +173,7 @@ pub async fn finish_scan(document: Document, scan: Scan) -> laravel::Result<()> 
     match scan.verdict {
         Verdict::Clean => {
             let size_bytes = document.size_bytes.unwrap_or_default();
-            let (size_bytes, sha256, removed) = match inspect(&document, &scan.sha256).await? {
+            let (size_bytes, sha256, removed) = match inspect(&document, &key, &scan.sha256).await? {
                 Inspection::Refused(reason) => return refuse(document, reason).await,
                 Inspection::Passed(cleaned) => store_cleaned(&key, cleaned, size_bytes, scan.sha256).await?,
             };
@@ -191,14 +208,14 @@ enum Inspection {
 }
 
 /// Checks in the sandbox that a document is a PDF it can take, and strips its active content;
-/// signatures and logos are inspected by their own listeners once they're announced. The file is
-/// read again, and refused if it isn't the one hashed on arrival.
-async fn inspect(document: &Document, sha256: &str) -> laravel::Result<Inspection> {
+/// signatures and logos are inspected by their own listeners once they're announced. The file at
+/// `key` is read again, and refused if it isn't the one hashed on arrival.
+async fn inspect(document: &Document, key: &str, sha256: &str) -> laravel::Result<Inspection> {
     if document.kind != DocumentKind::Document {
         return Ok(Inspection::Passed(None));
     }
 
-    let bytes = storage::get(&document.storage_key).await?;
+    let bytes = storage::get(key).await?;
     let mut hasher = Sha256::new();
     hasher.update(&bytes);
     if hex(hasher) != sha256 {
@@ -483,17 +500,23 @@ pub async fn abandon(document: Document) -> laravel::Result<()> {
     Ok(())
 }
 
-/// Records the upload's size and hash, and marks it complete. Returns `false` if another
+/// Records the checked copy's key, size and hash, and marks the upload complete. Returns `false` if another
 /// delivery of the webhook already completed it, or the document no longer exists.
 ///
 /// The write is a compare-and-swap on the document's version, so a duplicate webhook can't
 /// complete the upload twice. If something else changed the document between loading it and
 /// writing (a rename, say), the write misses. Reload and try again, unless the fresh copy shows
 /// the upload already completed.
-pub async fn complete_upload(mut document: Document, size_bytes: i64, sha256: String) -> laravel::Result<bool> {
+pub async fn complete_upload(
+    mut document: Document,
+    key: &str,
+    size_bytes: i64,
+    sha256: String,
+) -> laravel::Result<bool> {
     for _ in 0..WRITE_ATTEMPTS {
         let changed = document
             .versioned_update()
+            .storage_key(key.to_string())
             .size_bytes(Some(size_bytes))
             .sha256(Some(sha256.clone()))
             .upload_ended(Some(laravel::now()))
@@ -518,12 +541,13 @@ pub async fn complete_upload(mut document: Document, size_bytes: i64, sha256: St
     laravel::abort!(StatusCode::CONFLICT);
 }
 
-/// Records the checked upload's size and hash and marks it waiting for its scan. Returns `false`
+/// Records the checked copy's key, size and hash and marks the upload waiting for its scan. Returns `false`
 /// if it was settled or handed to the scanner meanwhile. Retries when a rename lands in between.
-async fn await_scan(mut document: Document, size_bytes: i64, sha256: String) -> laravel::Result<bool> {
+async fn await_scan(mut document: Document, key: &str, size_bytes: i64, sha256: String) -> laravel::Result<bool> {
     for _ in 0..WRITE_ATTEMPTS {
         let changed = document
             .versioned_update()
+            .storage_key(key.to_string())
             .size_bytes(Some(size_bytes))
             .sha256(Some(sha256.clone()))
             .scan_status(ScanStatus::Pending)

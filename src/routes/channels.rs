@@ -1,3 +1,4 @@
+use crate::impersonation::{self, IMPERSONATOR_SESSION_KEY};
 use crate::live_updates;
 use crate::models::{TenantUser, User};
 use laravel::broadcast::{Channels, Member};
@@ -13,12 +14,14 @@ pub fn routes(channels: &mut Channels) {
     channels.presence("tenants.{tenant}.workflows", tenant_members_channel);
 }
 
-/// Each user's notifications are for them alone.
+/// Each user's notifications are for them alone. They come from every organization they belong to,
+/// so whoever impersonates them in one doesn't get them.
 async fn own_user_channel(
     Params(user_id): Params<uuid::Uuid>,
     user: Authenticated<User>,
+    session: Session,
 ) -> laravel::Result<Option<Member>> {
-    if user.id != user_id || user.is_disabled() {
+    if user.id != user_id || user.is_disabled() || session.has(IMPERSONATOR_SESSION_KEY) {
         return Ok(None);
     }
 
@@ -30,8 +33,12 @@ async fn own_user_channel(
 async fn tenant_members_channel(
     Params(tenant_id): Params<uuid::Uuid>,
     user: Authenticated<User>,
+    session: Session,
 ) -> laravel::Result<Option<Member>> {
-    if user.is_disabled() || !TenantUser::is_member(tenant_id, user.id).await? {
+    if user.is_disabled()
+        || !impersonation::reaches(&session, Some(tenant_id))
+        || !TenantUser::is_member(tenant_id, user.id).await?
+    {
         return Ok(None);
     }
 

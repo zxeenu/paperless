@@ -13,11 +13,12 @@ use crate::http::handlers::platform::TenantOption;
 use crate::http::handlers::platform::features::{LastChange, latest_changes};
 use crate::http::handlers::platform::tenant_logos;
 use crate::http::handlers::roles::{PermissionOption, all_permission_options};
+use crate::http::invitations::InvitationListItem;
 use crate::models::dynamic_tenant_config::tenant_rule_items;
 use crate::models::{ConfigRuleItem, Language, PlatformConfigRule, TenantConfigRule};
 use crate::models::{
     Document, FeatureChange, PermissionName, Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User,
-    UserSignatureDocument,
+    UserCreationRequest, UserSignatureDocument,
 };
 
 #[laravel::query]
@@ -49,6 +50,8 @@ pub struct PlatformTenantListItem {
     /// Served on the platform domain, since the organization's own `/organization/logo` isn't.
     pub logo_url: Option<String>,
     pub member_count: u64,
+    /// Its invitations waiting to be accepted, soonest to expire first.
+    pub invitations: Vec<InvitationListItem>,
     /// Whether it holds documents or signatures, which stop it being deleted.
     pub has_documents: bool,
     /// The permissions the organization's roles and grants may use.
@@ -110,6 +113,13 @@ pub async fn handler(
         .filter(TenantUser::tenant_id.is_in(&tenant_ids))
         .pluck(TenantUser::tenant_id)
         .await?;
+    let mut invitations: HashMap<uuid::Uuid, Vec<InvitationListItem>> = HashMap::new();
+    for invitation in UserCreationRequest::open_in_any(&tenant_ids).await? {
+        invitations
+            .entry(invitation.tenant_id)
+            .or_default()
+            .push(invitation.into());
+    }
     // The platform's page lists every organization.
     let allowances = TenantPermission::unscoped()
         .filter(TenantPermission::tenant_id.is_in(&tenant_ids) & TenantPermission::deleted_at.is_null())
@@ -166,6 +176,7 @@ pub async fn handler(
                     .logo_document_id
                     .map(|document_id| format!("{}?v={document_id}", tenant_logos::show_action::path(&tenant))),
                 member_count: members.iter().filter(|tenant_id| **tenant_id == tenant.id).count() as u64,
+                invitations: invitations.remove(&tenant.id).unwrap_or_default(),
                 has_documents: with_documents.contains(&tenant.id),
                 permissions: PermissionName::ALL
                     .into_iter()

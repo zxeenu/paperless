@@ -76,7 +76,8 @@ impl Trigger {
 /// [`sign`], keeping a [`DocumentWorkflowSigningAttempt`] of how it went. A failure nothing will
 /// try again is [given up](give_up) on.
 pub async fn attempt(workflow_id: uuid::Uuid, trigger: Trigger) -> laravel::Result<()> {
-    let outcome = sign(workflow_id).await;
+    // Boxed: its state is large enough to overflow the stack of a retry under the web middleware.
+    let outcome = Box::pin(sign(workflow_id)).await;
     let (succeeded, error) = match &outcome {
         Ok(false) => return Ok(()),
         Ok(true) => (true, None),

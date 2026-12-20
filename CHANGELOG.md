@@ -97,6 +97,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- `POST /users` always sends an invitation, also to someone who already has an account, who used to join at once; the answer no longer tells the inviter which. Accepting with an existing account needs its password (`current_password` on `POST /invitations/{token}`), counted with sign-in's tries per email.
+- Platform admins invite people too: `POST /platform/tenants/{tenant}/invitations` (optionally `as_admin`) replaces `POST /platform/users/{user}/memberships`, a new organization's first admin is invited (`admin_name` is gone from `POST /platform/tenants`), and the platform can resend and revoke any open invitation.
+- Reactivating a removed member (`POST /users/{user}/membership`) sends an invitation; their membership, roles and direct grants come back when they accept.
+- `user_creation_requests` has an `access` column (`member`, `admin` or `former`), added to its create migration: run `migrate:fresh` locally.
+- Someone with an open invitation can reset their password on that organization's domain.
 - Landing page: the tour follows one approval in four steps plus its signed copy, with screenshots in English and Dhivehi behind a switch (`Tour`, `public/images/{en,dv}/`, replacing `public/images/*.jpg`). Copy brought up to date: no self-hosting claims, the seal in the digital signatures answer, and Dhivehi screens described as a preview.
 - `scripts/screenshots.mjs` runs the workflow in English and Dhivehi as ordinary members of its own organization, Kashikeyo Trading, and saves every screenshot and the finished landing page to the ignored `screenshots/`. `ORG_URL` and `ADMIN_EMAIL` are gone.
 - Handlers and middleware take the organization as an argument, `CurrentTenant(tenant): CurrentTenant` (`src/tenancy.rs`), which `identify_tenant` now loads once per request, instead of calling `current_tenant_id()` and raising their own error. A domain that isn't an organization's is always `404` (some routes answered `500`); `Option<CurrentTenant>` is for routes that also work without one.
@@ -162,6 +167,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Security: an impersonated session works only in the organization it was started in (`impersonated_tenant_id` in the session, `confine_impersonation` on the Web and Platform groups, and the channel checks); it used to open every organization the person belongs to. Impersonations under way at deploy are signed out.
+- Security: the invitation link is no longer shown to the inviter (`invitation_link` is flashed in local development only), who could have made the invited person's account with it.
+- Security: `uploads::finish` checks and keeps a copy of each upload under a new key (`Document::checked_key`), so a file can't be replaced through its upload link after its malware scan.
+- Security: sign-up codes are limited to 5 tries each and 30 an hour per email with `rate_limit`, rather than a count in the session that simultaneous requests could pass.
 - PDFs on the review page drew Thaana vowel signs and some punctuation out of place when the page was in Dhivehi: the canvas (`PdfReviewViewer`) took the page's right-to-left direction.
 - Approval timelines show the "identity confirmed" shield beside the name again instead of "…", and translate the approved and skipped level badges (`ApprovalTimeline`).
 - Enter submits the approve dialog on a workflow's review page, which opens with the focus on the code or password, or on the approve button when neither is asked for.

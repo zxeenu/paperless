@@ -32,6 +32,7 @@ import {
     IconSearch,
     IconShieldLock,
     IconTrash,
+    IconUserPlus,
 } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -39,6 +40,7 @@ import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import { configRoutes } from "@/components/ConfigRow";
 import ConfigRuleRow from "@/components/ConfigRuleRow";
 import { EnglishText } from "@/components/EnglishText";
+import Invitations, { showInvitationLink } from "@/components/Invitations";
 import LogoForm from "@/components/LogoForm";
 import PageHeader from "@/components/PageHeader";
 import { PermissionBadge, PermissionLabel } from "@/components/PermissionLabel";
@@ -56,7 +58,7 @@ type TenantRole = Tenant["roles"][number];
 
 type Dialog =
     | { kind: "permissions" | "copy" | "details" | "logo"; tenant: Tenant }
-    | { kind: "roles" | "features" | "settings"; tenantId: string }
+    | { kind: "roles" | "features" | "settings" | "invitations"; tenantId: string }
     | { kind: "new" }
     | null;
 
@@ -85,7 +87,6 @@ function TenantForm({
         slug: tenant?.slug ?? "",
         domain: tenant?.domain ?? "",
         permissions: options.map((option) => option.name),
-        admin_name: "",
         admin_email: "",
     });
     const [slugTouched, setSlugTouched] = useState(tenant !== null);
@@ -95,9 +96,7 @@ function TenantForm({
         const visit = { preserveScroll: true, onSuccess: onDone };
 
         if (tenant) {
-            form.transform(
-                ({ permissions: _, admin_name: _name, admin_email: _email, ...details }) => details,
-            );
+            form.transform(({ permissions: _, admin_email: _email, ...details }) => details);
             form.patch(
                 url.PATCH("/platform/tenants/{tenant}", {
                     params: { path: { tenant: tenant.id } },
@@ -105,13 +104,19 @@ function TenantForm({
                 visit,
             );
         } else {
-            // The first admin is optional, so empty fields are left out.
-            form.transform(({ admin_name, admin_email, ...details }) => ({
+            // The first admin is optional, so an empty field is left out.
+            form.transform(({ admin_email, ...details }) => ({
                 ...details,
-                admin_name: admin_name.trim() || null,
                 admin_email: admin_email.trim() || null,
             }));
-            form.post(url.POST("/platform/tenants"), visit);
+            form.post(url.POST("/platform/tenants"), {
+                preserveScroll: true,
+                onSuccess: (page) => {
+                    onDone();
+                    const email = form.data.admin_email.trim();
+                    showInvitationLink(page.flash, email, t("index.theInvitationIsOn"));
+                },
+            });
         }
     }
 
@@ -165,15 +170,6 @@ function TenantForm({
                             {t("index.theyGetTheOrganization")}
                         </Text>
                         <TextInput
-                            label={t("index.name")}
-                            description={t("index.neededOnlyForSomeone")}
-                            value={form.data.admin_name}
-                            onChange={(event) =>
-                                form.setData("admin_name", event.currentTarget.value)
-                            }
-                            error={form.errors.admin_name}
-                        />
-                        <TextInput
                             label={t("index.email")}
                             type="email"
                             value={form.data.admin_email}
@@ -212,6 +208,57 @@ function TenantForm({
                     </Button>
                     <Button type="submit" loading={form.processing}>
                         {tenant ? t("index.saveOrganization") : t("index.createOrganization")}
+                    </Button>
+                </Group>
+            </Stack>
+        </form>
+    );
+}
+
+function InviteForm({ tenant }: { tenant: Tenant }) {
+    const { t } = useTranslation("platform");
+
+    const form = useForm({ email: "", as_admin: tenant.member_count === 0 });
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.post(
+            url.POST("/platform/tenants/{tenant}/invitations", {
+                params: { path: { tenant: tenant.id } },
+            }),
+            {
+                preserveScroll: true,
+                onSuccess: (page) => {
+                    const email = form.data.email.trim();
+                    form.setData("email", "");
+                    showInvitationLink(page.flash, email, t("index.theInvitationIsOn"));
+                },
+            },
+        );
+    }
+
+    return (
+        <form onSubmit={submit}>
+            <Stack gap="md">
+                <TextInput
+                    label={t("index.email")}
+                    description={t("index.theyJoinOnceThey")}
+                    type="email"
+                    required
+                    data-autofocus
+                    value={form.data.email}
+                    onChange={(event) => form.setData("email", event.currentTarget.value)}
+                    error={form.errors.email}
+                />
+                <Checkbox
+                    label={t("index.inviteAsAdmin")}
+                    description={t("index.adminsHoldTheProtected")}
+                    checked={form.data.as_admin}
+                    onChange={(event) => form.setData("as_admin", event.currentTarget.checked)}
+                />
+                <Group justify="flex-end">
+                    <Button type="submit" loading={form.processing}>
+                        {t("index.invite")}
                     </Button>
                 </Group>
             </Stack>
@@ -576,6 +623,10 @@ export default function PlatformTenantsIndex(props: PageProps) {
         dialog?.kind === "settings"
             ? props.tenants.find((tenant) => tenant.id === dialog.tenantId)
             : undefined;
+    const invitationsTenant =
+        dialog?.kind === "invitations"
+            ? props.tenants.find((tenant) => tenant.id === dialog.tenantId)
+            : undefined;
     const [search, setSearch] = useState(props.filters.search);
     const searchLater = useDebouncedCallback((term: string) => {
         router.get(url.GET("/platform/tenants"), term.trim() ? { search: term.trim() } : {}, {
@@ -596,6 +647,12 @@ export default function PlatformTenantsIndex(props: PageProps) {
                     label: t("index.editDetails"),
                     icon: <IconPencil size={16} />,
                     run: (tenant) => setDialog({ kind: "details", tenant }),
+                },
+                {
+                    key: "invitations",
+                    label: t("index.invitePeople"),
+                    icon: <IconUserPlus size={16} />,
+                    run: (tenant) => setDialog({ kind: "invitations", tenantId: tenant.id }),
                 },
                 {
                     key: "logo",
@@ -829,6 +886,21 @@ export default function PlatformTenantsIndex(props: PageProps) {
                     />
                 )}
             </Modal>
+
+            <Drawer
+                opened={dialog?.kind === "invitations"}
+                onClose={close}
+                position="right"
+                size="md"
+                title={t("index.inviteTo", { name: invitationsTenant?.name ?? "" })}
+            >
+                {invitationsTenant && (
+                    <Stack gap="lg">
+                        <InviteForm key={invitationsTenant.id} tenant={invitationsTenant} />
+                        <Invitations invitations={invitationsTenant.invitations} platform />
+                    </Stack>
+                )}
+            </Drawer>
 
             <Drawer
                 opened={dialog?.kind === "roles"}

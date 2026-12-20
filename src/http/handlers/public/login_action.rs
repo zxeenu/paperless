@@ -51,8 +51,8 @@ pub async fn handler(auth: Auth<User>, session: Session, login: ValidRequest<Log
 
     // Many addresses trying one account. Counted before the password is checked, so requests sent
     // at once don't all get in under the limit.
-    let account_key = format!("login-account:{email}");
-    rate_limit::attempt(&account_key, Limit::per_hour(20)).await??;
+    let account_key = account_key(&email);
+    rate_limit::attempt(&account_key, account_limit()).await??;
 
     // Checked without signing in, so someone with two-factor isn't signed in until their code.
     let user = match auth.validate(&login.email, &login.password).await? {
@@ -86,6 +86,15 @@ pub async fn handler(auth: Auth<User>, session: Session, login: ValidRequest<Log
     auth.login(&user).remember(login.remember).await?;
 
     home(&user, &login.request().host()).await
+}
+
+/// What tries at an account's password are counted under, wherever they come from.
+pub fn account_key(email: &str) -> String {
+    format!("login-account:{email}")
+}
+
+pub fn account_limit() -> Limit {
+    Limit::per_hour(20)
 }
 
 /// Where someone goes once signed in: the page they were trying to reach, or else their home.

@@ -1,5 +1,5 @@
 use laravel::auth::{Authenticated, Authorizable};
-use laravel::http::{Request, StatusCode};
+use laravel::http::Request;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
 use route_macros::post;
@@ -27,15 +27,15 @@ pub async fn handler(
 ) -> laravel::Result<HttpResponse> {
     viewer.authorize(UserPolicy::manage, ()).await?;
 
-    if !invitation.is_open() {
-        laravel::abort!(StatusCode::CONFLICT, crate::tr!("users.thisInvitationWasAlready"));
-    }
+    invitation.ensure_open()?;
 
     let tenant = Tenant::find_or_fail(invitation.tenant_id).await?;
     let token = invitation.renew().await?;
     let link = send_invitation(&invitation, &token, &tenant, &viewer, &request.url()).await?;
 
-    inertia.flash(INVITATION_LINK, link);
+    if let Some(link) = link {
+        inertia.flash(INVITATION_LINK, link);
+    }
     Ok(inertia
         .flash(
             "message",

@@ -954,7 +954,7 @@ async fn starting_while_impersonating_records_the_real_user(app: Application) ->
     app.post(format!("/workflows/{}/start", workflow.id))
         .header("Host", &tenant.domain)
         .acting_as(&user)
-        .with_session(serde_json::json!({ "impersonator_id": impersonator.id }))
+        .with_session(serde_json::json!({ "impersonator_id": impersonator.id, "impersonated_tenant_id": tenant.id }))
         .await
         .assert_ok();
 

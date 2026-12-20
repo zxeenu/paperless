@@ -1,4 +1,4 @@
-use app::models::{Tenant, TenantUser, User};
+use app::models::{Tenant, TenantUser, User, UserCreationRequest};
 use laravel::auth::ResetPasswordEmail;
 use laravel::mail;
 use laravel::testing::prelude::*;
@@ -162,6 +162,38 @@ async fn asking_for_links_is_rate_limited(app: Application) -> laravel::Result<(
         .json(json!({ "email": "nobody@example.com" }))
         .await
         .assert_status(429);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn someone_invited_resets_their_password_where_theyre_invited(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let acme = Tenant::factory().create().await?;
+    let invited = User::factory().create().await?;
+    UserCreationRequest::factory()
+        .for_tenant(acme.id)
+        .state({
+            let email = invited.email.clone();
+            move |invitation, _| invitation.email(email.clone())
+        })
+        .create()
+        .await?;
+
+    // Accepting needs their password, and they may belong nowhere else.
+    app.post("/forgot-password")
+        .header("Host", &acme.domain)
+        .json(json!({ "email": invited.email }))
+        .await
+        .assert_redirect_to("/forgot-password");
+    let sent = mail.queued::<ResetPasswordEmail>();
+    assert_eq!(sent.len(), 1);
+    app.post("/reset-password")
+        .header("Host", &acme.domain)
+        .json(new_password(&sent[0].mailable().token, &invited.email))
+        .await
+        .assert_redirect_to("/login");
+    assert!(!TenantUser::is_member(acme.id, invited.id).await?);
 
     Ok(())
 }
