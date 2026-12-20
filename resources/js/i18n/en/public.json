@@ -343,7 +343,7 @@
     },
     "verifyPdf": {
         "title": "Check a signed PDF",
-        "description": "Find out whether a PDF is a signed copy Paperless issued once its approval finished.",
+        "description": "Find out whether a PDF is a signed copy Paperless issued once its approval finished. Use the copy downloaded from Paperless.",
         "isASignedCopy": "This is a signed copy Paperless issued. Its approval finished on {{approvedAt}}.",
         "notASignedCopy": "Paperless didn't issue this file as a signed copy. Any change to a copy, even saving it again, means it won't match.",
         "signedIn": "Signed in to this organization?",
