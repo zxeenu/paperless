@@ -19,9 +19,6 @@ const PagesForNoLayout = [
     "Landing",
     "FindOrganization",
 ];
-// Sign-up pages bring their own layout.
-const isWithoutLayout = (page: string) =>
-    PagesForNoLayout.includes(page) || page.startsWith("Registration/");
 ```
 
 Every other page renders inside `AppLayout`: the header, the sidebar and the notification bell, all of which assume someone is signed in. So:
@@ -140,7 +137,7 @@ pub async fn handler(request: Request) -> laravel::Result<Page> { /* … */ }
 
 ### 2. `PagesForNoLayout`
 
-Add the page's name to `PagesForNoLayout` in `resources/js/app.tsx`. Pages under `Registration/` are already excluded, and use `RegistrationLayout` themselves.
+Add the page's name to `PagesForNoLayout` in `resources/js/app.tsx`. Signing up and the public PDF check on the platform's domain aren't pages of their own: their routes render `Landing` with a prop saying what's open over it (`Shutters`).
 
 ### 3. The component
 

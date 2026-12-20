@@ -15030,7 +15030,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/RegistrationAccountProps"
+                                    "$ref": "#/components/schemas/LandingPageProps"
                                 }
                             }
                         }
@@ -15530,7 +15530,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/RegistrationOrganizationProps"
+                                    "$ref": "#/components/schemas/LandingPageProps"
                                 }
                             }
                         }
@@ -15540,7 +15540,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/RegistrationOrganizationProps"
+                                    "$ref": "#/components/schemas/LandingPageProps"
                                 }
                             }
                         }
@@ -15932,7 +15932,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/RegistrationVerifyProps"
+                                    "$ref": "#/components/schemas/LandingPageProps"
                                 }
                             }
                         }
@@ -15942,7 +15942,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/RegistrationVerifyProps"
+                                    "$ref": "#/components/schemas/LandingPageProps"
                                 }
                             }
                         }
@@ -28020,6 +28020,17 @@
                     "verifying": {
                         "type": "boolean",
                         "description": "Whether the PDF checker is open over the page, as it is at `/verify`."
+                    },
+                    "registering": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/RegistrationStep"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "The step of signing up open over the page, as it is at `/register` and the steps after it."
                     }
                 },
                 "required": ["demo_url", "registration_open", "verifying"]
@@ -30627,48 +30638,66 @@
                 },
                 "required": ["notifications", "unread_count"]
             },
-            "RegistrationAccountProps": {
-                "type": "object",
-                "properties": {
-                    "name": {
-                        "type": ["string", "null"],
-                        "description": "From a sign-up already started in this session, so going back keeps what was typed."
-                    },
-                    "email": {
-                        "type": ["string", "null"]
-                    }
-                }
-            },
-            "RegistrationOrganizationProps": {
-                "type": "object",
-                "properties": {
-                    "platform_domain": {
-                        "type": "string",
-                        "description": "The domain organizations get a subdomain of, such as `paperless.example.com`."
-                    },
-                    "dhivehi": {
-                        "anyOf": [
-                            {
-                                "$ref": "#/components/schemas/AliasField"
+            "RegistrationStep": {
+                "oneOf": [
+                    {
+                        "type": "object",
+                        "properties": {
+                            "step": {
+                                "type": "string",
+                                "const": "account"
                             },
-                            {
-                                "type": "null"
+                            "name": {
+                                "type": ["string", "null"]
+                            },
+                            "email": {
+                                "type": ["string", "null"]
                             }
-                        ],
-                        "description": "Dhivehi, offered to work in from the start, while the platform has it turned on."
+                        },
+                        "required": ["step"],
+                        "description": "Who you are, from a sign-up already started in this session, so going back keeps what was typed."
+                    },
+                    {
+                        "type": "object",
+                        "properties": {
+                            "step": {
+                                "type": "string",
+                                "const": "verify"
+                            },
+                            "email": {
+                                "type": "string"
+                            }
+                        },
+                        "required": ["step", "email"],
+                        "description": "The code proving the address it was sent to."
+                    },
+                    {
+                        "type": "object",
+                        "properties": {
+                            "step": {
+                                "type": "string",
+                                "const": "organization"
+                            },
+                            "platform_domain": {
+                                "type": "string",
+                                "description": "The domain organizations get a subdomain of, such as `paperless.example.com`."
+                            },
+                            "dhivehi": {
+                                "anyOf": [
+                                    {
+                                        "$ref": "#/components/schemas/AliasField"
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ],
+                                "description": "Dhivehi, offered to work in from the start, while the platform has it turned on."
+                            }
+                        },
+                        "required": ["step", "platform_domain"]
                     }
-                },
-                "required": ["platform_domain"]
-            },
-            "RegistrationVerifyProps": {
-                "type": "object",
-                "properties": {
-                    "email": {
-                        "type": "string",
-                        "description": "Where the code was sent."
-                    }
-                },
-                "required": ["email"]
+                ],
+                "description": "A step of signing up, with what its form needs."
             },
             "RemoveMemberRequest": {
                 "type": "object",

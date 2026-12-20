@@ -39,9 +39,6 @@ const PagesForNoLayout = [
 // The marketing pages (the landing page, and the public PDF check in its style) don't show the
 // platform's banner; every other page does.
 const WithoutBanner = ["Landing", "Verify"];
-// Sign-up pages bring their own layout.
-const isWithoutLayout = (page: string) =>
-    PagesForNoLayout.includes(page) || page.startsWith("Registration/");
 const queryClient = new QueryClient();
 // Faseyha first, so Thaana has its own face and Latin text falls through to the usual one. Taller
 // lines, so the marks above and below the letters aren't cut off where a box clips its content.
@@ -102,7 +99,11 @@ router.on("before", (event) => {
 void createInertiaApp({
     serverHead: true,
     layout: (page) =>
-        WithoutBanner.includes(page) ? undefined : isWithoutLayout(page) ? PublicLayout : AppLayout,
+        WithoutBanner.includes(page)
+            ? undefined
+            : PagesForNoLayout.includes(page)
+              ? PublicLayout
+              : AppLayout,
     progress: {
         color: "#F53003",
     },

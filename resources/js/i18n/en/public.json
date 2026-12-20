@@ -11,7 +11,6 @@
         "yourDocumentsAtYour": "Your documents, at your own address.",
         "threeShortStepsThen": "Three short steps, then you're signed in to your organization and ready to upload your first document.",
         "everySignedCopyIncludes": "Every signed copy includes a full audit trail and the original's SHA-256.",
-        "home": "Home",
         "back": "Back",
         "stepOf": "Step {{step}} of {{total}}",
         "signIn": "Sign in",

@@ -3406,6 +3406,8 @@ export interface components {
             registration_open: boolean;
             /** @description Whether the PDF checker is open over the page, as it is at `/verify`. */
             verifying: boolean;
+            /** @description The step of signing up open over the page, as it is at `/register` and the steps after it. */
+            registering?: components["schemas"]["RegistrationStep"] | null;
         };
         /**
          * @description Which way a language's text runs.
@@ -4395,21 +4397,27 @@ export interface components {
             /** Format: uint64 */
             unread_count: number;
         };
-        RegistrationAccountProps: {
-            /** @description From a sign-up already started in this session, so going back keeps what was typed. */
-            name?: string | null;
-            email?: string | null;
-        };
-        RegistrationOrganizationProps: {
-            /** @description The domain organizations get a subdomain of, such as `paperless.example.com`. */
-            platform_domain: string;
-            /** @description Dhivehi, offered to work in from the start, while the platform has it turned on. */
-            dhivehi?: components["schemas"]["AliasField"] | null;
-        };
-        RegistrationVerifyProps: {
-            /** @description Where the code was sent. */
-            email: string;
-        };
+        /** @description A step of signing up, with what its form needs. */
+        RegistrationStep:
+            | {
+                  /** @constant */
+                  step: "account";
+                  name?: string | null;
+                  email?: string | null;
+              }
+            | {
+                  /** @constant */
+                  step: "verify";
+                  email: string;
+              }
+            | {
+                  /** @constant */
+                  step: "organization";
+                  /** @description The domain organizations get a subdomain of, such as `paperless.example.com`. */
+                  platform_domain: string;
+                  /** @description Dhivehi, offered to work in from the start, while the platform has it turned on. */
+                  dhivehi?: components["schemas"]["AliasField"] | null;
+              };
         RemoveMemberRequest: {
             /**
              * @description Who signs in their place in running workflows they still have to sign. Workflows left out
@@ -18528,7 +18536,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RegistrationAccountProps"];
+                    "application/json": components["schemas"]["LandingPageProps"];
                 };
             };
             /** @description The request failed. */
@@ -18982,7 +18990,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RegistrationOrganizationProps"];
+                    "application/json": components["schemas"]["LandingPageProps"];
                 };
             };
             302: {
@@ -18990,7 +18998,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RegistrationOrganizationProps"];
+                    "application/json": components["schemas"]["LandingPageProps"];
                 };
             };
             /** @description The request failed. */
@@ -19342,7 +19350,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RegistrationVerifyProps"];
+                    "application/json": components["schemas"]["LandingPageProps"];
                 };
             };
             302: {
@@ -19350,7 +19358,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RegistrationVerifyProps"];
+                    "application/json": components["schemas"]["LandingPageProps"];
                 };
             };
             /** @description The request failed. */

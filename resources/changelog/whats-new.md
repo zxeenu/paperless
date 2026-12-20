@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Creating an organization now opens over the home page, step by step, and closing it takes you back to where you were.
+
 - New organizations can choose to work in Dhivehi as they sign up, giving their names in Dhivehi and choosing Dhivehi audit trails and notifications, ready from the first day.
 
 - When your organization uses more than one language, people you invite give their name in each as they create their account, so they're ready to sign straight away.

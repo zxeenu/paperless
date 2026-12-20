@@ -96,6 +96,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Signing up opens over the landing page in the same two drawers as `/verify` (`Shutters`, `RegisterShutters`): `/register`, `/register/verify` and `/register/organization` render `Landing` with `registering` (`RegistrationStep`) instead of the `Registration/*` pages, so the platform banner no longer shows on them. `RegistrationLayout` is gone.
 - Server-error alerts link to the platform Logs page, searching for the request id. Without a chosen file, a search on that page looks through every service's file for the newest day.
 - Ops alerts keep track of what they sent in the `failover` cache store (database, then memory), so they still go out while the database is down. The five-an-hour cap on server-error alerts now counts per clock hour.
 - Production logs as JSON (`LOG_FORMAT=json`), to stderr from `LOG_LEVEL` up and, for warnings and errors, to daily files (`LOG_CHANNEL=stderr,daily`, `LOG_DAILY_LEVEL=warn`, kept `LOG_DAILY_DAYS`, default 30) on a logs volume per service (`app-logs`, `queue-logs`, `scheduler-logs`, `reverb-logs`), so they outlast deploys. `.env.example` does the same for development (14 days, in `storage/logs`).

@@ -58,7 +58,14 @@ async fn registration_happens_only_on_the_platform_domain(app: Application) -> l
         .header("Host", PLATFORM)
         .await
         .assert_inertia()
-        .equals("registration_open", true);
+        .equals("registration_open", true)
+        .equals("registering", serde_json::Value::Null);
+    app.get("/register")
+        .header("Host", PLATFORM)
+        .await
+        .assert_inertia()
+        .component("Landing")
+        .equals("registering.step", "account");
 
     Ok(())
 }
@@ -80,6 +87,15 @@ async fn people_sign_up_confirm_their_email_and_land_in_their_new_organization(
     assert_eq!(sent.len(), 1);
     assert!(sent[0].has_to("ada@northwind.example.com"));
     let code = sent[0].mailable().code.clone();
+
+    app.get("/register/verify")
+        .header("Host", PLATFORM)
+        .with_cookies_from(&started)
+        .await
+        .assert_inertia()
+        .component("Landing")
+        .equals("registering.step", "verify")
+        .equals("registering.email", "ada@northwind.example.com");
 
     // The organization step waits for the code.
     app.get("/register/organization")
@@ -327,8 +343,9 @@ async fn an_organization_working_in_dhivehi_starts_set_up_for_it(app: Applicatio
         .with_cookies_from(&verified)
         .await
         .assert_inertia()
-        .equals("dhivehi.code", "dv")
-        .equals("dhivehi.direction", "rtl");
+        .equals("registering.step", "organization")
+        .equals("registering.dhivehi.code", "dv")
+        .equals("registering.dhivehi.direction", "rtl");
 
     create(json!({ "name": "Northwind Traders", "dhivehi": true, "organization_name_dv": " " }))
         .await
@@ -429,7 +446,7 @@ async fn dhivehi_is_offered_only_while_it_is_turned_on(app: Application) -> lara
         .with_cookies_from(&verified)
         .await
         .assert_inertia()
-        .equals("dhivehi", serde_json::Value::Null);
+        .equals("registering.dhivehi", serde_json::Value::Null);
     app.post("/register/organization")
         .header("Host", PLATFORM)
         .with_cookies_from(&verified)

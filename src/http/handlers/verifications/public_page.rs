@@ -5,7 +5,7 @@ use route_macros::get;
 use serde::Serialize;
 
 use crate::config::domains::Domains;
-use crate::http::handlers::public::landing_page;
+use crate::http::handlers::public::landing_page::{self, LandingPageProps};
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -24,7 +24,14 @@ pub struct VerifyPageProps {
 )]
 pub async fn handler(domains: Section<Domains>, request: Request) -> laravel::Result<Response> {
     if request.host().eq_ignore_ascii_case(&domains.platform) {
-        return Ok(inertia::render("Landing", landing_page::props(&request, true).await?).into_response());
+        return Ok(inertia::render(
+            "Landing",
+            LandingPageProps {
+                verifying: true,
+                ..landing_page::props(&request).await?
+            },
+        )
+        .into_response());
     }
 
     Ok(inertia::render(

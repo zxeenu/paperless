@@ -1,5 +1,6 @@
 use super::login_page;
 use crate::config::domains::Domains;
+use crate::http::handlers::registration::RegistrationStep;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::models::DynamicPlatformConfig;
 use crate::registration::registration_open;
@@ -19,15 +20,18 @@ pub struct LandingPageProps {
     pub registration_open: bool,
     /// Whether the PDF checker is open over the page, as it is at `/verify`.
     pub verifying: bool,
+    /// The step of signing up open over the page, as it is at `/register` and the steps after it.
+    pub registering: Option<RegistrationStep>,
 }
 
-/// The landing page's props, with the PDF checker open over it or not.
-pub async fn props(request: &Request, verifying: bool) -> laravel::Result<LandingPageProps> {
+/// The landing page's props, with nothing open over it.
+pub async fn props(request: &Request) -> laravel::Result<LandingPageProps> {
     Ok(LandingPageProps {
         contact_email: DynamicPlatformConfig::contact_email().await?,
         demo_url: DynamicPlatformConfig::demo_url().await?,
         registration_open: registration_open(&request.host()).await?,
-        verifying,
+        verifying: false,
+        registering: None,
     })
 }
 
@@ -46,5 +50,5 @@ pub async fn handler(domains: Section<Domains>, request: Request) -> laravel::Re
         return Ok(redirect!(login_page::handler).into_response());
     }
 
-    Ok(inertia::render("Landing", props(&request, false).await?).into_response())
+    Ok(inertia::render("Landing", props(&request).await?).into_response())
 }

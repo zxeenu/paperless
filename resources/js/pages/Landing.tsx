@@ -63,6 +63,7 @@ import {
 } from "@/components/Brand";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import LanguagePreviewToggle from "@/components/LanguagePreviewToggle";
+import RegisterShutters from "@/components/RegisterShutters";
 import VerifyShutters from "@/components/VerifyShutters";
 import i18n, { language } from "@/i18n";
 import { url } from "@/lib/url";
@@ -674,7 +675,13 @@ function RegisterButton({ label, ...props }: { label?: string } & ButtonProps) {
     const { t } = useTranslation("public");
 
     return (
-        <Button component={Link} href={url.GET("/register")} {...props}>
+        <Button
+            component={Link}
+            href={url.GET("/register")}
+            preserveScroll
+            preserveState
+            {...props}
+        >
             {label ?? t("landing.createYourOrganization")}
         </Button>
     );
@@ -685,15 +692,28 @@ export default function Landing({
     demo_url: demoUrl,
     registration_open: registrationOpen,
     verifying,
+    registering,
 }: PageProps) {
     const { t } = useTranslation("public");
 
     const computedColorScheme = useComputedColorScheme("light", { getInitialValueInEffect: false });
     const isDark = computedColorScheme === "dark";
+    const close = () => router.visit(url.GET("/"), { preserveScroll: true, preserveState: true });
+
+    const stepTitles = {
+        account: t("account.createYourAccount"),
+        verify: t("verify.checkYourEmail"),
+        organization: t("organization.nameYourOrganization"),
+    };
+    const title = registering
+        ? t("registrationLayout.createYourOrganization", { title: stepTitles[registering.step] })
+        : verifying
+          ? t("verifyPdf.title")
+          : t("landing.internalPdfApprovals");
 
     return (
         <>
-            <Head title={verifying ? t("verifyPdf.title") : t("landing.internalPdfApprovals")}>
+            <Head title={title}>
                 <meta name="description" content={t("landing.paperlessProvidesInternalPdf")} />
             </Head>
 
@@ -1584,13 +1604,9 @@ export default function Landing({
                     </Container>
                 </Box>
             </Box>
-            {/* `/verify` on this domain: the checker over the page, which closing goes back to. */}
-            <VerifyShutters
-                opened={verifying}
-                onClose={() =>
-                    router.visit(url.GET("/"), { preserveScroll: true, preserveState: true })
-                }
-            />
+            {/* `/verify` and `/register` on this domain open over the page, which closing goes back to. */}
+            <VerifyShutters opened={verifying} onClose={close} />
+            <RegisterShutters step={registering ?? null} onClose={close} />
         </>
     );
 }
