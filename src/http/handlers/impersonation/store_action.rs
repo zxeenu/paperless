@@ -8,7 +8,7 @@ use crate::http::handlers::public::landing_page;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::impersonation::IMPERSONATOR_SESSION_KEY;
 use crate::models::{TenantUser, User, UserPolicy};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 /// Signs in as another member of the organization, remembering who to switch back to.
 #[post(
@@ -18,6 +18,7 @@ use crate::tenancy::current_tenant_id;
     middleware(forbid_impersonation)
 )]
 pub async fn handler(
+    CurrentTenant(tenant): CurrentTenant,
     auth: Auth<User>,
     actor: Authenticated<User>,
     session: Session,
@@ -25,10 +26,8 @@ pub async fn handler(
 ) -> laravel::Result<Redirect> {
     actor.authorize(UserPolicy::impersonate, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
-
     let member = TenantUser::query()
-        .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.eq(target.id))
+        .filter(TenantUser::tenant_id.eq(tenant.id) & TenantUser::user_id.eq(target.id))
         .exists()
         .await?;
 
@@ -48,7 +47,7 @@ pub async fn handler(
     // original user, so switching back still returns to them.
     let impersonator_id = session.get::<uuid::Uuid>(IMPERSONATOR_SESSION_KEY).unwrap_or(actor.id);
 
-    tracing::info!(%impersonator_id, user_id = %target.id, %tenant_id, "Impersonation started");
+    tracing::info!(%impersonator_id, user_id = %target.id, tenant_id = %tenant.id, "Impersonation started");
 
     // Logging in regenerates the session ID but keeps its data, so the key survives.
     session.put(IMPERSONATOR_SESSION_KEY, impersonator_id);

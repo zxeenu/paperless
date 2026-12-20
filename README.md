@@ -169,7 +169,7 @@ The application separates three primary concepts:
 
 A user can belong to multiple organisations, with access determined by their membership.
 
-Tenant identification is based on the incoming request's domain: each tenant has its own host, such as `acme.paperless.localhost` locally (see [Setting Up](#setting-up)). The `identify_tenant` middleware stores the tenant in the request context (read with `tenancy::current_tenant_id()`), and `ensure_tenant_membership` rejects users who are not members of it. Tenant context is then used to scope document queries, stamp `tenant_id` on new records through model `creating` hooks, and enforce ownership boundaries through [`#[tenant_owned]`](#tenant_owned--ensuretenantownership).
+Tenant identification is based on the incoming request's domain: each tenant has its own host, such as `acme.paperless.localhost` locally (see [Setting Up](#setting-up)). The `identify_tenant` middleware loads the tenant for the request (handlers and middleware take it as a `CurrentTenant` argument; policies read its id with `tenancy::current_tenant_id()`), and `ensure_tenant_membership` rejects users who are not members of it. Tenant context is then used to scope document queries, set `tenant_id` on new records (records under a workflow, role or document take it from their parent in model `creating` hooks), and enforce ownership boundaries through [`#[tenant_owned]`](#tenant_owned--ensuretenantownership).
 
 ### Document Storage
 

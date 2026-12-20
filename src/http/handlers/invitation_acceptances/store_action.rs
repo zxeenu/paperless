@@ -11,6 +11,7 @@ use crate::http::handlers::public::login_page;
 use crate::http::handlers::settings_aliases::{AliasInput, names};
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::models::{Language, User, UserAlias};
+use crate::tenancy::CurrentTenant;
 
 #[laravel::input]
 #[validate(anyone)]
@@ -41,7 +42,11 @@ pub struct AcceptInvitation {
     middleware(laravel::auth::RedirectIfAuthenticated),
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)
 )]
-pub async fn handler(Params(token): Params<String>, form: ValidRequest<AcceptInvitation>) -> laravel::Result<Redirect> {
+pub async fn handler(
+    tenant: Option<CurrentTenant>,
+    Params(token): Params<String>,
+    form: ValidRequest<AcceptInvitation>,
+) -> laravel::Result<Redirect> {
     rate_limit::attempt(&format!("invitation:{}", form.request().ip()), Limit::per_minute(10)).await??;
 
     let refused = || {
@@ -49,7 +54,7 @@ pub async fn handler(Params(token): Params<String>, form: ValidRequest<AcceptInv
         errors.add("invitation", crate::tr!("users.thisInvitationCantBe"));
         Err(errors.into())
     };
-    let Some(invitation) = open_invitation(&token).await? else {
+    let Some(invitation) = open_invitation(&token, tenant).await? else {
         return refused();
     };
 

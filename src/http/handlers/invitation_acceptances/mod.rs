@@ -5,11 +5,14 @@ pub mod create_page;
 pub mod store_action;
 
 use crate::models::UserCreationRequest;
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
-/// The open invitation `token` belongs to, if it's for the organization at this domain.
-async fn open_invitation(token: &str) -> laravel::Result<Option<UserCreationRequest>> {
+/// The open invitation `token` belongs to, if it's for `tenant`, the organization at this domain.
+async fn open_invitation(token: &str, tenant: Option<CurrentTenant>) -> laravel::Result<Option<UserCreationRequest>> {
+    let Some(CurrentTenant(tenant)) = tenant else {
+        return Ok(None);
+    };
     let invitation = UserCreationRequest::find_open(token).await?;
 
-    Ok(invitation.filter(|invitation| Some(invitation.tenant_id) == current_tenant_id()))
+    Ok(invitation.filter(|invitation| invitation.tenant_id == tenant.id))
 }

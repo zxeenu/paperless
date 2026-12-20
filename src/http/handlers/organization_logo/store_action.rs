@@ -8,8 +8,8 @@ use route_macros::post;
 use super::{StoreLogoRequest, start_upload};
 use crate::http::handlers::documents::upload_start_action::UploadResponse;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
-use crate::models::{Tenant, TenantPolicy, User};
-use crate::tenancy::current_tenant_id;
+use crate::models::{TenantPolicy, User};
+use crate::tenancy::CurrentTenant;
 
 /// Starts uploading a new logo for the organization, straight to storage. It replaces the old one
 /// once storage has it and it's been checked.
@@ -24,12 +24,10 @@ use crate::tenancy::current_tenant_id;
 )]
 pub async fn handler(
     user: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
     request: ValidRequest<StoreLogoRequest>,
 ) -> laravel::Result<(StatusCode, Json<UploadResponse>)> {
     user.authorize(TenantPolicy::manage, ()).await?;
-
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
-    let tenant = Tenant::find_or_fail(tenant_id).await?;
 
     start_upload(&tenant, &request, &user).await
 }

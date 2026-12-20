@@ -1,13 +1,12 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
-use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
 
 use super::{PermissionOption, permission_options};
 use crate::models::{PermissionName, Role, RoleAssignment, RolePermission, RolePolicy, TenantPermission, User};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct RolesPageProps {
@@ -37,19 +36,17 @@ pub struct RoleListItem {
 
 /// The organization's roles, alphabetically, with the permissions each grants.
 #[get(path = "/roles", group = Web, props = RolesPageProps)]
-pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
+pub async fn handler(user: Authenticated<User>, CurrentTenant(tenant): CurrentTenant) -> laravel::Result<Page> {
     user.authorize(RolePolicy::manage, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
-
-    let roles = Role::scoped(tenant_id)
+    let roles = Role::scoped(tenant.id)
         .filter(Role::deleted_at.is_null())
         .order_by(Role::name.asc())
         .get()
         .await?;
     let role_ids: Vec<uuid::Uuid> = roles.iter().map(|role| role.id).collect();
 
-    let grants = RolePermission::scoped(tenant_id)
+    let grants = RolePermission::scoped(tenant.id)
         .filter(
             RolePermission::role_id.is_in(&role_ids)
                 & RolePermission::deactivated_at.is_null()
@@ -60,7 +57,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
         .await?;
 
     let now = laravel::now();
-    let assignments = RoleAssignment::scoped(tenant_id)
+    let assignments = RoleAssignment::scoped(tenant.id)
         .filter(
             RoleAssignment::role_id.is_in(&role_ids)
                 & RoleAssignment::deactivated_at.is_null()
@@ -70,7 +67,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
         .pluck(RoleAssignment::role_id)
         .await?;
 
-    let allowed = TenantPermission::allowed(tenant_id).await?;
+    let allowed = TenantPermission::allowed(tenant.id).await?;
 
     let roles = roles
         .into_iter()
@@ -101,7 +98,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
         RolesPageProps {
             title: "Roles".to_string(),
             roles,
-            permissions: permission_options(tenant_id).await?,
+            permissions: permission_options(tenant.id).await?,
             can_delete: user.can(RolePolicy::delete, ()).await?,
             can_protect: user.can(RolePolicy::protect, ()).await?,
         },

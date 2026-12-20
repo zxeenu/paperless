@@ -1,5 +1,4 @@
 use laravel::auth::Authenticated;
-use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Params;
 use route_macros::delete;
@@ -8,7 +7,7 @@ use super::ensure_member_may_change;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
 use crate::models::{NotificationChannel, NotificationType, User, UserNotificationSetting};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 /// Goes back to the organization's choice for one notification on one channel.
 #[delete(
@@ -19,13 +18,13 @@ use crate::tenancy::current_tenant_id;
 )]
 pub async fn handler(
     user: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
     inertia: Inertia,
     Params((r#type, channel)): Params<(NotificationType, NotificationChannel)>,
 ) -> laravel::Result<HttpResponse> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
-    ensure_member_may_change(tenant_id, r#type, channel).await?;
+    ensure_member_may_change(tenant.id, r#type, channel).await?;
 
-    UserNotificationSetting::reset(tenant_id, user.id, r#type, channel).await?;
+    UserNotificationSetting::reset(tenant.id, user.id, r#type, channel).await?;
 
     Ok(inertia
         .flash(

@@ -1,6 +1,5 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::http::Query;
-use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
@@ -12,12 +11,11 @@ use crate::http::handlers::notifications::{
     member_options, narrowed, setting_items, type_options,
 };
 use crate::http::handlers::organization::Owner;
-use crate::models::Tenant;
 use crate::models::{
     NotificationChannel, NotificationDelivery, NotificationSettingPolicy, NotificationSettings, NotificationType, User,
 };
 use crate::notifications::available_channels;
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[laravel::query]
 #[derive(Serialize, schemars::JsonSchema)]
@@ -55,14 +53,14 @@ pub struct OrganizationNotificationsPageProps {
 )]
 pub async fn handler(
     user: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
     Query(filters): Query<OrganizationNotificationsQuery>,
 ) -> laravel::Result<Page> {
     user.authorize(NotificationSettingPolicy::manage, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
-    let settings = NotificationSettings::load(Some(tenant_id), &[]).await?;
+    let settings = NotificationSettings::load(Some(tenant.id), &[]).await?;
     let paginator = deliveries(narrowed(
-        NotificationDelivery::scoped(tenant_id),
+        NotificationDelivery::scoped(tenant.id),
         filters.user_id,
         filters.channel,
         filters.r#type,
@@ -77,7 +75,7 @@ pub async fn handler(
             settings: setting_items(
                 &settings,
                 SettingsLevel::Organization,
-                &available_channels(Some(&Tenant::find_or_fail(tenant_id).await?)).await?,
+                &available_channels(Some(&tenant)).await?,
             ),
             current_page: paginator.current_page(),
             last_page: paginator.last_page(),
@@ -88,7 +86,7 @@ pub async fn handler(
                 .iter()
                 .map(NotificationDeliveryItem::from)
                 .collect(),
-            members: member_options(tenant_id).await?,
+            members: member_options(tenant.id).await?,
             type_options: type_options(),
             filters,
         },

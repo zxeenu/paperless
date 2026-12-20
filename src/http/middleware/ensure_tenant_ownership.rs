@@ -3,7 +3,7 @@
 use laravel::http::StatusCode;
 use std::marker::PhantomData;
 
-use crate::{models::TenantOwned, tenancy::current_tenant_id};
+use crate::{models::TenantOwned, tenancy::CurrentTenant};
 
 use laravel::{
     http::{Middleware, Next, Request, Response},
@@ -34,11 +34,11 @@ where
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let model = request.model::<T>(T::PARAMETER).await?;
 
-        let Some(tenant_id) = current_tenant_id() else {
+        let Some(CurrentTenant(tenant)) = request.extension::<CurrentTenant>() else {
             laravel::abort!(StatusCode::NOT_FOUND);
         };
 
-        if model.tenant_id() != tenant_id {
+        if model.tenant_id() != tenant.id {
             laravel::abort!(StatusCode::NOT_FOUND);
         }
 

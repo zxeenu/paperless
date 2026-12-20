@@ -3,8 +3,7 @@ use crate::models::{
     Document, DocumentKind, DocumentWorkflow, DocumentWorkflowPolicy, DynamicPlatformConfig, DynamicTenantConfig,
     Folder, FolderDocument, ScanStatus, User, WorkflowStatus,
 };
-use crate::tenancy::current_tenant_id;
-use laravel::http::StatusCode;
+use crate::tenancy::CurrentTenant;
 
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
@@ -110,11 +109,13 @@ pub struct DocumentsPageProps {
     props = DocumentsPageProps,
     query = DocumentsQuery
 )]
-pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQuery>) -> laravel::Result<Page> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
-
+pub async fn handler(
+    user: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
+    Query(params): Query<DocumentsQuery>,
+) -> laravel::Result<Page> {
     // Each member sees only what they uploaded; documents reach others through workflows.
-    let paginator = Document::scoped(tenant_id)
+    let paginator = Document::scoped(tenant.id)
         .filter(
             Document::created_by_user_id.eq(Some(user.id))
                 & Document::kind.eq(DocumentKind::Document)
@@ -123,7 +124,7 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
         )
         .order_by(Document::upload_started.desc())
         .order_by(Document::id.desc())
-        .paginate(DynamicTenantConfig::documents_per_page(tenant_id).await?)
+        .paginate(DynamicTenantConfig::documents_per_page(tenant.id).await?)
         .await?;
 
     let current_page = paginator.current_page();
@@ -135,7 +136,7 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
 
     let document_ids: Vec<uuid::Uuid> = page_documents.iter().map(|document| document.id).collect();
 
-    let drafts = DocumentWorkflow::scoped(tenant_id)
+    let drafts = DocumentWorkflow::scoped(tenant.id)
         .filter(
             DocumentWorkflow::original_document_id.is_in(&document_ids)
                 & DocumentWorkflow::status.eq(WorkflowStatus::Draft)
@@ -158,12 +159,12 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
         .collect();
 
     let draft_ids: Vec<uuid::Uuid> = draft_workflow_ids.values().copied().collect();
-    let mut missing_boxes = signatories_without_boxes(tenant_id, &draft_ids).await?;
+    let mut missing_boxes = signatories_without_boxes(tenant.id, &draft_ids).await?;
 
-    let mut workflow_counts = workflow_counts_by_document(tenant_id, &document_ids).await?;
+    let mut workflow_counts = workflow_counts_by_document(tenant.id, &document_ids).await?;
 
     let mut current_workflow_ids = HashMap::new();
-    for workflow in DocumentWorkflow::scoped(tenant_id)
+    for workflow in DocumentWorkflow::scoped(tenant.id)
         .filter(
             DocumentWorkflow::original_document_id.is_in(&document_ids)
                 & DocumentWorkflow::status.is_in([
@@ -181,13 +182,13 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
         }
     }
 
-    let folders = Folder::scoped(tenant_id)
-        .filter(Folder::addable_by(tenant_id, user.id))
+    let folders = Folder::scoped(tenant.id)
+        .filter(Folder::addable_by(tenant.id, user.id))
         .order_by(Folder::name.asc())
         .get()
         .await?;
     let folder_ids: Vec<uuid::Uuid> = folders.iter().map(|folder| folder.id).collect();
-    let filings = FolderDocument::scoped(tenant_id)
+    let filings = FolderDocument::scoped(tenant.id)
         .filter(
             FolderDocument::folder_id.is_in(&folder_ids)
                 & FolderDocument::document_id.is_in(&document_ids)
@@ -256,7 +257,7 @@ pub async fn handler(user: Authenticated<User>, Query(params): Query<DocumentsQu
                     name: folder.name,
                 })
                 .collect(),
-            max_sla_days: DynamicTenantConfig::max_sla_days(tenant_id).await?,
+            max_sla_days: DynamicTenantConfig::max_sla_days(tenant.id).await?,
             opens_upload: params.upload,
         },
     ))

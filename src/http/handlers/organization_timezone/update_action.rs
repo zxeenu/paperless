@@ -1,5 +1,4 @@
 use laravel::auth::{Authenticated, Authorizable};
-use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::validation::{InvalidInput, Valid};
 use route_macros::put;
@@ -7,7 +6,7 @@ use route_macros::put;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
 use crate::models::{Tenant, TenantPolicy, User};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -29,6 +28,7 @@ pub struct UpdateTimezoneRequest {
 )]
 pub async fn handler(
     user: Authenticated<User>,
+    CurrentTenant(mut tenant): CurrentTenant,
     inertia: Inertia,
     Valid(request): Valid<UpdateTimezoneRequest>,
 ) -> laravel::Result<HttpResponse> {
@@ -41,8 +41,6 @@ pub async fn handler(
         return Err(errors.into());
     }
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
-    let mut tenant = Tenant::find_or_fail(tenant_id).await?;
     tenant.update().timezone(timezone.to_string()).await?;
 
     Ok(inertia

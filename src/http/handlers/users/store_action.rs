@@ -1,5 +1,4 @@
 use laravel::auth::{Authenticated, Authorizable};
-use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::model::create;
 use laravel::validation::{InvalidInput, ValidRequest};
@@ -9,8 +8,8 @@ use crate::events::workflows::WorkflowChanged;
 use crate::http::invitations::{INVITATION_LINK, send_invitation};
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
-use crate::models::{Tenant, TenantUser, User, UserCreationRequest, UserLog, UserPolicy};
-use crate::tenancy::current_tenant_id;
+use crate::models::{TenantUser, User, UserCreationRequest, UserLog, UserPolicy};
+use crate::tenancy::CurrentTenant;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -33,23 +32,22 @@ pub struct StoreUserRequest {
 )]
 pub async fn handler(
     viewer: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
     inertia: Inertia,
     request: ValidRequest<StoreUserRequest>,
 ) -> laravel::Result<HttpResponse> {
     viewer.authorize(UserPolicy::manage, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
-    let tenant = Tenant::find_or_fail(tenant_id).await?;
     let email = request.email.trim().to_string();
 
     let Some(user) = User::query().filter(User::email.eq(&email)).first().await? else {
-        if UserCreationRequest::is_open_for(tenant_id, &email).await? {
+        if UserCreationRequest::is_open_for(tenant.id, &email).await? {
             let mut errors = InvalidInput::new();
             errors.add("email", crate::tr!("users.theyveAlreadyBeenInvited"));
             return Err(errors.into());
         }
 
-        let (invitation, token) = UserCreationRequest::invite(tenant_id, &email, viewer.id).await?;
+        let (invitation, token) = UserCreationRequest::invite(tenant.id, &email, viewer.id).await?;
         let link = send_invitation(&invitation, &token, &tenant, &viewer, &request.request().url()).await?;
 
         // The modal shows the link too, for when the email is slow to arrive, or goes to a log locally.
@@ -62,20 +60,20 @@ pub async fn handler(
             .back());
     };
 
-    if TenantUser::is_member(tenant_id, user.id).await? {
+    if TenantUser::is_member(tenant.id, user.id).await? {
         let mut errors = InvalidInput::new();
         errors.add("email", crate::tr!("users.theyAlreadyBelongTo"));
         return Err(errors.into());
     }
 
     create!(TenantUser {
-        tenant_id: tenant_id,
+        tenant_id: tenant.id,
         user_id: user.id,
         role: "member",
     })
     .await?;
-    UserLog::record(user.id, Some(tenant_id), Some(viewer.id), "membership.added", None).await?;
-    WorkflowChanged::announce_for_signatory(tenant_id, user.id).await;
+    UserLog::record(user.id, Some(tenant.id), Some(viewer.id), "membership.added", None).await?;
+    WorkflowChanged::announce_for_signatory(tenant.id, user.id).await;
 
     Ok(inertia
         .flash(

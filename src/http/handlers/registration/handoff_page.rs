@@ -7,7 +7,7 @@ use crate::http::handlers::public::landing_page;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::models::{TenantUser, User};
 use crate::registration::redeem_handoff;
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 /// Where a new organization's sign-up lands on its own domain: signs its first admin in here.
 #[get(
@@ -16,7 +16,11 @@ use crate::tenancy::current_tenant_id;
     responses(StatusCode::FOUND, StatusCode::NOT_FOUND),
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)
 )]
-pub async fn handler(auth: Auth<User>, Params(token): Params<String>) -> laravel::Result<Redirect> {
+pub async fn handler(
+    auth: Auth<User>,
+    CurrentTenant(tenant): CurrentTenant,
+    Params(token): Params<String>,
+) -> laravel::Result<Redirect> {
     if !laravel::feature::active(features::registration).await? {
         laravel::abort!(StatusCode::NOT_FOUND);
     }
@@ -25,9 +29,7 @@ pub async fn handler(auth: Auth<User>, Params(token): Params<String>) -> laravel
         laravel::abort!(StatusCode::NOT_FOUND, crate::tr!("auth.thisSignInLink"));
     };
 
-    if current_tenant_id() != Some(handoff.tenant_id)
-        || !TenantUser::is_member(handoff.tenant_id, handoff.user_id).await?
-    {
+    if tenant.id != handoff.tenant_id || !TenantUser::is_member(handoff.tenant_id, handoff.user_id).await? {
         laravel::abort!(StatusCode::NOT_FOUND);
     }
 

@@ -2,7 +2,6 @@ use laravel::Enum;
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::{self, col, sqlx::types::uuid};
 use laravel::http::Query;
-use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use laravel::model::Relation as _;
 use route_macros::get;
@@ -14,7 +13,7 @@ use crate::models::{
     DocumentWorkflowParticipant, DocumentWorkflowPolicy, DocumentWorkflowReminder, ParticipantStatus, User,
     WorkflowAction, WorkflowStatus, WorkflowType,
 };
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[laravel::query]
 #[derive(Serialize, schemars::JsonSchema)]
@@ -129,16 +128,19 @@ pub struct WorkflowStatusCounts {
 
 /// The workflows the user started or takes part in, newest first.
 #[get(path = "/workflows", group = Web, props = WorkflowsPageProps, query = WorkflowsQuery)]
-pub async fn handler(user: Authenticated<User>, Query(filters): Query<WorkflowsQuery>) -> laravel::Result<Page> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
-    let participating = participating_workflow_ids(tenant_id, user.id).await?;
+pub async fn handler(
+    user: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
+    Query(filters): Query<WorkflowsQuery>,
+) -> laravel::Result<Page> {
+    let participating = participating_workflow_ids(tenant.id, user.id).await?;
     let search = filters.search.trim();
 
     let matching_documents: Option<Vec<uuid::Uuid>> = if search.is_empty() {
         None
     } else {
         Some(
-            Document::scoped(tenant_id)
+            Document::scoped(tenant.id)
                 .filter(Document::kind.eq(DocumentKind::Document) & Document::original_filename.contains(search))
                 .pluck(Document::id)
                 .await?,
@@ -147,10 +149,10 @@ pub async fn handler(user: Authenticated<User>, Query(filters): Query<WorkflowsQ
     // A pasted workflow or document ID finds it too, as shared from the approvals page.
     let pasted_id: Vec<uuid::Uuid> = uuid::Uuid::parse_str(search).into_iter().collect();
 
-    let involved = DocumentWorkflow::scoped(tenant_id)
+    let involved = DocumentWorkflow::scoped(tenant.id)
         .filter(DocumentWorkflow::deleted_at.is_null())
         .filter(DocumentWorkflow::created_by_user_id.eq(user.id) | DocumentWorkflow::id.is_in(&participating));
-    let overdue = DocumentWorkflowReminder::overdue_workflow_ids(tenant_id).await?;
+    let overdue = DocumentWorkflowReminder::overdue_workflow_ids(tenant.id).await?;
     let overdue_count = involved
         .clone()
         .filter(DocumentWorkflow::id.is_in(&overdue))
@@ -184,7 +186,7 @@ pub async fn handler(user: Authenticated<User>, Query(filters): Query<WorkflowsQ
         WorkflowsPageProps {
             title: "Workflows".to_string(),
             workflows,
-            status_counts: status_counts(tenant_id, Some((user.id, &participating))).await?,
+            status_counts: status_counts(tenant.id, Some((user.id, &participating))).await?,
             overdue_count,
             filters,
             current_page,

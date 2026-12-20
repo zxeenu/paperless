@@ -8,7 +8,7 @@ use route_macros::put;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
 use crate::models::{RecallApprovalPolicy, RecallApprovalScope, TenantPolicy, TenantUser, User};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -32,15 +32,14 @@ pub struct UpdateRecallPolicyRequest {
 )]
 pub async fn handler(
     user: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
     inertia: Inertia,
     Valid(request): Valid<UpdateRecallPolicyRequest>,
 ) -> laravel::Result<HttpResponse> {
     user.authorize(TenantPolicy::manage, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
-
     for &user_id in &request.user_ids {
-        if !TenantUser::is_member(tenant_id, user_id).await? {
+        if !TenantUser::is_member(tenant.id, user_id).await? {
             laravel::abort!(
                 StatusCode::UNPROCESSABLE_ENTITY,
                 crate::tr!("organization.everyoneChosenMustBe")
@@ -54,7 +53,7 @@ pub async fn handler(
         );
     }
 
-    RecallApprovalPolicy::set(tenant_id, request.scope, &request.user_ids, user.id).await?;
+    RecallApprovalPolicy::set(tenant.id, request.scope, &request.user_ids, user.id).await?;
 
     Ok(inertia
         .flash(

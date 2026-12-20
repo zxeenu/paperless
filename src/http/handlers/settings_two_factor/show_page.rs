@@ -6,7 +6,7 @@ use serde::Serialize;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::http::middleware::ensure_two_factor::ensure_two_factor;
 use crate::models::User;
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 use crate::two_factor;
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -41,7 +41,7 @@ pub struct TwoFactorSetup {
     props = TwoFactorPageProps,
     without_middleware(ensure_tenant_membership, ensure_two_factor)
 )]
-pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
+pub async fn handler(user: Authenticated<User>, tenant: Option<CurrentTenant>) -> laravel::Result<Page> {
     let setup = match (user.has_two_factor(), user.two_factor_secret.as_deref()) {
         (false, Some(secret)) => {
             let (_, qr_svg) = two_factor::setup_link(secret, &user.email)?;
@@ -54,7 +54,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
     };
 
     let enabled = user.has_two_factor();
-    let required = two_factor::required(&user, current_tenant_id()).await?;
+    let required = two_factor::required(&user, tenant.map(|CurrentTenant(tenant)| tenant.id)).await?;
     // Until someone who must have it has set it up, nothing else opens, so the page stands alone
     // without the sidebar.
     let component = if required && !enabled {

@@ -15,7 +15,7 @@ use crate::http::handlers::documents::upload_start_action::UploadResponse;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::listeners::signatures::MAX_SIGNATURE_BYTES;
 use crate::models::{Document, DocumentKind, User};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
 #[validate(authenticated)]
@@ -39,6 +39,7 @@ pub struct SignatureUploadRequest {
 )]
 pub async fn handler(
     user: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
     request: ValidRequest<SignatureUploadRequest>,
 ) -> laravel::Result<(StatusCode, Json<UploadResponse>)> {
     let mut errors = InvalidInput::new();
@@ -51,8 +52,7 @@ pub async fn handler(
         return Err(errors.into());
     }
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
-    let key = Document::storage_key_for(tenant_id, &format!("signatures/{}.png", str::uuid()))?;
+    let key = Document::storage_key_for(tenant.id, &format!("signatures/{}.png", str::uuid()))?;
 
     let upload = laravel::resolve::<Links>()
         .await?
@@ -60,6 +60,7 @@ pub async fn handler(
         .await?;
 
     create!(Document {
+        tenant_id: tenant.id,
         kind: DocumentKind::Signature,
         created_by_user_id: Some(user.id),
         storage_key: key.clone(),

@@ -2,13 +2,12 @@ use laravel::Enum;
 use laravel::auth::{Access, policy};
 use laravel::db::sqlx::types::uuid;
 use laravel::http::StatusCode;
-use laravel::model::{BelongsTo, Draft, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
 use crate::models::document_workflow::signs_in_any;
 use crate::models::permission::allow_with;
 use crate::models::{DocumentWorkflow, Folder, PermissionName, Tenant, User};
-use crate::tenancy::current_tenant_id;
 use model_macros::{tenant_owned, versioned};
 use serde::{Deserialize, Serialize};
 
@@ -111,15 +110,7 @@ pub struct Document {
 }
 
 #[versioned]
-impl Hooks for Document {
-    async fn creating(document: &mut Draft<Self>) -> laravel::Result<()> {
-        if let Some(tenant_id) = current_tenant_id() {
-            document.set(Document::tenant_id, tenant_id);
-        }
-
-        Ok(())
-    }
-}
+impl Hooks for Document {}
 
 impl Document {
     /// Where a file of the organization's is stored: `name` in its folder,

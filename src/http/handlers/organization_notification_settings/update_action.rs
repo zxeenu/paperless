@@ -1,5 +1,4 @@
 use laravel::auth::{Authenticated, Authorizable};
-use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Params;
 use laravel::validation::ValidRequest;
@@ -12,7 +11,7 @@ use crate::messages::Message;
 use crate::models::{
     NotificationChannel, NotificationSettingPolicy, NotificationType, Rule, TenantNotificationSetting, User,
 };
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 /// A notification's setting at the platform or organization level.
 #[laravel::input]
@@ -34,21 +33,21 @@ pub struct UpdateNotificationRuleRequest {
 )]
 pub async fn handler(
     user: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
     inertia: Inertia,
     Params((r#type, channel)): Params<(NotificationType, NotificationChannel)>,
     request: ValidRequest<UpdateNotificationRuleRequest>,
 ) -> laravel::Result<HttpResponse> {
     user.authorize(NotificationSettingPolicy::manage, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
-    ensure_channel_available(Some(tenant_id), channel).await?;
-    ensure_organization_may_change(tenant_id, r#type, channel).await?;
+    ensure_channel_available(Some(tenant.id), channel).await?;
+    ensure_organization_may_change(tenant.id, r#type, channel).await?;
 
     let rule = Rule {
         enabled: request.enabled,
         overridable: request.overridable,
     };
-    TenantNotificationSetting::set(tenant_id, r#type, channel, rule, user.id).await?;
+    TenantNotificationSetting::set(tenant.id, r#type, channel, rule, user.id).await?;
 
     Ok(inertia
         .flash(

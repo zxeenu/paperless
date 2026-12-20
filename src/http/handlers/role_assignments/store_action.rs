@@ -10,7 +10,7 @@ use route_macros::post;
 use crate::http::handlers::users::access::{assign_role, granted_message};
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::models::{TenantUser, User, UserPolicy};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -33,19 +33,18 @@ pub struct AssignRoleRequest {
 )]
 pub async fn handler(
     viewer: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
     inertia: Inertia,
     Bound(user): Bound<User>,
     request: ValidRequest<AssignRoleRequest>,
 ) -> laravel::Result<HttpResponse> {
     viewer.authorize(UserPolicy::manage_access, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
-
-    if !TenantUser::is_member(tenant_id, user.id).await? {
+    if !TenantUser::is_member(tenant.id, user.id).await? {
         laravel::abort!(StatusCode::NOT_FOUND);
     }
 
-    let role = assign_role(tenant_id, user.id, request.role_id, request.expires_at, viewer.id).await?;
+    let role = assign_role(tenant.id, user.id, request.role_id, request.expires_at, viewer.id).await?;
 
     let granted = crate::tr!("users.nowHasTheRole", name = user.name, role = role.name);
     let message = granted_message(granted, &user, &role.granted_permissions().await?).await?;

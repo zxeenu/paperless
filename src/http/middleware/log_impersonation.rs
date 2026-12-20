@@ -5,11 +5,16 @@ use laravel::model::create;
 
 use crate::impersonation::{IMPERSONATOR_SESSION_KEY, set_current_impersonator_id};
 use crate::models::{ImpersonationLog, User};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 /// Records every request made while impersonating, including refused ones, against the real user.
 #[middleware]
-pub async fn log_impersonation(auth: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
+pub async fn log_impersonation(
+    auth: Auth<User>,
+    tenant: Option<CurrentTenant>,
+    request: Request,
+    next: Next,
+) -> laravel::Result<Response> {
     let impersonator_id = request
         .session()
         .ok()
@@ -39,7 +44,7 @@ pub async fn log_impersonation(auth: Auth<User>, request: Request, next: Next) -
 
     // The response stands even if the record can't be written; the log line above remains.
     if let Err(error) = create!(ImpersonationLog {
-        tenant_id: current_tenant_id(),
+        tenant_id: tenant.map(|CurrentTenant(tenant)| tenant.id),
         impersonator_id: impersonator_id,
         user_id: user.id,
         impersonator_name: impersonator_name,

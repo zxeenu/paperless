@@ -1,14 +1,13 @@
 use laravel::Enum;
 use laravel::auth::Authenticated;
 use laravel::http::Query;
-use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{NotificationChannel, NotificationDelivery, Tenant, User};
+use crate::models::{NotificationChannel, NotificationDelivery, User};
 use crate::notifications::{InboxItem, available_channels};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[laravel::query]
 #[derive(Serialize, schemars::JsonSchema)]
@@ -51,10 +50,12 @@ pub struct InboxPageProps {
 /// What was sent to the person in this organization, newest first: in the app, by email, to
 /// Telegram, or all of them.
 #[get(path = "/notifications", group = Web, props = InboxPageProps, query = InboxQuery)]
-pub async fn handler(user: Authenticated<User>, Query(filters): Query<InboxQuery>) -> laravel::Result<Page> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
-
-    let received = NotificationDelivery::received(tenant_id, user.id);
+pub async fn handler(
+    user: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
+    Query(filters): Query<InboxQuery>,
+) -> laravel::Result<Page> {
+    let received = NotificationDelivery::received(tenant.id, user.id);
     let listed = match filters.channel {
         InboxChannel::InApp => received.filter(NotificationDelivery::channel.eq(NotificationChannel::InApp)),
         InboxChannel::Email => received.filter(NotificationDelivery::channel.eq(NotificationChannel::Email)),
@@ -74,13 +75,13 @@ pub async fn handler(user: Authenticated<User>, Query(filters): Query<InboxQuery
         "Notifications/Index",
         InboxPageProps {
             title: "Notifications".to_string(),
-            unread_count: NotificationDelivery::unread_count(tenant_id, user.id).await?,
+            unread_count: NotificationDelivery::unread_count(tenant.id, user.id).await?,
             current_page: paginator.current_page(),
             last_page: paginator.last_page(),
             per_page: paginator.per_page(),
             total: paginator.total(),
             notifications: paginator.into_items().iter().map(InboxItem::from).collect(),
-            telegram_available: available_channels(Some(&Tenant::find_or_fail(tenant_id).await?))
+            telegram_available: available_channels(Some(&tenant))
                 .await?
                 .contains(&NotificationChannel::Telegram),
             filters,

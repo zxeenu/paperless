@@ -3,8 +3,8 @@ use laravel::storage::{self, FileResponse};
 use route_macros::get;
 
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
-use crate::models::{Document, Tenant};
-use crate::tenancy::current_tenant_id;
+use crate::models::Document;
+use crate::tenancy::CurrentTenant;
 
 /// The organization's logo. Anyone may load it, since the login page shows it before sign-in.
 #[get(
@@ -13,9 +13,7 @@ use crate::tenancy::current_tenant_id;
     responses(StatusCode::OK, StatusCode::NOT_FOUND),
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)
 )]
-pub async fn handler() -> laravel::Result<FileResponse> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
-    let tenant = Tenant::find_or_fail(tenant_id).await?;
+pub async fn handler(CurrentTenant(tenant): CurrentTenant) -> laravel::Result<FileResponse> {
     let document_id = tenant
         .logo_document_id
         .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;

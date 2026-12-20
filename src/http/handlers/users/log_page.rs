@@ -7,7 +7,7 @@ use route_macros::get;
 use serde::Serialize;
 
 use crate::models::{TenantUser, TenantUserRemoval, User, UserLog, UserPolicy};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[laravel::query]
 #[derive(schemars::JsonSchema)]
@@ -99,14 +99,14 @@ pub async fn log_page(component: &str, user: &User, entries: db::Builder<UserLog
 #[get(path = "/users/{user}/log", group = Web, props = UserLogPageProps, query = UserLogQuery)]
 pub async fn handler(
     viewer: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
     Bound(user): Bound<User>,
     Query(_): Query<UserLogQuery>,
 ) -> laravel::Result<Page> {
     viewer.authorize(UserPolicy::manage, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
-    let known_here = TenantUser::is_member(tenant_id, user.id).await?
-        || TenantUserRemoval::scoped(tenant_id)
+    let known_here = TenantUser::is_member(tenant.id, user.id).await?
+        || TenantUserRemoval::scoped(tenant.id)
             .filter(TenantUserRemoval::user_id.eq(user.id))
             .exists()
             .await?;
@@ -115,7 +115,7 @@ pub async fn handler(
     }
 
     let entries = UserLog::query()
-        .filter(UserLog::user_id.eq(user.id) & (UserLog::tenant_id.eq(tenant_id) | UserLog::tenant_id.is_null()));
+        .filter(UserLog::user_id.eq(user.id) & (UserLog::tenant_id.eq(tenant.id) | UserLog::tenant_id.is_null()));
 
     log_page("Users/Log", &user, entries).await
 }

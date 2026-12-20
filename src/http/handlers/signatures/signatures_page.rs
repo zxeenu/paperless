@@ -2,7 +2,6 @@ use laravel::Enum;
 use laravel::auth::Authenticated;
 use laravel::db::{self, sqlx::types::uuid};
 use laravel::http::Query;
-use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use laravel::model::Relation as _;
 use route_macros::get;
@@ -13,7 +12,7 @@ use crate::models::{
     DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant, ParticipantStatus,
     User, WorkflowLevelStatus, WorkflowStatus, WorkflowType,
 };
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -102,10 +101,12 @@ pub struct SignatureRequestUser {
 
 /// The workflows the signed-in user signs in, split by where they stand.
 #[get(path = "/signatures", group = Web, props = SignaturesPageProps, query = SignaturesQuery)]
-pub async fn handler(user: Authenticated<User>, Query(query): Query<SignaturesQuery>) -> laravel::Result<Page> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
-
-    let paginator = with_request_details(participations(query.tab, tenant_id, user.id).await?)
+pub async fn handler(
+    user: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
+    Query(query): Query<SignaturesQuery>,
+) -> laravel::Result<Page> {
+    let paginator = with_request_details(participations(query.tab, tenant.id, user.id).await?)
         .order_by(DocumentWorkflowParticipant::updated_at.desc())
         .order_by(DocumentWorkflowParticipant::id.desc())
         .paginate(25)
@@ -119,21 +120,21 @@ pub async fn handler(user: Authenticated<User>, Query(query): Query<SignaturesQu
     let requests = paginator.into_items().iter().map(signature_request).collect();
 
     let counts = SignatureTabCounts {
-        waiting: participations(SignatureTab::Waiting, tenant_id, user.id)
+        waiting: participations(SignatureTab::Waiting, tenant.id, user.id)
             .await?
             .count()
             .await?,
-        upcoming: participations(SignatureTab::Upcoming, tenant_id, user.id)
+        upcoming: participations(SignatureTab::Upcoming, tenant.id, user.id)
             .await?
             .count()
             .await?,
-        completed: participations(SignatureTab::Completed, tenant_id, user.id)
+        completed: participations(SignatureTab::Completed, tenant.id, user.id)
             .await?
             .count()
             .await?,
     };
 
-    let saved_signature = saved_signature(tenant_id, user.id).await?;
+    let saved_signature = saved_signature(tenant.id, user.id).await?;
 
     Ok(inertia::render(
         "Signatures/Index",

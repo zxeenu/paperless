@@ -1,14 +1,13 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::{self, col, sqlx::types::uuid};
 use laravel::http::Query;
-use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
 
 use super::Owner;
 use crate::models::{ImpersonationLog, ImpersonationLogPolicy, User};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[laravel::query]
 #[derive(Serialize, schemars::JsonSchema)]
@@ -89,14 +88,13 @@ impl From<&ImpersonationLog> for ImpersonationLogItem {
 )]
 pub async fn handler(
     user: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
     Query(filters): Query<ImpersonationLogsQuery>,
 ) -> laravel::Result<Page> {
     user.authorize(ImpersonationLogPolicy::view_any, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
-
     let paginator = filtered(
-        ImpersonationLog::query().filter(ImpersonationLog::tenant_id.eq(Some(tenant_id))),
+        ImpersonationLog::query().filter(ImpersonationLog::tenant_id.eq(Some(tenant.id))),
         &filters.search,
         filters.person,
     )
@@ -112,7 +110,7 @@ pub async fn handler(
             per_page: paginator.per_page(),
             total: paginator.total(),
             logs: paginator.into_items().iter().map(ImpersonationLogItem::from).collect(),
-            people: people_in_logs(Some(tenant_id)).await?,
+            people: people_in_logs(Some(tenant.id)).await?,
             filters,
         },
     ))

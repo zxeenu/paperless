@@ -1,6 +1,6 @@
 use laravel::db::sqlx::types::uuid;
 use laravel::http::StatusCode;
-use laravel::model::{BelongsTo, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use model_macros::tenant_owned;
 
@@ -8,14 +8,13 @@ use crate::models::permission::allow_with;
 use crate::models::{
     Permission, PermissionName, RoleAssignment, RolePermission, Tenant, TenantPermission, TenantUser, User, UserRole,
 };
-use crate::tenancy::current_tenant_id;
 use laravel::auth::{Access, policy};
 
 /// A named set of permissions within a tenant, assigned to users through [`RoleAssignment`].
 ///
 /// Tenant admins deactivate roles; only platform admins delete them.
 #[tenant_owned]
-#[model(hooks)]
+#[model]
 pub struct Role {
     pub id: uuid::Uuid,
     pub tenant_id: uuid::Uuid,
@@ -272,18 +271,6 @@ impl Role {
                 user_id: user_id,
             })
             .await?;
-        }
-
-        Ok(())
-    }
-}
-
-impl Hooks for Role {
-    async fn creating(role: &mut Draft<Self>) -> laravel::Result<()> {
-        if role.get(Role::tenant_id).is_none()
-            && let Some(tenant_id) = current_tenant_id()
-        {
-            role.set(Role::tenant_id, tenant_id);
         }
 
         Ok(())

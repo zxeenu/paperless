@@ -1,4 +1,3 @@
-use laravel::http::StatusCode;
 use laravel::{
     db::{self, col, sqlx::types::uuid},
     http::{Json, Query},
@@ -7,7 +6,7 @@ use laravel_openapi::schemars;
 use route_macros::get;
 use serde::Serialize;
 
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[laravel::query]
 #[derive(schemars::JsonSchema)]
@@ -34,13 +33,9 @@ pub struct EligibleSignatoriesResponse {
 
 #[get(path = "/eligible-signatories", group = Web, responses(StatusCode::OK), query = EligibleSignatoriesQuery,)]
 pub async fn handler(
+    CurrentTenant(tenant): CurrentTenant,
     Query(params): Query<EligibleSignatoriesQuery>,
 ) -> laravel::Result<Json<EligibleSignatoriesResponse>> {
-    let tenant_id = match current_tenant_id() {
-        Some(id) => id,
-        None => laravel::abort!(StatusCode::INTERNAL_SERVER_ERROR),
-    };
-
     let search = params
         .search
         .map(|search| search.trim().to_string())
@@ -49,7 +44,7 @@ pub async fn handler(
     let mut query = db::table("users")
         .join("tenant_users", col("tenant_users.user_id").eq(col("users.id")))
         .select(["users.id", "users.name", "users.email"])
-        .filter(col("tenant_users.tenant_id").eq(tenant_id));
+        .filter(col("tenant_users.tenant_id").eq(tenant.id));
 
     if let Some(search) = &search {
         query = query.filter(col("users.name").contains(search) | col("users.email").contains(search));

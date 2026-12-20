@@ -1,13 +1,12 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
 use laravel::http::Query;
-use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
 
 use crate::models::{NotificationSettingPolicy, TenantUser, User, UserCreationRequest, UserPolicy, UserRole};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[laravel::query]
 #[derive(Serialize, schemars::JsonSchema)]
@@ -69,14 +68,17 @@ pub struct InvitationListItem {
 
 /// The organization's members, alphabetically, and the invitations waiting to be accepted.
 #[get(path = "/users", group = Web, props = UsersPageProps, query = UsersQuery)]
-pub async fn handler(viewer: Authenticated<User>, Query(filters): Query<UsersQuery>) -> laravel::Result<Page> {
+pub async fn handler(
+    viewer: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
+    Query(filters): Query<UsersQuery>,
+) -> laravel::Result<Page> {
     viewer.authorize(UserPolicy::view_any, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
     let search = filters.search.trim();
 
     let member_ids = TenantUser::query()
-        .filter(TenantUser::tenant_id.eq(tenant_id))
+        .filter(TenantUser::tenant_id.eq(tenant.id))
         .pluck(TenantUser::user_id)
         .await?;
 
@@ -104,7 +106,7 @@ pub async fn handler(viewer: Authenticated<User>, Query(filters): Query<UsersQue
     let mut refusals = Vec::with_capacity(users.len());
     for user in &users {
         refusals.push(if can_impersonate {
-            viewer.impersonation_refusal(user, tenant_id).await?
+            viewer.impersonation_refusal(user, tenant.id).await?
         } else {
             None
         });
@@ -120,7 +122,7 @@ pub async fn handler(viewer: Authenticated<User>, Query(filters): Query<UsersQue
                 .collect();
             let membership = memberships
                 .iter()
-                .find(|membership| membership.tenant_id == tenant_id)?;
+                .find(|membership| membership.tenant_id == tenant.id)?;
 
             Some(UserListItem {
                 id: user.id,
@@ -137,7 +139,7 @@ pub async fn handler(viewer: Authenticated<User>, Query(filters): Query<UsersQue
 
     let can_manage_users = viewer.can(UserPolicy::manage, ()).await?;
     let invitations = if can_manage_users {
-        UserCreationRequest::open_in(tenant_id)
+        UserCreationRequest::open_in(tenant.id)
             .await?
             .into_iter()
             .map(|invitation| InvitationListItem {

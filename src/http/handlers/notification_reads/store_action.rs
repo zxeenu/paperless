@@ -1,13 +1,12 @@
 use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
 use laravel::http::Json;
-use laravel::http::StatusCode;
 use laravel::validation::{ValidRequest, Validate};
 use route_macros::post;
 use serde::{Deserialize, Serialize};
 
 use crate::models::{NotificationDelivery, User};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[derive(Deserialize, Validate, schemars::JsonSchema)]
 #[validate(authenticated)]
@@ -25,13 +24,12 @@ pub struct MarkReadResponse {
 #[post(path = "/notification-reads", group = Web, body = MarkReadRequest, responses(StatusCode::OK))]
 pub async fn handler(
     user: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
     request: ValidRequest<MarkReadRequest>,
 ) -> laravel::Result<Json<MarkReadResponse>> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
-
-    NotificationDelivery::mark_read(tenant_id, user.id, request.id).await?;
+    NotificationDelivery::mark_read(tenant.id, user.id, request.id).await?;
 
     Ok(Json(MarkReadResponse {
-        unread_count: NotificationDelivery::unread_count(tenant_id, user.id).await?,
+        unread_count: NotificationDelivery::unread_count(tenant.id, user.id).await?,
     }))
 }

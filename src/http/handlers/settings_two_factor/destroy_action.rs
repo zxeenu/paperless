@@ -10,7 +10,7 @@ use crate::http::middleware::ensure_two_factor::ensure_two_factor;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
 use crate::models::User;
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 use crate::two_factor::{self, Change};
 
 /// Turns two-factor sign-in off, or abandons a setup in progress. Refused (`409`) where they must
@@ -25,11 +25,12 @@ use crate::two_factor::{self, Change};
 )]
 pub async fn handler(
     user: Authenticated<User>,
+    tenant: Option<CurrentTenant>,
     inertia: Inertia,
     _request: ValidRequest<ConfirmPassword>,
 ) -> laravel::Result<HttpResponse> {
     let was_on = user.has_two_factor();
-    if was_on && two_factor::required(&user, current_tenant_id()).await? {
+    if was_on && two_factor::required(&user, tenant.map(|CurrentTenant(tenant)| tenant.id)).await? {
         laravel::abort!(StatusCode::CONFLICT, crate::tr!("settings.youNeedTwoFactor"));
     }
 

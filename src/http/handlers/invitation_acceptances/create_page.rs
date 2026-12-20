@@ -9,6 +9,7 @@ use serde::Serialize;
 use super::open_invitation;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::models::{AliasField, Language, Tenant, User};
+use crate::tenancy::CurrentTenant;
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct AcceptInvitationPageProps {
@@ -39,10 +40,14 @@ pub struct InvitationDetails {
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership),
     props = AcceptInvitationPageProps
 )]
-pub async fn handler(Params(token): Params<String>, request: Request) -> laravel::Result<Page> {
+pub async fn handler(
+    tenant: Option<CurrentTenant>,
+    Params(token): Params<String>,
+    request: Request,
+) -> laravel::Result<Page> {
     rate_limit::attempt(&format!("invitation-page:{}", request.ip()), Limit::per_minute(30)).await??;
 
-    let invitation = match open_invitation(&token).await? {
+    let invitation = match open_invitation(&token, tenant).await? {
         Some(invitation) => {
             let has_account = User::query().filter(User::email.eq(&invitation.email)).exists().await?;
             let aliases = if has_account {

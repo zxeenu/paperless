@@ -1,16 +1,15 @@
 use laravel::db::sqlx::types::uuid;
-use laravel::model::{BelongsTo, Draft, Faker, Hooks, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use model_macros::tenant_owned;
 
 use crate::models::{Permission, Tenant, User};
-use crate::tenancy::current_tenant_id;
 
 /// Grants a permission to one user within a tenant, outside any role.
 ///
 /// Tenant admins deactivate grants; only platform admins delete them.
 #[tenant_owned]
-#[model(hooks, table = "user_permissions")]
+#[model(table = "user_permissions")]
 pub struct PermissionAssignment {
     pub id: uuid::Uuid,
     pub tenant_id: uuid::Uuid,
@@ -35,18 +34,6 @@ pub struct PermissionAssignment {
     pub user: BelongsTo<User>,
     #[belongs_to]
     pub permission: BelongsTo<Permission>,
-}
-
-impl Hooks for PermissionAssignment {
-    async fn creating(grant: &mut Draft<Self>) -> laravel::Result<()> {
-        if grant.get(PermissionAssignment::tenant_id).is_none()
-            && let Some(tenant_id) = current_tenant_id()
-        {
-            grant.set(PermissionAssignment::tenant_id, tenant_id);
-        }
-
-        Ok(())
-    }
 }
 
 #[factory(PermissionAssignment)]

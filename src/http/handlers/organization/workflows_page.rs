@@ -1,7 +1,6 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
 use laravel::http::Query;
-use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
@@ -13,7 +12,7 @@ use crate::http::handlers::workflows::workflows_page::{
 use crate::models::{
     Document, DocumentKind, DocumentWorkflow, DocumentWorkflowPolicy, DocumentWorkflowReminder, User, WorkflowStatus,
 };
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[laravel::query]
 #[derive(Serialize, schemars::JsonSchema)]
@@ -68,18 +67,18 @@ pub struct OrganizationWorkflowItem {
 )]
 pub async fn handler(
     user: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
     Query(filters): Query<OrganizationWorkflowsQuery>,
 ) -> laravel::Result<Page> {
     user.authorize(DocumentWorkflowPolicy::view_any, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     let search = filters.search.trim();
 
     let matching_documents: Option<Vec<uuid::Uuid>> = if search.is_empty() {
         None
     } else {
         Some(
-            Document::scoped(tenant_id)
+            Document::scoped(tenant.id)
                 .filter(Document::kind.eq(DocumentKind::Document) & Document::original_filename.contains(search))
                 .pluck(Document::id)
                 .await?,
@@ -88,9 +87,9 @@ pub async fn handler(
     // A pasted workflow or document ID finds it too, as shared from the approvals page.
     let pasted_id: Vec<uuid::Uuid> = uuid::Uuid::parse_str(search).into_iter().collect();
 
-    let overdue = DocumentWorkflowReminder::overdue_workflow_ids(tenant_id).await?;
+    let overdue = DocumentWorkflowReminder::overdue_workflow_ids(tenant.id).await?;
 
-    let visible = DocumentWorkflow::scoped(tenant_id)
+    let visible = DocumentWorkflow::scoped(tenant.id)
         .filter(DocumentWorkflow::deleted_at.is_null())
         .filter(filters.status.map(|status| DocumentWorkflow::status.eq(status)))
         .filter(filters.overdue.then(|| DocumentWorkflow::id.is_in(&overdue)))
@@ -126,9 +125,9 @@ pub async fn handler(
         OrganizationWorkflowsPageProps {
             title: "Organization workflows".to_string(),
             workflows,
-            status_counts: status_counts(tenant_id, None).await?,
+            status_counts: status_counts(tenant.id, None).await?,
             overdue_count: overdue.len() as u64,
-            owners: owner_options(tenant_id).await?,
+            owners: owner_options(tenant.id).await?,
             filters,
             current_page,
             last_page,

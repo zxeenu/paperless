@@ -1,12 +1,11 @@
 use laravel::auth::Authenticated;
 use laravel::http::Json;
-use laravel::http::StatusCode;
 use route_macros::get;
 use serde::Serialize;
 
 use crate::models::{NotificationDelivery, User};
 use crate::notifications::InboxItem;
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct RecentNotifications {
@@ -16,10 +15,11 @@ pub struct RecentNotifications {
 
 /// The latest few inbox notifications, for the bell's menu.
 #[get(path = "/notifications/recent", group = Web, responses(StatusCode::OK))]
-pub async fn handler(user: Authenticated<User>) -> laravel::Result<Json<RecentNotifications>> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
-
-    let notifications = NotificationDelivery::inbox(tenant_id, user.id)
+pub async fn handler(
+    user: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
+) -> laravel::Result<Json<RecentNotifications>> {
+    let notifications = NotificationDelivery::inbox(tenant.id, user.id)
         .order_by(NotificationDelivery::created_at.desc())
         .order_by(NotificationDelivery::id.desc())
         .limit(8)
@@ -28,6 +28,6 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Json<RecentNo
 
     Ok(Json(RecentNotifications {
         notifications: notifications.iter().map(InboxItem::from).collect(),
-        unread_count: NotificationDelivery::unread_count(tenant_id, user.id).await?,
+        unread_count: NotificationDelivery::unread_count(tenant.id, user.id).await?,
     }))
 }

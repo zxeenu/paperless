@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
 use laravel::http::middleware::Throttle;
-use laravel::http::{Json, Query, StatusCode};
+use laravel::http::{Json, Query};
 use laravel_openapi::schemars;
 use route_macros::get;
 use serde::Serialize;
@@ -12,7 +12,7 @@ use crate::models::{
     Document, DocumentKind, DocumentPolicy, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant,
     DocumentWorkflowPolicy, Folder, FolderDocument, TenantUser, User, WorkflowStatus,
 };
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 /// Candidates read per way of matching, before checking who may see them.
 const CANDIDATES: u64 = 25;
@@ -123,9 +123,9 @@ impl Found {
 )]
 pub async fn handler(
     user: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
     Query(params): Query<SearchQuery>,
 ) -> laravel::Result<Json<SearchResponse>> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
     let q = params.q.trim();
     if q.chars().count() < 2 {
         return Ok(Json(SearchResponse { results: Vec::new() }));
@@ -134,7 +134,7 @@ pub async fn handler(
 
     let (mut documents, mut workflows, mut folders) = (Found::default(), Found::default(), Found::default());
 
-    let named_documents = Document::scoped(tenant_id)
+    let named_documents = Document::scoped(tenant.id)
         .filter(
             Document::kind.eq(DocumentKind::Document)
                 & Document::deactivated_at.is_null()
@@ -160,7 +160,7 @@ pub async fn handler(
         .map(|document| (document.id, document.original_filename.as_str()))
         .collect();
     let document_ids: Vec<uuid::Uuid> = filenames.keys().copied().collect();
-    for workflow in DocumentWorkflow::scoped(tenant_id)
+    for workflow in DocumentWorkflow::scoped(tenant.id)
         .filter(DocumentWorkflow::original_document_id.is_in(&document_ids) & DocumentWorkflow::deleted_at.is_null())
         .order_by(DocumentWorkflow::created_at.desc())
         .limit(CANDIDATES)
@@ -173,11 +173,11 @@ pub async fn handler(
             filenames.get(&workflow.original_document_id).copied(),
         );
     }
-    let visible_folders = Folder::scoped(tenant_id)
-        .filter(Folder::visible_to(tenant_id, user.id))
+    let visible_folders = Folder::scoped(tenant.id)
+        .filter(Folder::visible_to(tenant.id, user.id))
         .pluck(Folder::id)
         .await?;
-    for filing in FolderDocument::scoped(tenant_id)
+    for filing in FolderDocument::scoped(tenant.id)
         .filter(
             FolderDocument::document_id.is_in(&document_ids)
                 & FolderDocument::folder_id.is_in(&visible_folders)
@@ -194,7 +194,7 @@ pub async fn handler(
         );
     }
 
-    for workflow in DocumentWorkflow::scoped(tenant_id)
+    for workflow in DocumentWorkflow::scoped(tenant.id)
         .filter(
             DocumentWorkflow::deleted_at.is_null()
                 & (DocumentWorkflow::id.is_in(&id) | DocumentWorkflow::name.contains(q)),
@@ -212,7 +212,7 @@ pub async fn handler(
         workflows.add(workflow.id, relation, None);
     }
 
-    for folder in Folder::scoped(tenant_id)
+    for folder in Folder::scoped(tenant.id)
         .filter(Folder::id.is_in(&visible_folders) & Folder::name.contains(q))
         .order_by(Folder::name.asc())
         .limit(CANDIDATES)
@@ -224,7 +224,7 @@ pub async fn handler(
 
     if id.is_empty() {
         let members = TenantUser::query()
-            .filter(TenantUser::tenant_id.eq(tenant_id))
+            .filter(TenantUser::tenant_id.eq(tenant.id))
             .pluck(TenantUser::user_id)
             .await?;
         let people = User::query()
@@ -235,7 +235,7 @@ pub async fn handler(
             .await?;
         for person in &people {
             add_persons(
-                tenant_id,
+                tenant.id,
                 person,
                 &visible_folders,
                 &mut documents,
@@ -249,7 +249,7 @@ pub async fn handler(
     let mut results = Vec::new();
 
     let mut shown = 0;
-    for document in Document::scoped(tenant_id)
+    for document in Document::scoped(tenant.id)
         .filter(Document::id.is_in(&documents.order))
         .get()
         .await?
@@ -273,7 +273,7 @@ pub async fn handler(
     }
 
     let mut shown = 0;
-    for workflow in DocumentWorkflow::scoped(tenant_id)
+    for workflow in DocumentWorkflow::scoped(tenant.id)
         .filter(DocumentWorkflow::id.is_in(&workflows.order))
         .with(DocumentWorkflow::original_document)
         .get()
@@ -297,7 +297,7 @@ pub async fn handler(
         });
     }
 
-    for folder in Folder::scoped(tenant_id)
+    for folder in Folder::scoped(tenant.id)
         .filter(Folder::id.is_in(&folders.order))
         .get()
         .await?

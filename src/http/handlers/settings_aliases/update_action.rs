@@ -10,7 +10,7 @@ use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
 use crate::models::user_log::change;
 use crate::models::{Language, User, UserAlias, UserLog};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 /// Sets the signed-in person's name in the languages their organization uses. Accounts are shared
 /// across organizations, so nobody else may; names in other languages are left alone.
@@ -23,10 +23,11 @@ use crate::tenancy::current_tenant_id;
 )]
 pub async fn handler(
     user: Authenticated<User>,
+    tenant: Option<CurrentTenant>,
     inertia: Inertia,
     request: ValidRequest<UpdateAliasesRequest>,
 ) -> laravel::Result<HttpResponse> {
-    let tenant_id = current_tenant_id();
+    let tenant_id = tenant.map(|CurrentTenant(tenant)| tenant.id);
     let offered = match tenant_id {
         Some(tenant_id) => Language::of_organization(tenant_id).await?,
         None => Vec::new(),

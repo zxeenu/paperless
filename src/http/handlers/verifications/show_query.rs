@@ -1,14 +1,14 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
+use laravel::http::Json;
 use laravel::http::middleware::Throttle;
-use laravel::http::{Json, StatusCode};
 use laravel::routing::Params;
 use route_macros::get;
 use serde::Serialize;
 
 use super::{SignedCopyMatch, normalized, signed_copy};
 use crate::models::{Document, DocumentWorkflow, DocumentWorkflowPolicy, User, WorkflowStatus};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct VerificationResponse {
@@ -48,12 +48,12 @@ pub struct VerifiedWorkflow {
 )]
 pub async fn handler(
     user: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
     Params(sha256): Params<String>,
 ) -> laravel::Result<Json<VerificationResponse>> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     let sha256 = normalized(&sha256)?;
 
-    let candidates = DocumentWorkflow::scoped(tenant_id)
+    let candidates = DocumentWorkflow::scoped(tenant.id)
         .filter(
             (DocumentWorkflow::signed_document_sha256.eq(&sha256)
                 | DocumentWorkflow::original_document_sha256.eq(&sha256))

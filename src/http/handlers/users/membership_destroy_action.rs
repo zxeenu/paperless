@@ -15,7 +15,7 @@ use crate::messages::Message;
 use crate::models::{
     DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowPolicy, Role, TenantUser, User, UserPolicy,
 };
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -50,14 +50,14 @@ pub struct SignatoryReplacement {
 )]
 pub async fn handler(
     viewer: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
     inertia: Inertia,
     Bound(user): Bound<User>,
     request: ValidRequest<RemoveMemberRequest>,
 ) -> laravel::Result<HttpResponse> {
     viewer.authorize(UserPolicy::manage, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
-    if !TenantUser::is_member(tenant_id, user.id).await? {
+    if !TenantUser::is_member(tenant.id, user.id).await? {
         laravel::abort!(StatusCode::NOT_FOUND);
     }
     if user.id == viewer.id {
@@ -67,11 +67,11 @@ pub async fn handler(
         laravel::abort!(StatusCode::CONFLICT, crate::tr!("users.platformAdminsCanOnly"));
     }
     // Before any replacement, so a refusal here changes nothing.
-    Role::ensure_not_last_protected_holder(tenant_id, user.id).await?;
+    Role::ensure_not_last_protected_holder(tenant.id, user.id).await?;
 
     let reason = crate::tr!("users.wasRemovedFromThe", name = user.name);
     for replacement in &request.replacements {
-        let participant = DocumentWorkflowParticipant::scoped(tenant_id)
+        let participant = DocumentWorkflowParticipant::scoped(tenant.id)
             .filter(
                 DocumentWorkflowParticipant::id.eq(replacement.participant_id)
                     & DocumentWorkflowParticipant::user_id.eq(user.id)
@@ -96,10 +96,10 @@ pub async fn handler(
         .await?;
     }
 
-    TenantUser::remove(tenant_id, user.id, viewer.id).await?;
-    WorkflowChanged::announce_for_signatory(tenant_id, user.id).await;
+    TenantUser::remove(tenant.id, user.id, viewer.id).await?;
+    WorkflowChanged::announce_for_signatory(tenant.id, user.id).await;
 
-    let waiting = DocumentWorkflowParticipant::awaiting(tenant_id, user.id).await?.len();
+    let waiting = DocumentWorkflowParticipant::awaiting(tenant.id, user.id).await?.len();
     let message = match waiting {
         0 => crate::tr!("users.wasRemovedFromThe", name = user.name),
         1 => crate::tr!("users.wasRemovedOneWorkflowWaits", name = user.name),

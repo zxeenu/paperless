@@ -1,9 +1,10 @@
 use crate::models::tenant::Tenant;
+use crate::tenancy::CurrentTenant;
 use laravel::context;
 use laravel::http::{Next, Request, Response, middleware};
 
 #[middleware]
-pub async fn identify_tenant(request: Request, next: Next) -> Response {
+pub async fn identify_tenant(mut request: Request, next: Next) -> Response {
     let domain = request.host().to_lowercase();
 
     tracing::info!(domain = %domain, "Resolving tenant");
@@ -23,6 +24,7 @@ pub async fn identify_tenant(request: Request, next: Next) -> Response {
                 tenant_id = %tenant.id,
                 "Tenant context established"
             );
+            request.extensions_mut().insert(CurrentTenant(tenant));
         }
         Ok(None) => {
             tracing::debug!(domain = %domain, "No tenant found; continuing without tenant context");

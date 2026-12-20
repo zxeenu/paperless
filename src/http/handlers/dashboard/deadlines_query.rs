@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use laravel::auth::Authenticated;
 use laravel::db::{self, sqlx::types::uuid};
-use laravel::http::{Json, Query, StatusCode};
+use laravel::http::{Json, Query};
 use laravel::time::{ToSpan, civil};
 use laravel_openapi::schemars;
 use route_macros::get;
@@ -11,9 +11,9 @@ use serde::Serialize;
 use crate::http::handlers::signatures::signatures_page::{SignatureTab, participations};
 use crate::models::{
     DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowReminder, ParticipantStatus,
-    Tenant, User, WorkflowLevelStatus, WorkflowStatus,
+    User, WorkflowLevelStatus, WorkflowStatus,
 };
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 /// Deadlines per page: the calendar loads a month's pages one after another.
 const PER_PAGE: u64 = 100;
@@ -52,21 +52,20 @@ pub struct DeadlinesResponse {
 #[get(path = "/dashboard/deadlines", group = Web, query = DeadlinesQuery, responses(StatusCode::OK))]
 pub async fn handler(
     user: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
     Query(params): Query<DeadlinesQuery>,
 ) -> laravel::Result<Json<DeadlinesResponse>> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
-    let tenant = Tenant::find(tenant_id).await?;
-    let timezone = user.reads_times_in(tenant.as_ref());
+    let timezone = user.reads_times_in(Some(&tenant));
 
     let first = params.month.first_of_month();
     let start = first.in_tz(&timezone)?.timestamp();
     let end = first.checked_add(1.month())?.in_tz(&timezone)?.timestamp();
 
-    let yours = participations(SignatureTab::Waiting, tenant_id, user.id)
+    let yours = participations(SignatureTab::Waiting, tenant.id, user.id)
         .await?
         .pluck(DocumentWorkflowParticipant::id)
         .await?;
-    let paginator = pending_reminders(tenant_id, &user)
+    let paginator = pending_reminders(tenant.id, &user)
         .await?
         .filter(DocumentWorkflowReminder::deadline_at.ge(start) & DocumentWorkflowReminder::deadline_at.lt(end))
         .with((

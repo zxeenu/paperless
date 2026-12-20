@@ -1,6 +1,5 @@
 use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
-use laravel::http::StatusCode;
 use laravel::{
     http::middleware::Throttle,
     inertia::{self, Page},
@@ -20,7 +19,7 @@ use crate::models::{
     Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowParticipant, User,
     WorkflowStatus,
 };
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct DashboardPageProps {
@@ -78,12 +77,10 @@ pub struct RecentDocument {
       props = DashboardPageProps
 )]
 #[laravel::auth::page(home)]
-pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
-
-    let waiting = participations(SignatureTab::Waiting, tenant_id, user.id).await?;
+pub async fn handler(user: Authenticated<User>, CurrentTenant(tenant): CurrentTenant) -> laravel::Result<Page> {
+    let waiting = participations(SignatureTab::Waiting, tenant.id, user.id).await?;
     let waiting_for_you = waiting.clone().count().await?;
-    let has_deadlines = deadlines_query::pending_reminders(tenant_id, &user)
+    let has_deadlines = deadlines_query::pending_reminders(tenant.id, &user)
         .await?
         .exists()
         .await?;
@@ -96,7 +93,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
         .map(signature_request)
         .collect();
 
-    let started = DocumentWorkflow::scoped(tenant_id)
+    let started = DocumentWorkflow::scoped(tenant.id)
         .filter(DocumentWorkflow::created_by_user_id.eq(user.id) & DocumentWorkflow::deleted_at.is_null());
     let running = started
         .clone()
@@ -131,9 +128,9 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
     }
 
     let mut involved = started.pluck(DocumentWorkflow::id).await?;
-    involved.extend(participating_workflow_ids(tenant_id, user.id).await?);
+    involved.extend(participating_workflow_ids(tenant.id, user.id).await?);
 
-    let activity = DocumentWorkflowAuditLog::scoped(tenant_id)
+    let activity = DocumentWorkflowAuditLog::scoped(tenant.id)
         .filter(DocumentWorkflowAuditLog::document_workflow_id.is_in(&involved))
         .with((
             DocumentWorkflowAuditLog::user,
@@ -157,7 +154,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
         })
         .collect();
 
-    let recent_documents = Document::scoped(tenant_id)
+    let recent_documents = Document::scoped(tenant.id)
         .filter(
             Document::created_by_user_id.eq(Some(user.id))
                 & Document::kind.eq(DocumentKind::Document)
@@ -186,7 +183,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
             in_progress,
             activity,
             recent_documents,
-            saved_signature: saved_signature(tenant_id, user.id).await?,
+            saved_signature: saved_signature(tenant.id, user.id).await?,
             has_deadlines,
         },
     ))

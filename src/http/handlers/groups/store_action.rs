@@ -1,6 +1,5 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db;
-use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::model::create;
 use laravel::validation::ValidRequest;
@@ -10,7 +9,7 @@ use super::SaveGroupRequest;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
 use crate::models::{Group, GroupPolicy, User};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 /// Creates a group with its members and the people who may share with it.
 #[post(
@@ -22,17 +21,17 @@ use crate::tenancy::current_tenant_id;
 )]
 pub async fn handler(
     user: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
     inertia: Inertia,
     request: ValidRequest<SaveGroupRequest>,
 ) -> laravel::Result<HttpResponse> {
     user.authorize(GroupPolicy::manage, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
-    request.ensure_valid(tenant_id, None).await?;
+    request.ensure_valid(tenant.id, None).await?;
 
     let group = db::transaction(async |_| {
         let group = create!(Group {
-            tenant_id: tenant_id,
+            tenant_id: tenant.id,
             name: request.name.trim(),
             description: request.description(),
         })

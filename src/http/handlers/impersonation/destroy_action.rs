@@ -7,7 +7,7 @@ use route_macros::delete;
 use crate::http::handlers::users::users_page;
 use crate::impersonation::{IMPERSONATOR_SESSION_KEY, RETURN_URL_SESSION_KEY};
 use crate::models::{TenantUser, User};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 /// Switches back to the user who started impersonating. A platform admin who came from the
 /// platform is sent back there, still signed in here only if they belong to this organization.
@@ -16,6 +16,7 @@ pub async fn handler(
     auth: Auth<User>,
     inertia: Inertia,
     impersonated: Authenticated<User>,
+    tenant: Option<CurrentTenant>,
     session: Session,
 ) -> laravel::Result<HttpResponse> {
     let Some(impersonator_id) = session.pull::<uuid::Uuid>(IMPERSONATOR_SESSION_KEY) else {
@@ -27,8 +28,8 @@ pub async fn handler(
     let impersonator = User::find_or_fail(impersonator_id).await?;
     let return_url = session.pull::<String>(RETURN_URL_SESSION_KEY);
 
-    let belongs_here = match current_tenant_id() {
-        Some(tenant_id) => TenantUser::is_member(tenant_id, impersonator.id).await?,
+    let belongs_here = match tenant {
+        Some(CurrentTenant(tenant)) => TenantUser::is_member(tenant.id, impersonator.id).await?,
         None => false,
     };
 

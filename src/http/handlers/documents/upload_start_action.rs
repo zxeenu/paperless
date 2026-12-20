@@ -1,6 +1,6 @@
 use crate::downloads::{Links, SignedUpload, UPLOAD_LINK_LIFETIME};
 use crate::models::{Document, DynamicPlatformConfig, Folder, User};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 use crate::text;
 use laravel::auth::Auth;
 use laravel::db;
@@ -65,6 +65,7 @@ impl UploadResponse {
     middleware(Throttle::per_minute(20).and(Limit::per_hour(200)).bucket("document-uploads")),
 )]
 pub async fn handler(
+    CurrentTenant(tenant): CurrentTenant,
     auth: Auth<User>,
     request: ValidRequest<UploadRequest>,
 ) -> laravel::Result<(StatusCode, Json<UploadResponse>)> {
@@ -88,9 +89,8 @@ pub async fn handler(
             crate::tr!("documents.pdfsCanBeAt", maxBytes = max_bytes / 1024 / 1024),
         );
     }
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
-    let folders = Folder::scoped(tenant_id)
-        .filter(Folder::id.is_in(&request.folder_ids) & Folder::addable_by(tenant_id, user.id))
+    let folders = Folder::scoped(tenant.id)
+        .filter(Folder::id.is_in(&request.folder_ids) & Folder::addable_by(tenant.id, user.id))
         .get()
         .await?;
     if folders.len() != request.folder_ids.len() {
@@ -101,7 +101,7 @@ pub async fn handler(
     }
 
     let id = str::uuid();
-    let key = Document::storage_key_for(tenant_id, &id.to_string())?;
+    let key = Document::storage_key_for(tenant.id, &id.to_string())?;
     tracing::debug!(key);
 
     let upload = laravel::resolve::<Links>()
@@ -111,6 +111,7 @@ pub async fn handler(
 
     let document = db::transaction(async |_| {
         let document = create!(Document {
+            tenant_id: tenant.id,
             created_by_user_id: Some(user.id),
             storage_key: key.clone(),
             original_filename: text::clean_pdf_filename(&request.original_filename),

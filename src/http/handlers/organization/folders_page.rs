@@ -1,6 +1,6 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
-use laravel::http::{Query, StatusCode};
+use laravel::http::Query;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
@@ -8,7 +8,7 @@ use serde::Serialize;
 use super::{Owner, owner_options};
 use crate::http::handlers::folders::filed_in;
 use crate::models::{Folder, FolderDocument, FolderPolicy, FolderVisibility, TenantUser, User};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[laravel::query]
 #[derive(Serialize, schemars::JsonSchema)]
@@ -62,18 +62,18 @@ pub struct OrganizationFolderItem {
 )]
 pub async fn handler(
     user: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
     Query(filters): Query<OrganizationFoldersQuery>,
 ) -> laravel::Result<Page> {
     user.authorize(FolderPolicy::reassign, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
     let search = filters.search.trim();
     let member_ids = TenantUser::query()
-        .filter(TenantUser::tenant_id.eq(tenant_id))
+        .filter(TenantUser::tenant_id.eq(tenant.id))
         .pluck(TenantUser::user_id)
         .await?;
 
-    let paginator = Folder::scoped(tenant_id)
+    let paginator = Folder::scoped(tenant.id)
         .filter(Folder::deleted_at.is_null())
         .filter((!search.is_empty()).then(|| Folder::name.contains(search)))
         .filter(filters.orphaned.then(|| Folder::owner_user_id.is_not_in(&member_ids)))
@@ -88,7 +88,7 @@ pub async fn handler(
 
     let mut folders = Vec::new();
     for folder in paginator.into_items() {
-        let document_count = FolderDocument::scoped(tenant_id)
+        let document_count = FolderDocument::scoped(tenant.id)
             .filter(filed_in(&[folder.id]))
             .count()
             .await?;
@@ -109,7 +109,7 @@ pub async fn handler(
         OrganizationFoldersPageProps {
             title: "Organization folders".to_string(),
             folders,
-            members: owner_options(tenant_id).await?,
+            members: owner_options(tenant.id).await?,
             filters,
             current_page,
             last_page,

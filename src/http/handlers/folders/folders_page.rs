@@ -1,13 +1,12 @@
 use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
-use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
 
 use super::filed_in;
 use crate::models::{Folder, FolderDocument, FolderShare, FolderVisibility, User};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct FoldersPageProps {
@@ -31,11 +30,9 @@ pub struct FolderListItem {
 
 /// The folders the user can see: their own first, then those shared with them, by name.
 #[get(path = "/folders", group = Web, props = FoldersPageProps)]
-pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
-
-    let mut folders = Folder::scoped(tenant_id)
-        .filter(Folder::visible_to(tenant_id, user.id))
+pub async fn handler(user: Authenticated<User>, CurrentTenant(tenant): CurrentTenant) -> laravel::Result<Page> {
+    let mut folders = Folder::scoped(tenant.id)
+        .filter(Folder::visible_to(tenant.id, user.id))
         .with(Folder::owner)
         .order_by(Folder::name.asc())
         .get()
@@ -43,11 +40,11 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
     folders.sort_by_key(|folder| !folder.is_owned_by(user.id));
     let folder_ids: Vec<uuid::Uuid> = folders.iter().map(|folder| folder.id).collect();
 
-    let filed = FolderDocument::scoped(tenant_id)
+    let filed = FolderDocument::scoped(tenant.id)
         .filter(filed_in(&folder_ids))
         .pluck(FolderDocument::folder_id)
         .await?;
-    let shared = FolderShare::scoped(tenant_id)
+    let shared = FolderShare::scoped(tenant.id)
         .filter(FolderShare::folder_id.is_in(&folder_ids) & FolderShare::live())
         .pluck(FolderShare::folder_id)
         .await?;

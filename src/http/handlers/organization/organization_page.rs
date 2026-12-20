@@ -1,7 +1,6 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
 use laravel::feature::HasFeatures as _;
-use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
@@ -14,7 +13,7 @@ use crate::models::{
     RecallApprovalPolicy, RecallApprovalScope, Role, Tenant, TenantAlias, TenantConfigItem, TenantPolicy, TenantUser,
     User, WorkflowStatus,
 };
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct OrganizationPageProps {
@@ -81,21 +80,19 @@ pub struct OrganizationStats {
 
 /// The current organization's details, logo and figures, for the people who manage it.
 #[get(path = "/organization", group = Web, props = OrganizationPageProps)]
-pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
+pub async fn handler(user: Authenticated<User>, CurrentTenant(tenant): CurrentTenant) -> laravel::Result<Page> {
     user.authorize(TenantPolicy::manage, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
-    let tenant = Tenant::find_or_fail(tenant_id).await?;
     let audit_trail_languages_available = tenant.features().active(features::typst_audit_trail).await?;
 
-    let workflows = || DocumentWorkflow::scoped(tenant_id).filter(DocumentWorkflow::deleted_at.is_null());
+    let workflows = || DocumentWorkflow::scoped(tenant.id).filter(DocumentWorkflow::deleted_at.is_null());
 
     let stats = OrganizationStats {
         members: TenantUser::query()
-            .filter(TenantUser::tenant_id.eq(tenant_id))
+            .filter(TenantUser::tenant_id.eq(tenant.id))
             .count()
             .await?,
-        documents: Document::scoped(tenant_id)
+        documents: Document::scoped(tenant.id)
             .filter(
                 Document::kind.eq(DocumentKind::Document)
                     & Document::deactivated_at.is_null()
@@ -111,7 +108,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
             .filter(DocumentWorkflow::status.eq(WorkflowStatus::Approved))
             .count()
             .await?,
-        active_roles: Role::scoped(tenant_id)
+        active_roles: Role::scoped(tenant.id)
             .filter(Role::deactivated_at.is_null() & Role::deleted_at.is_null())
             .count()
             .await?,
@@ -129,15 +126,15 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
                 slug: tenant.slug,
                 domain: tenant.domain,
             },
-            alerts: organization_alerts(tenant_id, &user).await?,
+            alerts: organization_alerts(tenant.id, &user).await?,
             stats,
-            allowed_permissions: permission_options(tenant_id).await?,
-            configs: DynamicTenantConfig::items(tenant_id).await?,
-            recall_approval: recall_approval(tenant_id).await?,
+            allowed_permissions: permission_options(tenant.id).await?,
+            configs: DynamicTenantConfig::items(tenant.id).await?,
+            recall_approval: recall_approval(tenant.id).await?,
             timezones: Tenant::timezones(),
             aliases: AliasField::list(
-                &Language::of_organization(tenant_id).await?,
-                &TenantAlias::of(tenant_id).await?,
+                &Language::of_organization(tenant.id).await?,
+                &TenantAlias::of(tenant.id).await?,
             ),
             audit_trail_languages_available,
         },

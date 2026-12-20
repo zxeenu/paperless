@@ -1,12 +1,11 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
-use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
 
 use crate::models::{TenantUserRemoval, User, UserPolicy};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct RemovedUsersPageProps {
@@ -34,13 +33,11 @@ pub struct RemovedUser {
 
 /// The organization's former members, most recently removed first, for whoever may see its users.
 #[get(path = "/users/removed", group = Web, props = RemovedUsersPageProps)]
-pub async fn handler(viewer: Authenticated<User>) -> laravel::Result<Page> {
+pub async fn handler(viewer: Authenticated<User>, CurrentTenant(tenant): CurrentTenant) -> laravel::Result<Page> {
     viewer.authorize(UserPolicy::view_any, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
-
     let mut users = Vec::new();
-    for removal in TenantUserRemoval::former_members(tenant_id).await? {
+    for removal in TenantUserRemoval::former_members(tenant.id).await? {
         users.push(RemovedUser {
             id: removal.user_id,
             name: removal.user.name.clone(),

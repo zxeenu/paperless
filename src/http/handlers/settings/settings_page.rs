@@ -10,7 +10,7 @@ use crate::models::{
     UserAlias,
 };
 use crate::notifications::available_channels;
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 use crate::two_factor;
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -60,11 +60,8 @@ pub struct TelegramSettings {
 
 /// The person's own profile, password, notification preferences and Telegram connection.
 #[get(path = "/settings", group = Web, props = SettingsPageProps)]
-pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
-    let tenant = match current_tenant_id() {
-        Some(tenant_id) => Some(Tenant::find_or_fail(tenant_id).await?),
-        None => None,
-    };
+pub async fn handler(user: Authenticated<User>, tenant: Option<CurrentTenant>) -> laravel::Result<Page> {
+    let tenant = tenant.map(|CurrentTenant(tenant)| tenant);
     let channels = available_channels(tenant.as_ref()).await?;
     let notifications = match &tenant {
         Some(tenant) => setting_items(

@@ -1,13 +1,12 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
-use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
 
 use super::{MemberOption, member_options};
 use crate::models::{Group, GroupMember, GroupPolicy, GroupShareGrant, User};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct GroupsPageProps {
@@ -29,27 +28,25 @@ pub struct GroupListItem {
 
 /// The organization's groups, alphabetically, with their members and who may share with them.
 #[get(path = "/groups", group = Web, props = GroupsPageProps)]
-pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
+pub async fn handler(user: Authenticated<User>, CurrentTenant(tenant): CurrentTenant) -> laravel::Result<Page> {
     user.authorize(GroupPolicy::manage, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
-
-    let groups = Group::scoped(tenant_id)
-        .filter(Group::active_in(tenant_id))
+    let groups = Group::scoped(tenant.id)
+        .filter(Group::active_in(tenant.id))
         .order_by(Group::name.asc())
         .get()
         .await?;
     let group_ids: Vec<uuid::Uuid> = groups.iter().map(|group| group.id).collect();
 
-    let memberships = GroupMember::scoped(tenant_id)
+    let memberships = GroupMember::scoped(tenant.id)
         .filter(GroupMember::group_id.is_in(&group_ids))
         .get()
         .await?;
-    let grants = GroupShareGrant::scoped(tenant_id)
+    let grants = GroupShareGrant::scoped(tenant.id)
         .filter(GroupShareGrant::group_id.is_in(&group_ids))
         .get()
         .await?;
-    let members = member_options(tenant_id).await?;
+    let members = member_options(tenant.id).await?;
 
     let people = |user_ids: Vec<uuid::Uuid>| -> Vec<MemberOption> {
         members

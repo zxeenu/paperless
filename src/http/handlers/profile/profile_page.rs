@@ -1,12 +1,11 @@
 use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
-use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
 
-use crate::models::{PermissionName, Tenant, TenantUser, User};
-use crate::tenancy::current_tenant_id;
+use crate::models::{PermissionName, TenantUser, User};
+use crate::tenancy::CurrentTenant;
 
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct ProfilePageProps {
@@ -71,10 +70,7 @@ pub struct MissingAbility {
 
 /// The signed-in user's details, and what they can do in this organization.
 #[get(path = "/profile", group = Web, props = ProfilePageProps)]
-pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::INTERNAL_SERVER_ERROR))?;
-    let tenant = Tenant::find_or_fail(tenant_id).await?;
-
+pub async fn handler(user: Authenticated<User>, CurrentTenant(tenant): CurrentTenant) -> laravel::Result<Page> {
     let memberships = TenantUser::query()
         .filter(TenantUser::user_id.eq(user.id))
         .with(TenantUser::tenant)
@@ -82,7 +78,7 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
         .await?;
     let joined_at = memberships
         .iter()
-        .find(|membership| membership.tenant_id == tenant_id)
+        .find(|membership| membership.tenant_id == tenant.id)
         .map(|membership| membership.created_at.to_string())
         .unwrap_or_default();
     let mut organizations: Vec<String> = memberships
@@ -91,8 +87,8 @@ pub async fn handler(user: Authenticated<User>) -> laravel::Result<Page> {
         .collect();
     organizations.sort();
 
-    let held = user.held_permissions(tenant_id).await?;
-    let grants = user.active_grants(tenant_id).await?;
+    let held = user.held_permissions(tenant.id).await?;
+    let grants = user.active_grants(tenant.id).await?;
 
     let abilities = held
         .iter()

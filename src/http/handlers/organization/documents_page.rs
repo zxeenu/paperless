@@ -1,7 +1,6 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
 use laravel::http::Query;
-use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
@@ -9,7 +8,7 @@ use serde::Serialize;
 use super::{Owner, owner_options};
 use crate::http::handlers::documents::documents_page::{DocumentWorkflowCounts, workflow_counts_by_document};
 use crate::models::{Document, DocumentKind, DocumentPolicy, DynamicTenantConfig, User};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 #[laravel::query]
 #[derive(Serialize, schemars::JsonSchema)]
@@ -67,14 +66,14 @@ pub struct OrganizationDocumentAbilities {
 )]
 pub async fn handler(
     user: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
     Query(filters): Query<OrganizationDocumentsQuery>,
 ) -> laravel::Result<Page> {
     user.authorize(DocumentPolicy::view_any, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     let search = filters.search.trim();
 
-    let paginator = Document::scoped(tenant_id)
+    let paginator = Document::scoped(tenant.id)
         .filter(
             Document::kind.eq(DocumentKind::Document)
                 & Document::deactivated_at.is_null()
@@ -85,7 +84,7 @@ pub async fn handler(
         .with(Document::created_by_user)
         .order_by(Document::upload_started.desc())
         .order_by(Document::id.desc())
-        .paginate(DynamicTenantConfig::documents_per_page(tenant_id).await?)
+        .paginate(DynamicTenantConfig::documents_per_page(tenant.id).await?)
         .await?;
 
     let current_page = paginator.current_page();
@@ -95,7 +94,7 @@ pub async fn handler(
     let page_documents = paginator.into_items();
 
     let document_ids: Vec<uuid::Uuid> = page_documents.iter().map(|document| document.id).collect();
-    let mut workflow_counts = workflow_counts_by_document(tenant_id, &document_ids).await?;
+    let mut workflow_counts = workflow_counts_by_document(tenant.id, &document_ids).await?;
 
     let mut documents = Vec::new();
     for document in &page_documents {
@@ -122,7 +121,7 @@ pub async fn handler(
         OrganizationDocumentsPageProps {
             title: "Organization documents".to_string(),
             documents,
-            owners: owner_options(tenant_id).await?,
+            owners: owner_options(tenant.id).await?,
             filters,
             current_page,
             last_page,

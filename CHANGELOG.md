@@ -97,6 +97,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Handlers and middleware take the organization as an argument, `CurrentTenant(tenant): CurrentTenant` (`src/tenancy.rs`), which `identify_tenant` now loads once per request, instead of calling `current_tenant_id()` and raising their own error. A domain that isn't an organization's is always `404` (some routes answered `500`); `Option<CurrentTenant>` is for routes that also work without one.
+- Creating a `Role`, `PermissionAssignment` or `Document` always names its organization: their `creating` hooks, which filled `tenant_id` from the request (and for documents replaced one already given), are gone.
 - Signing up opens over the landing page in the same two drawers as `/verify` (`Shutters`, `RegisterShutters`): `/register`, `/register/verify` and `/register/organization` render `Landing` with `registering` (`RegistrationStep`) instead of the `Registration/*` pages, so the platform banner no longer shows on them. `RegistrationLayout` is gone.
 - Server-error alerts link to the platform Logs page, searching for the request id. Without a chosen file, a search on that page looks through every service's file for the newest day.
 - Ops alerts keep track of what they sent in the `failover` cache store (database, then memory), so they still go out while the database is down. The five-an-hour cap on server-error alerts now counts per clock hour.

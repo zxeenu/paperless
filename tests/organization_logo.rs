@@ -170,6 +170,16 @@ async fn managers_upload_a_logo_that_anyone_can_load(app: Application) -> larave
 }
 
 #[laravel::test]
+async fn a_domain_without_an_organization_has_no_logo(app: Application) -> laravel::Result<()> {
+    app.get("/organization/logo")
+        .header("Host", PLATFORM)
+        .await
+        .assert_status(404);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_new_logo_retires_the_old_one(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("s3")?;
     let tenant = Tenant::factory().create().await?;

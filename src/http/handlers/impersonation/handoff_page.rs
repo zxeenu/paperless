@@ -6,7 +6,7 @@ use crate::http::handlers::public::landing_page;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::impersonation::{IMPERSONATOR_SESSION_KEY, RETURN_URL_SESSION_KEY, redeem_handoff};
 use crate::models::{TenantUser, User};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 /// Where a platform admin's impersonation link lands on a tenant's domain: signs them in here as
 /// the user, remembering who they really are and where to send them back to.
@@ -16,14 +16,17 @@ use crate::tenancy::current_tenant_id;
     responses(StatusCode::FOUND, StatusCode::NOT_FOUND),
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)
 )]
-pub async fn handler(auth: Auth<User>, session: Session, Params(token): Params<String>) -> laravel::Result<Redirect> {
+pub async fn handler(
+    auth: Auth<User>,
+    CurrentTenant(tenant): CurrentTenant,
+    session: Session,
+    Params(token): Params<String>,
+) -> laravel::Result<Redirect> {
     let Some(handoff) = redeem_handoff(&token).await? else {
         laravel::abort!(StatusCode::NOT_FOUND, crate::tr!("users.thisImpersonationLinkHas"));
     };
 
-    if current_tenant_id() != Some(handoff.tenant_id)
-        || !TenantUser::is_member(handoff.tenant_id, handoff.user_id).await?
-    {
+    if tenant.id != handoff.tenant_id || !TenantUser::is_member(handoff.tenant_id, handoff.user_id).await? {
         laravel::abort!(StatusCode::NOT_FOUND);
     }
 

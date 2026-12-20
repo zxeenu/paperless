@@ -1,5 +1,4 @@
 use laravel::auth::{Authenticated, Authorizable};
-use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Params;
 use laravel::validation::ValidRequest;
@@ -10,7 +9,7 @@ use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
 use crate::models::dynamic_tenant_config::ensure_fits;
 use crate::models::{ConfigKeyDefinition, DynamicTenantConfig, TenantPolicy, User};
-use crate::tenancy::current_tenant_id;
+use crate::tenancy::CurrentTenant;
 
 /// A setting's new value: text, `true`/`false`, a number, an object or a list of language codes,
 /// as the setting's type says.
@@ -31,19 +30,19 @@ pub struct UpdateConfigRequest {
 )]
 pub async fn handler(
     user: Authenticated<User>,
+    CurrentTenant(tenant): CurrentTenant,
     inertia: Inertia,
     Params(name): Params<String>,
     request: ValidRequest<UpdateConfigRequest>,
 ) -> laravel::Result<HttpResponse> {
     user.authorize(TenantPolicy::manage, ()).await?;
 
-    let tenant_id = current_tenant_id().ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     let key = config_key(&name)?;
-    ensure_organization_may_change(tenant_id, key).await?;
+    ensure_organization_may_change(tenant.id, key).await?;
 
     ensure_fits(key, &request.value).await?;
 
-    DynamicTenantConfig::set(tenant_id, key, request.value.clone(), user.id).await?;
+    DynamicTenantConfig::set(tenant.id, key, request.value.clone(), user.id).await?;
 
     Ok(inertia
         .flash(

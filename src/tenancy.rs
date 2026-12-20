@@ -1,9 +1,40 @@
+use laravel::axum::extract::{FromRequestParts, OptionalFromRequestParts};
+use laravel::axum::http::request::Parts;
 use laravel::context;
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 
 use crate::config::domains::Domains;
 use crate::models::{ConfigKey, DynamicTenantConfig, Tenant, TenantUser, User};
 
+/// The organization whose domain the request came to, for handlers and middleware to take as an argument:
+/// `CurrentTenant(tenant): CurrentTenant`, or `Option<CurrentTenant>` where a page also works
+/// outside an organization. Otherwise a domain that isn't an organization's is `404`.
+#[derive(Clone)]
+pub struct CurrentTenant(pub Tenant);
+
+impl<S: Send + Sync> FromRequestParts<S> for CurrentTenant {
+    type Rejection = laravel::Error;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> laravel::Result<Self> {
+        parts
+            .extensions
+            .get::<Self>()
+            .cloned()
+            .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))
+    }
+}
+
+impl<S: Send + Sync> OptionalFromRequestParts<S> for CurrentTenant {
+    type Rejection = laravel::Error;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> laravel::Result<Option<Self>> {
+        Ok(parts.extensions.get::<Self>().cloned())
+    }
+}
+
+/// The current organization's id where there's no argument to take it from: policies and
+/// middleware that starts before `identify_tenant`. Handlers and middleware take [`CurrentTenant`].
 pub fn current_tenant_id() -> Option<uuid::Uuid> {
     context::get_hidden("tenant_id")
 }
