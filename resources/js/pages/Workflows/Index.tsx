@@ -38,6 +38,7 @@ import {
     DeadlineBadge,
     isOverdue,
     OverdueToggle,
+    WorkflowSortSelect,
     WorkflowStatusBadge,
     WorkflowTypeBadge,
 } from "@/components/WorkflowBadges";
@@ -56,6 +57,8 @@ import {
     type WorkflowStatus,
 } from "@/lib/workflows";
 import type { components } from "@/types/api";
+
+type WorkflowSort = components["schemas"]["WorkflowSort"];
 
 type PageProps = components["schemas"]["WorkflowsPageProps"];
 type Workflow = PageProps["workflows"][number];
@@ -350,11 +353,13 @@ export default function WorkflowsIndex(props: PageProps) {
         status?: WorkflowStatus | null;
         search?: string;
         overdue?: boolean;
+        sort?: WorkflowSort;
         page?: number;
     }) {
         const status = next.status === undefined ? filters.status : next.status;
         const term = (next.search ?? search).trim();
         const overdue = next.overdue ?? filters.overdue;
+        const sort = next.sort ?? filters.sort;
 
         router.get(
             url.GET("/workflows"),
@@ -362,6 +367,7 @@ export default function WorkflowsIndex(props: PageProps) {
                 ...(status ? { status } : {}),
                 ...(term ? { search: term } : {}),
                 ...(overdue ? { overdue: true } : {}),
+                ...(sort !== "newest" ? { sort } : {}),
                 ...(next.page && next.page > 1 ? { page: next.page } : {}),
             },
             { preserveState: true, preserveScroll: true, replace: true },
@@ -421,17 +427,23 @@ export default function WorkflowsIndex(props: PageProps) {
                     />
                 </Group>
 
-                <TextInput
-                    placeholder={t("index.searchByWorkflowOr")}
-                    leftSection={<IconSearch size={16} />}
-                    value={search}
-                    onChange={(event) => {
-                        setSearch(event.currentTarget.value);
-                        searchLater(event.currentTarget.value);
-                    }}
-                    w={{ base: "100%", sm: 280 }}
-                    aria-label={t("index.searchWorkflows")}
-                />
+                <Group gap="sm" w={{ base: "100%", md: "auto" }}>
+                    <WorkflowSortSelect
+                        value={filters.sort}
+                        onChange={(sort) => applyFilters({ sort })}
+                    />
+                    <TextInput
+                        placeholder={t("index.searchByWorkflowOr")}
+                        leftSection={<IconSearch size={16} />}
+                        value={search}
+                        onChange={(event) => {
+                            setSearch(event.currentTarget.value);
+                            searchLater(event.currentTarget.value);
+                        }}
+                        w={{ base: "100%", sm: 280 }}
+                        aria-label={t("index.searchWorkflows")}
+                    />
+                </Group>
             </Group>
 
             {workflows.length === 0 ? (

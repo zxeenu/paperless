@@ -32,6 +32,7 @@ import PageHeader from "@/components/PageHeader";
 import {
     DeadlineBadge,
     OverdueToggle,
+    WorkflowSortSelect,
     WorkflowStatusBadge,
     WorkflowTypeBadge,
 } from "@/components/WorkflowBadges";
@@ -41,6 +42,8 @@ import { formatDate } from "@/lib/format";
 import { url } from "@/lib/url";
 import { discardWorkflow, WORKFLOW_STATUSES, type WorkflowStatus } from "@/lib/workflows";
 import type { components } from "@/types/api";
+
+type WorkflowSort = components["schemas"]["WorkflowSort"];
 
 type PageProps = components["schemas"]["OrganizationWorkflowsPageProps"];
 type Workflow = PageProps["workflows"][number];
@@ -148,12 +151,14 @@ export default function OrganizationWorkflows(props: PageProps) {
         owner?: string | null;
         search?: string;
         overdue?: boolean;
+        sort?: WorkflowSort;
         page?: number;
     }) {
         const status = next.status === undefined ? filters.status : next.status;
         const owner = next.owner === undefined ? filters.owner : next.owner;
         const term = (next.search ?? search).trim();
         const overdue = next.overdue ?? filters.overdue;
+        const sort = next.sort ?? filters.sort;
 
         router.get(
             url.GET("/organization/workflows"),
@@ -162,6 +167,7 @@ export default function OrganizationWorkflows(props: PageProps) {
                 ...(owner ? { owner } : {}),
                 ...(term ? { search: term } : {}),
                 ...(overdue ? { overdue: true } : {}),
+                ...(sort !== "newest" ? { sort } : {}),
                 ...(next.page && next.page > 1 ? { page: next.page } : {}),
             },
             { preserveState: true, preserveScroll: true, replace: true },
@@ -210,6 +216,10 @@ export default function OrganizationWorkflows(props: PageProps) {
                 </Group>
 
                 <Group gap="sm" w={{ base: "100%", md: "auto" }}>
+                    <WorkflowSortSelect
+                        value={filters.sort}
+                        onChange={(sort) => applyFilters({ sort })}
+                    />
                     <Select
                         placeholder={t("workflows.everyone")}
                         data={props.owners.map((owner) => ({ value: owner.id, label: owner.name }))}

@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Sorting workflow lists by deadline: `?sort=deadline` on `/workflows` and `/organization/workflows` (`WorkflowSort`), soonest deadline first and workflows without one last, with a sort select beside the search.
 - Platform Logs page (`GET /platform/logs`): the drained log files by day and service, a file's entries newest first with level and text filters and each entry's request, error and causes with its JSON in a collapsible viewer (`@mantine/code-highlight`), and "Copy latest now" (`POST /platform/log-drains`).
 - `logs:drain`, every 15 minutes: copies log files (`LOG_DRAIN_SOURCE`, default `storage/logs`) to `logs/` in the app's bucket when new or grown, and deletes copies past `LOG_DRAIN_DAYS` (default 90). Production mounts each service's logs volume read-only into the scheduler (`storage/drain/<service>`), so files land at `logs/<service>/`.
 - `GET /platform/test-error` (`?panic=true` to panic instead), local development only (`404` elsewhere): fails on purpose so a platform admin can see what a server error logs and alerts; linked as "Throw a test error" and "Throw a test panic" under Local tools.

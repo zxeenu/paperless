@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Workflow lists can be sorted by the soonest deadline, so the most urgent signatures come first.
+
 - Platform administrators have a Logs page with the app's warnings and errors, by day and service, searchable and filterable by level.
 
 - Search from the top of any page (or press Ctrl K, ⌘ K on a Mac): find documents, workflows and folders by their ID, someone's email or a name, with labels showing how each one is related, such as "Signatory: Jane".

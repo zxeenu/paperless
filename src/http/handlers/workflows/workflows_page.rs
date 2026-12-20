@@ -1,3 +1,4 @@
+use laravel::Enum;
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::{self, col, sqlx::types::uuid};
 use laravel::http::Query;
@@ -5,7 +6,7 @@ use laravel::http::StatusCode;
 use laravel::inertia::{self, Page};
 use laravel::model::Relation as _;
 use route_macros::get;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::fields_update_action::may_place_new_boxes;
 use crate::models::{
@@ -29,6 +30,19 @@ pub struct WorkflowsQuery {
     /// Only running workflows with a signatory past their deadline.
     #[default]
     pub overdue: bool,
+    #[default]
+    pub sort: WorkflowSort,
+}
+
+/// The order of a workflow list.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkflowSort {
+    /// Newest first.
+    #[default]
+    Newest,
+    /// Running workflows by their soonest deadline, overdue first; then the rest, newest first.
+    Deadline,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -153,11 +167,7 @@ pub async fn handler(user: Authenticated<User>, Query(filters): Query<WorkflowsQ
                 | DocumentWorkflow::id.is_in(&pasted_id)
         }));
 
-    let paginator = with_list_details(visible)
-        .order_by(DocumentWorkflow::created_at.desc())
-        .order_by(DocumentWorkflow::id.desc())
-        .paginate(25)
-        .await?;
+    let paginator = sorted(with_list_details(visible), filters.sort).paginate(25).await?;
 
     let current_page = paginator.current_page();
     let last_page = paginator.last_page();
@@ -186,6 +196,29 @@ pub async fn handler(user: Authenticated<User>, Query(filters): Query<WorkflowsQ
 }
 
 /// Loads what [`list_item`] reads.
+/// Orders a workflow list. By deadline, the soonest deadline that still stands of a running
+/// workflow (as `list_item`'s `deadline_at`), with those that have none after, since SQLite and
+/// Postgres put nulls at opposite ends.
+pub(crate) fn sorted(workflows: db::Builder<DocumentWorkflow>, sort: WorkflowSort) -> db::Builder<DocumentWorkflow> {
+    let workflows = match sort {
+        WorkflowSort::Newest => workflows,
+        WorkflowSort::Deadline => {
+            let pending = "pending";
+            workflows
+                .order_by(db::raw!(
+                    "(select min(r.deadline_at) from document_workflow_reminders r where r.document_workflow_id = document_workflows.id and r.cancelled_at is null and document_workflows.status = {pending}) is null"
+                ))
+                .order_by(db::raw!(
+                    "(select min(r.deadline_at) from document_workflow_reminders r where r.document_workflow_id = document_workflows.id and r.cancelled_at is null and document_workflows.status = {pending})"
+                ))
+        }
+    };
+
+    workflows
+        .order_by(DocumentWorkflow::created_at.desc())
+        .order_by(DocumentWorkflow::id.desc())
+}
+
 pub(crate) fn with_list_details(workflows: db::Builder<DocumentWorkflow>) -> db::Builder<DocumentWorkflow> {
     workflows.with((
         DocumentWorkflow::original_document,

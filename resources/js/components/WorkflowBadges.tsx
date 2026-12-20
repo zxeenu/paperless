@@ -1,5 +1,5 @@
-import { Badge, Chip, Tooltip } from "@mantine/core";
-import { IconAlarm, IconSignature } from "@tabler/icons-react";
+import { Badge, Chip, Select, Tooltip } from "@mantine/core";
+import { IconAlarm, IconArrowsSort, IconSignature } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { formatDate } from "@/lib/format";
 import {
@@ -8,6 +8,7 @@ import {
     type WorkflowStatus,
     type WorkflowType,
 } from "@/lib/workflows";
+import type { components } from "@/types/api";
 
 const TYPE_ICONS: Record<WorkflowType, typeof IconSignature> = {
     electronic_signature: IconSignature,
@@ -104,5 +105,33 @@ export function OverdueToggle({
         >
             {t("index.overdue", { count })}
         </Chip>
+    );
+}
+
+type WorkflowSort = components["schemas"]["WorkflowSort"];
+
+/** Orders a workflow list: newest first, or by the soonest deadline still to be met. */
+export function WorkflowSortSelect({
+    value,
+    onChange,
+}: {
+    value: WorkflowSort;
+    onChange: (sort: WorkflowSort) => void;
+}) {
+    const { t } = useTranslation("workflows");
+
+    return (
+        <Select
+            data={[
+                { value: "newest", label: t("index.sortNewest") },
+                { value: "deadline", label: t("index.sortDeadline") },
+            ]}
+            value={value}
+            onChange={(sort) => sort && onChange(sort as WorkflowSort)}
+            allowDeselect={false}
+            leftSection={<IconArrowsSort size={16} />}
+            w={{ base: "100%", sm: 220 }}
+            aria-label={t("index.sortBy")}
+        />
     );
 }

@@ -695,3 +695,46 @@ async fn workflow_lists_show_the_soonest_deadline_and_filter_the_overdue(app: Ap
 
     Ok(())
 }
+
+#[laravel::test]
+async fn workflow_lists_sort_by_the_soonest_deadline(app: Application) -> laravel::Result<()> {
+    let mut setup = setup().await?;
+    // Started in this order, a minute apart, each on a document of its own.
+    let mut started_ids = Vec::new();
+    for level_one in [json!(3), json!(1), json!(null)] {
+        setup.document = Document::factory()
+            .for_tenant(setup.tenant.id)
+            .uploaded_by(setup.owner.id)
+            .create()
+            .await?;
+        started_ids.push(started(&app, &setup, level_one, json!(null)).await?.id.to_string());
+        app.travel(1.minute());
+    }
+    let [three_days, one_day, no_deadline] = [0, 1, 2].map(|index| started_ids[index].clone());
+    let admin = member_of(&setup.tenant).await?;
+    grant(setup.tenant.id, &admin, PermissionName::ViewAnyWorkflow).await?;
+
+    for (path, user) in [("/workflows", &setup.owner), ("/organization/workflows", &admin)] {
+        app.get(path)
+            .header("Host", &setup.tenant.domain)
+            .acting_as(user)
+            .await
+            .assert_inertia()
+            .equals("workflows.0.id", no_deadline.clone())
+            .equals("workflows.1.id", one_day.clone())
+            .equals("workflows.2.id", three_days.clone());
+
+        // Soonest first; without a deadline last, on either database.
+        app.get(format!("{path}?sort=deadline"))
+            .header("Host", &setup.tenant.domain)
+            .acting_as(user)
+            .await
+            .assert_inertia()
+            .equals("filters.sort", "deadline")
+            .equals("workflows.0.id", one_day.clone())
+            .equals("workflows.1.id", three_days.clone())
+            .equals("workflows.2.id", no_deadline.clone());
+    }
+
+    Ok(())
+}

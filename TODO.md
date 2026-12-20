@@ -46,7 +46,6 @@ The security work goes in this order: the scanners green, then the gaps already 
 - [ ] **A runbook for every ops alert,** in `docs/runbook.md`: what each alert means, how to check it and what to do, plus deploy rollback, restore and what to do when the server or Postgres is down. Written so someone other than its author can follow it.
 - [ ] **Signatory SLAs, what's left after reminders** (each level's time to sign and the half-way reminder are built; see Workflows in `docs/features.md`). Escalation, notifying beyond the signatories, is in the backlog.
     - [ ] **Once overdue:** remind again, deciding whether overdue reminders repeat, how often and when they stop. Nothing is ever decided for anyone; reassigning stays manual (`workflow_signatories`).
-    - [ ] **Sorting by deadline** on the workflow lists (the labels and the overdue filter are built).
     - [ ] **Audit trail:** reminders sent and deadlines passed recorded in the workflow's audit log, and shown in the approvals history and the signed copy's audit trail.
     - [ ] **Working time:** count working days in the organization's timezone, with a weekend per organization (Friday and Saturday in the Maldives), public holidays later. Today the time to sign is whole days from activation, weekends included. Test the maths across weekends and timezones.
     - [ ] Later, part of workflow templates ("Purchase approval: 1 day per level"; see After the pilot).

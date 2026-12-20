@@ -7961,6 +7961,14 @@
                             "type": "boolean",
                             "default": false
                         }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/WorkflowSort",
+                            "default": "newest"
+                        }
                     }
                 ],
                 "responses": {
@@ -22942,6 +22950,14 @@
                             "type": "boolean",
                             "default": false
                         }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "$ref": "#/components/schemas/WorkflowSort",
+                            "default": "newest"
+                        }
                     }
                 ],
                 "responses": {
@@ -29305,6 +29321,10 @@
                         "type": "boolean",
                         "description": "Only running workflows with a signatory past their deadline.",
                         "default": false
+                    },
+                    "sort": {
+                        "$ref": "#/components/schemas/WorkflowSort",
+                        "default": "newest"
                     }
                 }
             },
@@ -33509,6 +33529,21 @@
                 },
                 "required": ["id", "name", "email"]
             },
+            "WorkflowSort": {
+                "oneOf": [
+                    {
+                        "type": "string",
+                        "const": "newest",
+                        "description": "Newest first."
+                    },
+                    {
+                        "type": "string",
+                        "const": "deadline",
+                        "description": "Running workflows by their soonest deadline, overdue first; then the rest, newest first."
+                    }
+                ],
+                "description": "The order of a workflow list."
+            },
             "WorkflowStatus": {
                 "type": "string",
                 "enum": [
@@ -33660,6 +33695,10 @@
                         "type": "boolean",
                         "description": "Only running workflows with a signatory past their deadline.",
                         "default": false
+                    },
+                    "sort": {
+                        "$ref": "#/components/schemas/WorkflowSort",
+                        "default": "newest"
                     }
                 }
             }

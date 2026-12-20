@@ -3886,6 +3886,8 @@ export interface components {
              * @default false
              */
             overdue: boolean;
+            /** @default newest */
+            sort: components["schemas"]["WorkflowSort"];
         };
         /** @description Someone who owns documents or workflows, as the organization's lists show them. */
         Owner: {
@@ -5514,6 +5516,8 @@ export interface components {
             name: string;
             email: string;
         };
+        /** @description The order of a workflow list. */
+        WorkflowSort: "newest" | "deadline";
         /** @enum {string} */
         WorkflowStatus:
             | "draft"
@@ -5578,6 +5582,8 @@ export interface components {
              * @default false
              */
             overdue: boolean;
+            /** @default newest */
+            sort: components["schemas"]["WorkflowSort"];
         };
     };
     responses: never;
@@ -12461,6 +12467,7 @@ export interface operations {
                 owner?: string | null;
                 /** @description Only running workflows with a signatory past their deadline. */
                 overdue?: boolean;
+                sort?: components["schemas"]["WorkflowSort"];
             };
             header?: never;
             path?: never;
@@ -25452,6 +25459,7 @@ export interface operations {
                 search?: string;
                 /** @description Only running workflows with a signatory past their deadline. */
                 overdue?: boolean;
+                sort?: components["schemas"]["WorkflowSort"];
             };
             header?: never;
             path?: never;

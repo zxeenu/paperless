@@ -8,7 +8,7 @@ use serde::Serialize;
 
 use super::{Owner, owner_options};
 use crate::http::handlers::workflows::workflows_page::{
-    WorkflowListItem, WorkflowStatusCounts, list_item, status_counts, with_list_details,
+    WorkflowListItem, WorkflowSort, WorkflowStatusCounts, list_item, sorted, status_counts, with_list_details,
 };
 use crate::models::{
     Document, DocumentKind, DocumentWorkflow, DocumentWorkflowPolicy, DocumentWorkflowReminder, User, WorkflowStatus,
@@ -31,6 +31,8 @@ pub struct OrganizationWorkflowsQuery {
     /// Only running workflows with a signatory past their deadline.
     #[default]
     pub overdue: bool,
+    #[default]
+    pub sort: WorkflowSort,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -104,11 +106,7 @@ pub async fn handler(
                 | DocumentWorkflow::id.is_in(&pasted_id)
         }));
 
-    let paginator = with_list_details(visible)
-        .order_by(DocumentWorkflow::created_at.desc())
-        .order_by(DocumentWorkflow::id.desc())
-        .paginate(25)
-        .await?;
+    let paginator = sorted(with_list_details(visible), filters.sort).paginate(25).await?;
 
     let current_page = paginator.current_page();
     let last_page = paginator.last_page();

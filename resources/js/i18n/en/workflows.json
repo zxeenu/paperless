@@ -349,7 +349,10 @@
         "title": "Workflows",
         "uploadADocument": "Upload a document",
         "overdue": "Overdue · {{count}}",
-        "showOverdue": "Show only overdue workflows"
+        "showOverdue": "Show only overdue workflows",
+        "sortNewest": "Newest first",
+        "sortDeadline": "Soonest deadline first",
+        "sortBy": "Sort workflows"
     },
     "approvals": {
         "ofApproved": "{{approved}} of {{length}} approved",
