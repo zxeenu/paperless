@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The home page shows a whole approval in pictures, from upload to signed copy, in English and in Dhivehi.
+
+- The approvals page shows the shield beside people who confirmed it was them before signing, which was hidden behind "…".
+
 - When you approve and sign, you can type your code or password straight away and press Enter to finish.
 
 - Signed copies can now carry a Paperless seal, where it's turned on, so a PDF reader can show whether a copy was changed after it was made. Check a PDF recognizes the seal too, and tells you when a sealed copy was changed.

@@ -61,17 +61,17 @@ These are **not digital signatures by the people who approved**: no signatory ha
 
 ## How Document Approval Works
 
-An electronic signature workflow takes one PDF through one or more **levels** of signatories, in order. Every signatory in a level must approve before the next level is asked; one rejection ends the workflow. The screenshots below follow a two-level services agreement from upload to signed copy.
+An electronic signature workflow takes one PDF through one or more **levels** of signatories, in order. Every signatory in a level must approve before the next level is asked; one rejection ends the workflow. The screenshots below follow a two-level purchase request from upload to signed copy.
 
 ### 1. Upload the document
 
 Anyone in the organization can upload a PDF from **Documents**. The browser sends it straight to storage; once storage reports it arrived, Paperless checks that it really is a PDF that opens without a password, within the platform's size limit, and records its SHA-256. Files that fail are deleted and the uploader is told why.
 
-![The documents list with the uploaded agreement](docs/images/1-documents.png)
+![The documents list with the uploaded purchase request](docs/images/1-documents.png)
 
 ### 2. Choose the levels and signatories
 
-From the document's actions, **Configure signature workflow** sets the approval path: named levels (here _Operations_, then _Northwind_), each with one or more members of the organization. The workflow is a draft until it starts, and can be edited freely.
+From the document's actions, **Configure signature workflow** sets the approval path: named levels (here _Finance_, then _Management_), each with one or more members of the organization. The workflow is a draft until it starts, and can be edited freely.
 
 ### 3. Place the signature boxes
 
@@ -101,7 +101,7 @@ On the review page they read the document, see where their signature goes, and *
 
 If something changes after sending, the creator can **recall** the workflow from its approvals page, with a reason its signatories are told. An organization can require approval for recalls, from everyone or selected members: the workflow then waits, with decisions paused, until someone allowed to decide recall requests approves or refuses.
 
-![Reviewing the agreement before signing](docs/images/6-review.png)
+![Reviewing the purchase request before signing](docs/images/6-review.png)
 
 ### 7. The signed copy
 
@@ -111,7 +111,7 @@ When the final level approves, Paperless makes the signed copy in the background
 
 The original is never changed. The signed copy has each signature stamped into its box:
 
-![The signed agreement](docs/images/8-signed-page.png)
+![The signed purchase request](docs/images/8-signed-page.png)
 
 and an audit trail appended as the last pages: the workflow, the original's SHA-256, each signatory's decision with the SHA-256 of the signature they used, and every recorded event, in UTC.
 
@@ -502,7 +502,9 @@ npm run dev                   # in another terminal
 node scripts/screenshots.mjs
 ```
 
-It takes the landing page on the platform domain, `https://paperless.localhost` (`APP_URL`), and runs the workflow in the `alibase` organization, `https://alibase.paperless.localhost` (`ORG_URL`), so the screenshots show what an organization's members see rather than the platform admin tabs. It signs in as that organization's admin, `ali@example.com` (`ADMIN_EMAIL`), and two of its other members, all with the password `password`, so it writes a document, a workflow and two saved signatures to your local database.
+It runs the workflow twice, in English and in Dhivehi, in an organization of its own, Kashikeyo Trading (`https://kashikeyo.paperless.localhost`), which the first run makes. The requester and the two signatories are ordinary members (`nadha@`, `zahir@` and `shifa@kashikeyo.example`, password `password`); an admin, `office@kashikeyo.example`, only sets the organization up and is in no screenshot. The landing page is taken on the platform domain, `https://paperless.localhost` (`APP_URL`). Each run adds two documents and two workflows to your local database.
+
+Every screenshot, in both languages and with the whole finished landing page, also goes to `screenshots/`, which git ignores. `docs/images` has the English ones for this README, and `public/images/en` and `public/images/dv` the landing page's. Dhivehi needs the development server: built assets always show English.
 
 ## Email in production
 

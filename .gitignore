@@ -21,3 +21,6 @@
 
 # Present only while maintenance is on (infra/production/maintenance.sh).
 infra/production/proxy/dynamic/maintenance.yml
+
+# Every screenshot `scripts/screenshots.mjs` takes, in both languages
+/screenshots

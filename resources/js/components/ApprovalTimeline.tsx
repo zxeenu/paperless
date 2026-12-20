@@ -76,8 +76,8 @@ function LevelState({ level }: { level: Level }) {
     const labels: Record<Level["status"], string> = {
         pending: t("approvalTimeline.notReached"),
         active: t("approvalTimeline.waitingForApprovals"),
-        approved: "Approved",
-        skipped: "Skipped",
+        approved: t("approvalTimeline.approved"),
+        skipped: t("approvalTimeline.skipped"),
     };
 
     return (
@@ -187,7 +187,11 @@ function ApproverRow({
                                     <IconShieldCheck
                                         size={14}
                                         color="var(--mantine-color-teal-6)"
-                                        style={{ marginLeft: 4, verticalAlign: "-2px" }}
+                                        style={{
+                                            display: "inline",
+                                            marginInlineStart: 4,
+                                            verticalAlign: "-2px",
+                                        }}
                                         aria-label={t("approvalTimeline.identityConfirmed")}
                                     />
                                 </Tooltip>

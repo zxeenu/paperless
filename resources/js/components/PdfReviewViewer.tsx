@@ -169,7 +169,9 @@ export default function PdfReviewViewer<Placed extends ReviewBox>({
             <Box ref={containerRef} pos="relative" style={{ width: "100%" }}>
                 {!pdf && !error && <Skeleton h={480} />}
 
+                {/* Letters are drawn one by one: a page set right to left would misplace their vowel signs. */}
                 <canvas
+                    dir="ltr"
                     ref={canvasRef}
                     style={{
                         display: pdf ? "block" : "none",

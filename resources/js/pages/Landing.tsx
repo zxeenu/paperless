@@ -11,6 +11,7 @@ import {
     Group,
     Modal,
     Paper,
+    SegmentedControl,
     SimpleGrid,
     Stack,
     Text,
@@ -123,19 +124,29 @@ const processSteps: {
     },
 ];
 
+type TourLanguage = "en" | "dv";
+
+/** The same approval in both languages, taken by `scripts/screenshots.mjs`. */
+const tourImage = (shown: TourLanguage, name: string) => `/images/${shown}/${name}.jpg`;
+
 const tour: { image: string; title: string; description: string }[] = [
     {
-        image: "/images/2-signature-placement.jpg",
+        image: "1-documents",
+        title: i18n.t("public:landing.uploadTheDocument"),
+        description: i18n.t("public:landing.eachPdfIsValidated"),
+    },
+    {
+        image: "2-signature-placement",
         title: i18n.t("public:landing.placeTheSignatureBoxes"),
         description: i18n.t("public:landing.assignEachSignatoryAnd"),
     },
     {
-        image: "/images/6-review.jpg",
+        image: "6-review",
         title: i18n.t("public:landing.reviewAndSign"),
         description: i18n.t("public:landing.whenTheirTurnComes"),
     },
     {
-        image: "/images/7-approvals-signed.jpg",
+        image: "7-approvals-signed",
         title: i18n.t("public:landing.downloadTheSignedCopy"),
         description: i18n.t("public:landing.theSignedPdfThe"),
     },
@@ -145,7 +156,15 @@ const tour: { image: string; title: string; description: string }[] = [
  * A screenshot in a soft frame, so it reads as a picture of the app rather than the page. Clicking
  * it opens it full screen, fitted to the window; clicking again shows it at full size to read.
  */
-function Screenshot({ src, alt }: { src: string; alt: string }) {
+function Screenshot({
+    src,
+    alt,
+    aspectRatio = "8 / 5",
+}: {
+    src: string;
+    alt: string;
+    aspectRatio?: string;
+}) {
     const { t } = useTranslation("public");
 
     const [opened, { open, close }] = useDisclosure(false);
@@ -185,6 +204,8 @@ function Screenshot({ src, alt }: { src: string; alt: string }) {
                     w="100%"
                     display="block"
                     style={{
+                        // Holds its place until it loads, so the page doesn't move.
+                        aspectRatio,
                         borderRadius: 12,
                         border: "1px solid var(--landing-border)",
                         boxShadow: "0 18px 50px rgba(24, 35, 31, .12)",
@@ -228,6 +249,104 @@ function Screenshot({ src, alt }: { src: string; alt: string }) {
                 />
             </Modal>
         </>
+    );
+}
+
+/** One approval in pictures, in English or Dhivehi whatever language the page itself is in. */
+function Tour() {
+    const { t } = useTranslation("public");
+    const [shown, setShown] = useState<TourLanguage>(language === "dv" ? "dv" : "en");
+
+    return (
+        <Container size="xl" pt={{ base: 76, md: 112 }} id="tour">
+            <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
+                {t("landing.seeItInAction")}
+            </Text>
+            <Title
+                order={2}
+                c={ink}
+                fz="clamp(2.2rem, 4vw, 3.7rem)"
+                lh={headingLineHeight(1.08)}
+                mt="md"
+                maw={720}
+                style={{ letterSpacing: tracking("-.065em") }}
+            >
+                {t("landing.oneAgreementFromStart")}
+            </Title>
+
+            <Group justify="space-between" align="flex-end" gap="lg" mt="md">
+                <Box maw={620}>
+                    <Text c={muted} lh={1.7}>
+                        {t("landing.selectAnyScreenshotTo")}
+                    </Text>
+                    {shown === "dv" && (
+                        <Text c={muted} size="sm" lh={1.7} mt={4}>
+                            {t("landing.dhivehiInPreview")}
+                        </Text>
+                    )}
+                </Box>
+                <SegmentedControl
+                    aria-label={t("landing.screenshotLanguage")}
+                    value={shown}
+                    onChange={(value) => setShown(value as TourLanguage)}
+                    data={[
+                        // i18n-ignore: a language is named in itself, whatever the page is in.
+                        { value: "en", label: "English" },
+                        // i18n-ignore: a language is named in itself, whatever the page is in.
+                        { value: "dv", label: <span lang="dv">ދިވެހި</span> },
+                    ]}
+                />
+            </Group>
+
+            <SimpleGrid cols={{ base: 1, md: 2 }} spacing={40} mt={40}>
+                {tour.map(({ image, title, description }, index) => (
+                    <Stack key={title} gap="md">
+                        <Screenshot src={tourImage(shown, image)} alt={title} />
+                        <Group gap="sm" wrap="nowrap" align="flex-start">
+                            <Text c="#668b5b" fw={700} size="sm">
+                                {String(index + 1).padStart(2, "0")}
+                            </Text>
+                            <Box>
+                                <Text fw={650} c={ink}>
+                                    {title}
+                                </Text>
+                                <Text c={muted} size="sm" lh={1.7} mt={4}>
+                                    {description}
+                                </Text>
+                            </Box>
+                        </Group>
+                    </Stack>
+                ))}
+            </SimpleGrid>
+
+            <Grid mt={{ base: 60, md: 90 }} gap="xl" align="center">
+                <Grid.Col span={{ base: 12, md: 4 }}>
+                    <ThemeIcon size={44} radius="md" variant="light" color="green" mb="md">
+                        <IconFileCertificate size={22} stroke={1.6} />
+                    </ThemeIcon>
+                    <Title order={3} c={ink} style={{ letterSpacing: tracking("-.04em") }}>
+                        {t("landing.theSignedCopy")}
+                    </Title>
+                    <Text c={muted} lh={1.7} mt="sm">
+                        {t("landing.eachSignatureIsStamped")}
+                    </Text>
+                </Grid.Col>
+                <Grid.Col span={{ base: 6, md: 4 }}>
+                    <Screenshot
+                        src={tourImage(shown, "8-signed-page")}
+                        aspectRatio="210 / 297"
+                        alt={t("landing.aSignedPageWith")}
+                    />
+                </Grid.Col>
+                <Grid.Col span={{ base: 6, md: 4 }}>
+                    <Screenshot
+                        src={tourImage(shown, "9-audit-trail")}
+                        aspectRatio="210 / 297"
+                        alt={t("landing.theAuditTrailPage")}
+                    />
+                </Grid.Col>
+            </Grid>
+        </Container>
     );
 }
 
@@ -485,7 +604,7 @@ function ProductPreview() {
                         {[
                             ["04", t("landing.needsYou")],
                             ["12", t("landing.inProgress")],
-                            ["28", "Completed"],
+                            ["28", t("landing.completed")],
                         ].map(([value, label]) => (
                             <Paper
                                 key={label}
@@ -527,12 +646,8 @@ function ProductPreview() {
                             </Text>
                         </Group>
                         {[
-                            [
-                                t("landing.supplierAgreementPdf"),
-                                t("landing.requestedByMorganLee"),
-                                "Review",
-                            ],
-                            ["Q4 budget approval.pdf", t("landing.requestedByJamieChen"), "Review"],
+                            [t("landing.supplierAgreementPdf"), t("landing.requestedByMorganLee")],
+                            [t("landing.budgetApprovalPdf"), t("landing.requestedByJamieChen")],
                         ].map(([name, by]) => (
                             <Group
                                 key={name}
@@ -921,10 +1036,10 @@ export default function Landing({
                                 {t("landing.oneConnectedProcess")}
                             </Text>
                             {[
-                                ["01", "Upload"],
-                                ["02", "Route"],
-                                ["03", "Sign"],
-                                ["04", "Record"],
+                                ["01", t("landing.stepUpload")],
+                                ["02", t("landing.stepRoute")],
+                                ["03", t("landing.stepSign")],
+                                ["04", t("landing.stepRecord")],
                             ].map(([number, label]) => (
                                 <Group key={number} gap="xs">
                                     <Text size="xs" c="#8a958d" fw={700}>
@@ -1169,73 +1284,7 @@ export default function Landing({
                     </Container>
                 </Box>
 
-                <Container size="xl" pt={{ base: 76, md: 112 }} id="tour">
-                    <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
-                        {t("landing.seeItInAction")}
-                    </Text>
-                    <Title
-                        order={2}
-                        c={ink}
-                        fz="clamp(2.2rem, 4vw, 3.7rem)"
-                        lh={headingLineHeight(1.08)}
-                        mt="md"
-                        maw={720}
-                        style={{ letterSpacing: tracking("-.065em") }}
-                    >
-                        {t("landing.oneAgreementFromStart")}
-                    </Title>
-
-                    <Text c={muted} lh={1.7} mt="md">
-                        {t("landing.selectAnyScreenshotTo")}
-                    </Text>
-
-                    <SimpleGrid cols={{ base: 1, md: 3 }} spacing="xl" mt={40}>
-                        {tour.map(({ image, title, description }, index) => (
-                            <Stack key={title} gap="md">
-                                <Screenshot src={image} alt={title} />
-                                <Group gap="sm" wrap="nowrap" align="flex-start">
-                                    <Text c="#668b5b" fw={700} size="sm">
-                                        {String(index + 1).padStart(2, "0")}
-                                    </Text>
-                                    <Box>
-                                        <Text fw={650} c={ink}>
-                                            {title}
-                                        </Text>
-                                        <Text c={muted} size="sm" lh={1.7} mt={4}>
-                                            {description}
-                                        </Text>
-                                    </Box>
-                                </Group>
-                            </Stack>
-                        ))}
-                    </SimpleGrid>
-
-                    <Grid mt={{ base: 60, md: 90 }} gap="xl" align="center">
-                        <Grid.Col span={{ base: 12, md: 4 }}>
-                            <ThemeIcon size={44} radius="md" variant="light" color="green" mb="md">
-                                <IconFileCertificate size={22} stroke={1.6} />
-                            </ThemeIcon>
-                            <Title order={3} c={ink} style={{ letterSpacing: tracking("-.04em") }}>
-                                {t("landing.theSignedCopy")}
-                            </Title>
-                            <Text c={muted} lh={1.7} mt="sm">
-                                {t("landing.eachSignatureIsStamped")}
-                            </Text>
-                        </Grid.Col>
-                        <Grid.Col span={{ base: 6, md: 4 }}>
-                            <Screenshot
-                                src="/images/8-signed-page.jpg"
-                                alt={t("landing.aSignedPageWith")}
-                            />
-                        </Grid.Col>
-                        <Grid.Col span={{ base: 6, md: 4 }}>
-                            <Screenshot
-                                src="/images/9-audit-trail.jpg"
-                                alt={t("landing.theAuditTrailPage")}
-                            />
-                        </Grid.Col>
-                    </Grid>
-                </Container>
+                <Tour />
 
                 <Container size="xl" py={{ base: 76, md: 112 }} id="trust">
                     <Grid mb={50} align="end">

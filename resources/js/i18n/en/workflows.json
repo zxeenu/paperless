@@ -156,6 +156,7 @@
         "daysToSign_other": "{{count}} days to sign",
         "rejected": "Rejected",
         "approved": "Approved",
+        "skipped": "Skipped",
         "waiting": "Waiting",
         "notYet": "Not yet",
         "copied": "Copied",

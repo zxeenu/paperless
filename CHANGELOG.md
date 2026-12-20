@@ -97,6 +97,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Landing page: the tour follows one approval in four steps plus its signed copy, with screenshots in English and Dhivehi behind a switch (`Tour`, `public/images/{en,dv}/`, replacing `public/images/*.jpg`). Copy brought up to date: no self-hosting claims, the seal in the digital signatures answer, and Dhivehi screens described as a preview.
+- `scripts/screenshots.mjs` runs the workflow in English and Dhivehi as ordinary members of its own organization, Kashikeyo Trading, and saves every screenshot and the finished landing page to the ignored `screenshots/`. `ORG_URL` and `ADMIN_EMAIL` are gone.
 - Handlers and middleware take the organization as an argument, `CurrentTenant(tenant): CurrentTenant` (`src/tenancy.rs`), which `identify_tenant` now loads once per request, instead of calling `current_tenant_id()` and raising their own error. A domain that isn't an organization's is always `404` (some routes answered `500`); `Option<CurrentTenant>` is for routes that also work without one.
 - Creating a `Role`, `PermissionAssignment` or `Document` always names its organization: their `creating` hooks, which filled `tenant_id` from the request (and for documents replaced one already given), are gone.
 - Signing up opens over the landing page in the same two drawers as `/verify` (`Shutters`, `RegisterShutters`): `/register`, `/register/verify` and `/register/organization` render `Landing` with `registering` (`RegistrationStep`) instead of the `Registration/*` pages, so the platform banner no longer shows on them. `RegistrationLayout` is gone.
@@ -160,6 +162,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- PDFs on the review page drew Thaana vowel signs and some punctuation out of place when the page was in Dhivehi: the canvas (`PdfReviewViewer`) took the page's right-to-left direction.
+- Approval timelines show the "identity confirmed" shield beside the name again instead of "…", and translate the approved and skipped level badges (`ApprovalTimeline`).
 - Enter submits the approve dialog on a workflow's review page, which opens with the focus on the code or password, or on the approve button when neither is asked for.
 - Signing in, and the two-factor step, replace the sign-in page in the browser's history (`replace` on both visits), so Back no longer returns to it.
 - Deciding, being removed, or the workflow ending now cancels a signatory's reminder even after it went out, so its deadline stops counting.
