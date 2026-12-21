@@ -32,7 +32,6 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
-import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
 import {
     DeadlineBadge,
@@ -52,6 +51,7 @@ import { formatDate } from "@/lib/format";
 import { url } from "@/lib/url";
 import {
     discardWorkflow,
+    HAS_WORKFLOW_TYPES,
     startWorkflow,
     WORKFLOW_STATUSES,
     type WorkflowStatus,
@@ -209,12 +209,13 @@ function WorkflowRow({
                             {workflow.document.original_filename}
                         </Text>
                     </Group>
-                    <DocumentId id={workflow.document.id} />
                 </Stack>
             </Table.Td>
-            <Table.Td>
-                <WorkflowTypeBadge type={workflow.type} compact />
-            </Table.Td>
+            {HAS_WORKFLOW_TYPES && (
+                <Table.Td>
+                    <WorkflowTypeBadge type={workflow.type} compact />
+                </Table.Td>
+            )}
             <Table.Td>
                 <Stack gap={4} align="flex-start">
                     <WorkflowStatusBadge status={workflow.status} />
@@ -274,7 +275,6 @@ function MobileWorkflowRow({
                         <Text size="xs" c="dimmed" lineClamp={1}>
                             {workflow.document.original_filename}
                         </Text>
-                        <DocumentId id={workflow.document.id} />
                     </Box>
                 </Group>
 
@@ -471,7 +471,9 @@ export default function WorkflowsIndex(props: PageProps) {
                                 <Table.Thead>
                                     <Table.Tr>
                                         <Table.Th>{t("index.workflow")}</Table.Th>
-                                        <Table.Th>{t("index.type")}</Table.Th>
+                                        {HAS_WORKFLOW_TYPES && (
+                                            <Table.Th>{t("index.type")}</Table.Th>
+                                        )}
                                         <Table.Th>{t("index.status")}</Table.Th>
                                         <Table.Th>{t("index.progress")}</Table.Th>
                                         <Table.Th>{t("index.created")}</Table.Th>

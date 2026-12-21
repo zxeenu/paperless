@@ -1,4 +1,4 @@
-import { Link, router, useForm } from "@inertiajs/react";
+import { router, useForm } from "@inertiajs/react";
 import {
     Avatar,
     Badge,
@@ -13,7 +13,6 @@ import {
     Table,
     Text,
     TextInput,
-    Tooltip,
 } from "@mantine/core";
 import { useDebouncedCallback } from "@mantine/hooks";
 import { modals } from "@mantine/modals";
@@ -68,52 +67,6 @@ function impersonate(user: User) {
                 url.POST("/users/{user}/impersonation", { params: { path: { user: user.id } } }),
             ),
     });
-}
-
-function ImpersonateButton({ user }: { user: User }) {
-    const { t } = useTranslation("users");
-
-    const reason = user.impersonation_refusal;
-
-    const button = (
-        <Button
-            size="xs"
-            variant="light"
-            color="orange"
-            leftSection={<IconUserShare size={14} />}
-            disabled={Boolean(reason)}
-            onClick={() => impersonate(user)}
-            style={{ flexShrink: 0 }}
-        >
-            {t("index.impersonate2")}
-        </Button>
-    );
-
-    if (!reason) return button;
-
-    return (
-        <Tooltip label={reason}>
-            {/* A disabled button gets no pointer events, so the tooltip needs a wrapper. */}
-            <span style={{ flexShrink: 0 }}>{button}</span>
-        </Tooltip>
-    );
-}
-
-function AccessButton({ user }: { user: User }) {
-    const { t } = useTranslation("users");
-
-    return (
-        <Button
-            component={Link}
-            href={url.GET("/users/{user}/access", { params: { path: { user: user.id } } })}
-            size="xs"
-            variant="default"
-            leftSection={<IconShieldLock size={14} />}
-            style={{ flexShrink: 0 }}
-        >
-            {t("index.access")}
-        </Button>
-    );
 }
 
 function AddUserForm({ onDone }: { onDone: () => void }) {
@@ -225,6 +178,20 @@ export default function UsersIndex(props: PageProps) {
 
     const sections: ActionSection<User>[] = [
         {
+            hidden: () => !props.can_manage_access,
+            actions: [
+                {
+                    key: "access",
+                    primary: true,
+                    row: true,
+                    label: t("index.access"),
+                    icon: <IconShieldLock size={16} />,
+                    href: (user) =>
+                        url.GET("/users/{user}/access", { params: { path: { user: user.id } } }),
+                },
+            ],
+        },
+        {
             hidden: () => !props.can_manage_users,
             actions: [
                 {
@@ -234,6 +201,19 @@ export default function UsersIndex(props: PageProps) {
                     row: true,
                     href: (user) =>
                         url.GET("/users/{user}/log", { params: { path: { user: user.id } } }),
+                },
+            ],
+        },
+        {
+            hidden: () => !props.can_impersonate,
+            actions: [
+                {
+                    key: "impersonate",
+                    label: t("index.impersonate2"),
+                    icon: <IconUserShare size={16} />,
+                    color: "orange",
+                    disabled: (user) => user.impersonation_refusal || false,
+                    run: impersonate,
                 },
             ],
         },
@@ -267,6 +247,12 @@ export default function UsersIndex(props: PageProps) {
             ],
         },
     ];
+
+    const hasActions =
+        props.can_manage_access ||
+        props.can_manage_users ||
+        props.can_impersonate ||
+        props.can_view_notifications;
 
     function visit(next: { search?: string; page?: number }) {
         const term = (next.search ?? search).trim();
@@ -361,16 +347,11 @@ export default function UsersIndex(props: PageProps) {
                                             </Table.Td>
                                             <Table.Td>
                                                 <Group justify="flex-end" gap="xs" wrap="nowrap">
-                                                    {props.can_manage_access && (
-                                                        <AccessButton user={user} />
-                                                    )}
-                                                    {props.can_impersonate && (
-                                                        <ImpersonateButton user={user} />
-                                                    )}
-                                                    {props.can_manage_users && (
+                                                    {hasActions && (
                                                         <ActionMenu
                                                             item={user}
                                                             sections={sections}
+                                                            inline={1}
                                                         />
                                                     )}
                                                 </Group>
@@ -396,14 +377,12 @@ export default function UsersIndex(props: PageProps) {
                                     <Group justify="space-between">
                                         <RoleBadges user={user} />
                                         <Group gap="xs">
-                                            {props.can_manage_access && (
-                                                <AccessButton user={user} />
-                                            )}
-                                            {props.can_impersonate && (
-                                                <ImpersonateButton user={user} />
-                                            )}
-                                            {props.can_manage_users && (
-                                                <ActionMenu item={user} sections={sections} />
+                                            {hasActions && (
+                                                <ActionMenu
+                                                    item={user}
+                                                    sections={sections}
+                                                    inline={1}
+                                                />
                                             )}
                                         </Group>
                                     </Group>

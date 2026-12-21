@@ -6,7 +6,7 @@
         "approvedThisMonth": "Approved this month",
         "fromRequested": "{{workflow}} · from {{requester}} · requested {{requestedAt}}",
         "reviewAndSign": "Review and sign",
-        "levelOf": "· level {{currentLevel}} of {{levelCount}}",
+        "levelOf": "Level {{currentLevel}} of {{levelCount}}",
         "ofSigned": "{{approved}} of {{signatories}} signed",
         "signed": "{{approved}}/{{signatories}} signed",
         "whatNeedsYourAttention": "What needs your attention across documents and workflows.",
@@ -42,6 +42,10 @@
         "deadlinesFailed": "The deadlines couldn't be loaded. Try again in a moment.",
         "loadingDeadlines": "Loading deadlines",
         "dueAt": "Due {{time}}",
-        "noDeadlinesThatDay": "No deadlines that day"
+        "noDeadlinesThatDay": "No deadlines that day",
+        "comingUp": "Coming up",
+        "showMonth": "Show the month",
+        "showList": "Show the list",
+        "noDeadlinesSoon": "No signature deadlines this month or next."
     }
 }

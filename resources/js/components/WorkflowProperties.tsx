@@ -76,7 +76,7 @@ export default function WorkflowProperties({ workflowId }: { workflowId: string 
                     </Anchor>
                     <Group gap="xs">
                         <WorkflowStatusBadge status={data.status} />
-                        <WorkflowTypeBadge type={data.type} />
+                        <WorkflowTypeBadge type={data.type} always />
                     </Group>
                 </Stack>
 

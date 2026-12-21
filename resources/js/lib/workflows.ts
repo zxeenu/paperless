@@ -21,6 +21,9 @@ export const WORKFLOW_TYPES: Record<WorkflowType, { label: string }> = {
     electronic_signature: { label: i18n.t("workflows:workflows.electronicSignature") },
 };
 
+/** Whether there's more than one kind of workflow, so naming a workflow's kind tells anyone anything. */
+export const HAS_WORKFLOW_TYPES = Object.keys(WORKFLOW_TYPES).length > 1;
+
 /** "Aisha still needs a signature box", or the same for a few people at once. */
 export function describeMissingBoxes(names: string[]): string {
     const [first, second, ...rest] = names;

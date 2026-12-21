@@ -18,7 +18,6 @@ import { useDebouncedCallback } from "@mantine/hooks";
 import { IconDownload, IconFiles, IconFileText, IconSearch } from "@tabler/icons-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import DocumentId from "@/components/DocumentId";
 import OwnerCell from "@/components/OwnerCell";
 import PageHeader from "@/components/PageHeader";
 import WorkflowSummary from "@/components/WorkflowSummary";
@@ -75,7 +74,6 @@ function DocumentName({ document }: { document: Document }) {
                 <Text size="sm" fw={500} lineClamp={1}>
                     {document.original_filename}
                 </Text>
-                <DocumentId id={document.id} />
                 <Text size="xs" c="dimmed">
                     {formatBytes(document.size_bytes)}
                 </Text>

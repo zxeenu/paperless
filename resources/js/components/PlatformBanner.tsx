@@ -26,8 +26,9 @@ export default function PlatformBanner() {
             gap="xs"
             justify="center"
             wrap="nowrap"
-            bg="blue.8"
-            c="white"
+            // A notice, not an action: apart from the green the app's buttons and links are in.
+            bg="#e9dcb4"
+            c="#18231f"
             role="note"
         >
             <IconInfoCircle size={16} style={{ flexShrink: 0 }} />

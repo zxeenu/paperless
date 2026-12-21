@@ -26,7 +26,6 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
-import DocumentId from "@/components/DocumentId";
 import OwnerCell from "@/components/OwnerCell";
 import PageHeader from "@/components/PageHeader";
 import {
@@ -79,7 +78,6 @@ function WorkflowName({ workflow }: { workflow: Workflow }) {
                     {workflow.document.original_filename}
                 </Text>
             </Group>
-            <DocumentId id={workflow.document.id} />
         </Stack>
     );
 }

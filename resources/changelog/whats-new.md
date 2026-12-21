@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Dhivehi text is a little larger and easier to read.
+- The overview opens with what's waiting for your signature, and shows your next deadlines as a short list. The whole month is still a click away.
+- A workflow's approvals page says who it's waiting for.
+- Lists are tidier, without long ID numbers under every name; you'll still find them on each document's and workflow's own page.
+- Switching between light and dark is now in the menu under your name.
+- Paperless has a fresh look inside, matching its home page: deep green and paper, a clearer typeface, and calmer labels. Dark mode uses the same greens.
 - On a phone, notification settings show as one card per notification, and the Signatures list no longer runs off the side of the screen.
 - Click anywhere on a row in a list to open it: a workflow's approvals, a document's workflow, a person's log, and so on. Hold Ctrl (or ⌘) to open it in a new tab. If it can't open yet, a short note says why.
 - Lists no longer cut names, badges or buttons short: on Signatures the actions move under the details when there's no room, the Users table shows Access and Impersonate in full, and the Workflows table shows each workflow's type as an icon you can point at for its name.

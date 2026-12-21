@@ -387,7 +387,8 @@
         "levelOf": "ލެވެލް ⁦{{currentLevel}} / {{levelCount}}⁩",
         "finished": "ނިމުނީ {{completedAt}}",
         "backToWorkflows": "ވޯކްފްލޯތައް",
-        "fromIp": " · <ip>{{ip}}</ip> އިން"
+        "fromIp": " · <ip>{{ip}}</ip> އިން",
+        "waitingOn": "{{names}} ގެ ސޮއިއަށް މަޑުކުރަނީ"
     },
     "review": {
         "codeFromYourAuthenticator": "އޮތެންޓިކޭޓަރ އެޕުގެ ކޯޑު",

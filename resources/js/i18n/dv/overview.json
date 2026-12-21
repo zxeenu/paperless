@@ -6,7 +6,7 @@
         "approvedThisMonth": "މި މަހު ތަސްދީޤުކުރެވުނު",
         "fromRequested": "{{workflow}} · {{requester}} ގެ ފަރާތުން · އެދުނީ {{requestedAt}}",
         "reviewAndSign": "ބައްލަވައި ސޮއިކުރައްވާ",
-        "levelOf": "· ލެވެލް ⁦{{currentLevel}} / {{levelCount}}⁩",
+        "levelOf": "ލެވެލް ⁦{{currentLevel}} / {{levelCount}}⁩",
         "ofSigned": "{{signatories}} ން {{approved}} ސޮއިކޮށްފި",
         "signed": "⁦{{approved}}/{{signatories}}⁩ ސޮއިކޮށްފި",
         "whatNeedsYourAttention": "ޑޮކިއުމަންޓްތަކާއި ވޯކްފްލޯތަކުގައި ތިޔަ ފަރާތުގެ ސަމާލުކަން ބޭނުންވާ ކަންތައްތައް.",
@@ -42,6 +42,10 @@
         "deadlinesFailed": "ސުންގަޑިތައް ލޯޑެއް ނުކުރެވުނު. ކުޑަ ވަގުތަކުން އަލުން މަސައްކަތްކޮށްލައްވާ.",
         "loadingDeadlines": "ސުންގަޑިތައް ލޯޑުކުރަނީ",
         "dueAt": "ސުންގަޑި {{time}}",
-        "noDeadlinesThatDay": "އެދުވަހު ސުންގަޑިއެއް ނެތް"
+        "noDeadlinesThatDay": "އެދުވަހު ސުންގަޑިއެއް ނެތް",
+        "comingUp": "ކުރިއަށް އޮތް ސުންގަޑިތައް",
+        "showMonth": "މަސް ދައްކާ",
+        "showList": "ލިސްޓު ދައްކާ",
+        "noDeadlinesSoon": "މިމަހާއި އަންނަ މަހު ސޮއިކުރަންޖެހޭ ސުންގަޑިއެއް ނެތް."
     }
 }

@@ -148,7 +148,10 @@ if (typeof document !== "undefined") {
  * Thaana reads small beside Latin at the same size, so its letters are drawn larger. Only Faseyha's
  * glyphs grow: Latin names and numbers in the same line, and the spacing, stay as they are.
  */
-const THAANA_SCALE = "120%";
+const THAANA_SCALE = "132%";
+
+/** Headings are large enough already, so their Thaana grows less ("Faseyha Heading", in app.tsx). */
+const THAANA_HEADING_SCALE = "120%";
 
 /**
  * Badges' small capitals (11px at the default size) dwarf Thaana at the same size, so badges use
@@ -191,6 +194,8 @@ function loadThaanaFont() {
     style.textContent = [
         face("Faseyha", regular, "100 500", THAANA_SCALE),
         face("Faseyha", bold, "600 900", THAANA_SCALE),
+        face("Faseyha Heading", regular, "100 500", THAANA_HEADING_SCALE),
+        face("Faseyha Heading", bold, "600 900", THAANA_HEADING_SCALE),
         face("Faseyha Badge", regular, "100 900", THAANA_BADGE_SCALE),
     ].join("\n");
     document.head.append(style);

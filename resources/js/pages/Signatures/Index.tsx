@@ -36,7 +36,6 @@ import {
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
-import DocumentId from "@/components/DocumentId";
 import FileDropZone from "@/components/FileDropZone";
 import PageHeader from "@/components/PageHeader";
 import SignaturePad from "@/components/SignaturePad";
@@ -240,7 +239,6 @@ function RequestRow({ request, tab }: { request: SignatureRequest; tab: Tab }) {
                             >
                                 {request.document.original_filename}
                             </Anchor>
-                            <DocumentId id={request.document.id} />
                             <Text size="xs" c="dimmed" lineClamp={1}>
                                 {t("index.from", {
                                     workflow: request.workflow.name,

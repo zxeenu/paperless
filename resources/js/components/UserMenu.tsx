@@ -1,6 +1,20 @@
 import { Link, router } from "@inertiajs/react";
-import { Avatar, Group, Menu, Text, UnstyledButton } from "@mantine/core";
-import { IconChevronDown, IconLogout, IconUserCircle } from "@tabler/icons-react";
+import {
+    Avatar,
+    Group,
+    Menu,
+    Text,
+    UnstyledButton,
+    useComputedColorScheme,
+    useMantineColorScheme,
+} from "@mantine/core";
+import {
+    IconChevronDown,
+    IconLogout,
+    IconMoon,
+    IconSun,
+    IconUserCircle,
+} from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { url } from "@/lib/url";
@@ -14,15 +28,21 @@ function initials(name: string) {
         .toUpperCase();
 }
 
-/** The signed-in user, with their profile and a way to log out. */
+/**
+ * The signed-in user, with their profile, light or dark, and a way to log out; and, at its foot, the
+ * version, which only matters when reporting a problem.
+ */
 export default function UserMenu() {
     const { t } = useTranslation("layout");
-    const { user_name: name, tenant_id: tenantId } = useSharedPageProps();
+    const { t: common } = useTranslation();
+    const { user_name: name, tenant_id: tenantId, app_version: version } = useSharedPageProps();
+    const { setColorScheme } = useMantineColorScheme();
+    const dark = useComputedColorScheme("light", { getInitialValueInEffect: false }) === "dark";
 
     if (!name) return null;
 
     return (
-        <Menu position="bottom-end" width={200} withArrow>
+        <Menu position="bottom-end" width={220} withArrow>
             <Menu.Target>
                 <UnstyledButton aria-label={t("userMenu.label")}>
                     <Group gap={6} wrap="nowrap">
@@ -50,12 +70,25 @@ export default function UserMenu() {
                     </Menu.Item>
                 )}
                 <Menu.Item
+                    leftSection={dark ? <IconSun size={16} /> : <IconMoon size={16} />}
+                    onClick={() => setColorScheme(dark ? "light" : "dark")}
+                >
+                    {dark ? common("colorScheme.toLight") : common("colorScheme.toDark")}
+                </Menu.Item>
+                <Menu.Divider />
+                <Menu.Item
                     color="red"
                     leftSection={<IconLogout size={16} />}
                     onClick={() => router.post(url.POST("/logout"))}
                 >
                     {t("userMenu.logOut")}
                 </Menu.Item>
+                {version && (
+                    <Menu.Label>
+                        {/* i18n-ignore: a version number */}
+                        Paperless v{version}
+                    </Menu.Label>
+                )}
             </Menu.Dropdown>
         </Menu>
     );

@@ -387,7 +387,8 @@
         "levelOf": "Level {{currentLevel}} of {{levelCount}}",
         "finished": "Finished {{completedAt}}",
         "backToWorkflows": "Workflows",
-        "fromIp": " · from <ip>{{ip}}</ip>"
+        "fromIp": " · from <ip>{{ip}}</ip>",
+        "waitingOn": "Waiting for {{names}} to sign"
     },
     "review": {
         "codeFromYourAuthenticator": "Code from your authenticator app",

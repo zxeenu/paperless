@@ -36,7 +36,6 @@ import {
 import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection, rowHref, rowProps } from "@/components/ActionMenu";
-import DocumentId from "@/components/DocumentId";
 import DocumentProperties from "@/components/DocumentProperties";
 import DocumentUpload, {
     DocumentDropTarget,
@@ -232,7 +231,6 @@ function DocumentRow({
 
                     <Stack gap={2}>
                         <DocumentName document={document} actions={actions} lineClamp={1} />
-                        <DocumentId id={document.id} />
 
                         <Text size="xs" c="dimmed">
                             {document.content_type}
@@ -287,7 +285,6 @@ function MobileDocumentRow({
 
                         <Box style={{ minWidth: 0 }}>
                             <DocumentName document={document} actions={actions} lineClamp={2} />
-                            <DocumentId id={document.id} />
 
                             <Text size="xs" c="dimmed" lineClamp={1}>
                                 {document.content_type}
@@ -471,7 +468,7 @@ export default function Documents(props: PageProps) {
                     primary: true,
                     label: t("actions.viewApprovals"),
                     icon: <IconChecklist size={16} />,
-                    color: "blue",
+                    color: "forest",
                     hidden: (document) => !document.current_workflow_id,
                     row: true,
                     // Shown only when the document has one.
@@ -503,7 +500,7 @@ export default function Documents(props: PageProps) {
                     key: "continue-placement",
                     label: t("actions.continuePlacement"),
                     icon: <IconPencilCheck size={16} />,
-                    color: "blue",
+                    color: "forest",
                     hidden: (document) => !document.draft_workflow_id,
                     row: true,
                     // Shown only when the document has one.

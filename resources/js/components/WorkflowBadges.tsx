@@ -3,6 +3,7 @@ import { IconAlarm, IconArrowsSort, IconSignature } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { formatDate } from "@/lib/format";
 import {
+    HAS_WORKFLOW_TYPES,
     WORKFLOW_STATUSES,
     WORKFLOW_TYPES,
     type WorkflowStatus,
@@ -17,15 +18,22 @@ const TYPE_ICONS: Record<WorkflowType, typeof IconSignature> = {
 /** Short labels that are never cut: the table or row gives up room elsewhere instead. */
 const WHOLE = { minWidth: "max-content" };
 
-/** The workflow's type; `compact` shows its icon alone, named by a tooltip, for tables. */
+/**
+ * The workflow's type; `compact` shows its icon alone, named by a tooltip, for tables. Shown only
+ * once there's more than one type, unless `always` (a workflow's properties).
+ */
 export function WorkflowTypeBadge({
     type,
     compact = false,
+    always = false,
 }: {
     type: WorkflowType;
     compact?: boolean;
+    always?: boolean;
 }) {
     const Icon = TYPE_ICONS[type];
+
+    if (!HAS_WORKFLOW_TYPES && !always) return null;
 
     if (compact) {
         return (

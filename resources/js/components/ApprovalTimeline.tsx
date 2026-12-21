@@ -166,7 +166,7 @@ function ApproverRow({
             withBorder={!compact}
             radius="sm"
             p={compact ? 0 : "xs"}
-            bg={isYou && !compact ? "var(--mantine-color-blue-light)" : undefined}
+            bg={isYou && !compact ? "var(--mantine-color-forest-light)" : undefined}
         >
             {/* The badges move under the name when the card is too narrow for both. */}
             <Group justify="space-between" align="flex-start" gap="xs">

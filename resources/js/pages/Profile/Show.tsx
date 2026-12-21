@@ -102,7 +102,7 @@ export default function ProfileShow(props: PageProps) {
 
             <Paper withBorder radius="sm" p="lg">
                 <Group gap="lg" align="flex-start" wrap="nowrap">
-                    <Avatar size={64} radius="xl" color="blue">
+                    <Avatar size={64} radius="xl" color="forest">
                         {initials(user.name)}
                     </Avatar>
                     <Stack gap="md" style={{ flex: 1 }}>

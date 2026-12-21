@@ -22,7 +22,6 @@ import {
     IconHistory,
     IconPencilCheck,
     IconRefresh,
-    IconSettings,
 } from "@tabler/icons-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -52,11 +51,22 @@ function IpAddress({ ip, browser }: { ip: string; browser: string }) {
     );
 }
 
+/** "Aisha, Ben and Chen", in the page's language where the browser knows how; else with commas. */
+function listOf(names: string[], language: string, separator: string) {
+    return Intl.ListFormat.supportedLocalesOf([language]).length > 0
+        ? new Intl.ListFormat(language, { type: "conjunction" }).format(names)
+        : names.join(separator);
+}
+
+/** How far the workflow has got, and who it's waiting for. */
 function Summary({ workflow, levels }: Pick<PageProps, "workflow" | "levels">) {
-    const { t } = useTranslation("workflows");
+    const { t, i18n } = useTranslation("workflows");
 
     const approvers = levels.flatMap((level) => level.approvers);
     const approved = approvers.filter((approver) => approver.status === "approved").length;
+    const waitingOn = approvers
+        .filter((approver) => approver.waiting)
+        .map((approver) => approver.name);
     const levelCount = levels.length;
 
     const where =
@@ -84,12 +94,23 @@ function Summary({ workflow, levels }: Pick<PageProps, "workflow" | "levels">) {
                     color={workflow.status === "rejected" ? "red" : "teal"}
                     radius="xl"
                 />
+                {workflow.status === "pending" && waitingOn.length > 0 && (
+                    <Text size="sm">
+                        {t("approvals.waitingOn", {
+                            names: listOf(
+                                waitingOn,
+                                i18n.language,
+                                t("approvals.languageSeparator"),
+                            ),
+                        })}
+                    </Text>
+                )}
             </Stack>
         </Paper>
     );
 }
 
-/** What the workflow saved from the organization's settings when it was created. */
+/** What the workflow saved from the organization's settings when it was created, as a footnote. */
 function Settings({ workflow }: Pick<PageProps, "workflow">) {
     const { t, i18n } = useTranslation("workflows");
 
@@ -104,23 +125,14 @@ function Settings({ workflow }: Pick<PageProps, "workflow">) {
         .join(t("approvals.languageSeparator"));
 
     return (
-        <Paper withBorder radius="sm" p="md">
-            <Stack gap="sm">
-                <Group gap="xs">
-                    <IconSettings size={18} stroke={1.5} />
-                    <Title order={5}>{t("approvals.settings")}</Title>
-                </Group>
-                <Box>
-                    <Text size="xs" c="dimmed">
-                        {t("approvals.auditTrailLanguages")}
-                    </Text>
-                    <Text size="sm">{languages}</Text>
-                </Box>
-                <Text size="xs" c="dimmed">
-                    {t("approvals.settingsSavedWhenCreated")}
-                </Text>
-            </Stack>
-        </Paper>
+        <Box>
+            <Text size="xs" c="dimmed">
+                {t("approvals.auditTrailLanguages")}: {languages}
+            </Text>
+            <Text size="xs" c="dimmed">
+                {t("approvals.settingsSavedWhenCreated")}
+            </Text>
+        </Box>
     );
 }
 
@@ -128,7 +140,7 @@ function History({ history }: Pick<PageProps, "history">) {
     const { t } = useTranslation("workflows");
 
     return (
-        <Paper withBorder radius="sm" p="md">
+        <Box>
             <Stack gap="sm">
                 <Group gap="xs">
                     <IconHistory size={18} stroke={1.5} />
@@ -140,9 +152,20 @@ function History({ history }: Pick<PageProps, "history">) {
                         {t("approvals.nothingHasHappenedYet")}
                     </Text>
                 ) : (
-                    <Stack gap="sm">
-                        {history.map((entry) => (
-                            <Box key={entry.id}>
+                    <Stack gap={0}>
+                        {history.map((entry, index) => (
+                            <Box
+                                key={entry.id}
+                                py="sm"
+                                style={
+                                    index < history.length - 1
+                                        ? {
+                                              borderBottom:
+                                                  "1px solid var(--mantine-color-default-border)",
+                                          }
+                                        : undefined
+                                }
+                            >
                                 <Text size="sm" fw={500}>
                                     {entry.title}
                                 </Text>
@@ -184,7 +207,7 @@ function History({ history }: Pick<PageProps, "history">) {
                     </Stack>
                 )}
             </Stack>
-        </Paper>
+        </Box>
     );
 }
 
@@ -509,8 +532,8 @@ export default function WorkflowApprovals({ workflow, levels, history }: PagePro
 
                 <Grid.Col span={{ base: 12, md: 4 }}>
                     <Stack gap="lg">
-                        <Settings workflow={workflow} />
                         <History history={history} />
+                        <Settings workflow={workflow} />
                     </Stack>
                 </Grid.Col>
             </Grid>

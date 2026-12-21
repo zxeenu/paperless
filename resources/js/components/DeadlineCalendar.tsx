@@ -1,5 +1,15 @@
 import { router } from "@inertiajs/react";
-import { ActionIcon, Box, Button, ColorSwatch, Group, Loader, Stack, Text } from "@mantine/core";
+import {
+    ActionIcon,
+    Box,
+    Button,
+    ColorSwatch,
+    Group,
+    Loader,
+    Stack,
+    Text,
+    UnstyledButton,
+} from "@mantine/core";
 import { MobileMonthView, MonthView, type ScheduleEventData } from "@mantine/schedule";
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -7,6 +17,7 @@ import dayjs from "dayjs";
 import "dayjs/locale/dv";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DeadlineBadge } from "@/components/WorkflowBadges";
 import { api } from "@/lib/api";
 import { formatDate, formatTime, toDisplayDateTime } from "@/lib/format";
 import { url } from "@/lib/url";
@@ -53,13 +64,108 @@ function useMonthDeadlines(month: string, failed: string) {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Red once it's run out, orange within a day, else blue for the user's own and grey for others'. */
+/** Red once it's run out, orange within a day, else green for the user's own and grey for others'. */
 function colorOf(deadline: SignatureDeadline, now: number): string {
     const left = new Date(deadline.deadline_at).getTime() - now;
     if (left < 0) return "red";
     if (left < DAY_MS) return "orange";
 
-    return deadline.yours ? "blue" : "gray";
+    return deadline.yours ? "forest" : "gray";
+}
+
+/** A dot in a deadline's colour; grey, others' deadlines, is mid grey as their chips are light. */
+function swatchOf(color: string) {
+    return color === "gray"
+        ? "var(--mantine-color-gray-5)"
+        : `var(--mantine-color-${color}-filled)`;
+}
+
+/** The page a deadline leads to: the review for the user's own, the approvals for others'. */
+function open(deadline: SignatureDeadline) {
+    const path = deadline.yours
+        ? url.GET("/workflows/{document_workflow}/review", {
+              params: { path: { document_workflow: deadline.workflow_id } },
+          })
+        : url.GET("/workflows/{document_workflow}/approvals", {
+              params: { path: { document_workflow: deadline.workflow_id } },
+          });
+    router.visit(path);
+}
+
+/**
+ * The next few deadlines, this month's and next month's, soonest first, including any of this
+ * month's that have already run out. The calendar shows the rest.
+ */
+export function DeadlineAgenda({ limit = 6 }: { limit?: number }) {
+    const { t } = useTranslation("overview");
+    const failed = t("overview.deadlinesFailed");
+    const today = toDisplayDateTime(new Date()).slice(0, 10);
+    const thisMonth = dayjs(today).startOf("month").format("YYYY-MM-DD");
+    const nextMonth = dayjs(thisMonth).add(1, "month").format("YYYY-MM-DD");
+    const current = useMonthDeadlines(thisMonth, failed);
+    const next = useMonthDeadlines(nextMonth, failed);
+
+    const upcoming = useMemo(
+        () =>
+            [...current.deadlines, ...next.deadlines]
+                .sort((a, b) => a.deadline_at.localeCompare(b.deadline_at))
+                .slice(0, limit),
+        [current.deadlines, next.deadlines, limit],
+    );
+
+    if (current.error || next.error) {
+        return (
+            <Text size="sm" c="red">
+                {failed}
+            </Text>
+        );
+    }
+    if (upcoming.length === 0) {
+        return current.loading || next.loading ? (
+            <Loader size="sm" />
+        ) : (
+            <Text size="sm" c="dimmed">
+                {t("overview.noDeadlinesSoon")}
+            </Text>
+        );
+    }
+
+    const now = Date.now();
+
+    return (
+        <Stack gap={0}>
+            {upcoming.map((deadline) => (
+                <UnstyledButton
+                    key={deadline.id}
+                    onClick={() => open(deadline)}
+                    py="xs"
+                    style={{ borderBottom: "1px solid var(--mantine-color-default-border)" }}
+                >
+                    <Group gap="sm" wrap="nowrap">
+                        <ColorSwatch
+                            color={swatchOf(colorOf(deadline, now))}
+                            size={10}
+                            style={{ flexShrink: 0 }}
+                        />
+                        <Box style={{ minWidth: 0, flex: 1 }}>
+                            <Text size="sm" fw={deadline.yours ? 600 : 400} lineClamp={1}>
+                                {deadline.yours
+                                    ? deadline.workflow_name
+                                    : t("overview.deadlineOf", {
+                                          signatory: deadline.signatory_name,
+                                          workflow: deadline.workflow_name,
+                                      })}
+                            </Text>
+                            <Text size="xs" c="dimmed">
+                                {formatDate(deadline.deadline_at)}
+                            </Text>
+                        </Box>
+                        <DeadlineBadge deadlineAt={deadline.deadline_at} />
+                    </Group>
+                </UnstyledButton>
+            ))}
+        </Stack>
+    );
 }
 
 /** The signatures still to be given, each on the day its time to sign runs out. */
@@ -99,17 +205,6 @@ export default function DeadlineCalendar() {
             };
         });
     }, [deadlines, t]);
-
-    function open(deadline: SignatureDeadline) {
-        const path = deadline.yours
-            ? url.GET("/workflows/{document_workflow}/review", {
-                  params: { path: { document_workflow: deadline.workflow_id } },
-              })
-            : url.GET("/workflows/{document_workflow}/approvals", {
-                  params: { path: { document_workflow: deadline.workflow_id } },
-              });
-        router.visit(path);
-    }
 
     const monthsFromNow = dayjs(month).diff(dayjs(today).startOf("month"), "month");
 
@@ -215,13 +310,14 @@ export default function DeadlineCalendar() {
 
             <Group gap="md">
                 {[
-                    ["blue", t("overview.legendYours")],
-                    ["gray", t("overview.legendOthers")],
-                    ["orange", t("overview.legendSoon")],
-                    ["red", t("overview.legendOverdue")],
+                    ["var(--mantine-color-forest-filled)", t("overview.legendYours")],
+                    // Others' deadlines are light chips, so a mid grey rather than the solid one.
+                    ["var(--mantine-color-gray-5)", t("overview.legendOthers")],
+                    ["var(--mantine-color-orange-filled)", t("overview.legendSoon")],
+                    ["var(--mantine-color-red-filled)", t("overview.legendOverdue")],
                 ].map(([color, label]) => (
                     <Group key={color} gap={6} wrap="nowrap">
-                        <ColorSwatch color={`var(--mantine-color-${color}-6)`} size={12} />
+                        <ColorSwatch color={color} size={12} />
                         <Text size="xs" c="dimmed">
                             {label}
                         </Text>

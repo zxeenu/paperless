@@ -2,7 +2,13 @@ import "../css/app.css";
 
 import { createInertiaApp, router } from "@inertiajs/react";
 import { configureEcho } from "@laravel/echo-react";
-import { Badge, createTheme, DirectionProvider, MantineProvider } from "@mantine/core";
+import {
+    Badge,
+    createTheme,
+    DirectionProvider,
+    MantineProvider,
+    mergeThemeOverrides,
+} from "@mantine/core";
 import { ModalsProvider } from "@mantine/modals";
 import { Notifications } from "@mantine/notifications";
 import { NavigationProgress } from "@mantine/nprogress";
@@ -17,6 +23,7 @@ import "@mantine/nprogress/styles.css";
 import "@mantine/schedule/styles.css";
 import "@mantine/spotlight/styles.css";
 
+import { theme as baseTheme } from "@/theme";
 import type { components } from "@/types/api";
 import { PublicLayout } from "./components/PlatformBanner";
 import { direction, language, languageFor } from "./i18n";
@@ -47,7 +54,7 @@ const THAANA_HEADING_LINE_HEIGHT = "1.6";
 // Badges draw Thaana from a larger face ("Faseyha Badge", see i18n/index.ts) to match their Latin
 // capitals, and get four pixels more height, so the marks above and below the letters have room.
 const THAANA_BADGE_FONT =
-    '"Faseyha Badge", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    '"Faseyha Badge", "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 const THAANA_BADGE_HEIGHTS: Record<string, string> = {
     xs: "1.25rem",
     sm: "1.375rem",
@@ -55,36 +62,43 @@ const THAANA_BADGE_HEIGHTS: Record<string, string> = {
     lg: "1.875rem",
     xl: "2.25rem",
 };
+const THAANA_FONT =
+    'Faseyha, "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+const THAANA_HEADING_FONT =
+    '"Faseyha Heading", "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 const theme =
     language === "dv"
-        ? createTheme({
-              fontFamily:
-                  'Faseyha, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-              lineHeights: Object.fromEntries(
-                  ["xs", "sm", "md", "lg", "xl"].map((size) => [size, THAANA_LINE_HEIGHT]),
-              ),
-              headings: {
-                  sizes: Object.fromEntries(
-                      ["h1", "h2", "h3", "h4", "h5", "h6"].map((heading) => [
-                          heading,
-                          { lineHeight: THAANA_HEADING_LINE_HEIGHT },
-                      ]),
+        ? mergeThemeOverrides(
+              baseTheme,
+              createTheme({
+                  fontFamily: THAANA_FONT,
+                  lineHeights: Object.fromEntries(
+                      ["xs", "sm", "md", "lg", "xl"].map((size) => [size, THAANA_LINE_HEIGHT]),
                   ),
-              },
-              components: {
-                  Badge: Badge.extend({
-                      styles: { root: { fontFamily: THAANA_BADGE_FONT } },
-                      vars: (_theme, props) => {
-                          const height =
-                              THAANA_BADGE_HEIGHTS[
-                                  typeof props.size === "string" ? props.size : "md"
-                              ];
-                          return { root: height ? { "--badge-height": height } : {} };
-                      },
-                  }),
-              },
-          })
-        : undefined;
+                  headings: {
+                      fontFamily: THAANA_HEADING_FONT,
+                      sizes: Object.fromEntries(
+                          ["h1", "h2", "h3", "h4", "h5", "h6"].map((heading) => [
+                              heading,
+                              { lineHeight: THAANA_HEADING_LINE_HEIGHT },
+                          ]),
+                      ),
+                  },
+                  components: {
+                      Badge: Badge.extend({
+                          styles: { root: { fontFamily: THAANA_BADGE_FONT } },
+                          vars: (_theme, props) => {
+                              const height =
+                                  THAANA_BADGE_HEIGHTS[
+                                      typeof props.size === "string" ? props.size : "md"
+                                  ];
+                              return { root: height ? { "--badge-height": height } : {} };
+                          },
+                      }),
+                  },
+              }),
+          )
+        : baseTheme;
 
 // Text is translated as each module loads, so a visit to a page in another language, such as from an
 // organization's page to the platform's, loads it afresh.
@@ -105,7 +119,7 @@ void createInertiaApp({
               ? PublicLayout
               : AppLayout,
     progress: {
-        color: "#F53003",
+        color: "#5b8a4e",
     },
     setup({ el, App, props }) {
         if (!el) {

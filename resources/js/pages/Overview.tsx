@@ -9,27 +9,23 @@ import {
     Group,
     Paper,
     Progress,
-    SimpleGrid,
     Stack,
     Text,
     Timeline,
     Title,
-    UnstyledButton,
 } from "@mantine/core";
 import {
     IconCircleCheck,
     IconClockHour4,
-    IconFilePencil,
     IconFileText,
     IconHistory,
     IconInbox,
     IconSignature,
     IconUpload,
 } from "@tabler/icons-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import DeadlineCalendar from "@/components/DeadlineCalendar";
-import DocumentId from "@/components/DocumentId";
+import DeadlineCalendar, { DeadlineAgenda } from "@/components/DeadlineCalendar";
 import PageHeader from "@/components/PageHeader";
 import { DeadlineBadge, WorkflowStatusBadge } from "@/components/WorkflowBadges";
 import i18n from "@/i18n";
@@ -43,78 +39,77 @@ type Stats = PageProps["stats"];
 type SignatureRequest = PageProps["waiting"][number];
 type Workflow = PageProps["in_progress"][number];
 
-const STATS: {
-    key: keyof Stats;
-    label: string;
-    href: string;
-    icon: typeof IconSignature;
-}[] = [
-    {
-        key: "waiting_for_you",
-        label: i18n.t("overview:overview.waitingForYourSignature"),
-        href: url.GET("/signatures"),
-        icon: IconSignature,
-    },
+/** The counts beside what needs the user: each a link to the workflows it counts. */
+const STATS: { key: Exclude<keyof Stats, "waiting_for_you">; label: string; href: string }[] = [
     {
         key: "in_progress",
         label: i18n.t("overview:overview.workflowsInProgress"),
         href: url.GET("/workflows", { params: { query: { status: "pending" } } }),
-        icon: IconClockHour4,
     },
     {
         key: "drafts",
         label: i18n.t("overview:overview.drafts"),
         href: url.GET("/workflows", { params: { query: { status: "draft" } } }),
-        icon: IconFilePencil,
     },
     {
         key: "approved_this_month",
         label: i18n.t("overview:overview.approvedThisMonth"),
         href: url.GET("/workflows", { params: { query: { status: "approved" } } }),
-        icon: IconCircleCheck,
     },
 ];
 
-function StatTile({
-    stat: { label, href, icon: Icon },
-    value,
-}: {
-    stat: (typeof STATS)[number];
-    value: number;
-}) {
+function StatLine({ stats }: { stats: Stats }) {
     return (
-        <UnstyledButton component={Link} href={href}>
-            <Paper withBorder radius="sm" p="md" h="100%">
-                <Group justify="space-between" align="flex-start" wrap="nowrap">
-                    <Text size="sm" c="dimmed">
-                        {label}
-                    </Text>
-                    <Icon size={18} stroke={1.5} color="var(--mantine-color-dimmed)" />
-                </Group>
-                <Text fz={28} fw={600} mt={4}>
-                    {value.toLocaleString()}
-                </Text>
-            </Paper>
-        </UnstyledButton>
+        <Group gap="xl" style={{ rowGap: 4 }}>
+            {STATS.map((stat) => (
+                <Anchor
+                    key={stat.key}
+                    component={Link}
+                    href={stat.href}
+                    c="inherit"
+                    underline="hover"
+                >
+                    <Group gap={6} wrap="nowrap" align="baseline">
+                        <Text span fz="lg" fw={600}>
+                            {stats[stat.key].toLocaleString()}
+                        </Text>
+                        <Text span size="sm" c="dimmed">
+                            {stat.label}
+                        </Text>
+                    </Group>
+                </Anchor>
+            ))}
+        </Group>
     );
 }
 
+/** A titled part of the page: in a panel, or `plain` on the page itself, for what's secondary. */
 function Section({
     title,
     action,
+    plain = false,
     children,
 }: {
     title: string;
     action?: ReactNode;
+    plain?: boolean;
     children: ReactNode;
 }) {
-    return (
-        <Paper withBorder radius="sm" p="md">
+    const body = (
+        <>
             <Group justify="space-between" mb="sm">
-                <Title order={4}>{title}</Title>
+                <Title order={plain ? 5 : 4}>{title}</Title>
                 {action}
             </Group>
             {children}
+        </>
+    );
+
+    return plain ? (
+        <Box>{body}</Box>
+    ) : (
+        <Paper withBorder radius="sm" p="md">
+            {body}
         </Paper>
     );
 }
@@ -134,12 +129,11 @@ function WaitingRow({ request }: { request: SignatureRequest }) {
     const { t } = useTranslation("overview");
 
     return (
-        <Group justify="space-between" wrap="nowrap" gap="sm">
-            <Box style={{ minWidth: 0 }}>
-                <Text size="sm" fw={500} lineClamp={1}>
+        <Group justify="space-between" gap="sm">
+            <Box style={{ minWidth: 0, flex: "1 1 240px" }}>
+                <Text size="sm" fw={500} lineClamp={2}>
                     {request.document.original_filename}
                 </Text>
-                <DocumentId id={request.document.id} />
                 <Text size="xs" c="dimmed" lineClamp={1}>
                     {t("overview.fromRequested", {
                         workflow: request.workflow.name,
@@ -153,8 +147,7 @@ function WaitingRow({ request }: { request: SignatureRequest }) {
                 href={url.GET("/workflows/{document_workflow}/review", {
                     params: { path: { document_workflow: request.workflow.id } },
                 })}
-                size="xs"
-                variant="light"
+                size="sm"
                 style={{ flexShrink: 0 }}
             >
                 {t("overview.reviewAndSign")}
@@ -186,15 +179,24 @@ function InProgressRow({ workflow }: { workflow: Workflow }) {
                     </Anchor>
                     <Text size="xs" c="dimmed" lineClamp={1}>
                         {workflow.document.original_filename}
-                        {workflow.current_level !== null && workflow.current_level !== undefined
-                            ? t("overview.levelOf", {
-                                  currentLevel: workflow.current_level,
-                                  levelCount: workflow.level_count,
-                              })
-                            : ""}
-                        {workflow.current_level_name ? ` · ${workflow.current_level_name}` : ""}
                     </Text>
-                    <DocumentId id={workflow.document.id} />
+                    {/* Separate elements, not one string: a name in another script ran into the
+                        count beside it. */}
+                    {workflow.current_level !== null && workflow.current_level !== undefined && (
+                        <Group gap={6} wrap="nowrap">
+                            <Text size="xs" style={{ whiteSpace: "nowrap" }}>
+                                {t("overview.levelOf", {
+                                    currentLevel: workflow.current_level,
+                                    levelCount: workflow.level_count,
+                                })}
+                            </Text>
+                            {workflow.current_level_name && (
+                                <Text size="xs" c="dimmed" lineClamp={1}>
+                                    {workflow.current_level_name}
+                                </Text>
+                            )}
+                        </Group>
+                    )}
                 </Box>
                 <Stack gap={4} align="flex-end" style={{ flexShrink: 0 }}>
                     <WorkflowStatusBadge status={workflow.status} />
@@ -214,6 +216,79 @@ function InProgressRow({ workflow }: { workflow: Workflow }) {
                 </Text>
             </Group>
         </Stack>
+    );
+}
+
+/**
+ * What the page is for: the documents waiting for the user's signature, first and in green; or,
+ * when there are none, one quiet line saying so.
+ */
+function WaitingForYou({ waiting, count }: { waiting: SignatureRequest[]; count: number }) {
+    const { t } = useTranslation("overview");
+
+    if (waiting.length === 0) {
+        return (
+            <Group gap="xs" wrap="nowrap">
+                <IconCircleCheck
+                    size={18}
+                    stroke={1.5}
+                    color="var(--mantine-color-forest-filled)"
+                />
+                <Text size="sm" c="dimmed">
+                    {t("overview.nothingIsWaitingFor")}
+                </Text>
+            </Group>
+        );
+    }
+
+    return (
+        <Paper
+            radius="md"
+            p="lg"
+            style={{
+                background: "var(--mantine-color-forest-light)",
+                border: "1px solid var(--mantine-color-forest-light-hover)",
+            }}
+        >
+            <Group justify="space-between" mb="md">
+                <Group gap="xs">
+                    <IconSignature size={20} stroke={1.5} />
+                    <Title order={3}>{t("overview.waitingForYourSignature")}</Title>
+                </Group>
+                {count > waiting.length && (
+                    <Anchor component={Link} href={url.GET("/signatures")} size="sm">
+                        {t("overview.seeAll", { waitingForYou: count })}
+                    </Anchor>
+                )}
+            </Group>
+            <Stack gap="md">
+                {waiting.map((request) => (
+                    <WaitingRow key={request.participant_id} request={request} />
+                ))}
+            </Stack>
+        </Paper>
+    );
+}
+
+/** The next deadlines as a list, with the whole month a click away. */
+function Deadlines() {
+    const { t } = useTranslation("overview");
+    const [month, setMonth] = useState(false);
+
+    return (
+        <Section
+            title={t("overview.comingUp")}
+            action={
+                <Button variant="subtle" size="compact-sm" onClick={() => setMonth(!month)}>
+                    {month ? t("overview.showList") : t("overview.showMonth")}
+                </Button>
+            }
+        >
+            <Text size="xs" c="dimmed" mb="sm">
+                {t("overview.deadlinesExplained")}
+            </Text>
+            {month ? <DeadlineCalendar /> : <DeadlineAgenda />}
+        </Section>
     );
 }
 
@@ -246,11 +321,9 @@ export default function Overview(props: PageProps) {
                 }
             />
 
-            <SimpleGrid cols={{ base: 2, md: 4 }} spacing="md">
-                {STATS.map((stat) => (
-                    <StatTile key={stat.key} stat={stat} value={stats[stat.key]} />
-                ))}
-            </SimpleGrid>
+            <WaitingForYou waiting={waiting} count={stats.waiting_for_you} />
+
+            <StatLine stats={stats} />
 
             {!props.saved_signature && (
                 <Alert color="orange" variant="light" icon={<IconSignature size={18} />}>
@@ -268,48 +341,9 @@ export default function Overview(props: PageProps) {
                 </Alert>
             )}
 
-            <Grid gap="lg">
+            <Grid gap="xl">
                 <Grid.Col span={{ base: 12, md: 8 }}>
                     <Stack gap="lg">
-                        <Section
-                            title={t("overview.waitingForYourSignature")}
-                            action={
-                                stats.waiting_for_you > waiting.length && (
-                                    <Anchor
-                                        component={Link}
-                                        href={url.GET("/signatures")}
-                                        size="sm"
-                                    >
-                                        {t("overview.seeAll", {
-                                            waitingForYou: stats.waiting_for_you,
-                                        })}
-                                    </Anchor>
-                                )
-                            }
-                        >
-                            {waiting.length === 0 ? (
-                                <Empty>{t("overview.nothingIsWaitingFor")}</Empty>
-                            ) : (
-                                <Stack gap="md">
-                                    {waiting.map((request) => (
-                                        <WaitingRow
-                                            key={request.participant_id}
-                                            request={request}
-                                        />
-                                    ))}
-                                </Stack>
-                            )}
-                        </Section>
-
-                        {props.has_deadlines && (
-                            <Section title={t("overview.signatureDeadlines")}>
-                                <Text size="xs" c="dimmed" mb="sm">
-                                    {t("overview.deadlinesExplained")}
-                                </Text>
-                                <DeadlineCalendar />
-                            </Section>
-                        )}
-
                         <Section
                             title={t("overview.yourWorkflowsInProgress")}
                             action={
@@ -336,12 +370,14 @@ export default function Overview(props: PageProps) {
                                 </Stack>
                             )}
                         </Section>
+
+                        {props.has_deadlines && <Deadlines />}
                     </Stack>
                 </Grid.Col>
 
                 <Grid.Col span={{ base: 12, md: 4 }}>
-                    <Stack gap="lg">
-                        <Section title={t("overview.recentActivity")}>
+                    <Stack gap="xl">
+                        <Section plain title={t("overview.recentActivity")}>
                             {activity.length === 0 ? (
                                 <Empty>{t("overview.activityOnYourWorkflows")}</Empty>
                             ) : (
@@ -389,6 +425,7 @@ export default function Overview(props: PageProps) {
                         </Section>
 
                         <Section
+                            plain
                             title={t("overview.recentUploads")}
                             action={
                                 <Anchor component={Link} href={url.GET("/documents")} size="sm">
@@ -412,7 +449,6 @@ export default function Overview(props: PageProps) {
                                                 <Text size="sm" lineClamp={1}>
                                                     {document.original_filename}
                                                 </Text>
-                                                <DocumentId id={document.id} />
                                                 <Text size="xs" c="dimmed">
                                                     {formatDate(document.uploaded_at)}
                                                 </Text>

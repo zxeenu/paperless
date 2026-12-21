@@ -43,7 +43,6 @@ import {
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import ImpersonationBanner, {
     IMPERSONATION_BANNER_HEIGHT,
     useImpersonating,
@@ -267,8 +266,8 @@ function Brand({ logoUrl, subtitle }: { logoUrl?: string | null; subtitle?: stri
     ) : (
         <Avatar
             name={subtitle ?? "Paperless"}
-            variant="gradient"
-            gradient={{ from: "indigo", to: "cyan", deg: 135 }}
+            variant="filled"
+            color="forest.9"
             radius="md"
             size={36}
         />
@@ -539,10 +538,6 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                         )}
 
                         <Group gap={6} wrap="nowrap" justify="flex-end" style={{ flex: "1 0 0" }}>
-                            <Text size="sm" c="dimmed" visibleFrom="sm" me={6}>
-                                {/* i18n-ignore: a version number */}v{appVersion}
-                            </Text>
-
                             {!onPlatform && (
                                 <Box hiddenFrom="sm">
                                     <SearchTrigger compact />
@@ -550,7 +545,6 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                             )}
                             <NotificationBell />
                             <LanguagePreviewToggle />
-                            <ColorSchemeToggle />
                             <UserMenu />
                         </Group>
                     </Group>

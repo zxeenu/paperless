@@ -83,3 +83,26 @@
         text-align: right;
     }
 }
+
+/* The home page's paper for the page itself, with panels and fields in white on it. In dark, panels
+   sit a step above the page. */
+/* `html:root`, to outrank Mantine's own setting, which loads after this file. */
+html:root[data-mantine-color-scheme="light"] {
+    --mantine-color-body: #f6f7f2;
+}
+
+:root[data-mantine-color-scheme="light"] .mantine-Paper-root {
+    background-color: var(--mantine-color-white);
+}
+
+:root[data-mantine-color-scheme="dark"] .mantine-Paper-root {
+    background-color: var(--mantine-color-dark-6);
+}
+
+/* Mantine tints a colour in dark from its darkest shade, which for forest is the ink, so its light
+   variant (the selected nav item, the waiting panel) came out nearly black. Sage, faintly. */
+html:root[data-mantine-color-scheme="dark"] {
+    --mantine-color-forest-light: rgba(122, 159, 108, 0.16);
+    --mantine-color-forest-light-hover: rgba(122, 159, 108, 0.24);
+    --mantine-color-forest-light-color: #a9c49d;
+}
