@@ -8,6 +8,7 @@ import {
     Box,
     Button,
     Center,
+    EmptyState,
     FileButton,
     Grid,
     Group,
@@ -562,12 +563,12 @@ export default function SignaturesIndex(props: PageProps) {
 
                         {props.requests.length === 0 ? (
                             <Paper withBorder radius="sm">
-                                <Stack align="center" py="xl" px="md" gap="xs">
-                                    <IconInbox size={32} stroke={1.5} color="gray" />
-                                    <Text size="sm" c="dimmed" ta="center">
-                                        {empty}
-                                    </Text>
-                                </Stack>
+                                <EmptyState
+                                    py="xl"
+                                    px="md"
+                                    icon={<IconInbox size={32} stroke={1.5} />}
+                                    description={empty}
+                                />
                             </Paper>
                         ) : (
                             <Stack gap="xs">

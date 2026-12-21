@@ -4,14 +4,16 @@ import {
     Box,
     Button,
     ColorSwatch,
+    EmptyState,
     Group,
     Loader,
+    Skeleton,
     Stack,
     Text,
     UnstyledButton,
 } from "@mantine/core";
 import { MobileMonthView, MonthView, type ScheduleEventData } from "@mantine/schedule";
-import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
+import { IconCalendarEvent, IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import "dayjs/locale/dv";
@@ -122,11 +124,23 @@ export function DeadlineAgenda({ limit = 6 }: { limit?: number }) {
     }
     if (upcoming.length === 0) {
         return current.loading || next.loading ? (
-            <Loader size="sm" />
+            <Stack gap="sm" aria-busy>
+                {[0, 1, 2].map((row) => (
+                    <Group key={row} gap="sm" wrap="nowrap">
+                        <Skeleton circle height={10} />
+                        <Stack gap={6} style={{ flex: 1 }}>
+                            <Skeleton height={12} width={row === 1 ? "50%" : "70%"} radius="sm" />
+                            <Skeleton height={10} width="30%" radius="sm" />
+                        </Stack>
+                    </Group>
+                ))}
+            </Stack>
         ) : (
-            <Text size="sm" c="dimmed">
-                {t("overview.noDeadlinesSoon")}
-            </Text>
+            <EmptyState
+                py="md"
+                icon={<IconCalendarEvent size={24} stroke={1.5} />}
+                description={t("overview.noDeadlinesSoon")}
+            />
         );
     }
 

@@ -336,7 +336,6 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         organization_name: organizationName,
         organization_logo_url: organizationLogoUrl,
         timezone,
-        app_version: appVersion,
     } = useSharedPageProps();
     // Before the page renders, so every time on it is shown in the person's timezone.
     setDisplayTimeZone(timezone);

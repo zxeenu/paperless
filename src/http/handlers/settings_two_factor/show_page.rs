@@ -28,8 +28,8 @@ pub struct TwoFactorPageProps {
 #[derive(Serialize, schemars::JsonSchema)]
 #[schemars(inline)]
 pub struct TwoFactorSetup {
-    /// The QR code to scan, as an SVG document.
-    pub qr_svg: String,
+    /// The `otpauth://` link an authenticator app reads, shown as a QR code to scan.
+    pub link: String,
     /// The secret, for typing in by hand.
     pub secret: String,
 }
@@ -43,13 +43,10 @@ pub struct TwoFactorSetup {
 )]
 pub async fn handler(user: Authenticated<User>, tenant: Option<CurrentTenant>) -> laravel::Result<Page> {
     let setup = match (user.has_two_factor(), user.two_factor_secret.as_deref()) {
-        (false, Some(secret)) => {
-            let (_, qr_svg) = two_factor::setup_link(secret, &user.email)?;
-            Some(TwoFactorSetup {
-                qr_svg,
-                secret: secret.clone(),
-            })
-        }
+        (false, Some(secret)) => Some(TwoFactorSetup {
+            link: two_factor::setup_link(secret, &user.email)?,
+            secret: secret.clone(),
+        }),
         _ => None,
     };
 

@@ -1,6 +1,15 @@
 import { router } from "@inertiajs/react";
 import { useEchoPresence } from "@laravel/echo-react";
-import { Button, Group, Pagination, Paper, SegmentedControl, Stack, Text } from "@mantine/core";
+import {
+    Button,
+    EmptyState,
+    Group,
+    Pagination,
+    Paper,
+    SegmentedControl,
+    Stack,
+    Text,
+} from "@mantine/core";
 import { IconBell, IconChecks } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { InboxEntry, type InboxItem, markNotificationsRead } from "@/components/NotificationBell";
@@ -112,18 +121,20 @@ export default function NotificationsIndex(props: PageProps) {
 
             {props.notifications.length === 0 ? (
                 <Paper withBorder radius="sm">
-                    <Stack align="center" py="xl" px="md" gap="xs">
-                        <IconBell size={32} stroke={1.5} color="gray" />
-                        <Text size="sm" fw={500}>
-                            {filters.unread
+                    <EmptyState
+                        py="xl"
+                        px="md"
+                        icon={<IconBell size={32} stroke={1.5} />}
+                        title={
+                            filters.unread
                                 ? t("index.youReAllCaught")
                                 : filters.channel === "email"
                                   ? t("index.nothingHasBeenEmailed")
                                   : filters.channel === "telegram"
                                     ? t("index.nothingHasBeenSent")
-                                    : t("index.noNotificationsYet")}
-                        </Text>
-                    </Stack>
+                                    : t("index.noNotificationsYet")
+                        }
+                    />
                 </Paper>
             ) : (
                 <Paper withBorder radius="sm" p={4}>

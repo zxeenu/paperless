@@ -6,9 +6,9 @@ import {
     Code,
     CopyButton,
     Group,
-    Image,
     Paper,
     PasswordInput,
+    QRCode,
     SimpleGrid,
     Stack,
     Text,
@@ -98,13 +98,15 @@ export function SetupSteps({ setup }: { setup: Setup }) {
     return (
         <Card title={t("twoFactorSetup.addPaperlessToYour")}>
             <Text size="sm">{t("twoFactorSetup.scanThisCodeWith")}</Text>
-            <Image
-                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(setup.qr_svg)}`}
-                alt={t("twoFactorSetup.qrCodeForYour")}
-                w={200}
-                h={200}
+            {/* Black on white in dark mode too, as authenticator apps' cameras expect. */}
+            <QRCode
+                value={setup.link}
+                size={200}
+                color="black"
                 bg="white"
-                radius="sm"
+                style={{ borderRadius: "var(--mantine-radius-sm)" }}
+                role="img"
+                aria-label={t("twoFactorSetup.qrCodeForYour")}
             />
             <Text size="sm">
                 {t("twoFactorSetup.cantScanIt")}{" "}

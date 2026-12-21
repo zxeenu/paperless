@@ -1,5 +1,15 @@
 import { Link, router } from "@inertiajs/react";
-import { Badge, Button, Group, Paper, ScrollArea, Stack, Table, Text } from "@mantine/core";
+import {
+    Badge,
+    Button,
+    EmptyState,
+    Group,
+    Paper,
+    ScrollArea,
+    Stack,
+    Table,
+    Text,
+} from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { IconHistory, IconUserCheck, IconUserOff } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
@@ -87,12 +97,12 @@ export default function UsersRemoved(props: PageProps) {
 
             {props.users.length === 0 ? (
                 <Paper withBorder radius="sm">
-                    <Stack align="center" py="xl" px="md" gap="xs">
-                        <IconUserOff size={32} stroke={1.5} color="gray" />
-                        <Text size="sm" c="dimmed" ta="center">
-                            {t("removed.nobodyHasBeenRemoved")}
-                        </Text>
-                    </Stack>
+                    <EmptyState
+                        py="xl"
+                        px="md"
+                        icon={<IconUserOff size={32} stroke={1.5} />}
+                        description={t("removed.nobodyHasBeenRemoved")}
+                    />
                 </Paper>
             ) : (
                 <Paper withBorder radius="sm">

@@ -55,7 +55,11 @@ export default function Login({
 
     return (
         <>
-            <Box pos="absolute" top="var(--mantine-spacing-md)" left="var(--mantine-spacing-md)">
+            <Box
+                pos="absolute"
+                top="var(--mantine-spacing-md)"
+                style={{ insetInlineStart: "var(--mantine-spacing-md)" }}
+            >
                 <Button
                     component="a"
                     href={homeUrl}
@@ -68,7 +72,11 @@ export default function Login({
                 </Button>
             </Box>
 
-            <Box pos="absolute" top="var(--mantine-spacing-md)" right="var(--mantine-spacing-md)">
+            <Box
+                pos="absolute"
+                top="var(--mantine-spacing-md)"
+                style={{ insetInlineEnd: "var(--mantine-spacing-md)" }}
+            >
                 <ColorSchemeToggle />
             </Box>
 

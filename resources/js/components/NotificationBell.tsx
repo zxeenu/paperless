@@ -5,6 +5,7 @@ import {
     Box,
     Button,
     Divider,
+    EmptyState,
     Group,
     Indicator,
     Loader,
@@ -221,9 +222,11 @@ function Bell({
                                 <Loader size="sm" />
                             </Group>
                         ) : items.length === 0 ? (
-                            <Text size="sm" c="dimmed" ta="center" p="md">
-                                {t("bell.empty")}
-                            </Text>
+                            <EmptyState
+                                p="md"
+                                icon={<IconBell size={24} stroke={1.5} />}
+                                description={t("bell.empty")}
+                            />
                         ) : (
                             items.map((item) => (
                                 <InboxEntry key={item.id} item={item} onOpen={open} />

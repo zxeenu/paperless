@@ -106,3 +106,21 @@ html:root[data-mantine-color-scheme="dark"] {
     --mantine-color-forest-light-hover: rgba(122, 159, 108, 0.24);
     --mantine-color-forest-light-color: #a9c49d;
 }
+
+/* Spotlight's group labels are capitals by default; the app's labels are sentence case. */
+.mantine-Spotlight-actionsGroup::before {
+    text-transform: none;
+}
+
+/* A count that links to what it counts: its value takes the link colour on hover. */
+.stat-link:hover .mantine-Stat-value {
+    color: var(--mantine-color-anchor);
+}
+
+/* Links take forest's main shade by default, which in light mode is the near-black ink, so a link
+   read as plain text. A mid green (5.5:1 on white) marks them as links. */
+html:root[data-mantine-color-scheme="light"] {
+    --mantine-color-anchor: var(--mantine-color-forest-6);
+    /* The same for subtle and light buttons' text ("Show the month"), which also took the ink. */
+    --mantine-color-forest-light-color: var(--mantine-color-forest-6);
+}

@@ -6,6 +6,7 @@ import {
     Checkbox,
     Divider,
     Drawer,
+    EmptyState,
     Group,
     Image,
     Modal,
@@ -43,7 +44,7 @@ import { EnglishText } from "@/components/EnglishText";
 import Invitations, { showInvitationLink } from "@/components/Invitations";
 import LogoForm from "@/components/LogoForm";
 import PageHeader from "@/components/PageHeader";
-import { PermissionBadge, PermissionLabel } from "@/components/PermissionLabel";
+import { PermissionBadges, PermissionLabel } from "@/components/PermissionLabel";
 import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
 import { url } from "@/lib/url";
@@ -786,24 +787,10 @@ export default function PlatformTenantsIndex(props: PageProps) {
                                                     {t("index.none")}
                                                 </Text>
                                             ) : (
-                                                tenant.permissions.map((name) => {
-                                                    const option = options.get(name);
-                                                    return option ? (
-                                                        <PermissionBadge
-                                                            key={name}
-                                                            permission={option}
-                                                        />
-                                                    ) : (
-                                                        <Badge
-                                                            key={name}
-                                                            variant="light"
-                                                            color="gray"
-                                                            tt="none"
-                                                        >
-                                                            {name}
-                                                        </Badge>
-                                                    );
-                                                })
+                                                <PermissionBadges
+                                                    names={tenant.permissions}
+                                                    options={options}
+                                                />
                                             )}
                                         </Group>
                                     </Table.Td>
@@ -821,14 +808,16 @@ export default function PlatformTenantsIndex(props: PageProps) {
                     </Table>
                 </ScrollArea>
                 {props.tenants.length === 0 && (
-                    <Stack align="center" py="xl" gap="xs">
-                        <IconBuilding size={32} stroke={1.5} color="gray" />
-                        <Text size="sm" c="dimmed">
-                            {props.filters.search
+                    <EmptyState
+                        py="xl"
+                        px="md"
+                        icon={<IconBuilding size={32} stroke={1.5} />}
+                        description={
+                            props.filters.search
                                 ? t("index.noOrganizationsMatchYour")
-                                : t("index.noOrganizationsYet")}
-                        </Text>
-                    </Stack>
+                                : t("index.noOrganizationsYet")
+                        }
+                    />
                 )}
             </Paper>
 

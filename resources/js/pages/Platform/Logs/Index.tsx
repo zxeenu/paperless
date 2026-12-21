@@ -8,6 +8,7 @@ import {
     Button,
     Code,
     CopyButton,
+    EmptyState,
     Group,
     Paper,
     SegmentedControl,
@@ -241,15 +242,13 @@ export default function PlatformLogs(props: PageProps) {
 
             {props.files.length === 0 ? (
                 <Paper withBorder radius="sm">
-                    <Stack align="center" py="xl" px="md" gap="xs">
-                        <IconFileText size={32} stroke={1.5} color="gray" />
-                        <Text size="sm" fw={500}>
-                            {t("logs.noFilesYet")}
-                        </Text>
-                        <Text size="sm" c="dimmed" ta="center" maw={520}>
-                            {t("logs.noFilesExplained")}
-                        </Text>
-                    </Stack>
+                    <EmptyState
+                        py="xl"
+                        px="md"
+                        icon={<IconFileText size={32} stroke={1.5} />}
+                        title={t("logs.noFilesYet")}
+                        description={t("logs.noFilesExplained")}
+                    />
                 </Paper>
             ) : (
                 <>

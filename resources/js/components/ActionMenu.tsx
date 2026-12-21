@@ -120,16 +120,25 @@ export function ActionMenuItems<T>({
 
 /**
  * Splits off `count` actions to show beside the menu: the primary ones first, then the rest in
- * order. Sections marked `menuOnly` keep theirs in the menu.
+ * order, except that one that can't run now gives way to one that can (a lone greyed-out button
+ * says little; the menu still lists it, with its reason), though never to a red one. Sections
+ * marked `menuOnly` keep theirs in the menu.
  */
 function splitInline<T>(sections: ActionSection<T>[], item: T, count: number) {
     const visible = visibleSections(sections, item);
     const candidates = visible
         .filter((section) => !section.menuOnly)
         .flatMap((section) => section.actions);
+    const runnable = (action: Action<T>) => !action.disabled?.(item);
     const inline = [
-        ...candidates.filter((action) => action.primary),
-        ...candidates.filter((action) => !action.primary),
+        ...candidates.filter((action) => action.primary && runnable(action)),
+        ...candidates.filter(
+            (action) => !action.primary && runnable(action) && action.color !== "red",
+        ),
+        ...candidates.filter((action) => action.primary && !runnable(action)),
+        ...candidates.filter(
+            (action) => !action.primary && (!runnable(action) || action.color === "red"),
+        ),
     ].slice(0, count);
 
     const rest = visible
@@ -213,15 +222,16 @@ function LabelledAction<T>({ action, item }: { action: Action<T>; item: T }) {
 }
 
 /**
- * The item's first actions as buttons (`inline`, 3 unless set), each named beside its icon, and a
- * "more actions" button that opens the rest. The buttons wrap onto more lines where they need to;
+ * The item's main action as a button (its `primary` one, else its first; `inline` shows more), named
+ * beside its icon, and a "more actions" button that opens the rest: one button per row keeps lists
+ * calm. The buttons wrap onto more lines where they need to;
  * `labelled={false}` shows icons alone, named by their tooltips, for where there's no room.
  */
 export default function ActionMenu<T>({
     item,
     sections,
     label,
-    inline = 3,
+    inline = 1,
     labelled = true,
 }: {
     item: T;

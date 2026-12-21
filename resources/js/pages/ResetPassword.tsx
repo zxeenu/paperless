@@ -31,7 +31,11 @@ export default function ResetPassword({ token, email }: PageProps) {
 
     return (
         <>
-            <Box pos="absolute" top="var(--mantine-spacing-md)" right="var(--mantine-spacing-md)">
+            <Box
+                pos="absolute"
+                top="var(--mantine-spacing-md)"
+                style={{ insetInlineEnd: "var(--mantine-spacing-md)" }}
+            >
                 <ColorSchemeToggle />
             </Box>
 

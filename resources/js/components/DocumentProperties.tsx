@@ -6,7 +6,6 @@ import {
     Code,
     Divider,
     Group,
-    Loader,
     SimpleGrid,
     Stack,
     Text,
@@ -17,6 +16,7 @@ import { IconFolder } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import PanelSkeleton from "@/components/PanelSkeleton";
 import { WorkflowStatusBadge } from "@/components/WorkflowBadges";
 import WorkflowSummary from "@/components/WorkflowSummary";
 import i18n from "@/i18n";
@@ -54,13 +54,7 @@ export default function DocumentProperties({ documentId }: { documentId: string 
         },
     });
 
-    if (isPending) {
-        return (
-            <Group justify="center" py="xl">
-                <Loader size="sm" />
-            </Group>
-        );
-    }
+    if (isPending) return <PanelSkeleton />;
 
     if (error || !data) {
         return (

@@ -19,7 +19,11 @@ export default function TwoFactorRequired({ setup }: PageProps) {
 
     return (
         <>
-            <Box pos="absolute" top="var(--mantine-spacing-md)" left="var(--mantine-spacing-md)">
+            <Box
+                pos="absolute"
+                top="var(--mantine-spacing-md)"
+                style={{ insetInlineStart: "var(--mantine-spacing-md)" }}
+            >
                 <Button
                     variant="subtle"
                     color="gray"
@@ -31,7 +35,11 @@ export default function TwoFactorRequired({ setup }: PageProps) {
                 </Button>
             </Box>
 
-            <Box pos="absolute" top="var(--mantine-spacing-md)" right="var(--mantine-spacing-md)">
+            <Box
+                pos="absolute"
+                top="var(--mantine-spacing-md)"
+                style={{ insetInlineEnd: "var(--mantine-spacing-md)" }}
+            >
                 <ColorSchemeToggle />
             </Box>
 

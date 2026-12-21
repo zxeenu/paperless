@@ -23,7 +23,11 @@ export default function FindOrganization() {
 
     return (
         <>
-            <Box pos="absolute" top="var(--mantine-spacing-md)" left="var(--mantine-spacing-md)">
+            <Box
+                pos="absolute"
+                top="var(--mantine-spacing-md)"
+                style={{ insetInlineStart: "var(--mantine-spacing-md)" }}
+            >
                 <Button
                     component={Link}
                     href={url.GET("/login")}
@@ -36,7 +40,11 @@ export default function FindOrganization() {
                 </Button>
             </Box>
 
-            <Box pos="absolute" top="var(--mantine-spacing-md)" right="var(--mantine-spacing-md)">
+            <Box
+                pos="absolute"
+                top="var(--mantine-spacing-md)"
+                style={{ insetInlineEnd: "var(--mantine-spacing-md)" }}
+            >
                 <ColorSchemeToggle />
             </Box>
 

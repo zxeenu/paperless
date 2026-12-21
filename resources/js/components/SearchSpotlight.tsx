@@ -5,10 +5,10 @@ import {
     Button,
     Drawer,
     Group,
+    Highlight,
     Kbd,
     Loader,
     Stack,
-    Text,
     Title,
 } from "@mantine/core";
 import { useDebouncedValue, useOs } from "@mantine/hooks";
@@ -96,6 +96,8 @@ export default function SearchSpotlight() {
     const { t } = useTranslation("layout");
     const [query, setQuery] = useState("");
     const [debounced] = useDebouncedValue(query.trim(), 250);
+    // What was searched for, word by word, marked where it appears in each result.
+    const words = debounced.split(/\s+/).filter(Boolean);
     const [inspecting, setInspecting] = useState<string | null>(null);
 
     const search = useQuery({
@@ -177,9 +179,14 @@ export default function SearchSpotlight() {
                                                     wrap="nowrap"
                                                     justify="space-between"
                                                 >
-                                                    <Text size="sm" fw={500} truncate>
+                                                    <Highlight
+                                                        highlight={words}
+                                                        size="sm"
+                                                        fw={500}
+                                                        truncate
+                                                    >
                                                         {result.title}
-                                                    </Text>
+                                                    </Highlight>
                                                     {result.status && (
                                                         <WorkflowStatusBadge
                                                             status={result.status}
@@ -187,9 +194,14 @@ export default function SearchSpotlight() {
                                                     )}
                                                 </Group>
                                                 {result.subtitle && (
-                                                    <Text size="xs" c="dimmed" truncate>
+                                                    <Highlight
+                                                        highlight={words}
+                                                        size="xs"
+                                                        c="dimmed"
+                                                        truncate
+                                                    >
                                                         {result.subtitle}
-                                                    </Text>
+                                                    </Highlight>
                                                 )}
                                                 <Group gap={4}>
                                                     {result.matches.map((found) => (

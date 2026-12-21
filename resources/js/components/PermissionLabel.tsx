@@ -1,5 +1,6 @@
-import { Badge, Group, Stack, Text, Tooltip } from "@mantine/core";
+import { Badge, Group, OverflowList, Stack, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { IconShieldLock } from "@tabler/icons-react";
+import { type MouseEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EnglishText } from "@/components/EnglishText";
 import i18n from "@/i18n";
@@ -79,5 +80,79 @@ export function PermissionBadge({
                 <EnglishText>{permission.label}</EnglishText>
             </Badge>
         </Tooltip>
+    );
+}
+
+type Permission = { label: string; description: string; requires_two_factor: boolean };
+
+/**
+ * A role's or organization's permissions in a table row, kept to two lines: the sensitive ones
+ * (those needing two-factor) first, as many as fit, then "+N more" to open the rest in place. One
+ * holding every permission says so instead of listing them.
+ */
+export function PermissionBadges({
+    names,
+    options,
+}: {
+    names: string[];
+    options: Map<string, Permission>;
+}) {
+    const { t } = useTranslation("users");
+    const [open, setOpen] = useState(false);
+
+    if (options.size > 0 && [...options.keys()].every((name) => names.includes(name))) {
+        return (
+            <Badge variant="light" color="forest" tt="none">
+                {t("permissionBadges.all")}
+            </Badge>
+        );
+    }
+
+    const sensitive = names.filter((name) => options.get(name)?.requires_two_factor);
+    const sorted = [...sensitive, ...names.filter((name) => !sensitive.includes(name))];
+
+    const badge = (name: string) => {
+        const permission = options.get(name);
+        return permission ? (
+            <PermissionBadge key={name} permission={permission} />
+        ) : (
+            <Badge key={name} variant="light" color="gray" tt="none">
+                {name}
+            </Badge>
+        );
+    };
+
+    // The rows these sit in open when clicked; this only folds and unfolds the list.
+    const toggle = (label: string) => (
+        <UnstyledButton
+            aria-expanded={open}
+            onClick={(event: MouseEvent) => {
+                event.stopPropagation();
+                setOpen(!open);
+            }}
+        >
+            <Badge variant="outline" color="gray" tt="none" style={{ cursor: "pointer" }}>
+                {label}
+            </Badge>
+        </UnstyledButton>
+    );
+
+    if (open) {
+        return (
+            <Group gap={4}>
+                {sorted.map(badge)}
+                {toggle(t("permissionBadges.showLess"))}
+            </Group>
+        );
+    }
+
+    return (
+        <OverflowList
+            data={sorted}
+            gap={4}
+            maxRows={2}
+            renderItem={badge}
+            renderOverflow={(rest) => toggle(t("permissionBadges.more", { count: rest.length }))}
+        />
     );
 }

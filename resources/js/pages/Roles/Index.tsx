@@ -3,6 +3,7 @@ import {
     Badge,
     Button,
     Checkbox,
+    EmptyState,
     Group,
     Modal,
     Paper,
@@ -32,7 +33,7 @@ import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
 import { EnglishText } from "@/components/EnglishText";
 import PageHeader from "@/components/PageHeader";
-import { PermissionBadge, PermissionLabel } from "@/components/PermissionLabel";
+import { PermissionBadges, PermissionLabel } from "@/components/PermissionLabel";
 import i18n from "@/i18n";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
@@ -331,24 +332,10 @@ export default function RolesIndex(props: PageProps) {
                                                     {t("index.none")}
                                                 </Text>
                                             ) : (
-                                                role.permissions.map((name) => {
-                                                    const option = options.get(name);
-                                                    return option ? (
-                                                        <PermissionBadge
-                                                            key={name}
-                                                            permission={option}
-                                                        />
-                                                    ) : (
-                                                        <Badge
-                                                            key={name}
-                                                            variant="light"
-                                                            color="gray"
-                                                            tt="none"
-                                                        >
-                                                            {name}
-                                                        </Badge>
-                                                    );
-                                                })
+                                                <PermissionBadges
+                                                    names={role.permissions}
+                                                    options={options}
+                                                />
                                             )}
                                         </Group>
                                     </Table.Td>
@@ -385,12 +372,12 @@ export default function RolesIndex(props: PageProps) {
                     </Table>
                 </ScrollArea>
                 {props.roles.length === 0 && (
-                    <Stack align="center" py="xl" gap="xs">
-                        <IconShieldLock size={32} stroke={1.5} color="gray" />
-                        <Text size="sm" c="dimmed">
-                            {t("index.noRolesYet")}
-                        </Text>
-                    </Stack>
+                    <EmptyState
+                        py="xl"
+                        px="md"
+                        icon={<IconShieldLock size={32} stroke={1.5} />}
+                        description={t("index.noRolesYet")}
+                    />
                 )}
             </Paper>
 

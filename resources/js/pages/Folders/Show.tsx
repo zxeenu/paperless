@@ -4,6 +4,7 @@ import {
     Badge,
     Breadcrumbs,
     Button,
+    EmptyState,
     Group,
     Modal,
     MultiSelect,
@@ -396,12 +397,12 @@ function WorkflowsTable({ workflows }: { workflows: FolderWorkflow[] }) {
                 </Table>
             </ScrollArea>
             {workflows.length === 0 && (
-                <Stack align="center" py="xl" gap="xs">
-                    <IconListCheck size={32} stroke={1.5} color="gray" />
-                    <Text size="sm" c="dimmed">
-                        {t("show.noWorkflowsOnThis")}
-                    </Text>
-                </Stack>
+                <EmptyState
+                    py="xl"
+                    px="md"
+                    icon={<IconListCheck size={32} stroke={1.5} />}
+                    description={t("show.noWorkflowsOnThis")}
+                />
             )}
         </Paper>
     );
@@ -632,12 +633,12 @@ export default function FoldersShow({
                         </Table>
                     </ScrollArea>
                     {documents.length === 0 && (
-                        <Stack align="center" py="xl" gap="xs">
-                            <IconFileText size={32} stroke={1.5} color="gray" />
-                            <Text size="sm" c="dimmed">
-                                {t("show.noDocumentsInThis")}
-                            </Text>
-                        </Stack>
+                        <EmptyState
+                            py="xl"
+                            px="md"
+                            icon={<IconFileText size={32} stroke={1.5} />}
+                            description={t("show.noDocumentsInThis")}
+                        />
                     )}
                 </Paper>
             )}

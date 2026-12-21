@@ -2,6 +2,7 @@ import { router, useForm } from "@inertiajs/react";
 import {
     Badge,
     Button,
+    EmptyState,
     Group,
     Modal,
     Pagination,
@@ -191,12 +192,12 @@ export default function OrganizationFolders(props: PageProps) {
 
             <Paper withBorder radius="sm">
                 {props.folders.length === 0 ? (
-                    <Stack align="center" py="xl" px="md" gap="xs">
-                        <IconFolder size={32} stroke={1.5} color="gray" />
-                        <Text size="sm" fw={500}>
-                            {filtered ? t("folders.noFoldersMatch") : t("folders.noFoldersYet")}
-                        </Text>
-                    </Stack>
+                    <EmptyState
+                        py="xl"
+                        px="md"
+                        icon={<IconFolder size={32} stroke={1.5} />}
+                        title={filtered ? t("folders.noFoldersMatch") : t("folders.noFoldersYet")}
+                    />
                 ) : (
                     <ScrollArea>
                         <Table verticalSpacing="sm" horizontalSpacing="md" miw={760}>

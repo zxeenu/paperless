@@ -5172,8 +5172,8 @@ export interface components {
             required: boolean;
             /** @description The app being set up, until a first code confirms it. */
             setup?: {
-                /** @description The QR code to scan, as an SVG document. */
-                qr_svg: string;
+                /** @description The `otpauth://` link an authenticator app reads, shown as a QR code to scan. */
+                link: string;
                 /** @description The secret, for typing in by hand. */
                 secret: string;
             } | null;

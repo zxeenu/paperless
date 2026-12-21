@@ -5,14 +5,17 @@ import {
     Badge,
     Box,
     Button,
+    EmptyState,
     Grid,
     Group,
     Paper,
     Progress,
     Stack,
+    Stat,
     Text,
     Timeline,
     Title,
+    UnstyledButton,
 } from "@mantine/core";
 import {
     IconCircleCheck,
@@ -60,24 +63,21 @@ const STATS: { key: Exclude<keyof Stats, "waiting_for_you">; label: string; href
 
 function StatLine({ stats }: { stats: Stats }) {
     return (
-        <Group gap="xl" style={{ rowGap: 4 }}>
+        <Group gap={48} style={{ rowGap: "var(--mantine-spacing-sm)" }}>
             {STATS.map((stat) => (
-                <Anchor
+                <UnstyledButton
                     key={stat.key}
                     component={Link}
                     href={stat.href}
-                    c="inherit"
-                    underline="hover"
+                    className="stat-link"
                 >
-                    <Group gap={6} wrap="nowrap" align="baseline">
-                        <Text span fz="lg" fw={600}>
-                            {stats[stat.key].toLocaleString()}
-                        </Text>
-                        <Text span size="sm" c="dimmed">
-                            {stat.label}
-                        </Text>
-                    </Group>
-                </Anchor>
+                    <Stat
+                        size="sm"
+                        label={stat.label}
+                        value={stats[stat.key]}
+                        formatter={(value) => Number(value).toLocaleString()}
+                    />
+                </UnstyledButton>
             ))}
         </Group>
     );
@@ -116,12 +116,7 @@ function Section({
 
 function Empty({ children }: { children: ReactNode }) {
     return (
-        <Stack align="center" gap={4} py="md">
-            <IconInbox size={24} stroke={1.5} color="gray" />
-            <Text size="sm" c="dimmed" ta="center">
-                {children}
-            </Text>
-        </Stack>
+        <EmptyState py="md" icon={<IconInbox size={24} stroke={1.5} />} description={children} />
     );
 }
 

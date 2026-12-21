@@ -2,10 +2,10 @@ import { router } from "@inertiajs/react";
 import {
     Badge,
     Button,
+    EmptyState,
     Group,
     Paper,
     ScrollArea,
-    Stack,
     Table,
     Text,
     Tooltip,
@@ -130,12 +130,12 @@ export default function NotificationDeliveryTable({
     if (deliveries.length === 0) {
         return (
             <Paper withBorder radius="sm">
-                <Stack align="center" py="xl" px="md" gap="xs">
-                    <IconBell size={32} stroke={1.5} color="gray" />
-                    <Text size="sm" fw={500}>
-                        {t("notificationDeliveryTable.nothingHasBeenSent")}
-                    </Text>
-                </Stack>
+                <EmptyState
+                    py="xl"
+                    px="md"
+                    icon={<IconBell size={32} stroke={1.5} />}
+                    title={t("notificationDeliveryTable.nothingHasBeenSent")}
+                />
             </Paper>
         );
     }

@@ -2,6 +2,7 @@ import { Link, useForm } from "@inertiajs/react";
 import {
     Badge,
     Button,
+    EmptyState,
     Group,
     Modal,
     Paper,
@@ -159,12 +160,12 @@ export default function FoldersIndex({ folders }: PageProps) {
 
             {folders.length === 0 && (
                 <Paper withBorder radius="sm">
-                    <Stack align="center" py="xl" gap="xs">
-                        <IconFolder size={32} stroke={1.5} color="gray" />
-                        <Text size="sm" c="dimmed">
-                            {t("index.noFoldersYet")}
-                        </Text>
-                    </Stack>
+                    <EmptyState
+                        py="xl"
+                        px="md"
+                        icon={<IconFolder size={32} stroke={1.5} />}
+                        description={t("index.noFoldersYet")}
+                    />
                 </Paper>
             )}
 

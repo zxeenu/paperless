@@ -12,8 +12,6 @@ use laravel::mail::{self, Mailable};
 use laravel::prelude::*;
 use laravel::str;
 use laravel::time::Timestamp;
-use qrcode::QrCode;
-use qrcode::render::svg;
 use sha2::{Digest, Sha256};
 use totp_rs::{Builder, Secret, Totp};
 
@@ -102,19 +100,11 @@ fn totp(secret: &str, email: &str) -> laravel::Result<Totp> {
         .map_err(|error| laravel::Error::msg(format!("two-factor setup failed: {error}")))
 }
 
-/// The `otpauth://` link an authenticator app reads, and the same as a QR code (SVG).
-pub fn setup_link(secret: &str, email: &str) -> laravel::Result<(String, String)> {
-    let link = totp(secret, email)?
+/// The `otpauth://` link an authenticator app reads; the page shows it as a QR code.
+pub fn setup_link(secret: &str, email: &str) -> laravel::Result<String> {
+    totp(secret, email)?
         .to_url()
-        .map_err(|error| laravel::Error::msg(format!("two-factor link failed: {error}")))?;
-    let qr = QrCode::new(link.as_bytes())
-        .map_err(|error| laravel::Error::msg(format!("two-factor QR code failed: {error}")))?
-        .render::<svg::Color>()
-        .min_dimensions(200, 200)
-        .quiet_zone(true)
-        .build();
-
-    Ok((link, qr))
+        .map_err(|error| laravel::Error::msg(format!("two-factor link failed: {error}")))
 }
 
 /// The time step `code` matches for `secret` now, if any; one step either side is allowed for

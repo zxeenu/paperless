@@ -1,5 +1,14 @@
 import { router } from "@inertiajs/react";
-import { Group, Pagination, Paper, ScrollArea, Stack, Table, Text } from "@mantine/core";
+import {
+    EmptyState,
+    Group,
+    Pagination,
+    Paper,
+    ScrollArea,
+    Stack,
+    Table,
+    Text,
+} from "@mantine/core";
 import { IconHistory } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import PageHeader from "@/components/PageHeader";
@@ -21,12 +30,12 @@ export default function UserLog({ props, description }: { props: PageProps; desc
 
             {props.entries.length === 0 ? (
                 <Paper withBorder radius="sm">
-                    <Stack align="center" py="xl" px="md" gap="xs">
-                        <IconHistory size={32} stroke={1.5} color="gray" />
-                        <Text size="sm" c="dimmed" ta="center">
-                            {t("userLog.nothingHasBeenRecorded", { name: props.user.name })}
-                        </Text>
-                    </Stack>
+                    <EmptyState
+                        py="xl"
+                        px="md"
+                        icon={<IconHistory size={32} stroke={1.5} />}
+                        description={t("userLog.nothingHasBeenRecorded", { name: props.user.name })}
+                    />
                 </Paper>
             ) : (
                 <Paper withBorder radius="sm">

@@ -6,6 +6,7 @@ import {
     Box,
     Button,
     Drawer,
+    EmptyState,
     Group,
     Modal,
     MultiSelect,
@@ -601,28 +602,26 @@ export default function Documents(props: PageProps) {
 
                 {props.documents.length === 0 ? (
                     <Paper withBorder radius="sm">
-                        <Stack align="center" justify="center" py="xl" px="md" gap="xs">
-                            <IconFileText size={32} stroke={1.5} color="gray" />
-
-                            <Text size="sm" fw={500}>
-                                {t("empty.title")}
-                            </Text>
-
-                            <Text size="xs" c="dimmed" ta="center">
-                                {t("empty.description")}
-                            </Text>
-
-                            <Button
-                                size="sm"
-                                variant="light"
-                                color="gray"
-                                leftSection={<IconPlus size={14} />}
-                                mt="xs"
-                                onClick={() => setUploadOpened(true)}
-                            >
-                                {t("empty.upload")}
-                            </Button>
-                        </Stack>
+                        <EmptyState
+                            py="xl"
+                            px="md"
+                            icon={<IconFileText size={32} stroke={1.5} />}
+                            title={t("empty.title")}
+                            description={t("empty.description")}
+                        >
+                            <EmptyState.Actions>
+                                <Button
+                                    size="sm"
+                                    variant="light"
+                                    color="gray"
+                                    leftSection={<IconPlus size={14} />}
+                                    mt="xs"
+                                    onClick={() => setUploadOpened(true)}
+                                >
+                                    {t("empty.upload")}
+                                </Button>
+                            </EmptyState.Actions>
+                        </EmptyState>
                     </Paper>
                 ) : (
                     <>

@@ -4,6 +4,7 @@ import {
     Badge,
     Box,
     Button,
+    EmptyState,
     Group,
     Modal,
     Pagination,
@@ -306,12 +307,14 @@ export default function UsersIndex(props: PageProps) {
 
             {props.users.length === 0 ? (
                 <Paper withBorder radius="sm">
-                    <Stack align="center" py="xl" px="md" gap="xs">
-                        <IconUsers size={32} stroke={1.5} color="gray" />
-                        <Text size="sm" c="dimmed" ta="center">
-                            {filters.search ? t("index.noUsersMatchYour") : t("index.noUsersYet")}
-                        </Text>
-                    </Stack>
+                    <EmptyState
+                        py="xl"
+                        px="md"
+                        icon={<IconUsers size={32} stroke={1.5} />}
+                        description={
+                            filters.search ? t("index.noUsersMatchYour") : t("index.noUsersYet")
+                        }
+                    />
                 </Paper>
             ) : (
                 <>
@@ -351,7 +354,6 @@ export default function UsersIndex(props: PageProps) {
                                                         <ActionMenu
                                                             item={user}
                                                             sections={sections}
-                                                            inline={1}
                                                         />
                                                     )}
                                                 </Group>
@@ -378,11 +380,7 @@ export default function UsersIndex(props: PageProps) {
                                         <RoleBadges user={user} />
                                         <Group gap="xs">
                                             {hasActions && (
-                                                <ActionMenu
-                                                    item={user}
-                                                    sections={sections}
-                                                    inline={1}
-                                                />
+                                                <ActionMenu item={user} sections={sections} />
                                             )}
                                         </Group>
                                     </Group>

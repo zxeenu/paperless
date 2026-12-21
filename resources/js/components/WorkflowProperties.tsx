@@ -1,10 +1,11 @@
 import { Link } from "@inertiajs/react";
-import { Anchor, Box, Divider, Group, Loader, SimpleGrid, Stack, Text, Title } from "@mantine/core";
+import { Anchor, Box, Divider, Group, SimpleGrid, Stack, Text, Title } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import ApprovalTimeline from "@/components/ApprovalTimeline";
 import DocumentId from "@/components/DocumentId";
+import PanelSkeleton from "@/components/PanelSkeleton";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
 import { api } from "@/lib/api";
 import { openDocument } from "@/lib/documents";
@@ -42,13 +43,7 @@ export default function WorkflowProperties({ workflowId }: { workflowId: string 
         },
     });
 
-    if (isPending) {
-        return (
-            <Group justify="center" py="xl">
-                <Loader size="sm" />
-            </Group>
-        );
-    }
+    if (isPending) return <PanelSkeleton />;
 
     if (error || !data) {
         return (

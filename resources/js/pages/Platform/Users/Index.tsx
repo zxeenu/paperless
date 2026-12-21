@@ -2,6 +2,7 @@ import { Link, router } from "@inertiajs/react";
 import {
     Anchor,
     Badge,
+    EmptyState,
     Group,
     Pagination,
     Paper,
@@ -82,14 +83,16 @@ export default function PlatformUsersIndex(props: PageProps) {
 
             <Paper withBorder radius="sm">
                 {props.users.length === 0 ? (
-                    <Stack align="center" py="xl" px="md" gap="xs">
-                        <IconUsers size={32} stroke={1.5} color="gray" />
-                        <Text size="sm" c="dimmed" ta="center">
-                            {filters.search || filters.tenant_id
+                    <EmptyState
+                        py="xl"
+                        px="md"
+                        icon={<IconUsers size={32} stroke={1.5} />}
+                        description={
+                            filters.search || filters.tenant_id
                                 ? t("index.noUsersMatchThese")
-                                : t("index.noUsersYet")}
-                        </Text>
-                    </Stack>
+                                : t("index.noUsersYet")
+                        }
+                    />
                 ) : (
                     <ScrollArea>
                         <Table

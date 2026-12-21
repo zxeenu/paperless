@@ -1,5 +1,14 @@
 import { router } from "@inertiajs/react";
-import { Group, Pagination, Paper, Select, Stack, Text, TextInput } from "@mantine/core";
+import {
+    EmptyState,
+    Group,
+    Pagination,
+    Paper,
+    Select,
+    Stack,
+    Text,
+    TextInput,
+} from "@mantine/core";
 import { useDebouncedCallback } from "@mantine/hooks";
 import { IconSearch, IconUserShare } from "@tabler/icons-react";
 import { useState } from "react";
@@ -89,14 +98,16 @@ export default function PlatformImpersonationLogs(props: PageProps) {
 
             {props.logs.length === 0 ? (
                 <Paper withBorder radius="sm">
-                    <Stack align="center" py="xl" px="md" gap="xs">
-                        <IconUserShare size={32} stroke={1.5} color="gray" />
-                        <Text size="sm" fw={500}>
-                            {filtered
+                    <EmptyState
+                        py="xl"
+                        px="md"
+                        icon={<IconUserShare size={32} stroke={1.5} />}
+                        title={
+                            filtered
                                 ? t("index.noRequestsMatch")
-                                : t("index.nobodyHasImpersonatedAnyone")}
-                        </Text>
-                    </Stack>
+                                : t("index.nobodyHasImpersonatedAnyone")
+                        }
+                    />
                 </Paper>
             ) : (
                 <ImpersonationLogTable

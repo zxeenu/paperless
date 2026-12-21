@@ -4,6 +4,7 @@ import {
     Box,
     Button,
     Drawer,
+    EmptyState,
     Group,
     Pagination,
     Paper,
@@ -446,17 +447,17 @@ export default function WorkflowsIndex(props: PageProps) {
 
             {workflows.length === 0 ? (
                 <Paper withBorder radius="sm">
-                    <Stack align="center" py="xl" px="md" gap="xs">
-                        <IconGalaxy size={32} stroke={1.5} color="gray" />
-                        <Text size="sm" fw={500}>
-                            {filtered ? t("index.noWorkflowsMatch") : t("index.noWorkflowsYet")}
-                        </Text>
-                        <Text size="xs" c="dimmed" ta="center">
-                            {filtered
+                    <EmptyState
+                        py="xl"
+                        px="md"
+                        icon={<IconGalaxy size={32} stroke={1.5} />}
+                        title={filtered ? t("index.noWorkflowsMatch") : t("index.noWorkflowsYet")}
+                        description={
+                            filtered
                                 ? t("index.tryAnotherStatusOr")
-                                : t("index.configureASignatureWorkflow")}
-                        </Text>
-                    </Stack>
+                                : t("index.configureASignatureWorkflow")
+                        }
+                    />
                 </Paper>
             ) : (
                 <>

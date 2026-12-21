@@ -5,6 +5,7 @@ import {
     Button,
     Code,
     Divider,
+    EmptyState,
     Grid,
     Group,
     Paper,
@@ -148,9 +149,11 @@ function History({ history }: Pick<PageProps, "history">) {
                 </Group>
 
                 {history.length === 0 ? (
-                    <Text size="sm" c="dimmed">
-                        {t("approvals.nothingHasHappenedYet")}
-                    </Text>
+                    <EmptyState
+                        py="md"
+                        icon={<IconHistory size={24} stroke={1.5} />}
+                        description={t("approvals.nothingHasHappenedYet")}
+                    />
                 ) : (
                     <Stack gap={0}>
                         {history.map((entry, index) => (

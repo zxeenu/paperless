@@ -168,5 +168,10 @@
     "access": {
         "backToUsers": "Users",
         "title": "{{name}}'s access"
+    },
+    "permissionBadges": {
+        "all": "All permissions",
+        "more": "+{{count}} more",
+        "showLess": "Show less"
     }
 }

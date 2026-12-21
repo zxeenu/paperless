@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Long lists of permissions on the Roles page are folded to the important ones, with "+N more" to see the rest.
+- Search results highlight what you searched for.
 - Dhivehi text is a little larger and easier to read.
 - The overview opens with what's waiting for your signature, and shows your next deadlines as a short list. The whole month is still a click away.
 - A workflow's approvals page says who it's waiting for.

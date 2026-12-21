@@ -1,4 +1,4 @@
-import { Badge, createTheme, type MantineColorsTuple } from "@mantine/core";
+import { Badge, createTheme, EmptyState, type MantineColorsTuple } from "@mantine/core";
 
 /**
  * The home page's forest greens, from sage to the ink the brand is set in. Buttons and links use the
@@ -50,6 +50,8 @@ export const theme = createTheme({
     defaultRadius: "md",
     components: {
         // Sentence case: capitals shout from every row, and Thaana has none to match them.
+        // One look for every "nothing here": small, its icon dimmed with no circle behind it.
+        EmptyState: EmptyState.extend({ defaultProps: { size: "sm" } }),
         Badge: Badge.extend({
             defaultProps: { tt: "none" },
             styles: { root: { letterSpacing: 0, fontWeight: 600 } },

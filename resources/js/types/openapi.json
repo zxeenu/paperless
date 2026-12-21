@@ -32814,16 +32814,16 @@
                     "setup": {
                         "type": ["object", "null"],
                         "properties": {
-                            "qr_svg": {
+                            "link": {
                                 "type": "string",
-                                "description": "The QR code to scan, as an SVG document."
+                                "description": "The `otpauth://` link an authenticator app reads, shown as a QR code to scan."
                             },
                             "secret": {
                                 "type": "string",
                                 "description": "The secret, for typing in by hand."
                             }
                         },
-                        "required": ["qr_svg", "secret"],
+                        "required": ["link", "secret"],
                         "description": "The app being set up, until a first code confirms it."
                     },
                     "recovery_codes_left": {

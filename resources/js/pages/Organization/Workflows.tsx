@@ -2,6 +2,7 @@ import { Link, router } from "@inertiajs/react";
 import {
     Anchor,
     Box,
+    EmptyState,
     Group,
     Pagination,
     Paper,
@@ -243,14 +244,16 @@ export default function OrganizationWorkflows(props: PageProps) {
 
             {props.workflows.length === 0 ? (
                 <Paper withBorder radius="sm">
-                    <Stack align="center" py="xl" px="md" gap="xs">
-                        <IconGalaxy size={32} stroke={1.5} color="gray" />
-                        <Text size="sm" fw={500}>
-                            {filtered
+                    <EmptyState
+                        py="xl"
+                        px="md"
+                        icon={<IconGalaxy size={32} stroke={1.5} />}
+                        title={
+                            filtered
                                 ? t("workflows.noWorkflowsMatch")
-                                : t("workflows.noWorkflowsYet")}
-                        </Text>
-                    </Stack>
+                                : t("workflows.noWorkflowsYet")
+                        }
+                    />
                 </Paper>
             ) : (
                 <>

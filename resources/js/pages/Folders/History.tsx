@@ -2,6 +2,7 @@ import { Link, router } from "@inertiajs/react";
 import {
     Anchor,
     Breadcrumbs,
+    EmptyState,
     Group,
     Pagination,
     Paper,
@@ -57,12 +58,12 @@ export default function FolderHistory(props: PageProps) {
 
             {props.entries.length === 0 ? (
                 <Paper withBorder radius="sm">
-                    <Stack align="center" py="xl" px="md" gap="xs">
-                        <IconHistory size={32} stroke={1.5} color="gray" />
-                        <Text size="sm" c="dimmed" ta="center">
-                            {t("history.nothingHasBeenRecorded")}
-                        </Text>
-                    </Stack>
+                    <EmptyState
+                        py="xl"
+                        px="md"
+                        icon={<IconHistory size={32} stroke={1.5} />}
+                        description={t("history.nothingHasBeenRecorded")}
+                    />
                 </Paper>
             ) : (
                 <Paper withBorder radius="sm">

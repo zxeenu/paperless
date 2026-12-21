@@ -2,6 +2,7 @@ import { router, useForm } from "@inertiajs/react";
 import {
     Avatar,
     Button,
+    EmptyState,
     Group,
     Modal,
     MultiSelect,
@@ -241,12 +242,12 @@ export default function GroupsIndex(props: PageProps) {
                     </Table>
                 </ScrollArea>
                 {props.groups.length === 0 && (
-                    <Stack align="center" py="xl" gap="xs">
-                        <IconUserCircle size={32} stroke={1.5} color="gray" />
-                        <Text size="sm" c="dimmed">
-                            {t("index.noGroupsYet")}
-                        </Text>
-                    </Stack>
+                    <EmptyState
+                        py="xl"
+                        px="md"
+                        icon={<IconUserCircle size={32} stroke={1.5} />}
+                        description={t("index.noGroupsYet")}
+                    />
                 )}
             </Paper>
 

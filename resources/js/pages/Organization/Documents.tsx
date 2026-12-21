@@ -3,6 +3,7 @@ import {
     ActionIcon,
     Badge,
     Box,
+    EmptyState,
     Group,
     Pagination,
     Paper,
@@ -138,12 +139,12 @@ export default function OrganizationDocuments(props: PageProps) {
 
             {props.documents.length === 0 ? (
                 <Paper withBorder radius="sm">
-                    <Stack align="center" py="xl" px="md" gap="xs">
-                        <IconFiles size={32} stroke={1.5} color="gray" />
-                        <Text size="sm" fw={500}>
-                            {filtered ? t("empty.noMatch") : t("empty.title")}
-                        </Text>
-                    </Stack>
+                    <EmptyState
+                        py="xl"
+                        px="md"
+                        icon={<IconFiles size={32} stroke={1.5} />}
+                        title={filtered ? t("empty.noMatch") : t("empty.title")}
+                    />
                 </Paper>
             ) : (
                 <>

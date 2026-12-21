@@ -8,6 +8,7 @@ dayjs.extend(utc);
 dayjs.extend(timezonePlugin);
 
 /** Dhivehi's day, time, and day and time, as dayjs's Dhivehi locale writes them (`LL`, `LT`, `LLL`). */
+// i18n-ignore: dayjs format patterns, not words people read
 const DHIVEHI = { day: "D MMMM YYYY", time: "HH:mm", dateTime: "D MMMM YYYY HH:mm" };
 
 /**
