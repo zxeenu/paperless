@@ -25,11 +25,14 @@ import { useDisclosure } from "@mantine/hooks";
 import {
     IconArrowDownRight,
     IconArrowRight,
+    IconArrowsExchange,
     IconArrowUpRight,
     IconBell,
+    IconBolt,
     IconBuildingSkyscraper,
     IconCheck,
     IconClock,
+    IconDeviceMobile,
     IconFileCertificate,
     IconFileText,
     IconFingerprint,
@@ -40,6 +43,8 @@ import {
     IconLanguage,
     IconLock,
     IconMail,
+    IconMailCheck,
+    IconSearch,
     IconShieldCheck,
     IconShieldLock,
     IconShieldSearch,
@@ -391,6 +396,26 @@ const features = [
         title: i18n.t("public:landing.anyoneCanCheck"),
         description: i18n.t("public:landing.anyoneCanCheckText"),
     },
+    {
+        icon: IconSearch,
+        title: i18n.t("public:landing.featureSearch"),
+        description: i18n.t("public:landing.featureSearchText"),
+    },
+    {
+        icon: IconBolt,
+        title: i18n.t("public:landing.featureLive"),
+        description: i18n.t("public:landing.featureLiveText"),
+    },
+    {
+        icon: IconDeviceMobile,
+        title: i18n.t("public:landing.featurePhone"),
+        description: i18n.t("public:landing.featurePhoneText"),
+    },
+    {
+        icon: IconArrowsExchange,
+        title: i18n.t("public:landing.featureChanges"),
+        description: i18n.t("public:landing.featureChangesText"),
+    },
 ];
 
 /** What Paperless is for: approvals among an organization's own members. */
@@ -438,8 +463,8 @@ const trustPoints: { icon: typeof IconFileText; title: string; description: stri
     },
     {
         icon: IconLock,
-        title: i18n.t("public:landing.noChangesMidProcess"),
-        description: i18n.t("public:landing.aWorkflowCannotBe"),
+        title: i18n.t("public:landing.changesOnRecord"),
+        description: i18n.t("public:landing.changesOnRecordText"),
     },
     {
         icon: IconShieldLock,
@@ -452,9 +477,9 @@ const trustPoints: { icon: typeof IconFileText; title: string; description: stri
         description: i18n.t("public:landing.twoFactorText"),
     },
     {
-        icon: IconShieldSearch,
-        title: i18n.t("public:landing.copiesThatSayWhere"),
-        description: i18n.t("public:landing.copiesThatSayWhereText"),
+        icon: IconMailCheck,
+        title: i18n.t("public:landing.invitationOnly"),
+        description: i18n.t("public:landing.invitationOnlyText"),
     },
 ];
 
@@ -485,6 +510,10 @@ const faqs: { question: string; answer: string }[] = [
     {
         question: i18n.t("public:landing.whatIfSomeoneDoesntSign"),
         answer: i18n.t("public:landing.whatIfSomeoneDoesntSignAnswer"),
+    },
+    {
+        question: i18n.t("public:landing.signatoryAway"),
+        answer: i18n.t("public:landing.signatoryAwayAnswer"),
     },
     {
         question: i18n.t("public:landing.whatHappensWhenSomeone"),
@@ -561,30 +590,20 @@ function ProductPreview() {
                     p={{ base: "md", sm: "xl" }}
                     style={{ background: "var(--landing-card)", color: ink }}
                 >
-                    <Group justify="space-between" mb="xl">
-                        <Box>
-                            <Text size="sm" c={muted} fw={600}>
-                                {t("landing.tuesday08December")}
-                            </Text>
-                            <Title
-                                order={3}
-                                c={ink}
-                                mt={5}
-                                style={{ letterSpacing: tracking("-.04em") }}
-                            >
-                                {t("landing.goodMorningAlex")}
-                            </Title>
-                        </Box>
-                        <Badge color="green" variant="light" radius="xl">
-                            {t("landing.workspace")}
-                        </Badge>
-                    </Group>
+                    <Box mb="xl">
+                        <Title order={3} c={ink} style={{ letterSpacing: tracking("-.04em") }}>
+                            {t("landing.previewTitle")}
+                        </Title>
+                        <Text size="sm" c={muted} mt={4}>
+                            {t("landing.previewDescription")}
+                        </Text>
+                    </Box>
 
                     <Group gap="xl" mb="lg" wrap="nowrap">
                         {[
-                            [4, t("landing.needsYou")],
                             [12, t("landing.inProgress")],
-                            [28, t("landing.completed")],
+                            [3, t("landing.drafts")],
+                            [28, t("landing.approvedThisMonth")],
                         ].map(([value, label]) => (
                             <Stat
                                 key={label}
@@ -606,7 +625,7 @@ function ProductPreview() {
                     >
                         <Group justify="space-between" mb="md">
                             <Text fw={700} size="sm" c={ink}>
-                                {t("landing.waitingForYourReview")}
+                                {t("landing.waitingForYourSignature")}
                             </Text>
                             <Text size="xs" c={muted}>
                                 {t("landing.viewAll")}

@@ -97,6 +97,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The landing page's content is brought up to date, in English and Dhivehi: four more platform features (search, live updates, signing on a phone, and recalling, cancelling or changing signatories); "No changes mid-process", no longer true since signatories can change while a workflow runs, becomes "Changes stay on record"; "Invitation only" replaces "Copies that say where to check them", which repeated "Anyone can check a copy"; a new FAQ on a signatory who's away or leaves, and the mistakes answer corrected; the product preview uses the dashboard's heading, stats and "Waiting for your signature". Unused `public` keys are removed.
 - The Workflows page's Upload a document button links with `#upload`, as the dashboard's does, so the drawer slides in after the page appears; the `upload` query on `GET /documents` and the `opens_upload` prop are removed, with their test.
 - Confirm prompts go through `confirm` (`lib/confirm.ts`), which puts focus on Cancel when the action is red or orange and on the action otherwise, instead of on the close button; `RemoveMemberModal` and the signatory-removal dialog focus their Cancel, and cancelling a workflow focuses its reason.
 - Dialogs of size `lg` or larger fill the screen below the xs breakpoint (`phone-full-screen`, set by the theme's `Modal` `classNames`, styled in `app.css`).

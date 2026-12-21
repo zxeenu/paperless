@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The home page describes what Paperless does today, including search, live updates, signing on a phone and changing signatories while a workflow runs.
 - Dialogs and side panels look cleaner at the top, with room above their first line.
 - Uploading a document from the Workflows page slides the upload panel in, as it does from the overview.
 - When a dialog asks you to confirm removing, deleting or acting as someone else, pressing Enter cancels rather than going ahead.
