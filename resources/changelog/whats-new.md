@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- On a phone, notification settings show as one card per notification, and the Signatures list no longer runs off the side of the screen.
 - Click anywhere on a row in a list to open it: a workflow's approvals, a document's workflow, a person's log, and so on. Hold Ctrl (or ⌘) to open it in a new tab. If it can't open yet, a short note says why.
 - Lists no longer cut names, badges or buttons short: on Signatures the actions move under the details when there's no room, the Users table shows Access and Impersonate in full, and the Workflows table shows each workflow's type as an icon you can point at for its name.
 - Error pages now match the rest of Paperless, in light and dark, and have a button back.

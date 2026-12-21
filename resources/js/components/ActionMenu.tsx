@@ -296,6 +296,19 @@ function MoreActions<T>({
     );
 }
 
+function rowAction<T>(sections: ActionSection<T>[], item: T) {
+    return visibleSections(sections, item)
+        .flatMap((section) => section.actions)
+        .find((candidate) => candidate.row);
+}
+
+/** The page the item's row opens, when it opens one and can now: for a link on the item's name. */
+export function rowHref<T>(sections: ActionSection<T>[], item: T) {
+    const action = rowAction(sections, item);
+    if (!action?.href || action.disabled?.(item)) return null;
+    return action.href(item);
+}
+
 /** Clicks on these, inside a row, are theirs and don't open the row. */
 const CONTROLS =
     "a, button, input, textarea, select, label, [role='button'], [role='menuitem'], [role='checkbox'], [role='switch'], [role='tab']";
@@ -307,9 +320,7 @@ const CONTROLS =
  * buttons stay the way to it by keyboard; this is a larger target for the pointer.
  */
 export function rowProps<T>(sections: ActionSection<T>[], item: T) {
-    const action = visibleSections(sections, item)
-        .flatMap((section) => section.actions)
-        .find((candidate) => candidate.row);
+    const action = rowAction(sections, item);
     if (!action) return {};
 
     function open(event: MouseEvent<HTMLElement>, newTab: boolean) {

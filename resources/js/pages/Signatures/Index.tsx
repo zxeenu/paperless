@@ -267,7 +267,11 @@ function RequestRow({ request, tab }: { request: SignatureRequest; tab: Tab }) {
                     </Stack>
                 </Group>
 
-                <Group gap={4} wrap="nowrap" style={{ flexShrink: 0, marginInlineStart: "auto" }}>
+                <Group
+                    gap={4}
+                    justify="flex-end"
+                    style={{ minWidth: 0, marginInlineStart: "auto" }}
+                >
                     <RequestState request={request} tab={tab} />
                     <ActionMenu
                         item={request}

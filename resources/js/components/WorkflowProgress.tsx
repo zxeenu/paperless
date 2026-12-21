@@ -31,20 +31,23 @@ export default function WorkflowProgress({ workflow }: { workflow: Workflow }) {
 
     return (
         <Stack gap={4} miw={160}>
-            <Text size="sm" lineClamp={1}>
-                {workflow.current_level !== null && workflow.current_level !== undefined
-                    ? t("workflowProgress.levelOf", {
-                          currentLevel: workflow.current_level,
-                          levelCount: workflow.level_count,
-                      })
-                    : "—"}
+            {/* The level's name has a line of its own: beside the count, a name in another
+                script ran into it. */}
+            <div>
+                <Text size="sm" lineClamp={1}>
+                    {workflow.current_level !== null && workflow.current_level !== undefined
+                        ? t("workflowProgress.levelOf", {
+                              currentLevel: workflow.current_level,
+                              levelCount: workflow.level_count,
+                          })
+                        : "—"}
+                </Text>
                 {workflow.current_level_name && (
-                    <Text span size="sm" c="dimmed">
-                        {" "}
-                        · {workflow.current_level_name}
+                    <Text size="xs" c="dimmed" lineClamp={1}>
+                        {workflow.current_level_name}
                     </Text>
                 )}
-            </Text>
+            </div>
             <Group gap="xs" wrap="nowrap">
                 <Progress
                     value={signatories ? (approved / signatories) * 100 : 0}

@@ -1,5 +1,15 @@
 import { router } from "@inertiajs/react";
-import { Anchor, Checkbox, Paper, ScrollArea, Stack, Switch, Table, Text } from "@mantine/core";
+import {
+    Anchor,
+    Checkbox,
+    Paper,
+    ScrollArea,
+    SimpleGrid,
+    Stack,
+    Switch,
+    Table,
+    Text,
+} from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { EnglishText } from "@/components/EnglishText";
 import i18n from "@/i18n";
@@ -144,49 +154,80 @@ export default function NotificationSettingsGrid({
     ];
     const types = [...new Map(items.map((item) => [item.type, item])).values()];
 
-    return (
-        <Paper withBorder radius="sm">
-            <ScrollArea>
-                <Table verticalSpacing="sm" horizontalSpacing="md" miw={560}>
-                    <Table.Thead>
-                        <Table.Tr>
-                            <Table.Th>{t("notificationSettingsGrid.notification")}</Table.Th>
-                            {channels.map(([channel, label]) => (
-                                <Table.Th key={channel} w={240}>
-                                    {label}
-                                </Table.Th>
-                            ))}
-                        </Table.Tr>
-                    </Table.Thead>
-                    <Table.Tbody>
-                        {types.map((type) => (
-                            <Table.Tr key={type.type}>
-                                <Table.Td>
-                                    <Text size="sm" fw={500}>
-                                        <EnglishText>{type.label}</EnglishText>
-                                    </Text>
-                                    <Text size="xs" c="dimmed">
-                                        <EnglishText>{type.description}</EnglishText>
-                                    </Text>
-                                </Table.Td>
-                                {channels.map(([channel]) => {
-                                    const item = items.find(
-                                        (candidate) =>
-                                            candidate.type === type.type &&
-                                            candidate.channel === channel,
-                                    );
+    const cellFor = (type: string, channel: string) =>
+        items.find((candidate) => candidate.type === type && candidate.channel === channel);
 
-                                    return (
-                                        <Table.Td key={channel} style={{ verticalAlign: "top" }}>
-                                            {item && <Cell item={item} level={level} />}
-                                        </Table.Td>
-                                    );
-                                })}
+    return (
+        <>
+            {/* On a phone each notification is a card, with its channels beneath it. */}
+            <Stack gap="xs" hiddenFrom="sm">
+                {types.map((type) => (
+                    <Paper key={type.type} withBorder radius="sm" p="sm">
+                        <Text size="sm" fw={500}>
+                            <EnglishText>{type.label}</EnglishText>
+                        </Text>
+                        <Text size="xs" c="dimmed" mb="sm">
+                            <EnglishText>{type.description}</EnglishText>
+                        </Text>
+                        <SimpleGrid cols={2} spacing="sm">
+                            {channels.map(([channel, label]) => {
+                                const item = cellFor(type.type, channel);
+                                return (
+                                    <Stack key={channel} gap={4}>
+                                        <Text size="xs" fw={600}>
+                                            {label}
+                                        </Text>
+                                        {item && <Cell item={item} level={level} />}
+                                    </Stack>
+                                );
+                            })}
+                        </SimpleGrid>
+                    </Paper>
+                ))}
+            </Stack>
+
+            <Paper withBorder radius="sm" visibleFrom="sm">
+                <ScrollArea>
+                    <Table verticalSpacing="sm" horizontalSpacing="md" miw={560}>
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th>{t("notificationSettingsGrid.notification")}</Table.Th>
+                                {channels.map(([channel, label]) => (
+                                    <Table.Th key={channel} w={240}>
+                                        {label}
+                                    </Table.Th>
+                                ))}
                             </Table.Tr>
-                        ))}
-                    </Table.Tbody>
-                </Table>
-            </ScrollArea>
-        </Paper>
+                        </Table.Thead>
+                        <Table.Tbody>
+                            {types.map((type) => (
+                                <Table.Tr key={type.type}>
+                                    <Table.Td>
+                                        <Text size="sm" fw={500}>
+                                            <EnglishText>{type.label}</EnglishText>
+                                        </Text>
+                                        <Text size="xs" c="dimmed">
+                                            <EnglishText>{type.description}</EnglishText>
+                                        </Text>
+                                    </Table.Td>
+                                    {channels.map(([channel]) => {
+                                        const item = cellFor(type.type, channel);
+
+                                        return (
+                                            <Table.Td
+                                                key={channel}
+                                                style={{ verticalAlign: "top" }}
+                                            >
+                                                {item && <Cell item={item} level={level} />}
+                                            </Table.Td>
+                                        );
+                                    })}
+                                </Table.Tr>
+                            ))}
+                        </Table.Tbody>
+                    </Table>
+                </ScrollArea>
+            </Paper>
+        </>
     );
 }

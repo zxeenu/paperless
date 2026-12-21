@@ -1,6 +1,7 @@
-import { router, useForm } from "@inertiajs/react";
+import { Link, router, useForm } from "@inertiajs/react";
 import { useEchoPresence } from "@laravel/echo-react";
 import {
+    Anchor,
     Badge,
     Box,
     Button,
@@ -34,7 +35,7 @@ import {
 } from "@tabler/icons-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
+import ActionMenu, { type ActionSection, rowHref, rowProps } from "@/components/ActionMenu";
 import DocumentId from "@/components/DocumentId";
 import DocumentProperties from "@/components/DocumentProperties";
 import DocumentUpload, {
@@ -187,6 +188,33 @@ function AddToFolderForm({
     );
 }
 
+/** The file's name, a link to what its row opens when that's a page, so it's reachable by keyboard. */
+function DocumentName({
+    document,
+    actions,
+    lineClamp,
+}: {
+    document: Document;
+    actions: ActionSection<Document>[];
+    lineClamp: number;
+}) {
+    const href = rowHref(actions, document);
+
+    if (!href) {
+        return (
+            <Text size="sm" fw={500} lineClamp={lineClamp}>
+                {document.original_filename}
+            </Text>
+        );
+    }
+
+    return (
+        <Anchor component={Link} href={href} size="sm" fw={500} lineClamp={lineClamp} c="inherit">
+            {document.original_filename}
+        </Anchor>
+    );
+}
+
 function DocumentRow({
     document,
     actions,
@@ -203,9 +231,7 @@ function DocumentRow({
                     <IconFileText size={20} stroke={1.5} color="gray" style={{ flexShrink: 0 }} />
 
                     <Stack gap={2}>
-                        <Text size="sm" fw={500}>
-                            {document.original_filename}
-                        </Text>
+                        <DocumentName document={document} actions={actions} lineClamp={1} />
                         <DocumentId id={document.id} />
 
                         <Text size="xs" c="dimmed">
@@ -260,9 +286,7 @@ function MobileDocumentRow({
                         />
 
                         <Box style={{ minWidth: 0 }}>
-                            <Text size="sm" fw={500} lineClamp={2}>
-                                {document.original_filename}
-                            </Text>
+                            <DocumentName document={document} actions={actions} lineClamp={2} />
                             <DocumentId id={document.id} />
 
                             <Text size="xs" c="dimmed" lineClamp={1}>

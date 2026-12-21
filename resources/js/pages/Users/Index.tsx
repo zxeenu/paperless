@@ -202,7 +202,7 @@ function Identity({ user }: { user: User }) {
                 <Text size="sm" fw={500} lineClamp={1}>
                     {user.name}
                     {user.is_you && (
-                        <Text span size="xs" c="dimmed" ms={4}>
+                        <Text span size="xs" c="dimmed" mx={4}>
                             {t("index.you")}
                         </Text>
                     )}

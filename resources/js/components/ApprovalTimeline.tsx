@@ -203,7 +203,7 @@ function ApproverRow({
                                 </Tooltip>
                             )}
                             {isYou && (
-                                <Text span size="xs" c="dimmed" ms={4}>
+                                <Text span size="xs" c="dimmed" mx={4}>
                                     {t("approvalTimeline.you")}
                                 </Text>
                             )}

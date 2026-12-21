@@ -283,7 +283,8 @@ function Brand({ logoUrl, subtitle }: { logoUrl?: string | null; subtitle?: stri
         >
             <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
                 {mark}
-                <Stack gap={2} style={{ minWidth: 0 }}>
+                {/* On a phone the mark alone, so the controls beside it keep their room. */}
+                <Stack gap={2} style={{ minWidth: 0 }} visibleFrom="xs">
                     <Text
                         fw={800}
                         size="lg"
