@@ -69,6 +69,8 @@ The security work goes in this order: the scanners green, then the gaps already 
     - [ ] Check every finding against its proof of concept, since there will be false positives; real ones go here as items.
     - [ ] Budget the LLM cost: quick scans first, full runs on purpose.
     - [ ] Later, on pull requests in GitHub Actions, once we know how noisy it is.
+- [ ] **Run `/code-review` over the security-sensitive code,** a path at a time: `src/seal`, `src/signing`, `src/active_content.rs`, `src/sandbox.rs`, `src/uploads.rs`, sign-in and two-factor, and invitations. Check each finding before fixing it; real ones go here as items.
+    - [ ] Consider `/code-review ultra` (a deeper cloud review, billed, started by hand) once before the pilot.
 - [ ] **Work through OWASP ASVS** against the threat model in `docs/security.md`, recording each requirement as met, a gap (an item here) or not applicable.
 
 ## Shared-instance operations

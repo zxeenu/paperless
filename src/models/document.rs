@@ -223,6 +223,13 @@ impl Document {
             // the file needs a password to open.
             Ok(pdf) if pdf.trailer.has(b"Encrypt") => Some("is password-protected"),
             Ok(pdf) if pdf.get_pages().is_empty() => Some("has no pages"),
+            // Something it needs, such as a page, couldn't be read, and would be lost.
+            Ok(pdf)
+                if crate::active_content::has_unreadable_objects(&pdf)
+                    || !crate::active_content::cleaning_keeps_pages(&pdf) =>
+            {
+                Some("is damaged and can't be opened")
+            }
             Ok(_) => None,
         }
     }

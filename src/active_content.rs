@@ -8,7 +8,8 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use lopdf::{Dictionary, Object, ObjectId};
+use lopdf::xref::XrefEntry;
+use lopdf::{Dictionary, Object, ObjectId, StringFormat};
 use serde::{Deserialize, Serialize};
 
 /// A kind of active content, as people are told it was removed.
@@ -56,6 +57,7 @@ const HARMLESS_OPENING_ACTIONS: [&[u8]; 1] = [b"GoTo"];
 /// Removes every kind of active content from `document` and drops the objects left unreferenced,
 /// returning what it removed.
 pub fn strip(document: &mut lopdf::Document) -> BTreeSet<Removed> {
+    settle(document);
     let found = Found::in_document(document);
     let mut removed = BTreeSet::new();
 
@@ -70,6 +72,66 @@ pub fn strip(document: &mut lopdf::Document) -> BTreeSet<Removed> {
         document.prune_objects();
     }
     removed
+}
+
+/// Whether something in `document` refers to an object its cross-reference table lists as in use
+/// but that couldn't be read. Writing the PDF anew would lose that object, such as a page, where a
+/// reader might have repaired it.
+pub fn has_unreadable_objects(document: &lopdf::Document) -> bool {
+    references(document).into_iter().any(|id| {
+        !document.objects.contains_key(&id)
+            && matches!(
+                document.reference_table.get(id.0),
+                Some(XrefEntry::Normal { .. } | XrefEntry::Compressed { .. })
+            )
+    })
+}
+
+/// Every object id `document` refers to, from its trailer and its objects. A cross-reference
+/// stream's own references are left out: they describe the file as it was read, such as the
+/// `/Encrypt` dictionary decrypting drops, and are never written again.
+fn references(document: &lopdf::Document) -> BTreeSet<ObjectId> {
+    let mut found = BTreeSet::new();
+    let mut waiting: Vec<&Object> = document.trailer.iter().map(|(_, value)| value).collect();
+    waiting.extend(document.objects.values().filter(
+        |object| !matches!(object, Object::Stream(stream) if stream.dict.get_type().is_ok_and(|kind| kind == b"XRef")),
+    ));
+    while let Some(object) = waiting.pop() {
+        match object {
+            Object::Reference(id) => {
+                found.insert(*id);
+            }
+            Object::Array(items) => waiting.extend(items),
+            Object::Dictionary(dictionary) => waiting.extend(dictionary.iter().map(|(_, value)| value)),
+            Object::Stream(stream) => waiting.extend(stream.dict.iter().map(|(_, value)| value)),
+            _ => {}
+        }
+    }
+    found
+}
+
+/// Leaves nothing in `document` that another reader could take differently once it's saved: a
+/// reference to an object that isn't there becomes `null`, as readers take it, so none of them
+/// goes looking for the object in the file's raw text; and every string is written in hex, so
+/// none carries raw text such a search could find.
+fn settle(document: &mut lopdf::Document) {
+    let present: BTreeSet<ObjectId> = document.objects.keys().copied().collect();
+    let mut trailer = Object::Dictionary(std::mem::take(&mut document.trailer));
+    let mut waiting: Vec<&mut Object> = vec![&mut trailer];
+    waiting.extend(document.objects.values_mut());
+    while let Some(object) = waiting.pop() {
+        match object {
+            Object::Reference(id) if !present.contains(id) => *object = Object::Null,
+            Object::String(_, format) => *format = StringFormat::Hexadecimal,
+            Object::Array(items) => waiting.extend(items.iter_mut()),
+            Object::Dictionary(dictionary) => waiting.extend(dictionary.iter_mut().map(|(_, value)| value)),
+            Object::Stream(stream) => waiting.extend(stream.dict.iter_mut().map(|(_, value)| value)),
+            _ => {}
+        }
+    }
+    if let Object::Dictionary(trailer) = trailer {
+        document.trailer = trailer;
+    }
 }
 
 /// What active content `document` still has, if any.
@@ -109,7 +171,9 @@ impl Found {
             let Some(dictionary) = dictionary_of(object) else {
                 continue;
             };
-            if let Some(kind) = found.action_kind(dictionary) {
+            if let Some(kind) = found.action_kind(dictionary)
+                && !is_structure(dictionary)
+            {
                 found.removed_actions.insert(*id, kind);
             }
             if found.is_attachment_annotation(dictionary) {
@@ -231,9 +295,21 @@ fn clean_dictionary(dictionary: &mut Dictionary, id: Option<ObjectId>, found: &F
         }
     }
 
+    // The document's structure only looks like an action: it keeps everything but the action type.
+    if is_structure(dictionary)
+        && let Some(kind) = found.action_kind(dictionary)
+    {
+        removed.insert(kind);
+        dictionary.remove(b"S");
+    }
     // Still referenced from somewhere other than `/A` or `/Next`: emptied, so nothing can run it.
     if let Some(kind) = found.action_kind(dictionary) {
         removed.insert(kind);
+        *dictionary = Dictionary::new();
+        return;
+    }
+    if found.is_attachment_annotation(dictionary) {
+        removed.insert(Removed::AttachedFiles);
         *dictionary = Dictionary::new();
         return;
     }
@@ -241,6 +317,35 @@ fn clean_dictionary(dictionary: &mut Dictionary, id: Option<ObjectId>, found: &F
     for (_, value) in dictionary.iter_mut() {
         clean_object(value, None, found, removed);
     }
+}
+
+/// The catalog and the page tree, which are never emptied: the document needs them.
+fn is_structure(dictionary: &Dictionary) -> bool {
+    matches!(
+        dictionary.get(b"Type").and_then(Object::as_name),
+        Ok(b"Catalog" | b"Pages" | b"Page")
+    )
+}
+
+/// Whether cleaning `document` keeps every page it has, each still a page once the copy is read
+/// back. A page `lopdf` couldn't read, or one cleaning would break, would be missing from the copy.
+pub fn cleaning_keeps_pages(document: &lopdf::Document) -> bool {
+    let pages = document.get_pages().len();
+    let mut copy = document.clone();
+    strip(&mut copy);
+    let mut saved = Vec::new();
+    if copy.save_to(&mut saved).is_err() {
+        return false;
+    }
+    let Ok(saved) = lopdf::Document::load_mem(&saved) else {
+        return false;
+    };
+
+    let kept = saved.get_pages();
+    kept.len() == pages
+        && kept
+            .values()
+            .all(|id| matches!(saved.get_dictionary(*id).and_then(Dictionary::get_type), Ok(b"Page")))
 }
 
 /// An opening action that only shows a place in the document: a destination, or a `GoTo`.
@@ -320,10 +425,23 @@ mod tests {
         lopdf::Document::load_mem(bytes).unwrap()
     }
 
+    /// Whether `needle` is in any of the document's names or strings, or its raw bytes.
     fn mentions(document: &lopdf::Document, needle: &[u8]) -> bool {
+        let has = |bytes: &[u8]| bytes.windows(needle.len()).any(|window| window == needle);
         let mut bytes = Vec::new();
         document.clone().save_to(&mut bytes).unwrap();
-        bytes.windows(needle.len()).any(|window| window == needle)
+        let mut waiting: Vec<&Object> = document.objects.values().collect();
+        waiting.extend(document.trailer.iter().map(|(_, value)| value));
+        while let Some(object) = waiting.pop() {
+            match object {
+                Object::String(text, _) | Object::Name(text) if has(text) => return true,
+                Object::Array(items) => waiting.extend(items),
+                Object::Dictionary(dictionary) => waiting.extend(dictionary.iter().map(|(_, value)| value)),
+                Object::Stream(stream) => waiting.extend(stream.dict.iter().map(|(_, value)| value)),
+                _ => {}
+            }
+        }
+        has(&bytes)
     }
 
     #[test]
@@ -357,7 +475,7 @@ mod tests {
         }
         // Links stay, and so does the form field, without its action.
         assert!(mentions(&saved, b"https://example.com/terms"));
-        assert!(mentions(&saved, b"(Send)"));
+        assert!(mentions(&saved, b"Send"));
     }
 
     #[test]
@@ -401,18 +519,60 @@ mod tests {
     }
 
     #[test]
-    fn an_object_only_other_readers_can_repair_is_not_kept() {
+    fn a_pdf_needing_an_object_that_cant_be_read_is_refused() {
         for broken in [
             "<< /S /Launch /F (calc.exe) /X --5 >>",
             "<< /S /Launch /F (calc.exe) /X ) >>",
             "<< /S /Launch /F (calc.exe) ",
         ] {
-            let cleaned = clean(&pdf_with_link(broken, "null")).unwrap();
-            let kept = cleaned.pdf.windows(8).any(|window| window == b"calc.exe");
+            let pdf = pdf_with_link(broken, "null");
 
-            assert!(!kept, "{broken}");
-            assert_eq!(load(&cleaned.pdf).get_pages().len(), 1);
+            assert_eq!(
+                crate::models::Document::pdf_refusal(&pdf),
+                Some("is damaged and can't be opened"),
+                "{broken}"
+            );
         }
+        assert_eq!(
+            crate::models::Document::pdf_refusal(&pdf_with_link("<< /S /URI >>", "null")),
+            None
+        );
+    }
+
+    #[test]
+    fn a_page_that_looks_like_an_action_keeps_its_place() {
+        let mut document = load(&pdf());
+        let page = *document.get_pages().get(&1).unwrap();
+        document.get_dictionary_mut(page).unwrap().set("S", "Launch");
+        let mut bytes = Vec::new();
+        document.save_to(&mut bytes).unwrap();
+
+        assert_eq!(crate::models::Document::pdf_refusal(&bytes), None);
+        let cleaned = load(&clean(&bytes).unwrap().pdf);
+        assert_eq!(cleaned.get_pages().len(), 1);
+        assert!(find(&cleaned).is_empty());
+    }
+
+    #[test]
+    fn strings_keep_no_raw_text_and_missing_objects_become_null() {
+        // A string holding what looks like an object, and a link to an object that isn't there.
+        let pdf = pdf_with_link(
+            "<< /S /URI /URI (https://example.com) /T (3 0 obj << /S /JavaScript /JS (app.alert\\(1\\)) >> endobj) /X 99 0 R >>",
+            "null",
+        );
+        let cleaned = clean(&pdf).unwrap();
+
+        assert!(!cleaned.pdf.windows(9).any(|window| window == b"app.alert"));
+        assert!(!cleaned.pdf.windows(6).any(|window| window == b"99 0 R"));
+        let saved = load(&cleaned.pdf);
+        let link = saved
+            .objects
+            .values()
+            .filter_map(|object| object.as_dict().ok())
+            .find(|dictionary| dictionary.has(b"URI"))
+            .expect("the link stays");
+        assert_eq!(link.get(b"URI").unwrap().as_str().unwrap(), b"https://example.com");
+        assert!(matches!(link.get(b"X"), Ok(Object::Null) | Err(_)));
     }
 
     #[test]
