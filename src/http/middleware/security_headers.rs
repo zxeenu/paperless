@@ -109,7 +109,6 @@ pub fn content_security_policy(nonce: &str, origins: &Origins, local: bool, api_
         (String::new(), String::new(), String::new())
     };
     let reverb = format!("wss://{0} https://{0}", origins.reverb);
-    let fonts = "https://fonts.bunny.net";
     let docs = if api_docs { "https://unpkg.com" } else { "" };
 
     [
@@ -117,8 +116,8 @@ pub fn content_security_policy(nonce: &str, origins: &Origins, local: bool, api_
         // file's (`?import`), against default-src rather than script-src.
         format!("default-src 'self' {vite}"),
         format!("script-src 'nonce-{nonce}' 'strict-dynamic' 'self' {vite}"),
-        format!("style-src 'self' 'unsafe-inline' {fonts} {docs} {vite}"),
-        format!("font-src 'self' data: {fonts} {docs} {vite}"),
+        format!("style-src 'self' 'unsafe-inline' {docs} {vite}"),
+        format!("font-src 'self' data: {docs} {vite}"),
         format!("img-src 'self' data: blob: {storage} {vite}"),
         format!("connect-src 'self' {reverb} {storage} {vite} {vite_socket} {tools}"),
         // pdf.js runs in a worker.
@@ -197,7 +196,7 @@ mod tests {
         );
         assert_eq!(policy.matches("wss://vite.").count(), 1, "{policy}");
         assert!(
-            policy.contains("style-src 'self' 'unsafe-inline' https://fonts.bunny.net https://unpkg.com"),
+            policy.contains("style-src 'self' 'unsafe-inline' https://unpkg.com"),
             "{policy}"
         );
     }

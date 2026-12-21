@@ -529,7 +529,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                                 <Box
                                     visibleFrom="sm"
                                     px="md"
-                                    style={{ flex: "0 1 592px", minWidth: 0 }}
+                                    style={{ flex: "0 1 720px", minWidth: 0 }}
                                 >
                                     <SearchTrigger />
                                 </Box>

@@ -147,6 +147,8 @@ export default function SearchSpotlight() {
                 shortcut={["mod + K", "/"]}
                 scrollable
                 maxHeight={480}
+                // Wider than Mantine's 600px, so the Dhivehi hint (longer, and drawn larger) fits.
+                size={720}
             >
                 <Spotlight.Search
                     placeholder={t("search.placeholder")}

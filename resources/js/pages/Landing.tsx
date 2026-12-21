@@ -14,6 +14,7 @@ import {
     SegmentedControl,
     SimpleGrid,
     Stack,
+    Stat,
     Text,
     ThemeIcon,
     Title,
@@ -29,7 +30,6 @@ import {
     IconBuildingSkyscraper,
     IconCheck,
     IconClock,
-    IconCloud,
     IconFileCertificate,
     IconFileText,
     IconFingerprint,
@@ -259,7 +259,7 @@ function Tour() {
 
     return (
         <Container size="xl" pt={{ base: 76, md: 112 }} id="tour">
-            <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
+            <Text size="sm" fw={650} c="#668b5b">
                 {t("landing.seeItInAction")}
             </Text>
             <Title
@@ -353,49 +353,41 @@ function Tour() {
 const features = [
     {
         icon: IconFileText,
-        number: "01",
         title: i18n.t("public:landing.documentsCheckedOnArrival"),
         description: i18n.t("public:landing.pdfsGoStraightTo"),
     },
     {
         icon: IconGitBranch,
-        number: "02",
         title: i18n.t("public:landing.approvalsWithAClear"),
         description: i18n.t("public:landing.arrangeSignatoriesIntoSequential"),
     },
     {
         icon: IconFileCertificate,
-        number: "03",
         title: i18n.t("public:landing.aSignedCopyYou"),
         description: i18n.t("public:landing.onceEveryoneHasApproved"),
     },
     {
         icon: IconBell,
-        number: "04",
         title: i18n.t("public:landing.notifiedAtTheRight"),
         description: i18n.t("public:landing.inTheAppAnd"),
     },
     {
         icon: IconFolder,
-        number: "05",
         title: i18n.t("public:landing.foldersForEveryTeam"),
         description: i18n.t("public:landing.foldersForEveryTeamText"),
     },
     {
         icon: IconClock,
-        number: "06",
         title: i18n.t("public:landing.timeToSign"),
         description: i18n.t("public:landing.timeToSignText"),
     },
     {
         icon: IconLanguage,
-        number: "07",
         title: i18n.t("public:landing.inYourLanguages"),
         description: i18n.t("public:landing.inYourLanguagesText"),
     },
     {
         icon: IconShieldSearch,
-        number: "08",
         title: i18n.t("public:landing.anyoneCanCheck"),
         description: i18n.t("public:landing.anyoneCanCheckText"),
     },
@@ -466,23 +458,11 @@ const trustPoints: { icon: typeof IconFileText; title: string; description: stri
     },
 ];
 
-/** The supported way to use Paperless today. */
-const hostingOptions: {
-    icon: typeof IconFileText;
-    title: string;
-    summary: string;
-    points: string[];
-}[] = [
-    {
-        icon: IconCloud,
-        title: i18n.t("public:landing.sharedInstance"),
-        summary: i18n.t("public:landing.startOnOurHosted"),
-        points: [
-            i18n.t("public:landing.yourOrganizationOnIts"),
-            i18n.t("public:landing.itsDocumentsMembersAnd"),
-            i18n.t("public:landing.updatesMonitoringAndBackups"),
-        ],
-    },
+/** What the shared instance gives an organization. */
+const hostingPoints = [
+    i18n.t("public:landing.yourOrganizationOnIts"),
+    i18n.t("public:landing.itsDocumentsMembersAnd"),
+    i18n.t("public:landing.updatesMonitoringAndBackups"),
 ];
 
 const faqs: { question: string; answer: string }[] = [
@@ -583,7 +563,7 @@ function ProductPreview() {
                 >
                     <Group justify="space-between" mb="xl">
                         <Box>
-                            <Text size="xs" c={muted} fw={700} tt="uppercase" lts={1}>
+                            <Text size="sm" c={muted} fw={600}>
                                 {t("landing.tuesday08December")}
                             </Text>
                             <Title
@@ -600,34 +580,21 @@ function ProductPreview() {
                         </Badge>
                     </Group>
 
-                    <SimpleGrid cols={3} spacing="sm" mb="lg">
+                    <Group gap="xl" mb="lg" wrap="nowrap">
                         {[
-                            ["04", t("landing.needsYou")],
-                            ["12", t("landing.inProgress")],
-                            ["28", t("landing.completed")],
+                            [4, t("landing.needsYou")],
+                            [12, t("landing.inProgress")],
+                            [28, t("landing.completed")],
                         ].map(([value, label]) => (
-                            <Paper
+                            <Stat
                                 key={label}
-                                p="sm"
-                                radius="md"
-                                withBorder
-                                bg="var(--landing-card-inner)"
-                                style={{ borderColor: "var(--landing-border)" }}
-                            >
-                                <Text
-                                    fw={750}
-                                    fz={25}
-                                    c={ink}
-                                    style={{ letterSpacing: tracking("-.05em") }}
-                                >
-                                    {value}
-                                </Text>
-                                <Text size="xs" c={muted}>
-                                    {label}
-                                </Text>
-                            </Paper>
+                                size="sm"
+                                label={label}
+                                value={value}
+                                styles={{ label: { color: muted }, value: { color: ink } }}
+                            />
                         ))}
-                    </SimpleGrid>
+                    </Group>
 
                     <Paper
                         withBorder
@@ -844,7 +811,7 @@ export default function Landing({
                 }
             >
                 <Container size="xl">
-                    <Group h={82} justify="space-between">
+                    <Group h={82} justify="space-between" wrap="nowrap">
                         <Wordmark />
                         <Group gap="xl" visibleFrom="sm">
                             <Anchor href="#platform" c={muted} size="sm" fw={600}>
@@ -880,20 +847,22 @@ export default function Landing({
                                 {t("landing.checkAPdf")}
                             </Anchor>
                         </Group>
-                        <Group gap="sm">
+                        <Group gap="xs" wrap="nowrap">
                             <Button
                                 component={Link}
                                 href={url.GET("/login")}
                                 variant="subtle"
                                 radius="xl"
-                                visibleFrom="xs"
                                 style={ghostButton}
                             >
                                 {t("landing.signIn")}
                             </Button>
+                            {/* On a phone the hero's own button starts the sign-up, so the header keeps
+                                Sign in for people coming back. */}
                             {registrationOpen ? (
                                 <RegisterButton
                                     label={t("landing.getStarted")}
+                                    visibleFrom="xs"
                                     radius="xl"
                                     style={solidButton}
                                     rightSection={<IconArrowRight size={16} />}
@@ -901,6 +870,7 @@ export default function Landing({
                             ) : (
                                 <DemoButton
                                     href={demoUrl}
+                                    visibleFrom="xs"
                                     radius="xl"
                                     style={solidButton}
                                     rightSection={<IconArrowUpRight size={16} />}
@@ -918,6 +888,7 @@ export default function Landing({
                                 color="dark"
                                 radius="xl"
                                 size="lg"
+                                tt="none"
                                 c={ink}
                                 leftSection={
                                     <Box w={7} h={7} bg="#78a96a" style={{ borderRadius: 99 }} />
@@ -1006,7 +977,7 @@ export default function Landing({
                                     {t("landing.freeToTryYour")}
                                 </Text>
                             )}
-                            <Group mt={36} gap="xs">
+                            <Group mt={36} gap="xs" wrap="nowrap" align="flex-start">
                                 <ThemeIcon size={22} radius="xl" color="green" variant="light">
                                     <IconLock size={13} />
                                 </ThemeIcon>
@@ -1022,42 +993,10 @@ export default function Landing({
                     </Grid>
                 </Container>
 
-                <Box
-                    py="lg"
-                    style={{
-                        borderTop: "1px solid var(--landing-border)",
-                        borderBottom: "1px solid var(--landing-border)",
-                        background: "var(--landing-soft)",
-                    }}
-                >
-                    <Container size="xl">
-                        <Group justify="space-between" gap="lg">
-                            <Text size="xs" fw={700} tt="uppercase" lts={1.4} c={muted}>
-                                {t("landing.oneConnectedProcess")}
-                            </Text>
-                            {[
-                                ["01", t("landing.stepUpload")],
-                                ["02", t("landing.stepRoute")],
-                                ["03", t("landing.stepSign")],
-                                ["04", t("landing.stepRecord")],
-                            ].map(([number, label]) => (
-                                <Group key={number} gap="xs">
-                                    <Text size="xs" c="#8a958d" fw={700}>
-                                        {number}
-                                    </Text>
-                                    <Text size="sm" fw={650} c={ink}>
-                                        {label}
-                                    </Text>
-                                </Group>
-                            ))}
-                        </Group>
-                    </Container>
-                </Box>
-
                 <Container size="xl" pt={{ base: 76, md: 112 }} id="fit">
                     <Grid align="start">
                         <Grid.Col span={{ base: 12, md: 5 }}>
-                            <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
+                            <Text size="sm" fw={650} c="#668b5b">
                                 {t("landing.whoItSFor")}
                             </Text>
                             <Title
@@ -1138,7 +1077,7 @@ export default function Landing({
                 <Container size="xl" py={{ base: 76, md: 112 }} id="platform">
                     <Grid my="xl" mb={50} align="end">
                         <Grid.Col span={{ base: 12, md: 7 }}>
-                            <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
+                            <Text size="sm" fw={650} c="#668b5b">
                                 {t("landing.thePlatform")}
                             </Text>
                             <Title
@@ -1162,24 +1101,20 @@ export default function Landing({
                     </Grid>
 
                     <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing={{ base: "xl", md: 30 }}>
-                        {features.map(({ icon: Icon, number, title, description }) => (
+                        {features.map(({ icon: Icon, title, description }) => (
                             <Box
-                                key={number}
+                                key={title}
                                 pt="lg"
                                 style={{
                                     borderTop: "1px solid var(--landing-border)",
                                 }}
                             >
-                                <Group justify="space-between" align="center" mb="xl">
-                                    <Text size="xs" fw={750} c="#8a958d" lts={1}>
-                                        {number}
-                                    </Text>
-                                    <Icon size={21} stroke={1.5} color="#668b5b" />
-                                </Group>
+                                <Icon size={21} stroke={1.5} color="#668b5b" />
                                 <Title
                                     order={3}
                                     c={ink}
                                     fz={21}
+                                    mt="md"
                                     style={{ letterSpacing: tracking("-.045em") }}
                                 >
                                     {title}
@@ -1200,7 +1135,7 @@ export default function Landing({
                     <Container size="xl">
                         <Grid my={60} align="center">
                             <Grid.Col span={{ base: 12, md: 5 }}>
-                                <Text size="xs" fw={750} tt="uppercase" lts={1.5} c={green}>
+                                <Text size="sm" fw={650} c={green}>
                                     {t("landing.howItWorks2")}
                                 </Text>
                                 <Title
@@ -1289,7 +1224,7 @@ export default function Landing({
                 <Container size="xl" py={{ base: 76, md: 112 }} id="trust">
                     <Grid mb={50} align="end">
                         <Grid.Col span={{ base: 12, md: 7 }}>
-                            <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
+                            <Text size="sm" fw={650} c="#668b5b">
                                 {t("landing.builtForTrust")}
                             </Text>
                             <Title
@@ -1346,7 +1281,7 @@ export default function Landing({
                 <Container size="xl" pb={{ base: 76, md: 112 }} id="deployment">
                     <Grid mb={50} align="end">
                         <Grid.Col span={{ base: 12, md: 7 }}>
-                            <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
+                            <Text size="sm" fw={650} c="#668b5b">
                                 {t("landing.hosting")}
                             </Text>
                             <Title
@@ -1367,61 +1302,24 @@ export default function Landing({
                         </Grid.Col>
                     </Grid>
 
-                    <SimpleGrid cols={1} maw={760} mx="auto" spacing="lg">
-                        {hostingOptions.map(({ icon: Icon, title, summary, points }) => (
-                            <Paper
-                                key={title}
-                                p="lg"
-                                radius="lg"
-                                bg="var(--landing-card)"
-                                style={{ border: "1px solid var(--landing-border)" }}
-                            >
-                                <ThemeIcon
-                                    size={40}
-                                    radius="md"
-                                    variant="light"
-                                    color="green"
-                                    mb="md"
-                                >
-                                    <Icon size={20} stroke={1.6} />
+                    <SimpleGrid
+                        cols={{ base: 1, sm: 3 }}
+                        spacing={{ base: "md", md: 30 }}
+                        pt="lg"
+                        style={{ borderTop: "1px solid var(--landing-border)" }}
+                    >
+                        {hostingPoints.map((point) => (
+                            <Group key={point} gap="sm" wrap="nowrap" align="flex-start">
+                                <ThemeIcon size={22} radius="xl" color="green" variant="light">
+                                    <IconCheck size={13} />
                                 </ThemeIcon>
-                                <Text
-                                    fw={650}
-                                    c={ink}
-                                    fz="lg"
-                                    style={{ letterSpacing: tracking("-.02em") }}
-                                >
-                                    {title}
+                                <Text c={ink} lh={1.6}>
+                                    {point}
                                 </Text>
-                                <Text c={muted} size="sm" lh={1.7} mt={6}>
-                                    {summary}
-                                </Text>
-                                <Stack gap="xs" mt="md">
-                                    {points.map((point) => (
-                                        <Group
-                                            key={point}
-                                            gap="sm"
-                                            wrap="nowrap"
-                                            align="flex-start"
-                                        >
-                                            <ThemeIcon
-                                                size={20}
-                                                radius="xl"
-                                                color="green"
-                                                variant="light"
-                                            >
-                                                <IconCheck size={12} />
-                                            </ThemeIcon>
-                                            <Text size="sm" c={muted} lh={1.6}>
-                                                {point}
-                                            </Text>
-                                        </Group>
-                                    ))}
-                                </Stack>
-                            </Paper>
+                            </Group>
                         ))}
                     </SimpleGrid>
-                    <Text ta="center" c={muted} mt="lg">
+                    <Text c={muted} mt={40}>
                         {t("landing.haveSpecificRequirements")}{" "}
                         {contactEmail ? (
                             <Anchor href={`mailto:${contactEmail}`} c={ink} fw={650}>
@@ -1441,7 +1339,7 @@ export default function Landing({
                     <Container size="xl">
                         <Grid align="center" mx={{ base: "xl", md: 80 }}>
                             <Grid.Col span={{ base: 12, md: 5 }}>
-                                <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
+                                <Text size="sm" fw={650} c="#668b5b">
                                     {t("landing.forOrganizations2")}
                                 </Text>
                                 <Title
@@ -1493,7 +1391,7 @@ export default function Landing({
                 <Container size="xl" py={{ base: 76, md: 112 }} id="faq">
                     <Grid gap={{ base: "xl", md: 60 }}>
                         <Grid.Col span={{ base: 12, md: 4 }}>
-                            <Text size="xs" fw={750} tt="uppercase" lts={1.5} c="#668b5b">
+                            <Text size="sm" fw={650} c="#668b5b">
                                 {t("landing.questions")}
                             </Text>
                             <Title
@@ -1574,7 +1472,7 @@ export default function Landing({
                             }}
                         />
                         <Box pos="relative">
-                            <Text size="xs" fw={750} tt="uppercase" lts={1.5} c={fixedInk}>
+                            <Text size="sm" fw={650} c={fixedInk}>
                                 {t("landing.takeACloserLook")}
                             </Text>
                             <Title

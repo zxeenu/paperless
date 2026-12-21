@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Dialogs open in the middle of the screen instead of at the top.
+- In dark mode, red and orange buttons are solid again and notices are a soft tint instead of a block of colour.
+- The home page is calmer: no capitals in its labels, less repetition, and on a phone, Sign in is right at the top.
 - Search finds names by their words in any order, so "study optical" finds "Optical Fibers Study".
 - Long lists of permissions on the Roles page are folded to the important ones, with "+N more" to see the rest.
 - Search results highlight what you searched for.

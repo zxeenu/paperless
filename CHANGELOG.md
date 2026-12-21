@@ -97,6 +97,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Dialogs open centred: `Modal` defaults to `centered` in `theme.ts`, so a short confirm sits where the eye is, not under the header.
+- The landing page (`pages/Landing.tsx`) loses its capitals and its repetition:
+    - section labels, the hero badge and the preview's title bar are sentence case;
+    - the "One connected process" strip is gone, as it repeated How it works;
+    - the platform features have no 01–08 numbers, as they aren't steps;
+    - Hosting lists its three points under the heading instead of one lone card;
+    - the product preview's numbers are a line of `Stat`s like the dashboard's;
+    - on a phone the header stays on one row and shows Sign in in place of Get started (the hero's button already starts the sign-up), and the audit-trail line sits beside its icon.
+    - The unused `public` keys (`oneConnectedProcess`, `step*`, `sharedInstance`, `startOnOurHosted`) are removed.
+- In dark mode, tints (notices, light buttons and badges, the selected nav item) are a see-through 15% wash of each colour (`cssVariablesResolver` in `theme.ts`, passed to `MantineProvider`) instead of Mantine 8's solid block darkened from the deepest shade, which made an orange notice a slab of rust.
+- Instrument Sans and Instrument Serif are served with the app (`@fontsource/instrument-sans`, `@fontsource/instrument-serif`, imported in `app.tsx`) instead of from fonts.bunny.net, so no page makes a request to a font host; the Content-Security-Policy no longer allows `https://fonts.bunny.net` in `style-src` or `font-src`. The header's search box and the search window are 720px wide (were 592px and 600px), so the Dhivehi hint fits.
 - Search (`GET /search`) matches documents, workflows and folders whose names hold every word searched for, in any order (one `contains` per word, `every_word` in `search_query.rs`), instead of the whole phrase; covered by `a_name_is_found_by_its_words_in_any_order`.
 - Permission lists in table rows (Roles, the platform's organizations) use `PermissionBadges`: sensitive (two-factor) permissions first, as many as fit in two lines through Mantine's `OverflowList`, then "+N more" to open the rest in place; a role holding every permission shows "All permissions". The two-factor setup page draws its QR code in the browser with Mantine's `QRCode` from the `otpauth://` link (`TwoFactorSetup.link`, was `qr_svg`); the `qrcode` crate is gone. Search results mark the words searched for (`Highlight`), and their group labels are sentence case. The dashboard's counts use Mantine's `Stat`.
 - Every empty list and section uses Mantine's `EmptyState` (theme default `size: "sm"`), replacing 25 hand-made icon-and-text blocks, including the dashboard's, the notification bell's, the approvals history's and "Coming up". The Properties panels (`PanelSkeleton`) and the dashboard's "Coming up" list show skeletons while they load, instead of a spinner that jumped to the full height.
@@ -179,6 +190,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- In dark mode, filled red, orange and teal buttons (Remove, Delete, Impersonate, Approve) were pale pastels, some with white text on pale pink: `primaryShade` was 4 in dark for every colour so forest could be sage. `forest` is now a virtual colour (`forestInk` in light, `forestSage` in dark) and `primaryShade` is 8 in both, Mantine's own, so every other colour keeps its proper shades; the dark-mode `forest-light` overrides in `app.css` are gone. The folded permission list (`PermissionBadges`) has a minimum width, as on a phone the table column shrank to nothing and showed only "+N more".
 - In light mode, links (`--mantine-color-anchor`) and subtle/light buttons' text (`--mantine-color-forest-light-color`) use forest 6 (#4a7340) instead of the near-black main shade, which since the new theme made them look like plain text.
 - On the signed-out pages (sign in, forgot password, reset password, invitation, find organization, two-factor), the Home link and the light/dark button are pinned with `insetInlineStart`/`insetInlineEnd`, so in Dhivehi the Home link sits at the start corner its arrow points to.
 - CI: the Dhivehi translations write their left-to-right isolates as `\u2066`…`\u2069` escapes rather than raw invisible characters, which Semgrep's `generic.unicode.security.bidi.contains-bidirectional-characters` rule blocked; `lib/format.ts`'s dayjs patterns carry `// i18n-ignore`, which `npm run i18n:check` needed; and the header's unused `appVersion` is gone.

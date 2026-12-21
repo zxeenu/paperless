@@ -186,7 +186,6 @@ export default function SignaturePad({
             onClose={close}
             title={t("signaturePad.drawYourSignature")}
             size="lg"
-            centered
         >
             <Stack gap="sm">
                 <Box

@@ -148,6 +148,9 @@ export function PermissionBadges({
 
     return (
         <OverflowList
+            // In a narrow table the column is only as wide as its content, which left no room
+            // before "+N more" on a phone.
+            miw={240}
             data={sorted}
             gap={4}
             maxRows={2}

@@ -22,8 +22,15 @@ import "@mantine/notifications/styles.css";
 import "@mantine/nprogress/styles.css";
 import "@mantine/schedule/styles.css";
 import "@mantine/spotlight/styles.css";
+// Served with the app, so no page asks a font host for them.
+import "@fontsource/instrument-sans/400.css";
+import "@fontsource/instrument-sans/500.css";
+import "@fontsource/instrument-sans/600.css";
+import "@fontsource/instrument-sans/700.css";
+import "@fontsource/instrument-serif/400.css";
+import "@fontsource/instrument-serif/400-italic.css";
 
-import { theme as baseTheme } from "@/theme";
+import { theme as baseTheme, cssVariablesResolver } from "@/theme";
 import type { components } from "@/types/api";
 import { PublicLayout } from "./components/PlatformBanner";
 import { direction, language, languageFor } from "./i18n";
@@ -144,7 +151,11 @@ void createInertiaApp({
         root.render(
             <QueryClientProvider client={queryClient}>
                 <DirectionProvider initialDirection={direction} detectDirection={false}>
-                    <MantineProvider defaultColorScheme="auto" theme={theme}>
+                    <MantineProvider
+                        defaultColorScheme="auto"
+                        theme={theme}
+                        cssVariablesResolver={cssVariablesResolver}
+                    >
                         <ModalsProvider>
                             {/* At the start of the reading direction: bottom left, or bottom right in Dhivehi. */}
                             <Notifications
