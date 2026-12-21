@@ -15,13 +15,13 @@ import {
     TextInput,
     Tooltip,
 } from "@mantine/core";
-import { modals } from "@mantine/modals";
 import { IconPencil, IconPlus, IconTrash, IconUserCircle } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
 import PageHeader from "@/components/PageHeader";
 import i18n from "@/i18n";
+import { confirm } from "@/lib/confirm";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
@@ -139,7 +139,7 @@ function People({ people }: { people: Member[] }) {
 }
 
 function deleteGroup(group: GroupItem) {
-    modals.openConfirmModal({
+    confirm({
         title: i18n.t("groups:index.deleteTheGroup", { name: group.name }),
         children: i18n.t("groups:index.foldersSharedWithIt"),
         labels: {

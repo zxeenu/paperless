@@ -27,8 +27,6 @@ import "@fontsource/instrument-sans/400.css";
 import "@fontsource/instrument-sans/500.css";
 import "@fontsource/instrument-sans/600.css";
 import "@fontsource/instrument-sans/700.css";
-import "@fontsource/instrument-serif/400.css";
-import "@fontsource/instrument-serif/400-italic.css";
 
 import { theme as baseTheme, cssVariablesResolver } from "@/theme";
 import type { components } from "@/types/api";
@@ -71,6 +69,14 @@ const THAANA_BADGE_HEIGHTS: Record<string, string> = {
 };
 const THAANA_FONT =
     'Faseyha, "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+// A step up for the small headings, whose Thaana grows less than the text under them: a section's
+// h5 otherwise came out the size of its entries. Each stays below the level above it.
+const THAANA_SMALL_HEADINGS: Record<string, string> = {
+    h3: "1.5rem",
+    h4: "1.375rem",
+    h5: "1.25rem",
+    h6: "1.0625rem",
+};
 const THAANA_HEADING_FONT =
     '"Faseyha Heading", "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 const theme =
@@ -87,7 +93,12 @@ const theme =
                       sizes: Object.fromEntries(
                           ["h1", "h2", "h3", "h4", "h5", "h6"].map((heading) => [
                               heading,
-                              { lineHeight: THAANA_HEADING_LINE_HEIGHT },
+                              {
+                                  lineHeight: THAANA_HEADING_LINE_HEIGHT,
+                                  ...(THAANA_SMALL_HEADINGS[heading] && {
+                                      fontSize: THAANA_SMALL_HEADINGS[heading],
+                                  }),
+                              },
                           ]),
                       ),
                   },

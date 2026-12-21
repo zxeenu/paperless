@@ -17,6 +17,8 @@
         "seeAll2": "ހުރިހާ {{inProgress}} ބައްލަވާ",
         "workflowsYouStartWill": "ތިޔަ ފަރާތުން ފައްޓަވާ ވޯކްފްލޯތަކުގެ ކުރިއެރުން މިތާ ފެންނާނެ.",
         "recentActivity": "ފަހުގެ ހަރަކާތްތައް",
+        "showMoreActivity": "{{count}} އިތުރަށް ދައްކާ",
+        "showLessActivity": "މަދުކޮށް ދައްކާ",
         "activityOnYourWorkflows": "ތިޔަ ފަރާތުގެ ވޯކްފްލޯތަކުގެ ހަރަކާތްތައް މިތާ ފެންނާނެ.",
         "doneByImpersonating": "{{impersonatorName}} އިމްޕަރސަނޭޓް ކޮށްގެން ކުރި",
         "recentUploads": "ފަހުގެ އަޕްލޯޑްތައް",

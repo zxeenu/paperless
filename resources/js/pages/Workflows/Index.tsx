@@ -47,7 +47,7 @@ import WorkflowProgress from "@/components/WorkflowProgress";
 import WorkflowProperties from "@/components/WorkflowProperties";
 import i18n from "@/i18n";
 import { api } from "@/lib/api";
-import { downloadDocument, downloadSignedDocument } from "@/lib/documents";
+import { downloadDocument, downloadSignedDocument, UPLOAD_HASH } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import { url } from "@/lib/url";
 import {
@@ -396,7 +396,7 @@ export default function WorkflowsIndex(props: PageProps) {
                 actions={
                     <Button
                         component={Link}
-                        href={url.GET("/documents", { params: { query: { upload: true } } })}
+                        href={`${url.GET("/documents")}${UPLOAD_HASH}`}
                         size="sm"
                         variant="default"
                         leftSection={<IconUpload size={16} stroke={1.5} />}

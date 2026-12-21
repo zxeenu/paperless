@@ -17,6 +17,8 @@
         "seeAll2": "See all {{inProgress}}",
         "workflowsYouStartWill": "Workflows you start will show their progress here.",
         "recentActivity": "Recent activity",
+        "showMoreActivity": "Show {{count}} more",
+        "showLessActivity": "Show less",
         "activityOnYourWorkflows": "Activity on your workflows will appear here.",
         "doneByImpersonating": "Done by {{impersonatorName}}, impersonating",
         "recentUploads": "Recent uploads",

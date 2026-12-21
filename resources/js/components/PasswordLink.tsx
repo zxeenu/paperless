@@ -14,6 +14,7 @@ import { IconCheck, IconCopy } from "@tabler/icons-react";
 
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
+import { confirm } from "@/lib/confirm";
 
 const PASSWORD_LINK_NOTE = i18n.t("users:passwordLink.itWorksOnceAnyone");
 
@@ -89,7 +90,7 @@ export function showPasswordLink(
 
 /** Asks, then makes a password link without emailing it, and shows it to copy. */
 export function createPasswordLink(path: string, user: { name: string; email: string }) {
-    modals.openConfirmModal({
+    confirm({
         title: i18n.t("users:passwordLink.createAPasswordReset", { name: user.name }),
         children: i18n.t("users:passwordLink.nothingIsEmailedYou"),
         labels: {

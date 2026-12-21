@@ -16,7 +16,6 @@ import {
     TextInput,
     Tooltip,
 } from "@mantine/core";
-import { modals } from "@mantine/modals";
 import {
     IconBan,
     IconCircleCheck,
@@ -35,6 +34,7 @@ import { EnglishText } from "@/components/EnglishText";
 import PageHeader from "@/components/PageHeader";
 import { PermissionBadges, PermissionLabel } from "@/components/PermissionLabel";
 import i18n from "@/i18n";
+import { confirm } from "@/lib/confirm";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
@@ -139,7 +139,7 @@ function setActive(role: Role, active: boolean) {
 }
 
 function duplicateRole(role: Role) {
-    modals.openConfirmModal({
+    confirm({
         title: i18n.t("roles:index.duplicateTheRole", { name: role.name }),
         children: i18n.t("roles:index.thisCreatesANew", { name: role.name }),
         labels: {
@@ -156,7 +156,7 @@ function duplicateRole(role: Role) {
 }
 
 function deactivateRole(role: Role) {
-    modals.openConfirmModal({
+    confirm({
         title: i18n.t("roles:index.deactivateTheRole", { name: role.name }),
         children:
             role.member_count > 0
@@ -172,7 +172,7 @@ function deactivateRole(role: Role) {
 }
 
 function deleteRole(role: Role) {
-    modals.openConfirmModal({
+    confirm({
         title: i18n.t("roles:index.deleteTheRole", { name: role.name }),
         children: i18n.t("roles:index.everyoneHoldingItLoses"),
         labels: { confirm: i18n.t("roles:index.deleteRole"), cancel: i18n.t("roles:index.cancel") },

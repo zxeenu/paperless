@@ -10,13 +10,13 @@ import {
     Table,
     Text,
 } from "@mantine/core";
-import { modals } from "@mantine/modals";
 import { IconHistory, IconUserCheck, IconUserOff } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { showInvitationLink } from "@/components/Invitations";
 import PageHeader from "@/components/PageHeader";
 import UsersTabs from "@/components/UsersTabs";
 import i18n from "@/i18n";
+import { confirm } from "@/lib/confirm";
 import { formatDate } from "@/lib/format";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
@@ -42,7 +42,7 @@ function whatComesBack(user: RemovedUser) {
 }
 
 function reactivate(user: RemovedUser) {
-    modals.openConfirmModal({
+    confirm({
         title: i18n.t("users:removed.reactivate", { name: user.name }),
         children: (
             <Stack gap="xs">

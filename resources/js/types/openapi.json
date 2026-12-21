@@ -931,15 +931,6 @@
                             "minimum": 0,
                             "default": 1
                         }
-                    },
-                    {
-                        "name": "upload",
-                        "in": "query",
-                        "description": "Opens the upload drawer, for links from elsewhere that start with an upload.",
-                        "schema": {
-                            "type": "boolean",
-                            "default": false
-                        }
                     }
                 ],
                 "responses": {
@@ -27258,10 +27249,6 @@
                         "minimum": -32768,
                         "maximum": 32767,
                         "description": "The most days a workflow level may give its signatories (`workflows.max_sla_days`), or\n`None` for no limit; the workflow builder offers 3, or this if it's less."
-                    },
-                    "opens_upload": {
-                        "type": "boolean",
-                        "description": "Whether the page opens with the upload drawer showing (`?upload=true`)."
                     }
                 },
                 "required": [
@@ -27272,8 +27259,7 @@
                     "per_page",
                     "total",
                     "max_upload_bytes",
-                    "folders",
-                    "opens_upload"
+                    "folders"
                 ]
             },
             "ElectronicSignatureReview": {

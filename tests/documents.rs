@@ -509,26 +509,3 @@ async fn documents_page_only_lists_the_users_own_uploads(app: Application) -> la
 
     Ok(())
 }
-
-#[laravel::test]
-async fn a_link_can_open_the_documents_page_with_the_upload_drawer(app: Application) -> laravel::Result<()> {
-    let tenant = Tenant::factory().create().await?;
-    let user = User::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    for (path, opens) in [("/documents", false), ("/documents?upload=true", true)] {
-        app.get(path)
-            .header("Host", &tenant.domain)
-            .acting_as(&user)
-            .await
-            .assert_ok()
-            .assert_inertia()
-            .equals("opens_upload", opens);
-    }
-
-    Ok(())
-}

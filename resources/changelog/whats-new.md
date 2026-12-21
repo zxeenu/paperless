@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Dialogs and side panels look cleaner at the top, with room above their first line.
+- Uploading a document from the Workflows page slides the upload panel in, as it does from the overview.
+- When a dialog asks you to confirm removing, deleting or acting as someone else, pressing Enter cancels rather than going ahead.
+- On a phone, bigger dialogs such as editing a role fill the screen.
+- The overview shows your five latest activities, with the rest a click away, and its numbers and lists are clearly separated.
+- In Dhivehi, section headings stand out from the text under them.
 - Dialogs open in the middle of the screen instead of at the top.
 - In dark mode, red and orange buttons are solid again and notices are a soft tint instead of a block of colour.
 - The home page is calmer: no capitals in its labels, less repetition, and on a phone, Sign in is right at the top.

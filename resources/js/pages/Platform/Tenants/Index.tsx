@@ -20,7 +20,6 @@ import {
     TextInput,
 } from "@mantine/core";
 import { useDebouncedCallback } from "@mantine/hooks";
-import { modals } from "@mantine/modals";
 import {
     IconAdjustments,
     IconBuilding,
@@ -46,6 +45,7 @@ import LogoForm from "@/components/LogoForm";
 import PageHeader from "@/components/PageHeader";
 import { PermissionBadges, PermissionLabel } from "@/components/PermissionLabel";
 import i18n from "@/i18n";
+import { confirm } from "@/lib/confirm";
 import { formatDate } from "@/lib/format";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
@@ -268,7 +268,7 @@ function InviteForm({ tenant }: { tenant: Tenant }) {
 }
 
 function deleteTenant(tenant: Tenant) {
-    modals.openConfirmModal({
+    confirm({
         title: i18n.t("platform:index.delete", { name: tenant.name }),
         children: i18n.t("platform:index.itsRolesGrantsAnd"),
         labels: {
@@ -420,7 +420,7 @@ function setProtected(role: TenantRole, protect: boolean) {
         return;
     }
 
-    modals.openConfirmModal({
+    confirm({
         title: i18n.t("platform:index.removeProtectionFrom", { name: role.name }),
         children: i18n.t("platform:index.theOrganizationSRole"),
         labels: {

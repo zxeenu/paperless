@@ -62,6 +62,7 @@ export function CancelButton({ workflow }: { workflow: Workflow }) {
                         )}
                     </Text>
                     <Textarea
+                        data-autofocus
                         label={t("workflowCancellation.reason")}
                         placeholder={t("workflowCancellation.suchAsTheWrong")}
                         autosize

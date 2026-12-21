@@ -182,7 +182,7 @@ export function RemoveSignatoryModal({
                         onChange={(event) => setReason(event.currentTarget.value)}
                     />
                     <Group justify="flex-end">
-                        <Button variant="default" onClick={close}>
+                        <Button variant="default" onClick={close} data-autofocus>
                             {t("workflowSignatoryChanges.keepThem")}
                         </Button>
                         <Button

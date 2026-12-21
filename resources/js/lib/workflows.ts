@@ -1,7 +1,7 @@
 import { router } from "@inertiajs/react";
-import { modals } from "@mantine/modals";
 import i18n from "@/i18n";
 import { api } from "@/lib/api";
+import { confirm } from "@/lib/confirm";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 export type WorkflowStatus = components["schemas"]["WorkflowStatus"];
@@ -37,7 +37,7 @@ export function describeMissingBoxes(names: string[]): string {
 
 function confirmStart(subject: string) {
     return new Promise<boolean>((resolve) => {
-        modals.openConfirmModal({
+        confirm({
             title: i18n.t("workflows:workflows.startThisWorkflow"),
             children: i18n.t("workflows:workflows.willGoToIts", { subject }),
             labels: {
@@ -84,7 +84,7 @@ export async function startWorkflow(workflow: { id: string; subject: string }): 
  * The server flashes the outcome.
  */
 export function discardWorkflow(workflow: { id: string; subject: string }) {
-    modals.openConfirmModal({
+    confirm({
         title: i18n.t("workflows:workflows.discardThisDraft"),
         children: i18n.t("workflows:workflows.willBeThrownAway", { subject: workflow.subject }),
         labels: {

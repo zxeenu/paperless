@@ -135,7 +135,7 @@ export default function RemoveMemberModal({
                     )}
 
                     <Group justify="flex-end">
-                        <Button variant="default" onClick={close}>
+                        <Button variant="default" onClick={close} data-autofocus>
                             {t("removeMemberModal.cancel")}
                         </Button>
                         <Button

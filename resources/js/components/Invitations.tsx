@@ -5,6 +5,7 @@ import { IconMailForward, IconMailOff } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { PasswordLink } from "@/components/PasswordLink";
 import i18n from "@/i18n";
+import { confirm } from "@/lib/confirm";
 import { formatDate } from "@/lib/format";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
@@ -48,7 +49,7 @@ function resendInvitation(invitation: Invitation, platform: boolean) {
 function revokeInvitation(invitation: Invitation, platform: boolean) {
     const params = { path: { user_creation_request: invitation.id } };
 
-    modals.openConfirmModal({
+    confirm({
         title: i18n.t("users:index.revokeTheInvitationTo", { email: invitation.email }),
         children: i18n.t("users:index.itsLinkStopsWorking"),
         labels: { confirm: i18n.t("users:index.revoke"), cancel: i18n.t("users:index.cancel") },

@@ -13,7 +13,6 @@ import {
     Title,
 } from "@mantine/core";
 import { DateTimePicker } from "@mantine/dates";
-import { modals } from "@mantine/modals";
 import {
     IconBan,
     IconCalendarTime,
@@ -32,6 +31,7 @@ import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
 import { EnglishText } from "@/components/EnglishText";
 import { PermissionBadge, TwoFactorBadge } from "@/components/PermissionLabel";
 import i18n from "@/i18n";
+import { confirm } from "@/lib/confirm";
 import { formatDate, getDisplayTimeZone } from "@/lib/format";
 import type { components } from "@/types/api";
 
@@ -290,7 +290,7 @@ function setActive(grant: Grant, active: boolean) {
 }
 
 function deleteGrant(grant: Grant) {
-    modals.openConfirmModal({
+    confirm({
         title: i18n.t("users:accessManager.delete", { name: grant.name }),
         children: i18n.t("users:accessManager.thisCanTBe"),
         labels: {

@@ -341,7 +341,7 @@
         "notASignedCopy": "Paperless didn't issue this file as a signed copy. Any change to a copy, even saving it again, means it won't match.",
         "signedIn": "Signed in to this organization?",
         "checkItThere": "Check it there for its workflow.",
-        "heading": "Check a <accent>signed</accent> PDF",
+        "heading": "Check a signed PDF",
         "home": "Paperless home",
         "signIn": "Sign in",
         "staysHere": "Stays on your device",

@@ -16,7 +16,6 @@ import {
     TextInput,
 } from "@mantine/core";
 import { useDebouncedCallback } from "@mantine/hooks";
-import { modals } from "@mantine/modals";
 import {
     IconBell,
     IconHistory,
@@ -36,6 +35,7 @@ import { PasswordLink } from "@/components/PasswordLink";
 import RemoveMemberModal from "@/components/RemoveMemberModal";
 import UsersTabs from "@/components/UsersTabs";
 import i18n from "@/i18n";
+import { confirm } from "@/lib/confirm";
 import { formatDate } from "@/lib/format";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
@@ -55,7 +55,7 @@ function initials(name: string) {
 }
 
 function impersonate(user: User) {
-    modals.openConfirmModal({
+    confirm({
         title: i18n.t("users:index.impersonate", { name: user.name }),
         children: i18n.t("users:index.youLlSeePaperless", { name: user.name }),
         labels: {

@@ -10,10 +10,10 @@ import {
     Group,
     Paper,
     Progress,
+    SimpleGrid,
     Stack,
     Stat,
     Text,
-    Timeline,
     Title,
     UnstyledButton,
 } from "@mantine/core";
@@ -21,7 +21,6 @@ import {
     IconCircleCheck,
     IconClockHour4,
     IconFileText,
-    IconHistory,
     IconInbox,
     IconSignature,
     IconUpload,
@@ -63,7 +62,9 @@ const STATS: { key: Exclude<keyof Stats, "waiting_for_you">; label: string; href
 
 function StatLine({ stats }: { stats: Stats }) {
     return (
-        <Group gap={48} style={{ rowGap: "var(--mantine-spacing-sm)" }}>
+        // A column each, with a rule between: Dhivehi's long labels otherwise ran into the next
+        // number with nothing to tell where one stat ended.
+        <SimpleGrid cols={STATS.length} spacing={0} className="stat-line" maw={560}>
             {STATS.map((stat) => (
                 <UnstyledButton
                     key={stat.key}
@@ -79,7 +80,7 @@ function StatLine({ stats }: { stats: Stats }) {
                     />
                 </UnstyledButton>
             ))}
-        </Group>
+        </SimpleGrid>
     );
 }
 
@@ -287,6 +288,68 @@ function Deadlines() {
     );
 }
 
+const ACTIVITY_SHOWN = 5;
+
+/** The latest entries on the person's workflows: five, then the rest on request, so on a phone it doesn't push everything below it out of reach. */
+function ActivityList({ activity }: { activity: PageProps["activity"] }) {
+    const { t } = useTranslation("overview");
+    const [all, setAll] = useState(false);
+    const shown = all ? activity : activity.slice(0, ACTIVITY_SHOWN);
+    const hidden = activity.length - ACTIVITY_SHOWN;
+
+    return (
+        <>
+            <Stack gap={0} className="ruled-list">
+                {shown.map((entry) => (
+                    <Box key={entry.id} py="sm">
+                        <Text size="sm" fw={500}>
+                            {entry.title}
+                        </Text>
+                        <Anchor
+                            component={Link}
+                            href={url.GET("/workflows/{document_workflow}/approvals", {
+                                params: {
+                                    path: {
+                                        document_workflow: entry.workflow_id,
+                                    },
+                                },
+                            })}
+                            size="xs"
+                            lineClamp={1}
+                        >
+                            {entry.workflow_name}
+                        </Anchor>
+                        {entry.impersonator_name && (
+                            <Text size="xs" c="orange">
+                                {t("overview.doneByImpersonating", {
+                                    impersonatorName: entry.impersonator_name,
+                                })}
+                            </Text>
+                        )}
+                        <Text size="xs" c="dimmed">
+                            {formatDate(entry.created_at)}
+                        </Text>
+                    </Box>
+                ))}
+            </Stack>
+            {hidden > 0 && (
+                <Anchor
+                    component="button"
+                    type="button"
+                    size="sm"
+                    mt="sm"
+                    aria-expanded={all}
+                    onClick={() => setAll((open) => !open)}
+                >
+                    {all
+                        ? t("overview.showLessActivity")
+                        : t("overview.showMoreActivity", { count: hidden })}
+                </Anchor>
+            )}
+        </>
+    );
+}
+
 export default function Overview(props: PageProps) {
     const { t } = useTranslation("overview");
 
@@ -376,46 +439,7 @@ export default function Overview(props: PageProps) {
                             {activity.length === 0 ? (
                                 <Empty>{t("overview.activityOnYourWorkflows")}</Empty>
                             ) : (
-                                <Timeline bulletSize={20} lineWidth={2}>
-                                    {activity.map((entry) => (
-                                        <Timeline.Item
-                                            key={entry.id}
-                                            bullet={<IconHistory size={12} />}
-                                        >
-                                            <Text size="sm" fw={500}>
-                                                {entry.title}
-                                            </Text>
-                                            <Anchor
-                                                component={Link}
-                                                href={url.GET(
-                                                    "/workflows/{document_workflow}/approvals",
-                                                    {
-                                                        params: {
-                                                            path: {
-                                                                document_workflow:
-                                                                    entry.workflow_id,
-                                                            },
-                                                        },
-                                                    },
-                                                )}
-                                                size="xs"
-                                                lineClamp={1}
-                                            >
-                                                {entry.workflow_name}
-                                            </Anchor>
-                                            {entry.impersonator_name && (
-                                                <Text size="xs" c="orange">
-                                                    {t("overview.doneByImpersonating", {
-                                                        impersonatorName: entry.impersonator_name,
-                                                    })}
-                                                </Text>
-                                            )}
-                                            <Text size="xs" c="dimmed">
-                                                {formatDate(entry.created_at)}
-                                            </Text>
-                                        </Timeline.Item>
-                                    ))}
-                                </Timeline>
+                                <ActivityList activity={activity} />
                             )}
                         </Section>
 
@@ -431,9 +455,9 @@ export default function Overview(props: PageProps) {
                             {documents.length === 0 ? (
                                 <Empty>{t("overview.documentsYouUploadWill")}</Empty>
                             ) : (
-                                <Stack gap="sm">
+                                <Stack gap={0} className="ruled-list">
                                     {documents.map((document) => (
-                                        <Group key={document.id} gap="sm" wrap="nowrap">
+                                        <Group key={document.id} gap="sm" wrap="nowrap" py="sm">
                                             <IconFileText
                                                 size={18}
                                                 stroke={1.5}

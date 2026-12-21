@@ -8,7 +8,7 @@ import {
     IconFingerprint,
 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { fixedInk, green, ink, muted } from "@/components/Brand";
 import PdfVerifier, { SealDetails } from "@/components/PdfVerifier";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
@@ -95,24 +95,7 @@ export function VerifyHeading({ centered = true }: { centered?: boolean }) {
                 fw={650}
                 style={{ letterSpacing: thaana ? "normal" : "-.06em" }}
             >
-                <Trans
-                    t={t}
-                    i18nKey="verifyPdf.heading"
-                    components={{
-                        accent: (
-                            <Text
-                                span
-                                inherit
-                                c="#668b5b"
-                                style={{
-                                    fontFamily: "var(--font-serif)",
-                                    fontWeight: 400,
-                                    fontStyle: "italic",
-                                }}
-                            />
-                        ),
-                    }}
-                />
+                {t("verifyPdf.heading")}
             </Title>
             <Text c={muted} fz={{ base: "md", md: "lg" }} lh={1.7} maw={540}>
                 {t("verifyPdf.description")}

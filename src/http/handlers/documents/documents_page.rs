@@ -20,9 +20,6 @@ use std::collections::HashMap;
 pub struct DocumentsQuery {
     #[default = 1]
     pub page: u64,
-    /// Opens the upload drawer, for links from elsewhere that start with an upload.
-    #[default = false]
-    pub upload: bool,
 }
 
 #[derive(Serialize, schemars::JsonSchema, Default)]
@@ -99,8 +96,6 @@ pub struct DocumentsPageProps {
     /// The most days a workflow level may give its signatories (`workflows.max_sla_days`), or
     /// `None` for no limit; the workflow builder offers 3, or this if it's less.
     pub max_sla_days: Option<i16>,
-    /// Whether the page opens with the upload drawer showing (`?upload=true`).
-    pub opens_upload: bool,
 }
 
 #[get(
@@ -258,7 +253,6 @@ pub async fn handler(
                 })
                 .collect(),
             max_sla_days: DynamicTenantConfig::max_sla_days(tenant.id).await?,
-            opens_upload: params.upload,
         },
     ))
 }

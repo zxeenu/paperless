@@ -19,7 +19,6 @@ import {
     TextInput,
     Tooltip,
 } from "@mantine/core";
-import { modals } from "@mantine/modals";
 import {
     IconExternalLink,
     IconFileText,
@@ -40,6 +39,7 @@ import PageHeader from "@/components/PageHeader";
 import { DeadlineBadge, WorkflowStatusBadge } from "@/components/WorkflowBadges";
 import WorkflowProgress from "@/components/WorkflowProgress";
 import i18n from "@/i18n";
+import { confirm } from "@/lib/confirm";
 import { openDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import { url } from "@/lib/url";
@@ -309,7 +309,7 @@ function RenameForm({ folder, onDone }: { folder: Folder; onDone: () => void }) 
 }
 
 function deleteFolder(folder: Folder) {
-    modals.openConfirmModal({
+    confirm({
         title: i18n.t("folders:show.deleteTheFolder", { name: folder.name }),
         children: i18n.t("folders:show.itsDocumentsArenT"),
         labels: {

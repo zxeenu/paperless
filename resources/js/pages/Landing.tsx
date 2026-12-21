@@ -907,18 +907,7 @@ export default function Landing({
                             >
                                 {t("landing.headlineDocuments")}
                                 <br />
-                                <Text
-                                    span
-                                    inherit
-                                    c="#668b5b"
-                                    style={{
-                                        fontFamily: "var(--font-serif)",
-                                        fontWeight: 400,
-                                        fontStyle: "italic",
-                                    }}
-                                >
-                                    {t("landing.workflows")}
-                                </Text>
+                                {t("landing.workflows")}
                                 <br />
                                 {t("landing.headlineAccountability")}
                             </Title>

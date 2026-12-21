@@ -15,7 +15,6 @@ import {
     Tooltip,
 } from "@mantine/core";
 import { useLocalStorage, useMediaQuery } from "@mantine/hooks";
-import { modals } from "@mantine/modals";
 import {
     IconArrowLeft,
     IconCheck,
@@ -41,6 +40,7 @@ import type {
 import type { SignatureField } from "@/components/PdfSignaturePlacement";
 import SignatureWorkflowSidebar from "@/components/SignatureWorkflowSidebar";
 import { api } from "@/lib/api";
+import { confirm } from "@/lib/confirm";
 import { url } from "@/lib/url";
 import { describeMissingBoxes, startWorkflow } from "@/lib/workflows";
 import type { components } from "@/types/api";
@@ -192,7 +192,7 @@ export default function SignaturePlacementPage({
             return;
         }
 
-        modals.openConfirmModal({
+        confirm({
             title: t("signaturePlacement.saveTheseBoxesFor"),
             children: (
                 <Stack gap="xs">

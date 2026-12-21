@@ -320,7 +320,7 @@ export default function Documents(props: PageProps) {
     const { t } = useTranslation("documents");
     const isMobile = useMediaQuery("(max-width: 48em)");
     const { tenant_id: tenantId } = useSharedPageProps();
-    const [uploadOpened, setUploadOpened] = useState(props.opens_upload);
+    const [uploadOpened, setUploadOpened] = useState(false);
     // Files dropped on the page, listed in the drawer it opens.
     const [droppedFiles, setDroppedFiles] = useState<File[]>([]);
 
@@ -348,15 +348,6 @@ export default function Documents(props: PageProps) {
     function closeUpload() {
         setUploadOpened(false);
         setDroppedFiles([]);
-        // Opened from a link (`?upload=true`): drop the flag, so reloading the page doesn't reopen it.
-        if (props.opens_upload) {
-            router.replace({
-                url: url.GET("/documents", { params: { query: { page: props.current_page } } }),
-                props: (current) => ({ ...current, opens_upload: false }),
-                preserveScroll: true,
-                preserveState: true,
-            });
-        }
     }
 
     async function openBuilder(document: Document) {

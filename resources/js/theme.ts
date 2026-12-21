@@ -82,7 +82,14 @@ export const theme = createTheme({
     components: {
         // Centred, where the eye already is: at the top, a two-line confirm sat far from the button
         // that opened it, under the header. A tall form scrolls inside the dialog instead.
-        Modal: Modal.extend({ defaultProps: { centered: true } }),
+        // A big dialog (a form, a picker, the signature pad) fills a phone's screen, with `app.css`;
+        // a short confirm stays a card over the page.
+        Modal: Modal.extend({
+            defaultProps: { centered: true },
+            classNames: (_theme, props) => ({
+                root: props.size === "lg" || props.size === "xl" ? "phone-full-screen" : "",
+            }),
+        }),
         // One look for every "nothing here": small, its icon dimmed with no circle behind it.
         EmptyState: EmptyState.extend({ defaultProps: { size: "sm" } }),
         // Sentence case: capitals shout from every row, and Thaana has none to match them.

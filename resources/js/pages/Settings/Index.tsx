@@ -16,7 +16,6 @@ import {
     TextInput,
     Title,
 } from "@mantine/core";
-import { modals } from "@mantine/modals";
 import {
     IconAlertTriangle,
     IconBell,
@@ -31,6 +30,7 @@ import { Trans, useTranslation } from "react-i18next";
 import AliasesForm from "@/components/AliasesForm";
 import NotificationSettingsGrid from "@/components/NotificationSettingsGrid";
 import PageHeader from "@/components/PageHeader";
+import { confirm } from "@/lib/confirm";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
@@ -111,7 +111,7 @@ function TelegramConnection({ telegram }: { telegram: Telegram }) {
     const bot = `@${telegram.bot_username}`;
 
     function disconnect() {
-        modals.openConfirmModal({
+        confirm({
             title: t("index.disconnectTelegram"),
             children: t("index.notificationsStopGoingTo"),
             labels: { confirm: t("index.disconnect"), cancel: t("index.cancel") },

@@ -97,6 +97,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The Workflows page's Upload a document button links with `#upload`, as the dashboard's does, so the drawer slides in after the page appears; the `upload` query on `GET /documents` and the `opens_upload` prop are removed, with their test.
+- Confirm prompts go through `confirm` (`lib/confirm.ts`), which puts focus on Cancel when the action is red or orange and on the action otherwise, instead of on the close button; `RemoveMemberModal` and the signatory-removal dialog focus their Cancel, and cancelling a workflow focuses its reason.
+- Dialogs of size `lg` or larger fill the screen below the xs breakpoint (`phone-full-screen`, set by the theme's `Modal` `classNames`, styled in `app.css`).
+- The dashboard's recent activity shows 5 entries, with "Show N more" for the rest; it and recent uploads drop the timeline for a rule between entries (`.ruled-list`), as the approvals history has.
+- In Dhivehi, h3–h6 are a step larger (`THAANA_SMALL_HEADINGS` in `app.tsx`), since their Thaana grows less than body text's and a section's heading had come out the size of its entries.
+- The dashboard's stats sit in ruled columns (`.stat-line`), so a long Dhivehi label no longer runs into the next number.
+- The landing and Check a PDF headlines lose their green serif-italic accent word; `@fontsource/instrument-serif` and `--font-serif` are removed.
 - Dialogs open centred: `Modal` defaults to `centered` in `theme.ts`, so a short confirm sits where the eye is, not under the header.
 - The landing page (`pages/Landing.tsx`) loses its capitals and its repetition:
     - section labels, the hero badge and the preview's title bar are sentence case;
@@ -190,6 +197,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Dialog and drawer title bars take the panel's colour instead of the page's (`app.css`), so they no longer read as a band with the first line of text pressed against it; the body gets `xs` of room above its first line.
 - In dark mode, filled red, orange and teal buttons (Remove, Delete, Impersonate, Approve) were pale pastels, some with white text on pale pink: `primaryShade` was 4 in dark for every colour so forest could be sage. `forest` is now a virtual colour (`forestInk` in light, `forestSage` in dark) and `primaryShade` is 8 in both, Mantine's own, so every other colour keeps its proper shades; the dark-mode `forest-light` overrides in `app.css` are gone. The folded permission list (`PermissionBadges`) has a minimum width, as on a phone the table column shrank to nothing and showed only "+N more".
 - In light mode, links (`--mantine-color-anchor`) and subtle/light buttons' text (`--mantine-color-forest-light-color`) use forest 6 (#4a7340) instead of the near-black main shade, which since the new theme made them look like plain text.
 - On the signed-out pages (sign in, forgot password, reset password, invitation, find organization, two-factor), the Home link and the light/dark button are pinned with `insetInlineStart`/`insetInlineEnd`, so in Dhivehi the Home link sits at the start corner its arrow points to.

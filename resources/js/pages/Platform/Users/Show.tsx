@@ -13,7 +13,6 @@ import {
     TextInput,
     Title,
 } from "@mantine/core";
-import { modals } from "@mantine/modals";
 import {
     IconArrowLeft,
     IconBan,
@@ -34,6 +33,7 @@ import Invitations, { showInvitationLink } from "@/components/Invitations";
 import PageHeader from "@/components/PageHeader";
 import { createPasswordLink, showPasswordLink } from "@/components/PasswordLink";
 import i18n from "@/i18n";
+import { confirm } from "@/lib/confirm";
 import { formatDate } from "@/lib/format";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
@@ -131,7 +131,7 @@ function DetailsForm({ user, memberships }: { user: User; memberships: Membershi
 }
 
 function sendPasswordReset(user: User) {
-    modals.openConfirmModal({
+    confirm({
         title: i18n.t("platform:show.sendAPasswordReset", { name: user.name }),
         children: i18n.t("platform:show.weLlEmailA", { email: user.email }),
         labels: {
@@ -150,7 +150,7 @@ function sendPasswordReset(user: User) {
 }
 
 function resetTwoFactor(user: User) {
-    modals.openConfirmModal({
+    confirm({
         title: i18n.t("platform:show.resetSTwoFactor", { name: user.name }),
         children: i18n.t("platform:show.onlyDoThisOnce"),
         labels: { confirm: i18n.t("platform:show.reset"), cancel: i18n.t("platform:show.cancel") },
@@ -166,7 +166,7 @@ function resetTwoFactor(user: User) {
 }
 
 function impersonate(user: User, membership: Membership) {
-    modals.openConfirmModal({
+    confirm({
         title: i18n.t("platform:show.impersonateIn", {
             name: user.name,
             organization: membership.tenant.name,
@@ -193,7 +193,7 @@ function impersonate(user: User, membership: Membership) {
 }
 
 function removeMembership(user: User, membership: Membership) {
-    modals.openConfirmModal({
+    confirm({
         title: i18n.t("platform:show.removeFrom", {
             name: user.name,
             organization: membership.tenant.name,

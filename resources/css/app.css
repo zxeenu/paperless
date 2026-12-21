@@ -14,7 +14,6 @@
     --font-sans:
         "Instrument Sans", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
         "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
-    --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
 }
 
 /* Toasts sit just under the header, clear of page and modal actions. The app shell sets the
@@ -106,6 +105,23 @@ html:root[data-mantine-color-scheme="light"] {
 }
 
 /* A count that links to what it counts: its value takes the link colour on hover. */
+/* A list with a rule between its entries, as the dashboard's activity and uploads have. */
+.ruled-list > :not(:last-child) {
+    border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.stat-line > .stat-link {
+    padding-inline: var(--mantine-spacing-lg);
+}
+
+.stat-line > .stat-link:first-child {
+    padding-inline-start: 0;
+}
+
+.stat-line > .stat-link + .stat-link {
+    border-inline-start: 1px solid var(--mantine-color-default-border);
+}
+
 .stat-link:hover .mantine-Stat-value {
     color: var(--mantine-color-anchor);
 }
@@ -116,4 +132,30 @@ html:root[data-mantine-color-scheme="light"] {
     --mantine-color-anchor: var(--mantine-color-forest-6);
     /* The same for subtle and light buttons' text ("Show the month"), which also took the ink. */
     --mantine-color-forest-light-color: var(--mantine-color-forest-6);
+}
+
+/* Below xs, the big dialogs (`phone-full-screen`, from the theme) fill the screen, as Mantine's
+   `fullScreen` does. */
+@media (max-width: 36em) {
+    .phone-full-screen .mantine-Modal-inner {
+        padding: 0;
+    }
+
+    .phone-full-screen .mantine-Modal-content {
+        flex: 0 0 100%;
+        height: 100dvh;
+        max-height: none;
+        border-radius: 0;
+    }
+}
+
+/* Mantine paints a dialog's or drawer's title bar in the page colour, which here differs from the
+   panel's, so the bar read as a band with the first line of text pressed against it. The bar takes
+   the panel's own colour, and the first line a little room. */
+:root :is(.mantine-Modal-header, .mantine-Drawer-header) {
+    background-color: inherit;
+}
+
+:root :is(.mantine-Modal-body, .mantine-Drawer-body):not(:only-child) {
+    padding-top: var(--mantine-spacing-xs);
 }
