@@ -1,3 +1,30 @@
+import dayjs from "dayjs";
+import "dayjs/locale/dv";
+import timezonePlugin from "dayjs/plugin/timezone";
+import utc from "dayjs/plugin/utc";
+import { language } from "@/i18n";
+
+dayjs.extend(utc);
+dayjs.extend(timezonePlugin);
+
+/** Dhivehi's day, time, and day and time, as dayjs's Dhivehi locale writes them (`LL`, `LT`, `LLL`). */
+const DHIVEHI = { day: "D MMMM YYYY", time: "HH:mm", dateTime: "D MMMM YYYY HH:mm" };
+
+/**
+ * `value` in Dhivehi, on the display timezone's clock, with dayjs's Dhivehi month names, as browsers
+ * have no Dhivehi dates of their own. `null` on an English page.
+ */
+function dhivehi(value: string, pattern: keyof typeof DHIVEHI, zone = false): string | null {
+    if (language !== "dv") return null;
+    const timeZone = getDisplayTimeZone();
+    const formatted = dayjs(value).tz(timeZone).locale("dv").format(DHIVEHI[pattern]);
+    if (!zone) return formatted;
+    const name = new Intl.DateTimeFormat("en", { timeZone, timeZoneName: "short" })
+        .formatToParts(new Date(value))
+        .find((part) => part.type === "timeZoneName")?.value;
+    return name ? `${formatted} ${name}` : formatted;
+}
+
 /** The device's own timezone, such as `Indian/Maldives`. */
 export const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -23,6 +50,8 @@ function namesZone(): boolean {
 /** A date and time, in the display timezone, naming the zone when it isn't the device's. */
 export function formatDate(value: string | null | undefined): string {
     if (!value) return "—";
+    const inDhivehi = dhivehi(value, "dateTime", namesZone());
+    if (inDhivehi) return inDhivehi;
 
     const timeZone = getDisplayTimeZone();
     // `dateStyle` can't be combined with `timeZoneName`, so the parts are spelled out then.
@@ -44,6 +73,8 @@ export function formatDate(value: string | null | undefined): string {
 /** The calendar day of a time, in the display timezone. */
 export function formatDay(value: string | null | undefined): string {
     if (!value) return "—";
+    const inDhivehi = dhivehi(value, "day");
+    if (inDhivehi) return inDhivehi;
 
     return new Intl.DateTimeFormat(undefined, {
         dateStyle: "medium",
@@ -53,6 +84,8 @@ export function formatDay(value: string | null | undefined): string {
 
 /** The time of day, in the display timezone, such as `4:30 PM`. */
 export function formatTime(value: string): string {
+    const inDhivehi = dhivehi(value, "time");
+    if (inDhivehi) return inDhivehi;
     return new Intl.DateTimeFormat(undefined, {
         timeStyle: "short",
         timeZone: getDisplayTimeZone(),
@@ -85,4 +118,12 @@ export function toDisplayDateTime(value: string | Date): string {
     );
 
     return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
+}
+
+/**
+ * How a line of text runs: right to left if it has any Thaana, else left to right. On a Dhivehi
+ * page, a line that's only English, such as a name and an email, then reads and sits as English.
+ */
+export function directionOf(text: string): "ltr" | "rtl" {
+    return /[\u0780-\u07BF]/.test(text) ? "rtl" : "ltr";
 }

@@ -22,3 +22,49 @@
 .mantine-Notifications-root[data-position="top-center"] {
     top: calc(var(--app-shell-header-height, 0rem) + var(--mantine-spacing-md));
 }
+
+/* Icons that point the way through the app (back, next, previous, continue, sign out, undo, the
+   sidebar's collapse button) point the other way in a right-to-left language, where the page
+   reads, and the sidebar sits, the other way round. Icons that only show an object stay as drawn. */
+[dir="rtl"]
+    :is(
+        .tabler-icon-arrow-left,
+        .tabler-icon-arrow-right,
+        .tabler-icon-chevron-left,
+        .tabler-icon-chevron-right,
+        .tabler-icon-arrow-back-up,
+        .tabler-icon-logout,
+        .tabler-icon-layout-sidebar-left-collapse,
+        .tabler-icon-layout-sidebar-left-expand
+    ) {
+    transform: scaleX(-1);
+}
+
+/* In a right-to-left language each line runs the way its own first letter goes, so an English
+   name, title or email reads left to right with its punctuation in place, while every line keeps
+   the page's right-hand edge, except inside something centred. Translations start with a
+   right-to-left mark and the values in them are isolated (i18n/index.ts), so a Dhivehi sentence
+   never turns round because of a Latin word in it. */
+[dir="rtl"] :where(.mantine-Text-root, .mantine-Title-root, .mantine-Anchor-root, td, th) {
+    unicode-bidi: plaintext;
+}
+
+[dir="rtl"]
+    :where(.mantine-Text-root, .mantine-Title-root, .mantine-Anchor-root, td, th):not(
+        :where([style*="text-align: center"] *)
+    ) {
+    text-align: right;
+}
+
+/* What's typed into these is always written left to right, whatever the page's language. */
+[dir="rtl"]
+    :is(
+        input[type="email"],
+        input[type="password"],
+        input[type="url"],
+        input[type="tel"],
+        .mantine-PasswordInput-innerInput
+    ) {
+    direction: ltr;
+    text-align: left;
+}

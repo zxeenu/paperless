@@ -10,6 +10,8 @@ use serde::Serialize;
 
 use super::fields_update_action::may_place_new_boxes;
 use crate::http::middleware::EnsureTenantOwnership;
+use crate::signing::activity_title;
+use crate::signing::wording::Wording;
 use laravel::time::Timestamp;
 
 use crate::models::{
@@ -184,9 +186,12 @@ pub struct ApprovalHistoryEntry {
     pub action: String,
     /// Who did it; `None` when the system did.
     pub actor_name: Option<String>,
+    /// What happened, naming who did it, in the page's language.
+    pub title: String,
     /// Who really did it, when they were impersonating `actor_name`.
     pub impersonator_name: Option<String>,
-    /// What it involved, one line each, as the signed copy's audit trail says it.
+    /// What it involved, one line each, as the signed copy's audit trail says it, in the page's
+    /// language.
     pub details: Vec<String>,
     /// The IP address the person acted from; `None` for Paperless's own entries.
     pub ip_address: Option<String>,
@@ -235,6 +240,7 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
     let levels = approval_levels(workflow.tenant_id, workflow.id).await?;
     let audit_trail_languages = audit_trail_languages(&workflow.audit_trail_languages).await?;
 
+    let wording = Wording::current();
     let history = workflow
         .audit_logs
         .iter()
@@ -242,8 +248,11 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
             id: entry.id,
             action: entry.action.clone(),
             actor_name: entry.actor().map(|(name, _)| name),
+            title: activity_title(entry, &wording),
             impersonator_name: entry.impersonated_by().map(|(name, _)| name),
-            details: entry.details(),
+            details: entry.details_in(&|english| wording.say(english).to_string(), &|english, values| {
+                wording.fill(english, values)
+            }),
             ip_address: entry.ip_address.clone(),
             user_agent: entry.user_agent.clone(),
             created_at: entry.created_at.to_string(),

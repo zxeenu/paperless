@@ -108,7 +108,18 @@ async fn approvals_show_each_level_and_what_its_approvers_decided(app: Applicati
         .equals("levels.1.approvers.0.name", "Ken")
         .equals("history.0.action", "workflow.started")
         .equals("history.0.actor_name", "Ada")
+        .equals("history.0.title", "Ada started the workflow")
         .equals("history.0.impersonator_name", "Grace");
+
+    // In Dhivehi, as the signed copy's audit trail words it, with the name kept in its own direction.
+    app.get(format!("/workflows/{}/approvals", workflow.id))
+        .header("Host", &tenant.domain)
+        .header("Cookie", "language=dv")
+        .acting_as(&viewer)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("history.0.title", "\u{2068}Ada\u{2069} ވޯކްފްލޯ ފެށި");
 
     Ok(())
 }

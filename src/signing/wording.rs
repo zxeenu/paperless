@@ -17,6 +17,15 @@ impl Wording {
         }
     }
 
+    /// The language of the request being handled, for pages that show the trail's words.
+    pub fn current() -> Self {
+        let code = crate::i18n::current();
+        Self {
+            code: code.to_string(),
+            rtl: crate::i18n::rtl(code),
+        }
+    }
+
     /// `english` in this language.
     pub fn say(&self, english: &'static str) -> &'static str {
         match self.code.as_str() {
@@ -132,6 +141,14 @@ fn dhivehi(english: &str) -> Option<&'static str> {
         "{0} gave the final approval" => "{0} ފައިނަލް ތާއީދު ދިން",
         "{0} made the signed copy" => "{0} ސޮއިކުރެވިފައިވާ ކޮޕީ ހެދި",
         "{0} reminded a signatory" => "{0} ސޮއިކުރާ ފަރާތަކަށް ހަނދާންކޮށްދިނި",
+        "{0} discarded the draft" => "{0} ޑްރާފްޓް ދޫކޮށްލި",
+        "{0} recalled the workflow" => "{0} ވޯކްފްލޯ ރިކޯލްކުރި",
+        "{0} cancelled the workflow" => "{0} ވޯކްފްލޯ ބާތިލުކުރި",
+        "{0} asked to recall the workflow" => "{0} ވޯކްފްލޯ ރިކޯލްކުރަން އެދުނު",
+        "{0} approved the recall" => "{0} ރިކޯލަށް ތާއީދުކުރި",
+        "{0} refused the recall, so the workflow carries on" => "{0} ރިކޯލް ރަދުކުރި، ވީމާ ވޯކްފްލޯ ކުރިއަށް ދަނީ",
+        "{0} withdrew the recall request" => "{0} ރިކޯލަށް އެދުން ނަގާލި",
+        "{0} couldn't make the signed copy" => "{0} އަށް ސޮއިކުރެވިފައިވާ ކޮޕީ ނުހެދުނު",
         "A signatory's deadline passed" => "ސޮއިކުރާ ފަރާތެއްގެ ސުންގަޑި ފަހަނައެޅުނު",
         "{0} {1}" => "{0} {1}",
         "{0} <{1}>" => "{0} <{1}>",

@@ -616,16 +616,29 @@ fn event(log: &DocumentWorkflowAuditLog, clock: &Clock, w: &Wording) -> Entry {
     Entry::Event {
         at: utc(&log.created_at),
         local: clock.local(&log.created_at),
-        title: match described(&log.action) {
-            Some(phrase) => w.fill(phrase, &[&actor]),
-            None => format!("{actor} {}", log.action),
-        },
+        title: titled(log, &actor, w),
         details,
     }
 }
 
-/// What an audit-log action says happened, with `{0}` for who did it. Mirrors the app's activity
-/// feed (`describeActivity`).
+/// What `log` says happened, in `w`'s language, naming who did it as the history kept them: the
+/// approvals page and the dashboard show the same.
+pub fn activity_title(log: &DocumentWorkflowAuditLog, w: &Wording) -> String {
+    let actor = match log.actor() {
+        Some((name, _)) => alias(&log.actor_aliases, w).unwrap_or(name),
+        None => "Paperless".to_string(),
+    };
+    titled(log, &actor, w)
+}
+
+fn titled(log: &DocumentWorkflowAuditLog, actor: &str, w: &Wording) -> String {
+    match described(&log.action) {
+        Some(phrase) => w.fill(phrase, &[actor]),
+        None => format!("{actor} {}", log.action),
+    }
+}
+
+/// What an audit-log action says happened, with `{0}` for who did it.
 fn described(action: &str) -> Option<&'static str> {
     Some(match action {
         "workflow.created" => "{0} created the workflow",
@@ -640,6 +653,14 @@ fn described(action: &str) -> Option<&'static str> {
         "workflow.approved" => "{0} gave the final approval",
         "workflow.signed_document_created" => "{0} made the signed copy",
         "reminder.sent" => "{0} reminded a signatory",
+        "workflow.discarded" => "{0} discarded the draft",
+        "workflow.recalled" => "{0} recalled the workflow",
+        "workflow.cancelled" => "{0} cancelled the workflow",
+        "recall.requested" => "{0} asked to recall the workflow",
+        "recall.approved" => "{0} approved the recall",
+        "recall.refused" => "{0} refused the recall, so the workflow carries on",
+        "recall.withdrawn" => "{0} withdrew the recall request",
+        "workflow.signed_document_failed" => "{0} couldn't make the signed copy",
         "deadline.passed" => "A signatory's deadline passed",
         _ => return None,
     })

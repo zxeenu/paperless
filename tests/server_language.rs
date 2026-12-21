@@ -122,6 +122,29 @@ async fn the_platform_answers_in_english_whatever_the_cookie_says(app: Applicati
 }
 
 #[laravel::test]
+async fn an_organization_on_the_platforms_domain_answers_in_the_chosen_language(
+    app: Application,
+) -> laravel::Result<()> {
+    let mut acme = Tenant::factory().create().await?;
+    acme.update().domain(PLATFORM.to_string()).await?;
+    let required = i18n::translate(
+        "dv",
+        "validation.required",
+        &[("attribute", dhivehi("validation.attributes.password").into())],
+    );
+
+    app.post("/login")
+        .header("Host", PLATFORM)
+        .cookie("language", "dv")
+        .header("X-Inertia", "true")
+        .json(json!({ "email": "nobody@example.com" }))
+        .await
+        .assert_invalid_messages(&[("password", required.as_str())]);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn notifications_are_written_in_the_organizations_notification_language(app: Application) -> laravel::Result<()> {
     let acme = Tenant::factory().create().await?;
     let manager = member_of(&acme, PermissionName::ManageOrganization).await?;

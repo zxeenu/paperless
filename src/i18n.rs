@@ -89,7 +89,8 @@ pub fn supported(code: &str) -> &'static str {
         .map_or(ENGLISH, |(supported, _)| supported)
 }
 
-fn rtl(code: &str) -> bool {
+/// Whether `code` is written right to left.
+pub fn rtl(code: &str) -> bool {
     LANGUAGES.iter().any(|(supported, rtl)| *supported == code && *rtl)
 }
 

@@ -36,7 +36,6 @@ import i18n from "@/i18n";
 import { UPLOAD_HASH } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import { url } from "@/lib/url";
-import { describeActivity } from "@/lib/workflows";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["DashboardPageProps"];
@@ -352,11 +351,8 @@ export default function Overview(props: PageProps) {
                                             key={entry.id}
                                             bullet={<IconHistory size={12} />}
                                         >
-                                            <Text size="sm">
-                                                <Text span fw={500} inherit>
-                                                    {entry.actor_name ?? "Paperless"}
-                                                </Text>{" "}
-                                                {describeActivity(entry.action)}
+                                            <Text size="sm" fw={500}>
+                                                {entry.title}
                                             </Text>
                                             <Anchor
                                                 component={Link}

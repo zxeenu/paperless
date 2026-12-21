@@ -98,32 +98,3 @@ export function discardWorkflow(workflow: { id: string; subject: string }) {
             ),
     });
 }
-
-const ACTIVITY_LABELS: Record<string, string> = {
-    "workflow.created": "created the workflow",
-    "workflow.updated": "changed the draft",
-    "workflow.fields_placed": "placed the signature boxes",
-    "signatory.added": "added a signatory",
-    "signatory.removed": "removed a signatory",
-    "workflow.started": "started the workflow",
-    "workflow.discarded": "discarded the draft",
-    "workflow.recalled": "recalled the workflow",
-    "workflow.cancelled": "cancelled the workflow",
-    "recall.requested": "asked to recall the workflow",
-    "recall.approved": "approved the recall",
-    "recall.refused": "refused the recall, so the workflow carries on",
-    "recall.withdrawn": "withdrew the recall request",
-    "participant.approved": "approved and signed",
-    "participant.rejected": "rejected the document",
-    "level.activated": "completed a level, and the next one started",
-    "workflow.approved": "gave the final approval",
-    "workflow.signed_document_created": "made the signed copy",
-    "workflow.signed_document_failed": "couldn't make the signed copy",
-    "reminder.sent": "reminded a signatory",
-    "deadline.passed": "noted that a signatory's deadline passed",
-};
-
-/** What an audit-log action says happened, to follow the actor's name: "Ada started the workflow". */
-export function describeActivity(action: string): string {
-    return ACTIVITY_LABELS[action] ?? action;
-}

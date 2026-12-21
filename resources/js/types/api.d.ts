@@ -2547,6 +2547,8 @@ export interface components {
             action: string;
             /** @description Who did it; `None` when the system did. */
             actor_name?: string | null;
+            /** @description What happened, naming who did it, in the page's language. */
+            title: string;
             /** @description Who really did it, when they were impersonating `actor_name`. */
             impersonator_name?: string | null;
             /** Format: uuid */
@@ -2594,9 +2596,14 @@ export interface components {
             action: string;
             /** @description Who did it; `None` when the system did. */
             actor_name?: string | null;
+            /** @description What happened, naming who did it, in the page's language. */
+            title: string;
             /** @description Who really did it, when they were impersonating `actor_name`. */
             impersonator_name?: string | null;
-            /** @description What it involved, one line each, as the signed copy's audit trail says it. */
+            /**
+             * @description What it involved, one line each, as the signed copy's audit trail says it, in the page's
+             *     language.
+             */
             details: string[];
             /** @description The IP address the person acted from; `None` for Paperless's own entries. */
             ip_address?: string | null;

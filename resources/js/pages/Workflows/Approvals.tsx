@@ -37,7 +37,6 @@ import { AddSignatoryModal, RemoveSignatoryModal } from "@/components/WorkflowSi
 import { downloadDocument, downloadSignedDocument } from "@/lib/documents";
 import { formatBytes, formatDate } from "@/lib/format";
 import { url } from "@/lib/url";
-import { describeActivity } from "@/lib/workflows";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["WorkflowApprovalsPageProps"];
@@ -144,11 +143,8 @@ function History({ history }: Pick<PageProps, "history">) {
                     <Stack gap="sm">
                         {history.map((entry) => (
                             <Box key={entry.id}>
-                                <Text size="sm">
-                                    <Text span fw={500}>
-                                        {entry.actor_name ?? "Paperless"}
-                                    </Text>{" "}
-                                    {describeActivity(entry.action)}
+                                <Text size="sm" fw={500}>
+                                    {entry.title}
                                 </Text>
                                 {entry.impersonator_name && (
                                     <Text size="xs" c="orange">

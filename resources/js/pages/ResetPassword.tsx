@@ -48,6 +48,7 @@ export default function ResetPassword({ token, email }: PageProps) {
                         <form onSubmit={submit}>
                             <Stack gap="md">
                                 <TextInput
+                                    type="email"
                                     label={t("resetPassword.emailAddress")}
                                     leftSection={<IconMail size={16} />}
                                     autoComplete="username"

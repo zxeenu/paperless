@@ -1,10 +1,27 @@
 use laravel::axum::body::{Body, to_bytes};
-use laravel::config::Section;
 use laravel::http::{Next, Request, Response, StatusCode, middleware};
 use serde_json::Value;
 
 use crate::config::domains::Domains;
 use crate::i18n;
+use crate::tenancy::is_platform_only;
+
+/// The language `request` is answered in: the browser's choice, except on the platform's own
+/// pages, which stay English as their screens do: everything under `/platform`, and the platform's
+/// domain unless an organization is served there.
+pub async fn language_of(request: &Request) -> &'static str {
+    let path = request.uri().path();
+    let english_only = path == "/platform"
+        || path.starts_with("/platform/")
+        || (request
+            .host()
+            .eq_ignore_ascii_case(&laravel::config().section::<Domains>().platform)
+            && is_platform_only(&request.host()).await.unwrap_or(true));
+    match request.cookie(COOKIE) {
+        Some(code) if !english_only => i18n::supported(&code),
+        _ => i18n::ENGLISH,
+    }
+}
 
 /// The browser's choice of language, which the frontend keeps in step with the page.
 pub const COOKIE: &str = "language";
@@ -16,12 +33,8 @@ const MAX_ERRORS_BYTES: usize = 1024 * 1024;
 /// `tr!`, and the validation errors on the way out, whether flashed for the form or sent as JSON.
 /// The platform's own pages stay English, as their screens do.
 #[middleware]
-pub async fn localize(domains: Section<Domains>, request: Request, next: Next) -> Response {
-    let on_platform = request.host().eq_ignore_ascii_case(&domains.platform);
-    let language = match request.cookie(COOKIE) {
-        Some(code) if !on_platform => i18n::supported(&code),
-        _ => i18n::ENGLISH,
-    };
+pub async fn localize(request: Request, next: Next) -> Response {
+    let language = language_of(&request).await;
     i18n::set(language);
     if language == i18n::ENGLISH {
         return next.run(request).await;

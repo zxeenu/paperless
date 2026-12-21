@@ -11,7 +11,7 @@ use crate::http::handlers::platform;
 use crate::impersonation::IMPERSONATOR_SESSION_KEY;
 use crate::models::{
     ConfigKey, DynamicPlatformConfig, DynamicTenantConfig, NotificationDelivery, PermissionName, PlatformConfigKey,
-    Tenant, TenantUser, User,
+    Tenant, TenantAlias, TenantUser, User, UserAlias,
 };
 use crate::tenancy::is_platform_only;
 
@@ -113,6 +113,7 @@ impl inertia::Middleware for HandleInertiaRequests {
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         let environment = &laravel::config().app.env.to_string();
         let user: Option<User> = request.user().await?;
+        let language = super::localize::language_of(request).await;
 
         // Shared props are built before route middleware such as `identify_tenant` runs, so the
         // tenant is looked up from the host here rather than read from the request context.
@@ -162,9 +163,15 @@ impl inertia::Middleware for HandleInertiaRequests {
             app_version => env!("CARGO_PKG_VERSION"),
             banner => DynamicPlatformConfig::text(PlatformConfigKey::Banner).await?,
             user_id => user.as_ref().map(|user| user.id),
-            user_name => user.as_ref().map(|user| user.name.clone()),
+            user_name => match &user {
+                Some(user) => Some(named(language, &user.name, UserAlias::of(user.id)).await?),
+                None => None,
+            },
             tenant_id => tenant_id,
-            organization_name => tenant.as_ref().map(|tenant| tenant.name.clone()),
+            organization_name => match &tenant {
+                Some(tenant) => Some(named(language, &tenant.name, TenantAlias::of(tenant.id)).await?),
+                None => None,
+            },
             organization_logo_url => tenant.as_ref().and_then(Tenant::logo_url),
             organization_timezone => tenant.as_ref().map(|tenant| tenant.timezone.clone()),
             timezone => user.as_ref().map(|user| user.reads_times_in(tenant.as_ref())),
@@ -193,6 +200,18 @@ impl inertia::Middleware for HandleInertiaRequests {
     fn error_page(&self) -> Option<&str> {
         Some("Error")
     }
+}
+
+/// `name`, or what its owner wrote for it in `language` when the page isn't English.
+async fn named(
+    language: &str,
+    name: &str,
+    aliases: impl Future<Output = laravel::Result<std::collections::BTreeMap<String, String>>>,
+) -> laravel::Result<String> {
+    if language == crate::i18n::ENGLISH {
+        return Ok(name.to_string());
+    }
+    Ok(aliases.await?.remove(language).unwrap_or_else(|| name.to_string()))
 }
 
 /// The organization at `host`, but only when the user is one of its members.

@@ -25968,6 +25968,10 @@
                         "type": ["string", "null"],
                         "description": "Who did it; `None` when the system did."
                     },
+                    "title": {
+                        "type": "string",
+                        "description": "What happened, naming who did it, in the page's language."
+                    },
                     "impersonator_name": {
                         "type": ["string", "null"],
                         "description": "Who really did it, when they were impersonating `actor_name`."
@@ -25983,7 +25987,7 @@
                         "type": "string"
                     }
                 },
-                "required": ["id", "action", "workflow_id", "workflow_name", "created_at"]
+                "required": ["id", "action", "title", "workflow_id", "workflow_name", "created_at"]
             },
             "AddSignatoryRequest": {
                 "type": "object",
@@ -26084,6 +26088,10 @@
                         "type": ["string", "null"],
                         "description": "Who did it; `None` when the system did."
                     },
+                    "title": {
+                        "type": "string",
+                        "description": "What happened, naming who did it, in the page's language."
+                    },
                     "impersonator_name": {
                         "type": ["string", "null"],
                         "description": "Who really did it, when they were impersonating `actor_name`."
@@ -26093,7 +26101,7 @@
                         "items": {
                             "type": "string"
                         },
-                        "description": "What it involved, one line each, as the signed copy's audit trail says it."
+                        "description": "What it involved, one line each, as the signed copy's audit trail says it, in the page's\nlanguage."
                     },
                     "ip_address": {
                         "type": ["string", "null"],
@@ -26107,7 +26115,7 @@
                         "type": "string"
                     }
                 },
-                "required": ["id", "action", "details", "created_at"]
+                "required": ["id", "action", "title", "details", "created_at"]
             },
             "ApprovalLevel": {
                 "type": "object",

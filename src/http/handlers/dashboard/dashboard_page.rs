@@ -19,6 +19,8 @@ use crate::models::{
     Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowParticipant, User,
     WorkflowStatus,
 };
+use crate::signing::activity_title;
+use crate::signing::wording::Wording;
 use crate::tenancy::CurrentTenant;
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -55,6 +57,8 @@ pub struct ActivityEntry {
     pub action: String,
     /// Who did it; `None` when the system did.
     pub actor_name: Option<String>,
+    /// What happened, naming who did it, in the page's language.
+    pub title: String,
     /// Who really did it, when they were impersonating `actor_name`.
     pub impersonator_name: Option<String>,
     pub workflow_id: uuid::Uuid,
@@ -130,6 +134,7 @@ pub async fn handler(user: Authenticated<User>, CurrentTenant(tenant): CurrentTe
     let mut involved = started.pluck(DocumentWorkflow::id).await?;
     involved.extend(participating_workflow_ids(tenant.id, user.id).await?);
 
+    let wording = Wording::current();
     let activity = DocumentWorkflowAuditLog::scoped(tenant.id)
         .filter(DocumentWorkflowAuditLog::document_workflow_id.is_in(&involved))
         .with((
@@ -147,6 +152,7 @@ pub async fn handler(user: Authenticated<User>, CurrentTenant(tenant): CurrentTe
             id: entry.id,
             action: entry.action.clone(),
             actor_name: entry.actor().map(|(name, _)| name),
+            title: activity_title(entry, &wording),
             impersonator_name: entry.impersonated_by().map(|(name, _)| name),
             workflow_id: entry.document_workflow_id,
             workflow_name: entry.document_workflow.name.clone(),

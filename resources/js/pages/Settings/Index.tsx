@@ -269,6 +269,7 @@ function ProfileForm({ profile }: { profile: PageProps["profile"] }) {
                     error={form.errors.name}
                 />
                 <TextInput
+                    type="email"
                     label={t("index.email")}
                     description={t("index.youSignInWith")}
                     value={profile.email}

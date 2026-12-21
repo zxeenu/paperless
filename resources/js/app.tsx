@@ -45,15 +45,15 @@ const queryClient = new QueryClient();
 const THAANA_LINE_HEIGHT = "1.8";
 const THAANA_HEADING_LINE_HEIGHT = "1.6";
 // Badges draw Thaana from a larger face ("Faseyha Badge", see i18n/index.ts) to match their Latin
-// capitals, and get two pixels more height for the marks above and below the letters.
+// capitals, and get four pixels more height, so the marks above and below the letters have room.
 const THAANA_BADGE_FONT =
     '"Faseyha Badge", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 const THAANA_BADGE_HEIGHTS: Record<string, string> = {
-    xs: "1.125rem",
-    sm: "1.25rem",
-    md: "1.375rem",
-    lg: "1.75rem",
-    xl: "2.125rem",
+    xs: "1.25rem",
+    sm: "1.375rem",
+    md: "1.5rem",
+    lg: "1.875rem",
+    xl: "2.25rem",
 };
 const theme =
     language === "dv"

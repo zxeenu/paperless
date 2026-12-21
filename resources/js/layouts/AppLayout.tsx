@@ -59,7 +59,7 @@ import TimeZoneNotice from "@/components/TimeZoneNotice";
 import UserMenu from "@/components/UserMenu";
 import UserNotifications from "@/components/UserNotifications";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
-import { setDisplayTimeZone } from "@/lib/format";
+import { directionOf, setDisplayTimeZone } from "@/lib/format";
 import { isServerMessage, showServerMessage } from "@/lib/messages";
 import { url } from "@/lib/url";
 
@@ -246,6 +246,8 @@ function getInitialSidebarState() {
 /** The product, with the organization it's serving underneath. */
 function Brand({ logoUrl, subtitle }: { logoUrl?: string | null; subtitle?: string }) {
     const { t } = useTranslation("layout");
+    // Small spaced capitals suit an English name, not a Dhivehi one.
+    const thaana = subtitle !== undefined && directionOf(subtitle) === "rtl";
     const mark = logoUrl ? (
         <Box
             w={36}
@@ -293,14 +295,14 @@ function Brand({ logoUrl, subtitle }: { logoUrl?: string | null; subtitle?: stri
                     </Text>
                     {subtitle && (
                         <Text
-                            size="10px"
+                            size={thaana ? "xs" : "10px"}
                             fw={600}
                             c="dimmed"
-                            tt="uppercase"
+                            tt={thaana ? undefined : "uppercase"}
                             lh={1.2}
                             truncate="end"
                             maw={{ base: 140, sm: 240 }}
-                            style={{ letterSpacing: "0.08em" }}
+                            style={thaana ? undefined : { letterSpacing: "0.08em" }}
                         >
                             {subtitle}
                         </Text>

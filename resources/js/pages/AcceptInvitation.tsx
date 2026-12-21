@@ -49,6 +49,7 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
                     </Alert>
                 )}
                 <TextInput
+                    type="email"
                     label={t("acceptInvitation.emailAddress")}
                     leftSection={<IconMail size={16} />}
                     autoComplete="username"

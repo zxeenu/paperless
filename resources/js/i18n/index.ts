@@ -153,9 +153,10 @@ const THAANA_SCALE = "120%";
 /**
  * Badges' small capitals (11px at the default size) dwarf Thaana at the same size, so badges use
  * this face ("Faseyha Badge", in the theme in app.tsx), drawn larger; Latin text in a badge keeps
- * its usual face and size. Matched to English badges' capitals by rendering both.
+ * its usual face and size. Always the regular weight: Faseyha's bold blurs at badge size, while
+ * Latin text keeps the badge's bold.
  */
-const THAANA_BADGE_SCALE = "170%";
+const THAANA_BADGE_SCALE = "150%";
 
 /**
  * Thaana, and the Arabic comma, semicolon, question mark and sallallahou ligature Dhivehi uses.
@@ -190,8 +191,7 @@ function loadThaanaFont() {
     style.textContent = [
         face("Faseyha", regular, "100 500", THAANA_SCALE),
         face("Faseyha", bold, "600 900", THAANA_SCALE),
-        face("Faseyha Badge", regular, "100 500", THAANA_BADGE_SCALE),
-        face("Faseyha Badge", bold, "600 900", THAANA_BADGE_SCALE),
+        face("Faseyha Badge", regular, "100 900", THAANA_BADGE_SCALE),
     ].join("\n");
     document.head.append(style);
 }
@@ -200,16 +200,33 @@ function loadThaanaFont() {
 // constants above, which it reads.
 if (import.meta.env.DEV && typeof document !== "undefined" && language === "dv") loadThaanaFont();
 
-void i18n.use(initReactI18next).init({
-    lng: language,
-    fallbackLng: "en",
-    resources,
-    ns: Object.keys(resources.en),
-    defaultNS,
-    // The resources are bundled, so they're ready before the first render.
-    initAsync: false,
-    // React escapes what it renders.
-    interpolation: { escapeValue: false },
-});
+void i18n
+    .use(initReactI18next)
+    .use({
+        type: "postProcessor",
+        name: "rightToLeft",
+        process: (value: string) => `\u200F${value}`,
+    })
+    .init({
+        lng: language,
+        fallbackLng: "en",
+        resources,
+        ns: Object.keys(resources.en),
+        defaultNS,
+        // The resources are bundled, so they're ready before the first render.
+        initAsync: false,
+        interpolation:
+            direction === "rtl"
+                ? {
+                      // Not for safety, as React escapes what it renders: each value is set apart in
+                      // its own direction, so a name or email inside a sentence keeps its order and
+                      // doesn't decide which way the line runs (see app.css).
+                      escapeValue: true,
+                      escape: (value: string) => `\u2068${value}\u2069`,
+                  }
+                : { escapeValue: false },
+        // A Dhivehi sentence that starts with a Latin word, such as "PDF", still runs right to left.
+        postProcess: direction === "rtl" ? ["rightToLeft"] : [],
+    });
 
 export default i18n;
