@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Search finds names by their words in any order, so "study optical" finds "Optical Fibers Study".
 - Long lists of permissions on the Roles page are folded to the important ones, with "+N more" to see the rest.
 - Search results highlight what you searched for.
 - Dhivehi text is a little larger and easier to read.

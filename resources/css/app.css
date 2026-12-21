@@ -107,8 +107,9 @@ html:root[data-mantine-color-scheme="dark"] {
     --mantine-color-forest-light-color: #a9c49d;
 }
 
-/* Spotlight's group labels are capitals by default; the app's labels are sentence case. */
-.mantine-Spotlight-actionsGroup::before {
+/* Spotlight's group labels are capitals by default; the app's labels are sentence case. `:root`
+   to outrank Spotlight's own rule, which loads after this file. */
+:root .mantine-Spotlight-actionsGroup::before {
     text-transform: none;
 }
 

@@ -113,7 +113,7 @@ impl Found {
 }
 
 /// Finds the documents, workflows and folders the user may open by a document's or workflow's
-/// ID, a member's email address, or a name, saying how each is related to what was searched for.
+/// ID, a member's email address, or the words of a name in any order, saying how each is related to what was searched for.
 #[get(
     path = "/search",
     group = Web,
@@ -131,6 +131,7 @@ pub async fn handler(
         return Ok(Json(SearchResponse { results: Vec::new() }));
     }
     let id: Vec<uuid::Uuid> = uuid::Uuid::parse_str(q).into_iter().collect();
+    let words: Vec<&str> = q.split_whitespace().collect();
 
     let (mut documents, mut workflows, mut folders) = (Found::default(), Found::default(), Found::default());
 
@@ -139,7 +140,7 @@ pub async fn handler(
             Document::kind.eq(DocumentKind::Document)
                 & Document::deactivated_at.is_null()
                 & Document::deleted_at.is_null()
-                & (Document::id.is_in(&id) | Document::original_filename.contains(q)),
+                & (Document::id.is_in(&id) | every_word(&words, |word| Document::original_filename.contains(word))),
         )
         .order_by(Document::upload_started.desc())
         .limit(CANDIDATES)
@@ -197,7 +198,7 @@ pub async fn handler(
     for workflow in DocumentWorkflow::scoped(tenant.id)
         .filter(
             DocumentWorkflow::deleted_at.is_null()
-                & (DocumentWorkflow::id.is_in(&id) | DocumentWorkflow::name.contains(q)),
+                & (DocumentWorkflow::id.is_in(&id) | every_word(&words, |word| DocumentWorkflow::name.contains(word))),
         )
         .order_by(DocumentWorkflow::created_at.desc())
         .limit(CANDIDATES)
@@ -213,7 +214,7 @@ pub async fn handler(
     }
 
     for folder in Folder::scoped(tenant.id)
-        .filter(Folder::id.is_in(&visible_folders) & Folder::name.contains(q))
+        .filter(Folder::id.is_in(&visible_folders) & every_word(&words, |word| Folder::name.contains(word)))
         .order_by(Folder::name.asc())
         .limit(CANDIDATES)
         .get()
@@ -318,6 +319,16 @@ pub async fn handler(
     }
 
     Ok(Json(SearchResponse { results }))
+}
+
+/// Names holding every word searched for, in any order and anywhere in the name, so "study optical"
+/// finds "Optical Fibers Study.pdf".
+fn every_word<C: std::ops::BitAnd<Output = C>>(words: &[&str], contains: impl Fn(&str) -> C) -> C {
+    words
+        .iter()
+        .map(|word| contains(word))
+        .reduce(|all, next| all & next)
+        .expect("a search of two or more characters has a word")
 }
 
 /// What a member whose email matched is related to: workflows they sign in or started,

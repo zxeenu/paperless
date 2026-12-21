@@ -142,6 +142,34 @@ async fn a_name_finds_documents_with_their_workflows_and_folders_once_each(app: 
 }
 
 #[laravel::test]
+async fn a_name_is_found_by_its_words_in_any_order(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let owner = member(&tenant, "Ahmed Ali", "ahmed@acme.test").await?;
+    let jane = member(&tenant, "Jane Hassan", "jane@acme.test").await?;
+    let pack = document_of(&tenant, &owner, "Optical Fibers Study Pack.pdf").await?;
+    workflow_on(&pack, &owner, &jane, "Study pack approval").await?;
+    folder_holding(&pack, &owner, "Optical study files").await?;
+    document_of(&tenant, &owner, "Optical bench notes.pdf").await?;
+
+    assert_eq!(
+        found(search(&app, &tenant, &owner, "  study   OPTICAL ")).await,
+        [
+            "document Optical Fibers Study Pack.pdf: name",
+            "workflow Study pack approval: document(Optical Fibers Study Pack.pdf)",
+            "folder Optical study files: folder(Optical Fibers Study Pack.pdf), name",
+        ]
+    );
+    // Every word must appear: "bench" rules out the study pack, and nothing holds "optical lease".
+    assert_eq!(
+        found(search(&app, &tenant, &owner, "bench optical")).await,
+        ["document Optical bench notes.pdf: name"]
+    );
+    assert!(found(search(&app, &tenant, &owner, "optical lease")).await.is_empty());
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_email_finds_what_that_person_signs_started_uploaded_and_owns(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let owner = member(&tenant, "Ahmed Ali", "ahmed@acme.test").await?;

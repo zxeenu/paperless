@@ -102,6 +102,7 @@ Ideas for making Paperless fit real internal approval processes. Probably most v
 - [ ] **A signature per signatory,** if organizations need it: a key each, applied in level order as incremental updates that leave earlier ones valid, before the seal. Decide per person or per membership, and what happens to a key when someone leaves or is anonymized. Keys held by Paperless still only prove what Paperless says.
 - [ ] Document versioning and supersession: a new version of an approved document, linked to the one it replaces.
 - [ ] Retention and legal-hold policies: how long documents and their history are kept, and holds that stop deletion.
+- [ ] **Search with typo tolerance,** when "optcal" should find "Optical" or there are too many documents for `LIKE`: move `search_query.rs` to the framework's search (`#[model(searchable)]`) on Meilisearch or Typesense. Its `database` engine matches the whole phrase, so it's no better than today's per-word `contains` until then. Its filters skip `scoped(tenant_id)`, so every search must filter by organization itself, and the deleted and deactivated checks move into `Searchable::indexed`.
 
 ### Reporting and integration
 
