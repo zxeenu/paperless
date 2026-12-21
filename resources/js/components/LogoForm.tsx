@@ -8,7 +8,7 @@ import FileDropZone from "@/components/FileDropZone";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import i18n from "@/i18n";
 import { api } from "@/lib/api";
-import { checkImageSize, IMAGE_SIZE_LIMIT } from "@/lib/images";
+import { checkImageSize, imageSizeLimit } from "@/lib/images";
 import { url } from "@/lib/url";
 
 interface LogoFormProps {
@@ -181,7 +181,7 @@ export default function LogoForm({ logoUrl, tenantId, organizationName, onDone }
                                       : t("logoForm.dragAnImageHere2")}
                         </Text>
                         <Text size="xs" c="dimmed">
-                            {t("logoForm.aPngJpegGif", { dimensions: IMAGE_SIZE_LIMIT })}
+                            {t("logoForm.aPngJpegGif", { dimensions: imageSizeLimit() })}
                         </Text>
                     </Stack>
                 )}

@@ -627,7 +627,17 @@ async fn the_owner_and_admins_see_a_folders_history(app: Application) -> laravel
         .equals("entries.3.summary", "Renamed")
         .equals("entries.4.summary", "Folder created")
         .equals("entries.4.actor_name", owner.name.clone());
-    request(&app, "GET", history, &tenant, &admin).await.assert_ok();
+    request(&app, "GET", history.clone(), &tenant, &admin).await.assert_ok();
+    request(&app, "GET", history, &tenant, &owner)
+        .header("Cookie", "language=dv")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("entries.0.summary", "ފޯލްޑަރު ފޮހެލި")
+        .equals(
+            "entries.1.summary",
+            format!("\u{2068}{}\u{2069} އިތުރުކުރި", document.original_filename),
+        );
 
     let sharing = FolderLog::query()
         .filter(FolderLog::folder_id.eq(folder.id) & FolderLog::action.eq("sharing.updated"))

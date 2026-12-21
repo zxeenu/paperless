@@ -31,7 +31,7 @@ import {
 } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
 import DocumentId from "@/components/DocumentId";
 import PageHeader from "@/components/PageHeader";
 import {
@@ -98,12 +98,11 @@ function workflowActions(inspect: (workflow: Workflow) => void): ActionSection<W
                     label: i18n.t("workflows:index.continueSignaturePlacement"),
                     icon: <IconPencilCheck size={16} />,
                     hidden: (workflow) => !workflow.can.update,
-                    run: (workflow) =>
-                        router.visit(
-                            url.GET("/workflows/{document_workflow}/signature-placement", {
-                                params: { path: { document_workflow: workflow.id } },
-                            }),
-                        ),
+                    row: true,
+                    href: (workflow) =>
+                        url.GET("/workflows/{document_workflow}/signature-placement", {
+                            params: { path: { document_workflow: workflow.id } },
+                        }),
                 },
                 {
                     key: "start",
@@ -150,12 +149,11 @@ function workflowActions(inspect: (workflow: Workflow) => void): ActionSection<W
                     key: "approvals",
                     label: i18n.t("workflows:index.viewApprovals"),
                     icon: <IconListCheck size={16} />,
-                    run: (workflow) =>
-                        router.visit(
-                            url.GET("/workflows/{document_workflow}/approvals", {
-                                params: { path: { document_workflow: workflow.id } },
-                            }),
-                        ),
+                    row: true,
+                    href: (workflow) =>
+                        url.GET("/workflows/{document_workflow}/approvals", {
+                            params: { path: { document_workflow: workflow.id } },
+                        }),
                 },
                 {
                     key: "properties",
@@ -190,7 +188,7 @@ function WorkflowRow({
     const { t } = useTranslation("workflows");
 
     return (
-        <Table.Tr>
+        <Table.Tr {...rowProps(actions, workflow)}>
             <Table.Td>
                 <Stack gap={2}>
                     <Anchor
@@ -215,7 +213,7 @@ function WorkflowRow({
                 </Stack>
             </Table.Td>
             <Table.Td>
-                <WorkflowTypeBadge type={workflow.type} />
+                <WorkflowTypeBadge type={workflow.type} compact />
             </Table.Td>
             <Table.Td>
                 <Stack gap={4} align="flex-start">
@@ -257,7 +255,7 @@ function MobileWorkflowRow({
     const { t } = useTranslation("workflows");
 
     return (
-        <Paper withBorder radius="sm" p="sm">
+        <Paper withBorder radius="sm" p="sm" {...rowProps(actions, workflow)}>
             <Stack gap="sm">
                 <Group justify="space-between" align="flex-start" wrap="nowrap">
                     <Box style={{ minWidth: 0 }}>
@@ -467,7 +465,7 @@ export default function WorkflowsIndex(props: PageProps) {
                             <Table
                                 highlightOnHover
                                 verticalSpacing="sm"
-                                horizontalSpacing="md"
+                                horizontalSpacing="sm"
                                 miw={900}
                             >
                                 <Table.Thead>

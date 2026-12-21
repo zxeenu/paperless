@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Click anywhere on a row in a list to open it: a workflow's approvals, a document's workflow, a person's log, and so on. Hold Ctrl (or ⌘) to open it in a new tab. If it can't open yet, a short note says why.
+- Lists no longer cut names, badges or buttons short: on Signatures the actions move under the details when there's no room, the Users table shows Access and Impersonate in full, and the Workflows table shows each workflow's type as an icon you can point at for its name.
+- Error pages now match the rest of Paperless, in light and dark, and have a button back.
+- The sidebar shows a scrollbar when its links don't all fit.
+
 - A damaged PDF that couldn't be fully read is now refused when you upload it, instead of being saved with parts missing.
 - Uploaded PDFs are now always saved as a fresh, safe copy. The pages are the same, but the file isn't identical to yours, so a digital signature it already had won't show as valid. To check an original under Check a PDF, use the copy you download from Paperless.
 - Too many wrong tries at your current password in Settings, or at your code or password when you approve, now make you wait, as they do when signing in.

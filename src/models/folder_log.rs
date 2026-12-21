@@ -56,13 +56,19 @@ impl FolderLog {
     /// What happened, in a few words.
     pub fn summary(&self) -> String {
         match self.action.as_str() {
-            "folder.created" => "Folder created".to_string(),
-            "folder.renamed" => "Renamed".to_string(),
-            "folder.deleted" => "Folder deleted".to_string(),
-            "sharing.updated" => "Sharing changed".to_string(),
-            "owner.changed" => "Owner changed".to_string(),
-            "document.added" => format!("Added {}", self.text("document").unwrap_or_default()),
-            "document.removed" => format!("Took out {}", self.text("document").unwrap_or_default()),
+            "folder.created" => crate::tr!("folders.history.created"),
+            "folder.renamed" => crate::tr!("folders.history.renamed"),
+            "folder.deleted" => crate::tr!("folders.history.deleted"),
+            "sharing.updated" => crate::tr!("folders.history.sharingChanged"),
+            "owner.changed" => crate::tr!("folders.history.ownerChanged"),
+            "document.added" => crate::tr!(
+                "folders.history.added",
+                document = self.text("document").unwrap_or_default()
+            ),
+            "document.removed" => crate::tr!(
+                "folders.history.tookOut",
+                document = self.text("document").unwrap_or_default()
+            ),
             other => other.to_string(),
         }
     }
@@ -73,8 +79,10 @@ impl FolderLog {
             return Vec::new();
         };
         let text = |value: &Value| match value {
-            Value::Bool(true) => "yes".to_string(),
-            Value::Bool(false) => "no".to_string(),
+            Value::Bool(true) => crate::tr!("folders.history.yes"),
+            Value::Bool(false) => crate::tr!("folders.history.no"),
+            Value::String(text) if text == "private" => crate::tr!("folders.history.private"),
+            Value::String(text) if text == "organization" => crate::tr!("folders.history.organization"),
             Value::String(text) => text.clone(),
             other => other.to_string(),
         };
@@ -89,27 +97,32 @@ impl FolderLog {
         };
         let mut details = Vec::new();
 
-        for (key, label) in [
-            ("name", "Name"),
-            ("visibility", "Who can see it"),
-            ("show_workflows", "Shows workflows"),
-            ("owner", "Owner"),
+        for (key, field) in [
+            ("name", crate::tr!("folders.history.name")),
+            ("visibility", crate::tr!("folders.history.visibility")),
+            ("show_workflows", crate::tr!("folders.history.showWorkflows")),
+            ("owner", crate::tr!("folders.history.owner")),
         ] {
             if let Some(change) = metadata.get(key) {
-                details.push(format!("{label}: {} → {}", text(&change["from"]), text(&change["to"])));
+                details.push(crate::tr!(
+                    "folders.history.change",
+                    field = field,
+                    from = text(&change["from"]),
+                    to = text(&change["to"]),
+                ));
             }
         }
         for name in names("shared") {
-            details.push(format!("Shared with {name}"));
+            details.push(crate::tr!("folders.history.sharedWith", name = name));
         }
         for name in names("unshared") {
-            details.push(format!("No longer shared with {name}"));
+            details.push(crate::tr!("folders.history.noLongerSharedWith", name = name));
         }
         for name in names("may_add") {
-            details.push(format!("{name} may add documents"));
+            details.push(crate::tr!("folders.history.mayAdd", name = name));
         }
         for name in names("may_not_add") {
-            details.push(format!("{name} may no longer add documents"));
+            details.push(crate::tr!("folders.history.mayNoLongerAdd", name = name));
         }
 
         details

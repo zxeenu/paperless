@@ -1,4 +1,18 @@
 {
+    "errors": {
+        "forbidden": "You don't have access to this.",
+        "notFound": "This page doesn't exist, or it was removed.",
+        "conflict": "This can't be done in its current state. Reload the page to see where it stands.",
+        "expired": "This page was open too long. Reload it and try again.",
+        "tooManyRequests": "Too many tries. Wait a moment and try again.",
+        "serverError": "Something went wrong on our side. Try again in a moment.",
+        "unavailable": "Paperless is down for a moment. Try again shortly.",
+        "back": "Back to Paperless"
+    },
+    "images": {
+        "limit": "at most {{side}} pixels wide or tall and {{megapixels}} megapixels in all ({{example}}, say)",
+        "tooLarge": "{{what}} is {{width}} × {{height}} pixels. It must be {{limit}}."
+    },
     "actions": {
         "label": "Actions",
         "none": "No actions are available.",

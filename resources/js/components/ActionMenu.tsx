@@ -1,7 +1,8 @@
+import { router } from "@inertiajs/react";
 import { ActionIcon, Button, Group, type MantineColor, Menu, Text, Tooltip } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconCheck, IconDots } from "@tabler/icons-react";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
 
@@ -22,7 +23,15 @@ export interface Action<T> {
     checked?: (item: T) => boolean;
     /** Shown beside the menu before any other action, when it shows at all. */
     primary?: boolean;
-    run: (item: T) => void | Promise<void>;
+    /**
+     * Also what clicking the item's row or card does (see `rowProps`). Only for an action that
+     * opens a page or a panel, never one that changes anything, since a stray click runs it.
+     */
+    row?: boolean;
+    /** The page the action opens. It's visited when run, and opens in a new tab from a row when asked. */
+    href?: (item: T) => string;
+    /** What the action does, for one that doesn't just open `href`. */
+    run?: (item: T) => void | Promise<void>;
 }
 
 export interface ActionSection<T> {
@@ -45,7 +54,8 @@ function visibleSections<T>(sections: ActionSection<T>[], item: T) {
 
 async function runAction<T>(action: Action<T>, item: T) {
     try {
-        await action.run(item);
+        if (action.href) router.visit(action.href(item));
+        else await action.run?.(item);
     } catch (error) {
         notifications.show({
             color: "red",
@@ -284,4 +294,49 @@ function MoreActions<T>({
             </Menu.Dropdown>
         </Menu>
     );
+}
+
+/** Clicks on these, inside a row, are theirs and don't open the row. */
+const CONTROLS =
+    "a, button, input, textarea, select, label, [role='button'], [role='menuitem'], [role='checkbox'], [role='switch'], [role='tab']";
+
+/**
+ * Props for an item's table row or card, so that clicking it anywhere but on a control runs its
+ * first visible `row` action: its page opens (in a new tab with Ctrl, ⌘ or the middle button), or
+ * its panel. When that action is disabled, a small notice says why instead. The row's own link or
+ * buttons stay the way to it by keyboard; this is a larger target for the pointer.
+ */
+export function rowProps<T>(sections: ActionSection<T>[], item: T) {
+    const action = visibleSections(sections, item)
+        .flatMap((section) => section.actions)
+        .find((candidate) => candidate.row);
+    if (!action) return {};
+
+    function open(event: MouseEvent<HTMLElement>, newTab: boolean) {
+        if (!action) return;
+        const target = event.target as Element;
+        // Clicks in a menu or dialog the row opened reach it through React's portals.
+        if (!event.currentTarget.contains(target) || target.closest(CONTROLS)) return;
+        if (window.getSelection()?.isCollapsed === false) return;
+
+        const reason = action.disabled?.(item);
+        if (reason) {
+            notifications.show({ title: action.label, message: reason, color: "gray" });
+            return;
+        }
+
+        if (newTab) {
+            if (action.href) window.open(action.href(item), "_blank", "noopener");
+            return;
+        }
+        void runAction(action, item);
+    }
+
+    return {
+        onClick: (event: MouseEvent<HTMLElement>) => open(event, event.ctrlKey || event.metaKey),
+        onAuxClick: (event: MouseEvent<HTMLElement>) => {
+            if (event.button === 1) open(event, true);
+        },
+        style: { cursor: "pointer" },
+    };
 }

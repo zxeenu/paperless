@@ -200,12 +200,23 @@ function loadThaanaFont() {
 // constants above, which it reads.
 if (import.meta.env.DEV && typeof document !== "undefined" && language === "dv") loadThaanaFont();
 
+/**
+ * The mark a translation starts with in a right-to-left language: right to left when its own words
+ * are Thaana, left to right when it's only the values put into it (a calendar's "Name: Workflow"), so
+ * an English line still starts at its beginning and is cut at its end.
+ */
+function leadingMark(value: string) {
+    const ownWords = value.replace(/\u2068[^\u2069]*\u2069/g, "");
+    if (/[\u0780-\u07BF]/.test(ownWords)) return "\u200F";
+    return /[A-Za-z]/.test(value) ? "\u200E" : "";
+}
+
 void i18n
     .use(initReactI18next)
     .use({
         type: "postProcessor",
         name: "rightToLeft",
-        process: (value: string) => `\u200F${value}`,
+        process: (value: string) => `${leadingMark(value)}${value}`,
     })
     .init({
         lng: language,

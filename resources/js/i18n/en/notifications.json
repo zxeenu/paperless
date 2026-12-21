@@ -65,6 +65,11 @@
         "unknownError": "unknown error"
     },
     "notificationSettingsGrid": {
+        "channels": {
+            "inApp": "In app",
+            "email": "Email",
+            "telegram": "Telegram"
+        },
         "organizationsCanChange": "Organizations can change",
         "membersCanChange": "Members can change",
         "followsThePlatform": "Follows the platform",

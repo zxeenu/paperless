@@ -6,6 +6,12 @@ import i18n from "@/i18n";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
+const CHANNEL_NAMES = {
+    in_app: "notificationSettingsGrid.channels.inApp",
+    email: "notificationSettingsGrid.channels.email",
+    telegram: "notificationSettingsGrid.channels.telegram",
+} as const;
+
 type Item = components["schemas"]["NotificationSettingItem"];
 type Level = "platform" | "organization" | "member";
 
@@ -83,7 +89,7 @@ function Cell({ item, level }: { item: Item; level: Level }) {
                 }
                 aria-label={t("notificationSettingsGrid.by", {
                     label: item.label,
-                    channelLabel: item.channel_label,
+                    channelLabel: t(CHANNEL_NAMES[item.channel]),
                 })}
             />
             {below && item.can_change && (
@@ -134,7 +140,7 @@ export default function NotificationSettingsGrid({
     const { t } = useTranslation("notifications");
 
     const channels = [
-        ...new Map(items.map((item) => [item.channel, item.channel_label])).entries(),
+        ...new Map(items.map((item) => [item.channel, t(CHANNEL_NAMES[item.channel])])).entries(),
     ];
     const types = [...new Map(items.map((item) => [item.type, item])).values()];
 
@@ -146,7 +152,7 @@ export default function NotificationSettingsGrid({
                         <Table.Tr>
                             <Table.Th>{t("notificationSettingsGrid.notification")}</Table.Th>
                             {channels.map(([channel, label]) => (
-                                <Table.Th key={channel} w={200}>
+                                <Table.Th key={channel} w={240}>
                                     {label}
                                 </Table.Th>
                             ))}

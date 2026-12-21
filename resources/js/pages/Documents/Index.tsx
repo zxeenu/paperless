@@ -34,7 +34,7 @@ import {
 } from "@tabler/icons-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
 import DocumentId from "@/components/DocumentId";
 import DocumentProperties from "@/components/DocumentProperties";
 import DocumentUpload, {
@@ -197,7 +197,7 @@ function DocumentRow({
     const { t } = useTranslation("documents");
 
     return (
-        <Table.Tr>
+        <Table.Tr {...rowProps(actions, document)}>
             <Table.Td>
                 <Group gap="sm" wrap="nowrap">
                     <IconFileText size={20} stroke={1.5} color="gray" style={{ flexShrink: 0 }} />
@@ -248,7 +248,7 @@ function MobileDocumentRow({
     const { t } = useTranslation("documents");
 
     return (
-        <Paper withBorder radius="sm" p="sm">
+        <Paper withBorder radius="sm" p="sm" {...rowProps(actions, document)}>
             <Stack gap="sm">
                 <Group justify="space-between" align="flex-start" wrap="nowrap">
                     <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
@@ -449,17 +449,18 @@ export default function Documents(props: PageProps) {
                     icon: <IconChecklist size={16} />,
                     color: "blue",
                     hidden: (document) => !document.current_workflow_id,
-                    run: ({ current_workflow_id: workflowId }) => {
-                        if (workflowId)
-                            router.visit(
-                                url.GET("/workflows/{document_workflow}/approvals", {
-                                    params: { path: { document_workflow: workflowId } },
-                                }),
-                            );
-                    },
+                    row: true,
+                    // Shown only when the document has one.
+                    href: (document) =>
+                        url.GET("/workflows/{document_workflow}/approvals", {
+                            params: {
+                                path: { document_workflow: document.current_workflow_id ?? "" },
+                            },
+                        }),
                 },
                 {
                     key: "configure-workflow",
+                    row: true,
                     primary: true,
                     label: t("actions.configureWorkflow"),
                     icon: <IconEdit size={16} />,
@@ -480,14 +481,14 @@ export default function Documents(props: PageProps) {
                     icon: <IconPencilCheck size={16} />,
                     color: "blue",
                     hidden: (document) => !document.draft_workflow_id,
-                    run: ({ draft_workflow_id: workflowId }) => {
-                        if (workflowId)
-                            router.visit(
-                                url.GET("/workflows/{document_workflow}/signature-placement", {
-                                    params: { path: { document_workflow: workflowId } },
-                                }),
-                            );
-                    },
+                    row: true,
+                    // Shown only when the document has one.
+                    href: (document) =>
+                        url.GET("/workflows/{document_workflow}/signature-placement", {
+                            params: {
+                                path: { document_workflow: document.draft_workflow_id ?? "" },
+                            },
+                        }),
                 },
                 {
                     key: "start-workflow",

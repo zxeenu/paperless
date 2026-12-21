@@ -35,7 +35,7 @@ import {
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
 import DocumentId from "@/components/DocumentId";
 import FileDropZone from "@/components/FileDropZone";
 import PageHeader from "@/components/PageHeader";
@@ -46,7 +46,7 @@ import i18n from "@/i18n";
 import { api } from "@/lib/api";
 import { downloadDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
-import { checkImageSize, IMAGE_SIZE_LIMIT } from "@/lib/images";
+import { checkImageSize, imageSizeLimit } from "@/lib/images";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
@@ -138,13 +138,13 @@ function WorkflowState({ workflow }: { workflow: SignatureRequest["workflow"] })
 
     const level =
         workflow.current_level !== null && workflow.current_level !== undefined
-            ? `level ${workflow.current_level} of ${workflow.level_count}`
+            ? { level: workflow.current_level, levelCount: workflow.level_count }
             : null;
 
     const detail: Partial<Record<SignatureRequest["workflow"]["status"], string>> = {
-        pending: level ? t("index.at", { level }) : t("index.inProgress"),
+        pending: level ? t("index.at", level) : t("index.inProgress"),
         recall_pending: t("index.pausedWhileARecall"),
-        rejected: level ? t("index.stoppedAt", { level }) : "Stopped",
+        rejected: level ? t("index.stoppedAt", level) : t("index.stopped"),
     };
 
     return (
@@ -167,12 +167,11 @@ const requestActions: ActionSection<SignatureRequest>[] = [
                 key: "view",
                 label: i18n.t("signatures:index.viewDocument"),
                 icon: <IconEye size={16} />,
-                run: (request) =>
-                    router.visit(
-                        url.GET("/workflows/{document_workflow}/review", {
-                            params: { path: { document_workflow: request.workflow.id } },
-                        }),
-                    ),
+                row: true,
+                href: (request) =>
+                    url.GET("/workflows/{document_workflow}/review", {
+                        params: { path: { document_workflow: request.workflow.id } },
+                    }),
             },
             {
                 key: "download",
@@ -189,12 +188,10 @@ const requestActions: ActionSection<SignatureRequest>[] = [
                 key: "approvals",
                 label: i18n.t("signatures:index.viewApprovals"),
                 icon: <IconListCheck size={16} />,
-                run: (request) =>
-                    router.visit(
-                        url.GET("/workflows/{document_workflow}/approvals", {
-                            params: { path: { document_workflow: request.workflow.id } },
-                        }),
-                    ),
+                href: (request) =>
+                    url.GET("/workflows/{document_workflow}/approvals", {
+                        params: { path: { document_workflow: request.workflow.id } },
+                    }),
             },
         ],
     },
@@ -214,9 +211,15 @@ function RequestRow({ request, tab }: { request: SignatureRequest; tab: Tab }) {
                 });
 
     return (
-        <Paper withBorder radius="sm" p="sm">
-            <Group justify="space-between" align="flex-start" wrap="nowrap" gap="sm">
-                <Group gap="sm" align="flex-start" wrap="nowrap" style={{ minWidth: 0 }}>
+        <Paper withBorder radius="sm" p="sm" {...rowProps(requestActions, request)}>
+            {/* The actions drop below the details when the card is too narrow for both. */}
+            <Group justify="space-between" align="flex-start" gap="sm">
+                <Group
+                    gap="sm"
+                    align="flex-start"
+                    wrap="nowrap"
+                    style={{ flex: "1 1 260px", minWidth: 0 }}
+                >
                     <Tooltip label={t("index.requestedBy", { name: request.requested_by.name })}>
                         <Avatar size="md" radius="xl">
                             {initials(request.requested_by.name)}
@@ -264,7 +267,7 @@ function RequestRow({ request, tab }: { request: SignatureRequest; tab: Tab }) {
                     </Stack>
                 </Group>
 
-                <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
+                <Group gap={4} wrap="nowrap" style={{ flexShrink: 0, marginInlineStart: "auto" }}>
                     <RequestState request={request} tab={tab} />
                     <ActionMenu
                         item={request}
@@ -491,7 +494,7 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
                 </Group>
 
                 <Text size="xs" c="dimmed">
-                    {t("index.drawYourSignatureOr", { dimensions: IMAGE_SIZE_LIMIT })}
+                    {t("index.drawYourSignatureOr", { dimensions: imageSizeLimit() })}
                 </Text>
             </Stack>
         </Paper>

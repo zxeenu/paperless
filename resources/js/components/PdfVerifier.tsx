@@ -198,7 +198,7 @@ export default function PdfVerifier<Result>({
                         onChange={(event) => setTyped(event.currentTarget.value)}
                         ff="monospace"
                         style={{ flex: 1 }}
-                        dir="ltr"
+                        classNames={{ input: "ltr-field" }}
                     />
                     <Button
                         type="submit"

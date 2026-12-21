@@ -14,11 +14,43 @@ const TYPE_ICONS: Record<WorkflowType, typeof IconSignature> = {
     electronic_signature: IconSignature,
 };
 
-export function WorkflowTypeBadge({ type }: { type: WorkflowType }) {
+/** Short labels that are never cut: the table or row gives up room elsewhere instead. */
+const WHOLE = { minWidth: "max-content" };
+
+/** The workflow's type; `compact` shows its icon alone, named by a tooltip, for tables. */
+export function WorkflowTypeBadge({
+    type,
+    compact = false,
+}: {
+    type: WorkflowType;
+    compact?: boolean;
+}) {
     const Icon = TYPE_ICONS[type];
 
+    if (compact) {
+        return (
+            <Tooltip label={WORKFLOW_TYPES[type].label} withArrow>
+                <Badge
+                    variant="outline"
+                    color="gray"
+                    size="sm"
+                    circle
+                    aria-label={WORKFLOW_TYPES[type].label}
+                >
+                    <Icon size={12} style={{ display: "block" }} />
+                </Badge>
+            </Tooltip>
+        );
+    }
+
     return (
-        <Badge variant="outline" color="gray" size="sm" leftSection={<Icon size={12} />}>
+        <Badge
+            variant="outline"
+            color="gray"
+            size="sm"
+            leftSection={<Icon size={12} />}
+            style={WHOLE}
+        >
             {WORKFLOW_TYPES[type].label}
         </Badge>
     );
@@ -28,7 +60,7 @@ export function WorkflowStatusBadge({ status }: { status: WorkflowStatus }) {
     const { label, color } = WORKFLOW_STATUSES[status];
 
     return (
-        <Badge variant="light" color={color} size="sm">
+        <Badge variant="light" color={color} size="sm" style={WHOLE}>
             {label}
         </Badge>
     );
@@ -72,7 +104,7 @@ export function DeadlineBadge({ deadlineAt }: { deadlineAt: string | null | unde
                 color={color}
                 size="sm"
                 leftSection={<IconAlarm size={12} />}
-                style={{ flexShrink: 0 }}
+                style={{ ...WHOLE, flexShrink: 0 }}
             >
                 {label}
             </Badge>

@@ -147,7 +147,11 @@ export default function Shutters({
                 }}
             >
                 {inside(
+                    // Opening moves focus here, to what the panel holds, not to its close button.
                     <Stack
+                        data-autofocus
+                        tabIndex={-1}
+                        style={{ outline: "none" }}
                         gap="xl"
                         justify="center"
                         mih="100%"

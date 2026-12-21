@@ -25,7 +25,7 @@ import {
 } from "@tabler/icons-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
 import DocumentId from "@/components/DocumentId";
 import OwnerCell from "@/components/OwnerCell";
 import PageHeader from "@/components/PageHeader";
@@ -114,12 +114,11 @@ export default function OrganizationWorkflows(props: PageProps) {
                     key: "approvals",
                     label: t("workflows.viewApprovals"),
                     icon: <IconListCheck size={16} />,
-                    run: (workflow) =>
-                        router.visit(
-                            url.GET("/workflows/{document_workflow}/approvals", {
-                                params: { path: { document_workflow: workflow.id } },
-                            }),
-                        ),
+                    row: true,
+                    href: (workflow) =>
+                        url.GET("/workflows/{document_workflow}/approvals", {
+                            params: { path: { document_workflow: workflow.id } },
+                        }),
                 },
                 {
                     key: "download",
@@ -277,7 +276,10 @@ export default function OrganizationWorkflows(props: PageProps) {
                                 </Table.Thead>
                                 <Table.Tbody>
                                     {props.workflows.map((workflow) => (
-                                        <Table.Tr key={workflow.id}>
+                                        <Table.Tr
+                                            key={workflow.id}
+                                            {...rowProps(actions, workflow)}
+                                        >
                                             <Table.Td>
                                                 <OwnerCell owner={workflow.owner} />
                                             </Table.Td>
@@ -319,7 +321,13 @@ export default function OrganizationWorkflows(props: PageProps) {
 
                     <Stack gap="xs" hiddenFrom="sm">
                         {props.workflows.map((workflow) => (
-                            <Paper key={workflow.id} withBorder radius="sm" p="sm">
+                            <Paper
+                                key={workflow.id}
+                                withBorder
+                                radius="sm"
+                                p="sm"
+                                {...rowProps(actions, workflow)}
+                            >
                                 <Stack gap="sm">
                                     <Group justify="space-between" align="flex-start" wrap="nowrap">
                                         <Box style={{ minWidth: 0 }}>

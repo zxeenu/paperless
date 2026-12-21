@@ -556,11 +556,12 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                 </AppShell.Header>
 
                 <AppShell.Navbar p={compact ? "sm" : "md"}>
-                    {/* Scrolls when the links are taller than the window, such as when collapsed. */}
+                    {/* Scrolls when the links are taller than the window, such as when collapsed, with its
+                        scrollbar showing so the links below aren't missed. */}
                     <AppShell.Section
                         grow
                         component={ScrollArea}
-                        type="scroll"
+                        type="auto"
                         scrollbarSize={6}
                         mx={compact ? "-sm" : "-md"}
                         px={compact ? "sm" : "md"}

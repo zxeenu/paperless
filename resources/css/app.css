@@ -45,7 +45,15 @@
    the page's right-hand edge, except inside something centred. Translations start with a
    right-to-left mark and the values in them are isolated (i18n/index.ts), so a Dhivehi sentence
    never turns round because of a Latin word in it. */
-[dir="rtl"] :where(.mantine-Text-root, .mantine-Title-root, .mantine-Anchor-root, td, th) {
+[dir="rtl"]
+    :where(
+        .mantine-Text-root,
+        .mantine-Title-root,
+        .mantine-Anchor-root,
+        td,
+        th,
+        .mantine-ScheduleEvent-eventInner
+    ) {
     unicode-bidi: plaintext;
 }
 
@@ -56,15 +64,22 @@
     text-align: right;
 }
 
-/* What's typed into these is always written left to right, whatever the page's language. */
+/* What's typed into these is always written left to right, whatever the page's language (`.ltr-field`
+   for codes such as a SHA-256). While empty, the hint reads in the page's own direction. */
 [dir="rtl"]
     :is(
         input[type="email"],
         input[type="password"],
         input[type="url"],
         input[type="tel"],
-        .mantine-PasswordInput-innerInput
+        .mantine-PasswordInput-innerInput,
+        .ltr-field
     ) {
     direction: ltr;
     text-align: left;
+
+    &:placeholder-shown {
+        direction: rtl;
+        text-align: right;
+    }
 }

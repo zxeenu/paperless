@@ -88,34 +88,34 @@ impl UserLog {
     pub fn summary(&self) -> String {
         let named = |key: &str| self.text(key).unwrap_or_default();
         match self.action.as_str() {
-            "account.updated" => "Details changed".to_string(),
-            "aliases.updated" => "Names in other languages changed".to_string(),
-            "password.changed" => "Password changed".to_string(),
-            "password.reset" => "Password reset".to_string(),
-            "password.reset_sent" => "Password reset link emailed".to_string(),
-            "password.reset_link_created" => "Password reset link created".to_string(),
-            "sign_in.disabled" => "Sign-in disabled".to_string(),
-            "sign_in.enabled" => "Sign-in enabled again".to_string(),
-            "platform_admin.granted" => "Made a platform admin".to_string(),
-            "platform_admin.removed" => "No longer a platform admin".to_string(),
-            "membership.added" => "Added to the organization".to_string(),
-            "membership.removed" => "Removed from the organization".to_string(),
-            "membership.reactivated" => "Reactivated in the organization".to_string(),
-            "telegram.connected" => "Telegram connected".to_string(),
-            "telegram.disconnected" => "Telegram disconnected".to_string(),
-            "two_factor.enabled" => "Two-factor sign-in turned on".to_string(),
-            "two_factor.disabled" => "Two-factor sign-in turned off".to_string(),
-            "two_factor.reset" => "Two-factor sign-in reset".to_string(),
-            "two_factor.recovery_codes_replaced" => "New recovery codes made".to_string(),
-            "two_factor.wrong_codes" => "Several wrong sign-in codes after the right password".to_string(),
-            "two_factor.recovery_code_used" => "Signed in with a recovery code".to_string(),
-            "role.assigned" => format!("Given the {} role", named("role")),
-            "role.updated" => format!("{} role changed", named("role")),
-            "role.deleted" => format!("{} role taken away", named("role")),
-            "permission.granted" => format!("Granted {}", named("permission")),
-            "permission.updated" => format!("{} grant changed", named("permission")),
-            "permission.deleted" => format!("{} grant taken away", named("permission")),
-            "upload.infected" => "Uploaded a file with malware".to_string(),
+            "account.updated" => crate::tr!("users.log.detailsChanged"),
+            "aliases.updated" => crate::tr!("users.log.namesChanged"),
+            "password.changed" => crate::tr!("users.log.passwordChanged"),
+            "password.reset" => crate::tr!("users.log.passwordReset"),
+            "password.reset_sent" => crate::tr!("users.log.resetSent"),
+            "password.reset_link_created" => crate::tr!("users.log.resetLinkCreated"),
+            "sign_in.disabled" => crate::tr!("users.log.signInDisabled"),
+            "sign_in.enabled" => crate::tr!("users.log.signInEnabled"),
+            "platform_admin.granted" => crate::tr!("users.log.madePlatformAdmin"),
+            "platform_admin.removed" => crate::tr!("users.log.noLongerPlatformAdmin"),
+            "membership.added" => crate::tr!("users.log.addedToOrganization"),
+            "membership.removed" => crate::tr!("users.log.removedFromOrganization"),
+            "membership.reactivated" => crate::tr!("users.log.reactivated"),
+            "telegram.connected" => crate::tr!("users.log.telegramConnected"),
+            "telegram.disconnected" => crate::tr!("users.log.telegramDisconnected"),
+            "two_factor.enabled" => crate::tr!("users.log.twoFactorOn"),
+            "two_factor.disabled" => crate::tr!("users.log.twoFactorOff"),
+            "two_factor.reset" => crate::tr!("users.log.twoFactorReset"),
+            "two_factor.recovery_codes_replaced" => crate::tr!("users.log.recoveryCodesReplaced"),
+            "two_factor.wrong_codes" => crate::tr!("users.log.wrongCodes"),
+            "two_factor.recovery_code_used" => crate::tr!("users.log.recoveryCodeUsed"),
+            "role.assigned" => crate::tr!("users.log.roleAssigned", role = named("role")),
+            "role.updated" => crate::tr!("users.log.roleUpdated", role = named("role")),
+            "role.deleted" => crate::tr!("users.log.roleDeleted", role = named("role")),
+            "permission.granted" => crate::tr!("users.log.permissionGranted", permission = named("permission")),
+            "permission.updated" => crate::tr!("users.log.permissionUpdated", permission = named("permission")),
+            "permission.deleted" => crate::tr!("users.log.permissionDeleted", permission = named("permission")),
+            "upload.infected" => crate::tr!("users.log.uploadInfected"),
             other => other.to_string(),
         }
     }
@@ -126,9 +126,9 @@ impl UserLog {
             return Vec::new();
         };
         let shown = |value: &Value| match value {
-            Value::Null => "none".to_string(),
-            Value::Bool(true) => "yes".to_string(),
-            Value::Bool(false) => "no".to_string(),
+            Value::Null => crate::tr!("users.log.none"),
+            Value::Bool(true) => crate::tr!("users.log.yes"),
+            Value::Bool(false) => crate::tr!("users.log.no"),
             Value::String(text) => text.clone(),
             other => other.to_string(),
         };
@@ -136,17 +136,17 @@ impl UserLog {
 
         if let Some(Value::Object(changes)) = metadata.get("changes") {
             for (field, change) in changes {
-                details.push(format!(
-                    "{}: {} → {}",
-                    label(field),
-                    shown(&change["from"]),
-                    shown(&change["to"])
+                details.push(crate::tr!(
+                    "users.log.change",
+                    field = label(field),
+                    from = shown(&change["from"]),
+                    to = shown(&change["to"]),
                 ));
             }
         }
         for key in ["expires_at", "username", "by", "restored", "file", "malware"] {
             if let Some(value) = metadata.get(key).filter(|value| !value.is_null()) {
-                details.push(format!("{}: {}", label(key), shown(value)));
+                details.push(crate::tr!("users.log.value", field = label(key), value = shown(value)));
             }
         }
 
@@ -158,18 +158,18 @@ impl UserLog {
     }
 }
 
-fn label(field: &str) -> &str {
+fn label(field: &str) -> String {
     match field {
-        "name" => "Name",
-        "email" => "Email",
-        "expires_at" => "Expires",
-        "active" => "Active",
-        "username" => "Telegram",
-        "by" => "By",
-        "restored" => "Restored",
-        "file" => "File",
-        "malware" => "Found",
-        other => other,
+        "name" => crate::tr!("users.log.name"),
+        "email" => crate::tr!("users.log.email"),
+        "expires_at" => crate::tr!("users.log.expires"),
+        "active" => crate::tr!("users.log.active"),
+        "username" => "Telegram".to_string(),
+        "by" => crate::tr!("users.log.by"),
+        "restored" => crate::tr!("users.log.restored"),
+        "file" => crate::tr!("users.log.file"),
+        "malware" => crate::tr!("users.log.found"),
+        other => other.to_string(),
     }
 }
 

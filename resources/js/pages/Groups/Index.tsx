@@ -18,7 +18,7 @@ import { modals } from "@mantine/modals";
 import { IconPencil, IconPlus, IconTrash, IconUserCircle } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
-import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
 import PageHeader from "@/components/PageHeader";
 import i18n from "@/i18n";
 import { url } from "@/lib/url";
@@ -164,6 +164,7 @@ export default function GroupsIndex(props: PageProps) {
             actions: [
                 {
                     key: "edit",
+                    row: true,
                     label: t("index.edit"),
                     icon: <IconPencil size={16} />,
                     run: (group) => setEditing(group),
@@ -212,7 +213,7 @@ export default function GroupsIndex(props: PageProps) {
                         </Table.Thead>
                         <Table.Tbody>
                             {props.groups.map((group) => (
-                                <Table.Tr key={group.id}>
+                                <Table.Tr key={group.id} {...rowProps(sections, group)}>
                                     <Table.Td>
                                         <Text size="sm" fw={500}>
                                             {group.name}

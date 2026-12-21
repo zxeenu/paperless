@@ -34,7 +34,7 @@ import {
 } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
-import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
 import PageHeader from "@/components/PageHeader";
 import { DeadlineBadge, WorkflowStatusBadge } from "@/components/WorkflowBadges";
 import WorkflowProgress from "@/components/WorkflowProgress";
@@ -430,6 +430,7 @@ export default function FoldersShow({
             actions: [
                 {
                     key: "open",
+                    row: true,
                     label: t("show.open"),
                     icon: <IconExternalLink size={16} />,
                     run: (document) => openDocument(document.id),
@@ -600,7 +601,7 @@ export default function FoldersShow({
                             </Table.Thead>
                             <Table.Tbody>
                                 {documents.map((document) => (
-                                    <Table.Tr key={document.id}>
+                                    <Table.Tr key={document.id} {...rowProps(sections, document)}>
                                         <Table.Td>
                                             <Group gap="sm" wrap="nowrap">
                                                 <IconFileText

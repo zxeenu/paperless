@@ -23,5 +23,27 @@
     "wasTakenOutOf": "{{filename}} was taken out of {{folder}}.",
     "youArentAllowedTo": "You aren't allowed to share with one of these groups.",
     "youCanOnlyFile": "You can only file your own documents.",
-    "youCanOnlyFileDocuments": "You can only file documents in folders you may add to."
+    "youCanOnlyFileDocuments": "You can only file documents in folders you may add to.",
+    "history": {
+        "created": "Folder created",
+        "renamed": "Renamed",
+        "deleted": "Folder deleted",
+        "sharingChanged": "Sharing changed",
+        "ownerChanged": "Owner changed",
+        "added": "Added {{document}}",
+        "tookOut": "Took out {{document}}",
+        "change": "{{field}}: {{from}} → {{to}}",
+        "name": "Name",
+        "visibility": "Who can see it",
+        "showWorkflows": "Shows workflows",
+        "owner": "Owner",
+        "private": "private",
+        "organization": "everyone in the organization",
+        "yes": "yes",
+        "no": "no",
+        "sharedWith": "Shared with {{name}}",
+        "noLongerSharedWith": "No longer shared with {{name}}",
+        "mayAdd": "{{name}} may add documents",
+        "mayNoLongerAdd": "{{name}} may no longer add documents"
+    }
 }

@@ -36,7 +36,7 @@ import {
 } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
 import { configRoutes } from "@/components/ConfigRow";
 import ConfigRuleRow from "@/components/ConfigRuleRow";
 import { EnglishText } from "@/components/EnglishText";
@@ -644,6 +644,7 @@ export default function PlatformTenantsIndex(props: PageProps) {
             actions: [
                 {
                     key: "details",
+                    row: true,
                     label: t("index.editDetails"),
                     icon: <IconPencil size={16} />,
                     run: (tenant) => setDialog({ kind: "details", tenant }),
@@ -756,7 +757,7 @@ export default function PlatformTenantsIndex(props: PageProps) {
                         </Table.Thead>
                         <Table.Tbody>
                             {props.tenants.map((tenant) => (
-                                <Table.Tr key={tenant.id}>
+                                <Table.Tr key={tenant.id} {...rowProps(sections, tenant)}>
                                     <Table.Td>
                                         <Group gap="sm" wrap="nowrap">
                                             {tenant.logo_url && (

@@ -29,7 +29,7 @@ import {
 } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
-import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
 import Invitations from "@/components/Invitations";
 import PageHeader from "@/components/PageHeader";
 import { PasswordLink } from "@/components/PasswordLink";
@@ -83,6 +83,7 @@ function ImpersonateButton({ user }: { user: User }) {
             leftSection={<IconUserShare size={14} />}
             disabled={Boolean(reason)}
             onClick={() => impersonate(user)}
+            style={{ flexShrink: 0 }}
         >
             {t("index.impersonate2")}
         </Button>
@@ -93,7 +94,7 @@ function ImpersonateButton({ user }: { user: User }) {
     return (
         <Tooltip label={reason}>
             {/* A disabled button gets no pointer events, so the tooltip needs a wrapper. */}
-            <span>{button}</span>
+            <span style={{ flexShrink: 0 }}>{button}</span>
         </Tooltip>
     );
 }
@@ -108,6 +109,7 @@ function AccessButton({ user }: { user: User }) {
             size="xs"
             variant="default"
             leftSection={<IconShieldLock size={14} />}
+            style={{ flexShrink: 0 }}
         >
             {t("index.access")}
         </Button>
@@ -200,7 +202,7 @@ function Identity({ user }: { user: User }) {
                 <Text size="sm" fw={500} lineClamp={1}>
                     {user.name}
                     {user.is_you && (
-                        <Text span size="xs" c="dimmed">
+                        <Text span size="xs" c="dimmed" ms={4}>
                             {t("index.you")}
                         </Text>
                     )}
@@ -229,10 +231,9 @@ export default function UsersIndex(props: PageProps) {
                     key: "log",
                     label: t("index.viewLog"),
                     icon: <IconHistory size={16} />,
-                    run: (user) =>
-                        router.get(
-                            url.GET("/users/{user}/log", { params: { path: { user: user.id } } }),
-                        ),
+                    row: true,
+                    href: (user) =>
+                        url.GET("/users/{user}/log", { params: { path: { user: user.id } } }),
                 },
             ],
         },
@@ -346,7 +347,7 @@ export default function UsersIndex(props: PageProps) {
                                 </Table.Thead>
                                 <Table.Tbody>
                                     {props.users.map((user) => (
-                                        <Table.Tr key={user.id}>
+                                        <Table.Tr key={user.id} {...rowProps(sections, user)}>
                                             <Table.Td>
                                                 <Identity user={user} />
                                             </Table.Td>
@@ -383,7 +384,13 @@ export default function UsersIndex(props: PageProps) {
 
                     <Stack gap="xs" hiddenFrom="sm">
                         {props.users.map((user) => (
-                            <Paper key={user.id} withBorder radius="sm" p="sm">
+                            <Paper
+                                key={user.id}
+                                withBorder
+                                radius="sm"
+                                p="sm"
+                                {...rowProps(sections, user)}
+                            >
                                 <Stack gap="sm">
                                     <Identity user={user} />
                                     <Group justify="space-between">

@@ -338,7 +338,7 @@ export default function SignaturePlacementPage({
                             <Text size="sm" fw={600}>
                                 {t("signaturePlacement.signaturePlacement")}
                             </Text>
-                            <Text size="xs" c="dimmed">
+                            <Text size="xs" c="dimmed" maw={760}>
                                 {touch
                                     ? t("signaturePlacement.chooseWhoYouRe")
                                     : t("signaturePlacement.chooseASignatoryIn")}

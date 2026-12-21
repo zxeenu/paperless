@@ -26,7 +26,7 @@ import {
 } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
-import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
 import OwnerCell from "@/components/OwnerCell";
 import PageHeader from "@/components/PageHeader";
 import { formatDate } from "@/lib/format";
@@ -138,12 +138,11 @@ export default function OrganizationFolders(props: PageProps) {
                     key: "history",
                     label: t("folders.history"),
                     icon: <IconHistory size={16} />,
-                    run: (folder) =>
-                        router.visit(
-                            url.GET("/folders/{folder}/history", {
-                                params: { path: { folder: folder.id } },
-                            }),
-                        ),
+                    row: true,
+                    href: (folder) =>
+                        url.GET("/folders/{folder}/history", {
+                            params: { path: { folder: folder.id } },
+                        }),
                 },
             ],
         },
@@ -213,7 +212,7 @@ export default function OrganizationFolders(props: PageProps) {
                             </Table.Thead>
                             <Table.Tbody>
                                 {props.folders.map((folder) => (
-                                    <Table.Tr key={folder.id}>
+                                    <Table.Tr key={folder.id} {...rowProps(actions, folder)}>
                                         <Table.Td>
                                             <Group gap="sm" wrap="nowrap">
                                                 <IconFolder size={20} stroke={1.5} color="gray" />

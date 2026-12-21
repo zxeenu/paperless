@@ -168,8 +168,14 @@ function ApproverRow({
             p={compact ? 0 : "xs"}
             bg={isYou && !compact ? "var(--mantine-color-blue-light)" : undefined}
         >
-            <Group justify="space-between" align="flex-start" wrap="nowrap" gap="sm">
-                <Group gap="sm" wrap="nowrap" align="flex-start" style={{ minWidth: 0 }}>
+            {/* The badges move under the name when the card is too narrow for both. */}
+            <Group justify="space-between" align="flex-start" gap="xs">
+                <Group
+                    gap="sm"
+                    wrap="nowrap"
+                    align="flex-start"
+                    style={{ flex: "1 1 140px", minWidth: 0 }}
+                >
                     <Avatar size="sm" radius="xl">
                         {initials(approver.name)}
                     </Avatar>
@@ -197,7 +203,7 @@ function ApproverRow({
                                 </Tooltip>
                             )}
                             {isYou && (
-                                <Text span size="xs" c="dimmed">
+                                <Text span size="xs" c="dimmed" ms={4}>
                                     {t("approvalTimeline.you")}
                                 </Text>
                             )}
@@ -224,7 +230,7 @@ function ApproverRow({
                         )}
                     </Box>
                 </Group>
-                <Group gap={6} wrap="nowrap" style={{ flexShrink: 0 }}>
+                <Group gap={6} wrap="nowrap" style={{ flexShrink: 0, marginInlineStart: "auto" }}>
                     {waiting && <DeadlineBadge deadlineAt={approver.deadline_at} />}
                     {waiting && approver.cant_sign && (
                         <Tooltip

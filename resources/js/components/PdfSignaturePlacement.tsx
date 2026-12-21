@@ -681,7 +681,8 @@ export default function PdfSignaturePlacement({
     };
 
     const signatoryName = (id: string) =>
-        signatories.find((signatory) => signatory.id === id)?.name ?? "Signatory";
+        signatories.find((signatory) => signatory.id === id)?.name ??
+        i18n.t("workflows:pdfSignaturePlacement.signatory");
 
     const canvasActions: ActionSection<CanvasTarget>[] = [
         {

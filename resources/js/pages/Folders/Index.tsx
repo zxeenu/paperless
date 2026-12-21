@@ -59,11 +59,11 @@ function NewFolderForm({ onDone }: { onDone: () => void }) {
 }
 
 function sharingLabel(folder: FolderItem) {
-    if (folder.visibility === "organization") return "Everyone";
+    if (folder.visibility === "organization") return i18n.t("folders:folders.everyone");
     if (!folder.owned) return i18n.t("folders:index.sharedBy", { ownerName: folder.owner_name });
     if (folder.share_count)
         return i18n.t("folders:index.sharedWith", { shareCount: folder.share_count });
-    return "Private";
+    return i18n.t("folders:show.private");
 }
 
 function FolderCard({ folder }: { folder: FolderItem }) {

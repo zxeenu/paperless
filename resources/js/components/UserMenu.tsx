@@ -29,7 +29,7 @@ export default function UserMenu() {
                         <Avatar size="sm" radius="xl">
                             {initials(name)}
                         </Avatar>
-                        <Text size="sm" fw={500} visibleFrom="sm" lineClamp={1} maw={160}>
+                        <Text size="sm" fw={500} visibleFrom="sm" truncate="end" maw={200}>
                             {name}
                         </Text>
                         <IconChevronDown size={14} />

@@ -65,6 +65,11 @@
         "unknownError": "ނޭނގޭ މައްސަލައެއް"
     },
     "notificationSettingsGrid": {
+        "channels": {
+            "inApp": "އެޕްގައި",
+            "email": "އީމެއިލް",
+            "telegram": "Telegram"
+        },
         "organizationsCanChange": "އިދާރާތަކަށް ބަދަލުކުރެވޭނެ",
         "membersCanChange": "މެމްބަރުންނަށް ބަދަލުކުރެވޭނެ",
         "followsThePlatform": "ޕްލެޓްފޯމުގެ ގޮތަށް",

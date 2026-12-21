@@ -29,7 +29,7 @@ import {
 } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
-import ActionMenu, { type ActionSection } from "@/components/ActionMenu";
+import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
 import { EnglishText } from "@/components/EnglishText";
 import PageHeader from "@/components/PageHeader";
 import { PermissionBadge, PermissionLabel } from "@/components/PermissionLabel";
@@ -194,6 +194,7 @@ export default function RolesIndex(props: PageProps) {
             actions: [
                 {
                     key: "edit",
+                    row: true,
                     label: t("index.edit"),
                     icon: <IconPencil size={16} />,
                     hidden: (role) => role.protected,
@@ -300,7 +301,7 @@ export default function RolesIndex(props: PageProps) {
                         </Table.Thead>
                         <Table.Tbody>
                             {props.roles.map((role) => (
-                                <Table.Tr key={role.id}>
+                                <Table.Tr key={role.id} {...rowProps(sections, role)}>
                                     <Table.Td>
                                         <Group gap={6} wrap="nowrap">
                                             <Text size="sm" fw={500}>
