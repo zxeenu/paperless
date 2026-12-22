@@ -7,16 +7,15 @@ import {
     Group,
     Overlay,
     Paper,
-    Progress,
     Stack,
     Text,
 } from "@mantine/core";
-import { IconAlertCircle, IconCheck, IconCloudUpload, IconFile, IconX } from "@tabler/icons-react";
+import { IconAlertCircle, IconCloudUpload, IconFile, IconX } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import FileDropZone, { carriesFiles } from "@/components/FileDropZone";
 import i18n from "@/i18n";
-import { api } from "@/lib/api";
+import { queueUploads } from "@/lib/uploads";
 
 interface DocumentUploadProps {
     /** The largest PDF the platform accepts. */
@@ -25,10 +24,8 @@ interface DocumentUploadProps {
     initialFiles?: File[];
     /** The folders the uploader may add documents to, offered to add every upload to. */
     folders?: { id: string; name: string }[];
-    /** Called as each file finishes uploading. */
-    onUploaded?: (key: string) => void;
-    /** Called a moment after every file uploaded, so the ticks are seen before the drawer closes. */
-    onFinished?: () => void;
+    /** Called once the files are queued, to close the drawer; the tray shows them upload. */
+    onQueued?: () => void;
 }
 
 /** Why the file can't be uploaded, if it can't. The server checks again, and checks the PDF itself once it arrives. */
@@ -51,111 +48,18 @@ function formatBytes(bytes: number): string {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-interface UploadFileOptions {
-    url: string;
-    method: string;
-    headers: Record<string, string>;
-    file: File;
-    onProgress: (progress: number) => void;
-}
-
-function uploadFile({ url, method, headers, file, onProgress }: UploadFileOptions): Promise<void> {
-    return new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-
-        xhr.open(method, url);
-
-        Object.entries(headers).forEach(([key, value]) => {
-            xhr.setRequestHeader(key, value);
-        });
-
-        xhr.upload.onprogress = (event) => {
-            if (event.lengthComputable) {
-                onProgress(Math.round((event.loaded / event.total) * 100));
-            }
-        };
-
-        xhr.onload = () => {
-            if (xhr.status >= 200 && xhr.status < 300) {
-                resolve();
-            } else {
-                reject(
-                    new Error(i18n.t("documents:uploader.storageFailed", { status: xhr.status })),
-                );
-            }
-        };
-
-        xhr.onerror = () => reject(new Error(i18n.t("documents:uploader.networkError")));
-        xhr.onabort = () => reject(new Error(i18n.t("documents:uploader.cancelled")));
-
-        xhr.send(file);
-    });
-}
-
-/** Starts an upload with the server, sends the file to storage and returns its storage key. */
-export async function uploadDocument(
-    file: File,
-    folderIds: string[],
-    onProgress: (progress: number) => void,
-): Promise<string> {
-    const { data: upload, error } = await api.POST("/documents/upload/start", {
-        headers: {
-            Accept: "application/json",
-            "X-Requested-With": "XMLHttpRequest",
-        },
-        body: {
-            original_filename: file.name,
-            content_type: file.type || "application/octet-stream",
-            size_bytes: file.size,
-            folder_ids: folderIds,
-        },
-    });
-
-    if (error) {
-        throw new Error(
-            "message" in error ? String(error.message) : i18n.t("documents:uploader.startFailed"),
-        );
-    }
-
-    if (!upload) {
-        throw new Error(i18n.t("documents:uploader.linkFailed"));
-    }
-
-    await uploadFile({
-        url: upload.url,
-        method: upload.method,
-        headers: upload.headers,
-        file,
-        onProgress,
-    });
-
-    return upload.key;
-}
-
 /** The most PDFs uploaded together, so a stray folder's worth doesn't flood storage. */
 export const MAX_FILES_PER_DROP = 5;
-
-/** How long the finished list stays in view before `onFinished`. */
-const FINISHED_PAUSE_MS = 1500;
 
 interface PendingUpload {
     id: string;
     file: File;
     /** Why it won't be uploaded, if it won't. */
     refusal: string | null;
-    status: "pending" | "uploading" | "uploaded" | "failed";
-    progress: number;
-    error?: string;
 }
 
 function queued(file: File, maxBytes: number): PendingUpload {
-    return {
-        id: crypto.randomUUID(),
-        file,
-        refusal: fileRefusal(file, maxBytes),
-        status: "pending",
-        progress: 0,
-    };
+    return { id: crypto.randomUUID(), file, refusal: fileRefusal(file, maxBytes) };
 }
 
 function tooManyFiles(count: number): string {
@@ -168,14 +72,14 @@ function isSameFile(a: File, b: File): boolean {
 
 /**
  * The upload drawer's box: PDFs dropped on it or chosen collect in a list, where any can be
- * removed, and upload together once the button under the list is pressed.
+ * removed. Pressing the button under the list hands them to the upload tray, which sends them
+ * while people carry on.
  */
 export default function DocumentUpload({
     maxBytes,
     initialFiles = [],
     folders = [],
-    onUploaded,
-    onFinished,
+    onQueued,
 }: DocumentUploadProps) {
     const { t } = useTranslation("documents");
     const tooMany = initialFiles.length > MAX_FILES_PER_DROP;
@@ -186,9 +90,7 @@ export default function DocumentUpload({
     const [refusal, setRefusal] = useState<string | null>(() =>
         tooMany ? tooManyFiles(initialFiles.length) : null,
     );
-    const [phase, setPhase] = useState<"choosing" | "uploading" | "finished">("choosing");
     const [folderIds, setFolderIds] = useState<string[]>([]);
-    const started = phase !== "choosing";
     const uploadable = pending.filter((item) => item.refusal === null);
 
     function add(files: File[]) {
@@ -211,49 +113,17 @@ export default function DocumentUpload({
         setPending((items) => items.filter((item) => item.id !== id));
     }
 
-    function change(id: string, update: Partial<PendingUpload>) {
-        setPending((items) =>
-            items.map((item) => (item.id === id ? { ...item, ...update } : item)),
+    function upload() {
+        queueUploads(
+            uploadable.map((item) => item.file),
+            folderIds,
         );
-    }
-
-    async function uploadAll() {
-        // Files that can't be uploaded are left out, so the list shows only what's being sent.
-        setPending(uploadable);
-        setPhase("uploading");
-
-        let allUploaded = true;
-        for (const item of uploadable) {
-            change(item.id, { status: "uploading" });
-            try {
-                const key = await uploadDocument(item.file, folderIds, (progress) =>
-                    change(item.id, { progress }),
-                );
-                change(item.id, { status: "uploaded", progress: 100 });
-                onUploaded?.(key);
-            } catch (err) {
-                change(item.id, {
-                    status: "failed",
-                    error: err instanceof Error ? err.message : t("uploader.failed"),
-                });
-                allUploaded = false;
-            }
-        }
-
-        setPhase("finished");
-        // A failure keeps the drawer open, to show why.
-        if (allUploaded) window.setTimeout(() => onFinished?.(), FINISHED_PAUSE_MS);
+        onQueued?.();
     }
 
     return (
         <Stack gap="md">
-            <FileDropZone
-                p="lg"
-                disabled={started}
-                maxFiles={MAX_FILES_PER_DROP}
-                onFiles={add}
-                onRefuse={setRefusal}
-            >
+            <FileDropZone p="lg" maxFiles={MAX_FILES_PER_DROP} onFiles={add} onRefuse={setRefusal}>
                 {(dragging) => (
                     <Stack gap="md" align="center" ta="center">
                         <IconCloudUpload size={36} stroke={1.5} />
@@ -275,7 +145,6 @@ export default function DocumentUpload({
                                     {...buttonProps}
                                     leftSection={<IconFile size={16} />}
                                     variant="light"
-                                    disabled={started}
                                 >
                                     {t("uploader.choose")}
                                 </Button>
@@ -283,12 +152,11 @@ export default function DocumentUpload({
                         </FileButton>
 
                         {pending.length > 0 && (
-                            <Stack gap="sm" w="100%" ta="left">
+                            <Stack gap="sm" w="100%" ta="start">
                                 {pending.map((item) => (
                                     <PendingRow
                                         key={item.id}
                                         item={item}
-                                        removable={!started}
                                         onRemove={() => remove(item.id)}
                                     />
                                 ))}
@@ -307,12 +175,7 @@ export default function DocumentUpload({
                 >
                     <Stack gap="xs" mt="xs" mah={180} style={{ overflowY: "auto" }}>
                         {folders.map((folder) => (
-                            <Checkbox
-                                key={folder.id}
-                                value={folder.id}
-                                label={folder.name}
-                                disabled={started}
-                            />
+                            <Checkbox key={folder.id} value={folder.id} label={folder.name} />
                         ))}
                     </Stack>
                 </Checkbox.Group>
@@ -324,57 +187,27 @@ export default function DocumentUpload({
                 </Alert>
             )}
 
-            {phase === "finished" && pending.every((item) => item.status === "uploaded") && (
-                <Alert
-                    color="green"
-                    icon={<IconCheck size={16} />}
-                    title={t("uploader.uploadedTitle")}
-                >
-                    {t("uploader.uploadedBody")}
-                </Alert>
-            )}
-
-            {phase !== "finished" && (
-                <Button
-                    leftSection={<IconCloudUpload size={16} />}
-                    onClick={() => void uploadAll()}
-                    disabled={uploadable.length === 0}
-                    loading={phase === "uploading"}
-                >
-                    {uploadable.length === 0
-                        ? t("uploader.submit")
-                        : t("uploader.submitCount", { count: uploadable.length })}
-                </Button>
-            )}
+            <Button
+                leftSection={<IconCloudUpload size={16} />}
+                onClick={upload}
+                disabled={uploadable.length === 0}
+            >
+                {uploadable.length === 0
+                    ? t("uploader.submit")
+                    : t("uploader.submitCount", { count: uploadable.length })}
+            </Button>
         </Stack>
     );
 }
 
-function PendingRow({
-    item,
-    removable,
-    onRemove,
-}: {
-    item: PendingUpload;
-    removable: boolean;
-    onRemove: () => void;
-}) {
+function PendingRow({ item, onRemove }: { item: PendingUpload; onRemove: () => void }) {
     const { t } = useTranslation("documents");
-    const detail =
-        item.status === "uploading"
-            ? `${item.progress}%`
-            : item.status === "uploaded"
-              ? t("uploader.uploaded")
-              : formatBytes(item.file.size);
-    const problem = item.refusal ?? item.error;
 
     return (
         <Stack gap={4}>
             <Group justify="space-between" wrap="nowrap" gap="xs">
                 <Group gap={6} wrap="nowrap" miw={0}>
-                    {item.status === "uploaded" ? (
-                        <IconCheck size={14} color="var(--mantine-color-green-6)" />
-                    ) : problem ? (
+                    {item.refusal ? (
                         <IconAlertCircle size={14} color="var(--mantine-color-red-6)" />
                     ) : (
                         <IconFile size={14} />
@@ -385,25 +218,22 @@ function PendingRow({
                 </Group>
                 <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
                     <Text size="xs" c="dimmed">
-                        {detail}
+                        {formatBytes(item.file.size)}
                     </Text>
-                    {removable && (
-                        <ActionIcon
-                            variant="subtle"
-                            color="gray"
-                            size="sm"
-                            aria-label={t("uploader.remove", { name: item.file.name })}
-                            onClick={onRemove}
-                        >
-                            <IconX size={14} />
-                        </ActionIcon>
-                    )}
+                    <ActionIcon
+                        variant="subtle"
+                        color="gray"
+                        size="sm"
+                        aria-label={t("uploader.remove", { name: item.file.name })}
+                        onClick={onRemove}
+                    >
+                        <IconX size={14} />
+                    </ActionIcon>
                 </Group>
             </Group>
-            {item.status === "uploading" && <Progress value={item.progress} animated size="sm" />}
-            {problem && (
+            {item.refusal && (
                 <Text size="xs" c="red">
-                    {item.refusal ? t("uploader.wontUpload", { reason: item.refusal }) : problem}
+                    {t("uploader.wontUpload", { reason: item.refusal })}
                 </Text>
             )}
         </Stack>

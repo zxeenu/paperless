@@ -55,6 +55,7 @@ import PlatformBanner, {
 } from "@/components/PlatformBanner";
 import SearchSpotlight, { SearchTrigger } from "@/components/SearchSpotlight";
 import TimeZoneNotice from "@/components/TimeZoneNotice";
+import UploadTray from "@/components/UploadTray";
 import UserMenu from "@/components/UserMenu";
 import UserNotifications from "@/components/UserNotifications";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
@@ -635,6 +636,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                     {children}
                 </AppShell.Main>
             </AppShell>
+            <UploadTray />
         </>
     );
 }

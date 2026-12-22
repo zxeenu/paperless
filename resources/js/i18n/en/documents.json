@@ -62,7 +62,7 @@
     },
     "uploadDrawer": {
         "title": "Upload documents",
-        "intro": "Add up to {{count}} PDFs by dropping them on the box or choosing them, check the list, then upload."
+        "intro": "Add up to {{count}} PDFs by dropping them on the box or choosing them, check the list, then upload. They upload in a small window, so you can carry on while they do."
     },
     "uploader": {
         "notPdf": "Only PDF files can be uploaded.",
@@ -82,7 +82,6 @@
         "foldersLabel": "Add to folders",
         "foldersDescription": "Everyone who can see a folder can see and download what's in it.",
         "notAdded": "Not added",
-        "uploadedTitle": "Uploaded",
         "uploadedBody": "They're being checked, and appear in your documents once they're ready.",
         "submit": "Upload",
         "submitCount_one": "Upload {{count}} PDF",
@@ -138,5 +137,21 @@
         "approved": "Approved",
         "itsSignedCopy": "Its signed copy",
         "itsOriginal": "Its original"
+    },
+    "tray": {
+        "label": "Uploads",
+        "waiting": "Waiting",
+        "retry": "Try again",
+        "fold": "Fold",
+        "unfold": "Show uploads",
+        "close": "Close",
+        "stillUploading": "Close once they've uploaded",
+        "openDocuments": "Open documents",
+        "uploading_one": "Uploading: {{done}} of {{count}} done",
+        "uploading_other": "Uploading: {{done}} of {{count}} done",
+        "uploaded_one": "{{count}} PDF uploaded",
+        "uploaded_other": "{{count}} PDFs uploaded",
+        "failed_one": "{{count}} upload failed",
+        "failed_other": "{{count}} uploads failed"
     }
 }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Uploads now carry on in a small window you can drag out of the way, so you can keep working while they finish.
 - The home page's screenshots are new, and follow your light or dark mode. Open one to see what each step does, and use the arrow keys to move through them.
 - See how each notification looks in the app, by email and on Telegram, in every language, from Preview on the Notifications page.
 - Platform admins can send themselves test notifications in every language, in the app, by email and on Telegram, to check each one arrives, or send a sample of one kind of notification in the languages and on the channels they pick.

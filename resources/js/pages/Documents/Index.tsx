@@ -52,6 +52,7 @@ import i18n from "@/i18n";
 import { api } from "@/lib/api";
 import { downloadDocument, UPLOAD_HASH, UPLOAD_OPEN_DELAY_MS } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
+import { onUploaded } from "@/lib/uploads";
 import { url } from "@/lib/url";
 import { describeMissingBoxes, discardWorkflow, startWorkflow } from "@/lib/workflows";
 import type { components } from "@/types/api";
@@ -344,6 +345,9 @@ export default function Documents(props: PageProps) {
         workflowId: string | null;
         initial?: WorkflowBuilderValues;
     } | null>(null);
+
+    // Uploads carry on from the tray; the list shows each as it arrives.
+    useEffect(() => onUploaded(() => router.reload()), []);
 
     function closeUpload() {
         setUploadOpened(false);
@@ -746,8 +750,7 @@ export default function Documents(props: PageProps) {
                         maxBytes={props.max_upload_bytes}
                         initialFiles={droppedFiles}
                         folders={props.folders}
-                        onUploaded={() => router.reload()}
-                        onFinished={closeUpload}
+                        onQueued={closeUpload}
                     />
                 </Stack>
             </Drawer>
