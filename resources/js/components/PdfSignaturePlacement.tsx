@@ -12,6 +12,7 @@ import {
     Skeleton,
     Stack,
     Text,
+    Toolbar,
     Tooltip,
 } from "@mantine/core";
 import { useDebouncedValue, useMediaQuery } from "@mantine/hooks";
@@ -22,12 +23,14 @@ import {
     IconChevronRight,
     IconFileText,
     IconForms,
-    IconLayersOff,
+    IconLayoutSidebarLeftCollapse,
+    IconLayoutSidebarLeftExpand,
     IconMinus,
     IconPlus,
     IconPointer,
     IconResize,
     IconSquarePlus,
+    IconStack2,
     IconTrash,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
@@ -81,12 +84,17 @@ export interface SignatureField {
 
 interface PdfSignaturePlacementProps {
     documentId: string | number;
-    filename: string;
     signatories: PlacementSignatory[];
     fields: SignatureField[];
     onFieldsChange: (fields: SignatureField[]) => void;
     selectedSignatory: string | null;
     onSelectedSignatoryChange: (id: string | null) => void;
+    /** Brings the list of signatories into view, to choose someone else. */
+    onFindSignatory?: () => void;
+    /** Whether the signatories beside the editor are hidden, when they can be. */
+    signatoriesHidden?: boolean;
+    /** Hides or shows the signatories beside the editor; without it there's no such button. */
+    onToggleSignatories?: () => void;
 }
 
 export type BoxType = components["schemas"]["WorkflowFieldType"];
@@ -147,19 +155,36 @@ const BOX_SIZE_OPTIONS: { value: BoxSizeName; label: string }[] = [
     { value: "large", label: i18n.t("workflows:pdfSignaturePlacement.large") },
 ];
 
-const CURSOR_MODES: { value: CursorMode; label: string; icon: typeof IconPointer }[] = [
-    { value: "select", label: i18n.t("workflows:pdfSignaturePlacement.select"), icon: IconPointer },
+const CURSOR_MODES: {
+    value: CursorMode;
+    label: string;
+    /** The label on a phone's toolbar. */
+    short: string;
+    icon: typeof IconPointer;
+}[] = [
+    {
+        value: "select",
+        label: i18n.t("workflows:pdfSignaturePlacement.select"),
+        short: i18n.t("workflows:pdfSignaturePlacement.select"),
+        icon: IconPointer,
+    },
     {
         value: "add",
         label: i18n.t("workflows:pdfSignaturePlacement.placeOnPage"),
+        short: i18n.t("workflows:pdfSignaturePlacement.thisPage"),
         icon: IconSquarePlus,
     },
     {
         value: "add-all",
         label: i18n.t("workflows:pdfSignaturePlacement.placeOnAllPages"),
-        icon: IconLayersOff,
+        short: i18n.t("workflows:pdfSignaturePlacement.everyPage"),
+        icon: IconStack2,
     },
 ];
+
+// The colours boxes are drawn in on the page, repeated beside whose box the toolbar names.
+const PLACING_COLOR = "#2f9e44";
+const SELECTED_COLOR = "#e03131";
 
 type ContextMenuState = {
     x: number;
@@ -189,12 +214,14 @@ type CanvasTarget = {
 
 export default function PdfSignaturePlacement({
     documentId,
-    filename,
     signatories,
     fields,
     onFieldsChange,
     selectedSignatory,
     onSelectedSignatoryChange,
+    onFindSignatory,
+    signatoriesHidden = false,
+    onToggleSignatories,
 }: PdfSignaturePlacementProps) {
     const { t } = useTranslation("workflows");
 
@@ -754,7 +781,7 @@ export default function PdfSignaturePlacement({
                 {
                     key: "add-here-every-page",
                     label: t("pdfSignaturePlacement.addBoxHereOn"),
-                    icon: <IconLayersOff size={15} />,
+                    icon: <IconStack2 size={15} />,
                     disabled: () =>
                         !selectedSignatoryDetails &&
                         t("pdfSignaturePlacement.chooseASignatoryFirst"),
@@ -796,105 +823,258 @@ export default function PdfSignaturePlacement({
         },
     ];
 
+    /** Who the toolbar names: whose box is placed next, or whose box is selected. */
+    const target =
+        cursorMode === "select"
+            ? selectedField && {
+                  color: SELECTED_COLOR,
+                  label: t("pdfSignaturePlacement.selected", {
+                      name:
+                          signatories.find((item) => item.id === selectedField.signatoryId)?.name ??
+                          selectedField.label ??
+                          t("pdfSignaturePlacement.signatory"),
+                      kind: boxType(selectedField.type).noun,
+                  }),
+              }
+            : selectedSignatoryDetails
+              ? {
+                    color: PLACING_COLOR,
+                    label: t("pdfSignaturePlacement.placingFor", {
+                        name: selectedSignatoryDetails.name,
+                    }),
+                }
+              : { color: null, label: t("pdfSignaturePlacement.chooseASignatoryFirst") };
+
+    /** What each mode does, and how to use it with a mouse or by touch. */
+    const modeHints: Record<CursorMode, string> = touch
+        ? {
+              select: t("pdfSignaturePlacement.selectModeTapA"),
+              add: t("pdfSignaturePlacement.placeOnPageTap"),
+              "add-all": t("pdfSignaturePlacement.placeOnAllPages2"),
+          }
+        : {
+              select: t("pdfSignaturePlacement.selectModeClickA"),
+              add: t("pdfSignaturePlacement.placeOnPageThe"),
+              "add-all": t("pdfSignaturePlacement.placeOnAllPages3"),
+          };
+
+    const toolbar = documentReady ? (
+        <>
+            <Toolbar
+                aria-label={t("pdfSignaturePlacement.tools")}
+                radius="sm"
+                // Stays in reach while the page scrolls, on a strip of the page's colour that
+                // hides the document passing under it; a phone's screen is too small to give up.
+                pos={narrow ? undefined : "sticky"}
+                style={{
+                    top: "calc(var(--app-shell-header-offset, 0rem) + var(--mantine-spacing-xs))",
+                    zIndex: 3,
+                    boxShadow:
+                        "0 calc(-1 * var(--mantine-spacing-xs)) 0 var(--mantine-color-body), 0 0 0 4px var(--mantine-color-body)",
+                }}
+            >
+                {onToggleSignatories && (
+                    <Tooltip
+                        label={
+                            signatoriesHidden
+                                ? t("pdfSignaturePlacement.showSignatories")
+                                : t("pdfSignaturePlacement.hideSignatories")
+                        }
+                    >
+                        <Toolbar.Toggle
+                            onClick={onToggleSignatories}
+                            aria-expanded={!signatoriesHidden}
+                            aria-label={t("pdfSignaturePlacement.signatoriesBeside")}
+                        >
+                            {signatoriesHidden ? (
+                                <IconLayoutSidebarLeftExpand size={16} />
+                            ) : (
+                                <IconLayoutSidebarLeftCollapse size={16} />
+                            )}
+                        </Toolbar.Toggle>
+                    </Tooltip>
+                )}
+
+                {target && (
+                    <Tooltip
+                        label={t("pdfSignaturePlacement.showSignatories")}
+                        disabled={!onFindSignatory}
+                    >
+                        <Toolbar.Toggle
+                            autoWidth
+                            onClick={onFindSignatory}
+                            style={{ maxWidth: narrow ? "100%" : 320 }}
+                        >
+                            <Group gap={8} wrap="nowrap" miw={0}>
+                                {target.color ? (
+                                    <Box
+                                        w={12}
+                                        h={12}
+                                        style={{
+                                            flexShrink: 0,
+                                            borderRadius: 3,
+                                            border: `2px solid ${target.color}`,
+                                            background: `color-mix(in srgb, ${target.color} 18%, transparent)`,
+                                        }}
+                                    />
+                                ) : (
+                                    <IconAlertCircle
+                                        size={15}
+                                        color="var(--mantine-color-orange-filled)"
+                                        style={{ flexShrink: 0 }}
+                                    />
+                                )}
+                                <Text size="sm" fw={600} truncate>
+                                    {target.label}
+                                </Text>
+                            </Group>
+                        </Toolbar.Toggle>
+                    </Tooltip>
+                )}
+
+                <Toolbar.ToggleGroup
+                    type="single"
+                    value={cursorMode}
+                    onChange={(value) => value && setCursorMode(value as CursorMode)}
+                    aria-label={t("pdfSignaturePlacement.cursorMode")}
+                >
+                    {CURSOR_MODES.map(({ value, label, short, icon: Icon }) => (
+                        <Tooltip
+                            key={value}
+                            label={modeHints[value]}
+                            disabled={touch}
+                            multiline
+                            maw={300}
+                            openDelay={300}
+                        >
+                            <Toolbar.ToggleItem
+                                value={value}
+                                autoWidth
+                                aria-label={narrow ? label : undefined}
+                            >
+                                <Group gap={6} wrap="nowrap">
+                                    <Icon size={15} />
+                                    {narrow ? short : label}
+                                </Group>
+                            </Toolbar.ToggleItem>
+                        </Tooltip>
+                    ))}
+                </Toolbar.ToggleGroup>
+
+                {cursorMode !== "select" && (
+                    <Select
+                        size="xs"
+                        aria-label={t("pdfSignaturePlacement.newBoxType")}
+                        data={BOX_TYPES.map(({ value, label }) => ({ value, label }))}
+                        value={newBoxType}
+                        onChange={(value) => value && setNewBoxType(value as BoxType)}
+                        allowDeselect={false}
+                        w={150}
+                    />
+                )}
+
+                {cursorMode === "select" && selectedField && (
+                    <>
+                        <Select
+                            size="xs"
+                            aria-label={t("pdfSignaturePlacement.boxType")}
+                            data={BOX_TYPES.map(({ value, label }) => ({ value, label }))}
+                            value={selectedField.type}
+                            onChange={(value) =>
+                                value && updateField(selectedField.id, { type: value as BoxType })
+                            }
+                            allowDeselect={false}
+                            w={150}
+                        />
+                        {selectedField.type === "text" && (
+                            <Checkbox
+                                size="xs"
+                                label={t("pdfSignaturePlacement.mustBeFilledIn")}
+                                checked={selectedField.required}
+                                onChange={(event) =>
+                                    updateField(selectedField.id, {
+                                        required: event.currentTarget.checked,
+                                    })
+                                }
+                            />
+                        )}
+                        <Toolbar.Toggle
+                            autoWidth
+                            onClick={deleteSelectedField}
+                            c="red"
+                            disabled={selectedField.locked}
+                        >
+                            <Group gap={6} wrap="nowrap">
+                                <IconTrash size={15} />
+                                {t("pdfSignaturePlacement.deleteBox")}
+                            </Group>
+                        </Toolbar.Toggle>
+                    </>
+                )}
+
+                <Group gap={4} wrap="nowrap" ms="auto">
+                    <Toolbar.Toggle
+                        aria-label={t("pdfSignaturePlacement.zoomOut")}
+                        disabled={zoom <= 0.6}
+                        onClick={() => setZoom((value) => Math.max(0.6, value - 0.1))}
+                    >
+                        <IconMinus size={15} />
+                    </Toolbar.Toggle>
+                    <Text size="xs" c="dimmed" w={38} ta="center">
+                        {Math.round(zoom * 100)}%
+                    </Text>
+                    <Toolbar.Toggle
+                        aria-label={t("pdfSignaturePlacement.zoomIn")}
+                        disabled={zoom >= 1.8}
+                        onClick={() => setZoom((value) => Math.min(1.8, value + 0.1))}
+                    >
+                        <IconPlus size={15} />
+                    </Toolbar.Toggle>
+
+                    <Toolbar.Divider />
+
+                    <Toolbar.Toggle
+                        aria-label={t("pdfSignaturePlacement.previousPage")}
+                        disabled={pageNumber <= 1}
+                        onClick={() => setPageNumber((value) => Math.max(1, value - 1))}
+                    >
+                        <IconChevronLeft size={16} />
+                    </Toolbar.Toggle>
+                    <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                        {t(
+                            narrow
+                                ? "pdfSignaturePlacement.pageOfShort"
+                                : "pdfSignaturePlacement.pageOf",
+                            { page: pageNumber, total: pdf.numPages },
+                        )}
+                    </Text>
+                    <Toolbar.Toggle
+                        aria-label={t("pdfSignaturePlacement.nextPage")}
+                        disabled={pageNumber >= pdf.numPages}
+                        onClick={() => setPageNumber((value) => Math.min(pdf.numPages, value + 1))}
+                    >
+                        <IconChevronRight size={16} />
+                    </Toolbar.Toggle>
+                </Group>
+            </Toolbar>
+            {/* Touch has no hover to show each mode's tooltip, so the chosen one's stays in view. */}
+            {touch && (
+                <Text size="xs" c="dimmed" mt={6} px={2}>
+                    {modeHints[cursorMode]}
+                </Text>
+            )}
+        </>
+    ) : preparingDocument ? (
+        <Skeleton height={44} radius="sm" />
+    ) : (
+        <Text size="xs" c="dimmed">
+            {t("pdfSignaturePlacement.placementControlsAreUnavailable")}
+        </Text>
+    );
+
     return (
         <Stack gap="sm">
-            <Paper withBorder radius="sm" p="sm">
-                <Group justify="space-between" align="center" wrap="nowrap">
-                    <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
-                        <IconFileText size={17} />
-                        <Text size="sm" fw={500} lineClamp={1}>
-                            {filename}
-                        </Text>
-                    </Group>
-
-                    {documentReady ? (
-                        <Badge variant="light">
-                            {t("pdfSignaturePlacement.pageCount", { count: pdf.numPages })}
-                        </Badge>
-                    ) : (
-                        <Skeleton width={64} height={22} radius="xl" visible={preparingDocument} />
-                    )}
-                </Group>
-            </Paper>
-
-            <Paper withBorder radius="sm" p="sm">
-                {documentReady ? (
-                    <Group justify="space-between" align="center" wrap="nowrap" gap="xs">
-                        <Group gap={narrow ? 4 : "xs"} wrap="nowrap">
-                            <Tooltip label={t("pdfSignaturePlacement.zoomOut")}>
-                                <ActionIcon
-                                    variant="default"
-                                    aria-label={t("pdfSignaturePlacement.zoomOut")}
-                                    disabled={zoom <= 0.6}
-                                    onClick={() => setZoom((value) => Math.max(0.6, value - 0.1))}
-                                >
-                                    <IconMinus size={15} />
-                                </ActionIcon>
-                            </Tooltip>
-
-                            <Text size="xs" c="dimmed" w={42} ta="center">
-                                {Math.round(zoom * 100)}%
-                            </Text>
-
-                            <Tooltip label={t("pdfSignaturePlacement.zoomIn")}>
-                                <ActionIcon
-                                    variant="default"
-                                    aria-label={t("pdfSignaturePlacement.zoomIn")}
-                                    disabled={zoom >= 1.8}
-                                    onClick={() => setZoom((value) => Math.min(1.8, value + 0.1))}
-                                >
-                                    <IconPlus size={15} />
-                                </ActionIcon>
-                            </Tooltip>
-                        </Group>
-
-                        <Group gap={narrow ? 4 : 6} wrap="nowrap">
-                            <ActionIcon
-                                variant="default"
-                                aria-label={t("pdfSignaturePlacement.previousPage")}
-                                disabled={pageNumber <= 1}
-                                onClick={() => setPageNumber((value) => Math.max(1, value - 1))}
-                            >
-                                <IconChevronLeft size={16} />
-                            </ActionIcon>
-
-                            <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
-                                {t(
-                                    narrow
-                                        ? "pdfSignaturePlacement.pageOfShort"
-                                        : "pdfSignaturePlacement.pageOf",
-                                    { page: pageNumber, total: pdf.numPages },
-                                )}
-                            </Text>
-
-                            <ActionIcon
-                                variant="default"
-                                aria-label={t("pdfSignaturePlacement.nextPage")}
-                                disabled={pageNumber >= pdf.numPages}
-                                onClick={() =>
-                                    setPageNumber((value) => Math.min(pdf.numPages, value + 1))
-                                }
-                            >
-                                <IconChevronRight size={16} />
-                            </ActionIcon>
-                        </Group>
-                    </Group>
-                ) : (
-                    <Group justify="space-between" align="center">
-                        <Group gap="xs">
-                            <Skeleton circle height={30} />
-                            <Skeleton width={42} height={12} />
-                            <Skeleton circle height={30} />
-                        </Group>
-
-                        <Group gap={6}>
-                            <Skeleton circle height={30} />
-                            <Skeleton width={88} height={12} />
-                            <Skeleton circle height={30} />
-                        </Group>
-                    </Group>
-                )}
-            </Paper>
+            {toolbar}
 
             {error && (
                 <Alert
@@ -1255,173 +1435,6 @@ export default function PdfSignaturePlacement({
                     </Box>
                 )}
             </Box>
-
-            <Paper withBorder radius="sm" p="sm">
-                {documentReady ? (
-                    <Stack gap="sm">
-                        <Group justify="space-between" align="center" wrap="wrap">
-                            <Box>
-                                <Text size="sm" fw={600}>
-                                    {t("pdfSignaturePlacement.cursorMode")}
-                                </Text>
-
-                                <Text size="xs" c="dimmed">
-                                    {cursorMode === "select"
-                                        ? t("pdfSignaturePlacement.selectBoxesToMove")
-                                        : selectedSignatoryDetails
-                                          ? cursorMode === "add-all"
-                                              ? t(
-                                                    touch
-                                                        ? "pdfSignaturePlacement.tapOnceToPlace"
-                                                        : "pdfSignaturePlacement.clickOnceToPlace",
-                                                    {
-                                                        noun: boxType(newBoxType).noun,
-                                                        name: selectedSignatoryDetails.name,
-                                                    },
-                                                )
-                                              : t(
-                                                    touch
-                                                        ? "pdfSignaturePlacement.tapToPlace"
-                                                        : "pdfSignaturePlacement.clickToPlace",
-                                                    {
-                                                        noun: boxType(newBoxType).noun,
-                                                        name: selectedSignatoryDetails.name,
-                                                    },
-                                                )
-                                          : t("pdfSignaturePlacement.chooseASignatoryBefore")}
-                                </Text>
-                            </Box>
-
-                            <Group gap="xs" wrap="nowrap" w={narrow ? "100%" : undefined}>
-                                <Select
-                                    aria-label={t("pdfSignaturePlacement.newBoxType")}
-                                    data={BOX_TYPES.map(({ value, label }) => ({ value, label }))}
-                                    value={newBoxType}
-                                    onChange={(value) => value && setNewBoxType(value as BoxType)}
-                                    allowDeselect={false}
-                                    w={130}
-                                />
-                                <SegmentedControl
-                                    fullWidth={narrow}
-                                    orientation={narrow ? "vertical" : "horizontal"}
-                                    style={narrow ? { flex: 1 } : undefined}
-                                    value={cursorMode}
-                                    onChange={(value) => setCursorMode(value as CursorMode)}
-                                    data={CURSOR_MODES.map(({ value, label, icon: Icon }) => ({
-                                        value,
-                                        label: (
-                                            <Group gap={6} wrap="nowrap">
-                                                <Icon size={15} />
-                                                {label}
-                                            </Group>
-                                        ),
-                                    }))}
-                                />
-
-                                <Tooltip label={t("pdfSignaturePlacement.deleteSelectedBox")}>
-                                    <ActionIcon
-                                        color="red"
-                                        variant="light"
-                                        size="lg"
-                                        aria-label={t(
-                                            "pdfSignaturePlacement.deleteSelectedSignatureBox",
-                                        )}
-                                        disabled={cursorMode !== "select" || !selectedField}
-                                        onClick={deleteSelectedField}
-                                    >
-                                        <IconTrash size={17} />
-                                    </ActionIcon>
-                                </Tooltip>
-                            </Group>
-                        </Group>
-
-                        <Group justify="space-between" gap="xs">
-                            <Text size="xs" c="dimmed">
-                                {touch
-                                    ? cursorMode === "select"
-                                        ? t("pdfSignaturePlacement.selectModeTapA")
-                                        : cursorMode === "add-all"
-                                          ? t("pdfSignaturePlacement.placeOnAllPages2")
-                                          : t("pdfSignaturePlacement.placeOnPageTap")
-                                    : cursorMode === "select"
-                                      ? t("pdfSignaturePlacement.selectModeClickA")
-                                      : cursorMode === "add-all"
-                                        ? t("pdfSignaturePlacement.placeOnAllPages3")
-                                        : t("pdfSignaturePlacement.placeOnPageThe")}
-                            </Text>
-
-                            <Text size="xs" c="dimmed">
-                                {t("pdfSignaturePlacement.fieldCount", { count: fields.length })}
-                                {" · "}
-                                {t("pdfSignaturePlacement.onThisPage", {
-                                    count: currentFields.length,
-                                })}
-                            </Text>
-                        </Group>
-
-                        {selectedField && cursorMode === "select" && (
-                            <Group gap="md">
-                                <Text size="xs" c="dimmed">
-                                    {t("pdfSignaturePlacement.selected", {
-                                        name:
-                                            signatories.find(
-                                                (item) => item.id === selectedField.signatoryId,
-                                            )?.name ?? t("pdfSignaturePlacement.signatory"),
-                                        kind: boxType(selectedField.type).noun,
-                                    })}
-                                </Text>
-                                <Select
-                                    aria-label={t("pdfSignaturePlacement.boxType")}
-                                    size="xs"
-                                    data={BOX_TYPES.map(({ value, label }) => ({ value, label }))}
-                                    value={selectedField.type}
-                                    onChange={(value) =>
-                                        value &&
-                                        updateField(selectedField.id, { type: value as BoxType })
-                                    }
-                                    allowDeselect={false}
-                                    w={130}
-                                />
-                                {selectedField.type === "text" && (
-                                    <Checkbox
-                                        size="xs"
-                                        label={t("pdfSignaturePlacement.mustBeFilledIn")}
-                                        checked={selectedField.required}
-                                        onChange={(event) =>
-                                            updateField(selectedField.id, {
-                                                required: event.currentTarget.checked,
-                                            })
-                                        }
-                                    />
-                                )}
-                            </Group>
-                        )}
-                    </Stack>
-                ) : preparingDocument ? (
-                    <Stack gap="sm">
-                        <Group justify="space-between" align="center">
-                            <Box style={{ flex: 1 }}>
-                                <Skeleton height={14} width={110} mb={8} />
-                                <Skeleton height={12} width="75%" />
-                            </Box>
-
-                            <Group gap="xs">
-                                <Skeleton height={34} width={220} radius="sm" />
-                                <Skeleton height={34} width={34} radius="sm" />
-                            </Group>
-                        </Group>
-
-                        <Group justify="space-between">
-                            <Skeleton height={12} width="65%" />
-                            <Skeleton height={12} width={90} />
-                        </Group>
-                    </Stack>
-                ) : (
-                    <Text size="xs" c="dimmed">
-                        {t("pdfSignaturePlacement.placementControlsAreUnavailable")}
-                    </Text>
-                )}
-            </Paper>
         </Stack>
     );
 }

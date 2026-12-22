@@ -15,7 +15,12 @@ import {
     Title,
     Tooltip,
 } from "@mantine/core";
-import { type UseSplitterReturnValue, useLocalStorage, useMediaQuery } from "@mantine/hooks";
+import {
+    type UseSplitterReturnValue,
+    useLocalStorage,
+    useMediaQuery,
+    useReducedMotion,
+} from "@mantine/hooks";
 import {
     IconArrowLeft,
     IconCheck,
@@ -138,6 +143,16 @@ export default function SignaturePlacementPage({
         getInitialValueInEffect: false,
     });
     const splitter = useRef<UseSplitterReturnValue | null>(null);
+    const reduceMotion = useReducedMotion();
+
+    /** Shows the signatories, hidden or scrolled away, to choose whose boxes to place. */
+    function findSignatories() {
+        if (sideBySide && sidebarHidden) splitter.current?.expand(0);
+        window.document.querySelector("[data-signatories]")?.scrollIntoView({
+            behavior: reduceMotion ? "auto" : "smooth",
+            block: "start",
+        });
+    }
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
     const [starting, setStarting] = useState(false);
@@ -330,61 +345,6 @@ export default function SignaturePlacementPage({
                 </Badge>
             </Group>
 
-            <Paper withBorder radius="sm" p="sm">
-                <Group justify="space-between" align="center" gap="xs">
-                    <Group gap="xs" wrap="nowrap" style={{ flex: "1 1 320px", minWidth: 0 }}>
-                        <ThemeIcon variant="light" size="lg" style={{ flexShrink: 0 }}>
-                            <IconUsers size={17} />
-                        </ThemeIcon>
-                        <Box style={{ minWidth: 0 }}>
-                            <Text size="sm" fw={600}>
-                                {t("signaturePlacement.signaturePlacement")}
-                            </Text>
-                            <Text size="xs" c="dimmed" maw={760}>
-                                {touch
-                                    ? t("signaturePlacement.chooseWhoYouRe")
-                                    : t("signaturePlacement.chooseASignatoryIn")}
-                            </Text>
-                        </Box>
-                    </Group>
-                    <Group gap="xs">
-                        {sideBySide && (
-                            <Button
-                                size="xs"
-                                variant="default"
-                                leftSection={
-                                    sidebarHidden ? (
-                                        <IconLayoutSidebarLeftExpand size={16} />
-                                    ) : (
-                                        <IconLayoutSidebarLeftCollapse size={16} />
-                                    )
-                                }
-                                onClick={() => splitter.current?.toggleCollapse(0)}
-                            >
-                                {sidebarHidden
-                                    ? t("signaturePlacement.showSidebar")
-                                    : t("signaturePlacement.hideSidebar")}
-                            </Button>
-                        )}
-                        <Badge variant="light">
-                            {t("signaturePlacement.people", {
-                                length: assignedSignatories.length,
-                                length2: signatories.length,
-                            })}
-                        </Badge>
-                        <Badge
-                            variant="light"
-                            color={completedLevels.length === levels.length ? "teal" : "gray"}
-                        >
-                            {t("signaturePlacement.levels", {
-                                length: completedLevels.length,
-                                length2: levels.length,
-                            })}
-                        </Badge>
-                    </Group>
-                </Group>
-            </Paper>
-
             {sideBySide ? (
                 <Splitter
                     splitterRef={splitter}
@@ -405,6 +365,7 @@ export default function SignaturePlacementPage({
                     }}
                 >
                     <Splitter.Pane
+                        data-signatories
                         defaultSize={sidebarHidden ? "0px" : `${sidebarWidth}px`}
                         min={`${SIDEBAR_WIDTH.min}px`}
                         max={`${SIDEBAR_WIDTH.max}px`}
@@ -455,7 +416,9 @@ export default function SignaturePlacementPage({
                         >
                             <PdfSignaturePlacement
                                 documentId={document.id}
-                                filename={document.original_filename}
+                                onFindSignatory={findSignatories}
+                                signatoriesHidden={sidebarHidden}
+                                onToggleSignatories={() => splitter.current?.toggleCollapse(0)}
                                 signatories={signatories.map(({ id, name }) => ({ id, name }))}
                                 fields={fields}
                                 onFieldsChange={setFields}
@@ -466,7 +429,7 @@ export default function SignaturePlacementPage({
                     </Splitter.Pane>
                 </Splitter>
             ) : (
-                <Stack gap={12}>
+                <Stack gap={12} data-signatories>
                     <SignatureWorkflowSidebar
                         layout={sideBySide ? "side" : "stacked"}
                         levels={levels}
@@ -503,7 +466,7 @@ export default function SignaturePlacementPage({
                     >
                         <PdfSignaturePlacement
                             documentId={document.id}
-                            filename={document.original_filename}
+                            onFindSignatory={findSignatories}
                             signatories={signatories.map(({ id, name }) => ({ id, name }))}
                             fields={fields}
                             onFieldsChange={setFields}
@@ -517,12 +480,6 @@ export default function SignaturePlacementPage({
             {running && (
                 <Alert color="orange" title={t("signaturePlacement.savedBoxesCanT")}>
                     {t("signaturePlacement.thisWorkflowIsRunning2")}
-                </Alert>
-            )}
-
-            {!running && allPlacementComplete && (
-                <Alert color="teal" title={t("signaturePlacement.allSignatoriesHaveSignature")}>
-                    {t("signaturePlacement.everyPersonInThe")}
                 </Alert>
             )}
 

@@ -303,10 +303,6 @@ export default function SignatureWorkflowSidebar({
                 <Divider />
 
                 {levelList}
-
-                <Divider />
-
-                {placingFor}
             </Stack>
         </Paper>
     );

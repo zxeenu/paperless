@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Placing signature boxes is tidier: every tool is in one bar above the document that stays in reach as you scroll, and it names whose box you're placing or which box you've selected. Hover a mode to see how it works.
 - On a phone, a notice across the top that's too long to fit now scrolls past so you can read all of it. Tap the button beside it to stop it.
 - Drag the sidebar's edge to make it wider or narrower, or past its narrowest to fold it to icons.
 - When placing signature boxes, drag the line between the signatories and the document to resize them, or hide the signatories to give the document the whole width. In Dhivehi, dragging now goes the right way.
