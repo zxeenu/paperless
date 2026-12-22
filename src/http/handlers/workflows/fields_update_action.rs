@@ -8,9 +8,9 @@ use laravel::model::Relation as _;
 use laravel::model::create;
 use laravel::numeric::Decimal;
 use laravel::routing::Bound;
-use laravel::validation::{InvalidInput, ValidRequest, Validate};
+use laravel::validation::{InvalidInput, ValidRequest};
 use route_macros::put;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use super::review_page;
 use super::signature_placement_page::PlacementField;
@@ -28,14 +28,16 @@ use crate::notifications::{Notification, notify};
 /// by a hair, so allow that much.
 const PAGE_EDGE_TOLERANCE: f64 = 1e-6;
 
-#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
+#[laravel::input]
 #[validate(authenticated)]
+#[derive(laravel_openapi::schemars::JsonSchema)]
 pub struct UpdateFieldsRequest {
     #[validate(max_items(500))]
     pub fields: Vec<FieldInput>,
 }
 
-#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
+#[laravel::input]
+#[derive(laravel_openapi::schemars::JsonSchema)]
 pub struct FieldInput {
     pub participant_id: uuid::Uuid,
     #[validate(min_value(1))]

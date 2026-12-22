@@ -4,9 +4,8 @@ use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::model::Relation as _;
 use laravel::routing::Bound;
-use laravel::validation::{ValidRequest, Validate};
+use laravel::validation::ValidRequest;
 use route_macros::delete;
-use serde::Deserialize;
 
 use crate::events::workflows::WorkflowChanged;
 use crate::http::handlers::workflow_signatories;
@@ -28,7 +27,8 @@ pub struct RemoveMemberRequest {
     pub replacements: Vec<SignatoryReplacement>,
 }
 
-#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
+#[laravel::input]
+#[derive(laravel_openapi::schemars::JsonSchema)]
 pub struct SignatoryReplacement {
     /// Their place in the workflow, from `GET /users/{user}/pending-signatures`.
     pub participant_id: uuid::Uuid,

@@ -190,7 +190,8 @@ async fn only_the_creator_recalls_and_only_with_a_reason(app: Application) -> la
     recall(&app, &running, &running.owner, "   ")
         .header("Accept", "application/json")
         .await
-        .assert_status(422);
+        .assert_status(422)
+        .assert_invalid(&["reason"]);
 
     assert_eq!(reload(&running).await?.status, WorkflowStatus::Pending);
     assert_eq!(DocumentWorkflowRecall::query().count().await?, 0);
@@ -399,10 +400,15 @@ async fn organization_managers_set_the_recall_policy(app: Application) -> larave
         .assert_forbidden();
     update(&manager, json!({ "scope": "selected", "user_ids": [outsider.id] }))
         .await
-        .assert_status(422);
+        .assert_status(422)
+        .assert_invalid_messages(&[("user_ids", "Everyone chosen must be a member of the organization.")]);
     update(&manager, json!({ "scope": "selected", "user_ids": [] }))
         .await
-        .assert_status(422);
+        .assert_status(422)
+        .assert_invalid_messages(&[("user_ids", "Choose at least one member, or pick another option.")]);
+    update(&manager, json!({ "scope": "off", "user_ids": [outsider.id] }))
+        .await
+        .assert_invalid(&["user_ids"]);
     update(&manager, json!({ "scope": "selected", "user_ids": [member.id] }))
         .await
         .assert_redirect();

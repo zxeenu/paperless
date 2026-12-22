@@ -2,11 +2,11 @@ use laravel::Enum;
 use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
 use laravel::http::Json;
-use laravel::http::StatusCode;
+use laravel::http::{Request, StatusCode};
 use laravel::rate_limit::{self, Limit};
 use laravel::routing::Bound;
 use laravel::session::Session;
-use laravel::validation::{Valid, Validate};
+use laravel::validation::{Rule, Rules, Valid, ValidatesRequest};
 use route_macros::post;
 use serde::{Deserialize, Serialize};
 
@@ -28,7 +28,6 @@ pub enum DecisionKind {
 }
 
 #[laravel::input]
-#[validate(authenticated)]
 #[derive(schemars::JsonSchema)]
 pub struct DecisionRequest {
     #[validate(required)]
@@ -46,7 +45,24 @@ pub struct DecisionRequest {
     pub texts: Vec<TypedText>,
 }
 
-#[derive(Deserialize, Validate, schemars::JsonSchema)]
+impl ValidatesRequest for DecisionRequest {
+    async fn authorize(request: &Request) -> laravel::Result<bool> {
+        request.authenticated().await
+    }
+
+    async fn rules(&self, _request: &Request, rules: Rules) -> laravel::Result<Rules> {
+        Ok(match self.decision {
+            DecisionKind::Approve => rules,
+            DecisionKind::Reject => rules.field(
+                "reason",
+                [Rule::required().message(crate::tr!("workflows.giveAReasonForRejecting"))],
+            ),
+        })
+    }
+}
+
+#[laravel::input]
+#[derive(schemars::JsonSchema)]
 pub struct TypedText {
     pub field_id: uuid::Uuid,
     /// Kept to one line; see `MAX_TEXT_CHARS` for the most a box takes. Blank leaves it empty.
@@ -87,21 +103,10 @@ pub async fn handler(
 ) -> laravel::Result<Json<DecisionResponse>> {
     let decision = match request.decision {
         DecisionKind::Approve => Decision::Approve,
-        DecisionKind::Reject => {
-            let reason = request
-                .reason
-                .map(|reason| reason.trim().to_string())
-                .unwrap_or_default();
-
-            if reason.is_empty() {
-                laravel::abort!(
-                    StatusCode::UNPROCESSABLE_ENTITY,
-                    crate::tr!("workflows.giveAReasonForRejecting")
-                );
-            }
-
-            Decision::Reject { reason }
-        }
+        // `rules` requires a reason to reject.
+        DecisionKind::Reject => Decision::Reject {
+            reason: request.reason.unwrap_or_default(),
+        },
     };
 
     // Before asking who they are: no code is worth typing for a workflow that's finished.

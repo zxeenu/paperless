@@ -4,15 +4,16 @@
 use std::collections::{HashMap, HashSet};
 
 use laravel::db::sqlx::types::uuid;
-use laravel::validation::{InvalidInput, Validate};
-use serde::{Deserialize, Serialize};
+use laravel::validation::InvalidInput;
+use serde::Serialize;
 use serde_json::json;
 
 use crate::models::dynamic_tenant_config::MAX_SLA_DAYS;
 use crate::models::{DocumentWorkflowLevel, DocumentWorkflowParticipant, DynamicTenantConfig, TenantUser};
 
-#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
+#[laravel::input]
 #[validate(authenticated)]
+#[derive(laravel_openapi::schemars::JsonSchema)]
 pub struct SaveWorkflowRequest {
     #[validate(required, max_length(255))]
     pub name: String,
@@ -20,7 +21,8 @@ pub struct SaveWorkflowRequest {
     pub levels: Vec<SaveWorkflowLevel>,
 }
 
-#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
+#[laravel::input]
+#[derive(laravel_openapi::schemars::JsonSchema)]
 pub struct SaveWorkflowLevel {
     #[validate(required, max_length(255))]
     pub name: String,

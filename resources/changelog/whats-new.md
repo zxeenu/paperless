@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- When saving who needs approval to recall a workflow, the form now tells you under the member list why it couldn't save, such as when no one is chosen.
 - Search finds pages too: type part of a page's name, such as Users or Notifications, to go straight there, or use Go to a page at the top of the sidebar.
 - Placing signature boxes is tidier: every tool is in one bar above the document that stays in reach as you scroll, and it names whose box you're placing or which box you've selected. Hover a mode to see how it works.
 - On a phone, a notice across the top that's too long to fit now scrolls past so you can read all of it. Tap the button beside it to stop it.

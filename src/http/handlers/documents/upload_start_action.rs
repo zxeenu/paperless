@@ -5,24 +5,24 @@ use crate::text;
 use laravel::auth::Auth;
 use laravel::db;
 use laravel::db::sqlx::types::uuid;
-use laravel::http::StatusCode;
 use laravel::http::middleware::Throttle;
+use laravel::http::{Request, StatusCode};
 use laravel::rate_limit::Limit;
 use laravel::str;
 use laravel::{
     http::Json,
     model::create,
     time::Timestamp,
-    validation::{InvalidInput, ValidRequest, Validate},
+    validation::{Field, Rule, RuleError, Rules, ValidRequest, ValidatesRequest, ValidationRule, invalid},
 };
 use route_macros::post;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::collections::BTreeMap;
 
-#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
-#[validate(authenticated)]
+#[laravel::input]
+#[derive(laravel_openapi::schemars::JsonSchema)]
 pub struct UploadRequest {
-    #[validate(required, max_length(255))]
+    #[validate(required, max_length(255), Pdf)]
     pub original_filename: String,
     pub content_type: String,
     /// The file's size, checked against the platform's limit. The upload link is signed for
@@ -33,6 +33,47 @@ pub struct UploadRequest {
     #[serde(default)]
     #[validate(distinct)]
     pub folder_ids: Vec<uuid::Uuid>,
+}
+
+impl ValidatesRequest for UploadRequest {
+    async fn authorize(request: &Request) -> laravel::Result<bool> {
+        request.authenticated().await
+    }
+
+    async fn rules(&self, _request: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let max_bytes = DynamicPlatformConfig::max_pdf_upload_bytes().await?;
+
+        Ok(rules.field(
+            "size_bytes",
+            [
+                Rule::min_value(1).message(crate::tr!("documents.theFileIsEmpty")),
+                Rule::max_value(max_bytes)
+                    .message(crate::tr!("documents.pdfsCanBeAt", maxBytes = max_bytes / 1024 / 1024)),
+            ],
+        ))
+    }
+}
+
+/// A file name ending in `.pdf`, declared as `application/pdf` in `content_type`.
+struct Pdf;
+
+impl ValidationRule for Pdf {
+    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
+        let named_a_pdf = field
+            .value
+            .and_then(|value| value.as_str())
+            .is_some_and(text::names_a_pdf);
+        let declared_a_pdf = field
+            .get("content_type")
+            .and_then(|value| value.as_str())
+            .is_some_and(|content_type| content_type == "application/pdf");
+
+        if named_a_pdf && declared_a_pdf {
+            Ok(())
+        } else {
+            Err(field.reject(crate::tr!("documents.onlyPdfFilesCan")))
+        }
+    }
 }
 
 #[derive(Serialize, laravel_openapi::schemars::JsonSchema)]
@@ -77,27 +118,12 @@ pub async fn handler(
         }
     };
 
-    let mut errors = InvalidInput::new();
-    let max_bytes = DynamicPlatformConfig::max_pdf_upload_bytes().await?;
-    if request.content_type != "application/pdf" || !text::names_a_pdf(&request.original_filename) {
-        errors.add("original_filename", crate::tr!("documents.onlyPdfFilesCan"));
-    } else if request.size_bytes <= 0 {
-        errors.add("size_bytes", crate::tr!("documents.theFileIsEmpty"));
-    } else if request.size_bytes > max_bytes {
-        errors.add(
-            "size_bytes",
-            crate::tr!("documents.pdfsCanBeAt", maxBytes = max_bytes / 1024 / 1024),
-        );
-    }
     let folders = Folder::scoped(tenant.id)
         .filter(Folder::id.is_in(&request.folder_ids) & Folder::addable_by(tenant.id, user.id))
         .get()
         .await?;
     if folders.len() != request.folder_ids.len() {
-        errors.add("folder_ids", crate::tr!("documents.youCanOnlyAdd"));
-    }
-    if !errors.is_empty() {
-        return Err(errors.into());
+        invalid!(folder_ids => crate::tr!("documents.youCanOnlyAdd"));
     }
 
     let id = str::uuid();

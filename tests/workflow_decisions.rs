@@ -254,7 +254,11 @@ async fn rejecting_needs_a_reason_and_ends_the_workflow(app: Application) -> lar
         json!({ "decision": "reject", "reason": "  " }),
     )
     .await
-    .assert_status(422);
+    .assert_status(422)
+    .assert_invalid_messages(&[("reason", "Give a reason for rejecting.")]);
+    decide(&app, &running, &running.first, json!({ "decision": "reject" }))
+        .await
+        .assert_invalid(&["reason"]);
 
     decide(
         &app,

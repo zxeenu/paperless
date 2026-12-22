@@ -176,7 +176,8 @@ async fn only_admins_cancel_and_never_their_own_workflow(app: Application) -> la
         .assert_forbidden();
     cancel(&app, &running, &running.admin, "   ")
         .await
-        .assert_status(StatusCode::UNPROCESSABLE_ENTITY);
+        .assert_status(StatusCode::UNPROCESSABLE_ENTITY)
+        .assert_invalid(&["reason"]);
     assert_eq!(reload(&running).await?.status, WorkflowStatus::Pending);
 
     app.get(format!("/workflows/{}/approvals", running.workflow.id))

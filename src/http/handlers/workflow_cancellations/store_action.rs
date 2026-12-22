@@ -1,5 +1,4 @@
 use laravel::auth::{Authenticated, Authorizable};
-use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
 use laravel::validation::Valid;
@@ -39,15 +38,7 @@ pub async fn handler(
     workflow.ensure_exists()?;
     user.authorize(DocumentWorkflowPolicy::cancel, &workflow).await?;
 
-    let reason = input.reason.trim().to_string();
-    if reason.is_empty() {
-        laravel::abort!(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            crate::tr!("workflows.giveAReasonForCancelling")
-        );
-    }
-
-    cancel(workflow.id, &user, reason).await?;
+    cancel(workflow.id, &user, input.reason).await?;
 
     Ok(inertia
         .flash("message", Message::info(crate::tr!("workflows.theWorkflowIsCancelled")))

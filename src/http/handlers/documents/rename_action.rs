@@ -3,17 +3,18 @@ use laravel::db::sqlx::types::uuid;
 use laravel::http::Json;
 use laravel::http::StatusCode;
 use laravel::routing::Bound;
-use laravel::validation::{ValidRequest, Validate};
+use laravel::validation::ValidRequest;
 use route_macros::patch;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::http::middleware::{EnsureTenantOwnership, EnsureVersion, LockModel};
 use crate::models::User;
 use crate::models::{Document, DocumentPolicy};
 use crate::text;
 
-#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
+#[laravel::input]
 #[validate(authenticated)]
+#[derive(laravel_openapi::schemars::JsonSchema)]
 pub struct RenameDocumentRequest {
     #[validate(required, max_length(255))]
     pub original_filename: String,

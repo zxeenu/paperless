@@ -124,7 +124,7 @@ async fn uploads_must_be_pdfs_within_the_platforms_limit(app: Application) -> la
     upload("photo.png", "image/png", MB)
         .await
         .assert_status(422)
-        .assert_invalid(&["original_filename"]);
+        .assert_invalid_messages(&[("original_filename", "Only PDF files can be uploaded.")]);
     upload("photo.png", "application/pdf", MB)
         .await
         .assert_status(422)
@@ -132,7 +132,7 @@ async fn uploads_must_be_pdfs_within_the_platforms_limit(app: Application) -> la
     upload("empty.pdf", "application/pdf", 0)
         .await
         .assert_status(422)
-        .assert_invalid(&["size_bytes"]);
+        .assert_invalid_messages(&[("size_bytes", "The file is empty.")]);
 
     // 25 MB unless platform admins choose otherwise.
     upload("big.PDF", "application/pdf", 25 * MB).await.assert_created();
@@ -146,7 +146,7 @@ async fn uploads_must_be_pdfs_within_the_platforms_limit(app: Application) -> la
     upload("big.pdf", "application/pdf", 2 * MB + 1)
         .await
         .assert_status(422)
-        .assert_invalid(&["size_bytes"]);
+        .assert_invalid_messages(&[("size_bytes", "PDFs can be at most 2 MB.")]);
 
     Ok(())
 }

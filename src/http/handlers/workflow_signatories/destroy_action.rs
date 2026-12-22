@@ -1,6 +1,5 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
-use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::{Bound, Params};
 use laravel::validation::Valid;
@@ -46,18 +45,13 @@ pub async fn handler(
     user.authorize(DocumentWorkflowPolicy::change_signatories, &workflow)
         .await?;
 
-    let reason = input.reason.trim().to_string();
-    if reason.is_empty() {
-        laravel::abort!(StatusCode::UNPROCESSABLE_ENTITY, crate::tr!("workflows.giveAReasonFor"));
-    }
-
     let message = match input.replacement_user_id {
         Some(replacement) => {
-            replace(workflow.id, &user, participant_id, replacement, reason).await?;
+            replace(workflow.id, &user, participant_id, replacement, input.reason).await?;
             crate::tr!("workflows.signatoryReplaced")
         }
         None => {
-            remove(workflow.id, &user, participant_id, reason).await?;
+            remove(workflow.id, &user, participant_id, input.reason).await?;
             crate::tr!("workflows.signatoryRemoved")
         }
     };

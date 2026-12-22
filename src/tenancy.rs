@@ -2,7 +2,7 @@ use laravel::axum::extract::{FromRequestParts, OptionalFromRequestParts};
 use laravel::axum::http::request::Parts;
 use laravel::context;
 use laravel::db::sqlx::types::uuid;
-use laravel::http::StatusCode;
+use laravel::http::{Request, StatusCode};
 
 use crate::config::domains::Domains;
 use crate::models::{ConfigKey, DynamicTenantConfig, Tenant, TenantUser, User, UserCreationRequest};
@@ -12,6 +12,17 @@ use crate::models::{ConfigKey, DynamicTenantConfig, Tenant, TenantUser, User, Us
 /// outside an organization. Otherwise a domain that isn't an organization's is `404`.
 #[derive(Clone)]
 pub struct CurrentTenant(pub Tenant);
+
+impl CurrentTenant {
+    /// The organization `request` came to, for validation hooks (`ValidatesRequest::rules`), which
+    /// see the request rather than handler arguments.
+    pub fn of(request: &Request) -> laravel::Result<&Tenant> {
+        request
+            .extension::<Self>()
+            .map(|Self(tenant)| tenant)
+            .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))
+    }
+}
 
 impl<S: Send + Sync> FromRequestParts<S> for CurrentTenant {
     type Rejection = laravel::Error;

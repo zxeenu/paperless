@@ -35,6 +35,7 @@ export default function RecallApprovalForm({ policy }: { policy: RecallApproval 
     const [scope, setScope] = useState<Scope>(policy.scope);
     const [userIds, setUserIds] = useState<string[]>(policy.user_ids);
     const [saving, setSaving] = useState(false);
+    const [error, setError] = useState<string>();
 
     const changed =
         scope !== policy.scope ||
@@ -48,6 +49,8 @@ export default function RecallApprovalForm({ policy }: { policy: RecallApproval 
             {
                 preserveScroll: true,
                 onStart: () => setSaving(true),
+                onSuccess: () => setError(undefined),
+                onError: (errors) => setError(errors.user_ids),
                 onFinish: () => setSaving(false),
             },
         );
@@ -79,9 +82,13 @@ export default function RecallApprovalForm({ policy }: { policy: RecallApproval 
                         label: `${member.name} (${member.email})`,
                     }))}
                     value={userIds}
-                    onChange={setUserIds}
+                    onChange={(value) => {
+                        setUserIds(value);
+                        setError(undefined);
+                    }}
                     searchable
                     clearable
+                    error={error}
                 />
             )}
 

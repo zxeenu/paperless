@@ -10,7 +10,6 @@ use laravel::{
     routing::RouteModel,
     validation::Validate,
 };
-use serde::Deserialize;
 
 /// Ensures a request was made against the current version of a route-bound model.
 ///
@@ -34,7 +33,7 @@ pub struct EnsureVersion<T> {
     _model: PhantomData<fn() -> T>,
 }
 
-#[derive(Deserialize, Validate)]
+#[laravel::input]
 struct ExpectedVersion {
     #[validate(required)]
     version: Option<i64>,

@@ -1,8 +1,8 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
-use laravel::http::StatusCode;
+use laravel::http::Request;
 use laravel::inertia::{HttpResponse, Inertia};
-use laravel::validation::Valid;
+use laravel::validation::{Field, Rule, RuleError, Rules, Valid, ValidatesRequest, ValidationRule};
 use route_macros::put;
 
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
@@ -11,7 +11,6 @@ use crate::models::{RecallApprovalPolicy, RecallApprovalScope, TenantPolicy, Ten
 use crate::tenancy::CurrentTenant;
 
 #[laravel::input]
-#[validate(authenticated)]
 #[derive(schemars::JsonSchema)]
 pub struct UpdateRecallPolicyRequest {
     #[validate(required)]
@@ -20,6 +19,51 @@ pub struct UpdateRecallPolicyRequest {
     /// scopes, so switching back restores the list.
     #[validate(max_items(500), distinct)]
     pub user_ids: Vec<uuid::Uuid>,
+}
+
+impl ValidatesRequest for UpdateRecallPolicyRequest {
+    async fn authorize(request: &Request) -> laravel::Result<bool> {
+        request.authenticated().await
+    }
+
+    async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
+        let tenant = CurrentTenant::of(request)?;
+        let rules = rules.field("user_ids", [Rule::custom(MembersOf(tenant.id))]);
+
+        Ok(if self.scope == RecallApprovalScope::Selected {
+            rules.field(
+                "user_ids",
+                [Rule::required().message(crate::tr!("organization.chooseAtLeastOne"))],
+            )
+        } else {
+            rules
+        })
+    }
+}
+
+/// Every user id in the list belongs to a member of the organization.
+struct MembersOf(uuid::Uuid);
+
+impl ValidationRule for MembersOf {
+    async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
+        let user_ids: Vec<uuid::Uuid> = field
+            .value
+            .and_then(|value| value.as_array())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|value| value.as_str()?.parse().ok())
+            .collect();
+        let members = TenantUser::query()
+            .filter(TenantUser::tenant_id.eq(self.0) & TenantUser::user_id.is_in(&user_ids))
+            .count()
+            .await?;
+
+        if usize::try_from(members).is_ok_and(|members| members == user_ids.len()) {
+            Ok(())
+        } else {
+            Err(field.reject(crate::tr!("organization.everyoneChosenMustBe")))
+        }
+    }
 }
 
 /// Sets whose recalls need approval: nobody, everyone, or selected members.
@@ -37,21 +81,6 @@ pub async fn handler(
     Valid(request): Valid<UpdateRecallPolicyRequest>,
 ) -> laravel::Result<HttpResponse> {
     user.authorize(TenantPolicy::manage, ()).await?;
-
-    for &user_id in &request.user_ids {
-        if !TenantUser::is_member(tenant.id, user_id).await? {
-            laravel::abort!(
-                StatusCode::UNPROCESSABLE_ENTITY,
-                crate::tr!("organization.everyoneChosenMustBe")
-            );
-        }
-    }
-    if request.scope == RecallApprovalScope::Selected && request.user_ids.is_empty() {
-        laravel::abort!(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            crate::tr!("organization.chooseAtLeastOne")
-        );
-    }
 
     RecallApprovalPolicy::set(tenant.id, request.scope, &request.user_ids, user.id).await?;
 

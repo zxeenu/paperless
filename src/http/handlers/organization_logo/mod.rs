@@ -2,9 +2,8 @@ pub mod destroy_action;
 pub mod show_action;
 pub mod store_action;
 
-use laravel::http::{Json, StatusCode};
-use laravel::validation::{InvalidInput, Validate};
-use serde::Deserialize;
+use laravel::http::{Json, Request, StatusCode};
+use laravel::validation::{Rule, Rules, ValidatesRequest};
 
 use crate::downloads::Links;
 use crate::http::handlers::documents::upload_start_action::UploadResponse;
@@ -13,8 +12,8 @@ use crate::models::{Tenant, User};
 
 /// The logo about to be uploaded straight to storage. The file is checked again once it's there:
 /// it must really be an image of this type.
-#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
-#[validate(authenticated)]
+#[laravel::input]
+#[derive(laravel_openapi::schemars::JsonSchema)]
 pub struct StoreLogoRequest {
     /// `image/png`, `image/jpeg`, `image/gif`, `image/webp` or `image/bmp`. Not SVG, which can
     /// carry scripts.
@@ -23,24 +22,33 @@ pub struct StoreLogoRequest {
     pub size_bytes: i64,
 }
 
+impl ValidatesRequest for StoreLogoRequest {
+    async fn authorize(request: &Request) -> laravel::Result<bool> {
+        request.authenticated().await
+    }
+
+    async fn rules(&self, _request: &Request, rules: Rules) -> laravel::Result<Rules> {
+        Ok(rules
+            .field(
+                "content_type",
+                [Rule::one_of(LOGO_TYPES.iter().copied()).message(crate::tr!("organization.logosMustBePng"))],
+            )
+            .field(
+                "size_bytes",
+                [
+                    Rule::min_value(1).message(crate::tr!("organization.theImageIsEmpty")),
+                    Rule::max_value(MAX_LOGO_BYTES).message(crate::tr!("organization.logosCanBeAt")),
+                ],
+            ))
+    }
+}
+
 /// Records a pending logo for `tenant` and hands out where to upload it.
 pub async fn start_upload(
     tenant: &Tenant,
     request: &StoreLogoRequest,
     by: &User,
 ) -> laravel::Result<(StatusCode, Json<UploadResponse>)> {
-    let mut errors = InvalidInput::new();
-    if !LOGO_TYPES.contains(&request.content_type.as_str()) {
-        errors.add("content_type", crate::tr!("organization.logosMustBePng"));
-    } else if request.size_bytes <= 0 {
-        errors.add("size_bytes", crate::tr!("organization.theImageIsEmpty"));
-    } else if request.size_bytes > MAX_LOGO_BYTES {
-        errors.add("size_bytes", crate::tr!("organization.logosCanBeAt"));
-    }
-    if !errors.is_empty() {
-        return Err(errors.into());
-    }
-
     let logo = tenant.start_logo(&request.content_type, request.size_bytes, by).await?;
     // Storage keeps the type the upload declares, and the check compares the file with it.
     let upload = laravel::resolve::<Links>()

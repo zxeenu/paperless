@@ -8,40 +8,41 @@ use crate::{
     models::Document,
 };
 use laravel::http::StatusCode;
-use laravel::{
-    config::Section,
-    http::Json,
-    validation::{ValidRequest, Validate},
-};
+use laravel::{config::Section, http::Json, validation::ValidRequest};
 use route_macros::post;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
-#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
+#[laravel::input]
 #[validate(anyone)]
+#[derive(laravel_openapi::schemars::JsonSchema)]
 pub struct UploadEndRequest {
     #[serde(rename = "Records")]
     pub records: Vec<UploadEventRecord>,
 }
 
-#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
+#[laravel::input]
+#[derive(laravel_openapi::schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct UploadEventRecord {
     pub event_name: String,
     pub s3: S3Event,
 }
 
-#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
+#[laravel::input]
+#[derive(laravel_openapi::schemars::JsonSchema)]
 pub struct S3Event {
     pub bucket: S3Bucket,
     pub object: S3Object,
 }
 
-#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
+#[laravel::input]
+#[derive(laravel_openapi::schemars::JsonSchema)]
 pub struct S3Bucket {
     pub name: String,
 }
 
-#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
+#[laravel::input]
+#[derive(laravel_openapi::schemars::JsonSchema)]
 pub struct S3Object {
     pub key: String,
 }

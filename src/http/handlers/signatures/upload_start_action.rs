@@ -1,14 +1,12 @@
 use laravel::auth::Authenticated;
-use laravel::http::Json;
-use laravel::http::StatusCode;
 use laravel::http::middleware::Throttle;
+use laravel::http::{Json, Request, StatusCode};
 use laravel::model::create;
 use laravel::rate_limit::Limit;
 use laravel::str;
 use laravel::time::Timestamp;
-use laravel::validation::{InvalidInput, ValidRequest, Validate};
+use laravel::validation::{Rule, Rules, ValidRequest, ValidatesRequest};
 use route_macros::post;
-use serde::Deserialize;
 
 use crate::downloads::Links;
 use crate::http::handlers::documents::upload_start_action::UploadResponse;
@@ -17,12 +15,28 @@ use crate::listeners::signatures::MAX_SIGNATURE_BYTES;
 use crate::models::{Document, DocumentKind, User};
 use crate::tenancy::CurrentTenant;
 
-#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
-#[validate(authenticated)]
+#[laravel::input]
+#[derive(laravel_openapi::schemars::JsonSchema)]
 pub struct SignatureUploadRequest {
     /// The image's size, at most 1 MB. The upload link is signed for exactly this size, so
     /// storage refuses any other.
     pub size_bytes: i64,
+}
+
+impl ValidatesRequest for SignatureUploadRequest {
+    async fn authorize(request: &Request) -> laravel::Result<bool> {
+        request.authenticated().await
+    }
+
+    async fn rules(&self, _request: &Request, rules: Rules) -> laravel::Result<Rules> {
+        Ok(rules.field(
+            "size_bytes",
+            [
+                Rule::min_value(1).message(crate::tr!("signatures.theImageIsEmpty")),
+                Rule::max_value(MAX_SIGNATURE_BYTES).message(crate::tr!("signatures.yourSignatureMustBe")),
+            ],
+        ))
+    }
 }
 
 /// Starts uploading a signature image straight to storage.
@@ -42,16 +56,6 @@ pub async fn handler(
     CurrentTenant(tenant): CurrentTenant,
     request: ValidRequest<SignatureUploadRequest>,
 ) -> laravel::Result<(StatusCode, Json<UploadResponse>)> {
-    let mut errors = InvalidInput::new();
-    if request.size_bytes <= 0 {
-        errors.add("size_bytes", crate::tr!("signatures.theImageIsEmpty"));
-    } else if request.size_bytes > MAX_SIGNATURE_BYTES {
-        errors.add("size_bytes", crate::tr!("signatures.yourSignatureMustBe"));
-    }
-    if !errors.is_empty() {
-        return Err(errors.into());
-    }
-
     let key = Document::storage_key_for(tenant.id, &format!("signatures/{}.png", str::uuid()))?;
 
     let upload = laravel::resolve::<Links>()

@@ -1,15 +1,16 @@
 use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
 use laravel::http::Json;
-use laravel::validation::{ValidRequest, Validate};
+use laravel::validation::ValidRequest;
 use route_macros::post;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::models::{NotificationDelivery, User};
 use crate::tenancy::CurrentTenant;
 
-#[derive(Deserialize, Validate, schemars::JsonSchema)]
+#[laravel::input]
 #[validate(authenticated)]
+#[derive(schemars::JsonSchema)]
 pub struct MarkReadRequest {
     /// The notification to mark read; every unread one when left out.
     pub id: Option<uuid::Uuid>,

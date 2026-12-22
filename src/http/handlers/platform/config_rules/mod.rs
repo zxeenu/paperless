@@ -5,15 +5,13 @@
 pub mod destroy_action;
 pub mod update_action;
 
-use laravel::validation::Validate;
-use serde::Deserialize;
-
 use crate::models::RuleSetting;
 
 /// The value the platform sets, whether the organization may change it, and whether it sees the
 /// setting at all.
-#[derive(Deserialize, Validate, laravel_openapi::schemars::JsonSchema)]
+#[laravel::input]
 #[validate(authenticated)]
+#[derive(laravel_openapi::schemars::JsonSchema)]
 pub struct UpdateConfigRuleRequest {
     pub value: serde_json::Value,
     pub overridable: bool,
