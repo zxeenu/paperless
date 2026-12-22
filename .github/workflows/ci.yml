@@ -201,7 +201,10 @@ jobs:
 
             - name: Start the app
               run: |
-                  nohup npm run dev > dev.log 2>&1 &
+                  # `npm run dev` without regenerating the API types, which needs the `laravel` CLI.
+                  nohup npx concurrently --kill-others --names server,queue,schedule,reverb,vite \
+                      "npm run dev:server" "npm run dev:queue" "npm run dev:schedule" \
+                      "npm run dev:reverb" "npm run dev:vite" > dev.log 2>&1 &
                   for attempt in $(seq 1 90); do
                       curl -fsS -o /dev/null https://paperless.localhost/login && exit 0
                       sleep 2
