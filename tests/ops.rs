@@ -593,6 +593,7 @@ async fn email_delivery(
         title: "Your signature is needed",
         body: "Please sign.",
         path: None::<String>,
+        language: "en",
         next_attempt_at: (status == DeliveryStatus::Pending).then_some(due),
         last_error: (status == DeliveryStatus::Failed).then(|| "Mailer refused it".to_string()),
     })

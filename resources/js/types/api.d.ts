@@ -996,6 +996,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/platform/notification-tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["platform.notificationTests.storeAction.handler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/platform/notifications": {
         parameters: {
             query?: never;
@@ -3645,7 +3661,8 @@ export interface components {
             | "workflow_cancelled"
             | "signatories_changed"
             | "folder_owner_changed"
-            | "signature_reminder";
+            | "signature_reminder"
+            | "test";
         /** @description A notification type, for the lists' filters. */
         NotificationTypeOption: {
             value: components["schemas"]["NotificationType"];
@@ -4204,6 +4221,10 @@ export interface components {
             /** @description The person chosen, so the page can name them even without an organization chosen. */
             filtered_user?: components["schemas"]["Owner"] | null;
             type_options: components["schemas"]["NotificationTypeOption"][];
+            /** @description The organizations the admin belongs to, to send their test notifications in. */
+            test_organizations: components["schemas"]["TenantOption"][];
+            /** @description The languages tests are sent in, one notification each. */
+            test_languages: components["schemas"]["TestLanguage"][];
             /** Format: uint64 */
             current_page: number;
             /** Format: uint64 */
@@ -5041,6 +5062,28 @@ export interface components {
             /** Format: int64 */
             size_bytes: number;
         };
+        StoreNotificationTestRequest: {
+            /**
+             * Format: uuid
+             * @description The organization to send them in, one the admin belongs to.
+             */
+            tenant_id: string;
+            /**
+             * @description A sample of this type in its own words; the general test notification without one.
+             * @default null
+             */
+            type: components["schemas"]["NotificationType"] | null;
+            /**
+             * @description Language codes; every language Paperless writes in without them.
+             * @default null
+             */
+            languages: string[] | null;
+            /**
+             * @description Every channel without them.
+             * @default null
+             */
+            channels: components["schemas"]["NotificationChannel"][] | null;
+        };
         StoreRegistration: {
             name: string;
             /** Format: email */
@@ -5150,6 +5193,12 @@ export interface components {
             id: string;
             name: string;
             domain: string;
+        };
+        /** @description A language Paperless writes notifications in. */
+        TestLanguage: {
+            code: string;
+            /** @description In English, such as `Dhivehi`. */
+            name: string;
         };
         TwoFactorChallenge: {
             /** @description The six digits from the authenticator app. */
@@ -14888,6 +14937,120 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.notificationTests.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreNotificationTestRequest"];
+            };
+        };
         responses: {
             /** @description The request failed. */
             400: {

@@ -2,7 +2,7 @@ use laravel::db::sqlx::types::uuid;
 use laravel::mail;
 use laravel::queue::{Queueable, job};
 
-use crate::models::{DynamicTenantConfig, NotificationChannel, NotificationDelivery, SkipReason, TelegramAccount};
+use crate::models::{NotificationChannel, NotificationDelivery, SkipReason, TelegramAccount};
 use crate::notifications::outbox::{self, Failure};
 use crate::notifications::{self, NotificationEmail};
 use crate::telegram;
@@ -33,9 +33,7 @@ async fn send(delivery: &NotificationDelivery) -> Result<(), Failure> {
     let tenant = &*delivery.tenant;
     let user = &*delivery.user;
     let url = notifications::url_for(tenant, delivery.path.as_deref());
-    let language = DynamicTenantConfig::notification_language(tenant.id)
-        .await
-        .map_err(|error| Failure::Retry(error.to_string()))?;
+    let language = delivery.language.clone();
 
     match delivery.channel {
         NotificationChannel::Email => mail::to(user)

@@ -19,6 +19,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("title");
             table.text("body");
             table.string("path").nullable();
+            // What the title and body are written in, so an email's or Telegram message's own words
+            // match them even if the organization's language changes before it's sent.
+            table.string("language");
 
             table.timestamp("read_at").nullable();
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Platform admins can send themselves test notifications in every language, in the app, by email and on Telegram, to check each one arrives, or send a sample of one kind of notification in the languages and on the channels they pick.
 - The home page describes what Paperless does today, including search, live updates, signing on a phone and changing signatories while a workflow runs.
 - Dialogs and side panels look cleaner at the top, with room above their first line.
 - Uploading a document from the Workflows page slides the upload panel in, as it does from the overview.

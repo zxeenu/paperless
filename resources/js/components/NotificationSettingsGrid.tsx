@@ -2,6 +2,7 @@ import { router } from "@inertiajs/react";
 import {
     Anchor,
     Checkbox,
+    Group,
     Paper,
     ScrollArea,
     SimpleGrid,
@@ -10,13 +11,14 @@ import {
     Table,
     Text,
 } from "@mantine/core";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { EnglishText } from "@/components/EnglishText";
 import i18n from "@/i18n";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
-const CHANNEL_NAMES = {
+export const CHANNEL_NAMES = {
     in_app: "notificationSettingsGrid.channels.inApp",
     email: "notificationSettingsGrid.channels.email",
     telegram: "notificationSettingsGrid.channels.telegram",
@@ -143,9 +145,12 @@ function Cell({ item, level }: { item: Item; level: Level }) {
 export default function NotificationSettingsGrid({
     items,
     level,
+    rowAction,
 }: {
     items: Item[];
     level: Level;
+    /** Something to do with one notification type, at the end of its row. */
+    rowAction?: (type: Item["type"], label: string) => ReactNode;
 }) {
     const { t } = useTranslation("notifications");
 
@@ -182,6 +187,11 @@ export default function NotificationSettingsGrid({
                                 );
                             })}
                         </SimpleGrid>
+                        {rowAction && (
+                            <Group justify="flex-end" mt="sm">
+                                {rowAction(type.type, type.label)}
+                            </Group>
+                        )}
                     </Paper>
                 ))}
             </Stack>
@@ -197,6 +207,7 @@ export default function NotificationSettingsGrid({
                                         {label}
                                     </Table.Th>
                                 ))}
+                                {rowAction && <Table.Th w={1} />}
                             </Table.Tr>
                         </Table.Thead>
                         <Table.Tbody>
@@ -222,6 +233,11 @@ export default function NotificationSettingsGrid({
                                             </Table.Td>
                                         );
                                     })}
+                                    {rowAction && (
+                                        <Table.Td style={{ verticalAlign: "top" }}>
+                                            {rowAction(type.type, type.label)}
+                                        </Table.Td>
+                                    )}
                                 </Table.Tr>
                             ))}
                         </Table.Tbody>

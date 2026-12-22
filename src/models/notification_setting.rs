@@ -39,6 +39,9 @@ pub enum NotificationType {
     FolderOwnerChanged,
     /// Half of a level's SLA passed and the person, who signs in it, hasn't decided yet.
     SignatureReminder,
+    /// A platform admin sent it to themself to check every channel and language. Not in [`Self::ALL`],
+    /// so it's on no settings screen: settings don't apply to it.
+    Test,
 }
 
 impl NotificationType {
@@ -71,6 +74,7 @@ impl NotificationType {
             NotificationType::SignatoriesChanged => "signatories_changed",
             NotificationType::FolderOwnerChanged => "folder_owner_changed",
             NotificationType::SignatureReminder => "signature_reminder",
+            NotificationType::Test => "test",
         }
     }
 
@@ -92,6 +96,7 @@ impl NotificationType {
             NotificationType::SignatoriesChanged => "Signatories changed",
             NotificationType::FolderOwnerChanged => "Folder owner changed",
             NotificationType::SignatureReminder => "Your signature is still needed",
+            NotificationType::Test => "Test notification",
         }
     }
 
@@ -119,6 +124,7 @@ impl NotificationType {
             NotificationType::SignatureReminder => {
                 "Half of the time to sign a level you sign in has passed, and you haven't approved or rejected yet."
             }
+            NotificationType::Test => "A test you sent yourself from the platform's Notifications page.",
         }
     }
 

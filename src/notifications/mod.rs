@@ -101,14 +101,183 @@ pub async fn available_channels(tenant: Option<&Tenant>) -> laravel::Result<Vec<
 /// commit: the records roll back with it, inbox broadcasts go out only after, and the outbox
 /// sends email and Telegram once the relay finds them committed.
 pub async fn notify(tenant_id: uuid::Uuid, user_ids: &[uuid::Uuid], notification: Notification) -> laravel::Result<()> {
+    let language = DynamicTenantConfig::notification_language(tenant_id).await?;
+    deliver(
+        tenant_id,
+        user_ids,
+        &notification,
+        &language,
+        Settings::Apply,
+        &NotificationChannel::ALL,
+    )
+    .await
+}
+
+/// A test for a platform admin to send themself.
+pub struct Test<'a> {
+    /// The general test notification ([`NotificationType::Test`]), or a sample of another type in
+    /// its own words, filled with made-up values.
+    pub r#type: NotificationType,
+    /// Codes from [`crate::i18n::LANGUAGES`], one notification each.
+    pub languages: &'a [&'a str],
+    pub channels: &'a [NotificationChannel],
+}
+
+/// Sends `user` the test in each of its languages, on its channels, through the outbox like any
+/// other notification, so it shows the relay, the queue, the mailer and the bot all work.
+/// Settings don't apply; a channel that can't reach them (Telegram off, or not connected) is
+/// recorded as skipped, saying why.
+pub async fn send_test(tenant_id: uuid::Uuid, user: &User, test: Test<'_>) -> laravel::Result<()> {
+    let notification = sample(test.r#type, &user.name);
+    for language in test.languages {
+        deliver(
+            tenant_id,
+            &[user.id],
+            &notification,
+            language,
+            Settings::Ignore,
+            test.channels,
+        )
+        .await?;
+    }
+
+    Ok(())
+}
+
+/// `r#type` in the words it's sent in, with made-up values and `actor` as whoever acted. Where a
+/// type has several wordings, the most common one. It leads to the inbox, as there's nothing
+/// real to open.
+fn sample(r#type: NotificationType, actor: &str) -> Notification {
+    use NotificationType::*;
+
+    let workflow = "Sample workflow";
+    let level = "Level 1";
+    let reason = "This is a test.";
+    let (title, body) = match r#type {
+        Test => (
+            crate::text!("notifications.testTitle"),
+            crate::text!("notifications.testBody"),
+        ),
+        SignatureRequested => (
+            crate::text!("notifications.yourSignatureIsNeeded"),
+            crate::text!(
+                "notifications.askedYouToSign",
+                actor = actor,
+                filename = "sample.pdf",
+                levelName = level
+            ),
+        ),
+        SignatureReminder => (
+            crate::text!("notifications.yourSignatureIsStill"),
+            crate::text!(
+                "notifications.stillWaitingDays",
+                workflow = workflow,
+                levelName = level,
+                days = 3
+            ),
+        ),
+        WorkflowApproved => (
+            crate::text!("notifications.workflowApproved2"),
+            crate::text!("notifications.everyoneApproved2", workflow = workflow),
+        ),
+        WorkflowRejected => (
+            crate::text!("notifications.workflowRejected2"),
+            crate::text!(
+                "notifications.rejected2",
+                actor = actor,
+                workflow = workflow,
+                reason = reason
+            ),
+        ),
+        SignedCopyReady => (
+            crate::text!("notifications.signedCopyReady2"),
+            crate::text!("notifications.theSignedCopyOf", workflow = workflow),
+        ),
+        RecallRequested => (
+            crate::text!("notifications.aRecallNeedsYour"),
+            crate::text!(
+                "notifications.askedToRecall2",
+                actor = actor,
+                workflow = workflow,
+                reason = reason
+            ),
+        ),
+        RecallDecided => (
+            crate::text!("notifications.recallApproved"),
+            crate::text!("notifications.recallApprovedBody", actor = actor, workflow = workflow),
+        ),
+        WorkflowRecalled => (
+            crate::text!("notifications.workflowRecalled2"),
+            crate::text!(
+                "notifications.recalledSoItNo",
+                recalledBy = actor,
+                workflow = workflow,
+                reason = reason
+            ),
+        ),
+        UploadFailed => (
+            crate::text!("notifications.wasntUploaded2", filename = "sample.pdf"),
+            crate::text!("notifications.theUploadOfNever", filename = "sample.pdf"),
+        ),
+        WorkflowCancelled => (
+            crate::text!("notifications.workflowCancelled2"),
+            crate::text!(
+                "notifications.cancelledSoItNo",
+                actor = actor,
+                workflow = workflow,
+                reason = reason
+            ),
+        ),
+        SignatoriesChanged => (
+            crate::text!("notifications.youWereAddedAs"),
+            crate::text!(
+                "notifications.addedYouToYoull",
+                actor = actor,
+                workflow = workflow,
+                levelName = level
+            ),
+        ),
+        FolderOwnerChanged => (
+            crate::text!("notifications.isNowYours2", name = "Sample folder"),
+            crate::text!(
+                "notifications.gaveYouTheFolder",
+                by = actor,
+                name = "Sample folder",
+                previousOwner = actor
+            ),
+        ),
+    };
+
+    Notification {
+        r#type,
+        title,
+        body,
+        path: Some(crate::http::handlers::notifications::inbox_page::path()),
+    }
+}
+
+/// Whether people's notification settings decide which channels a notification goes out on.
+#[derive(PartialEq)]
+enum Settings {
+    Apply,
+    Ignore,
+}
+
+async fn deliver(
+    tenant_id: uuid::Uuid,
+    user_ids: &[uuid::Uuid],
+    notification: &Notification,
+    language: &str,
+    apply: Settings,
+    channels: &[NotificationChannel],
+) -> laravel::Result<()> {
     let mut user_ids = user_ids.to_vec();
     user_ids.sort();
     user_ids.dedup();
 
     let tenant = Tenant::find_or_fail(tenant_id).await?;
-    let language = DynamicTenantConfig::notification_language(tenant_id).await?;
-    let title = notification.title.in_language(&language);
-    let body = notification.body.in_language(&language);
+    let title = notification.title.in_language(language);
+    let body = notification.body.in_language(language);
     let users = User::query().filter(User::id.is_in(&user_ids)).get().await?;
     let members = TenantUser::query()
         .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.is_in(&user_ids))
@@ -137,9 +306,15 @@ pub async fn notify(tenant_id: uuid::Uuid, user_ids: &[uuid::Uuid], notification
             }
         };
 
-        for &channel in notification.r#type.channels() {
+        for &channel in notification
+            .r#type
+            .channels()
+            .iter()
+            .filter(|channel| channels.contains(channel))
+        {
             let resolved = settings.for_user(user.id, notification.r#type, channel);
-            let skip_reason = unreachable(channel).or((!resolved.enabled).then_some(SkipReason::Setting));
+            let turned_off = apply == Settings::Apply && !resolved.enabled;
+            let skip_reason = unreachable(channel).or(turned_off.then_some(SkipReason::Setting));
             let now = laravel::now();
             let status = match (skip_reason, channel) {
                 (Some(_), _) => DeliveryStatus::Skipped,
@@ -157,6 +332,7 @@ pub async fn notify(tenant_id: uuid::Uuid, user_ids: &[uuid::Uuid], notification
                 title: title.clone(),
                 body: body.clone(),
                 path: notification.path.clone(),
+                language: language,
                 next_attempt_at: (status == DeliveryStatus::Pending).then(|| now.clone()),
                 sent_at: (status == DeliveryStatus::Sent).then_some(now),
             })

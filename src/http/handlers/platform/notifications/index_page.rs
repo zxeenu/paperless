@@ -11,6 +11,8 @@ use crate::http::handlers::notifications::{
 };
 use crate::http::handlers::organization::Owner;
 use crate::http::handlers::platform::TenantOption;
+use crate::http::handlers::platform::notification_tests::organizations_of;
+use crate::models::Language;
 use crate::models::{NotificationChannel, NotificationDelivery, NotificationSettings, NotificationType, Tenant, User};
 use crate::notifications::available_channels;
 
@@ -41,6 +43,10 @@ pub struct PlatformNotificationsPageProps {
     /// The person chosen, so the page can name them even without an organization chosen.
     pub filtered_user: Option<Owner>,
     pub type_options: Vec<NotificationTypeOption>,
+    /// The organizations the admin belongs to, to send their test notifications in.
+    pub test_organizations: Vec<TenantOption>,
+    /// The languages tests are sent in, one notification each.
+    pub test_languages: Vec<TestLanguage>,
     pub current_page: u64,
     pub last_page: u64,
     pub per_page: u64,
@@ -55,7 +61,7 @@ pub struct PlatformNotificationsPageProps {
     query = PlatformNotificationsQuery
 )]
 pub async fn handler(
-    _admin: Authenticated<User>,
+    admin: Authenticated<User>,
     Query(filters): Query<PlatformNotificationsQuery>,
 ) -> laravel::Result<Page> {
     let settings = NotificationSettings::load(None, &[]).await?;
@@ -100,7 +106,36 @@ pub async fn handler(
             members,
             filtered_user,
             type_options: type_options(),
+            test_organizations: organizations_of(admin.id).await?,
+            test_languages: test_languages().await?,
             filters,
         },
     ))
+}
+
+/// A language Paperless writes notifications in.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct TestLanguage {
+    pub code: String,
+    /// In English, such as `Dhivehi`.
+    pub name: String,
+}
+
+/// The languages Paperless writes notifications in, English first.
+async fn test_languages() -> laravel::Result<Vec<TestLanguage>> {
+    let languages = Language::query().get().await?;
+
+    Ok(crate::i18n::LANGUAGES
+        .iter()
+        .map(|(code, _)| TestLanguage {
+            code: code.to_string(),
+            name: match *code {
+                Language::ENGLISH => "English".to_string(),
+                code => languages
+                    .iter()
+                    .find(|language| language.code == code)
+                    .map_or_else(|| code.to_string(), |language| language.name.clone()),
+            },
+        })
+        .collect())
 }

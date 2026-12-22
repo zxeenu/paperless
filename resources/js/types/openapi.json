@@ -10768,6 +10768,134 @@
                 }
             }
         },
+        "/platform/notification-tests": {
+            "post": {
+                "operationId": "platform.notificationTests.storeAction.handler",
+                "tags": ["StoreAction"],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreNotificationTestRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/platform/notifications": {
             "get": {
                 "operationId": "platform.notifications.indexPage.handler",
@@ -28822,6 +28950,11 @@
                         "type": "string",
                         "const": "signature_reminder",
                         "description": "Half of a level's SLA passed and the person, who signs in it, hasn't decided yet."
+                    },
+                    {
+                        "type": "string",
+                        "const": "test",
+                        "description": "A platform admin sent it to themself to check every channel and language. Not in [`Self::ALL`],\nso it's on no settings screen: settings don't apply to it."
                     }
                 ],
                 "description": "Everything Paperless notifies people about. Platform admins, organizations and members choose\nwhich of these go out, and where."
@@ -30218,6 +30351,20 @@
                             "$ref": "#/components/schemas/NotificationTypeOption"
                         }
                     },
+                    "test_organizations": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TenantOption"
+                        },
+                        "description": "The organizations the admin belongs to, to send their test notifications in."
+                    },
+                    "test_languages": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TestLanguage"
+                        },
+                        "description": "The languages tests are sent in, one notification each."
+                    },
                     "current_page": {
                         "type": "integer",
                         "format": "uint64",
@@ -30247,6 +30394,8 @@
                     "filters",
                     "members",
                     "type_options",
+                    "test_organizations",
+                    "test_languages",
                     "current_page",
                     "last_page",
                     "per_page",
@@ -32466,6 +32615,45 @@
                 "required": ["content_type", "size_bytes"],
                 "description": "The logo about to be uploaded straight to storage. The file is checked again once it's there:\nit must really be an image of this type."
             },
+            "StoreNotificationTestRequest": {
+                "type": "object",
+                "properties": {
+                    "tenant_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The organization to send them in, one the admin belongs to."
+                    },
+                    "type": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/NotificationType"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "A sample of this type in its own words; the general test notification without one.",
+                        "default": null
+                    },
+                    "languages": {
+                        "type": ["array", "null"],
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Language codes; every language Paperless writes in without them.",
+                        "default": null
+                    },
+                    "channels": {
+                        "type": ["array", "null"],
+                        "items": {
+                            "$ref": "#/components/schemas/NotificationChannel"
+                        },
+                        "description": "Every channel without them.",
+                        "default": null
+                    }
+                },
+                "required": ["tenant_id"]
+            },
             "StoreRegistration": {
                 "type": "object",
                 "properties": {
@@ -32757,6 +32945,20 @@
                 },
                 "required": ["id", "name", "domain"],
                 "description": "An organization, as lists and pickers show it."
+            },
+            "TestLanguage": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "In English, such as `Dhivehi`."
+                    }
+                },
+                "required": ["code", "name"],
+                "description": "A language Paperless writes notifications in."
             },
             "TwoFactorChallenge": {
                 "type": "object",

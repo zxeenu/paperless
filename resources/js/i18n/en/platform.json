@@ -154,7 +154,21 @@
         "allUsersTitle": "All users",
         "platformSettingsTitle": "Platform settings",
         "notificationsTitle": "Notifications",
-        "organizationsTitle": "Organizations"
+        "organizationsTitle": "Organizations",
+        "sendTestNotifications": "Send test notifications",
+        "testExplanation": "You'll get one in each language Paperless writes notifications in ({{languages}}), on every channel, through the outbox like any other notification, whatever your notification settings say:",
+        "testInApp": "In the app, in that organization's inbox",
+        "testEmail": "By email, to your own address",
+        "testTelegram": "On Telegram, if it's switched on for the platform and the organization and you've connected it. Otherwise it's listed as skipped, with the reason.",
+        "testOrganization": "Organization",
+        "testOrganizationDescription": "One you belong to. The tests are recorded there and appear in the list below as they're sent.",
+        "testNeedsAnOrganization": "Tests are sent within an organization, so join one first: a notification only reaches an organization's own members.",
+        "sendTests": "Send tests",
+        "sendASample": "Send a test of “{{name}}”",
+        "sampleExplanation": "You'll get this notification in its own words, with made-up values such as “Sample workflow”, once for each language you choose, on each channel you choose, whatever your notification settings say.",
+        "testLanguages": "Languages",
+        "testChannels": "Channels",
+        "testChannelsDescription": "Telegram reaches you only if it's switched on for the platform and the organization and you've connected it; otherwise it's listed as skipped."
     },
     "log": {
         "everyChangeToIn": "Every change to {{email}}, in every organization."

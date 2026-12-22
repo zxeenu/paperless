@@ -176,6 +176,7 @@ pub struct NotificationTypeOption {
 pub(crate) fn type_options() -> Vec<NotificationTypeOption> {
     NotificationType::ALL
         .into_iter()
+        .chain([NotificationType::Test])
         .map(|value| NotificationTypeOption {
             value,
             label: value.label().to_string(),

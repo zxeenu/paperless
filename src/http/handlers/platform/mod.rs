@@ -11,6 +11,7 @@ pub mod logs;
 pub mod memberships;
 pub mod notification_retries;
 pub mod notification_settings;
+pub mod notification_tests;
 pub mod notifications;
 pub mod permission_assignments;
 pub mod role_assignments;

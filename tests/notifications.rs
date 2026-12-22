@@ -480,3 +480,130 @@ async fn nothing_reaches_someone_outside_the_organization(_app: Application) -> 
 
     Ok(())
 }
+
+#[laravel::test]
+async fn platform_admins_send_themselves_a_test_in_every_language(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let tenant = Tenant::factory().create().await?;
+    let admin = User::factory()
+        .state(|user, _| user.role(UserRole::PlatformAdmin))
+        .create()
+        .await?;
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(admin.id)
+        .create()
+        .await?;
+    let elsewhere = Tenant::factory().create().await?;
+    let platform = laravel::config()
+        .section::<app::config::domains::Domains>()
+        .platform
+        .clone();
+    let send = |tenant_id: String| {
+        app.post("/platform/notification-tests")
+            .header("Host", &platform)
+            .acting_as(&admin)
+            .json(json!({ "tenant_id": tenant_id }))
+    };
+
+    // Only in an organization they belong to, where the deliveries can reach them.
+    send(elsewhere.id.to_string()).await.assert_invalid(&["tenant_id"]);
+    send(tenant.id.to_string()).await.assert_redirect();
+
+    let sent = NotificationDelivery::query()
+        .filter(NotificationDelivery::user_id.eq(admin.id))
+        .get()
+        .await?;
+    assert_eq!(sent.len(), 6, "one per language on each channel");
+    for (language, title) in [("en", "Test notification"), ("dv", "ޓެސްޓް ނޮޓިފިކޭޝަން")] {
+        let of = |channel| {
+            sent.iter()
+                .find(|delivery| delivery.language == language && delivery.channel == channel)
+                .expect("a delivery in each language on each channel")
+        };
+        assert!(sent.iter().all(|delivery| delivery.r#type == NotificationType::Test));
+        assert_eq!(of(NotificationChannel::InApp).status, DeliveryStatus::Sent);
+        assert_eq!(of(NotificationChannel::InApp).title, title);
+        // Email isn't on for this type by default; a test goes whatever the settings say.
+        assert_eq!(of(NotificationChannel::Email).status, DeliveryStatus::Pending);
+        assert_eq!(
+            of(NotificationChannel::Telegram).skip_reason,
+            Some(SkipReason::TelegramOff)
+        );
+    }
+
+    // Through the outbox, each email in its own language.
+    outbox::relay().await?;
+    for (language, subject) in [("en", "Test notification"), ("dv", "ޓެސްޓް ނޮޓިފިކޭޝަން")] {
+        mail.assert_sent_where::<NotificationEmail>(|email| {
+            email.has_to(admin.email.as_str()) && email.mailable().language == language && email.subject() == subject
+        });
+    }
+
+    // Never from someone who isn't a platform admin.
+    let member = member_of(&tenant).await?;
+    app.post("/platform/notification-tests")
+        .header("Host", &platform)
+        .acting_as(&member)
+        .json(json!({ "tenant_id": tenant.id }))
+        .await
+        .assert_forbidden();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn platform_admins_test_one_type_in_the_languages_and_channels_they_choose(
+    app: Application,
+) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let admin = User::factory()
+        .state(|user, _| user.role(UserRole::PlatformAdmin))
+        .create()
+        .await?;
+    TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(admin.id)
+        .create()
+        .await?;
+    let platform = laravel::config()
+        .section::<app::config::domains::Domains>()
+        .platform
+        .clone();
+    let send = |body: serde_json::Value| {
+        app.post("/platform/notification-tests")
+            .header("Host", &platform)
+            .acting_as(&admin)
+            .json(body)
+    };
+
+    send(json!({ "tenant_id": tenant.id, "type": "workflow_rejected", "languages": ["xx"], "channels": [] }))
+        .await
+        .assert_invalid(&["languages", "channels"]);
+    send(json!({ "tenant_id": tenant.id, "type": "workflow_rejected", "languages": ["dv"], "channels": ["email"] }))
+        .await
+        .assert_redirect();
+
+    let sent = NotificationDelivery::query()
+        .filter(NotificationDelivery::user_id.eq(admin.id))
+        .get()
+        .await?;
+    assert_eq!(sent.len(), 1, "only the language and channel chosen");
+    assert_eq!(sent[0].r#type, NotificationType::WorkflowRejected);
+    assert_eq!(sent[0].channel, NotificationChannel::Email);
+    assert_eq!(sent[0].language, "dv");
+    assert_eq!(sent[0].status, DeliveryStatus::Pending, "whatever the settings say");
+    // In the type's own words, with made-up values.
+    assert_eq!(
+        sent[0].body,
+        app::text!(
+            "notifications.rejected2",
+            actor = admin.name,
+            workflow = "Sample workflow",
+            reason = "This is a test."
+        )
+        .in_language("dv")
+    );
+
+    Ok(())
+}

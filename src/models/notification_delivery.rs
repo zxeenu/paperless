@@ -56,6 +56,9 @@ pub struct NotificationDelivery {
     pub body: String,
     /// Where it leads in the organization, such as `/workflows/{id}/approvals`.
     pub path: Option<String>,
+    /// The language the title and body are written in, which an email or Telegram message's
+    /// own words follow.
+    pub language: String,
 
     pub read_at: Option<Timestamp>,
 

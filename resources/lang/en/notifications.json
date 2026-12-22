@@ -39,5 +39,7 @@
     "youWereRemovedAs": "You were removed as a signatory",
     "yourSignatureBoxesOn": "Your signature boxes on “{{workflow}}” are placed, so you can sign it now.",
     "yourSignatureIsNeeded": "Your signature is needed",
-    "yourSignatureIsStill": "Your signature is still needed"
+    "yourSignatureIsStill": "Your signature is still needed",
+    "testBody": "You sent this from the platform's Notifications page to check that notifications reach you in English on this channel. Nothing needs doing.",
+    "testTitle": "Test notification"
 }
