@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import inertia from "@inertiajs/vite";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -11,6 +12,14 @@ export default defineConfig(({ mode }) => {
     const escapedDomain = domain.replaceAll(".", "\\.");
 
     return {
+        // `vp test`: components and logic in a simulated browser, beside the code they test.
+        test: {
+            include: ["resources/js/**/*.test.{ts,tsx}"],
+            environment: "jsdom",
+            setupFiles: ["resources/js/test/setup.ts"],
+            restoreMocks: true,
+        },
+        resolve: { alias: { "@": fileURLToPath(new URL("resources/js", import.meta.url)) } },
         lint: {
             ignorePatterns: ["public/**", "bootstrap/ssr/**", "storage/**", "target/**"],
             options: { denyWarnings: true, typeAware: true, typeCheck: true },

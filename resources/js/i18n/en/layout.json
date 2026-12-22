@@ -74,14 +74,14 @@
         "button": "Search",
         "placeholder": "Search by document or workflow ID, email, or document name",
         "hint": "Type at least two characters: a document or workflow ID, someone's email, or part of a document's name (workflow and folder names work too).",
-        "searching": "Searching…",
         "nothingFound": "Nothing you can open matches that.",
         "failed": "The search didn't work. Try again in a moment.",
         "documentDetails": "Document details",
         "kinds": {
             "document": "Documents",
             "workflow": "Workflows",
-            "folder": "Folders"
+            "folder": "Folders",
+            "page": "Pages"
         },
         "relation": {
             "id": "ID",
@@ -92,6 +92,7 @@
             "started_by": "Started by {{detail}}",
             "uploaded_by": "Uploaded by {{detail}}",
             "owner": "Owner: {{detail}}"
-        }
+        },
+        "goToPage": "Go to a page"
     }
 }

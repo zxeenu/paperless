@@ -23,6 +23,7 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - Lint Rust: `cargo clippy --all-targets`
 - Format Rust: `cargo fmt`
 - Typecheck frontend: `npm run types:check`
+- Test frontend: `npm test` (components and logic); `npm run e2e` (end to end against `npm run dev`, locally, and retakes the screenshots)
 - Lint/format frontend: `npm run check` / `npm run check:fix`
 - Build frontend assets: `npm run build` (or `npm run build:ssr` for SSR)
 
@@ -55,6 +56,7 @@ Load the relevant skill under `.agents/skills/` when working on these areas:
 - `auth-and-authorization` — Session/request authentication, auth pages, `#[policy]` structs, and permission checks.
 - `queues-and-workflows` — Queued jobs, durable workflows, events, listeners, and scheduled tasks.
 - `testing-laravel-rust-apps` — Writing feature tests, database/factory/seeder setup, faking subsystems, and testing jobs and scheduled code directly.
+- `testing-frontend` — Vitest component and logic tests beside the code, and the Playwright end-to-end tests in `e2e/` that also take the README's and landing page's screenshots.
 - `writing-pages` — Adding a page end to end: the `_page` handler and props, the React component, and the layout — a signed-in page inside `AppLayout`, or a public page listed in `PagesForNoLayout` in `resources/js/app.tsx`.
 - `settings-and-notifications` — Adding a setting or notification that organizations (and members) can choose and the platform can set or lock: `ConfigKey` with platform rules, `PlatformConfigKey`, `NotificationType` and `notify`, and when a feature flag fits instead.
 - `inertia-frontend` — Building Inertia v3 + React + TypeScript pages, forms, shared props, and Vite Plus assets.

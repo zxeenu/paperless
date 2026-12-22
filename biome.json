@@ -21,6 +21,9 @@
             "suspicious": {
                 "noShadowRestrictedNames": "off"
             }
+        },
+        "domains": {
+            "playwright": "none"
         }
     },
     "css": {
@@ -35,5 +38,15 @@
                 "organizeImports": "on"
             }
         }
-    }
+    },
+    "overrides": [
+        {
+            "includes": ["e2e/**"],
+            "linter": {
+                "domains": {
+                    "playwright": "recommended"
+                }
+            }
+        }
+    ]
 }

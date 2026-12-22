@@ -135,7 +135,7 @@ const processSteps: {
 type TourLanguage = "en" | "dv";
 
 /**
- * The same approval in both languages, taken by `scripts/screenshots.mjs`: the app's screens in
+ * The same approval in both languages, taken by the end-to-end tests (`e2e/`): the app's screens in
  * the page's colour scheme, the signed PDF's pages as they are.
  */
 const tourImage = (shown: TourLanguage, name: string, scheme?: "light" | "dark") =>

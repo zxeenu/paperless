@@ -34,14 +34,15 @@ const TEXT_KEYS = new Set([
 /** Names that stay as they are in every language. */
 const ALLOWED = new Set(["Paperless", "Telegram", "PDF", "PDFs", "UTC", "ID", "Mailpit"]);
 
-/** Skipped: generated types, and the translations themselves. */
-const SKIPPED = ["types/", "i18n/"];
+/** Skipped: generated types, the translations themselves, and tests, whose sample text isn't shown. */
+const SKIPPED = ["types/", "i18n/", "test/"];
+const TEST_FILE = /\.test\.tsx?$/;
 
 function files(directory) {
     return readdirSync(directory).flatMap((name) => {
         const path = join(directory, name);
         if (statSync(path).isDirectory()) return files(path);
-        return /\.tsx?$/.test(name) ? [path] : [];
+        return /\.tsx?$/.test(name) && !TEST_FILE.test(name) ? [path] : [];
     });
 }
 

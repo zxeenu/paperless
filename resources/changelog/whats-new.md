@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Search finds pages too: type part of a page's name, such as Users or Notifications, to go straight there, or use Go to a page at the top of the sidebar.
 - Placing signature boxes is tidier: every tool is in one bar above the document that stays in reach as you scroll, and it names whose box you're placing or which box you've selected. Hover a mode to see how it works.
 - On a phone, a notice across the top that's too long to fit now scrolls past so you can read all of it. Tap the button beside it to stop it.
 - Drag the sidebar's edge to make it wider or narrower, or past its narrowest to fold it to icons.

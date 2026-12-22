@@ -493,18 +493,27 @@ Check frontend types with:
 npm run types:check
 ```
 
-### Screenshots
+### Frontend tests
 
-The images in `docs/images` and `public/images` (used by the landing page) come from running one workflow, from upload to signed copy, against the local app in your installed Chrome (or set `CHROME_PATH` to another Chromium-based browser, such as `/snap/bin/chromium`):
+Components and logic are tested with Vitest, in a simulated browser, beside the code they test (`resources/js/**/*.test.tsx`). CI runs them:
 
 ```bash
-npm run dev                   # in another terminal
-node scripts/screenshots.mjs
+npm test             # once
+npm run test:watch   # again on every change
 ```
 
-It runs the workflow twice, in English and in Dhivehi, in an organization of its own, Kashikeyo Inc. (`https://kashikeyo.paperless.localhost`), which the first run makes. The requester and the two signatories are ordinary members (`nadha@`, `zahir@` and `shifa@kashikeyo.example`, password `password`); an admin, `office@kashikeyo.example`, only sets the organization up and is in no screenshot. The landing page is taken on the platform domain, `https://paperless.localhost` (`APP_URL`). Each run adds two documents and two workflows to your local database; `LANGUAGES=dv` (or `en`) runs one language only, as after a run that stopped partway.
+### End-to-end tests and screenshots
 
-Every screenshot, in both languages and with the whole finished landing page, also goes to `screenshots/`, which git ignores. `docs/images` has the English ones for this README, and `public/images/en` and `public/images/dv` the landing page's: the app's screens in `light/` and `dark/`, which the landing page picks by its own colour scheme, and the signed PDF's pages, which are paper in either. Dhivehi needs the development server: built assets always show English.
+The end-to-end tests (`e2e/`, Playwright) take one purchase request from upload to signed copy against the local app, as the people involved would, in English and then in Dhivehi, and check the landing page's tour. Along the way they take the screenshots in `docs/images` and `public/images` (used by the landing page). They run locally only, in your installed Chrome (or set `CHROME_PATH` to another Chromium-based browser, such as `/snap/bin/chromium`):
+
+```bash
+npm run dev     # in another terminal, with the queue worker
+npm run e2e
+```
+
+They run in an organization of their own, Kashikeyo Inc. (`https://kashikeyo.paperless.localhost`), which the first run makes. The requester and the two signatories are ordinary members (`nadha@`, `zahir@` and `shifa@kashikeyo.example`, password `password`); an admin, `office@kashikeyo.example`, only sets the organization up and is in no screenshot. The landing page is taken on the platform domain, `https://paperless.localhost` (`APP_URL`). Each run adds two documents and two workflows, which documents can't be deleted, so take the screenshots you mean to keep in a fresh database. `LANGUAGES=dv` (or `en`) runs one language only; `SCREENSHOTS=off` runs the tests without saving any.
+
+Every screenshot, in both languages and with the whole finished landing page, also goes to `screenshots/`, which git ignores, and a failed test leaves a trace in `test-results/` (`npx playwright show-trace …`). `docs/images` has the English ones for this README, and `public/images/en` and `public/images/dv` the landing page's: the app's screens in `light/` and `dark/`, which the landing page picks by its own colour scheme, and the signed PDF's pages, which are paper in either. Dhivehi needs the development server: built assets always show English.
 
 ## Email in production
 

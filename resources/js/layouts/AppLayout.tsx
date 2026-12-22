@@ -54,7 +54,11 @@ import PlatformBanner, {
     PLATFORM_BANNER_HEIGHT,
     usePlatformBanner,
 } from "@/components/PlatformBanner";
-import SearchSpotlight, { SearchTrigger } from "@/components/SearchSpotlight";
+import SearchSpotlight, {
+    PageSearchTrigger,
+    type SearchPage,
+    SearchTrigger,
+} from "@/components/SearchSpotlight";
 import TimeZoneNotice from "@/components/TimeZoneNotice";
 import UploadTray from "@/components/UploadTray";
 import UserMenu from "@/components/UserMenu";
@@ -469,9 +473,44 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         enabled: !isMobile,
     });
 
+    const labelOf = (item: NavigationItem) =>
+        item.labelKey ? t(`nav.${item.labelKey}`) : (item.name ?? "");
+
+    const workspaceNavigation = [
+        ...navigation.filter((item) => showFolders || item.href !== url.GET("/folders")),
+        ...(canViewUsers ? [usersNavigation] : []),
+        ...(canManageRoles ? [rolesNavigation] : []),
+        ...(canManageGroups ? [groupsNavigation] : []),
+    ];
+    const platformLinks = platformUrl
+        ? platformNavigation.map((item) => ({
+              ...item,
+              href: new URL(item.href, platformUrl).toString(),
+              external: true,
+          }))
+        : [];
+
+    // Every page the sidebar links to, for the search to go to by name.
+    const searchPages: SearchPage[] = [
+        [t("groups.workspace"), workspaceNavigation],
+        [t("groups.platformAdmin"), platformLinks],
+        [t("groups.organization"), organizationNavigation],
+        [t("groups.preferences"), preferences],
+        [t("groups.localTools"), localToolsNavigation],
+    ].flatMap(([group, items]) =>
+        (items as NavigationItem[]).map((item) => ({
+            label: labelOf(item),
+            group: group as string,
+            href: item.href,
+            icon: item.icon,
+            external: item.external,
+            newTab: item.newTab,
+        })),
+    );
+
     function renderNavLink(item: NavigationItem) {
         const Icon = item.icon;
-        const label = item.labelKey ? t(`nav.${item.labelKey}`) : (item.name ?? "");
+        const label = labelOf(item);
         const active =
             !item.external &&
             (item.exact ? currentUrl.split("?")[0] === item.href : isActive(currentUrl, item.href));
@@ -588,7 +627,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
 
                         {!onPlatform && (
                             <>
-                                <SearchSpotlight />
+                                <SearchSpotlight pages={searchPages} />
                                 <Box
                                     visibleFrom="sm"
                                     px="md"
@@ -623,6 +662,12 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                         mx={compact ? "-sm" : "-md"}
                         px={compact ? "sm" : "md"}
                     >
+                        {!onPlatform && (
+                            <Stack align={compact ? "center" : "stretch"} mb={compact ? 6 : "md"}>
+                                <PageSearchTrigger compact={compact} onOpen={close} />
+                            </Stack>
+                        )}
+
                         {/* The first group's divider would sit under nothing, so it gets none. */}
                         <Stack gap={compact ? 6 : 2} align={compact ? "center" : "stretch"}>
                             {!compact && (
@@ -631,29 +676,14 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                                 </Text>
                             )}
 
-                            {onPlatform
-                                ? platformNavigation.map(renderNavLink)
-                                : [
-                                      ...navigation.filter(
-                                          (item) =>
-                                              showFolders || item.href !== url.GET("/folders"),
-                                      ),
-                                      ...(canViewUsers ? [usersNavigation] : []),
-                                      ...(canManageRoles ? [rolesNavigation] : []),
-                                      ...(canManageGroups ? [groupsNavigation] : []),
-                                  ].map(renderNavLink)}
+                            {(onPlatform ? platformNavigation : workspaceNavigation).map(
+                                renderNavLink,
+                            )}
                         </Stack>
 
                         {!onPlatform &&
-                            platformUrl &&
-                            renderGroup(
-                                t("groups.platformAdmin"),
-                                platformNavigation.map((item) => ({
-                                    ...item,
-                                    href: new URL(item.href, platformUrl).toString(),
-                                    external: true,
-                                })),
-                            )}
+                            platformLinks.length > 0 &&
+                            renderGroup(t("groups.platformAdmin"), platformLinks)}
 
                         {!onPlatform &&
                             organizationNavigation.length > 0 &&

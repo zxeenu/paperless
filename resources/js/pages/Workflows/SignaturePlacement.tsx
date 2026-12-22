@@ -7,7 +7,6 @@ import {
     Center,
     Group,
     Loader,
-    Paper,
     Splitter,
     Stack,
     Text,
@@ -21,15 +20,7 @@ import {
     useMediaQuery,
     useReducedMotion,
 } from "@mantine/hooks";
-import {
-    IconArrowLeft,
-    IconCheck,
-    IconFileText,
-    IconLayoutSidebarLeftCollapse,
-    IconLayoutSidebarLeftExpand,
-    IconPlayerPlay,
-    IconUsers,
-} from "@tabler/icons-react";
+import { IconArrowLeft, IconCheck, IconFileText, IconPlayerPlay } from "@tabler/icons-react";
 import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import DocumentId from "@/components/DocumentId";
@@ -131,7 +122,6 @@ export default function SignaturePlacementPage({
     const [dirty, setDirty] = useState(false);
     // Side by side needs room for the sidebar and a readable page; below that they stack.
     const sideBySide = useMediaQuery("(min-width: 62em)", true);
-    const touch = useMediaQuery("(pointer: coarse)", false);
     const [sidebarWidth, setSidebarWidth] = useLocalStorage({
         key: "signature-placement.sidebar-width",
         defaultValue: SIDEBAR_WIDTH.default,
@@ -177,16 +167,6 @@ export default function SignaturePlacementPage({
     const assignedSignatories = useMemo(
         () => signatories.filter((person) => canSign.has(person.id)),
         [canSign, signatories],
-    );
-
-    const completedLevels = useMemo(
-        () =>
-            levels.filter(
-                (level) =>
-                    level.signatories.length > 0 &&
-                    level.signatories.every((id) => canSign.has(id)),
-            ),
-        [levels, canSign],
     );
 
     const allPlacementComplete =
