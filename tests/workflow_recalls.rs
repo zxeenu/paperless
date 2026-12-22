@@ -3,8 +3,9 @@
 
 use app::models::{
     Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowRecall, NotificationDelivery, NotificationType, PermissionName, RecallApprovalPolicy,
-    RecallApprovalScope, RecallStatus, Tenant, TenantUser, User, WorkflowLevelStatus, WorkflowStatus,
+    DocumentWorkflowRecall, NotificationDelivery, NotificationType, PermissionName, RecallApprovalMember,
+    RecallApprovalPolicy, RecallApprovalScope, RecallStatus, Tenant, TenantUser, User, WorkflowLevelStatus,
+    WorkflowStatus,
 };
 use app::testing::grant;
 use laravel::testing::TestRequest;
@@ -398,6 +399,10 @@ async fn organization_managers_set_the_recall_policy(app: Application) -> larave
     update(&member, json!({ "scope": "everyone", "user_ids": [] }))
         .await
         .assert_forbidden();
+    // Refused before validation, so it doesn't tell whether the id is a member's.
+    update(&member, json!({ "scope": "selected", "user_ids": [outsider.id] }))
+        .await
+        .assert_forbidden();
     update(&manager, json!({ "scope": "selected", "user_ids": [outsider.id] }))
         .await
         .assert_status(422)
@@ -406,9 +411,6 @@ async fn organization_managers_set_the_recall_policy(app: Application) -> larave
         .await
         .assert_status(422)
         .assert_invalid_messages(&[("user_ids", "Choose at least one member, or pick another option.")]);
-    update(&manager, json!({ "scope": "off", "user_ids": [outsider.id] }))
-        .await
-        .assert_invalid(&["user_ids"]);
     update(&manager, json!({ "scope": "selected", "user_ids": [member.id] }))
         .await
         .assert_redirect();
@@ -421,6 +423,40 @@ async fn organization_managers_set_the_recall_policy(app: Application) -> larave
         .equals("recall_approval.scope", "selected")
         .equals("recall_approval.user_ids", vec![member.id.to_string()])
         .equals("recall_approval.decider_count", 0_u64);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn members_who_leave_drop_out_of_the_recall_policy(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let manager = member_of(&tenant).await?;
+    let member = member_of(&tenant).await?;
+    grant(tenant.id, &manager, PermissionName::ManageOrganization).await?;
+    let update = |body: serde_json::Value| {
+        app.put("/organization/recall-policy")
+            .header("Host", &tenant.domain)
+            .header("Accept", "application/json")
+            .acting_as(&manager)
+            .json(body)
+    };
+
+    update(json!({ "scope": "selected", "user_ids": [member.id] }))
+        .await
+        .assert_redirect();
+    TenantUser::remove(tenant.id, member.id, manager.id).await?;
+    assert_eq!(RecallApprovalMember::scoped(tenant.id).count().await?, 0);
+
+    app.get("/organization")
+        .header("Host", &tenant.domain)
+        .acting_as(&manager)
+        .await
+        .assert_inertia()
+        .equals("recall_approval.user_ids", Vec::<String>::new());
+    // A form loaded before they left still sends them; switching scope saves all the same.
+    update(json!({ "scope": "off", "user_ids": [member.id] }))
+        .await
+        .assert_redirect();
 
     Ok(())
 }

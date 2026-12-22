@@ -1,4 +1,4 @@
-use laravel::auth::{Authenticated, Authorizable};
+use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
 use laravel::http::Request;
 use laravel::inertia::{HttpResponse, Inertia};
@@ -22,22 +22,28 @@ pub struct UpdateRecallPolicyRequest {
 }
 
 impl ValidatesRequest for UpdateRecallPolicyRequest {
+    // Before validation, so only managers learn whether the ids they send are members.
     async fn authorize(request: &Request) -> laravel::Result<bool> {
-        request.authenticated().await
+        request.authorize(TenantPolicy::manage, ()).await?;
+
+        Ok(true)
     }
 
+    /// The list only counts while the scope is `selected`; otherwise it's kept as sent, so
+    /// someone who has left since doesn't stop the organization switching scope.
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
+        if self.scope != RecallApprovalScope::Selected {
+            return Ok(rules);
+        }
         let tenant = CurrentTenant::of(request)?;
-        let rules = rules.field("user_ids", [Rule::custom(MembersOf(tenant.id))]);
 
-        Ok(if self.scope == RecallApprovalScope::Selected {
-            rules.field(
-                "user_ids",
-                [Rule::required().message(crate::tr!("organization.chooseAtLeastOne"))],
-            )
-        } else {
-            rules
-        })
+        Ok(rules.field(
+            "user_ids",
+            [
+                Rule::required().message(crate::tr!("organization.chooseAtLeastOne")),
+                Rule::custom(MembersOf(tenant.id)),
+            ],
+        ))
     }
 }
 
@@ -80,8 +86,6 @@ pub async fn handler(
     inertia: Inertia,
     Valid(request): Valid<UpdateRecallPolicyRequest>,
 ) -> laravel::Result<HttpResponse> {
-    user.authorize(TenantPolicy::manage, ()).await?;
-
     RecallApprovalPolicy::set(tenant.id, request.scope, &request.user_ids, user.id).await?;
 
     Ok(inertia
