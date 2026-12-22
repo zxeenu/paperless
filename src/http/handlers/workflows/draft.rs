@@ -146,7 +146,7 @@ pub async fn snapshot(tenant_id: uuid::Uuid, workflow_id: uuid::Uuid) -> laravel
         .iter()
         .map(|level| LevelSnapshot {
             level: level.level,
-            name: level.name.clone().unwrap_or_else(|| format!("Level {}", level.level)),
+            name: level.display_name(),
             sla_days: level.sla_days,
             signatories: participants
                 .iter()

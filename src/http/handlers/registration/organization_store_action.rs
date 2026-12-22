@@ -3,7 +3,7 @@ use laravel::hash::PasswordHash;
 use laravel::inertia::Inertia;
 use laravel::model::create;
 use laravel::prelude::*;
-use laravel::validation::{InvalidInput, ValidRequest};
+use laravel::validation::{InvalidInput, ValidRequest, invalid};
 use route_macros::post;
 use serde_json::json;
 
@@ -53,14 +53,13 @@ impl StoreRegistrationOrganization {
         if self.dhivehi != Some(true) {
             return Ok(None);
         }
-        let mut errors = InvalidInput::new();
         if !Language::enabled_codes().await?.iter().any(|code| code == DHIVEHI) {
-            errors.add("dhivehi", crate::tr!("registration.dhivehiIsntAvailable"));
-            return Err(errors.into());
+            invalid!("dhivehi" => crate::tr!("registration.dhivehiIsntAvailable"));
         }
 
         let organization_name = text::clean_line(self.organization_name_dv.as_deref().unwrap_or_default());
         let your_name = text::clean_line(self.your_name_dv.as_deref().unwrap_or_default());
+        let mut errors = InvalidInput::new();
         if organization_name.is_empty() {
             errors.add(
                 "organization_name_dv",
@@ -120,9 +119,7 @@ pub async fn handler(
     let dhivehi = form.dhivehi().await?;
 
     if let Some(problem) = subdomain_problem(&subdomain).await? {
-        let mut errors = InvalidInput::new();
-        errors.add("name", problem);
-        return Err(errors.into());
+        invalid!("name" => problem);
     }
 
     // The address was free when the sign-up started, but someone may have taken it since.
@@ -187,35 +184,17 @@ pub async fn handler(
 }
 
 async fn set_up_dhivehi(tenant: &Tenant, user: &User, dhivehi: &Dhivehi) -> laravel::Result<()> {
-    let mode = |chosen: bool| {
-        json!(
-            if chosen {
-                LanguageMode::Both
-            } else {
-                LanguageMode::English
-            }
-            .name()
-        )
-    };
-
     DynamicTenantConfig::set(tenant.id, ConfigKey::ExtraLanguages, json!([DHIVEHI]), user.id).await?;
-    DynamicTenantConfig::set(tenant.id, ConfigKey::AuditTrailMode, mode(dhivehi.audit_trail), user.id).await?;
+    let audit_trail_mode = mode_if(dhivehi.audit_trail, LanguageMode::Both);
+    DynamicTenantConfig::set(tenant.id, ConfigKey::AuditTrailMode, audit_trail_mode, user.id).await?;
     DynamicTenantConfig::set(tenant.id, ConfigKey::AuditTrailLanguage, json!(DHIVEHI), user.id).await?;
-    DynamicTenantConfig::set(
-        tenant.id,
-        ConfigKey::NotificationMode,
-        json!(
-            if dhivehi.notifications {
-                LanguageMode::Language
-            } else {
-                LanguageMode::English
-            }
-            .name()
-        ),
-        user.id,
-    )
-    .await?;
+    let notification_mode = mode_if(dhivehi.notifications, LanguageMode::Language);
+    DynamicTenantConfig::set(tenant.id, ConfigKey::NotificationMode, notification_mode, user.id).await?;
     DynamicTenantConfig::set(tenant.id, ConfigKey::NotificationLanguage, json!(DHIVEHI), user.id).await?;
     TenantAlias::set(tenant.id, DHIVEHI, Some(&dhivehi.organization_name)).await?;
     UserAlias::set(user.id, DHIVEHI, Some(&dhivehi.your_name)).await
+}
+
+fn mode_if(chosen: bool, mode: LanguageMode) -> serde_json::Value {
+    json!(if chosen { mode } else { LanguageMode::English }.name())
 }

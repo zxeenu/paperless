@@ -106,14 +106,27 @@ impl DocumentWorkflowAuditLog {
         action: &str,
         metadata: Option<serde_json::Value>,
     ) -> laravel::Result<Self> {
+        Self::record_about(workflow, actor, action, "document_workflow", workflow.id, metadata).await
+    }
+
+    /// Records that `actor` did `action` in the workflow to its `subject_type` row `subject_id`,
+    /// such as a level or a signatory.
+    pub async fn record_about(
+        workflow: &DocumentWorkflow,
+        actor: &User,
+        action: &str,
+        subject_type: &str,
+        subject_id: uuid::Uuid,
+        metadata: Option<serde_json::Value>,
+    ) -> laravel::Result<Self> {
         create!(DocumentWorkflowAuditLog {
             document_workflow_id: workflow.id,
             tenant_id: workflow.tenant_id,
             actor_type: AuditActorType::User,
             user_id: Some(actor.id),
             action: action,
-            subject_type: Some("document_workflow"),
-            subject_id: Some(workflow.id),
+            subject_type: Some(subject_type),
+            subject_id: Some(subject_id),
             metadata: metadata,
         })
         .await

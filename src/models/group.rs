@@ -1,6 +1,7 @@
 use laravel::auth::{Access, policy};
 use laravel::db::Condition;
 use laravel::db::sqlx::types::uuid;
+use laravel::http::StatusCode;
 use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use model_macros::tenant_owned;
@@ -46,6 +47,11 @@ impl Group {
             .select_column(GroupMember::group_id);
 
         Group::active_in(tenant_id) & Group::id.is_in(memberships)
+    }
+
+    /// Deleted groups are treated as if they didn't exist.
+    pub fn ensure_exists(&self) -> laravel::Result<()> {
+        laravel::abort_if(self.deleted_at.is_some(), StatusCode::NOT_FOUND)
     }
 
     pub async fn soft_delete(&mut self, by_user_id: uuid::Uuid) -> laravel::Result<()> {

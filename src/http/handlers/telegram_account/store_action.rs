@@ -1,6 +1,6 @@
 use laravel::auth::Authenticated;
 use laravel::inertia::{HttpResponse, Inertia};
-use laravel::validation::{InvalidInput, ValidRequest};
+use laravel::validation::{ValidRequest, invalid};
 use route_macros::post;
 
 use super::connectable_bot;
@@ -40,9 +40,7 @@ pub async fn handler(
             .chars()
             .all(|character| character.is_ascii_alphanumeric() || character == '_');
     if !valid {
-        let mut errors = InvalidInput::new();
-        errors.add("username", crate::tr!("settings.thatIsntATelegram"));
-        return Err(errors.into());
+        invalid!("username" => crate::tr!("settings.thatIsntATelegram"));
     }
 
     TelegramAccount::start(user.id, &username).await?;

@@ -10,7 +10,7 @@ use serde::Serialize;
 
 use crate::models::{
     Document, DocumentKind, DocumentPolicy, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowPolicy, Folder, FolderDocument, TenantUser, User, WorkflowStatus,
+    DocumentWorkflowPolicy, Folder, FolderDocument, User, WorkflowStatus,
 };
 use crate::tenancy::CurrentTenant;
 
@@ -109,6 +109,14 @@ impl Found {
 
     fn take(&mut self, id: uuid::Uuid) -> Vec<SearchMatch> {
         self.matches.remove(&id).unwrap_or_default()
+    }
+
+    /// Puts what was loaded for the found IDs back in the order they were found.
+    fn in_order<T>(&self, mut rows: Vec<T>, id: impl Fn(&T) -> uuid::Uuid) -> Vec<T> {
+        let position: HashMap<uuid::Uuid, usize> =
+            self.order.iter().enumerate().map(|(index, id)| (*id, index)).collect();
+        rows.sort_by_key(|row| position.get(&id(row)).copied());
+        rows
     }
 }
 
@@ -224,12 +232,8 @@ pub async fn handler(
     }
 
     if id.is_empty() {
-        let members = TenantUser::query()
-            .filter(TenantUser::tenant_id.eq(tenant.id))
-            .pluck(TenantUser::user_id)
-            .await?;
         let people = User::query()
-            .filter(User::id.is_in(&members) & User::email.contains(q))
+            .filter(User::member_of(tenant.id) & User::email.contains(q))
             .order_by(User::email.asc())
             .limit(PEOPLE)
             .get()
@@ -250,15 +254,11 @@ pub async fn handler(
     let mut results = Vec::new();
 
     let mut shown = 0;
-    for document in Document::scoped(tenant.id)
+    let found = Document::scoped(tenant.id)
         .filter(Document::id.is_in(&documents.order))
         .get()
-        .await?
-        .into_iter()
-        .map(|document| (documents.order.iter().position(|id| *id == document.id), document))
-        .collect::<std::collections::BTreeMap<_, _>>()
-        .into_values()
-    {
+        .await?;
+    for document in documents.in_order(found, |document| document.id) {
         if shown == SHOWN || !user.can(DocumentPolicy::download, &document).await? {
             continue;
         }
@@ -274,16 +274,12 @@ pub async fn handler(
     }
 
     let mut shown = 0;
-    for workflow in DocumentWorkflow::scoped(tenant.id)
+    let found = DocumentWorkflow::scoped(tenant.id)
         .filter(DocumentWorkflow::id.is_in(&workflows.order))
         .with(DocumentWorkflow::original_document)
         .get()
-        .await?
-        .into_iter()
-        .map(|workflow| (workflows.order.iter().position(|id| *id == workflow.id), workflow))
-        .collect::<std::collections::BTreeMap<_, _>>()
-        .into_values()
-    {
+        .await?;
+    for workflow in workflows.in_order(found, |workflow| workflow.id) {
         if shown == SHOWN || !user.can(DocumentWorkflowPolicy::view, &workflow).await? {
             continue;
         }
@@ -298,16 +294,11 @@ pub async fn handler(
         });
     }
 
-    for folder in Folder::scoped(tenant.id)
+    let found = Folder::scoped(tenant.id)
         .filter(Folder::id.is_in(&folders.order))
         .get()
-        .await?
-        .into_iter()
-        .map(|folder| (folders.order.iter().position(|id| *id == folder.id), folder))
-        .collect::<std::collections::BTreeMap<_, _>>()
-        .into_values()
-        .take(SHOWN)
-    {
+        .await?;
+    for folder in folders.in_order(found, |folder| folder.id).into_iter().take(SHOWN) {
         results.push(SearchResult {
             kind: SearchKind::Folder,
             id: folder.id,
@@ -345,10 +336,9 @@ async fn add_persons(
 
     let levels = DocumentWorkflowParticipant::scoped(tenant_id)
         .filter(DocumentWorkflowParticipant::user_id.eq(person.id) & DocumentWorkflowParticipant::deleted_at.is_null())
-        .pluck(DocumentWorkflowParticipant::document_workflow_level_id)
-        .await?;
+        .select_column(DocumentWorkflowParticipant::document_workflow_level_id);
     let signs_in = DocumentWorkflowLevel::scoped(tenant_id)
-        .filter(DocumentWorkflowLevel::id.is_in(&levels) & DocumentWorkflowLevel::deleted_at.is_null())
+        .filter(DocumentWorkflowLevel::id.is_in(levels) & DocumentWorkflowLevel::deleted_at.is_null())
         .pluck(DocumentWorkflowLevel::document_workflow_id)
         .await?;
     for workflow in DocumentWorkflow::scoped(tenant_id)

@@ -4,7 +4,7 @@ use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
 
-use super::{PermissionOption, permission_options};
+use super::PermissionOption;
 use crate::models::{PermissionName, Role, RoleAssignment, RolePermission, RolePolicy, TenantPermission, User};
 use crate::tenancy::CurrentTenant;
 
@@ -98,7 +98,7 @@ pub async fn handler(user: Authenticated<User>, CurrentTenant(tenant): CurrentTe
         RolesPageProps {
             title: "Roles".to_string(),
             roles,
-            permissions: permission_options(tenant.id).await?,
+            permissions: allowed.into_iter().map(PermissionOption::from).collect(),
             can_delete: user.can(RolePolicy::delete, ()).await?,
             can_protect: user.can(RolePolicy::protect, ()).await?,
         },

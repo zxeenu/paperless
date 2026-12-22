@@ -242,7 +242,7 @@ async fn replace_fields(
     placing: Placing,
     participant_ids: &[uuid::Uuid],
     fields: &[FieldInput],
-) -> laravel::Result<Vec<DocumentWorkflowField>> {
+) -> laravel::Result<()> {
     db::transaction(async |_| {
         // Checked again under the lock that starting takes, so boxes never change once it starts.
         DocumentWorkflow::scoped(workflow.tenant_id)
@@ -261,32 +261,29 @@ async fn replace_fields(
             .delete()
             .await?;
 
-        let mut created = Vec::with_capacity(fields.len());
-
         for field in fields {
-            created.push(
-                create!(DocumentWorkflowField {
-                    document_workflow_participant_id: field.participant_id,
-                    tenant_id: workflow.tenant_id,
-                    r#type: field.r#type,
-                    page: field.page,
-                    x: fraction(field.x)?,
-                    y: fraction(field.y)?,
-                    width: fraction(field.width)?,
-                    height: fraction(field.height)?,
-                    rotation: field.rotation,
-                    required: field.required || field.r#type != WorkflowFieldType::Text,
-                })
-                .await?,
-            );
+            create!(DocumentWorkflowField {
+                document_workflow_participant_id: field.participant_id,
+                tenant_id: workflow.tenant_id,
+                r#type: field.r#type,
+                page: field.page,
+                x: fraction(field.x)?,
+                y: fraction(field.y)?,
+                width: fraction(field.width)?,
+                height: fraction(field.height)?,
+                rotation: field.rotation,
+                required: field.required || field.r#type != WorkflowFieldType::Text,
+            })
+            .await?;
         }
 
-        record_placement(workflow, actor, participant_ids, &before).await?;
+        let after = box_counts(workflow.tenant_id, participant_ids).await?;
+        record_placement(workflow, actor, participant_ids, &before, &after).await?;
         if placing == Placing::Running {
-            tell_who_can_sign_now(workflow, participant_ids, &before).await?;
+            tell_who_can_sign_now(workflow, participant_ids, &before, &after).await?;
         }
 
-        Ok(created)
+        Ok(())
     })
     .await
 }
@@ -314,8 +311,8 @@ async fn record_placement(
     actor: &User,
     participant_ids: &[uuid::Uuid],
     before: &HashMap<uuid::Uuid, usize>,
+    after: &HashMap<uuid::Uuid, usize>,
 ) -> laravel::Result<()> {
-    let after = box_counts(workflow.tenant_id, participant_ids).await?;
     let participants = DocumentWorkflowParticipant::scoped(workflow.tenant_id)
         .filter(DocumentWorkflowParticipant::id.is_in(participant_ids))
         .with(DocumentWorkflowParticipant::user)
@@ -358,8 +355,8 @@ async fn tell_who_can_sign_now(
     workflow: &DocumentWorkflow,
     participant_ids: &[uuid::Uuid],
     before: &HashMap<uuid::Uuid, usize>,
+    after: &HashMap<uuid::Uuid, usize>,
 ) -> laravel::Result<()> {
-    let after = box_counts(workflow.tenant_id, participant_ids).await?;
     let Some(active) = DocumentWorkflowLevel::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowLevel::document_workflow_id.eq(workflow.id)

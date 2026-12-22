@@ -1,7 +1,7 @@
 use laravel::auth::Authenticated;
 use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
-use laravel::validation::{InvalidInput, ValidRequest};
+use laravel::validation::{ValidRequest, invalid};
 use route_macros::post;
 
 use crate::http::handlers::settings_two_factor::RECOVERY_CODES;
@@ -41,9 +41,7 @@ pub async fn handler(
     }
 
     let Some(step) = two_factor::check_setup_code(&user, &request.code)? else {
-        let mut errors = InvalidInput::new();
-        errors.add("code", crate::tr!("settings.thatCodeDoesntMatch"));
-        return Err(errors.into());
+        invalid!("code" => crate::tr!("settings.thatCodeDoesntMatch"));
     };
 
     let mut user = (*user).clone();

@@ -281,13 +281,7 @@ async fn remove_in_transaction(
 }
 
 async fn locked(workflow_id: uuid::Uuid) -> laravel::Result<DocumentWorkflow> {
-    // Re-read under a lock; the id is of a workflow the route already checked is this organization's.
-    let workflow = DocumentWorkflow::unscoped()
-        .filter(DocumentWorkflow::id.eq(workflow_id))
-        .lock_for_update()
-        .first()
-        .await?
-        .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
+    let workflow = DocumentWorkflow::lock(workflow_id).await?;
     workflow.ensure_allows(WorkflowAction::ChangeSignatories)?;
 
     Ok(workflow)

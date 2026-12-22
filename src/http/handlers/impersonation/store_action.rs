@@ -26,12 +26,7 @@ pub async fn handler(
 ) -> laravel::Result<Redirect> {
     actor.authorize(UserPolicy::impersonate, ()).await?;
 
-    let member = TenantUser::query()
-        .filter(TenantUser::tenant_id.eq(tenant.id) & TenantUser::user_id.eq(target.id))
-        .exists()
-        .await?;
-
-    if !member {
+    if !TenantUser::is_member(tenant.id, target.id).await? {
         laravel::abort!(StatusCode::NOT_FOUND);
     }
 

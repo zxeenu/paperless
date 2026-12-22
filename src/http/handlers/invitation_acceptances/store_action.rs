@@ -2,7 +2,7 @@ use laravel::db;
 use laravel::hash::Password;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
-use laravel::validation::{InvalidInput, ValidRequest};
+use laravel::validation::{InvalidInput, ValidRequest, invalid};
 use route_macros::post;
 
 use super::open_invitation;
@@ -54,12 +54,8 @@ pub async fn handler(
 ) -> laravel::Result<Redirect> {
     rate_limit::attempt(&format!("invitation:{}", form.request().ip()), Limit::per_minute(10)).await??;
 
-    let refused = || {
-        let mut errors = InvalidInput::new();
-        errors.add("invitation", crate::tr!("users.thisInvitationCantBe"));
-        Err(errors.into())
-    };
-    let Some(invitation) = open_invitation(&token, tenant).await? else {
+    let refused = || invalid!("invitation" => crate::tr!("users.thisInvitationCantBe"));
+    let Some(invitation) = open_invitation(&token, tenant.as_ref()).await? else {
         return refused();
     };
 
@@ -67,9 +63,7 @@ pub async fn handler(
     let has_account = account.is_some();
     if let Some(account) = &account {
         let Some(password) = &form.current_password else {
-            let mut errors = InvalidInput::new();
-            errors.add("current_password", crate::tr!("users.enterYourPassword"));
-            return Err(errors.into());
+            invalid!("current_password" => crate::tr!("users.enterYourPassword"));
         };
         ensure_current_password(account, password).await?;
     }

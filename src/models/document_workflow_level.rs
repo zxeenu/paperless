@@ -61,6 +61,24 @@ impl DocumentWorkflowLevel {
         matches!(self.status, WorkflowLevelStatus::Pending | WorkflowLevelStatus::Active)
     }
 
+    /// Marks the levels after the workflow's current one that never started as skipped, when it
+    /// ends early. A pending recall request leaves `current_level` alone, so it's where the
+    /// workflow stopped either way.
+    pub async fn skip_after_current(workflow: &DocumentWorkflow) -> laravel::Result<()> {
+        Self::scoped(workflow.tenant_id)
+            .filter(
+                Self::document_workflow_id.eq(workflow.id)
+                    & Self::level.gt(workflow.current_level.unwrap_or_default())
+                    & Self::status.eq(WorkflowLevelStatus::Pending)
+                    & Self::deleted_at.is_null(),
+            )
+            .update()
+            .status(WorkflowLevelStatus::Skipped)
+            .await?;
+
+        Ok(())
+    }
+
     /// Refuses with `409` once it has finished, so nobody can join it.
     pub fn ensure_can_join(&self) -> laravel::Result<()> {
         if !self.is_open() {

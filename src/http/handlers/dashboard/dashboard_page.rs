@@ -82,12 +82,9 @@ pub struct RecentDocument {
 )]
 #[laravel::auth::page(home)]
 pub async fn handler(user: Authenticated<User>, CurrentTenant(tenant): CurrentTenant) -> laravel::Result<Page> {
-    let waiting = participations(SignatureTab::Waiting, tenant.id, user.id).await?;
+    let waiting = participations(SignatureTab::Waiting, tenant.id, user.id);
     let waiting_for_you = waiting.clone().count().await?;
-    let has_deadlines = deadlines_query::pending_reminders(tenant.id, &user)
-        .await?
-        .exists()
-        .await?;
+    let has_deadlines = deadlines_query::pending_reminders(tenant.id, &user).exists().await?;
     let waiting = with_request_details(waiting)
         .order_by(DocumentWorkflowParticipant::updated_at.asc())
         .limit(5)

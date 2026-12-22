@@ -1,19 +1,21 @@
 //! A member's roles and direct permissions in one tenant, shared by the tenant's access page and
 //! the platform admin's user page.
 
+use std::collections::HashSet;
+
 use laravel::db::sqlx::types::uuid;
 use laravel::http::StatusCode;
 use laravel::model::create;
 use laravel::time::Timestamp;
-use laravel::validation::InvalidInput;
+use laravel::validation::invalid;
 use serde::Serialize;
 
 use crate::http::handlers::roles::{PermissionOption, permission_options};
 use crate::messages::Message;
 use crate::models::user_log::change;
 use crate::models::{
-    GrantStatus, Permission, PermissionAssignment, PermissionName, Role, RoleAssignment, TenantPermission, User,
-    UserLog,
+    GrantStatus, Permission, PermissionAssignment, PermissionName, Role, RoleAssignment, RolePermission,
+    TenantPermission, User, UserLog,
 };
 use crate::two_factor;
 
@@ -113,20 +115,28 @@ pub async fn tenant_access(tenant_id: uuid::Uuid, user: &User) -> laravel::Resul
         })
         .collect();
 
-    let mut role_options = Vec::new();
-    for role in Role::scoped(tenant_id)
+    let roles_requiring_two_factor: HashSet<uuid::Uuid> = RolePermission::scoped(tenant_id)
+        .filter(RolePermission::deactivated_at.is_null() & RolePermission::deleted_at.is_null())
+        .with(RolePermission::permission)
+        .get()
+        .await?
+        .into_iter()
+        .filter(|grant| two_factor::PRIVILEGED.contains(&grant.permission.name))
+        .map(|grant| grant.role_id)
+        .collect();
+    let role_options = Role::scoped(tenant_id)
         .filter(Role::deleted_at.is_null())
         .order_by(Role::name.asc())
         .get()
         .await?
-    {
-        role_options.push(RoleOption {
+        .into_iter()
+        .map(|role| RoleOption {
             id: role.id,
             active: role.deactivated_at.is_none(),
-            requires_two_factor: privileged(&role.granted_permissions().await?),
+            requires_two_factor: roles_requiring_two_factor.contains(&role.id),
             name: role.name,
-        });
-    }
+        })
+        .collect();
 
     Ok(TenantAccess {
         would_set_up_two_factor: would_set_up_two_factor(user).await?,
@@ -177,7 +187,7 @@ pub async fn assign_role(
         .first()
         .await?;
     let Some(role) = role else {
-        return Err(invalid("role_id", &crate::tr!("users.chooseOneOfTheRoles")));
+        invalid!("role_id" => crate::tr!("users.chooseOneOfTheRoles"));
     };
 
     let already = RoleAssignment::scoped(role.tenant_id)
@@ -189,7 +199,7 @@ pub async fn assign_role(
         .exists()
         .await?;
     if already {
-        return Err(invalid("role_id", &crate::tr!("users.alreadyHasRole")));
+        invalid!("role_id" => crate::tr!("users.alreadyHasRole"));
     }
 
     create!(RoleAssignment {
@@ -222,7 +232,7 @@ pub async fn grant_permission(
     ensure_expiry_ahead(expires_at.as_ref(), None)?;
 
     if !TenantPermission::allowed(tenant_id).await?.contains(&name) {
-        return Err(invalid("permission", &crate::tr!("users.permissionNotAllowedHere")));
+        invalid!("permission" => crate::tr!("users.permissionNotAllowedHere"));
     }
 
     let permission = Permission::query()
@@ -245,7 +255,7 @@ pub async fn grant_permission(
         .exists()
         .await?;
     if already {
-        return Err(invalid("permission", &crate::tr!("users.alreadyHasPermission")));
+        invalid!("permission" => crate::tr!("users.alreadyHasPermission"));
     }
 
     create!(PermissionAssignment {
@@ -276,9 +286,12 @@ pub async fn update_role_assignment(
         laravel::abort!(StatusCode::NOT_FOUND);
     }
     ensure_expiry_ahead(request.expires_at.as_ref(), assignment.expires_at.as_ref())?;
+    let role = Role::scoped(assignment.tenant_id)
+        .find_or_fail(assignment.role_id)
+        .await?;
     // An expiry on the last holder is a lockout that just hasn't happened yet.
     if assignment.deactivated_at.is_none() && (!request.active || request.expires_at.is_some()) {
-        ensure_role_still_held(assignment).await?;
+        role.ensure_held_without(assignment.user_id).await?;
     }
 
     let (deactivated_at, deactivated_by_user_id) = deactivation(
@@ -299,9 +312,6 @@ pub async fn update_role_assignment(
         .deactivated_by_user_id(deactivated_by_user_id)
         .await?;
     if let Some(changes) = changes {
-        let role = Role::scoped(assignment.tenant_id)
-            .find_or_fail(assignment.role_id)
-            .await?;
         UserLog::record(
             assignment.user_id,
             Some(assignment.tenant_id),
@@ -360,17 +370,17 @@ pub async fn delete_role_assignment(assignment: &mut RoleAssignment, by_user_id:
     if assignment.deleted_at.is_some() {
         laravel::abort!(StatusCode::NOT_FOUND);
     }
+    let role = Role::scoped(assignment.tenant_id)
+        .find_or_fail(assignment.role_id)
+        .await?;
     if assignment.deactivated_at.is_none() {
-        ensure_role_still_held(assignment).await?;
+        role.ensure_held_without(assignment.user_id).await?;
     }
 
     assignment
         .update()
         .deleted_at(Some(laravel::now().timestamp()))
         .deleted_by_user_id(Some(by_user_id))
-        .await?;
-    let role = Role::scoped(assignment.tenant_id)
-        .find_or_fail(assignment.role_id)
         .await?;
     UserLog::record(
         assignment.user_id,
@@ -435,7 +445,7 @@ async fn permission_name(grant: &PermissionAssignment) -> laravel::Result<Permis
 fn ensure_expiry_ahead(expires_at: Option<&Timestamp>, current: Option<&Timestamp>) -> laravel::Result<()> {
     match expires_at {
         Some(expires_at) if Some(expires_at) != current && *expires_at <= laravel::now().timestamp() => {
-            Err(invalid("expires_at", &crate::tr!("users.expiryMustBeInFuture")))
+            invalid!("expires_at" => crate::tr!("users.expiryMustBeInFuture"))
         }
         _ => Ok(()),
     }
@@ -454,19 +464,4 @@ fn deactivation(
         (false, None) => (Some(laravel::now().timestamp()), Some(by_user_id)),
         (false, Some(deactivated_at)) => (Some(deactivated_at), deactivated_by_user_id),
     }
-}
-
-fn invalid(field: &str, message: &str) -> laravel::Error {
-    let mut errors = InvalidInput::new();
-    errors.add(field, message);
-    errors.into()
-}
-
-/// Taking a protected role from its last holder would lock the organization out.
-async fn ensure_role_still_held(assignment: &RoleAssignment) -> laravel::Result<()> {
-    Role::scoped(assignment.tenant_id)
-        .find_or_fail(assignment.role_id)
-        .await?
-        .ensure_held_without(assignment.user_id)
-        .await
 }

@@ -1,6 +1,7 @@
 use laravel::auth::Authenticated;
 use laravel::db::sqlx::types::uuid;
 use laravel::inertia::{self, Page};
+use laravel::model::ModelList as _;
 use laravel::routing::Bound;
 use route_macros::get;
 use serde::Serialize;
@@ -77,11 +78,13 @@ pub async fn handler(admin: Authenticated<User>, Bound(user): Bound<User>) -> la
     items.sort_by(|a, b| a.tenant.name.cmp(&b.tenant.name));
 
     let mut taken: Vec<uuid::Uuid> = memberships.iter().map(|membership| membership.tenant_id).collect();
+    let mut open = UserCreationRequest::open_for(&user.email).await?;
+    open.load(UserCreationRequest::tenant).await?;
     let mut invitations = Vec::new();
-    for invitation in UserCreationRequest::open_for(&user.email).await? {
+    for invitation in open {
         taken.push(invitation.tenant_id);
         invitations.push(PlatformUserInvitation {
-            organization: Tenant::find_or_fail(invitation.tenant_id).await?.name,
+            organization: invitation.tenant.name.clone(),
             invitation: invitation.into(),
         });
     }
@@ -90,12 +93,8 @@ pub async fn handler(admin: Authenticated<User>, Bound(user): Bound<User>) -> la
         .order_by(Tenant::name.asc())
         .get()
         .await?
-        .into_iter()
-        .map(|tenant| TenantOption {
-            id: tenant.id,
-            name: tenant.name,
-            domain: tenant.domain,
-        })
+        .iter()
+        .map(TenantOption::from)
         .collect();
 
     Ok(inertia::render(

@@ -5,7 +5,7 @@ use laravel::validation::ValidRequest;
 use route_macros::put;
 use serde_json::{Map, json};
 
-use super::UpdateAliasesRequest;
+use super::{UpdateAliasesRequest, names};
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
 use crate::models::user_log::change;
@@ -32,7 +32,7 @@ pub async fn handler(
         Some(tenant_id) => Language::of_organization(tenant_id).await?,
         None => Vec::new(),
     };
-    let names = request.names(&offered)?;
+    let names = names(&request.aliases, &offered)?;
     let current = UserAlias::of(user.id).await?;
 
     let mut changes = Map::new();

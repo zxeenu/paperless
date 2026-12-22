@@ -2,7 +2,7 @@ use crate::downloads::{Links, SignedUpload, UPLOAD_LINK_LIFETIME};
 use crate::models::{Document, DynamicPlatformConfig, Folder, User};
 use crate::tenancy::CurrentTenant;
 use crate::text;
-use laravel::auth::Auth;
+use laravel::auth::Authenticated;
 use laravel::db;
 use laravel::db::sqlx::types::uuid;
 use laravel::http::middleware::Throttle;
@@ -107,17 +107,9 @@ impl UploadResponse {
 )]
 pub async fn handler(
     CurrentTenant(tenant): CurrentTenant,
-    auth: Auth<User>,
+    user: Authenticated<User>,
     request: ValidRequest<UploadRequest>,
 ) -> laravel::Result<(StatusCode, Json<UploadResponse>)> {
-    let user = match auth.user().await? {
-        Some(user) => user,
-        None => {
-            tracing::warn!("User should exist for this route!");
-            laravel::abort!(StatusCode::INTERNAL_SERVER_ERROR);
-        }
-    };
-
     let folders = Folder::scoped(tenant.id)
         .filter(Folder::id.is_in(&request.folder_ids) & Folder::addable_by(tenant.id, user.id))
         .get()

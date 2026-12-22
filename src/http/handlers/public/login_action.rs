@@ -9,8 +9,8 @@ use laravel::auth::Auth;
 use laravel::hash::Password;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
-use laravel::validation::InvalidInput;
 use laravel::validation::ValidRequest;
+use laravel::validation::invalid;
 use route_macros::post;
 
 #[laravel::input]
@@ -37,7 +37,7 @@ pub struct Login {
     body = Login,
 )]
 pub async fn handler(auth: Auth<User>, session: Session, login: ValidRequest<Login>) -> laravel::Result<Redirect> {
-    let email = login.email.to_lowercase();
+    let email = &login.email;
     let ip = login.request().ip();
 
     let limit = Limit::per_minute(5);
@@ -52,7 +52,7 @@ pub async fn handler(auth: Auth<User>, session: Session, login: ValidRequest<Log
 
     // Many addresses trying one account. Counted before the password is checked, so requests sent
     // at once don't all get in under the limit.
-    let account_key = account_key(&email);
+    let account_key = account_key(email);
     rate_limit::attempt(&account_key, account_limit()).await??;
 
     // Checked without signing in, so someone with two-factor isn't signed in until their code.
@@ -64,9 +64,7 @@ pub async fn handler(auth: Auth<User>, session: Session, login: ValidRequest<Log
             rate_limit::hit(&key, limit).await?;
             rate_limit::hit(&ip_key, ip_limit).await?;
 
-            let mut errors = InvalidInput::new();
-            errors.add("email", crate::tr!("auth.theseCredentialsDoNot"));
-            return Err(errors.into());
+            invalid!("email" => crate::tr!("auth.theseCredentialsDoNot"));
         }
     };
 
@@ -74,9 +72,7 @@ pub async fn handler(auth: Auth<User>, session: Session, login: ValidRequest<Log
     rate_limit::clear(&account_key).await?;
 
     if user.is_disabled() {
-        let mut errors = InvalidInput::new();
-        errors.add("email", crate::tr!("auth.thisAccountHasBeen"));
-        return Err(errors.into());
+        invalid!("email" => crate::tr!("auth.thisAccountHasBeen"));
     }
 
     if user.has_two_factor() {

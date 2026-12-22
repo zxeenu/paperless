@@ -3,12 +3,13 @@ pub mod show_action;
 pub mod store_action;
 
 use laravel::http::{Json, Request, StatusCode};
+use laravel::storage::{self, FileResponse};
 use laravel::validation::{Rule, Rules, ValidatesRequest};
 
 use crate::downloads::Links;
 use crate::http::handlers::documents::upload_start_action::UploadResponse;
 use crate::listeners::logos::{LOGO_TYPES, MAX_LOGO_BYTES};
-use crate::models::{Tenant, User};
+use crate::models::{Document, Tenant, User};
 
 /// The logo about to be uploaded straight to storage. The file is checked again once it's there:
 /// it must really be an image of this type.
@@ -58,4 +59,14 @@ pub async fn start_upload(
 
     // Created: the logo's document record exists, waiting for its image.
     Ok((StatusCode::CREATED, Json(UploadResponse::new(logo.storage_key, upload))))
+}
+
+/// Serves `tenant`'s logo, or `404` when it has none.
+pub async fn logo_response(tenant: &Tenant) -> laravel::Result<FileResponse> {
+    let document_id = tenant
+        .logo_document_id
+        .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
+    let logo = Document::scoped(tenant.id).find_or_fail(document_id).await?;
+
+    Ok(storage::response(&logo.storage_key)?.content_type(logo.content_type))
 }

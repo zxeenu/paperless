@@ -197,7 +197,6 @@ pub async fn handler(
     ))
 }
 
-/// Loads what [`list_item`] reads.
 /// Orders a workflow list. By deadline, the soonest deadline that still stands of a running
 /// workflow (as `list_item`'s `deadline_at`), with those that have none after, since SQLite and
 /// Postgres put nulls at opposite ends.
@@ -221,6 +220,7 @@ pub(crate) fn sorted(workflows: db::Builder<DocumentWorkflow>, sort: WorkflowSor
         .order_by(DocumentWorkflow::id.desc())
 }
 
+/// Loads what [`list_item`] reads.
 pub(crate) fn with_list_details(workflows: db::Builder<DocumentWorkflow>) -> db::Builder<DocumentWorkflow> {
     workflows.with((
         DocumentWorkflow::original_document,
@@ -270,7 +270,7 @@ pub(crate) async fn list_item(viewer: &User, workflow: &DocumentWorkflow) -> lar
             .levels
             .iter()
             .find(|level| level.level == current)
-            .map(|level| level.name.clone().unwrap_or_else(|| format!("Level {current}")))
+            .map(DocumentWorkflowLevel::display_name)
     });
 
     Ok(WorkflowListItem {

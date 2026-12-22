@@ -47,12 +47,24 @@ pub struct Role {
 impl Role {
     pub const ADMIN: &str = "Admin";
 
+    /// Deleted roles are treated as if they didn't exist.
+    pub fn ensure_exists(&self) -> laravel::Result<()> {
+        laravel::abort_if(self.deleted_at.is_some(), StatusCode::NOT_FOUND)
+    }
+
+    pub async fn soft_delete(&mut self, by_user_id: uuid::Uuid) -> laravel::Result<()> {
+        self.update()
+            .deleted_at(Some(laravel::now().timestamp()))
+            .deleted_by_user_id(Some(by_user_id))
+            .await?;
+
+        Ok(())
+    }
+
     /// Protects the role, or lifts its protection. Deleted roles are `404`, and deactivated
     /// ones can't be protected (`409`), since nobody could be kept holding them.
     pub async fn set_protected(&mut self, protected: bool) -> laravel::Result<()> {
-        if self.deleted_at.is_some() {
-            laravel::abort!(StatusCode::NOT_FOUND);
-        }
+        self.ensure_exists()?;
         if protected && self.deactivated_at.is_some() {
             laravel::abort!(
                 StatusCode::CONFLICT,

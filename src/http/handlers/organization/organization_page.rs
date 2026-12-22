@@ -24,7 +24,6 @@ pub struct OrganizationPageProps {
     pub stats: OrganizationStats,
     /// The permissions this organization's roles and grants may use, set by platform admins.
     pub allowed_permissions: Vec<PermissionOption>,
-    /// Every setting the organization may change, with its current value.
     /// Each setting's value, which level set it, and whether the organization may change it.
     pub configs: Vec<TenantConfigItem>,
     pub recall_approval: RecallApproval,
@@ -143,15 +142,7 @@ pub async fn handler(user: Authenticated<User>, CurrentTenant(tenant): CurrentTe
 
 async fn recall_approval(tenant_id: uuid::Uuid) -> laravel::Result<RecallApproval> {
     let (scope, user_ids) = RecallApprovalPolicy::of(tenant_id).await?;
-    let member_ids = TenantUser::query()
-        .filter(TenantUser::tenant_id.eq(tenant_id))
-        .pluck(TenantUser::user_id)
-        .await?;
-    let users = User::query()
-        .filter(User::id.is_in(&member_ids))
-        .order_by(User::name.asc())
-        .get()
-        .await?;
+    let users = User::members_of(tenant_id).await?;
 
     let mut decider_count = 0;
     for user in &users {

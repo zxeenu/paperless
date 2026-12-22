@@ -1,6 +1,7 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
 use laravel::inertia::{self, Page};
+use laravel::model::Relation as _;
 use laravel::routing::Bound;
 use route_macros::get;
 use serde::Serialize;
@@ -120,15 +121,10 @@ pub async fn handler(user: Authenticated<User>, Bound(folder): Bound<Folder>) ->
 
     let filings = FolderDocument::scoped(folder.tenant_id)
         .filter(filed_in(&[folder.id]))
-        .with(FolderDocument::document)
+        .with(FolderDocument::document.with(Document::created_by_user))
         .order_by(FolderDocument::created_at.desc())
         .get()
         .await?;
-    let uploader_ids: Vec<uuid::Uuid> = filings
-        .iter()
-        .filter_map(|filing| filing.document.created_by_user_id)
-        .collect();
-    let uploaders = User::query().filter(User::id.is_in(&uploader_ids)).get().await?;
 
     let can = FolderAbilities {
         add_documents: user.can(FolderPolicy::add_documents, &folder).await?,
@@ -140,9 +136,10 @@ pub async fn handler(user: Authenticated<User>, Bound(folder): Bound<Folder>) ->
         .map(|filing| FolderDocumentItem {
             id: filing.document_id,
             original_filename: filing.document.original_filename.clone(),
-            uploader_name: uploaders
-                .iter()
-                .find(|uploader| Some(uploader.id) == filing.document.created_by_user_id)
+            uploader_name: filing
+                .document
+                .created_by_user
+                .as_ref()
                 .map(|uploader| uploader.name.clone()),
             filed_at: filing.created_at.to_string(),
             // As `FolderPolicy::take_out` decides, without loading the folder again for each.
@@ -161,13 +158,16 @@ pub async fn handler(user: Authenticated<User>, Bound(folder): Bound<Folder>) ->
     } else {
         Vec::new()
     };
+    let shares = FolderShare::scoped(folder.tenant_id)
+        .filter(FolderShare::folder_id.eq(folder.id) & FolderShare::live())
+        .get()
+        .await?;
     let sharing = if owned {
-        Some(sharing(&user, &folder).await?)
+        Some(sharing(&user, &folder, &shares).await?)
     } else {
         None
     };
-
-    let shared_with = shared_with(&folder).await?;
+    let shared_with = shared_with(&folder, &shares).await?;
 
     Ok(inertia::render(
         "Folders/Show",
@@ -191,11 +191,7 @@ pub async fn handler(user: Authenticated<User>, Bound(folder): Bound<Folder>) ->
     ))
 }
 
-async fn shared_with(folder: &Folder) -> laravel::Result<SharedWith> {
-    let shares = FolderShare::scoped(folder.tenant_id)
-        .filter(FolderShare::folder_id.eq(folder.id) & FolderShare::live())
-        .get()
-        .await?;
+async fn shared_with(folder: &Folder, shares: &[FolderShare]) -> laravel::Result<SharedWith> {
     let user_ids: Vec<uuid::Uuid> = shares.iter().filter_map(|share| share.user_id).collect();
     let group_ids: Vec<uuid::Uuid> = shares.iter().filter_map(|share| share.group_id).collect();
 
@@ -213,11 +209,7 @@ async fn shared_with(folder: &Folder) -> laravel::Result<SharedWith> {
     })
 }
 
-async fn sharing(user: &User, folder: &Folder) -> laravel::Result<FolderSharing> {
-    let shares = FolderShare::scoped(folder.tenant_id)
-        .filter(FolderShare::folder_id.eq(folder.id) & FolderShare::live())
-        .get()
-        .await?;
+async fn sharing(user: &User, folder: &Folder, shares: &[FolderShare]) -> laravel::Result<FolderSharing> {
     let group_ids: Vec<uuid::Uuid> = shares.iter().filter_map(|share| share.group_id).collect();
 
     let shareable = Group::shareable_by(user, folder.tenant_id).await?;

@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use super::{Owner, owner_options};
 use crate::http::handlers::documents::documents_page::{DocumentWorkflowCounts, workflow_counts_by_document};
-use crate::models::{Document, DocumentKind, DocumentPolicy, DynamicTenantConfig, User};
+use crate::models::{Document, DocumentKind, DocumentPolicy, DynamicTenantConfig, PermissionName, User};
 use crate::tenancy::CurrentTenant;
 
 #[laravel::query]
@@ -96,6 +96,9 @@ pub async fn handler(
     let document_ids: Vec<uuid::Uuid> = page_documents.iter().map(|document| document.id).collect();
     let mut workflow_counts = workflow_counts_by_document(tenant.id, &document_ids).await?;
 
+    let downloads_any = user
+        .has_permission(tenant.id, PermissionName::DownloadAnyDocument)
+        .await?;
     let mut documents = Vec::new();
     for document in &page_documents {
         documents.push(OrganizationDocumentItem {
@@ -111,7 +114,7 @@ pub async fn handler(
             uploaded: document.upload_ended.is_some(),
             workflow_counts: workflow_counts.remove(&document.id).unwrap_or_default(),
             can: OrganizationDocumentAbilities {
-                download: user.can(DocumentPolicy::download, document).await?,
+                download: downloads_any || user.can(DocumentPolicy::download, document).await?,
             },
         });
     }

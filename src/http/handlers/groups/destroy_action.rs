@@ -1,5 +1,4 @@
 use laravel::auth::{Authenticated, Authorizable};
-use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
 use route_macros::delete;
@@ -24,9 +23,7 @@ pub async fn handler(
 ) -> laravel::Result<HttpResponse> {
     user.authorize(GroupPolicy::manage, ()).await?;
 
-    if group.deleted_at.is_some() {
-        laravel::abort!(StatusCode::NOT_FOUND);
-    }
+    group.ensure_exists()?;
 
     group.soft_delete(user.id).await?;
 

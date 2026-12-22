@@ -3,7 +3,7 @@ use laravel::db;
 use laravel::db::sqlx::types::uuid;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
-use laravel::validation::{InvalidInput, ValidRequest};
+use laravel::validation::{ValidRequest, invalid};
 use route_macros::put;
 
 use crate::http::middleware::EnsureTenantOwnership;
@@ -40,14 +40,11 @@ pub async fn handler(
     folder.ensure_exists()?;
     user.authorize(FolderPolicy::reassign, ()).await?;
 
-    let mut errors = InvalidInput::new();
     if request.user_id == folder.owner_user_id {
-        errors.add("user_id", crate::tr!("folders.theyAlreadyOwnIt"));
-    } else if !TenantUser::is_member(folder.tenant_id, request.user_id).await? {
-        errors.add("user_id", crate::tr!("folders.foldersCanOnlyBeGiven"));
+        invalid!("user_id" => crate::tr!("folders.theyAlreadyOwnIt"));
     }
-    if !errors.is_empty() {
-        return Err(errors.into());
+    if !TenantUser::is_member(folder.tenant_id, request.user_id).await? {
+        invalid!("user_id" => crate::tr!("folders.foldersCanOnlyBeGiven"));
     }
 
     db::transaction(async |_| folder.change_owner(request.user_id, user.id).await).await?;

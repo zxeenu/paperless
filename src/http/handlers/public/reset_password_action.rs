@@ -1,7 +1,7 @@
 use laravel::auth::Passwords;
 use laravel::hash::Password;
 use laravel::prelude::*;
-use laravel::validation::{InvalidInput, ValidRequest};
+use laravel::validation::{ValidRequest, invalid};
 use route_macros::post;
 
 use crate::http::handlers::public::login_page;
@@ -40,9 +40,7 @@ pub async fn handler(passwords: Passwords<User>, form: ValidRequest<ResetPasswor
     };
 
     if !usable_here {
-        let mut errors = InvalidInput::new();
-        errors.add("email", crate::tr!("auth.thisPasswordResetToken"));
-        return Err(errors.into());
+        invalid!("email" => crate::tr!("auth.thisPasswordResetToken"));
     }
 
     passwords.reset(&form.email, &form.token, &form.password).await?;

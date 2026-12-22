@@ -2,7 +2,7 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::{self, sqlx::types::uuid};
 use laravel::http::Json;
 use laravel::http::StatusCode;
-use laravel::model::{Relation as _, create};
+use laravel::model::Relation as _;
 use laravel::routing::Bound;
 use route_macros::post;
 use serde::Serialize;
@@ -13,9 +13,9 @@ use super::review_page;
 use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::messages::Message;
 use crate::models::{
-    AuditActorType, Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, DocumentWorkflowPolicy, DocumentWorkflowReminder, Language, NotificationType,
-    TenantAlias, User, UserAlias, WorkflowAction, WorkflowLevelStatus, WorkflowStatus,
+    Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
+    DocumentWorkflowPolicy, DocumentWorkflowReminder, Language, NotificationType, TenantAlias, User, UserAlias,
+    WorkflowAction, WorkflowLevelStatus, WorkflowStatus,
 };
 use crate::notifications::{Notification, notify};
 
@@ -56,13 +56,7 @@ pub(crate) async fn start(workflow_id: uuid::Uuid, actor: &User) -> laravel::Res
 
 async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel::Result<DocumentWorkflow> {
     // Every check reads what's committed now, under a lock, so two starts can't both pass.
-    // Re-read under a lock; the id is of a workflow the route already checked is this organization's.
-    let workflow = DocumentWorkflow::unscoped()
-        .filter(DocumentWorkflow::id.eq(workflow_id))
-        .lock_for_update()
-        .first()
-        .await?
-        .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
+    let workflow = DocumentWorkflow::lock(workflow_id).await?;
 
     workflow.ensure_allows(WorkflowAction::Start)?;
     TenantAlias::ensure_named_for_audit_trail(workflow.tenant_id, &workflow.audit_trail_languages).await?;
@@ -142,24 +136,19 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
         .collect();
     DocumentWorkflowReminder::schedule(&workflow, &first_level, &participant_ids).await?;
 
-    create!(DocumentWorkflowAuditLog {
-        document_workflow_id: workflow.id,
-        tenant_id: workflow.tenant_id,
-        actor_type: AuditActorType::User,
-        user_id: Some(actor.id),
-        action: "workflow.started",
-        subject_type: Some("document_workflow_level"),
-        subject_id: Some(first_level.id),
-        metadata: Some(json!({ "level": first_level.level })),
-    })
+    DocumentWorkflowAuditLog::record_about(
+        &workflow,
+        actor,
+        "workflow.started",
+        "document_workflow_level",
+        first_level.id,
+        Some(json!({ "level": first_level.level })),
+    )
     .await?;
 
     // Broadcasts sent inside the transaction wait for it to commit, so nobody is told about
     // a start that rolled back.
-    let level_name = first_level
-        .name
-        .clone()
-        .unwrap_or_else(|| format!("Level {}", first_level.level));
+    let level_name = first_level.display_name();
 
     let signatories: Vec<_> = first_level
         .participants

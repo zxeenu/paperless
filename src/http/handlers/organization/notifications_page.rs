@@ -7,10 +7,10 @@ use serde::Serialize;
 use laravel::db::sqlx::types::uuid;
 
 use crate::http::handlers::notifications::{
-    NotificationDeliveryItem, NotificationSettingItem, NotificationTypeOption, SettingsLevel, deliveries,
-    member_options, narrowed, setting_items, type_options,
+    NotificationDeliveryItem, NotificationSettingItem, NotificationTypeOption, SettingsLevel, deliveries, narrowed,
+    setting_items, type_options,
 };
-use crate::http::handlers::organization::Owner;
+use crate::http::handlers::organization::{Owner, owner_options};
 use crate::models::{
     NotificationChannel, NotificationDelivery, NotificationSettingPolicy, NotificationSettings, NotificationType, User,
 };
@@ -86,7 +86,7 @@ pub async fn handler(
                 .iter()
                 .map(NotificationDeliveryItem::from)
                 .collect(),
-            members: member_options(tenant.id).await?,
+            members: owner_options(tenant.id).await?,
             type_options: type_options(),
             filters,
         },

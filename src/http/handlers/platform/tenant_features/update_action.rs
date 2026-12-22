@@ -1,8 +1,6 @@
 use laravel::auth::Authenticated;
-use laravel::db::sqlx::types::uuid;
-use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
-use laravel::routing::Params;
+use laravel::routing::{Bound, Params};
 use laravel::validation::ValidRequest;
 use route_macros::put;
 
@@ -23,12 +21,10 @@ use crate::models::{Tenant, User};
 pub async fn handler(
     admin: Authenticated<User>,
     inertia: Inertia,
-    Params((tenant_id, name)): Params<(uuid::Uuid, String)>,
+    Bound(tenant): Bound<Tenant>,
+    Params((_, name)): Params<(String, String)>,
     request: ValidRequest<UpdateFeatureRequest>,
 ) -> laravel::Result<HttpResponse> {
-    let tenant = Tenant::find(tenant_id)
-        .await?
-        .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     let flag = switchable_flag::<Tenant>(&name)?;
     features::switch(flag, Some(&tenant), request.active, Some(admin.id)).await?;
 

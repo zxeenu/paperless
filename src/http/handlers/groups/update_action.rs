@@ -1,6 +1,5 @@
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db;
-use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
 use laravel::validation::ValidRequest;
@@ -29,9 +28,7 @@ pub async fn handler(
 ) -> laravel::Result<HttpResponse> {
     user.authorize(GroupPolicy::manage, ()).await?;
 
-    if group.deleted_at.is_some() {
-        laravel::abort!(StatusCode::NOT_FOUND);
-    }
+    group.ensure_exists()?;
     request.ensure_valid(group.tenant_id, Some(group.id)).await?;
 
     db::transaction(async |_| {

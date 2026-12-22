@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
 use laravel::inertia::{self, Page};
@@ -39,6 +41,12 @@ pub struct RemovedUser {
 pub async fn handler(viewer: Authenticated<User>, CurrentTenant(tenant): CurrentTenant) -> laravel::Result<Page> {
     viewer.authorize(UserPolicy::view_any, ()).await?;
 
+    let invited: HashSet<String> = UserCreationRequest::open_in(tenant.id)
+        .await?
+        .into_iter()
+        .map(|invitation| invitation.email)
+        .collect();
+
     let mut users = Vec::new();
     for removal in TenantUserRemoval::former_members(tenant.id).await? {
         users.push(RemovedUser {
@@ -47,7 +55,7 @@ pub async fn handler(viewer: Authenticated<User>, CurrentTenant(tenant): Current
             email: removal.user.email.clone(),
             removed_at: removal.removed_at.to_string(),
             removed_by: removal.removed_by_user.as_ref().map(|user| user.name.clone()),
-            invited: UserCreationRequest::is_open_for(tenant.id, &removal.user.email).await?,
+            invited: invited.contains(&removal.user.email),
             disabled: removal.user.is_disabled(),
             roles_to_restore: removal.roles_taken().count().await?,
             grants_to_restore: removal.grants_taken().count().await?,

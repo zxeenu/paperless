@@ -206,6 +206,19 @@ pub struct DocumentWorkflow {
     pub audit_logs: HasMany<DocumentWorkflowAuditLog>,
 }
 
+impl DocumentWorkflow {
+    /// The workflow, re-read and locked for the rest of the transaction; `404` when it's gone.
+    pub async fn lock(id: uuid::Uuid) -> laravel::Result<Self> {
+        // Unscoped: the id is of a workflow the route already checked is this organization's.
+        Self::unscoped()
+            .filter(Self::id.eq(id))
+            .lock_for_update()
+            .first()
+            .await?
+            .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))
+    }
+}
+
 // Who may see or act on a workflow; `DocumentWorkflowPolicy` widens these, such as through folders that show workflows.
 impl DocumentWorkflow {
     /// The languages its history keeps names in: the organization's now, and always the ones its
@@ -381,6 +394,24 @@ impl DocumentWorkflow {
     /// Whether the user started the workflow or signs in it, at any level.
     pub async fn involves(&self, user_id: uuid::Uuid) -> laravel::Result<bool> {
         Ok(self.is_started_by(user_id) || signs_in_any(self.tenant_id, &[self.id], user_id).await?)
+    }
+
+    /// Everyone who signs in the workflow, at any level.
+    pub async fn signatory_user_ids(&self) -> laravel::Result<Vec<uuid::Uuid>> {
+        let level_ids = DocumentWorkflowLevel::scoped(self.tenant_id)
+            .filter(
+                DocumentWorkflowLevel::document_workflow_id.eq(self.id) & DocumentWorkflowLevel::deleted_at.is_null(),
+            )
+            .pluck(DocumentWorkflowLevel::id)
+            .await?;
+
+        DocumentWorkflowParticipant::scoped(self.tenant_id)
+            .filter(
+                DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
+                    & DocumentWorkflowParticipant::deleted_at.is_null(),
+            )
+            .pluck(DocumentWorkflowParticipant::user_id)
+            .await
     }
 }
 

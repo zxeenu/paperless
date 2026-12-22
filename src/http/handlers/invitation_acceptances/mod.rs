@@ -8,7 +8,7 @@ use crate::models::UserCreationRequest;
 use crate::tenancy::CurrentTenant;
 
 /// The open invitation `token` belongs to, if it's for `tenant`, the organization at this domain.
-async fn open_invitation(token: &str, tenant: Option<CurrentTenant>) -> laravel::Result<Option<UserCreationRequest>> {
+async fn open_invitation(token: &str, tenant: Option<&CurrentTenant>) -> laravel::Result<Option<UserCreationRequest>> {
     let Some(CurrentTenant(tenant)) = tenant else {
         return Ok(None);
     };

@@ -18,9 +18,9 @@ use serde_json::json;
 use crate::http::handlers::workflows::approvals_page;
 use crate::models::TenantOwned;
 use crate::models::{
-    AuditActorType, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowRecall, DocumentWorkflowReminder, NotificationType, PermissionName, RecallApprovalPolicy,
-    RecallPolicy, RecallStatus, TenantUser, User, WorkflowAction, WorkflowLevelStatus, WorkflowStatus,
+    DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowRecall,
+    DocumentWorkflowReminder, NotificationType, PermissionName, RecallApprovalPolicy, RecallPolicy, RecallStatus,
+    TenantUser, User, WorkflowAction, WorkflowStatus,
 };
 use crate::notifications::{Notification, notify};
 
@@ -49,7 +49,7 @@ async fn request_in_transaction(
     actor: &User,
     reason: String,
 ) -> laravel::Result<RecallOutcome> {
-    let workflow = locked(workflow_id).await?;
+    let workflow = DocumentWorkflow::lock(workflow_id).await?;
     workflow.ensure_allows(WorkflowAction::Recall)?;
 
     if !RecallApprovalPolicy::requires_approval(workflow.tenant_id, actor.id).await? {
@@ -135,7 +135,7 @@ pub async fn decide(
     actor: &User,
     decision: RecallDecision,
     comment: Option<String>,
-) -> laravel::Result<DocumentWorkflow> {
+) -> laravel::Result<()> {
     db::transaction(async |_| Box::pin(decide_in_transaction(recall_id, actor, decision, comment.clone())).await).await
 }
 
@@ -144,7 +144,7 @@ async fn decide_in_transaction(
     actor: &User,
     decision: RecallDecision,
     comment: Option<String>,
-) -> laravel::Result<DocumentWorkflow> {
+) -> laravel::Result<()> {
     let (workflow, recall) = locked_with_pending(recall_id).await?;
 
     if recall.requested_by_user_id == actor.id {
@@ -227,11 +227,7 @@ async fn decide_in_transaction(
             path: Some(approvals_page::path(&workflow)),
         },
     )
-    .await?;
-
-    DocumentWorkflow::scoped(workflow.tenant_id)
-        .find_or_fail(workflow.id)
-        .await
+    .await
 }
 
 /// Withdraws the actor's own pending request, putting the workflow back where it was.
@@ -257,16 +253,6 @@ pub async fn withdraw(recall_id: uuid::Uuid, actor: &User) -> laravel::Result<()
     .await
 }
 
-async fn locked(workflow_id: uuid::Uuid) -> laravel::Result<DocumentWorkflow> {
-    // Re-read under a lock; the id is of a workflow the route already checked is this organization's.
-    DocumentWorkflow::unscoped()
-        .filter(DocumentWorkflow::id.eq(workflow_id))
-        .lock_for_update()
-        .first()
-        .await?
-        .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))
-}
-
 /// The recall's workflow, locked, and the recall read again under that lock, so it's still
 /// pending and the workflow still waits on it.
 async fn locked_with_pending(recall_id: uuid::Uuid) -> laravel::Result<(DocumentWorkflow, DocumentWorkflowRecall)> {
@@ -275,7 +261,7 @@ async fn locked_with_pending(recall_id: uuid::Uuid) -> laravel::Result<(Document
         .find_or_fail(recall_id)
         .await?
         .document_workflow_id;
-    let workflow = locked(workflow_id).await?;
+    let workflow = DocumentWorkflow::lock(workflow_id).await?;
     workflow.ensure_allows(WorkflowAction::DecideRecall)?;
 
     // Read again under the workflow's lock, and checked below.
@@ -295,19 +281,7 @@ async fn recall_workflow(
     policy: RecallPolicy,
 ) -> laravel::Result<()> {
     let now = laravel::now();
-    // A pending request leaves `current_level` alone, so it's where the workflow stopped.
-    let level = workflow.current_level;
-
-    DocumentWorkflowLevel::scoped(workflow.tenant_id)
-        .filter(
-            DocumentWorkflowLevel::document_workflow_id.eq(workflow.id)
-                & DocumentWorkflowLevel::level.gt(level.unwrap_or_default())
-                & DocumentWorkflowLevel::status.eq(WorkflowLevelStatus::Pending)
-                & DocumentWorkflowLevel::deleted_at.is_null(),
-        )
-        .update()
-        .status(WorkflowLevelStatus::Skipped)
-        .await?;
+    DocumentWorkflowLevel::skip_after_current(workflow).await?;
 
     let updated = workflow
         .versioned_update()
@@ -359,19 +333,7 @@ async fn deciders(tenant_id: uuid::Uuid, requester_id: uuid::Uuid) -> laravel::R
 
 /// Tells everyone who signs in the workflow, at any level, that it was recalled.
 async fn tell_signatories(workflow: &DocumentWorkflow, recalled_by: &User, reason: &str) -> laravel::Result<()> {
-    let level_ids = DocumentWorkflowLevel::scoped(workflow.tenant_id)
-        .filter(
-            DocumentWorkflowLevel::document_workflow_id.eq(workflow.id) & DocumentWorkflowLevel::deleted_at.is_null(),
-        )
-        .pluck(DocumentWorkflowLevel::id)
-        .await?;
-    let signatories = DocumentWorkflowParticipant::scoped(workflow.tenant_id)
-        .filter(
-            DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
-                & DocumentWorkflowParticipant::deleted_at.is_null(),
-        )
-        .pluck(DocumentWorkflowParticipant::user_id)
-        .await?;
+    let signatories = workflow.signatory_user_ids().await?;
 
     notify(
         workflow.tenant_id,
@@ -398,16 +360,14 @@ async fn audit(
     recall: &DocumentWorkflowRecall,
     metadata: serde_json::Value,
 ) -> laravel::Result<()> {
-    create!(DocumentWorkflowAuditLog {
-        document_workflow_id: workflow.id,
-        tenant_id: workflow.tenant_id,
-        actor_type: AuditActorType::User,
-        user_id: Some(actor.id),
-        action: action,
-        subject_type: Some("document_workflow_recall"),
-        subject_id: Some(recall.id),
-        metadata: Some(metadata),
-    })
+    DocumentWorkflowAuditLog::record_about(
+        workflow,
+        actor,
+        action,
+        "document_workflow_recall",
+        recall.id,
+        Some(metadata),
+    )
     .await?;
 
     Ok(())

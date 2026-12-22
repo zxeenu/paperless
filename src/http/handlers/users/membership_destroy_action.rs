@@ -2,7 +2,6 @@ use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
 use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
-use laravel::model::Relation as _;
 use laravel::routing::Bound;
 use laravel::validation::ValidRequest;
 use route_macros::delete;
@@ -11,9 +10,7 @@ use crate::events::workflows::WorkflowChanged;
 use crate::http::handlers::workflow_signatories;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
-use crate::models::{
-    DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowPolicy, Role, TenantUser, User, UserPolicy,
-};
+use crate::models::{DocumentWorkflowParticipant, PermissionName, Role, TenantUser, User, UserPolicy};
 use crate::tenancy::CurrentTenant;
 
 #[laravel::input]
@@ -37,7 +34,7 @@ pub struct SignatoryReplacement {
 }
 
 /// Removes someone from the organization, first putting the chosen members in their place in
-/// running workflows they still have to sign (which needs `DocumentWorkflowPolicy::change_signatories`).
+/// running workflows they still have to sign (which needs the `ChangeOngoingSignatories` permission).
 /// Their roles and direct grants here are deactivated, not deleted, so they come back switched off
 /// if the person is added again. Their account, and any other organizations they belong to, are
 /// left alone.
@@ -69,6 +66,17 @@ pub async fn handler(
     // Before any replacement, so a refusal here changes nothing.
     Role::ensure_not_last_protected_holder(tenant.id, user.id).await?;
 
+    if !request.replacements.is_empty()
+        && !viewer
+            .has_permission(tenant.id, PermissionName::ChangeOngoingSignatories)
+            .await?
+    {
+        laravel::abort!(
+            StatusCode::FORBIDDEN,
+            crate::tr!("workflows.notAllowedToChangeSignatories")
+        );
+    }
+
     let reason = crate::tr!("users.wasRemovedFromThe", name = user.name);
     for replacement in &request.replacements {
         let participant = DocumentWorkflowParticipant::scoped(tenant.id)
@@ -77,17 +85,12 @@ pub async fn handler(
                     & DocumentWorkflowParticipant::user_id.eq(user.id)
                     & DocumentWorkflowParticipant::deleted_at.is_null(),
             )
-            .with(DocumentWorkflowParticipant::document_workflow_level.with(DocumentWorkflowLevel::document_workflow))
+            .with(DocumentWorkflowParticipant::document_workflow_level)
             .first()
             .await?
             .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
-        let workflow = &*participant.document_workflow_level.document_workflow;
-
-        viewer
-            .authorize(DocumentWorkflowPolicy::change_signatories, workflow)
-            .await?;
         workflow_signatories::replace(
-            workflow.id,
+            participant.document_workflow_level.document_workflow_id,
             &viewer,
             participant.id,
             replacement.user_id,

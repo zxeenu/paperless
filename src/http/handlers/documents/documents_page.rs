@@ -107,7 +107,7 @@ pub struct DocumentsPageProps {
 pub async fn handler(
     user: Authenticated<User>,
     CurrentTenant(tenant): CurrentTenant,
-    Query(params): Query<DocumentsQuery>,
+    Query(_): Query<DocumentsQuery>,
 ) -> laravel::Result<Page> {
     // Each member sees only what they uploaded; documents reach others through workflows.
     let paginator = Document::scoped(tenant.id)
@@ -231,9 +231,6 @@ pub async fn handler(
                 .collect(),
         })
         .collect();
-
-    // Keep the paginator's page selection in sync with the query string.
-    let _requested_page = params.page;
 
     Ok(inertia::render(
         "Documents/Index",

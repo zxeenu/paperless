@@ -145,7 +145,7 @@ pub async fn handler(
             participation: ReviewParticipation {
                 participant_id: participant.id,
                 level: level.level,
-                level_name: level.name.clone().unwrap_or_else(|| format!("Level {}", level.level)),
+                level_name: level.display_name(),
                 status: participant.status,
                 decided_at: participant.decision_at.as_ref().map(ToString::to_string),
                 rejection_reason: participant.rejection_reason.clone(),

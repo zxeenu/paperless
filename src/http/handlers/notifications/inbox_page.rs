@@ -33,6 +33,18 @@ pub enum InboxChannel {
     All,
 }
 
+impl InboxChannel {
+    /// The one channel listed, or `None` for all of them.
+    fn channel(self) -> Option<NotificationChannel> {
+        match self {
+            InboxChannel::InApp => Some(NotificationChannel::InApp),
+            InboxChannel::Email => Some(NotificationChannel::Email),
+            InboxChannel::Telegram => Some(NotificationChannel::Telegram),
+            InboxChannel::All => None,
+        }
+    }
+}
+
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct InboxPageProps {
     pub title: String,
@@ -55,14 +67,13 @@ pub async fn handler(
     CurrentTenant(tenant): CurrentTenant,
     Query(filters): Query<InboxQuery>,
 ) -> laravel::Result<Page> {
-    let received = NotificationDelivery::received(tenant.id, user.id);
-    let listed = match filters.channel {
-        InboxChannel::InApp => received.filter(NotificationDelivery::channel.eq(NotificationChannel::InApp)),
-        InboxChannel::Email => received.filter(NotificationDelivery::channel.eq(NotificationChannel::Email)),
-        InboxChannel::Telegram => received.filter(NotificationDelivery::channel.eq(NotificationChannel::Telegram)),
-        InboxChannel::All => received,
-    };
-    let paginator = listed
+    let paginator = NotificationDelivery::received(tenant.id, user.id)
+        .filter(
+            filters
+                .channel
+                .channel()
+                .map(|channel| NotificationDelivery::channel.eq(channel)),
+        )
         .filter(
             (filters.unread && filters.channel == InboxChannel::InApp).then(|| NotificationDelivery::read_at.is_null()),
         )

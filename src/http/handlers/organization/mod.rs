@@ -9,7 +9,7 @@ pub mod workflows_page;
 use laravel::db::sqlx::types::uuid;
 use serde::Serialize;
 
-use crate::models::{TenantUser, User};
+use crate::models::User;
 
 /// Someone who owns documents or workflows, as the organization's lists show them.
 #[derive(Serialize, schemars::JsonSchema)]
@@ -29,19 +29,8 @@ impl From<&User> for Owner {
     }
 }
 
-/// The organization's members, alphabetically, to filter its lists by owner.
-async fn owner_options(tenant_id: uuid::Uuid) -> laravel::Result<Vec<Owner>> {
-    let member_ids = TenantUser::query()
-        .filter(TenantUser::tenant_id.eq(tenant_id))
-        .pluck(TenantUser::user_id)
-        .await?;
-
-    Ok(User::query()
-        .filter(User::id.is_in(&member_ids))
-        .order_by(User::name.asc())
-        .get()
-        .await?
-        .iter()
-        .map(Owner::from)
-        .collect())
+/// The organization's members, alphabetically, to filter its lists by owner or choose whose
+/// notifications to see.
+pub(crate) async fn owner_options(tenant_id: uuid::Uuid) -> laravel::Result<Vec<Owner>> {
+    Ok(User::members_of(tenant_id).await?.iter().map(Owner::from).collect())
 }

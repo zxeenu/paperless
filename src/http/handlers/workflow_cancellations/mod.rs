@@ -9,14 +9,12 @@ pub mod store_action;
 
 use laravel::db::{self, sqlx::types::uuid};
 use laravel::http::StatusCode;
-use laravel::model::create;
 use serde_json::json;
 
 use crate::http::handlers::workflows::approvals_page;
 use crate::models::{
-    AuditActorType, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowRecall, DocumentWorkflowReminder, NotificationType, RecallStatus, User, WorkflowAction,
-    WorkflowLevelStatus, WorkflowStatus,
+    DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowRecall,
+    DocumentWorkflowReminder, NotificationType, RecallStatus, User, WorkflowAction, WorkflowStatus,
 };
 use crate::notifications::{Notification, notify};
 
@@ -27,13 +25,7 @@ pub async fn cancel(workflow_id: uuid::Uuid, actor: &User, reason: String) -> la
 }
 
 async fn cancel_in_transaction(workflow_id: uuid::Uuid, actor: &User, reason: String) -> laravel::Result<()> {
-    // Re-read under a lock; the id is of a workflow the route already checked is this organization's.
-    let workflow = DocumentWorkflow::unscoped()
-        .filter(DocumentWorkflow::id.eq(workflow_id))
-        .lock_for_update()
-        .first()
-        .await?
-        .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
+    let workflow = DocumentWorkflow::lock(workflow_id).await?;
     workflow.ensure_allows(WorkflowAction::Cancel)?;
     let now = laravel::now();
 
@@ -47,17 +39,7 @@ async fn cancel_in_transaction(workflow_id: uuid::Uuid, actor: &User, reason: St
         .completed_at(Some(now.clone()))
         .await?;
 
-    // A recall request leaves `current_level` alone, so it's where the workflow stopped either way.
-    DocumentWorkflowLevel::scoped(workflow.tenant_id)
-        .filter(
-            DocumentWorkflowLevel::document_workflow_id.eq(workflow.id)
-                & DocumentWorkflowLevel::level.gt(workflow.current_level.unwrap_or_default())
-                & DocumentWorkflowLevel::status.eq(WorkflowLevelStatus::Pending)
-                & DocumentWorkflowLevel::deleted_at.is_null(),
-        )
-        .update()
-        .status(WorkflowLevelStatus::Skipped)
-        .await?;
+    DocumentWorkflowLevel::skip_after_current(&workflow).await?;
 
     let updated = workflow
         .versioned_update()
@@ -72,16 +54,12 @@ async fn cancel_in_transaction(workflow_id: uuid::Uuid, actor: &User, reason: St
     laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
     DocumentWorkflowReminder::cancel_for_workflow(&workflow).await?;
 
-    create!(DocumentWorkflowAuditLog {
-        document_workflow_id: workflow.id,
-        tenant_id: workflow.tenant_id,
-        actor_type: AuditActorType::User,
-        user_id: Some(actor.id),
-        action: "workflow.cancelled",
-        subject_type: Some("document_workflow"),
-        subject_id: Some(workflow.id),
-        metadata: Some(json!({ "reason": reason })),
-    })
+    DocumentWorkflowAuditLog::record(
+        &workflow,
+        actor,
+        "workflow.cancelled",
+        Some(json!({ "reason": reason })),
+    )
     .await?;
 
     tell_everyone_involved(&workflow, actor, &reason).await
@@ -89,19 +67,7 @@ async fn cancel_in_transaction(workflow_id: uuid::Uuid, actor: &User, reason: St
 
 /// Tells the creator and every signatory, at any level, that it was cancelled and why.
 async fn tell_everyone_involved(workflow: &DocumentWorkflow, actor: &User, reason: &str) -> laravel::Result<()> {
-    let level_ids = DocumentWorkflowLevel::scoped(workflow.tenant_id)
-        .filter(
-            DocumentWorkflowLevel::document_workflow_id.eq(workflow.id) & DocumentWorkflowLevel::deleted_at.is_null(),
-        )
-        .pluck(DocumentWorkflowLevel::id)
-        .await?;
-    let mut people = DocumentWorkflowParticipant::scoped(workflow.tenant_id)
-        .filter(
-            DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
-                & DocumentWorkflowParticipant::deleted_at.is_null(),
-        )
-        .pluck(DocumentWorkflowParticipant::user_id)
-        .await?;
+    let mut people = workflow.signatory_user_ids().await?;
     people.push(workflow.created_by_user_id);
     people.sort();
     people.dedup();

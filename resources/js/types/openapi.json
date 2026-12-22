@@ -29845,7 +29845,7 @@
                         "items": {
                             "$ref": "#/components/schemas/TenantConfigItem"
                         },
-                        "description": "Every setting the organization may change, with its current value.\nEach setting's value, which level set it, and whether the organization may change it."
+                        "description": "Each setting's value, which level set it, and whether the organization may change it."
                     },
                     "recall_approval": {
                         "$ref": "#/components/schemas/RecallApproval"

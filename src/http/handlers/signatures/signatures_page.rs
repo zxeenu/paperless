@@ -106,7 +106,7 @@ pub async fn handler(
     CurrentTenant(tenant): CurrentTenant,
     Query(query): Query<SignaturesQuery>,
 ) -> laravel::Result<Page> {
-    let paginator = with_request_details(participations(query.tab, tenant.id, user.id).await?)
+    let paginator = with_request_details(participations(query.tab, tenant.id, user.id))
         .order_by(DocumentWorkflowParticipant::updated_at.desc())
         .order_by(DocumentWorkflowParticipant::id.desc())
         .paginate(25)
@@ -121,15 +121,12 @@ pub async fn handler(
 
     let counts = SignatureTabCounts {
         waiting: participations(SignatureTab::Waiting, tenant.id, user.id)
-            .await?
             .count()
             .await?,
         upcoming: participations(SignatureTab::Upcoming, tenant.id, user.id)
-            .await?
             .count()
             .await?,
         completed: participations(SignatureTab::Completed, tenant.id, user.id)
-            .await?
             .count()
             .await?,
     };
@@ -166,20 +163,20 @@ pub(crate) fn with_request_details(
 }
 
 /// The user's participations that belong in the tab.
-pub(crate) async fn participations(
+pub(crate) fn participations(
     tab: SignatureTab,
     tenant_id: uuid::Uuid,
     user_id: uuid::Uuid,
-) -> laravel::Result<db::Builder<DocumentWorkflowParticipant>> {
+) -> db::Builder<DocumentWorkflowParticipant> {
     let mine = DocumentWorkflowParticipant::scoped(tenant_id)
         .filter(DocumentWorkflowParticipant::user_id.eq(user_id) & DocumentWorkflowParticipant::deleted_at.is_null());
 
     // A recall pauses a workflow, so nobody is waited on, but later levels may still come.
     let (workflow_statuses, level_status) = match tab {
         SignatureTab::Completed => {
-            return Ok(mine.filter(
+            return mine.filter(
                 DocumentWorkflowParticipant::status.is_in([ParticipantStatus::Approved, ParticipantStatus::Rejected]),
-            ));
+            );
         }
         SignatureTab::Waiting => (vec![WorkflowStatus::Pending], WorkflowLevelStatus::Active),
         SignatureTab::Upcoming => (
@@ -188,24 +185,21 @@ pub(crate) async fn participations(
         ),
     };
 
-    let workflow_ids = DocumentWorkflow::scoped(tenant_id)
+    let workflows = DocumentWorkflow::scoped(tenant_id)
         .filter(DocumentWorkflow::status.is_in(workflow_statuses) & DocumentWorkflow::deleted_at.is_null())
-        .pluck(DocumentWorkflow::id)
-        .await?;
-
-    let level_ids = DocumentWorkflowLevel::scoped(tenant_id)
+        .select_column(DocumentWorkflow::id);
+    let levels = DocumentWorkflowLevel::scoped(tenant_id)
         .filter(
-            DocumentWorkflowLevel::document_workflow_id.is_in(&workflow_ids)
+            DocumentWorkflowLevel::document_workflow_id.is_in(workflows)
                 & DocumentWorkflowLevel::status.eq(level_status)
                 & DocumentWorkflowLevel::deleted_at.is_null(),
         )
-        .pluck(DocumentWorkflowLevel::id)
-        .await?;
+        .select_column(DocumentWorkflowLevel::id);
 
-    Ok(mine.filter(
+    mine.filter(
         DocumentWorkflowParticipant::status.eq(ParticipantStatus::Pending)
-            & DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids),
-    ))
+            & DocumentWorkflowParticipant::document_workflow_level_id.is_in(levels),
+    )
 }
 
 pub(crate) fn signature_request(participant: &DocumentWorkflowParticipant) -> SignatureRequest {
@@ -238,7 +232,7 @@ pub(crate) fn signature_request(participant: &DocumentWorkflowParticipant) -> Si
             name: workflow.created_by_user.name.clone(),
         },
         level: level.level,
-        level_name: level.name.clone().unwrap_or_else(|| format!("Level {}", level.level)),
+        level_name: level.display_name(),
         requested_at: level.activated_at.as_ref().map(ToString::to_string),
         box_count: participant.fields.len() as u64,
         pages,

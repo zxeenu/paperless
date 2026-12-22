@@ -4,7 +4,7 @@ use laravel::inertia::{HttpResponse, Inertia};
 use laravel::validation::ValidRequest;
 use route_macros::put;
 
-use crate::http::handlers::settings_aliases::UpdateAliasesRequest;
+use crate::http::handlers::settings_aliases::{UpdateAliasesRequest, names};
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
 use crate::models::{Language, TenantAlias, TenantPolicy, User};
@@ -28,7 +28,7 @@ pub async fn handler(
     user.authorize(TenantPolicy::manage, ()).await?;
 
     let offered = Language::of_organization(tenant.id).await?;
-    let names = request.names(&offered)?;
+    let names = names(&request.aliases, &offered)?;
 
     db::transaction(async |_| {
         for (language, name) in &names {

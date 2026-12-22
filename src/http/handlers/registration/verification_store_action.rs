@@ -1,6 +1,6 @@
 use laravel::hash::{self, PasswordHash};
 use laravel::prelude::*;
-use laravel::validation::{InvalidInput, ValidRequest};
+use laravel::validation::{ValidRequest, invalid};
 use route_macros::post;
 
 use super::{organization_page, pending};
@@ -48,9 +48,7 @@ pub async fn handler(session: Session, form: ValidRequest<VerifyRegistration>) -
     };
 
     if let Some(problem) = problem {
-        let mut errors = InvalidInput::new();
-        errors.add("code", problem);
-        return Err(errors.into());
+        invalid!("code" => problem);
     }
 
     pending.verified = true;

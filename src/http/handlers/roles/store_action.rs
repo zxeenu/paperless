@@ -34,10 +34,7 @@ pub async fn handler(
     let role = create!(Role {
         tenant_id: tenant.id,
         name: name,
-        description: request
-            .description
-            .clone()
-            .filter(|description| !description.trim().is_empty()),
+        description: request.description(),
     })
     .await?;
 

@@ -40,7 +40,7 @@ pub async fn handler(
 ) -> laravel::Result<HttpResponse> {
     user.authorize(NotificationSettingPolicy::manage, ()).await?;
 
-    ensure_channel_available(Some(tenant.id), channel).await?;
+    ensure_channel_available(Some(&tenant), channel).await?;
     ensure_organization_may_change(tenant.id, r#type, channel).await?;
 
     let rule = Rule {

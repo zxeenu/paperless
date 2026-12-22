@@ -7,10 +7,10 @@ use serde::Serialize;
 
 use crate::http::handlers::notifications::{LanguageOption, language_options};
 use crate::http::handlers::notifications::{
-    NotificationDeliveryItem, NotificationSettingItem, NotificationTypeOption, SettingsLevel, deliveries,
-    member_options, narrowed, setting_items, type_options,
+    NotificationDeliveryItem, NotificationSettingItem, NotificationTypeOption, SettingsLevel, deliveries, narrowed,
+    setting_items, type_options,
 };
-use crate::http::handlers::organization::Owner;
+use crate::http::handlers::organization::{Owner, owner_options};
 use crate::http::handlers::platform::TenantOption;
 use crate::http::handlers::platform::notification_tests::organizations_of;
 use crate::models::{NotificationChannel, NotificationDelivery, NotificationSettings, NotificationType, Tenant, User};
@@ -79,7 +79,7 @@ pub async fn handler(
     .paginate(50)
     .await?;
     let members = match filters.tenant_id {
-        Some(tenant_id) => member_options(tenant_id).await?,
+        Some(tenant_id) => owner_options(tenant_id).await?,
         None => Vec::new(),
     };
     let filtered_user = match filters.user_id {

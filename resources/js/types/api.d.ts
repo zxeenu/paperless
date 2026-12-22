@@ -3906,10 +3906,7 @@ export interface components {
             stats: components["schemas"]["OrganizationStats"];
             /** @description The permissions this organization's roles and grants may use, set by platform admins. */
             allowed_permissions: components["schemas"]["PermissionOption"][];
-            /**
-             * @description Every setting the organization may change, with its current value.
-             *     Each setting's value, which level set it, and whether the organization may change it.
-             */
+            /** @description Each setting's value, which level set it, and whether the organization may change it. */
             configs: components["schemas"]["TenantConfigItem"][];
             recall_approval: components["schemas"]["RecallApproval"];
             /** @description Every timezone the organization may choose, by IANA name. */

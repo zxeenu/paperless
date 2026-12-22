@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::sqlx::types::uuid;
 use laravel::http::Query;
@@ -58,7 +60,6 @@ pub struct UserListItem {
     pub impersonation_refusal: Option<String>,
 }
 
-/// An invitation waiting to be accepted, known only by its email until then.
 /// The organization's members, alphabetically, and the invitations waiting to be accepted.
 #[get(path = "/users", group = Web, props = UsersPageProps, query = UsersQuery)]
 pub async fn handler(
@@ -70,13 +71,8 @@ pub async fn handler(
 
     let search = filters.search.trim();
 
-    let member_ids = TenantUser::query()
-        .filter(TenantUser::tenant_id.eq(tenant.id))
-        .pluck(TenantUser::user_id)
-        .await?;
-
     let paginator = User::query()
-        .filter(User::id.is_in(&member_ids))
+        .filter(User::member_of(tenant.id))
         .filter((!search.is_empty()).then(|| User::name.contains(search) | User::email.contains(search)))
         .order_by(User::name.asc())
         .order_by(User::id.asc())
@@ -90,10 +86,13 @@ pub async fn handler(
     let users = paginator.into_items();
 
     let user_ids: Vec<uuid::Uuid> = users.iter().map(|user| user.id).collect();
-    let all_memberships = TenantUser::query()
-        .filter(TenantUser::user_id.is_in(&user_ids))
+    let memberships: HashMap<uuid::Uuid, TenantUser> = TenantUser::query()
+        .filter(TenantUser::tenant_id.eq(tenant.id) & TenantUser::user_id.is_in(&user_ids))
         .get()
-        .await?;
+        .await?
+        .into_iter()
+        .map(|membership| (membership.user_id, membership))
+        .collect();
 
     let can_impersonate = viewer.can(UserPolicy::impersonate, ()).await?;
     let mut refusals = Vec::with_capacity(users.len());
@@ -109,13 +108,7 @@ pub async fn handler(
         .into_iter()
         .zip(refusals)
         .filter_map(|(user, impersonation_refusal)| {
-            let memberships: Vec<&TenantUser> = all_memberships
-                .iter()
-                .filter(|membership| membership.user_id == user.id)
-                .collect();
-            let membership = memberships
-                .iter()
-                .find(|membership| membership.tenant_id == tenant.id)?;
+            let membership = memberships.get(&user.id)?;
 
             Some(UserListItem {
                 id: user.id,

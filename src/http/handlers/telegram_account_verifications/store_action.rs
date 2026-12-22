@@ -1,7 +1,7 @@
 use laravel::auth::Authenticated;
 use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
-use laravel::validation::{InvalidInput, ValidRequest};
+use laravel::validation::{ValidRequest, invalid};
 use route_macros::post;
 
 use crate::http::handlers::telegram_account::connectable_bot;
@@ -38,16 +38,11 @@ pub async fn handler(
 
     let code: String = request.code.chars().filter(char::is_ascii_digit).collect();
     if let Err(problem) = account.verify(&code).await? {
-        let mut errors = InvalidInput::new();
-        errors.add(
-            "code",
-            match problem {
-                CodeProblem::TooManyAttempts => crate::tr!("settings.tooManyWrongCodes"),
-                CodeProblem::Expired => crate::tr!("settings.codeExpired"),
-                CodeProblem::Wrong => crate::tr!("settings.telegramCodeWrong"),
-            },
-        );
-        return Err(errors.into());
+        invalid!("code" => match problem {
+            CodeProblem::TooManyAttempts => crate::tr!("settings.tooManyWrongCodes"),
+            CodeProblem::Expired => crate::tr!("settings.codeExpired"),
+            CodeProblem::Wrong => crate::tr!("settings.telegramCodeWrong"),
+        });
     }
 
     UserLog::record(

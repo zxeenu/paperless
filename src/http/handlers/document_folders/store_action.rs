@@ -4,7 +4,7 @@ use laravel::db::sqlx::types::uuid;
 use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
-use laravel::validation::{InvalidInput, ValidRequest};
+use laravel::validation::{ValidRequest, invalid};
 use route_macros::post;
 
 use crate::http::middleware::EnsureTenantOwnership;
@@ -49,9 +49,7 @@ pub async fn handler(
         .get()
         .await?;
     if folders.len() != request.folder_ids.len() {
-        let mut errors = InvalidInput::new();
-        errors.add("folder_ids", crate::tr!("folders.youCanOnlyFileDocuments"));
-        return Err(errors.into());
+        invalid!("folder_ids" => crate::tr!("folders.youCanOnlyFileDocuments"));
     }
 
     db::transaction(async |_| {

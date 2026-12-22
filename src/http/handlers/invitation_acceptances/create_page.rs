@@ -8,7 +8,7 @@ use serde::Serialize;
 
 use super::open_invitation;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
-use crate::models::{AliasField, Language, Tenant, User};
+use crate::models::{AliasField, Language, User};
 use crate::tenancy::CurrentTenant;
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -48,8 +48,8 @@ pub async fn handler(
 ) -> laravel::Result<Page> {
     rate_limit::attempt(&format!("invitation-page:{}", request.ip()), Limit::per_minute(30)).await??;
 
-    let invitation = match open_invitation(&token, tenant).await? {
-        Some(invitation) => {
+    let invitation = match open_invitation(&token, tenant.as_ref()).await?.zip(tenant) {
+        Some((invitation, CurrentTenant(tenant))) => {
             let has_account = User::query().filter(User::email.eq(&invitation.email)).exists().await?;
             let aliases = if has_account {
                 Vec::new()
@@ -60,7 +60,7 @@ pub async fn handler(
                 )
             };
             Some(InvitationDetails {
-                organization: Tenant::find_or_fail(invitation.tenant_id).await?.name,
+                organization: tenant.name,
                 has_account,
                 aliases,
                 email: invitation.email,

@@ -1,6 +1,7 @@
 use laravel::Enum;
 use laravel::auth::{Access, Authenticatable, RememberToken, policy};
 use laravel::crypt::Encrypted;
+use laravel::db::Condition;
 use laravel::db::sqlx::types::uuid;
 use laravel::hash::PasswordHash;
 use laravel::mail::Address;
@@ -93,6 +94,24 @@ impl User {
 
     pub fn is_disabled(&self) -> bool {
         self.disabled_at.is_some()
+    }
+
+    /// Matches the tenant's members.
+    pub fn member_of(tenant_id: uuid::Uuid) -> Condition {
+        let members = TenantUser::query()
+            .filter(TenantUser::tenant_id.eq(tenant_id))
+            .select_column(TenantUser::user_id);
+
+        User::id.is_in(members)
+    }
+
+    /// The tenant's members, by name.
+    pub async fn members_of(tenant_id: uuid::Uuid) -> laravel::Result<Vec<User>> {
+        User::query()
+            .filter(User::member_of(tenant_id))
+            .order_by(User::name.asc())
+            .get()
+            .await
     }
 
     /// The timezone they read times in: their own choice, else the organization's they're in,

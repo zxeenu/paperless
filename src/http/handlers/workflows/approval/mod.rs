@@ -5,14 +5,14 @@ pub mod electronic_signature;
 
 use laravel::db::{self, sqlx::types::uuid};
 use laravel::http::StatusCode;
-use laravel::model::{Relation as _, create};
+use laravel::model::Relation as _;
 use serde_json::json;
 
 use crate::events::workflows::WorkflowApproved;
 use crate::http::handlers::workflows::{approvals_page, review_page};
 use crate::models::TenantOwned;
 use crate::models::{
-    AuditActorType, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
+    DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
     DocumentWorkflowReminder, IdentityConfirmation, NotificationType, ParticipantStatus, User, UserAlias,
     WorkflowLevelStatus, WorkflowStatus, WorkflowType,
 };
@@ -82,13 +82,7 @@ async fn decide_in_transaction(
     decided: Decided,
 ) -> laravel::Result<DocumentWorkflow> {
     // Locked, so two signatories finishing a level at once can't both advance it.
-    // Re-read under a lock; the id is of a workflow the route already checked is this organization's.
-    let workflow = DocumentWorkflow::unscoped()
-        .filter(DocumentWorkflow::id.eq(workflow_id))
-        .lock_for_update()
-        .first()
-        .await?
-        .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
+    let workflow = DocumentWorkflow::lock(workflow_id).await?;
 
     let participation = workflow.active_participation(actor.id).await?;
     workflow.ensure_can_decide(participation.as_ref().map(|(level, participant)| (level, participant)))?;
@@ -144,7 +138,7 @@ async fn approve(
     laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
     DocumentWorkflowReminder::cancel_for_participant(workflow.tenant_id, participant.id).await?;
 
-    audit(
+    DocumentWorkflowAuditLog::record_about(
         workflow,
         actor,
         "participant.approved",
@@ -214,7 +208,7 @@ async fn activate(workflow: &DocumentWorkflow, mut level: DocumentWorkflowLevel,
     let updated = workflow.versioned_update().current_level(Some(level.level)).await?;
     laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
-    audit(
+    DocumentWorkflowAuditLog::record_about(
         workflow,
         actor,
         "level.activated",
@@ -231,7 +225,7 @@ async fn activate(workflow: &DocumentWorkflow, mut level: DocumentWorkflowLevel,
         )
         .await?;
 
-    let level_name = level.name.clone().unwrap_or_else(|| format!("Level {}", level.level));
+    let level_name = level.display_name();
 
     let mut signatories = Vec::with_capacity(level.participants.len());
     for participant in &level.participants {
@@ -266,7 +260,7 @@ async fn complete(workflow: &DocumentWorkflow, actor: &User) -> laravel::Result<
         .await?;
     laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
-    audit(
+    DocumentWorkflowAuditLog::record_about(
         workflow,
         actor,
         "workflow.approved",
@@ -314,16 +308,7 @@ async fn reject(
         .await?;
     laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
-    DocumentWorkflowLevel::scoped(workflow.tenant_id)
-        .filter(
-            DocumentWorkflowLevel::document_workflow_id.eq(workflow.id)
-                & DocumentWorkflowLevel::level.gt(workflow.current_level.unwrap_or_default())
-                & DocumentWorkflowLevel::status.eq(WorkflowLevelStatus::Pending)
-                & DocumentWorkflowLevel::deleted_at.is_null(),
-        )
-        .update()
-        .status(WorkflowLevelStatus::Skipped)
-        .await?;
+    DocumentWorkflowLevel::skip_after_current(workflow).await?;
 
     DocumentWorkflowReminder::cancel_for_workflow(workflow).await?;
 
@@ -335,7 +320,7 @@ async fn reject(
         .await?;
     laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
-    audit(
+    DocumentWorkflowAuditLog::record_about(
         workflow,
         actor,
         "participant.rejected",
@@ -361,27 +346,4 @@ async fn reject(
         },
     )
     .await
-}
-
-async fn audit(
-    workflow: &DocumentWorkflow,
-    actor: &User,
-    action: &str,
-    subject_type: &str,
-    subject_id: uuid::Uuid,
-    metadata: Option<serde_json::Value>,
-) -> laravel::Result<()> {
-    create!(DocumentWorkflowAuditLog {
-        document_workflow_id: workflow.id,
-        tenant_id: workflow.tenant_id,
-        actor_type: AuditActorType::User,
-        user_id: Some(actor.id),
-        action: action,
-        subject_type: Some(subject_type),
-        subject_id: Some(subject_id),
-        metadata: metadata,
-    })
-    .await?;
-
-    Ok(())
 }

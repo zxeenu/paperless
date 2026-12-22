@@ -1,6 +1,6 @@
 use laravel::auth::Authenticated;
 use laravel::inertia::{HttpResponse, Inertia};
-use laravel::validation::{InvalidInput, ValidRequest};
+use laravel::validation::{ValidRequest, invalid};
 use route_macros::patch;
 
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
@@ -38,9 +38,7 @@ pub async fn handler(
         .map(str::trim)
         .filter(|timezone| !timezone.is_empty());
     if timezone.is_some_and(|timezone| !Tenant::is_timezone(timezone)) {
-        let mut errors = InvalidInput::new();
-        errors.add("timezone", crate::tr!("settings.chooseATimezoneFrom"));
-        return Err(errors.into());
+        invalid!("timezone" => crate::tr!("settings.chooseATimezoneFrom"));
     }
 
     UserLog::record_details(&user, request.name.trim(), &user.email, None, user.id).await?;

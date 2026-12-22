@@ -5,8 +5,8 @@
 //! account behind to block the address. Until then, the sign-up lives in the session.
 
 use laravel::db::sqlx::types::uuid;
-use laravel::hash;
-use laravel::mail::Mailable;
+use laravel::hash::{self, Password};
+use laravel::mail::{self, Mailable};
 use laravel::rate_limit::{self, Limit};
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
@@ -54,8 +54,11 @@ pub struct PendingRegistration {
 }
 
 impl PendingRegistration {
-    /// Starts a sign-up, returning it with the code to email.
-    pub async fn start(name: String, email: String, password_hash: String) -> laravel::Result<(Self, String)> {
+    /// Starts a sign-up and emails its code.
+    pub async fn start(name: String, email: String, password: &Password) -> laravel::Result<Self> {
+        throttle_codes(&email).await?;
+
+        let password_hash = hash::make(password).await?.into_string();
         let code = new_code();
         let pending = Self {
             name,
@@ -66,18 +69,32 @@ impl PendingRegistration {
             code_id: laravel::str::uuid(),
             verified: false,
         };
+        pending.email_code(code).await?;
 
-        Ok((pending, code))
+        Ok(pending)
     }
 
-    /// Replaces the code, returning the new one to email.
-    pub async fn renew_code(&mut self) -> laravel::Result<String> {
+    /// Replaces the code and emails the new one.
+    pub async fn renew_code(&mut self) -> laravel::Result<()> {
+        throttle_codes(&self.email).await?;
+
         let code = new_code();
         self.code_hash = hash::make(&code).await?.into_string();
         self.code_expires_at = code_expiry();
         self.code_id = laravel::str::uuid();
 
-        Ok(code)
+        self.email_code(code).await
+    }
+
+    async fn email_code(&self, code: String) -> laravel::Result<()> {
+        mail::to(self.email.as_str())
+            .queue(RegistrationCodeEmail {
+                name: self.name.clone(),
+                code,
+            })
+            .await?;
+
+        Ok(())
     }
 
     /// Counts a try at the code and says whether it may be checked. Counted outside the session,
@@ -107,6 +124,12 @@ impl PendingRegistration {
 pub struct RegistrationCodeEmail {
     pub name: String,
     pub code: String,
+}
+
+/// Refuses with `429` more than three codes a minute for one email.
+async fn throttle_codes(email: &str) -> laravel::Result<()> {
+    rate_limit::attempt(&format!("registration-code:{email}"), Limit::per_minute(3)).await??;
+    Ok(())
 }
 
 fn new_code() -> String {

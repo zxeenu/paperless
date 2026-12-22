@@ -6,8 +6,7 @@ use route_macros::get;
 use serde::Serialize;
 
 use crate::models::{
-    DocumentWorkflowParticipant, DocumentWorkflowPolicy, TenantUser, User, UserPolicy, WorkflowAction,
-    WorkflowLevelStatus,
+    DocumentWorkflowParticipant, PermissionName, TenantUser, User, UserPolicy, WorkflowAction, WorkflowLevelStatus,
 };
 use crate::tenancy::CurrentTenant;
 
@@ -48,6 +47,9 @@ pub async fn handler(
         laravel::abort!(StatusCode::NOT_FOUND);
     }
 
+    let may_change_signatories = viewer
+        .has_permission(tenant.id, PermissionName::ChangeOngoingSignatories)
+        .await?;
     let mut signatures = Vec::new();
     for participant in DocumentWorkflowParticipant::awaiting(tenant.id, user.id).await? {
         let level = &*participant.document_workflow_level;
@@ -58,8 +60,7 @@ pub async fn handler(
             workflow_name: workflow.name.clone(),
             level_name: level.display_name(),
             active: level.status == WorkflowLevelStatus::Active,
-            can_replace: workflow.allows(WorkflowAction::ChangeSignatories)
-                && viewer.can(DocumentWorkflowPolicy::change_signatories, workflow).await?,
+            can_replace: may_change_signatories && workflow.allows(WorkflowAction::ChangeSignatories),
         });
     }
     signatures.sort_by(|a, b| {

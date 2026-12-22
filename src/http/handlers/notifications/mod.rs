@@ -113,14 +113,10 @@ pub(crate) fn setting_items(
 /// Refuses with `404` a channel that isn't available to the organization, or to the platform
 /// without one: Telegram while it's switched off.
 pub(crate) async fn ensure_channel_available(
-    tenant_id: Option<uuid::Uuid>,
+    tenant: Option<&Tenant>,
     channel: NotificationChannel,
 ) -> laravel::Result<()> {
-    let tenant = match tenant_id {
-        Some(tenant_id) => Some(Tenant::find_or_fail(tenant_id).await?),
-        None => None,
-    };
-    if !available_channels(tenant.as_ref()).await?.contains(&channel) {
+    if !available_channels(tenant).await?.contains(&channel) {
         laravel::abort!(StatusCode::NOT_FOUND);
     }
 
@@ -198,23 +194,6 @@ pub(crate) fn narrowed(
         .filter(user_id.map(|user_id| NotificationDelivery::user_id.eq(user_id)))
         .filter(channel.map(|channel| NotificationDelivery::channel.eq(channel)))
         .filter(r#type.map(|r#type| NotificationDelivery::r#type.eq(r#type)))
-}
-
-/// The organization's members, by name, to choose whose notifications to see.
-pub(crate) async fn member_options(tenant_id: uuid::Uuid) -> laravel::Result<Vec<Owner>> {
-    let member_ids = crate::models::TenantUser::query()
-        .filter(crate::models::TenantUser::tenant_id.eq(tenant_id))
-        .pluck(crate::models::TenantUser::user_id)
-        .await?;
-
-    Ok(crate::models::User::query()
-        .filter(crate::models::User::id.is_in(&member_ids))
-        .order_by(crate::models::User::name.asc())
-        .get()
-        .await?
-        .iter()
-        .map(Owner::from)
-        .collect())
 }
 
 /// The deliveries, newest first, with who they were for.

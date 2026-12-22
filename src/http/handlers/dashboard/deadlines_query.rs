@@ -62,11 +62,9 @@ pub async fn handler(
     let end = first.checked_add(1.month())?.in_tz(&timezone)?.timestamp();
 
     let yours = participations(SignatureTab::Waiting, tenant.id, user.id)
-        .await?
         .pluck(DocumentWorkflowParticipant::id)
         .await?;
     let paginator = pending_reminders(tenant.id, &user)
-        .await?
         .filter(DocumentWorkflowReminder::deadline_at.ge(start) & DocumentWorkflowReminder::deadline_at.lt(end))
         .with((
             DocumentWorkflowReminder::document_workflow,
@@ -115,43 +113,33 @@ pub async fn handler(
 
 /// The reminders, still standing, of the signatures the user owes and of the signatories still to
 /// decide in the active level of workflows the user started.
-pub async fn pending_reminders(
-    tenant_id: uuid::Uuid,
-    user: &User,
-) -> laravel::Result<db::Builder<DocumentWorkflowReminder>> {
+pub fn pending_reminders(tenant_id: uuid::Uuid, user: &User) -> db::Builder<DocumentWorkflowReminder> {
     let started = DocumentWorkflow::scoped(tenant_id)
         .filter(
             DocumentWorkflow::created_by_user_id.eq(user.id)
                 & DocumentWorkflow::status.eq(WorkflowStatus::Pending)
                 & DocumentWorkflow::deleted_at.is_null(),
         )
-        .pluck(DocumentWorkflow::id)
-        .await?;
+        .select_column(DocumentWorkflow::id);
     let active_levels = DocumentWorkflowLevel::scoped(tenant_id)
         .filter(
-            DocumentWorkflowLevel::document_workflow_id.is_in(&started)
+            DocumentWorkflowLevel::document_workflow_id.is_in(started)
                 & DocumentWorkflowLevel::status.eq(WorkflowLevelStatus::Active)
                 & DocumentWorkflowLevel::deleted_at.is_null(),
         )
-        .pluck(DocumentWorkflowLevel::id)
-        .await?;
-    let mut participant_ids = DocumentWorkflowParticipant::scoped(tenant_id)
+        .select_column(DocumentWorkflowLevel::id);
+    let awaited = DocumentWorkflowParticipant::scoped(tenant_id)
         .filter(
-            DocumentWorkflowParticipant::document_workflow_level_id.is_in(&active_levels)
+            DocumentWorkflowParticipant::document_workflow_level_id.is_in(active_levels)
                 & DocumentWorkflowParticipant::status.eq(ParticipantStatus::Pending)
                 & DocumentWorkflowParticipant::deleted_at.is_null(),
         )
-        .pluck(DocumentWorkflowParticipant::id)
-        .await?;
-    participant_ids.extend(
-        participations(SignatureTab::Waiting, tenant_id, user.id)
-            .await?
-            .pluck(DocumentWorkflowParticipant::id)
-            .await?,
-    );
+        .select_column(DocumentWorkflowParticipant::id);
+    let owed = participations(SignatureTab::Waiting, tenant_id, user.id).select_column(DocumentWorkflowParticipant::id);
 
-    Ok(DocumentWorkflowReminder::scoped(tenant_id).filter(
-        DocumentWorkflowReminder::document_workflow_participant_id.is_in(&participant_ids)
+    DocumentWorkflowReminder::scoped(tenant_id).filter(
+        (DocumentWorkflowReminder::document_workflow_participant_id.is_in(awaited)
+            | DocumentWorkflowReminder::document_workflow_participant_id.is_in(owed))
             & DocumentWorkflowReminder::cancelled_at.is_null(),
-    ))
+    )
 }

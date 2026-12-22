@@ -5,9 +5,9 @@ use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
 
-use super::{Owner, owner_options};
+use super::Owner;
 use crate::http::handlers::folders::filed_in;
-use crate::models::{Folder, FolderDocument, FolderPolicy, FolderVisibility, TenantUser, User};
+use crate::models::{Folder, FolderDocument, FolderPolicy, FolderVisibility, User};
 use crate::tenancy::CurrentTenant;
 
 #[laravel::query]
@@ -68,10 +68,8 @@ pub async fn handler(
     user.authorize(FolderPolicy::reassign, ()).await?;
 
     let search = filters.search.trim();
-    let member_ids = TenantUser::query()
-        .filter(TenantUser::tenant_id.eq(tenant.id))
-        .pluck(TenantUser::user_id)
-        .await?;
+    let members = User::members_of(tenant.id).await?;
+    let member_ids: Vec<uuid::Uuid> = members.iter().map(|member| member.id).collect();
 
     let paginator = Folder::scoped(tenant.id)
         .filter(Folder::deleted_at.is_null())
@@ -86,30 +84,33 @@ pub async fn handler(
     let last_page = paginator.last_page();
     let total = paginator.total();
 
-    let mut folders = Vec::new();
-    for folder in paginator.into_items() {
-        let document_count = FolderDocument::scoped(tenant.id)
-            .filter(filed_in(&[folder.id]))
-            .count()
-            .await?;
-        folders.push(OrganizationFolderItem {
+    let folders = paginator.into_items();
+    let folder_ids: Vec<uuid::Uuid> = folders.iter().map(|folder| folder.id).collect();
+    let filed = FolderDocument::scoped(tenant.id)
+        .filter(filed_in(&folder_ids))
+        .pluck(FolderDocument::folder_id)
+        .await?;
+
+    let folders = folders
+        .into_iter()
+        .map(|folder| OrganizationFolderItem {
             id: folder.id,
             name: folder.name.clone(),
             owner: Owner::from(&*folder.owner),
             owner_is_member: member_ids.contains(&folder.owner_user_id),
             visibility: folder.visibility,
             show_workflows: folder.show_workflows,
-            document_count,
+            document_count: filed.iter().filter(|folder_id| **folder_id == folder.id).count() as u64,
             created_at: folder.created_at.to_string(),
-        });
-    }
+        })
+        .collect();
 
     Ok(inertia::render(
         "Organization/Folders",
         OrganizationFoldersPageProps {
             title: "Organization folders".to_string(),
             folders,
-            members: owner_options(tenant.id).await?,
+            members: members.iter().map(Owner::from).collect(),
             filters,
             current_page,
             last_page,

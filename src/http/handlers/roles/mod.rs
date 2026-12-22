@@ -4,7 +4,7 @@ pub mod store_action;
 pub mod update_action;
 
 use laravel::db::sqlx::types::uuid;
-use laravel::validation::InvalidInput;
+use laravel::validation::invalid;
 use serde::Serialize;
 
 use crate::models::{PermissionName, Role, TenantPermission};
@@ -23,6 +23,14 @@ pub struct SaveRoleRequest {
     pub permissions: Vec<PermissionName>,
     /// Deactivates or reactivates the role when updating it; ignored when creating one.
     pub active: Option<bool>,
+}
+
+impl SaveRoleRequest {
+    pub(crate) fn description(&self) -> Option<String> {
+        self.description
+            .clone()
+            .filter(|description| !description.trim().is_empty())
+    }
 }
 
 /// A permission as forms offer it.
@@ -60,17 +68,18 @@ pub fn all_permission_options() -> Vec<PermissionOption> {
     PermissionName::ALL.into_iter().map(PermissionOption::from).collect()
 }
 
-/// Roles may only grant permissions the organization is allowed.
-pub(crate) async fn ensure_allowed(tenant_id: uuid::Uuid, names: &[PermissionName]) -> laravel::Result<()> {
+/// Roles may only grant permissions the organization is allowed; returns those it's allowed.
+pub(crate) async fn ensure_allowed(
+    tenant_id: uuid::Uuid,
+    names: &[PermissionName],
+) -> laravel::Result<Vec<PermissionName>> {
     let allowed = TenantPermission::allowed(tenant_id).await?;
 
     if names.iter().any(|name| !allowed.contains(name)) {
-        let mut errors = InvalidInput::new();
-        errors.add("permissions", crate::tr!("users.thisOrganizationIsntAllowed"));
-        return Err(errors.into());
+        invalid!("permissions" => crate::tr!("users.thisOrganizationIsntAllowed"));
     }
 
-    Ok(())
+    Ok(allowed)
 }
 
 /// Role names are unique among the tenant's roles that haven't been deleted.
@@ -86,9 +95,7 @@ pub(crate) async fn ensure_name_is_free(
         .await?;
 
     if taken {
-        let mut errors = InvalidInput::new();
-        errors.add("name", crate::tr!("users.anotherRoleAlreadyHas"));
-        return Err(errors.into());
+        invalid!("name" => crate::tr!("users.anotherRoleAlreadyHas"));
     }
 
     Ok(())

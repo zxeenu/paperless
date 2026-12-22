@@ -82,15 +82,7 @@ impl From<&User> for MemberOption {
 
 /// The organization's members, by name.
 pub async fn member_options(tenant_id: uuid::Uuid) -> laravel::Result<Vec<MemberOption>> {
-    let user_ids = TenantUser::query()
-        .filter(TenantUser::tenant_id.eq(tenant_id))
-        .pluck(TenantUser::user_id)
-        .await?;
-
-    Ok(User::query()
-        .filter(User::id.is_in(&user_ids))
-        .order_by(User::name.asc())
-        .get()
+    Ok(User::members_of(tenant_id)
         .await?
         .iter()
         .map(MemberOption::from)

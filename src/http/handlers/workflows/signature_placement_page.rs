@@ -133,7 +133,7 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
         .iter()
         .map(|level| PlacementLevel {
             id: level.id,
-            name: level.name.clone().unwrap_or_else(|| format!("Level {}", level.level)),
+            name: level.display_name(),
             participants: level
                 .participants
                 .iter()

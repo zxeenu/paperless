@@ -33,7 +33,7 @@ pub async fn handler(
     Params((r#type, channel)): Params<(NotificationType, NotificationChannel)>,
     request: ValidRequest<UpdateNotificationPreferenceRequest>,
 ) -> laravel::Result<HttpResponse> {
-    ensure_channel_available(Some(tenant.id), channel).await?;
+    ensure_channel_available(Some(&tenant), channel).await?;
     ensure_member_may_change(tenant.id, r#type, channel).await?;
 
     UserNotificationSetting::set(tenant.id, user.id, r#type, channel, request.enabled).await?;

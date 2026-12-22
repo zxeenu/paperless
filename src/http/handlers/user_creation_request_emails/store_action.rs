@@ -8,7 +8,8 @@ use crate::http::invitations::{INVITATION_LINK, send_invitation};
 use crate::http::middleware::EnsureTenantOwnership;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
-use crate::models::{Tenant, User, UserCreationRequest, UserPolicy};
+use crate::models::{User, UserCreationRequest, UserPolicy};
+use crate::tenancy::CurrentTenant;
 
 /// Sends an invitation again, with a new link that works for another week; the old link stops
 /// working. For those who may add people.
@@ -22,6 +23,7 @@ use crate::models::{Tenant, User, UserCreationRequest, UserPolicy};
 pub async fn handler(
     viewer: Authenticated<User>,
     inertia: Inertia,
+    CurrentTenant(tenant): CurrentTenant,
     Bound(mut invitation): Bound<UserCreationRequest>,
     request: Request,
 ) -> laravel::Result<HttpResponse> {
@@ -29,7 +31,6 @@ pub async fn handler(
 
     invitation.ensure_open()?;
 
-    let tenant = Tenant::find_or_fail(invitation.tenant_id).await?;
     let token = invitation.renew().await?;
     let link = send_invitation(&invitation, &token, &tenant, &viewer, &request.url()).await?;
 

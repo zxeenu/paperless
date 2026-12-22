@@ -1,5 +1,4 @@
 use laravel::auth::{Authenticated, Authorizable};
-use laravel::http::StatusCode;
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
 use laravel::validation::ValidRequest;
@@ -9,7 +8,7 @@ use super::{SaveRoleRequest, ensure_allowed, ensure_name_is_free};
 use crate::http::middleware::EnsureTenantOwnership;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
-use crate::models::{Role, RolePolicy, TenantPermission, User};
+use crate::models::{Role, RolePolicy, User};
 
 /// Renames a role, changes the permissions it grants, or deactivates or reactivates it.
 #[patch(
@@ -28,14 +27,12 @@ pub async fn handler(
 ) -> laravel::Result<HttpResponse> {
     user.authorize(RolePolicy::manage, ()).await?;
 
-    if role.deleted_at.is_some() {
-        laravel::abort!(StatusCode::NOT_FOUND);
-    }
+    role.ensure_exists()?;
     role.ensure_unprotected()?;
 
     let name = request.name.trim().to_string();
     ensure_name_is_free(role.tenant_id, &name, Some(role.id)).await?;
-    ensure_allowed(role.tenant_id, &request.permissions).await?;
+    let allowed = ensure_allowed(role.tenant_id, &request.permissions).await?;
 
     let (deactivated_at, deactivated_by_user_id) = match (request.active, role.deactivated_at) {
         (Some(false), None) => (Some(laravel::now().timestamp()), Some(user.id)),
@@ -45,19 +42,13 @@ pub async fn handler(
 
     role.update()
         .name(name)
-        .description(
-            request
-                .description
-                .clone()
-                .filter(|description| !description.trim().is_empty()),
-        )
+        .description(request.description())
         .deactivated_at(deactivated_at)
         .deactivated_by_user_id(deactivated_by_user_id)
         .await?;
 
     // The form only offers permissions the organization is allowed, so grants of ones it has lost
     // are kept for when they're allowed again.
-    let allowed = TenantPermission::allowed(role.tenant_id).await?;
     let mut permissions = request.permissions.clone();
     permissions.extend(
         role.granted_permissions()
