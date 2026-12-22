@@ -100,6 +100,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The platform banner scrolls when it's wider than the screen (`PlatformBanner`, Mantine's `Marquee`), towards where its text reads from, with a pause button; still and cut short under `prefers-reduced-motion`.
 - Resizable panes with Mantine's `Splitter` (`useSplitter` for the app shell): the signed-in sidebar's edge drags between 200 and 360 pixels or folds to the icon rail (`paperless.sidebar.width`); the signature placement page's hand-built divider is replaced, fixing dragging and the arrow keys going the wrong way in Dhivehi, and its signatories can be hidden (`signature-placement.sidebar-hidden`); the review page's document and decision are resized from 62em (`review.document-share`). Shared pane styles in `lib/splitter.ts`.
 - The landing page's tour opens its screenshots in one full-screen viewer, with each step's title and description over the picture, and the arrow keys and side buttons to move between them (right to left in Dhivehi).
 - The landing page's tour shows new screenshots, taken as ordinary members of a made-up Kashikeyo Inc., in English and Dhivehi, in light and dark to match the page's colour scheme (`public/images/{en,dv}/{light,dark}/`). `scripts/screenshots.mjs` takes both schemes, matches buttons past Dhivehi's bidi marks, and runs one language with `LANGUAGES`.

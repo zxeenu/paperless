@@ -39,5 +39,9 @@
     "aliasesForm": {
         "nameIn": "Name in {{language}} ({{native}})",
         "save": "Save names"
+    },
+    "banner": {
+        "pause": "Stop the notice scrolling",
+        "play": "Scroll the notice"
     }
 }

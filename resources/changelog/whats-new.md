@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- On a phone, a notice across the top that's too long to fit now scrolls past so you can read all of it. Tap the button beside it to stop it.
 - Drag the sidebar's edge to make it wider or narrower, or past its narrowest to fold it to icons.
 - When placing signature boxes, drag the line between the signatories and the document to resize them, or hide the signatories to give the document the whole width. In Dhivehi, dragging now goes the right way.
 - When reviewing a document to sign, drag the line between the document and your decision to give either more room.
