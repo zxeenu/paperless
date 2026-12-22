@@ -3,15 +3,18 @@
 //
 //   npm run dev                      # in another terminal
 //   node scripts/screenshots.mjs
+//   LANGUAGES=dv node scripts/screenshots.mjs    # one language again, after a failed run
 //
-// The workflows run in an organization of their own, Kashikeyo Trading (a made-up company), which
+// The workflows run in an organization of their own, Kashikeyo Inc. (a made-up company), which
 // the first run makes with its admin and three ordinary members. Each run adds a document and a workflow per language
 // to it. The sign-in page and the landing page are taken too, the landing page on the platform
 // domain (APP_URL).
 //
 // screenshots/ (ignored by git) gets every one, in both languages.
 // docs/images gets English PNGs for the README; public/images/{en,dv} gets the landing page's
-// lighter copies. The Dhivehi ones need the development server, since built assets show English.
+// lighter copies: the app's screens in light/ and dark/, both taken by ordinary members, and the
+// signed PDF's pages, which are paper in either. The Dhivehi ones need the development server,
+// since built assets show English.
 
 import { execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
@@ -26,12 +29,13 @@ const PUBLIC = `${ROOT}public/images`;
 /** Every screenshot in both languages, for looking at: git ignores it. */
 const ALL = `${ROOT}screenshots`;
 const VIEWPORT = { width: 1440, height: 900 };
+const LANGUAGES = (process.env.LANGUAGES ?? "en,dv").split(",");
 
 const ORGANIZATION = {
     slug: "kashikeyo",
     domain: `kashikeyo.${new URL(APP_URL).hostname}`,
-    name: "Kashikeyo Trading",
-    dv: "ކަށިކެޔޮ ޓްރޭޑިންގ",
+    name: "Kashikeyo Inc.",
+    dv: "ކަށިކެޔޮ އިންކ.",
 };
 const ORG_URL = `https://${ORGANIZATION.domain}`;
 const PASSWORD = "password";
@@ -59,7 +63,7 @@ const PURCHASE = {
         levels: ["Finance", "Management"],
         auditTrail: "english",
         title: "Purchase Request",
-        meta: "Kashikeyo Trading · Reference PR-2026-114 · 20 December 2026",
+        meta: "Kashikeyo Inc. · Reference PR-2026-114 · 20 December 2026",
         sections: [
             [
                 "1. What is needed",
@@ -89,7 +93,7 @@ const PURCHASE = {
         levels: ["ފައިނޭންސް", "މެނޭޖްމަންޓް"],
         auditTrail: "language",
         title: "ގަތުމުގެ އެދުން",
-        meta: "ކަށިކެޔޮ ޓްރޭޑިންގ · ނަންބަރު PR-2026-115 · 20 ޑިސެމްބަރު 2026",
+        meta: "ކަށިކެޔޮ އިންކ. · ނަންބަރު PR-2026-115 · 20 ޑިސެމްބަރު 2026",
         sections: [
             ["1. ބޭނުންވާ ތަކެތި", "1 ފެބުރުއަރީ 2027 ގައި ހުޅުވާ، ހުޅުމާލޭގެ އާ އޮފީހަށް ބޭނުންވާ ތަކެތި."],
             [
@@ -167,6 +171,8 @@ async function session(language, user) {
     await context.addInitScript((chosen) => {
         if (window.location.protocol !== "https:") return;
         window.localStorage.setItem("paperless.language", chosen);
+        // Each session starts light; `shoot` takes dark itself.
+        window.localStorage.setItem("mantine-color-scheme-value", "light");
         // Without the local banner about this being a demo environment, taken out of the page's
         // props before the app reads them.
         document.addEventListener("readystatechange", () => {
@@ -183,19 +189,52 @@ async function session(language, user) {
     return page;
 }
 
+/** The marks that keep Dhivehi text in order, which the app adds around labels and values. */
+const BIDI_MARKS = "[\\u200e\\u200f\\u2066-\\u2069]*";
+
+/** A button's whole name, as `exact` would match it, wherever the app adds bidi marks to it. */
+const named = (label) => ({
+    name: new RegExp(
+        `^${BIDI_MARKS}${[...label].map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + BIDI_MARKS).join("")}$`,
+    ),
+});
+
 async function signIn(page, { email }) {
     await page.goto(`${ORG_URL}/login`);
     await page.locator('input[type="email"], input[name="email"]').first().fill(email);
     await page.locator('input[type="password"]').fill(PASSWORD);
-    await page
-        .getByRole("button", { name: words[page.language].public.login.signIn, exact: true })
-        .click();
+    await page.getByRole("button", named(words[page.language].public.login.signIn)).click();
     await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+}
+
+const SCHEMES = ["light", "dark"];
+
+/**
+ * Switches the page to `scheme` as choosing it in another tab would, which Mantine follows without
+ * a reload, so what's open (a zoom, a scroll) stays as it is.
+ */
+async function switchScheme(page, scheme) {
+    await page.evaluate((chosen) => {
+        const key = "mantine-color-scheme-value";
+        window.localStorage.setItem(key, chosen);
+        window.dispatchEvent(
+            new StorageEvent("storage", {
+                key,
+                newValue: chosen,
+                storageArea: window.localStorage,
+            }),
+        );
+    }, scheme);
+    await page.waitForFunction(
+        (chosen) => document.documentElement.dataset.mantineColorScheme === chosen,
+        scheme,
+    );
+    await page.waitForTimeout(400);
 }
 
 /**
  * Saves what the page shows: `docs` for the README, `landing` for the landing page in the page's
- * language.
+ * language, in light and in dark.
  */
 async function shoot(page, name, { docs = page.language === "en", landing = false } = {}) {
     await page.waitForLoadState("networkidle");
@@ -204,11 +243,21 @@ async function shoot(page, name, { docs = page.language === "en", landing = fals
     const png = await page.screenshot();
     await writeFile(`${ALL}/${page.language}/${name}.png`, png);
     if (docs) await writeFile(`${DOCS}/${name}.png`, png);
-    if (landing)
-        await writeFile(
-            `${PUBLIC}/${page.language}/${name}.jpg`,
-            await page.screenshot({ type: "jpeg", quality: 80 }),
-        );
+    if (landing) {
+        for (const scheme of SCHEMES) {
+            await switchScheme(page, scheme);
+            if (scheme !== "light")
+                await writeFile(
+                    `${ALL}/${page.language}/${name}-${scheme}.png`,
+                    await page.screenshot(),
+                );
+            await writeFile(
+                `${PUBLIC}/${page.language}/${scheme}/${name}.jpg`,
+                await page.screenshot({ type: "jpeg", quality: 80 }),
+            );
+        }
+        await switchScheme(page, "light");
+    }
     console.log(`  ${name} (${page.language})`);
 }
 
@@ -450,7 +499,7 @@ async function runWorkflow(office, language) {
     await send(requester, "POST", "/notification-reads", {});
     await requester.goto(`${ORG_URL}/documents`);
     const known = new Set((await props(requester)).documents.map(({ id }) => id));
-    await requester.getByRole("button", { name: labels.upload, exact: true }).first().click();
+    await requester.getByRole("button", named(labels.upload)).first().click();
     const dialog = requester.getByRole("dialog");
     await dialog.locator('input[type="file"]').setInputFiles({
         name: text.filename,
@@ -459,7 +508,7 @@ async function runWorkflow(office, language) {
     });
     const sent = stored(requester);
     const submit = labels.uploader.submitCount_one.replace("{{count}}", "1");
-    await dialog.getByRole("button", { name: submit, exact: true }).click();
+    await dialog.getByRole("button", named(submit)).click();
     await sent;
     const document = await eventually("the upload to complete", async () => {
         await requester.waitForTimeout(1000);
@@ -524,7 +573,7 @@ async function runWorkflow(office, language) {
         }
         await signer.goto(`${ORG_URL}/workflows/${workflowId}/review`);
         if (person === FINANCE) await shoot(signer, "6-review", { landing: true });
-        const approve = { name: workflows.review.approveAndSign2, exact: true };
+        const approve = named(workflows.review.approveAndSign2);
         await signer.getByRole("button", approve).first().click();
         const confirmation = signer.getByRole("dialog");
         await confirmation.getByRole("button", approve).waitFor();
@@ -574,17 +623,18 @@ async function runWorkflow(office, language) {
 
 await mkdir(DOCS, { recursive: true });
 for (const language of ["en", "dv"]) {
-    await mkdir(`${PUBLIC}/${language}`, { recursive: true });
+    for (const scheme of SCHEMES)
+        await mkdir(`${PUBLIC}/${language}/${scheme}`, { recursive: true });
     await mkdir(`${ALL}/${language}`, { recursive: true });
 }
 
 try {
     console.log("Preparing the organization");
     const office = await prepareOrganization();
-    for (const language of ["en", "dv"]) await runWorkflow(office, language);
+    for (const language of LANGUAGES) await runWorkflow(office, language);
 
     console.log("Landing and sign-in");
-    for (const language of ["en", "dv"]) {
+    for (const language of LANGUAGES) {
         const visitor = await session(language);
         await visitor.goto(APP_URL);
         await finishedLandingPage(visitor, language);

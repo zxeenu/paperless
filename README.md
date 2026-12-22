@@ -502,9 +502,9 @@ npm run dev                   # in another terminal
 node scripts/screenshots.mjs
 ```
 
-It runs the workflow twice, in English and in Dhivehi, in an organization of its own, Kashikeyo Trading (`https://kashikeyo.paperless.localhost`), which the first run makes. The requester and the two signatories are ordinary members (`nadha@`, `zahir@` and `shifa@kashikeyo.example`, password `password`); an admin, `office@kashikeyo.example`, only sets the organization up and is in no screenshot. The landing page is taken on the platform domain, `https://paperless.localhost` (`APP_URL`). Each run adds two documents and two workflows to your local database.
+It runs the workflow twice, in English and in Dhivehi, in an organization of its own, Kashikeyo Inc. (`https://kashikeyo.paperless.localhost`), which the first run makes. The requester and the two signatories are ordinary members (`nadha@`, `zahir@` and `shifa@kashikeyo.example`, password `password`); an admin, `office@kashikeyo.example`, only sets the organization up and is in no screenshot. The landing page is taken on the platform domain, `https://paperless.localhost` (`APP_URL`). Each run adds two documents and two workflows to your local database; `LANGUAGES=dv` (or `en`) runs one language only, as after a run that stopped partway.
 
-Every screenshot, in both languages and with the whole finished landing page, also goes to `screenshots/`, which git ignores. `docs/images` has the English ones for this README, and `public/images/en` and `public/images/dv` the landing page's. Dhivehi needs the development server: built assets always show English.
+Every screenshot, in both languages and with the whole finished landing page, also goes to `screenshots/`, which git ignores. `docs/images` has the English ones for this README, and `public/images/en` and `public/images/dv` the landing page's: the app's screens in `light/` and `dark/`, which the landing page picks by its own colour scheme, and the signed PDF's pages, which are paper in either. Dhivehi needs the development server: built assets always show English.
 
 ## Email in production
 

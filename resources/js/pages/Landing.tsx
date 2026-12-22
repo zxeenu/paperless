@@ -1,6 +1,7 @@
 import { Head, Link, router } from "@inertiajs/react";
 import {
     Accordion,
+    ActionIcon,
     Anchor,
     Badge,
     Box,
@@ -20,6 +21,7 @@ import {
     Title,
     UnstyledButton,
     useComputedColorScheme,
+    useDirection,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import {
@@ -31,6 +33,8 @@ import {
     IconBolt,
     IconBuildingSkyscraper,
     IconCheck,
+    IconChevronLeft,
+    IconChevronRight,
     IconClock,
     IconDeviceMobile,
     IconFileCertificate,
@@ -53,7 +57,7 @@ import {
     IconUsers,
     IconX,
 } from "@tabler/icons-react";
-import { type CSSProperties, type MouseEvent, useState } from "react";
+import { type CSSProperties, type MouseEvent, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { Trans, useTranslation } from "react-i18next";
 import {
@@ -131,8 +135,12 @@ const processSteps: {
 
 type TourLanguage = "en" | "dv";
 
-/** The same approval in both languages, taken by `scripts/screenshots.mjs`. */
-const tourImage = (shown: TourLanguage, name: string) => `/images/${shown}/${name}.jpg`;
+/**
+ * The same approval in both languages, taken by `scripts/screenshots.mjs`: the app's screens in
+ * the page's colour scheme, the signed PDF's pages as they are.
+ */
+const tourImage = (shown: TourLanguage, name: string, scheme?: "light" | "dark") =>
+    scheme ? `/images/${shown}/${scheme}/${name}.jpg` : `/images/${shown}/${name}.jpg`;
 
 const tour: { image: string; title: string; description: string }[] = [
     {
@@ -157,23 +165,88 @@ const tour: { image: string; title: string; description: string }[] = [
     },
 ];
 
+/** A picture in the tour's viewer, with the words shown over it. */
+interface Slide {
+    src: string;
+    title: string;
+    description?: string;
+    aspectRatio?: string;
+}
+
 /**
  * A screenshot in a soft frame, so it reads as a picture of the app rather than the page. Clicking
- * it opens it full screen, fitted to the window; clicking again shows it at full size to read.
+ * it opens the tour's viewer on it.
  */
-function Screenshot({
-    src,
-    alt,
-    aspectRatio = "8 / 5",
-}: {
-    src: string;
-    alt: string;
-    aspectRatio?: string;
-}) {
+function Screenshot({ slide, onOpen }: { slide: Slide; onOpen: () => void }) {
     const { t } = useTranslation("public");
 
-    const [opened, { open, close }] = useDisclosure(false);
+    return (
+        <UnstyledButton
+            onClick={onOpen}
+            aria-label={t("landing.enlarge", { alt: slide.title })}
+            display="block"
+            w="100%"
+            style={{ cursor: "zoom-in" }}
+        >
+            <Box
+                component="img"
+                src={slide.src}
+                alt={slide.title}
+                loading="lazy"
+                w="100%"
+                display="block"
+                style={{
+                    // Holds its place until it loads, so the page doesn't move.
+                    aspectRatio: slide.aspectRatio ?? "8 / 5",
+                    borderRadius: 12,
+                    border: "1px solid var(--landing-border)",
+                    boxShadow: "0 18px 50px rgba(24, 35, 31, .12)",
+                    background: "#fff",
+                }}
+            />
+        </UnstyledButton>
+    );
+}
+
+/**
+ * The tour's pictures full screen, one at a time: fitted to the window with their words over them,
+ * or, clicked, at full size to read. The arrow keys and the buttons at the sides move through them,
+ * the way the page reads, and round from the last to the first.
+ */
+function Lightbox({
+    slides,
+    index,
+    onChange,
+    onClose,
+}: {
+    slides: Slide[];
+    index: number | null;
+    onChange: (index: number) => void;
+    onClose: () => void;
+}) {
+    const { t } = useTranslation("public");
+    const { dir } = useDirection();
     const [zoomed, setZoomed] = useState(false);
+    const slide = index === null ? null : slides[index];
+
+    const step = (by: number) => {
+        if (index === null) return;
+        setZoomed(false);
+        onChange((index + by + slides.length) % slides.length);
+    };
+
+    useEffect(() => {
+        if (index === null) return;
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            const forward = (event.key === "ArrowRight") === (dir === "ltr");
+            setZoomed(false);
+            onChange((index + (forward ? 1 : -1) + slides.length) % slides.length);
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [index, dir, slides.length, onChange]);
 
     // Zooms in on the spot that was clicked, rather than the top left corner.
     const toggleZoom = (event: MouseEvent<HTMLImageElement>) => {
@@ -185,75 +258,116 @@ function Screenshot({
         const y = (event.clientY - bounds.top) / bounds.height;
         flushSync(() => setZoomed(true));
 
-        const viewport = image.parentElement;
+        const viewport = image.closest<HTMLElement>("[data-lightbox-viewport]");
         viewport?.scrollTo(
             x * image.offsetWidth - viewport.clientWidth / 2,
             y * image.offsetHeight - viewport.clientHeight / 2,
         );
     };
 
-    return (
-        <>
-            <UnstyledButton
-                onClick={open}
-                aria-label={t("landing.enlarge", { alt })}
-                display="block"
-                w="100%"
-                style={{ cursor: "zoom-in" }}
-            >
-                <Box
-                    component="img"
-                    src={src}
-                    alt={alt}
-                    loading="lazy"
-                    w="100%"
-                    display="block"
-                    style={{
-                        // Holds its place until it loads, so the page doesn't move.
-                        aspectRatio,
-                        borderRadius: 12,
-                        border: "1px solid var(--landing-border)",
-                        boxShadow: "0 18px 50px rgba(24, 35, 31, .12)",
-                        background: "#fff",
-                    }}
-                />
-            </UnstyledButton>
+    const [Previous, Next] =
+        dir === "rtl" ? [IconChevronRight, IconChevronLeft] : [IconChevronLeft, IconChevronRight];
+    const sideButton = (by: number, label: string, Icon: typeof IconChevronLeft) => (
+        <ActionIcon
+            variant="default"
+            radius="xl"
+            size="xl"
+            aria-label={label}
+            onClick={() => step(by)}
+            pos="absolute"
+            top="50%"
+            style={{
+                transform: "translateY(-50%)",
+                zIndex: 1,
+                [by < 0 ? "insetInlineStart" : "insetInlineEnd"]: 16,
+            }}
+        >
+            <Icon size={22} stroke={1.6} />
+        </ActionIcon>
+    );
 
-            <Modal
-                opened={opened}
-                onClose={close}
-                onExitTransitionEnd={() => setZoomed(false)}
-                title={alt}
-                fullScreen
-                styles={{
-                    body: {
-                        display: "flex",
-                        height: "calc(100dvh - 60px)",
-                        overflow: "auto",
-                        padding: 0,
-                    },
-                }}
-            >
-                <Box
-                    component="img"
-                    src={src}
-                    alt={alt}
-                    onClick={toggleZoom}
-                    m="auto"
-                    display="block"
-                    style={
-                        zoomed
-                            ? { cursor: "zoom-out", maxWidth: "none" }
-                            : {
-                                  cursor: "zoom-in",
-                                  maxWidth: "100%",
-                                  maxHeight: "100%",
-                                  objectFit: "contain",
-                              }
-                    }
-                />
-            </Modal>
-        </>
+    return (
+        <Modal
+            opened={slide !== null}
+            onClose={onClose}
+            onExitTransitionEnd={() => setZoomed(false)}
+            title={
+                index !== null &&
+                t("landing.slideCount", { current: index + 1, total: slides.length })
+            }
+            fullScreen
+            styles={{
+                body: {
+                    position: "relative",
+                    height: "calc(100dvh - 60px)",
+                    padding: 0,
+                },
+            }}
+        >
+            {slide && (
+                <>
+                    {sideButton(-1, t("landing.previousScreenshot"), Previous)}
+                    {sideButton(1, t("landing.nextScreenshot"), Next)}
+                    <Box
+                        data-lightbox-viewport
+                        h="100%"
+                        display="flex"
+                        style={{ overflow: "auto" }}
+                    >
+                        <Box
+                            m="auto"
+                            pos="relative"
+                            style={zoomed ? undefined : { maxWidth: "100%", maxHeight: "100%" }}
+                        >
+                            <Box
+                                component="img"
+                                src={slide.src}
+                                alt={slide.title}
+                                onClick={toggleZoom}
+                                display="block"
+                                style={
+                                    zoomed
+                                        ? { cursor: "zoom-out", maxWidth: "none" }
+                                        : {
+                                              cursor: "zoom-in",
+                                              maxWidth: "100%",
+                                              maxHeight: "calc(100dvh - 60px)",
+                                              objectFit: "contain",
+                                          }
+                                }
+                            />
+                            {!zoomed && (
+                                <Box
+                                    pos="absolute"
+                                    bottom={0}
+                                    left={0}
+                                    right={0}
+                                    px="lg"
+                                    pt={48}
+                                    pb="md"
+                                    style={{
+                                        // Clicks reach the picture beneath, to zoom it.
+                                        pointerEvents: "none",
+                                        color: "#fff",
+                                        background:
+                                            "linear-gradient(to top, rgba(12, 20, 17, .88), rgba(12, 20, 17, .6) 60%, transparent)",
+                                    }}
+                                >
+                                    <Text fw={650} size="lg" c="inherit">
+                                        {slide.title}
+                                    </Text>
+                                    {slide.description && (
+                                        <Text size="sm" lh={1.6} mt={4} c="inherit" maw={720}>
+                                            {slide.description}
+                                        </Text>
+                                    )}
+                                </Box>
+                            )}
+                        </Box>
+                    </Box>
+                </>
+            )}
+        </Modal>
     );
 }
 
@@ -261,6 +375,29 @@ function Screenshot({
 function Tour() {
     const { t } = useTranslation("public");
     const [shown, setShown] = useState<TourLanguage>(language === "dv" ? "dv" : "en");
+    const scheme = useComputedColorScheme("light", { getInitialValueInEffect: false });
+    const [opened, setOpened] = useState<number | null>(null);
+
+    const slides: Slide[] = [
+        ...tour.map(({ image, title, description }) => ({
+            src: tourImage(shown, image, scheme),
+            title,
+            description,
+        })),
+        {
+            src: tourImage(shown, "8-signed-page"),
+            title: t("landing.aSignedPageWith"),
+            description: t("landing.eachSignatureIsStamped"),
+            aspectRatio: "210 / 297",
+        },
+        {
+            src: tourImage(shown, "9-audit-trail"),
+            title: t("landing.theAuditTrailPage"),
+            description: t("landing.eachSignatureIsStamped"),
+            aspectRatio: "210 / 297",
+        },
+    ];
+    const signedPage = tour.length;
 
     return (
         <Container size="xl" pt={{ base: 76, md: 112 }} id="tour">
@@ -304,9 +441,9 @@ function Tour() {
             </Group>
 
             <SimpleGrid cols={{ base: 1, md: 2 }} spacing={40} mt={40}>
-                {tour.map(({ image, title, description }, index) => (
+                {tour.map(({ title, description }, index) => (
                     <Stack key={title} gap="md">
-                        <Screenshot src={tourImage(shown, image)} alt={title} />
+                        <Screenshot slide={slides[index]} onOpen={() => setOpened(index)} />
                         <Group gap="sm" wrap="nowrap" align="flex-start">
                             <Text c="#668b5b" fw={700} size="sm">
                                 {String(index + 1).padStart(2, "0")}
@@ -337,20 +474,22 @@ function Tour() {
                     </Text>
                 </Grid.Col>
                 <Grid.Col span={{ base: 6, md: 4 }}>
-                    <Screenshot
-                        src={tourImage(shown, "8-signed-page")}
-                        aspectRatio="210 / 297"
-                        alt={t("landing.aSignedPageWith")}
-                    />
+                    <Screenshot slide={slides[signedPage]} onOpen={() => setOpened(signedPage)} />
                 </Grid.Col>
                 <Grid.Col span={{ base: 6, md: 4 }}>
                     <Screenshot
-                        src={tourImage(shown, "9-audit-trail")}
-                        aspectRatio="210 / 297"
-                        alt={t("landing.theAuditTrailPage")}
+                        slide={slides[signedPage + 1]}
+                        onOpen={() => setOpened(signedPage + 1)}
                     />
                 </Grid.Col>
             </Grid>
+
+            <Lightbox
+                slides={slides}
+                index={opened}
+                onChange={setOpened}
+                onClose={() => setOpened(null)}
+            />
         </Container>
     );
 }

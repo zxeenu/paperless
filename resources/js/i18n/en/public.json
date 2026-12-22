@@ -160,7 +160,7 @@
         "exploreTheDemo": "Explore the demo",
         "seeItInAction": "See it in action",
         "oneAgreementFromStart": "One approval, from start to finish.",
-        "selectAnyScreenshotTo": "Select any screenshot to see it full size.",
+        "selectAnyScreenshotTo": "Select any screenshot to see it full size, and use the arrow keys to move between them.",
         "theSignedCopy": "The signed copy",
         "eachSignatureIsStamped": "Each signature is stamped into the box it was assigned, and an audit trail is added at the end: who signed, when, and the SHA-256 of the original and of every signature. The original file is never modified.",
         "aSignedPageWith": "A signed page with both signatures stamped in",
@@ -232,7 +232,10 @@
         "signatoryAwayAnswer": "Someone with permission can put another member in place of a signatory who hasn't decided yet, or add one to a level that hasn't finished, giving a reason that stays in the workflow's history. When a member is removed from your organization, Paperless lists what they still had to sign and asks who should sign in their place.",
         "drafts": "Drafts",
         "approvedThisMonth": "Approved this month",
-        "waitingForYourSignature": "Waiting for your signature"
+        "waitingForYourSignature": "Waiting for your signature",
+        "slideCount": "{{current}} of {{total}}",
+        "previousScreenshot": "Previous screenshot",
+        "nextScreenshot": "Next screenshot"
     },
     "login": {
         "home": "Home",
