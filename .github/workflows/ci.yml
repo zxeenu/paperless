@@ -147,6 +147,8 @@ jobs:
             CARGO_INCREMENTAL: 0
             CARGO_BUILD_BUILD_DIR: "{workspace-root}/target"
             SCREENSHOTS: "off"
+            # The Laravel Vite plugin refuses a dev server in CI; Dhivehi needs one (built assets show English).
+            LARAVEL_BYPASS_ENV_CHECK: "1"
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
