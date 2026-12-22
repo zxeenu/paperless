@@ -7184,6 +7184,144 @@
                 }
             }
         },
+        "/organization/notification-previews/{type}": {
+            "get": {
+                "operationId": "organizationNotificationPreviews.showQuery.handler",
+                "tags": ["ShowQuery"],
+                "parameters": [
+                    {
+                        "name": "type",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotificationPreviews"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/organization/notification-settings/{type}/{channel}": {
             "delete": {
                 "operationId": "organizationNotificationSettings.destroyAction.handler",
@@ -10375,6 +10513,144 @@
                     }
                 ],
                 "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/notification-previews/{type}": {
+            "get": {
+                "operationId": "platform.notificationPreviews.showQuery.handler",
+                "tags": ["ShowQuery"],
+                "parameters": [
+                    {
+                        "name": "type",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotificationPreviews"
+                                }
+                            }
+                        }
+                    },
                     "400": {
                         "description": "The request failed.",
                         "content": {
@@ -28460,6 +28736,20 @@
                 },
                 "required": ["id", "code", "name", "native_name", "direction", "enabled"]
             },
+            "LanguageOption": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "In English, such as `Dhivehi`."
+                    }
+                },
+                "required": ["code", "name"],
+                "description": "A language Paperless writes notifications in."
+            },
             "LastChange": {
                 "type": "object",
                 "properties": {
@@ -28836,6 +29126,78 @@
                     "created_at"
                 ],
                 "description": "A delivery, as the organization's and the platform's notification pages list it."
+            },
+            "NotificationPreview": {
+                "type": "object",
+                "properties": {
+                    "language": {
+                        "type": "string"
+                    },
+                    "language_name": {
+                        "type": "string"
+                    },
+                    "rtl": {
+                        "type": "boolean"
+                    },
+                    "title": {
+                        "type": "string",
+                        "description": "What the inbox shows."
+                    },
+                    "body": {
+                        "type": "string"
+                    },
+                    "email_subject": {
+                        "type": "string"
+                    },
+                    "email_html": {
+                        "type": "string",
+                        "description": "The email's HTML body, rendered by the mailer as it's sent."
+                    },
+                    "email_text": {
+                        "type": "string",
+                        "description": "The email's plain-text body, for mail clients that don't show HTML."
+                    },
+                    "telegram": {
+                        "type": "string",
+                        "description": "The Telegram message in Telegram's HTML, which has only `<b>` and `<a>`."
+                    }
+                },
+                "required": [
+                    "language",
+                    "language_name",
+                    "rtl",
+                    "title",
+                    "body",
+                    "email_subject",
+                    "email_html",
+                    "email_text",
+                    "telegram"
+                ],
+                "description": "One notification as each channel shows it, in one language."
+            },
+            "NotificationPreviews": {
+                "type": "object",
+                "properties": {
+                    "previews": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/NotificationPreview"
+                        },
+                        "description": "One per language shown, English first."
+                    },
+                    "channels": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/NotificationChannel"
+                        },
+                        "description": "The channels to show it on."
+                    },
+                    "language": {
+                        "type": "string",
+                        "description": "The language to show first: the one the organization's notifications are written in."
+                    }
+                },
+                "required": ["previews", "channels", "language"]
             },
             "NotificationSettingItem": {
                 "type": "object",
@@ -30361,7 +30723,7 @@
                     "test_languages": {
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/TestLanguage"
+                            "$ref": "#/components/schemas/LanguageOption"
                         },
                         "description": "The languages tests are sent in, one notification each."
                     },
@@ -32945,20 +33307,6 @@
                 },
                 "required": ["id", "name", "domain"],
                 "description": "An organization, as lists and pickers show it."
-            },
-            "TestLanguage": {
-                "type": "object",
-                "properties": {
-                    "code": {
-                        "type": "string"
-                    },
-                    "name": {
-                        "type": "string",
-                        "description": "In English, such as `Dhivehi`."
-                    }
-                },
-                "required": ["code", "name"],
-                "description": "A language Paperless writes notifications in."
             },
             "TwoFactorChallenge": {
                 "type": "object",

@@ -1,11 +1,14 @@
 import { router } from "@inertiajs/react";
 import { Group, Pagination, Stack, Text, Title } from "@mantine/core";
+import { IconEye } from "@tabler/icons-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import NotificationDeliveryFilters, {
     type DeliveryFilterValues,
     deliveryFilterQuery,
 } from "@/components/NotificationDeliveryFilters";
 import NotificationDeliveryTable from "@/components/NotificationDeliveryTable";
+import NotificationPreview from "@/components/NotificationPreview";
 import NotificationSettingsGrid from "@/components/NotificationSettingsGrid";
 import PageHeader from "@/components/PageHeader";
 import { url } from "@/lib/url";
@@ -17,6 +20,10 @@ export default function OrganizationNotifications(props: PageProps) {
     const { t } = useTranslation("notifications");
 
     const { filters } = props;
+    const [previewing, setPreviewing] = useState<{
+        type: components["schemas"]["NotificationType"];
+        label: string;
+    } | null>(null);
     const values: DeliveryFilterValues = {
         user_id: filters.user_id,
         channel: filters.channel,
@@ -38,7 +45,29 @@ export default function OrganizationNotifications(props: PageProps) {
                 description={t("notifications.chooseWhichNotificationsThe")}
             />
 
-            <NotificationSettingsGrid items={props.settings} level="organization" />
+            <NotificationSettingsGrid
+                items={props.settings}
+                level="organization"
+                actions={[
+                    {
+                        actions: [
+                            {
+                                key: "preview",
+                                label: t("preview.label"),
+                                icon: <IconEye size={16} stroke={1.5} />,
+                                primary: true,
+                                run: (row) => setPreviewing(row),
+                            },
+                        ],
+                    },
+                ]}
+            />
+
+            <NotificationPreview
+                scope="organization"
+                preview={previewing}
+                onClose={() => setPreviewing(null)}
+            />
 
             <Group justify="space-between" align="flex-end">
                 <Stack gap="xs">

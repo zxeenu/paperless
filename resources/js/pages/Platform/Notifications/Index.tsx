@@ -1,6 +1,5 @@
 import { router, useForm } from "@inertiajs/react";
 import {
-    ActionIcon,
     Button,
     Group,
     List,
@@ -11,9 +10,8 @@ import {
     Stack,
     Text,
     Title,
-    Tooltip,
 } from "@mantine/core";
-import { IconSend } from "@tabler/icons-react";
+import { IconEye, IconSend } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import NotificationDeliveryFilters, {
@@ -21,6 +19,7 @@ import NotificationDeliveryFilters, {
     deliveryFilterQuery,
 } from "@/components/NotificationDeliveryFilters";
 import NotificationDeliveryTable from "@/components/NotificationDeliveryTable";
+import NotificationPreview from "@/components/NotificationPreview";
 import NotificationSettingsGrid, { CHANNEL_NAMES } from "@/components/NotificationSettingsGrid";
 import PageHeader from "@/components/PageHeader";
 import { url } from "@/lib/url";
@@ -156,6 +155,10 @@ export default function PlatformNotifications(props: PageProps) {
     const [sampling, setSampling] = useState<{ type: NotificationType; label: string } | null>(
         null,
     );
+    const [previewing, setPreviewing] = useState<{
+        type: NotificationType;
+        label: string;
+    } | null>(null);
     const channels = [...new Set(props.settings.map((item) => item.channel))];
 
     const values: DeliveryFilterValues = {
@@ -208,6 +211,12 @@ export default function PlatformNotifications(props: PageProps) {
                 />
             </Modal>
 
+            <NotificationPreview
+                scope="platform"
+                preview={previewing}
+                onClose={() => setPreviewing(null)}
+            />
+
             <Modal
                 opened={sampling !== null}
                 onClose={() => setSampling(null)}
@@ -228,18 +237,25 @@ export default function PlatformNotifications(props: PageProps) {
             <NotificationSettingsGrid
                 items={props.settings}
                 level="platform"
-                rowAction={(type, label) => (
-                    <Tooltip label={t("index.sendASample", { name: label })}>
-                        <ActionIcon
-                            variant="subtle"
-                            color="gray"
-                            aria-label={t("index.sendASample", { name: label })}
-                            onClick={() => setSampling({ type, label })}
-                        >
-                            <IconSend size={16} stroke={1.5} />
-                        </ActionIcon>
-                    </Tooltip>
-                )}
+                actions={[
+                    {
+                        actions: [
+                            {
+                                key: "preview",
+                                label: t("index.preview"),
+                                icon: <IconEye size={16} stroke={1.5} />,
+                                primary: true,
+                                run: (row) => setPreviewing(row),
+                            },
+                            {
+                                key: "send",
+                                label: t("index.sendATest"),
+                                icon: <IconSend size={16} stroke={1.5} />,
+                                run: (row) => setSampling(row),
+                            },
+                        ],
+                    },
+                ]}
             />
 
             <Group justify="space-between" align="flex-end">

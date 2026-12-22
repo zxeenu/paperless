@@ -5,14 +5,17 @@ pub mod recent_query;
 
 use laravel::db::sqlx::types::uuid;
 use laravel::http::StatusCode;
+use laravel::mail;
 use serde::Serialize;
 
+use crate::http::cross_domain::url_on;
 use crate::http::handlers::organization::Owner;
+use crate::models::Language;
 use crate::models::{
     DeliveryStatus, NotificationChannel, NotificationDelivery, NotificationSettings, NotificationType, Rule,
     SettingLevel, SkipReason, Tenant,
 };
-use crate::notifications::available_channels;
+use crate::notifications::{NotificationEmail, available_channels};
 
 /// One notification on one channel, as a settings grid shows it at one level.
 #[derive(Serialize, schemars::JsonSchema)]
@@ -222,4 +225,140 @@ pub(crate) fn deliveries(
         .with(NotificationDelivery::user)
         .order_by(NotificationDelivery::created_at.desc())
         .order_by(NotificationDelivery::id.desc())
+}
+
+/// A language Paperless writes notifications in.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct LanguageOption {
+    pub code: String,
+    /// In English, such as `Dhivehi`.
+    pub name: String,
+}
+
+/// The languages an organization may turn on that Paperless writes notifications in, English
+/// first: those the platform has turned on.
+pub async fn enabled_language_options() -> laravel::Result<Vec<LanguageOption>> {
+    let enabled = Language::enabled_codes().await?;
+
+    Ok(language_options()
+        .await?
+        .into_iter()
+        .filter(|option| option.code == Language::ENGLISH || enabled.contains(&option.code))
+        .collect())
+}
+
+/// The languages Paperless writes notifications in, English first.
+pub async fn language_options() -> laravel::Result<Vec<LanguageOption>> {
+    let languages = Language::query().get().await?;
+
+    Ok(crate::i18n::LANGUAGES
+        .iter()
+        .map(|(code, _)| LanguageOption {
+            code: code.to_string(),
+            name: match *code {
+                Language::ENGLISH => "English".to_string(),
+                code => languages
+                    .iter()
+                    .find(|language| language.code == code)
+                    .map_or_else(|| code.to_string(), |language| language.name.clone()),
+            },
+        })
+        .collect())
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct NotificationPreviews {
+    /// One per language shown, English first.
+    pub previews: Vec<NotificationPreview>,
+    /// The channels to show it on.
+    pub channels: Vec<NotificationChannel>,
+    /// The language to show first: the one the organization's notifications are written in.
+    pub language: String,
+}
+
+/// One notification as each channel shows it, in one language.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct NotificationPreview {
+    pub language: String,
+    pub language_name: String,
+    pub rtl: bool,
+    /// What the inbox shows.
+    pub title: String,
+    pub body: String,
+    pub email_subject: String,
+    /// The email's HTML body, rendered by the mailer as it's sent.
+    pub email_html: String,
+    /// The email's plain-text body, for mail clients that don't show HTML.
+    pub email_text: String,
+    /// The Telegram message in Telegram's HTML, which has only `<b>` and `<a>`.
+    pub telegram: String,
+}
+
+/// Who a preview is shown to: the platform sees every language and channel, an organization only
+/// those it has or could turn on.
+pub struct PreviewFor<'a> {
+    pub actor: &'a str,
+    pub organization: &'a str,
+    pub domain: &'a str,
+    /// The language to open on.
+    pub language: String,
+    pub languages: Vec<LanguageOption>,
+    pub channels: Vec<NotificationChannel>,
+}
+
+/// A sample of `r#type` as each of `to`'s channels shows it, in each of its languages, as sent
+/// from its organization on its domain, with its actor as whoever acted.
+pub async fn previews(r#type: NotificationType, to: PreviewFor<'_>) -> laravel::Result<NotificationPreviews> {
+    let PreviewFor {
+        actor,
+        organization,
+        domain,
+        language,
+        languages,
+        channels,
+    } = to;
+    let sample = crate::notifications::sample(r#type, actor);
+    let url = sample
+        .path
+        .as_deref()
+        .map(|path| url_on(&laravel::config().app.url, domain, path));
+
+    let previews = languages
+        .into_iter()
+        .map(|option| {
+            let title = sample.title.in_language(&option.code);
+            let body = sample.body.in_language(&option.code);
+            let email = mail::render(NotificationEmail {
+                language: option.code.clone(),
+                subject: title.clone(),
+                body: body.clone(),
+                url: url.clone(),
+                organization: organization.to_string(),
+            })?;
+
+            Ok(NotificationPreview {
+                rtl: crate::i18n::rtl(&option.code),
+                email_subject: email.subject().to_string(),
+                email_html: email.html().unwrap_or_default().to_string(),
+                email_text: email.text().unwrap_or_default().to_string(),
+                telegram: crate::notifications::telegram_message(
+                    organization,
+                    &option.code,
+                    &title,
+                    &body,
+                    url.as_deref(),
+                ),
+                title,
+                body,
+                language: option.code,
+                language_name: option.name,
+            })
+        })
+        .collect::<laravel::Result<Vec<_>>>()?;
+
+    Ok(NotificationPreviews {
+        previews,
+        channels,
+        language,
+    })
 }

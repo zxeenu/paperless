@@ -9,6 +9,7 @@ pub mod languages;
 pub mod log_drains;
 pub mod logs;
 pub mod memberships;
+pub mod notification_previews;
 pub mod notification_retries;
 pub mod notification_settings;
 pub mod notification_tests;

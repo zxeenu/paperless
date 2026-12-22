@@ -676,6 +676,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organization/notification-previews/{type}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["organizationNotificationPreviews.showQuery.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organization/notification-settings/{type}/{channel}": {
         parameters: {
             query?: never;
@@ -974,6 +990,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["platform.notificationRetries.storeAction.handler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/notification-previews/{type}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["platform.notificationPreviews.showQuery.handler"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3480,6 +3512,12 @@ export interface components {
             direction: components["schemas"]["LanguageDirection"];
             enabled: boolean;
         };
+        /** @description A language Paperless writes notifications in. */
+        LanguageOption: {
+            code: string;
+            /** @description In English, such as `Dhivehi`. */
+            name: string;
+        };
         /** @description Who last switched a feature, and when. */
         LastChange: {
             /** @description `None` when switched from the console. */
@@ -3627,6 +3665,30 @@ export interface components {
             body: string;
             read_at?: string | null;
             created_at: string;
+        };
+        /** @description One notification as each channel shows it, in one language. */
+        NotificationPreview: {
+            language: string;
+            language_name: string;
+            rtl: boolean;
+            /** @description What the inbox shows. */
+            title: string;
+            body: string;
+            email_subject: string;
+            /** @description The email's HTML body, rendered by the mailer as it's sent. */
+            email_html: string;
+            /** @description The email's plain-text body, for mail clients that don't show HTML. */
+            email_text: string;
+            /** @description The Telegram message in Telegram's HTML, which has only `<b>` and `<a>`. */
+            telegram: string;
+        };
+        NotificationPreviews: {
+            /** @description One per language shown, English first. */
+            previews: components["schemas"]["NotificationPreview"][];
+            /** @description The channels to show it on. */
+            channels: components["schemas"]["NotificationChannel"][];
+            /** @description The language to show first: the one the organization's notifications are written in. */
+            language: string;
         };
         /** @description One notification on one channel, as a settings grid shows it at one level. */
         NotificationSettingItem: {
@@ -4224,7 +4286,7 @@ export interface components {
             /** @description The organizations the admin belongs to, to send their test notifications in. */
             test_organizations: components["schemas"]["TenantOption"][];
             /** @description The languages tests are sent in, one notification each. */
-            test_languages: components["schemas"]["TestLanguage"][];
+            test_languages: components["schemas"]["LanguageOption"][];
             /** Format: uint64 */
             current_page: number;
             /** Format: uint64 */
@@ -5193,12 +5255,6 @@ export interface components {
             id: string;
             name: string;
             domain: string;
-        };
-        /** @description A language Paperless writes notifications in. */
-        TestLanguage: {
-            code: string;
-            /** @description In English, such as `Dhivehi`. */
-            name: string;
         };
         TwoFactorChallenge: {
             /** @description The six digits from the authenticator app. */
@@ -12024,6 +12080,126 @@ export interface operations {
             };
         };
     };
+    "organizationNotificationPreviews.showQuery.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreviews"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "organizationNotificationSettings.updateAction.handler": {
         parameters: {
             query?: never;
@@ -14708,6 +14884,126 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.notificationPreviews.showQuery.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreviews"];
+                };
+            };
             /** @description The request failed. */
             400: {
                 headers: {

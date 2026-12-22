@@ -83,5 +83,14 @@
         "by": "{{label}} by {{channelLabel}}",
         "resetToDefault": "Reset to default",
         "notification": "Notification"
+    },
+    "preview": {
+        "title": "Preview of “{{name}}”",
+        "explanation": "Made-up values stand in for the real ones, such as “Sample workflow”. The email is rendered exactly as it's sent.",
+        "subject": "Subject:",
+        "formatted": "Formatted",
+        "plainText": "Plain text",
+        "couldntLoad": "The preview couldn't be loaded. Try again.",
+        "label": "Preview"
     }
 }

@@ -168,7 +168,9 @@
         "sampleExplanation": "You'll get this notification in its own words, with made-up values such as “Sample workflow”, once for each language you choose, on each channel you choose, whatever your notification settings say.",
         "testLanguages": "Languages",
         "testChannels": "Channels",
-        "testChannelsDescription": "Telegram reaches you only if it's switched on for the platform and the organization and you've connected it; otherwise it's listed as skipped."
+        "testChannelsDescription": "Telegram reaches you only if it's switched on for the platform and the organization and you've connected it; otherwise it's listed as skipped.",
+        "preview": "Preview",
+        "sendATest": "Send a test"
     },
     "log": {
         "everyChangeToIn": "Every change to {{email}}, in every organization."

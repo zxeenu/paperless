@@ -19,6 +19,7 @@ pub mod organization;
 pub mod organization_aliases;
 pub mod organization_configs;
 pub mod organization_logo;
+pub mod organization_notification_previews;
 pub mod organization_notification_settings;
 pub mod organization_recall_policy;
 pub mod organization_timezone;

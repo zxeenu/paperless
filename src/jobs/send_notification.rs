@@ -64,7 +64,13 @@ async fn send(delivery: &NotificationDelivery) -> Result<(), Failure> {
             telegram::send_message(
                 &chat_id.to_string(),
                 None,
-                &notifications::telegram_message(tenant, &language, &delivery.title, &delivery.body, url.as_deref()),
+                &notifications::telegram_message(
+                    &tenant.name,
+                    &language,
+                    &delivery.title,
+                    &delivery.body,
+                    url.as_deref(),
+                ),
             )
             .await
             .map_err(|error| Failure::Retry(error.to_string()))

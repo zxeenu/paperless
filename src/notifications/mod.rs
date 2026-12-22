@@ -146,8 +146,8 @@ pub async fn send_test(tenant_id: uuid::Uuid, user: &User, test: Test<'_>) -> la
 
 /// `r#type` in the words it's sent in, with made-up values and `actor` as whoever acted. Where a
 /// type has several wordings, the most common one. It leads to the inbox, as there's nothing
-/// real to open.
-fn sample(r#type: NotificationType, actor: &str) -> Notification {
+/// real to open. Sent as a test, and shown as a preview.
+pub fn sample(r#type: NotificationType, actor: &str) -> Notification {
     use NotificationType::*;
 
     let workflow = "Sample workflow";
@@ -383,10 +383,10 @@ pub fn url_for(tenant: &Tenant, path: Option<&str>) -> Option<String> {
 }
 
 /// A notification as a Telegram message: whose it is, what happened, and a link to it.
-pub fn telegram_message(tenant: &Tenant, language: &str, title: &str, body: &str, url: Option<&str>) -> String {
+pub fn telegram_message(organization: &str, language: &str, title: &str, body: &str, url: Option<&str>) -> String {
     let mut html = format!(
         "<b>{}</b>\n<b>{}</b>\n{}",
-        escape(&tenant.name),
+        escape(organization),
         escape(title),
         escape(body)
     );

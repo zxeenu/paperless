@@ -607,3 +607,100 @@ async fn platform_admins_test_one_type_in_the_languages_and_channels_they_choose
 
     Ok(())
 }
+
+#[laravel::test]
+async fn notifications_are_previewed_on_every_channel_in_every_language(app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    let member = member_of(&tenant).await?;
+    let admin = member_of(&tenant).await?;
+    grant(tenant.id, &admin, PermissionName::ManageNotifications).await?;
+
+    app.get("/organization/notification-previews/workflow_rejected")
+        .header("Host", &tenant.domain)
+        .acting_as(&member)
+        .await
+        .assert_forbidden();
+
+    let response = app
+        .get("/organization/notification-previews/workflow_rejected")
+        .header("Host", &tenant.domain)
+        .acting_as(&admin)
+        .await;
+    response.assert_ok();
+    let previews = response.json();
+    assert_eq!(previews["language"], "en");
+    let english = &previews["previews"][0];
+    assert_eq!(english["language"], "en");
+    assert_eq!(english["title"], "Workflow rejected");
+    assert_eq!(english["email_subject"], "Workflow rejected");
+    // The email as the mailer renders it, linking to the organization's own domain.
+    let html = english["email_html"].as_str().unwrap_or_default();
+    assert!(html.contains("Sample workflow") && html.contains(&tenant.domain));
+    assert!(
+        english["email_text"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("Sample workflow")
+    );
+    // From the organization, by the person looking.
+    let telegram = english["telegram"].as_str().unwrap_or_default();
+    assert!(telegram.starts_with(&format!("<b>{}</b>", tenant.name)) && telegram.contains(&admin.name));
+    assert_eq!(previews["previews"][1]["language"], "dv");
+    assert_eq!(previews["previews"][1]["rtl"], true);
+    assert_eq!(
+        previews["previews"][1]["title"],
+        app::text!("notifications.workflowRejected2").in_language("dv")
+    );
+    // Only the channels the organization has: Telegram isn't switched on for it.
+    assert_eq!(previews["channels"], json!(["in_app", "email"]));
+
+    // Only the languages it may turn on.
+    let mut dhivehi = app::models::Language::query()
+        .filter(app::models::Language::code.eq("dv"))
+        .first()
+        .await?
+        .expect("Dhivehi is seeded");
+    laravel::model::update!(dhivehi { enabled: false }).await?;
+    let previews = app
+        .get("/organization/notification-previews/workflow_rejected")
+        .header("Host", &tenant.domain)
+        .acting_as(&admin)
+        .await
+        .json();
+    assert_eq!(previews["previews"].as_array().map(Vec::len), Some(1));
+    assert_eq!(previews["previews"][0]["language"], "en");
+
+    // The platform sees the same, from a made-up organization; no tenant is needed.
+    let platform_admin = User::factory()
+        .state(|user, _| user.role(UserRole::PlatformAdmin))
+        .create()
+        .await?;
+    let platform = laravel::config()
+        .section::<app::config::domains::Domains>()
+        .platform
+        .clone();
+    let response = app
+        .get("/platform/notification-previews/test")
+        .header("Host", &platform)
+        .acting_as(&platform_admin)
+        .await;
+    response.assert_ok();
+    let previews = response.json();
+    assert_eq!(previews["previews"][0]["title"], "Test notification");
+    // The platform sees every language and channel, whatever's turned on.
+    assert_eq!(previews["previews"].as_array().map(Vec::len), Some(2));
+    assert_eq!(previews["channels"], json!(["in_app", "email", "telegram"]));
+    assert!(
+        previews["previews"][0]["telegram"]
+            .as_str()
+            .unwrap_or_default()
+            .starts_with("<b>Sample organization</b>")
+    );
+    app.get("/platform/notification-previews/test")
+        .header("Host", &platform)
+        .acting_as(&member)
+        .await
+        .assert_forbidden();
+
+    Ok(())
+}
