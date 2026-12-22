@@ -6,18 +6,19 @@ import {
     Box,
     Button,
     Center,
-    Grid,
     Group,
     Image,
     Modal,
     Paper,
     PasswordInput,
+    Splitter,
     Stack,
     Text,
     Textarea,
     TextInput,
     Title,
 } from "@mantine/core";
+import { useLocalStorage, useMediaQuery } from "@mantine/hooks";
 import {
     IconArrowLeft,
     IconCircleCheck,
@@ -39,6 +40,7 @@ import WorkflowChanges from "@/components/WorkflowChanges";
 import i18n from "@/i18n";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { paneSplitterStyles } from "@/lib/splitter";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
@@ -512,6 +514,13 @@ export default function WorkflowReview({
     const [rejecting, setRejecting] = useState(false);
     const [approving, setApproving] = useState(false);
     const [mustConfirm, setMustConfirm] = useState(participation.must_confirm_identity);
+    // Side by side needs room for a readable page and the decision; below that they stack.
+    const sideBySide = useMediaQuery("(min-width: 62em)", true);
+    const [documentShare, setDocumentShare] = useLocalStorage({
+        key: "review.document-share",
+        defaultValue: 67,
+        getInitialValueInEffect: false,
+    });
     const [texts, setTexts] = useState<Record<string, string>>({});
 
     const textFields = (signing?.fields ?? []).filter((field) => field.type === "text");
@@ -539,6 +548,101 @@ export default function WorkflowReview({
             throw caught;
         }
     }
+
+    const documentPane = (
+        <PdfReviewViewer
+            url={document.url}
+            boxes={signing?.fields ?? []}
+            renderBox={(field) => (
+                <BoxPreview
+                    field={field}
+                    signatureUrl={signing?.saved_signature?.url}
+                    text={texts[field.id]}
+                />
+            )}
+            page={page}
+            onPageChange={setPage}
+        />
+    );
+    const decisionPane = (
+        <Stack gap="lg" pos="sticky" top={80}>
+            <Paper withBorder radius="sm" p="md">
+                <Stack gap="md">
+                    <Box>
+                        <Title order={4}>{t("review.yourDecision")}</Title>
+                        <Group gap="xs" mt={4}>
+                            <Text size="xs" c="dimmed">
+                                {participation.level_name}
+                            </Text>
+                            {participation.can_decide && (
+                                <Badge size="xs" variant="light">
+                                    {t("review.waitingForYou")}
+                                </Badge>
+                            )}
+                        </Group>
+                    </Box>
+
+                    {signing && <SignaturePreview review={signing} />}
+
+                    {textFields.length > 0 && participation.can_decide && (
+                        <TextBoxInputs
+                            fields={textFields}
+                            texts={texts}
+                            onChange={(id, value) =>
+                                setTexts((current) => ({ ...current, [id]: value }))
+                            }
+                            onFocus={(field) => setPage(field.page)}
+                            disabled={awaitingBoxes}
+                        />
+                    )}
+
+                    {participation.can_decide && awaitingBoxes && (
+                        <Alert color="orange" variant="light" p="xs">
+                            <Text size="xs">{t("review.yourSignatureBoxesHaven")}</Text>
+                        </Alert>
+                    )}
+
+                    {participation.can_decide ? (
+                        <Stack gap="xs">
+                            <Button
+                                color="teal"
+                                leftSection={<IconSignature size={16} />}
+                                disabled={!canApprove}
+                                onClick={() => setApproving(true)}
+                            >
+                                {signing ? t("review.approveAndSign2") : t("review.approve2")}
+                            </Button>
+                            <Button
+                                variant="default"
+                                color="red"
+                                leftSection={<IconCircleX size={16} />}
+                                onClick={() => setRejecting(true)}
+                            >
+                                {t("review.reject")}
+                            </Button>
+                        </Stack>
+                    ) : (
+                        <DecisionState participation={participation} />
+                    )}
+                </Stack>
+            </Paper>
+
+            <Paper withBorder radius="sm" p="md">
+                <Stack gap="md">
+                    <Group justify="space-between">
+                        <Title order={4}>{t("review.approvals")}</Title>
+                        <Text size="xs" c="dimmed">
+                            {t("review.ofApproved", {
+                                approved: approvedCount(levels),
+                                total: approverCount(levels),
+                            })}
+                        </Text>
+                    </Group>
+                    <ApprovalTimeline levels={levels} compact />
+                </Stack>
+            </Paper>
+        </Stack>
+    );
 
     return (
         <Stack gap="lg">
@@ -572,105 +676,31 @@ export default function WorkflowReview({
                 </Group>
             </Group>
 
-            <Grid gap="lg">
-                <Grid.Col span={{ base: 12, md: 8 }} order={{ base: 2, md: 1 }}>
-                    <PdfReviewViewer
-                        url={document.url}
-                        boxes={signing?.fields ?? []}
-                        renderBox={(field) => (
-                            <BoxPreview
-                                field={field}
-                                signatureUrl={signing?.saved_signature?.url}
-                                text={texts[field.id]}
-                            />
-                        )}
-                        page={page}
-                        onPageChange={setPage}
-                    />
-                </Grid.Col>
-
-                <Grid.Col span={{ base: 12, md: 4 }} order={{ base: 1, md: 2 }}>
-                    <Stack gap="lg" pos="sticky" top={80}>
-                        <Paper withBorder radius="sm" p="md">
-                            <Stack gap="md">
-                                <Box>
-                                    <Title order={4}>{t("review.yourDecision")}</Title>
-                                    <Group gap="xs" mt={4}>
-                                        <Text size="xs" c="dimmed">
-                                            {participation.level_name}
-                                        </Text>
-                                        {participation.can_decide && (
-                                            <Badge size="xs" variant="light">
-                                                {t("review.waitingForYou")}
-                                            </Badge>
-                                        )}
-                                    </Group>
-                                </Box>
-
-                                {signing && <SignaturePreview review={signing} />}
-
-                                {textFields.length > 0 && participation.can_decide && (
-                                    <TextBoxInputs
-                                        fields={textFields}
-                                        texts={texts}
-                                        onChange={(id, value) =>
-                                            setTexts((current) => ({ ...current, [id]: value }))
-                                        }
-                                        onFocus={(field) => setPage(field.page)}
-                                        disabled={awaitingBoxes}
-                                    />
-                                )}
-
-                                {participation.can_decide && awaitingBoxes && (
-                                    <Alert color="orange" variant="light" p="xs">
-                                        <Text size="xs">{t("review.yourSignatureBoxesHaven")}</Text>
-                                    </Alert>
-                                )}
-
-                                {participation.can_decide ? (
-                                    <Stack gap="xs">
-                                        <Button
-                                            color="teal"
-                                            leftSection={<IconSignature size={16} />}
-                                            disabled={!canApprove}
-                                            onClick={() => setApproving(true)}
-                                        >
-                                            {signing
-                                                ? t("review.approveAndSign2")
-                                                : t("review.approve2")}
-                                        </Button>
-                                        <Button
-                                            variant="default"
-                                            color="red"
-                                            leftSection={<IconCircleX size={16} />}
-                                            onClick={() => setRejecting(true)}
-                                        >
-                                            {t("review.reject")}
-                                        </Button>
-                                    </Stack>
-                                ) : (
-                                    <DecisionState participation={participation} />
-                                )}
-                            </Stack>
-                        </Paper>
-
-                        <Paper withBorder radius="sm" p="md">
-                            <Stack gap="md">
-                                <Group justify="space-between">
-                                    <Title order={4}>{t("review.approvals")}</Title>
-                                    <Text size="xs" c="dimmed">
-                                        {t("review.ofApproved", {
-                                            approved: approvedCount(levels),
-                                            total: approverCount(levels),
-                                        })}
-                                    </Text>
-                                </Group>
-                                <ApprovalTimeline levels={levels} compact />
-                            </Stack>
-                        </Paper>
-                    </Stack>
-                </Grid.Col>
-            </Grid>
+            {sideBySide ? (
+                <Splitter
+                    lineSize={16}
+                    styles={paneSplitterStyles}
+                    getHandleProps={() => ({
+                        "aria-label": t("review.resizePanes"),
+                        title: t("review.dragToResize"),
+                    })}
+                    onResizeEnd={(_, sizes) =>
+                        setDocumentShare(Number.parseFloat(String(sizes[0])))
+                    }
+                >
+                    <Splitter.Pane defaultSize={documentShare} min={45}>
+                        {documentPane}
+                    </Splitter.Pane>
+                    <Splitter.Pane defaultSize={100 - documentShare} min={25} max={55}>
+                        {decisionPane}
+                    </Splitter.Pane>
+                </Splitter>
+            ) : (
+                <Stack gap="lg">
+                    {decisionPane}
+                    {documentPane}
+                </Stack>
+            )}
 
             <RejectModal
                 opened={rejecting}

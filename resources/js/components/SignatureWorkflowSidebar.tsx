@@ -45,8 +45,6 @@ interface SignatureWorkflowSidebarProps {
      * narrow screens, with the signatory list folded away until it's needed.
      */
     layout?: "side" | "stacked";
-    /** The side layout's width in pixels. */
-    width?: number;
 }
 
 function initials(name: string) {
@@ -66,7 +64,6 @@ export default function SignatureWorkflowSidebar({
     onSelectSignatory,
     onRemoveSignatoryFields,
     layout = "side",
-    width = 300,
 }: SignatureWorkflowSidebarProps) {
     const { t } = useTranslation("workflows");
 
@@ -248,7 +245,7 @@ export default function SignatureWorkflowSidebar({
             radius="sm"
             p="sm"
             style={{
-                width,
+                width: "100%",
                 flexShrink: 0,
                 alignSelf: "flex-start",
                 position: "sticky",

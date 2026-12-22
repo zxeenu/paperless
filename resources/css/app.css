@@ -159,3 +159,31 @@ html:root[data-mantine-color-scheme="light"] {
 :root :is(.mantine-Modal-body, .mantine-Drawer-body):not(:only-child) {
     padding-top: var(--mantine-spacing-xs);
 }
+
+/* The main sidebar's edge, dragged to resize it (AppLayout). A line shows where it is on hover. */
+.sidebar-resizer {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: -5px;
+    width: 10px;
+    z-index: 2;
+    cursor: col-resize;
+    touch-action: none;
+    outline: none;
+}
+
+.sidebar-resizer::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 4px;
+    width: 2px;
+    background: transparent;
+    transition: background-color 120ms ease;
+}
+
+.sidebar-resizer:hover::after,
+.sidebar-resizer:focus-visible::after,
+.sidebar-resizer[data-active]::after {
+    background: var(--mantine-primary-color-filled);
+}

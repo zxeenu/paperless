@@ -444,7 +444,9 @@
         "printed_other": "Printed in the boxes on the signed copy, as typed.",
         "backToSignatures": "Signatures",
         "yourSavedSignatureWill_one": "Your saved signature will fill your box on “{{filename}}”.",
-        "yourSavedSignatureWill_other": "Your saved signature will fill your boxes on “{{filename}}”."
+        "yourSavedSignatureWill_other": "Your saved signature will fill your boxes on “{{filename}}”.",
+        "resizePanes": "Resize the document and your decision",
+        "dragToResize": "Drag to resize. Double-click to reset."
     },
     "signaturePlacement": {
         "saveTheseBoxesFor": "Save these boxes for good?",
@@ -479,7 +481,9 @@
         "youHaveUnsavedPlacement": "You have unsaved placement changes. Leave anyway?",
         "savingFor": "You're saving the signature boxes for {{names}}.",
         "removeAllBoxes_one": "Remove the signature box for {{name}}?",
-        "removeAllBoxes_other": "Remove all {{count}} signature boxes for {{name}}?"
+        "removeAllBoxes_other": "Remove all {{count}} signature boxes for {{name}}?",
+        "showSidebar": "Show signatories",
+        "hideSidebar": "Hide signatories"
     },
     "deadline": {
         "dueIn": {

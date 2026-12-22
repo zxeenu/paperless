@@ -35,7 +35,9 @@
     "home": "Paperless home",
     "sidebar": {
         "expand": "Expand sidebar",
-        "collapse": "Collapse sidebar"
+        "collapse": "Collapse sidebar",
+        "resize": "Resize the sidebar",
+        "dragToResize": "Drag to resize, or narrower to fold it. Double-click to reset."
     },
     "userMenu": {
         "label": "Account menu",

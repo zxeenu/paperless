@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Drag the sidebar's edge to make it wider or narrower, or past its narrowest to fold it to icons.
+- When placing signature boxes, drag the line between the signatories and the document to resize them, or hide the signatories to give the document the whole width. In Dhivehi, dragging now goes the right way.
+- When reviewing a document to sign, drag the line between the document and your decision to give either more room.
 - Uploads now carry on in a small window you can drag out of the way, so you can keep working while they finish.
 - The home page's screenshots are new, and follow your light or dark mode. Open one to see what each step does, and use the arrow keys to move through them.
 - See how each notification looks in the app, by email and on Telegram, in every language, from Preview on the Notifications page.

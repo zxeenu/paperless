@@ -8,29 +8,24 @@ import {
     Group,
     Loader,
     Paper,
+    Splitter,
     Stack,
     Text,
     ThemeIcon,
     Title,
     Tooltip,
 } from "@mantine/core";
-import { useLocalStorage, useMediaQuery } from "@mantine/hooks";
+import { type UseSplitterReturnValue, useLocalStorage, useMediaQuery } from "@mantine/hooks";
 import {
     IconArrowLeft,
     IconCheck,
     IconFileText,
+    IconLayoutSidebarLeftCollapse,
+    IconLayoutSidebarLeftExpand,
     IconPlayerPlay,
     IconUsers,
 } from "@tabler/icons-react";
-import {
-    type KeyboardEvent,
-    lazy,
-    type PointerEvent,
-    Suspense,
-    useMemo,
-    useRef,
-    useState,
-} from "react";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import DocumentId from "@/components/DocumentId";
 import type {
@@ -41,6 +36,7 @@ import type { SignatureField } from "@/components/PdfSignaturePlacement";
 import SignatureWorkflowSidebar from "@/components/SignatureWorkflowSidebar";
 import { api } from "@/lib/api";
 import { confirm } from "@/lib/confirm";
+import { paneSplitterStyles } from "@/lib/splitter";
 import { url } from "@/lib/url";
 import { describeMissingBoxes, startWorkflow } from "@/lib/workflows";
 import type { components } from "@/types/api";
@@ -136,6 +132,12 @@ export default function SignaturePlacementPage({
         defaultValue: SIDEBAR_WIDTH.default,
         getInitialValueInEffect: false,
     });
+    const [sidebarHidden, setSidebarHidden] = useLocalStorage({
+        key: "signature-placement.sidebar-hidden",
+        defaultValue: false,
+        getInitialValueInEffect: false,
+    });
+    const splitter = useRef<UseSplitterReturnValue | null>(null);
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
     const [starting, setStarting] = useState(false);
@@ -346,6 +348,24 @@ export default function SignaturePlacementPage({
                         </Box>
                     </Group>
                     <Group gap="xs">
+                        {sideBySide && (
+                            <Button
+                                size="xs"
+                                variant="default"
+                                leftSection={
+                                    sidebarHidden ? (
+                                        <IconLayoutSidebarLeftExpand size={16} />
+                                    ) : (
+                                        <IconLayoutSidebarLeftCollapse size={16} />
+                                    )
+                                }
+                                onClick={() => splitter.current?.toggleCollapse(0)}
+                            >
+                                {sidebarHidden
+                                    ? t("signaturePlacement.showSidebar")
+                                    : t("signaturePlacement.hideSidebar")}
+                            </Button>
+                        )}
                         <Badge variant="light">
                             {t("signaturePlacement.people", {
                                 length: assignedSignatories.length,
@@ -365,52 +385,115 @@ export default function SignaturePlacementPage({
                 </Group>
             </Paper>
 
-            <Box
-                style={{
-                    display: "flex",
-                    flexDirection: sideBySide ? "row" : "column",
-                    alignItems: sideBySide ? "flex-start" : "stretch",
-                    gap: sideBySide ? 16 : 12,
-                }}
-            >
-                <SignatureWorkflowSidebar
-                    layout={sideBySide ? "side" : "stacked"}
-                    width={sidebarWidth}
-                    levels={levels}
-                    signatories={signatories}
-                    fields={fields}
-                    selectedSignatory={selectedSignatory}
-                    onSelectSignatory={setSelectedSignatory}
-                    onRemoveSignatoryFields={(signatoryId) => {
-                        const person = signatories.find((item) => item.id === signatoryId);
-                        const count = fields.filter(
-                            (field) => field.signatoryId === signatoryId,
-                        ).length;
-                        if (count === 0 || !person) return;
-                        if (
-                            !window.confirm(
-                                t("signaturePlacement.removeAllBoxes", {
-                                    count,
-                                    name: person.name,
-                                }),
-                            )
-                        )
-                            return;
-                        setFields((current) =>
-                            current.filter((field) => field.signatoryId !== signatoryId),
-                        );
+            {sideBySide ? (
+                <Splitter
+                    splitterRef={splitter}
+                    lineSize={16}
+                    styles={paneSplitterStyles}
+                    step="16px"
+                    shiftStep="64px"
+                    getHandleProps={() => ({
+                        "aria-label": t("signaturePlacement.resizeSidebar"),
+                        title: t("signaturePlacement.dragToResizeDouble"),
+                    })}
+                    onResizeEnd={(_, sizes) => {
+                        const width = Number.parseFloat(String(sizes[0]));
+                        if (width > 0) setSidebarWidth(clampSidebarWidth(width));
                     }}
-                />
-
-                {sideBySide && (
-                    <PaneDivider
-                        width={sidebarWidth}
-                        onResize={(width) => setSidebarWidth(clampSidebarWidth(width))}
-                        onReset={() => setSidebarWidth(SIDEBAR_WIDTH.default)}
+                    onCollapseChange={(index, collapsed) => {
+                        if (index === 0) setSidebarHidden(collapsed);
+                    }}
+                >
+                    <Splitter.Pane
+                        defaultSize={sidebarHidden ? "0px" : `${sidebarWidth}px`}
+                        min={`${SIDEBAR_WIDTH.min}px`}
+                        max={`${SIDEBAR_WIDTH.max}px`}
+                        collapsible
+                        collapseThreshold="180px"
+                    >
+                        {!sidebarHidden && (
+                            <SignatureWorkflowSidebar
+                                layout={sideBySide ? "side" : "stacked"}
+                                levels={levels}
+                                signatories={signatories}
+                                fields={fields}
+                                selectedSignatory={selectedSignatory}
+                                onSelectSignatory={setSelectedSignatory}
+                                onRemoveSignatoryFields={(signatoryId) => {
+                                    const person = signatories.find(
+                                        (item) => item.id === signatoryId,
+                                    );
+                                    const count = fields.filter(
+                                        (field) => field.signatoryId === signatoryId,
+                                    ).length;
+                                    if (count === 0 || !person) return;
+                                    if (
+                                        !window.confirm(
+                                            t("signaturePlacement.removeAllBoxes", {
+                                                count,
+                                                name: person.name,
+                                            }),
+                                        )
+                                    )
+                                        return;
+                                    setFields((current) =>
+                                        current.filter(
+                                            (field) => field.signatoryId !== signatoryId,
+                                        ),
+                                    );
+                                }}
+                            />
+                        )}
+                    </Splitter.Pane>
+                    <Splitter.Pane defaultSize={1}>
+                        <Suspense
+                            fallback={
+                                <Center mih={360}>
+                                    <Loader size="sm" />
+                                </Center>
+                            }
+                        >
+                            <PdfSignaturePlacement
+                                documentId={document.id}
+                                filename={document.original_filename}
+                                signatories={signatories.map(({ id, name }) => ({ id, name }))}
+                                fields={fields}
+                                onFieldsChange={setFields}
+                                selectedSignatory={selectedSignatory}
+                                onSelectedSignatoryChange={setSelectedSignatory}
+                            />
+                        </Suspense>
+                    </Splitter.Pane>
+                </Splitter>
+            ) : (
+                <Stack gap={12}>
+                    <SignatureWorkflowSidebar
+                        layout={sideBySide ? "side" : "stacked"}
+                        levels={levels}
+                        signatories={signatories}
+                        fields={fields}
+                        selectedSignatory={selectedSignatory}
+                        onSelectSignatory={setSelectedSignatory}
+                        onRemoveSignatoryFields={(signatoryId) => {
+                            const person = signatories.find((item) => item.id === signatoryId);
+                            const count = fields.filter(
+                                (field) => field.signatoryId === signatoryId,
+                            ).length;
+                            if (count === 0 || !person) return;
+                            if (
+                                !window.confirm(
+                                    t("signaturePlacement.removeAllBoxes", {
+                                        count,
+                                        name: person.name,
+                                    }),
+                                )
+                            )
+                                return;
+                            setFields((current) =>
+                                current.filter((field) => field.signatoryId !== signatoryId),
+                            );
+                        }}
                     />
-                )}
-
-                <Box style={{ flex: 1, minWidth: 0 }}>
                     <Suspense
                         fallback={
                             <Center mih={360}>
@@ -428,8 +511,8 @@ export default function SignaturePlacementPage({
                             onSelectedSignatoryChange={setSelectedSignatory}
                         />
                     </Suspense>
-                </Box>
-            </Box>
+                </Stack>
+            )}
 
             {running && (
                 <Alert color="orange" title={t("signaturePlacement.savedBoxesCanT")}>
@@ -502,105 +585,5 @@ export default function SignaturePlacementPage({
                 </Group>
             </Group>
         </Stack>
-    );
-}
-
-/** The draggable line between the sidebar and the document. Double-click restores the default. */
-function PaneDivider({
-    width,
-    onResize,
-    onReset,
-}: {
-    width: number;
-    onResize: (width: number) => void;
-    onReset: () => void;
-}) {
-    const { t } = useTranslation("workflows");
-
-    const drag = useRef<{ startX: number; startWidth: number } | null>(null);
-    const [active, setActive] = useState(false);
-    const [hovered, setHovered] = useState(false);
-
-    function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
-        if (event.button !== 0) return;
-
-        // Stops the drag from selecting text on the page.
-        event.preventDefault();
-        event.currentTarget.setPointerCapture(event.pointerId);
-        drag.current = { startX: event.clientX, startWidth: width };
-        setActive(true);
-    }
-
-    function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
-        if (!drag.current) return;
-
-        onResize(drag.current.startWidth + event.clientX - drag.current.startX);
-    }
-
-    function handlePointerUp(event: PointerEvent<HTMLDivElement>) {
-        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-            event.currentTarget.releasePointerCapture(event.pointerId);
-        }
-        drag.current = null;
-        setActive(false);
-    }
-
-    function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-        const step = event.shiftKey ? 64 : 16;
-
-        if (event.key === "ArrowLeft") onResize(width - step);
-        else if (event.key === "ArrowRight") onResize(width + step);
-        else if (event.key === "Home") onResize(SIDEBAR_WIDTH.min);
-        else if (event.key === "End") onResize(SIDEBAR_WIDTH.max);
-        else return;
-
-        event.preventDefault();
-    }
-
-    const highlighted = active || hovered;
-
-    return (
-        // biome-ignore lint/a11y/useSemanticElements: an <hr> can't take focus or be dragged.
-        <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-label={t("signaturePlacement.resizeSidebar")}
-            aria-valuenow={width}
-            aria-valuemin={SIDEBAR_WIDTH.min}
-            aria-valuemax={SIDEBAR_WIDTH.max}
-            tabIndex={0}
-            title={t("signaturePlacement.dragToResizeDouble")}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-            onPointerEnter={() => setHovered(true)}
-            onPointerLeave={() => setHovered(false)}
-            onDoubleClick={onReset}
-            onKeyDown={handleKeyDown}
-            style={{
-                alignSelf: "stretch",
-                flexShrink: 0,
-                width: 12,
-                // Pulls the divider into the gap so it sits midway between the panes.
-                margin: "0 -8px",
-                display: "flex",
-                justifyContent: "center",
-                cursor: "col-resize",
-                touchAction: "none",
-                outlineOffset: -2,
-            }}
-        >
-            <div
-                style={{
-                    width: highlighted ? 3 : 1,
-                    borderRadius: 2,
-                    background: highlighted
-                        ? "var(--mantine-primary-color-filled)"
-                        : "var(--mantine-color-default-border)",
-                    transition: "width 120ms ease, background-color 120ms ease",
-                }}
-            />
-        </div>
     );
 }

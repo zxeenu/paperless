@@ -14,8 +14,9 @@ import {
     Text,
     Tooltip,
     UnstyledButton,
+    useDirection,
 } from "@mantine/core";
-import { useDisclosure, useMediaQuery } from "@mantine/hooks";
+import { useDisclosure, useLocalStorage, useMediaQuery, useSplitter } from "@mantine/hooks";
 import {
     IconBell,
     IconBug,
@@ -41,7 +42,7 @@ import {
     IconUsers,
     IconUsersGroup,
 } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ImpersonationBanner, {
     IMPERSONATION_BANNER_HEIGHT,
@@ -69,6 +70,12 @@ interface AppLayoutProps {
 }
 
 const STORAGE_KEY = "paperless.sidebar.collapsed";
+
+/**
+ * The sidebar's widths on larger screens: the icon rail it folds to, and the range it can be dragged
+ * to. Dragged narrower than `snap`, it folds to the rail.
+ */
+const SIDEBAR = { rail: 72, min: 200, default: 260, max: 360, snap: 150 };
 
 /** `external` links leave this domain, such as to the platform domain, so they skip Inertia. */
 type NavigationItem = {
@@ -393,21 +400,74 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
     const banner = usePlatformBanner();
     // The mobile drawer has room for labels, so it always shows them.
     const isMobile = useMediaQuery("(max-width: 48em)", false);
-    const compact = collapsed && !isMobile;
+    const { dir } = useDirection();
+    const [sidebarWidth, setSidebarWidth] = useLocalStorage({
+        key: "paperless.sidebar.width",
+        defaultValue: SIDEBAR.default,
+        getInitialValueInEffect: false,
+    });
+    // The width while the sidebar's edge is dragged, before it settles.
+    const [dragWidth, setDragWidth] = useState<number | null>(null);
+    const dragging = useRef(false);
+    const railShown = !isMobile && (dragWidth !== null ? dragWidth < SIDEBAR.snap : collapsed);
+    const compact = railShown;
+    const navbarWidth = railShown
+        ? SIDEBAR.rail
+        : Math.min(SIDEBAR.max, Math.max(SIDEBAR.min, dragWidth ?? sidebarWidth));
+
+    function setCollapsedSaved(next: boolean) {
+        setCollapsed(next);
+        try {
+            window.localStorage.setItem(STORAGE_KEY, String(next));
+        } catch {
+            // Ignore unavailable localStorage.
+        }
+    }
 
     function toggleSidebar() {
-        setCollapsed((current) => {
-            const next = !current;
-
-            try {
-                window.localStorage.setItem(STORAGE_KEY, String(next));
-            } catch {
-                // Ignore unavailable localStorage.
-            }
-
-            return next;
-        });
+        setCollapsedSaved(!collapsed);
     }
+
+    /** Settles a dragged or keyed width: folded to the rail below `snap`, else kept for next time. */
+    function settle(width: number) {
+        setDragWidth(null);
+        if (width < SIDEBAR.snap) return setCollapsedSaved(true);
+        setCollapsedSaved(false);
+        setSidebarWidth(Math.round(Math.min(SIDEBAR.max, Math.max(SIDEBAR.min, width))));
+    }
+
+    // The sidebar is fixed in place, so the splitter measures the whole shell and moves its edge.
+    const sidebarSplitter = useSplitter({
+        panels: [
+            {
+                defaultSize: `${SIDEBAR.default}px`,
+                min: `${SIDEBAR.rail}px`,
+                max: `${SIDEBAR.max}px`,
+            },
+            { defaultSize: 1 },
+        ],
+        sizes: [`${railShown ? SIDEBAR.rail : navbarWidth}px`, 1],
+        onResizeStart: () => {
+            dragging.current = true;
+        },
+        onSizeChange: (sizes) => {
+            const width = Number.parseFloat(String(sizes[0]));
+            if (dragging.current) return setDragWidth(width);
+            // The arrow keys resize in steps, without a drag to end, and step straight across
+            // the gap between the rail and the narrowest open sidebar.
+            if (width > navbarWidth) settle(railShown ? SIDEBAR.min : width);
+            else settle(width < SIDEBAR.min ? SIDEBAR.rail : width);
+        },
+        onResizeEnd: (_, sizes) => {
+            dragging.current = false;
+            settle(Number.parseFloat(String(sizes[0])));
+        },
+        step: "16px",
+        shiftStep: "64px",
+        dir,
+        resetOnDoubleClick: false,
+        enabled: !isMobile,
+    });
 
     function renderNavLink(item: NavigationItem) {
         const Icon = item.icon;
@@ -482,13 +542,15 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                         (impersonating ? IMPERSONATION_BANNER_HEIGHT : 0) +
                         (banner ? PLATFORM_BANNER_HEIGHT : 0),
                 }}
+                ref={sidebarSplitter.ref}
                 navbar={{
-                    width: collapsed ? 72 : 260,
+                    width: navbarWidth,
                     breakpoint: "sm",
                     collapsed: { mobile: !opened },
                 }}
                 padding="lg"
-                transitionDuration={200}
+                // Follows the pointer at once while the sidebar's edge is dragged.
+                transitionDuration={dragWidth === null ? 200 : 0}
                 transitionTimingFunction="ease"
             >
                 <AppShell.Header
@@ -602,6 +664,23 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                         {localToolsNavigation.length > 0 &&
                             renderGroup(t("groups.localTools"), localToolsNavigation)}
                     </AppShell.Section>
+
+                    {!isMobile && (
+                        // biome-ignore lint/a11y/useSemanticElements: an <hr> can't take focus or be dragged.
+                        <div
+                            className="sidebar-resizer"
+                            {...sidebarSplitter.getHandleProps({ index: 0 })}
+                            role="separator"
+                            aria-orientation="vertical"
+                            aria-label={t("sidebar.resize")}
+                            title={t("sidebar.dragToResize")}
+                            data-active={sidebarSplitter.activeHandle === 0 || undefined}
+                            onDoubleClick={() => {
+                                setCollapsedSaved(false);
+                                setSidebarWidth(SIDEBAR.default);
+                            }}
+                        />
+                    )}
 
                     <AppShell.Section visibleFrom="sm" pt="sm">
                         <Group justify={compact ? "center" : "flex-end"}>
