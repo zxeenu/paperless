@@ -8,10 +8,10 @@ description: How this app tests its frontend — Vitest component and logic test
 
 Two kinds, for two jobs:
 
-| Kind                                      | Where                                           | Runs                                          | For                                                              |
-| ----------------------------------------- | ----------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------- |
-| Component and logic tests (Vitest, jsdom) | beside the code: `resources/js/**/X.test.ts(x)` | `npm test` (CI), `npm run test:watch`         | what a component or module does: its rules, edge cases, failures |
-| End-to-end tests (Playwright)             | `e2e/`                                          | `npm run e2e`, locally, against `npm run dev` | the important flows through the real app, and the screenshots    |
+| Kind                                      | Where                                           | Runs                                                         | For                                                              |
+| ----------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Component and logic tests (Vitest, jsdom) | beside the code: `resources/js/**/X.test.ts(x)` | `npm test` (CI), `npm run test:watch`                        | what a component or module does: its rules, edge cases, failures |
+| End-to-end tests (Playwright)             | `e2e/`                                          | `npm run e2e` against `npm run dev`; CI's End to end job too | the important flows through the real app, and the screenshots    |
 
 The server's behaviour is tested in Rust (`tests/`, see `testing-laravel-rust-apps`). Don't test it again from the frontend, and don't test Mantine, Inertia or React themselves.
 
@@ -31,6 +31,7 @@ The server's behaviour is tested in Rust (`tests/`, see `testing-laravel-rust-ap
 - Drive the interface for what's being tested and use requests (`json`) only to arrange what isn't (the placement's exact boxes). Assert the outcome from props or what's shown, not only that nothing threw.
 - `shoot(page, name, { landing: true })` writes `screenshots/{lang}/`, `docs/images/` (English) and `public/images/{lang}/{light,dark}/`. A new landing screenshot also needs its slide in `Landing.tsx`. `SCREENSHOTS=off` skips saving; `LANGUAGES=en` runs one language.
 - Documents can't be deleted, so screenshots meant to be kept are taken in a fresh database; check them by eye before committing.
+- CI runs them with `SCREENSHOTS=off` on a fresh stack (`.github/workflows/ci.yml`, End to end): a test that needs something new from the stack (a service, a domain in `/etc/hosts`, a setting) needs it there too.
 - Biome's Playwright rules apply to `e2e/**` only (`biome.json` overrides).
 
 ## After a change

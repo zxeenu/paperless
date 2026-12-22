@@ -504,7 +504,7 @@ npm run test:watch   # again on every change
 
 ### End-to-end tests and screenshots
 
-The end-to-end tests (`e2e/`, Playwright) take one purchase request from upload to signed copy against the local app, as the people involved would, in English and then in Dhivehi, and check the landing page's tour. Along the way they take the screenshots in `docs/images` and `public/images` (used by the landing page). They run locally only, in your installed Chrome (or set `CHROME_PATH` to another Chromium-based browser, such as `/snap/bin/chromium`):
+The end-to-end tests (`e2e/`, Playwright) take one purchase request from upload to signed copy against the local app, as the people involved would, in English and then in Dhivehi, and check the landing page's tour. Along the way they take the screenshots in `docs/images` and `public/images` (used by the landing page). CI runs them too, without saving screenshots, on a stack of its own (the End to end job). Locally they run in your installed Chrome (or set `CHROME_PATH` to another Chromium-based browser, such as `/snap/bin/chromium`):
 
 ```bash
 npm run dev     # in another terminal, with the queue worker

@@ -23,7 +23,7 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - Lint Rust: `cargo clippy --all-targets`
 - Format Rust: `cargo fmt`
 - Typecheck frontend: `npm run types:check`
-- Test frontend: `npm test` (components and logic); `npm run e2e` (end to end against `npm run dev`, locally, and retakes the screenshots)
+- Test frontend: `npm test` (components and logic); `npm run e2e` (end to end against `npm run dev`, also in CI; locally it retakes the screenshots)
 - Lint/format frontend: `npm run check` / `npm run check:fix`
 - Build frontend assets: `npm run build` (or `npm run build:ssr` for SSR)
 

@@ -132,3 +132,84 @@ jobs:
 
             - name: Build assets
               run: npm run build
+
+    # The signing flow through the real app, as `npm run e2e` runs it locally: the dev stack from
+    # infra/dev (PostgreSQL, RustFS, Mailpit, Traefik for HTTPS on *.paperless.localhost), the
+    # app's processes from `npm run dev`, and Chrome. ClamAV is left out: uploads aren't scanned
+    # without CLAMAV_ADDRESS. The example env files' placeholder passwords match each other, so
+    # they serve this throwaway runner as they are.
+    e2e:
+        name: End to end
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        env:
+            CARGO_TERM_COLOR: always
+            CARGO_INCREMENTAL: 0
+            CARGO_BUILD_BUILD_DIR: "{workspace-root}/target"
+            SCREENSHOTS: "off"
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12
+              with:
+                  toolchain: stable
+
+            - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+              with:
+                  key: e2e
+                  cache-on-failure: true
+
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: 26
+                  cache: npm
+
+            - name: Install dependencies
+              run: |
+                  npm ci
+                  sudo apt-get update
+                  sudo apt-get install -y mkcert libnss3-tools
+
+            # Chrome resolves *.localhost itself; the app and Node look names up the usual way.
+            - name: Local domains
+              run: |
+                  for name in paperless kashikeyo.paperless ws.paperless s3.paperless; do
+                      echo "127.0.0.1 $name.localhost" | sudo tee -a /etc/hosts
+                  done
+
+            - name: Environment
+              run: |
+                  cp .env.example .env
+                  cp infra/dev/.env.example infra/dev/.env
+                  cargo build
+                  cargo run --quiet -- key:generate
+                  cargo run --quiet -- dev:certs
+
+            - name: Services
+              run: |
+                  infra/dev/setup-local-database-users.sh
+                  infra/dev/compose.sh storage up -d --wait
+                  infra/dev/compose.sh auxiliaries up -d --wait mailpit
+                  infra/dev/compose.sh proxy up -d --wait
+
+            - name: Database
+              run: |
+                  scripts/migrate.sh migrate:fresh
+                  cargo run --quiet -- setup:fresh:dev
+
+            - name: Start the app
+              run: |
+                  nohup npm run dev > dev.log 2>&1 &
+                  for attempt in $(seq 1 90); do
+                      curl -fsS -o /dev/null https://paperless.localhost/login && exit 0
+                      sleep 2
+                  done
+                  echo "The app didn't answer on https://paperless.localhost" >&2
+                  exit 1
+
+            - name: End-to-end tests
+              run: npm run e2e
+
+            - name: App logs
+              if: failure()
+              run: tail -n 300 dev.log

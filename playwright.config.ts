@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 /**
  * End-to-end tests against the local app (`npm run dev`), which also take the README's and the
- * landing page's screenshots: `npm run e2e`. See `e2e/README.md`.
+ * landing page's screenshots: `npm run e2e`. CI runs them with `SCREENSHOTS=off`. See the README.
  */
 export default defineConfig({
     testDir: "e2e",
