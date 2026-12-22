@@ -1,7 +1,6 @@
-import { router } from "@inertiajs/react";
+import { useForm } from "@inertiajs/react";
 import { Alert, Button, Group, MultiSelect, Radio, Stack, Text } from "@mantine/core";
 import { IconAlertTriangle } from "@tabler/icons-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
 import { url } from "@/lib/url";
@@ -32,33 +31,25 @@ const SCOPES: { value: Scope; label: string; description: string }[] = [
 export default function RecallApprovalForm({ policy }: { policy: RecallApproval }) {
     const { t } = useTranslation("workflows");
 
-    const [scope, setScope] = useState<Scope>(policy.scope);
-    const [userIds, setUserIds] = useState<string[]>(policy.user_ids);
-    const [saving, setSaving] = useState(false);
-    const [error, setError] = useState<string>();
+    const form = useForm<{ scope: Scope; user_ids: string[] }>({
+        scope: policy.scope,
+        user_ids: policy.user_ids,
+    });
+    const { scope, user_ids: userIds } = form.data;
 
+    // Against the saved policy rather than `isDirty`, which ignores saves and order.
     const changed =
         scope !== policy.scope ||
         userIds.length !== policy.user_ids.length ||
         userIds.some((id) => !policy.user_ids.includes(id));
 
     function save() {
-        router.put(
-            url.PUT("/organization/recall-policy"),
-            { scope, user_ids: userIds },
-            {
-                preserveScroll: true,
-                onStart: () => setSaving(true),
-                onSuccess: () => setError(undefined),
-                onError: (errors) => setError(errors.user_ids),
-                onFinish: () => setSaving(false),
-            },
-        );
+        form.put(url.PUT("/organization/recall-policy"), { preserveScroll: true });
     }
 
     return (
         <Stack gap="md">
-            <Radio.Group value={scope} onChange={(value) => setScope(value as Scope)}>
+            <Radio.Group value={scope} onChange={(value) => form.setData("scope", value as Scope)}>
                 <Stack gap="sm">
                     {SCOPES.map((option) => (
                         <Radio
@@ -83,12 +74,12 @@ export default function RecallApprovalForm({ policy }: { policy: RecallApproval 
                     }))}
                     value={userIds}
                     onChange={(value) => {
-                        setUserIds(value);
-                        setError(undefined);
+                        form.setData("user_ids", value);
+                        form.clearErrors("user_ids");
                     }}
                     searchable
                     clearable
-                    error={error}
+                    error={form.errors.user_ids}
                 />
             )}
 
@@ -101,7 +92,7 @@ export default function RecallApprovalForm({ policy }: { policy: RecallApproval 
             <Group justify="flex-end">
                 <Button
                     size="xs"
-                    loading={saving}
+                    loading={form.processing}
                     disabled={!changed || (scope === "selected" && userIds.length === 0)}
                     onClick={save}
                 >

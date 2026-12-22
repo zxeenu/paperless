@@ -72,6 +72,14 @@ async fn running_workflow() -> laravel::Result<Running> {
     })
 }
 
+fn update_recall_policy(app: &Application, tenant: &Tenant, user: &User, body: serde_json::Value) -> TestRequest {
+    app.put("/organization/recall-policy")
+        .header("Host", &tenant.domain)
+        .header("Accept", "application/json")
+        .acting_as(user)
+        .json(body)
+}
+
 fn recall(app: &Application, running: &Running, user: &User, reason: &str) -> TestRequest {
     app.post(format!("/workflows/{}/recalls", running.workflow.id))
         .header("Host", &running.tenant.domain)
@@ -388,13 +396,7 @@ async fn organization_managers_set_the_recall_policy(app: Application) -> larave
     let outsider = User::factory().create().await?;
     grant(tenant.id, &manager, PermissionName::ManageOrganization).await?;
 
-    let update = |user: &User, body: serde_json::Value| {
-        app.put("/organization/recall-policy")
-            .header("Host", &tenant.domain)
-            .header("Accept", "application/json")
-            .acting_as(user)
-            .json(body)
-    };
+    let update = |user: &User, body: serde_json::Value| update_recall_policy(&app, &tenant, user, body);
 
     update(&member, json!({ "scope": "everyone", "user_ids": [] }))
         .await
@@ -424,6 +426,18 @@ async fn organization_managers_set_the_recall_policy(app: Application) -> larave
         .equals("recall_approval.user_ids", vec![member.id.to_string()])
         .equals("recall_approval.decider_count", 0_u64);
 
+    // Other scopes keep the list, so switching back restores it.
+    update(&manager, json!({ "scope": "off", "user_ids": [] }))
+        .await
+        .assert_redirect();
+    app.get("/organization")
+        .header("Host", &tenant.domain)
+        .acting_as(&manager)
+        .await
+        .assert_inertia()
+        .equals("recall_approval.scope", "off")
+        .equals("recall_approval.user_ids", vec![member.id.to_string()]);
+
     Ok(())
 }
 
@@ -433,13 +447,7 @@ async fn members_who_leave_drop_out_of_the_recall_policy(app: Application) -> la
     let manager = member_of(&tenant).await?;
     let member = member_of(&tenant).await?;
     grant(tenant.id, &manager, PermissionName::ManageOrganization).await?;
-    let update = |body: serde_json::Value| {
-        app.put("/organization/recall-policy")
-            .header("Host", &tenant.domain)
-            .header("Accept", "application/json")
-            .acting_as(&manager)
-            .json(body)
-    };
+    let update = |body: serde_json::Value| update_recall_policy(&app, &tenant, &manager, body);
 
     update(json!({ "scope": "selected", "user_ids": [member.id] }))
         .await
@@ -457,6 +465,7 @@ async fn members_who_leave_drop_out_of_the_recall_policy(app: Application) -> la
     update(json!({ "scope": "off", "user_ids": [member.id] }))
         .await
         .assert_redirect();
+    assert_eq!(RecallApprovalMember::scoped(tenant.id).count().await?, 0);
 
     Ok(())
 }

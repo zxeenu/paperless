@@ -5404,8 +5404,8 @@ export interface components {
             /** @description Whose recalls wait for someone allowed to decide recall requests. */
             scope: "everyone" | "off" | "selected";
             /**
-             * @description The members whose recalls need approval when `scope` is `selected`. Kept for the other
-             *     scopes, so switching back restores the list.
+             * @description The members whose recalls need approval when `scope` is `selected`. Ignored for the other
+             *     scopes, which keep the saved list, so switching back restores it.
              */
             user_ids: string[];
         };

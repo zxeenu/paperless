@@ -15,8 +15,8 @@ use crate::tenancy::CurrentTenant;
 pub struct UpdateRecallPolicyRequest {
     #[validate(required)]
     pub scope: RecallApprovalScope,
-    /// The members whose recalls need approval when `scope` is `selected`. Kept for the other
-    /// scopes, so switching back restores the list.
+    /// The members whose recalls need approval when `scope` is `selected`. Ignored for the other
+    /// scopes, which keep the saved list, so switching back restores it.
     #[validate(max_items(500), distinct)]
     pub user_ids: Vec<uuid::Uuid>,
 }
@@ -29,8 +29,6 @@ impl ValidatesRequest for UpdateRecallPolicyRequest {
         Ok(true)
     }
 
-    /// The list only counts while the scope is `selected`; otherwise it's kept as sent, so
-    /// someone who has left since doesn't stop the organization switching scope.
     async fn rules(&self, request: &Request, rules: Rules) -> laravel::Result<Rules> {
         if self.scope != RecallApprovalScope::Selected {
             return Ok(rules);
@@ -41,30 +39,30 @@ impl ValidatesRequest for UpdateRecallPolicyRequest {
             "user_ids",
             [
                 Rule::required().message(crate::tr!("organization.chooseAtLeastOne")),
-                Rule::custom(MembersOf(tenant.id)),
+                Rule::custom(MembersOf {
+                    tenant_id: tenant.id,
+                    user_ids: self.user_ids.clone(),
+                }),
             ],
         ))
     }
 }
 
-/// Every user id in the list belongs to a member of the organization.
-struct MembersOf(uuid::Uuid);
+/// Every user id in the list belongs to a member of the organization. Not `exists` on each item,
+/// whose errors would land on `user_ids.N`: the form shows one error under the whole picker.
+struct MembersOf {
+    tenant_id: uuid::Uuid,
+    user_ids: Vec<uuid::Uuid>,
+}
 
 impl ValidationRule for MembersOf {
     async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
-        let user_ids: Vec<uuid::Uuid> = field
-            .value
-            .and_then(|value| value.as_array())
-            .unwrap_or_default()
-            .iter()
-            .filter_map(|value| value.as_str()?.parse().ok())
-            .collect();
         let members = TenantUser::query()
-            .filter(TenantUser::tenant_id.eq(self.0) & TenantUser::user_id.is_in(&user_ids))
+            .filter(TenantUser::tenant_id.eq(self.tenant_id) & TenantUser::user_id.is_in(&self.user_ids))
             .count()
             .await?;
 
-        if usize::try_from(members).is_ok_and(|members| members == user_ids.len()) {
+        if usize::try_from(members).is_ok_and(|members| members == self.user_ids.len()) {
             Ok(())
         } else {
             Err(field.reject(crate::tr!("organization.everyoneChosenMustBe")))

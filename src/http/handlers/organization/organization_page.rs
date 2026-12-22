@@ -142,13 +142,11 @@ pub async fn handler(user: Authenticated<User>, CurrentTenant(tenant): CurrentTe
 }
 
 async fn recall_approval(tenant_id: uuid::Uuid) -> laravel::Result<RecallApproval> {
-    let (scope, mut user_ids) = RecallApprovalPolicy::of(tenant_id).await?;
+    let (scope, user_ids) = RecallApprovalPolicy::of(tenant_id).await?;
     let member_ids = TenantUser::query()
         .filter(TenantUser::tenant_id.eq(tenant_id))
         .pluck(TenantUser::user_id)
         .await?;
-    // The form sends the list back as it gets it, and can only show members.
-    user_ids.retain(|id| member_ids.contains(id));
     let users = User::query()
         .filter(User::id.is_in(&member_ids))
         .order_by(User::name.asc())

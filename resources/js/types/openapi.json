@@ -33661,7 +33661,7 @@
                             "type": "string",
                             "format": "uuid"
                         },
-                        "description": "The members whose recalls need approval when `scope` is `selected`. Kept for the other\nscopes, so switching back restores the list."
+                        "description": "The members whose recalls need approval when `scope` is `selected`. Ignored for the other\nscopes, which keep the saved list, so switching back restores it."
                     }
                 },
                 "required": ["scope", "user_ids"]

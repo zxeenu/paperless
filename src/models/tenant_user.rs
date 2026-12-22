@@ -33,9 +33,11 @@ impl TenantUser {
 
     /// Removes the user from the organization, recording it as a `TenantUserRemoval`. Their roles
     /// and direct grants there are deactivated by `by_user_id`, not deleted: reactivating them
-    /// switches those back on, while inviting them again by email brings them back switched off. They leave its groups and its list of members whose recalls need approval, lose their grants
-    /// to share with them, and folders shared with them personally stop being. Refused (`409`) when they're the last holder of a
-    /// protected role. Their live connections are closed, so they stop hearing its changes.
+    /// switches those back on, while inviting them again by email brings them back switched off.
+    /// They leave its groups and its list of members whose recalls need approval, lose their
+    /// grants to share with them, and folders shared with them personally stop being. Refused
+    /// (`409`) when they're the last holder of a protected role. Their live connections are
+    /// closed, so they stop hearing its changes.
     pub async fn remove(tenant_id: uuid::Uuid, user_id: uuid::Uuid, by_user_id: uuid::Uuid) -> laravel::Result<()> {
         Role::ensure_not_last_protected_holder(tenant_id, user_id).await?;
 

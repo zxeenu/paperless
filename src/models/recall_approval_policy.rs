@@ -77,7 +77,8 @@ impl RecallApprovalPolicy {
         })
     }
 
-    /// Replaces the organization's scope and member list.
+    /// Replaces the organization's scope, and its member list when the scope is `selected`. Other
+    /// scopes keep the list as it is, so switching back restores it.
     pub async fn set(
         tenant_id: uuid::Uuid,
         scope: RecallApprovalScope,
@@ -104,13 +105,15 @@ impl RecallApprovalPolicy {
                 }
             }
 
-            RecallApprovalMember::scoped(tenant_id).delete().await?;
-            for &user_id in user_ids {
-                create!(RecallApprovalMember {
-                    tenant_id: tenant_id,
-                    user_id: user_id,
-                })
-                .await?;
+            if scope == RecallApprovalScope::Selected {
+                RecallApprovalMember::scoped(tenant_id).delete().await?;
+                for &user_id in user_ids {
+                    create!(RecallApprovalMember {
+                        tenant_id: tenant_id,
+                        user_id: user_id,
+                    })
+                    .await?;
+                }
             }
 
             Ok(())

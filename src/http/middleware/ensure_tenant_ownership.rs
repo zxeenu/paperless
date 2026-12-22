@@ -34,9 +34,7 @@ where
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let model = request.model::<T>(T::PARAMETER).await?;
 
-        let Some(CurrentTenant(tenant)) = request.extension::<CurrentTenant>() else {
-            laravel::abort!(StatusCode::NOT_FOUND);
-        };
+        let tenant = CurrentTenant::of(&request)?;
 
         if model.tenant_id() != tenant.id {
             laravel::abort!(StatusCode::NOT_FOUND);
