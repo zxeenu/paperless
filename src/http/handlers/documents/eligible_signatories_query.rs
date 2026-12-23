@@ -31,6 +31,7 @@ pub struct EligibleSignatoriesResponse {
     pub total: u64,
 }
 
+/// The organization's members who can be chosen as signatories, searched by name or email.
 #[get(path = "/eligible-signatories", group = Web, responses(StatusCode::OK), query = EligibleSignatoriesQuery,)]
 pub async fn handler(
     CurrentTenant(tenant): CurrentTenant,

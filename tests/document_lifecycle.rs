@@ -34,7 +34,7 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
 
     // Start the upload on tenant A.
     let upload_response = app
-        .post("/documents/upload/start")
+        .post("/documents/uploads")
         .header("Host", &tenant_a.domain)
         .acting_as(&user)
         .json(serde_json::json!({

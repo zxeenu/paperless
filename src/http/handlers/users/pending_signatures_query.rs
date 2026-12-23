@@ -5,9 +5,7 @@ use laravel::routing::Bound;
 use route_macros::get;
 use serde::Serialize;
 
-use crate::models::{
-    DocumentWorkflowParticipant, PermissionName, TenantUser, User, UserPolicy, WorkflowAction, WorkflowLevelStatus,
-};
+use crate::models::{DocumentWorkflowParticipant, TenantUser, User, UserPolicy, WorkflowAction, WorkflowLevelStatus};
 use crate::tenancy::CurrentTenant;
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -47,9 +45,7 @@ pub async fn handler(
         laravel::abort!(StatusCode::NOT_FOUND);
     }
 
-    let may_change_signatories = viewer
-        .has_permission(tenant.id, PermissionName::ChangeOngoingSignatories)
-        .await?;
+    let may_change_signatories = viewer.can(UserPolicy::replace_signatories, ()).await?;
     let mut signatures = Vec::new();
     for participant in DocumentWorkflowParticipant::awaiting(tenant.id, user.id).await? {
         let level = &*participant.document_workflow_level;

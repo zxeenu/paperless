@@ -6,7 +6,7 @@ use laravel::routing::Bound;
 use laravel::validation::ValidRequest;
 use route_macros::post;
 
-use crate::http::handlers::documents::upload_start_action::UploadResponse;
+use crate::http::handlers::document_uploads::store_action::UploadResponse;
 use crate::http::handlers::organization_logo::{StoreLogoRequest, start_upload};
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::models::{Tenant, User};

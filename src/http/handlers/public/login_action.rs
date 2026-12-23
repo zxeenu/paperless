@@ -29,6 +29,8 @@ pub struct Login {
     remember: bool,
 }
 
+/// Signs someone in with their email and password, rate-limited by address, account and both;
+/// people with two-factor go on to their code.
 #[post(
     path = "/login",
     group = Web,

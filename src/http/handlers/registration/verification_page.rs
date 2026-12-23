@@ -8,7 +8,7 @@ use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 
 /// The second step of signing up: the code emailed to prove the address.
 #[get(
-    path = "/register/verify",
+    path = "/register/verification",
     group = Web,
     responses(StatusCode::OK, StatusCode::FOUND),
     middleware(ensure_registration_open),

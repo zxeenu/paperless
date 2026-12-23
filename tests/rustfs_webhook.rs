@@ -19,7 +19,7 @@ async fn create_incomplete_document(app: &Application) -> laravel::Result<Docume
     let filename = format!("{}.pdf", str::uuid());
 
     let response = app
-        .post("/documents/upload/start")
+        .post("/documents/uploads")
         .header("Host", &tenant.domain)
         .acting_as(&user)
         .json(serde_json::json!({

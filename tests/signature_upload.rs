@@ -22,7 +22,7 @@ async fn start_upload_of(
     size_bytes: usize,
 ) -> laravel::Result<Document> {
     let response = app
-        .post("/signatures/upload/start")
+        .post("/signatures/uploads")
         .header("Host", &tenant.domain)
         .acting_as(user)
         .json(json!({ "size_bytes": size_bytes }))
@@ -210,7 +210,7 @@ async fn a_signature_cannot_be_uploaded_while_impersonating(app: Application) ->
     let impersonator = member_of(&tenant).await?;
     let user = member_of(&tenant).await?;
 
-    app.post("/signatures/upload/start")
+    app.post("/signatures/uploads")
         .header("Host", &tenant.domain)
         .acting_as(&user)
         .with_session(json!({ "impersonator_id": impersonator.id, "impersonated_tenant_id": tenant.id }))
@@ -233,7 +233,7 @@ async fn starting_signature_uploads_is_throttled(app: Application) -> laravel::R
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
     let start = || {
-        app.post("/signatures/upload/start")
+        app.post("/signatures/uploads")
             .header("Host", &tenant.domain)
             .acting_as(&user)
             .json(json!({ "size_bytes": png(2, 1).len() }))
@@ -279,7 +279,7 @@ async fn only_signatures_of_a_megabyte_or_less_are_started(app: Application) -> 
     let user = member_of(&tenant).await?;
 
     for size_bytes in [0, 1024 * 1024 + 1] {
-        app.post("/signatures/upload/start")
+        app.post("/signatures/uploads")
             .header("Host", &tenant.domain)
             .acting_as(&user)
             .json(json!({ "size_bytes": size_bytes }))

@@ -14,7 +14,7 @@ use laravel::str;
 
 use crate::http::handlers::workflows::approval::{self, Decision};
 use crate::http::handlers::workflows::draft::{SaveWorkflowLevel, SaveWorkflowRequest};
-use crate::http::handlers::workflows::{create_action, destroy_action, start_action};
+use crate::http::handlers::workflows::{destroy_action, start_action, store_action};
 use crate::http::handlers::{workflow_recalls, workflow_signatories};
 use crate::models::{
     Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
@@ -245,8 +245,8 @@ async fn two_creates(fixture: &Fixture) -> laravel::Result<Option<String>> {
 
     let english = || vec!["en".to_string()];
     let (once, twice) = tokio::join!(
-        create_action::create(&document, &fixture.owner, &first, english()),
-        create_action::create(&document, &fixture.owner, &second, english()),
+        store_action::create(&document, &fixture.owner, &first, english()),
+        store_action::create(&document, &fixture.owner, &second, english()),
     );
     let succeeded = usize::from(once.is_ok()) + usize::from(twice.is_ok());
     let created = DocumentWorkflow::query()

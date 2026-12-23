@@ -1,7 +1,5 @@
 pub mod approval;
 pub mod approvals_page;
-pub mod create_action;
-pub mod decision_action;
 pub mod destroy_action;
 pub(crate) mod draft;
 pub mod fields_update_action;
@@ -13,5 +11,6 @@ pub mod show_query;
 pub mod signature_placement_page;
 pub mod signed_document_store_action;
 pub mod start_action;
+pub mod store_action;
 pub mod update_action;
 pub mod workflows_page;

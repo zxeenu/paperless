@@ -97,8 +97,10 @@ impl UploadResponse {
     }
 }
 
+/// Starts uploading a document: records it and hands out a storage URL to send the PDF to. The
+/// uploader may file it only in folders they can add to.
 #[post(
-    path = "/documents/upload/start",
+    path = "/documents/uploads",
     group = Web,
     body = UploadRequest,
     responses(StatusCode::CREATED, StatusCode::UNPROCESSABLE_ENTITY),

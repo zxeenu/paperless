@@ -86,6 +86,8 @@ pub struct SignaturePlacementPageProps {
     pub running: bool,
 }
 
+/// Where the signatories' boxes are placed on the PDF. Only whoever may place them (see
+/// `authorize_placing`).
 #[get(
     path = "/workflows/{document_workflow}/signature-placement",
     group = Web,

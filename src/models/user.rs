@@ -365,6 +365,17 @@ impl UserPolicy {
         allow_with(user, PermissionName::ManageAccess, "users.notAllowedToManageAccess").await
     }
 
+    /// Putting other members in someone's place in running workflows they still have to sign,
+    /// as when removing them from the organization.
+    pub async fn replace_signatories(user: &User) -> laravel::Result<Access> {
+        allow_with(
+            user,
+            PermissionName::ChangeOngoingSignatories,
+            "workflows.notAllowedToChangeSignatories",
+        )
+        .await
+    }
+
     pub fn delete_access(user: &User) -> Access {
         platform_admin_only(user, "users.onlyPlatformAdminsDeleteAccess")
     }

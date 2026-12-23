@@ -241,7 +241,7 @@ async fn uploads_can_go_straight_into_folders(app: Application) -> laravel::Resu
     .await;
 
     let upload = |folder_ids: Vec<uuid::Uuid>| {
-        app.post("/documents/upload/start")
+        app.post("/documents/uploads")
             .on(&tenant)
             .acting_as(&uploader)
             .json(json!({

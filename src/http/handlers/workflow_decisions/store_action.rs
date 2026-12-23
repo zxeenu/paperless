@@ -10,7 +10,7 @@ use laravel::validation::{Rule, Rules, Valid, ValidatesRequest};
 use route_macros::post;
 use serde::{Deserialize, Serialize};
 
-use super::approval::{self, Decided, Decision};
+use crate::http::handlers::workflows::approval::{self, Decided, Decision};
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::messages::Message;

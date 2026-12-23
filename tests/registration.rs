@@ -78,7 +78,7 @@ async fn people_sign_up_confirm_their_email_and_land_in_their_new_organization(
     let mail = mail::fake();
 
     let started = app.post("/register").header("Host", PLATFORM).json(account()).await;
-    started.assert_redirect_to("/register/verify");
+    started.assert_redirect_to("/register/verification");
 
     // Nothing is saved until the organization is created.
     app.assert_database_missing("users", json!({ "email": "ada@northwind.example.com" }))
@@ -88,7 +88,7 @@ async fn people_sign_up_confirm_their_email_and_land_in_their_new_organization(
     assert!(sent[0].has_to("ada@northwind.example.com"));
     let code = sent[0].mailable().code.clone();
 
-    app.get("/register/verify")
+    app.get("/register/verification")
         .header("Host", PLATFORM)
         .with_cookies_from(&started)
         .await
@@ -102,11 +102,11 @@ async fn people_sign_up_confirm_their_email_and_land_in_their_new_organization(
         .header("Host", PLATFORM)
         .with_cookies_from(&started)
         .await
-        .assert_redirect_to("/register/verify");
+        .assert_redirect_to("/register/verification");
 
     let wrong = if code == "000000" { "111111" } else { "000000" };
     let rejected = app
-        .post("/register/verify")
+        .post("/register/verification")
         .header("Host", PLATFORM)
         .with_cookies_from(&started)
         .json(json!({ "code": wrong }))
@@ -114,7 +114,7 @@ async fn people_sign_up_confirm_their_email_and_land_in_their_new_organization(
     rejected.assert_invalid(&["code"]);
 
     let verified = app
-        .post("/register/verify")
+        .post("/register/verification")
         .header("Host", PLATFORM)
         .with_cookies_from(&rejected)
         .json(json!({ "code": code }))
@@ -208,7 +208,7 @@ async fn sign_ups_need_a_new_address_and_a_free_organization_name(app: Applicati
     let started = app.post("/register").header("Host", PLATFORM).json(account()).await;
     let code = mail.queued::<RegistrationCodeEmail>()[0].mailable().code.clone();
     let verified = app
-        .post("/register/verify")
+        .post("/register/verification")
         .header("Host", PLATFORM)
         .with_cookies_from(&started)
         .json(json!({ "code": code }))
@@ -260,7 +260,7 @@ async fn too_many_wrong_codes_need_a_new_one(app: Application) -> laravel::Resul
 
     for _ in 0..5 {
         response = app
-            .post("/register/verify")
+            .post("/register/verification")
             .header("Host", PLATFORM)
             .with_cookies_from(&response)
             .json(json!({ "code": wrong }))
@@ -270,7 +270,7 @@ async fn too_many_wrong_codes_need_a_new_one(app: Application) -> laravel::Resul
 
     // Even the right code is refused now.
     response = app
-        .post("/register/verify")
+        .post("/register/verification")
         .header("Host", PLATFORM)
         .with_cookies_from(&response)
         .json(json!({ "code": code }))
@@ -288,7 +288,7 @@ async fn too_many_wrong_codes_need_a_new_one(app: Application) -> laravel::Resul
     assert_eq!(sent.len(), 2);
     let new_code = sent[1].mailable().code.clone();
 
-    app.post("/register/verify")
+    app.post("/register/verification")
         .header("Host", PLATFORM)
         .with_cookies_from(&response)
         .json(json!({ "code": new_code }))
@@ -320,7 +320,7 @@ async fn verified_sign_up(app: &Application) -> laravel::testing::TestResponse {
     let started = app.post("/register").header("Host", PLATFORM).json(account()).await;
     let code = mail.queued::<RegistrationCodeEmail>()[0].mailable().code.clone();
 
-    app.post("/register/verify")
+    app.post("/register/verification")
         .header("Host", PLATFORM)
         .with_cookies_from(&started)
         .json(json!({ "code": code }))
@@ -486,7 +486,7 @@ async fn codes_tried_at_once_share_the_limit(app: Application) -> laravel::Resul
     let code = mail.queued::<RegistrationCodeEmail>()[0].mailable().code.clone();
     let wrong = if code == "000000" { "111111" } else { "000000" };
     let attempt = |code: &str| {
-        app.post("/register/verify")
+        app.post("/register/verification")
             .header("Host", PLATFORM)
             .with_cookies_from(&started)
             .json(json!({ "code": code }))

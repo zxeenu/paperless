@@ -41,7 +41,7 @@ fn encrypted(user_password: &str) -> Vec<u8> {
 }
 
 async fn start_upload(app: &Application, tenant: &Tenant, user: &User, body: Value) -> TestResponse {
-    app.post("/documents/upload/start")
+    app.post("/documents/uploads")
         .header("Host", &tenant.domain)
         .acting_as(user)
         .json(body)

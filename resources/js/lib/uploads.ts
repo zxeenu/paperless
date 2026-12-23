@@ -62,7 +62,7 @@ async function uploadDocument(
     folderIds: string[],
     onProgress: (progress: number) => void,
 ): Promise<string> {
-    const { data: upload, error } = await api.POST("/documents/upload/start", {
+    const { data: upload, error } = await api.POST("/documents/uploads", {
         headers: JSON_HEADERS,
         body: {
             original_filename: file.name,

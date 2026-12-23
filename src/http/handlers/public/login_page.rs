@@ -35,6 +35,7 @@ pub struct LoginPageProps {
     pub prefill_password: Option<String>,
 }
 
+/// The sign-in page, with the organization's name, logo and welcome message on its own domain.
 #[get(
     path = "/login",
     group = Web,

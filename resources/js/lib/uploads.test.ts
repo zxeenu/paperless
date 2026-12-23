@@ -87,7 +87,7 @@ describe("uploads", () => {
             "https://s3.example/a.pdf",
         ]);
         expect(api.POST).toHaveBeenCalledWith(
-            "/documents/upload/start",
+            "/documents/uploads",
             expect.objectContaining({
                 body: expect.objectContaining({
                     original_filename: "a.pdf",

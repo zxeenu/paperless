@@ -75,6 +75,7 @@ pub struct RecentDocument {
     pub uploaded: bool,
 }
 
+/// The signed-in member's home: what's waiting for their signature and the workflows they started.
 #[get(path = "/dashboard",
       group = Web,
       middleware(Throttle::per_minute(60)),

@@ -18,7 +18,7 @@ pub struct VerifyRegistration {
 
 /// Checks the emailed code. After too many wrong codes, a new one has to be sent.
 #[post(
-    path = "/register/verify",
+    path = "/register/verification",
     group = Web,
     body = VerifyRegistration,
     responses(StatusCode::FOUND, StatusCode::UNPROCESSABLE_ENTITY, StatusCode::TOO_MANY_REQUESTS),

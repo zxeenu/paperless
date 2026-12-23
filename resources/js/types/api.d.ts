@@ -132,7 +132,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/documents/upload/start": {
+    "/documents/uploads": {
         parameters: {
             query?: never;
             header?: never;
@@ -141,7 +141,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["documents.uploadStartAction.handler"];
+        post: operations["documentUploads.storeAction.handler"];
         delete?: never;
         options?: never;
         head?: never;
@@ -161,7 +161,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch: operations["renameAction.handler"];
+        patch: operations["documents.updateAction.handler"];
         trace?: never;
     };
     "/documents/{document}/file": {
@@ -221,7 +221,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["createAction.handler"];
+        post: operations["workflows.storeAction.handler"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1524,7 +1524,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/register/verify": {
+    "/register/verification": {
         parameters: {
             query?: never;
             header?: never;
@@ -1860,7 +1860,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/signatures/upload/start": {
+    "/signatures/uploads": {
         parameters: {
             query?: never;
             header?: never;
@@ -1869,7 +1869,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["signatures.uploadStartAction.handler"];
+        post: operations["signatureUploads.storeAction.handler"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2237,7 +2237,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["decisionAction.handler"];
+        post: operations["workflowDecisions.storeAction.handler"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6760,7 +6760,7 @@ export interface operations {
             };
         };
     };
-    "documents.uploadStartAction.handler": {
+    "documentUploads.storeAction.handler": {
         parameters: {
             query?: never;
             header?: never;
@@ -6882,7 +6882,7 @@ export interface operations {
             };
         };
     };
-    "renameAction.handler": {
+    "documents.updateAction.handler": {
         parameters: {
             query?: never;
             header?: never;
@@ -7356,7 +7356,7 @@ export interface operations {
             };
         };
     };
-    "createAction.handler": {
+    "workflows.storeAction.handler": {
         parameters: {
             query?: never;
             header?: never;
@@ -23681,7 +23681,7 @@ export interface operations {
             };
         };
     };
-    "signatures.uploadStartAction.handler": {
+    "signatureUploads.storeAction.handler": {
         parameters: {
             query?: never;
             header?: never;
@@ -27089,7 +27089,7 @@ export interface operations {
             };
         };
     };
-    "decisionAction.handler": {
+    "workflowDecisions.storeAction.handler": {
         parameters: {
             query?: never;
             header?: never;

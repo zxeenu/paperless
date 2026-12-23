@@ -98,6 +98,7 @@ pub struct DocumentsPageProps {
     pub max_sla_days: Option<i16>,
 }
 
+/// The documents the signed-in member uploaded, newest first, with their workflows.
 #[get(
     path = "/documents",
     group = Web,

@@ -1057,10 +1057,10 @@
                 }
             }
         },
-        "/documents/upload/start": {
+        "/documents/uploads": {
             "post": {
-                "operationId": "documents.uploadStartAction.handler",
-                "tags": ["UploadStartAction"],
+                "operationId": "documentUploads.storeAction.handler",
+                "tags": ["StoreAction"],
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -1197,8 +1197,8 @@
         },
         "/documents/{document}": {
             "patch": {
-                "operationId": "renameAction.handler",
-                "tags": ["RenameAction"],
+                "operationId": "documents.updateAction.handler",
+                "tags": ["UpdateAction"],
                 "parameters": [
                     {
                         "name": "document",
@@ -1757,8 +1757,8 @@
         },
         "/documents/{document}/workflows": {
             "post": {
-                "operationId": "createAction.handler",
-                "tags": ["CreateAction"],
+                "operationId": "workflows.storeAction.handler",
+                "tags": ["StoreAction"],
                 "parameters": [
                     {
                         "name": "document",
@@ -16701,7 +16701,7 @@
                 }
             }
         },
-        "/register/verify": {
+        "/register/verification": {
             "get": {
                 "operationId": "verificationPage.handler",
                 "tags": ["VerificationPage"],
@@ -20608,10 +20608,10 @@
                 }
             }
         },
-        "/signatures/upload/start": {
+        "/signatures/uploads": {
             "post": {
-                "operationId": "signatures.uploadStartAction.handler",
-                "tags": ["UploadStartAction"],
+                "operationId": "signatureUploads.storeAction.handler",
+                "tags": ["StoreAction"],
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -24551,8 +24551,8 @@
         },
         "/workflows/{document_workflow}/decision": {
             "post": {
-                "operationId": "decisionAction.handler",
-                "tags": ["DecisionAction"],
+                "operationId": "workflowDecisions.storeAction.handler",
+                "tags": ["StoreAction"],
                 "parameters": [
                     {
                         "name": "document_workflow",

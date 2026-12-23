@@ -9,7 +9,7 @@ use laravel::validation::{Rule, Rules, ValidRequest, ValidatesRequest};
 use route_macros::post;
 
 use crate::downloads::Links;
-use crate::http::handlers::documents::upload_start_action::UploadResponse;
+use crate::http::handlers::document_uploads::store_action::UploadResponse;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::listeners::signatures::MAX_SIGNATURE_BYTES;
 use crate::models::{Document, DocumentKind, User};
@@ -43,7 +43,7 @@ impl ValidatesRequest for SignatureUploadRequest {
 ///
 /// The file is checked once storage reports it uploaded, before it becomes the user's signature.
 #[post(
-    path = "/signatures/upload/start",
+    path = "/signatures/uploads",
     group = Web,
     body = SignatureUploadRequest,
     responses(StatusCode::CREATED, StatusCode::FORBIDDEN, StatusCode::UNPROCESSABLE_ENTITY),

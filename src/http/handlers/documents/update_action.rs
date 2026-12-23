@@ -29,11 +29,13 @@ pub struct RenameDocumentResponse {
     pub version: i64,
 }
 
+/// Renames a document, from the version the client last saw. Only whoever may rename it
+/// (`DocumentPolicy::rename`).
 #[patch(
     path = "/documents/{document}",
     group = Web,
     body = RenameDocumentRequest,
-    responses(StatusCode::OK),
+    responses(StatusCode::OK, StatusCode::FORBIDDEN, StatusCode::NOT_FOUND, StatusCode::CONFLICT),
     middleware(EnsureTenantOwnership::<Document>::new()),
     middleware(LockModel::<Document>::new()),
     middleware(EnsureVersion::<Document>::new())

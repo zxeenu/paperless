@@ -7,7 +7,7 @@ use laravel::storage::{self, FileResponse};
 use laravel::validation::{Rule, Rules, ValidatesRequest};
 
 use crate::downloads::Links;
-use crate::http::handlers::documents::upload_start_action::UploadResponse;
+use crate::http::handlers::document_uploads::store_action::UploadResponse;
 use crate::listeners::logos::{LOGO_TYPES, MAX_LOGO_BYTES};
 use crate::models::{Document, Tenant, User};
 

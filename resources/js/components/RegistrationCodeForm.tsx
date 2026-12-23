@@ -22,7 +22,10 @@ export default function RegistrationCodeForm() {
 
     function submit(event?: React.FormEvent<HTMLFormElement>) {
         event?.preventDefault();
-        post(url.POST("/register/verify"), { preserveScroll: true, onError: () => reset("code") });
+        post(url.POST("/register/verification"), {
+            preserveScroll: true,
+            onError: () => reset("code"),
+        });
     }
 
     // Pasting or typing the last digit submits, so most people never press the button.

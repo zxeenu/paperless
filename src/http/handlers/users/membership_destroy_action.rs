@@ -10,7 +10,7 @@ use crate::events::workflows::WorkflowChanged;
 use crate::http::handlers::workflow_signatories;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
-use crate::models::{DocumentWorkflowParticipant, PermissionName, Role, TenantUser, User, UserPolicy};
+use crate::models::{DocumentWorkflowParticipant, Role, TenantUser, User, UserPolicy};
 use crate::tenancy::CurrentTenant;
 
 #[laravel::input]
@@ -66,15 +66,8 @@ pub async fn handler(
     // Before any replacement, so a refusal here changes nothing.
     Role::ensure_not_last_protected_holder(tenant.id, user.id).await?;
 
-    if !request.replacements.is_empty()
-        && !viewer
-            .has_permission(tenant.id, PermissionName::ChangeOngoingSignatories)
-            .await?
-    {
-        laravel::abort!(
-            StatusCode::FORBIDDEN,
-            crate::tr!("workflows.notAllowedToChangeSignatories")
-        );
+    if !request.replacements.is_empty() {
+        viewer.authorize(UserPolicy::replace_signatories, ()).await?;
     }
 
     let reason = crate::tr!("users.wasRemovedFromThe", name = user.name);
