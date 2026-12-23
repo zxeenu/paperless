@@ -67,7 +67,7 @@ pub async fn heartbeat() -> laravel::Result<String> {
         .await?;
     let waiting = db::table("jobs").filter(col("reserved_at").is_null()).count().await?;
     let failed = db::table("failed_jobs")
-        .filter(col("failed_at").ge(since))
+        .filter(col("failed_at").ge(since.clone()))
         .count()
         .await?;
 
@@ -85,10 +85,7 @@ pub async fn heartbeat() -> laravel::Result<String> {
         .count()
         .await?;
     let undelivered = NotificationDelivery::unscoped()
-        .filter(
-            NotificationDelivery::status.eq(DeliveryStatus::Failed)
-                & NotificationDelivery::updated_at.ge(laravel::now().minus(1.days())),
-        )
+        .filter(NotificationDelivery::status.eq(DeliveryStatus::Failed) & NotificationDelivery::updated_at.ge(since))
         .count()
         .await?;
     lines.push(format!(
@@ -203,12 +200,11 @@ pub async fn check_health() -> laravel::Result<()> {
         .await?;
     }
 
-    let mut unsigned = 0;
-    for workflow in missing_signed_copies(SIGNED_COPY_AFTER_MINUTES).await? {
-        if DocumentWorkflowSigningAttempt::gave_up_at(&workflow).await?.is_none() {
-            unsigned += 1;
-        }
-    }
+    let unsigned = missing_signed_copies()
+        .await?
+        .iter()
+        .filter(|copy| !copy.gave_up)
+        .count();
     if unsigned > 0 {
         alert(
             "signed-copies-missing",
@@ -322,20 +318,34 @@ async fn alert_new_csp_violations() -> laravel::Result<()> {
     alert("csp-violations", &lines.join("\n")).await
 }
 
-/// Approved workflows still without a signed copy this many minutes after approval, oldest
-/// first.
-pub async fn missing_signed_copies(after_minutes: i64) -> laravel::Result<Vec<DocumentWorkflow>> {
+/// An approved workflow without its signed copy, and whether making it was given up on.
+pub struct MissingSignedCopy {
+    pub workflow: DocumentWorkflow,
+    pub gave_up: bool,
+}
+
+/// Approved workflows still without a signed copy [`SIGNED_COPY_AFTER_MINUTES`] after approval,
+/// oldest first.
+pub async fn missing_signed_copies() -> laravel::Result<Vec<MissingSignedCopy>> {
     // Looks for missing signed copies in every organization.
-    DocumentWorkflow::unscoped()
+    let workflows = DocumentWorkflow::unscoped()
         .filter(
             DocumentWorkflow::status.eq(WorkflowStatus::Approved)
                 & DocumentWorkflow::signed_document_id.is_null()
                 & DocumentWorkflow::deleted_at.is_null()
-                & DocumentWorkflow::completed_at.lt(laravel::now().minus(after_minutes.minutes())),
+                & DocumentWorkflow::completed_at.lt(laravel::now().minus(SIGNED_COPY_AFTER_MINUTES.minutes())),
         )
         .order_by(DocumentWorkflow::completed_at.asc())
         .get()
-        .await
+        .await?;
+
+    let mut missing = Vec::with_capacity(workflows.len());
+    for workflow in workflows {
+        let gave_up = DocumentWorkflowSigningAttempt::gave_up_at(&workflow).await?.is_some();
+        missing.push(MissingSignedCopy { workflow, gave_up });
+    }
+
+    Ok(missing)
 }
 
 /// Where alerts remember what they've sent: the database, or this process's memory while the

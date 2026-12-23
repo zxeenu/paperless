@@ -1,9 +1,8 @@
 use laravel::auth::Auth;
-use laravel::db::sqlx::types::uuid;
 use laravel::http::{Next, Request, Response, middleware};
 use laravel::model::create;
 
-use crate::impersonation::{IMPERSONATOR_SESSION_KEY, set_current_impersonator_id};
+use crate::impersonation::{impersonator_id, set_current_impersonator_id};
 use crate::models::{ImpersonationLog, User};
 use crate::tenancy::CurrentTenant;
 
@@ -15,10 +14,7 @@ pub async fn log_impersonation(
     request: Request,
     next: Next,
 ) -> laravel::Result<Response> {
-    let impersonator_id = request
-        .session()
-        .ok()
-        .and_then(|session| session.get::<uuid::Uuid>(IMPERSONATOR_SESSION_KEY));
+    let impersonator_id = impersonator_id(&request);
 
     let (Some(impersonator_id), Some(user)) = (impersonator_id, auth.user().await?) else {
         return Ok(next.run(request).await);

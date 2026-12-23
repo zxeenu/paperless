@@ -2,6 +2,7 @@
 #![allow(clippy::disallowed_methods)]
 
 use app::active_content;
+use app::digest::sha256;
 use app::features;
 use app::models::{
     ConfigKey, Document, DocumentDownload, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog,
@@ -16,11 +17,6 @@ use laravel::feature::HasFeatures as _;
 use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
-use sha2::{Digest, Sha256};
-
-fn sha256(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
-}
 
 /// A small, half-transparent PNG.
 fn png() -> Vec<u8> {

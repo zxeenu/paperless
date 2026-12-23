@@ -1,5 +1,6 @@
 use laravel::context;
 use laravel::db::sqlx::types::uuid;
+use laravel::http::Request;
 use laravel::prelude::Session;
 
 use crate::models::User;
@@ -11,6 +12,14 @@ pub const IMPERSONATOR_SESSION_KEY: &str = "impersonator_id";
 /// session may be used in (see `confine_impersonation`): what the impersonator may do was
 /// compared with the person's permissions there and nowhere else.
 pub const IMPERSONATED_TENANT_SESSION_KEY: &str = "impersonated_tenant_id";
+
+/// The real user behind `request`'s session while they impersonate someone.
+pub fn impersonator_id(request: &Request) -> Option<uuid::Uuid> {
+    request
+        .session()
+        .ok()
+        .and_then(|session| session.get::<uuid::Uuid>(IMPERSONATOR_SESSION_KEY))
+}
 
 const CONTEXT_KEY: &str = "impersonator_id";
 
@@ -68,21 +77,14 @@ pub struct Handoff {
     pub return_url: String,
 }
 
-fn handoff_key(token: &str) -> String {
-    format!("impersonation-handoff:{token}")
-}
+const HANDOFF_PREFIX: &str = "impersonation-handoff";
 
 /// Stores the handoff for a minute and returns the token that redeems it.
 pub async fn issue_handoff(handoff: &Handoff) -> laravel::Result<String> {
-    use laravel::time::ToSpan;
-
-    let token = laravel::str::random(48);
-    laravel::cache::put(&handoff_key(&token), handoff, 1.minute()).await?;
-
-    Ok(token)
+    crate::handoff::issue(HANDOFF_PREFIX, handoff).await
 }
 
 /// Takes the handoff, so its link works once.
 pub async fn redeem_handoff(token: &str) -> laravel::Result<Option<Handoff>> {
-    laravel::cache::pull(&handoff_key(token)).await
+    crate::handoff::redeem(HANDOFF_PREFIX, token).await
 }

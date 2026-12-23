@@ -57,8 +57,7 @@ async fn send(delivery: &NotificationDelivery) -> Result<(), Failure> {
             let chat_id = TelegramAccount::for_user(user.id)
                 .await
                 .map_err(|error| Failure::Retry(error.to_string()))?
-                .filter(|account| account.verified_at.is_some())
-                .and_then(|account| account.chat_id)
+                .and_then(|account| account.verified_chat_id())
                 .ok_or(Failure::Skipped(SkipReason::NotConnected))?;
 
             telegram::send_message(

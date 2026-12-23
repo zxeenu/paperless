@@ -20,22 +20,17 @@ pub struct RouteRegistration {
 
 inventory::collect!(RouteRegistration);
 
-pub fn register_tagged_routes<M>(router: &mut Router, group: RouteGroup, middleware: Option<M>)
+pub fn register_tagged_routes<M>(router: &mut Router, group: RouteGroup, middleware: M)
 where
     M: IntoMiddleware,
 {
-    let register = |router: &mut Router| {
+    router.middleware(middleware).group(|router: &mut Router| {
         for registration in inventory::iter::<RouteRegistration> {
             if registration.group == group {
                 (registration.register)(router);
             }
         }
-    };
-
-    match middleware {
-        Some(middleware) => router.middleware(middleware).group(register),
-        None => router.group(register),
-    }
+    });
 }
 
 const COMMON_ERROR_STATUSES: &[u16] = &[400, 401, 403, 404, 405, 409, 419, 429, 500, 503];

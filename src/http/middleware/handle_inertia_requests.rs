@@ -8,12 +8,11 @@ use crate::config::reverb_client::ReverbClient;
 use crate::config::rustfs::RustFs;
 use crate::http::cross_domain::url_on;
 use crate::http::handlers::platform;
-use crate::impersonation::IMPERSONATOR_SESSION_KEY;
+use crate::impersonation;
 use crate::models::{
     ConfigKey, DynamicPlatformConfig, DynamicTenantConfig, NotificationDelivery, PermissionName, PlatformConfigKey,
     Tenant, TenantAlias, TenantUser, User, UserAlias,
 };
-use crate::tenancy::is_platform_only;
 
 pub struct HandleInertiaRequests;
 
@@ -117,9 +116,13 @@ impl inertia::Middleware for HandleInertiaRequests {
 
         // Shared props are built before route middleware such as `identify_tenant` runs, so the
         // tenant is looked up from the host here rather than read from the request context.
-        let tenant = match &user {
-            Some(user) => member_tenant(&request.host(), user).await?,
-            None => None,
+        let host = request.host();
+        let host_tenant = Tenant::for_host(&host).await?;
+        // The platform domain may also be a tenant's, and then it serves that tenant's pages.
+        let on_platform = host_tenant.is_none() && laravel::config().section::<Domains>().is_platform(&host);
+        let tenant = match (&user, host_tenant) {
+            (Some(user), Some(tenant)) if TenantUser::is_member(tenant.id, user.id).await? => Some(tenant),
+            _ => None,
         };
         let tenant_id = tenant.as_ref().map(|tenant| tenant.id);
         let show_folders = match tenant_id {
@@ -138,17 +141,12 @@ impl inertia::Middleware for HandleInertiaRequests {
             _ => 0,
         };
 
-        let impersonator_id = request
-            .session()
-            .ok()
-            .and_then(|session| session.get::<laravel::db::sqlx::types::uuid::Uuid>(IMPERSONATOR_SESSION_KEY));
-        let impersonator_name = match impersonator_id {
+        let impersonator_name = match impersonation::impersonator_id(request) {
             Some(id) => User::find(id).await?.map(|user| user.name),
             None => None,
         };
 
         let platform_domain = &laravel::config().section::<Domains>().platform.clone();
-        let on_platform = is_platform_only(&request.host()).await?;
         let platform_url = user
             .as_ref()
             .filter(|user| user.is_platform_admin())
@@ -212,15 +210,4 @@ async fn named(
         return Ok(name.to_string());
     }
     Ok(aliases.await?.remove(language).unwrap_or_else(|| name.to_string()))
-}
-
-/// The organization at `host`, but only when the user is one of its members.
-async fn member_tenant(host: &str, user: &User) -> laravel::Result<Option<Tenant>> {
-    let Some(tenant) = Tenant::for_host(host).await? else {
-        return Ok(None);
-    };
-
-    let member = TenantUser::is_member(tenant.id, user.id).await?;
-
-    Ok(member.then_some(tenant))
 }

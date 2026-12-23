@@ -18,9 +18,6 @@ fn main() -> ExitCode {
         eprintln!("`{command}` drops every table, so it never runs in production.");
         return ExitCode::FAILURE;
     }
-    // for route in app.routes().iter() {
-    //     println!("{} {} [{}]", route.methods.join("|"), route.uri, route.handler);
-    // }
     laravel_openapi::remember_routes(&app);
     app.run()
 }

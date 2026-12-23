@@ -15,28 +15,28 @@ pub fn routes(route: &mut Router) {
     register_tagged_routes(
         route,
         super::RouteGroup::Web,
-        Some((
+        (
             identify_tenant,
             Authenticate,
             ensure_user_enabled,
             ensure_two_factor,
             (log_impersonation, confine_impersonation),
             ensure_tenant_membership,
-        )),
+        ),
     );
 
     // ADMIN ONLY ROUTES, on the platform domain, across every tenant.
     register_tagged_routes(
         route,
         super::RouteGroup::Platform,
-        Some((
+        (
             is_platform_domain,
             Authenticate,
             ensure_user_enabled,
             ensure_two_factor,
             (log_impersonation, confine_impersonation),
             ensure_platform_admin,
-        )),
+        ),
     );
 
     route

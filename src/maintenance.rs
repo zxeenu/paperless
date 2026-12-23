@@ -7,14 +7,11 @@ use std::time::{Duration, SystemTime};
 use laravel::storage;
 use laravel::stream::TryStreamExt;
 
-use crate::models::{Document, DocumentWorkflow, DocumentWorkflowSigningAttempt, Tenant};
+use crate::models::{Document, Tenant};
 use crate::ops;
 
 /// Files this new may still be getting their row: signing stores its file just before it.
 const SETTLING: Duration = Duration::from_secs(60 * 60);
-
-/// Signed copies are looked for this long after approval: the queue usually takes a minute.
-pub const SIGNED_COPY_GRACE_MINUTES: i64 = 15;
 
 /// Where storage and the documents table disagree.
 #[derive(Debug, Default)]
@@ -93,22 +90,7 @@ pub async fn alert_storage(audit: &StorageAudit) -> laravel::Result<()> {
     .await
 }
 
-/// An approved workflow without its signed copy, and whether making it was given up on.
-pub struct MissingSignedCopy {
-    pub workflow: DocumentWorkflow,
-    pub gave_up: bool,
-}
-
-/// Approved workflows still without a signed copy [`SIGNED_COPY_GRACE_MINUTES`] after approval.
-pub async fn missing_signed_copies() -> laravel::Result<Vec<MissingSignedCopy>> {
-    let mut missing = Vec::new();
-    for workflow in ops::missing_signed_copies(SIGNED_COPY_GRACE_MINUTES).await? {
-        let gave_up = DocumentWorkflowSigningAttempt::gave_up_at(&workflow).await?.is_some();
-        missing.push(MissingSignedCopy { workflow, gave_up });
-    }
-
-    Ok(missing)
-}
+pub use crate::ops::{MissingSignedCopy, missing_signed_copies};
 
 /// Tells the ops group how many approved workflows lack their signed copy, if any.
 pub async fn alert_signed_copies(missing: &[MissingSignedCopy]) -> laravel::Result<()> {

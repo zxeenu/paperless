@@ -33,7 +33,7 @@ pub struct FindOrganization {
 )]
 pub async fn handler(domains: Section<Domains>, form: ValidRequest<FindOrganization>) -> laravel::Result<Redirect> {
     let request = form.request();
-    if !request.host().eq_ignore_ascii_case(&domains.platform) {
+    if !domains.is_platform(&request.host()) {
         return Ok(Redirect::to(login_page::path()));
     }
 

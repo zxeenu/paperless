@@ -85,7 +85,7 @@ pub async fn attempt(workflow_id: uuid::Uuid, trigger: Trigger) -> laravel::Resu
     let (succeeded, error) = match &outcome {
         Ok(false) => return Ok(()),
         Ok(true) => (true, None),
-        Err(error) => (false, Some(reason(error))),
+        Err(error) => (false, Some(crate::text::short_error(error))),
     };
 
     if DocumentWorkflow::unscoped().find(workflow_id).await?.is_some() {
@@ -318,7 +318,7 @@ pub async fn give_up(workflow_id: uuid::Uuid, error: &laravel::Error) -> laravel
         return Ok(());
     }
 
-    let reason = reason(error);
+    let reason = crate::text::short_error(error);
     DocumentWorkflowSigningAttempt::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowSigningAttempt::document_workflow_id.eq(workflow.id)
@@ -352,11 +352,6 @@ pub const CREATED_ACTION: &str = "workflow.signed_document_created";
 /// The audit-log action for giving up on the signed copy. Kept out of the copy's own audit trail,
 /// which records how the document was approved.
 const FAILED_ACTION: &str = "workflow.signed_document_failed";
-
-/// An error as kept with a try, short enough for a message.
-fn reason(error: &laravel::Error) -> String {
-    error.to_string().chars().take(1000).collect()
-}
 
 /// The trail pages the organization gets: typeset in each of the languages the workflow's audit
 /// trail was saved with, with the `typst_audit_trail` flag, otherwise drawn, in English.

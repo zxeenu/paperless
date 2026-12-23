@@ -50,7 +50,7 @@ pub async fn handler(domains: Section<Domains>, request: Request) -> laravel::Re
         None => None,
     };
 
-    let on_platform = request.host().eq_ignore_ascii_case(&domains.platform);
+    let on_platform = domains.is_platform(&request.host());
     let (prefill_email, prefill_password) = if on_platform { prefill().await? } else { None }.unzip();
 
     Ok(inertia::render(

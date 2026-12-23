@@ -23,7 +23,7 @@ pub struct VerifyPageProps {
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)
 )]
 pub async fn handler(domains: Section<Domains>, request: Request) -> laravel::Result<Response> {
-    if request.host().eq_ignore_ascii_case(&domains.platform) {
+    if domains.is_platform(&request.host()) {
         return Ok(inertia::render(
             "Landing",
             LandingPageProps {

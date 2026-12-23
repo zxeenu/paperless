@@ -8,7 +8,7 @@ use crate::http::middleware::clean_text_input::clean_text_input;
 use crate::http::middleware::localize::{COOKIE as LANGUAGE_COOKIE, localize};
 use crate::http::middleware::remember_origin::remember_origin;
 use crate::http::middleware::security_headers::security_headers;
-use crate::http::middleware::{HandleInertiaRequests, SharedPageProps, example_middleware};
+use crate::http::middleware::{HandleInertiaRequests, SharedPageProps};
 use crate::models::User;
 use crate::notifications::mailpit::MailpitTransport;
 use crate::routes;
@@ -100,14 +100,7 @@ pub fn configure() -> ApplicationBuilder {
             // names are trusted too.
             let platform = config.section::<Domains>().platform.clone();
             let mut hosts = vec![platform.clone(), format!("*.{platform}")];
-            hosts.extend(
-                config
-                    .section::<TrustedExternalDomains>()
-                    .domains
-                    .split(',')
-                    .map(|domain| domain.trim().to_string())
-                    .filter(|domain| !domain.is_empty()),
-            );
+            hosts.extend(config.section::<TrustedExternalDomains>().list().map(str::to_string));
             middleware.trust_hosts(hosts);
 
             // A setting's `value` is checked against its type, and an empty text setting, such as
@@ -124,7 +117,6 @@ pub fn configure() -> ApplicationBuilder {
                     .append(remember_origin)
                     .append(security_headers)
                     .append(inertia::middleware(HandleInertiaRequests))
-                    .append(example_middleware)
                     // Innermost, so it sees the errors a handler's refusal flashed or answered with.
                     .append(localize);
             });

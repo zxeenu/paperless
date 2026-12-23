@@ -11,7 +11,6 @@ pub mod rustfs;
 pub mod sandbox;
 pub mod seal;
 pub mod security_headers;
-pub mod services;
 pub mod telegram;
 pub mod trusted_external_domains;
 pub mod trusted_proxies;

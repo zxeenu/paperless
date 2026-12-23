@@ -11,6 +11,14 @@ pub fn clean_user_agent(agent: &str) -> String {
     clean_line(agent).chars().take(MAX_USER_AGENT_CHARS).collect()
 }
 
+/// The longest an error is kept or sent, in characters.
+const MAX_ERROR_CHARS: usize = 1000;
+
+/// An error as kept or sent: its first [`MAX_ERROR_CHARS`] characters, short enough for a message.
+pub fn short_error(error: &laravel::Error) -> String {
+    error.to_string().chars().take(MAX_ERROR_CHARS).collect()
+}
+
 /// The longest a document's name may be, in characters, `.pdf` included.
 pub const MAX_FILENAME_CHARS: usize = 255;
 

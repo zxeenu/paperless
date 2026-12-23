@@ -84,11 +84,10 @@ pub struct NotificationEmail {
 /// needs the platform's `telegram` switch on and, in an organization, its own
 /// `telegram_notifications`.
 pub async fn available_channels(tenant: Option<&Tenant>) -> laravel::Result<Vec<NotificationChannel>> {
-    let telegram = feature::active(features::telegram).await?
-        && match tenant {
-            Some(tenant) => tenant.features().active(features::telegram_notifications).await?,
-            None => true,
-        };
+    let telegram = match tenant {
+        Some(tenant) => telegram_unavailable(tenant).await?.is_none(),
+        None => feature::active(features::telegram).await?,
+    };
 
     Ok(NotificationChannel::ALL
         .into_iter()
@@ -369,7 +368,7 @@ pub async fn connected_to_telegram(user_ids: &[uuid::Uuid]) -> laravel::Result<V
         .get()
         .await?
         .into_iter()
-        .filter(|account| account.chat_id.is_some())
+        .filter(|account| account.verified_chat_id().is_some())
         .map(|account| account.user_id)
         .collect())
 }

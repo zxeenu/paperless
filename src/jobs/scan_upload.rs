@@ -36,7 +36,7 @@ impl ScanUpload {
             "scan-upload-failed",
             &format!(
                 "🚨 <b>Uploads can't be checked for malware</b>\n<code>{}</code>\nThey stay unavailable and are tried again every half hour.",
-                escape(&error.to_string().chars().take(1000).collect::<String>())
+                escape(&crate::text::short_error(error))
             ),
         )
         .await

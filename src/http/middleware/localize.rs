@@ -2,7 +2,6 @@ use laravel::axum::body::{Body, to_bytes};
 use laravel::http::{Next, Request, Response, StatusCode, middleware};
 use serde_json::Value;
 
-use crate::config::domains::Domains;
 use crate::i18n;
 use crate::tenancy::is_platform_only;
 
@@ -13,10 +12,7 @@ pub async fn language_of(request: &Request) -> &'static str {
     let path = request.uri().path();
     let english_only = path == "/platform"
         || path.starts_with("/platform/")
-        || (request
-            .host()
-            .eq_ignore_ascii_case(&laravel::config().section::<Domains>().platform)
-            && is_platform_only(&request.host()).await.unwrap_or(true));
+        || is_platform_only(&request.host()).await.unwrap_or(true);
     match request.cookie(COOKIE) {
         Some(code) if !english_only => i18n::supported(&code),
         _ => i18n::ENGLISH,

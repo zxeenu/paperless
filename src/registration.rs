@@ -34,7 +34,7 @@ const RESERVED_SUBDOMAINS: &[&str] = &[
 
 /// Whether `host` takes sign-ups: only the platform domain, and only while they're switched on.
 pub async fn registration_open(host: &str) -> laravel::Result<bool> {
-    let on_platform = host.eq_ignore_ascii_case(&laravel::config().section::<Domains>().platform);
+    let on_platform = laravel::config().section::<Domains>().is_platform(host);
 
     Ok(on_platform && laravel::feature::active(features::registration).await?)
 }
@@ -192,21 +192,16 @@ pub struct SignInHandoff {
     pub tenant_id: uuid::Uuid,
 }
 
-fn handoff_key(token: &str) -> String {
-    format!("registration-handoff:{token}")
-}
+const HANDOFF_PREFIX: &str = "registration-handoff";
 
 /// Stores the handoff for a minute and returns the token that redeems it.
 pub async fn issue_handoff(handoff: &SignInHandoff) -> laravel::Result<String> {
-    let token = laravel::str::random(48);
-    laravel::cache::put(&handoff_key(&token), handoff, 1.minute()).await?;
-
-    Ok(token)
+    crate::handoff::issue(HANDOFF_PREFIX, handoff).await
 }
 
 /// Takes the handoff, so its link works once.
 pub async fn redeem_handoff(token: &str) -> laravel::Result<Option<SignInHandoff>> {
-    laravel::cache::pull(&handoff_key(token)).await
+    crate::handoff::redeem(HANDOFF_PREFIX, token).await
 }
 
 #[cfg(test)]

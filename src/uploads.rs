@@ -218,9 +218,7 @@ async fn inspect(document: &Document, key: &str, sha256: &str) -> laravel::Resul
     }
 
     let bytes = storage::get(key).await?;
-    let mut hasher = Sha256::new();
-    hasher.update(&bytes);
-    if digest::hex(&hasher.finalize()) != sha256 {
+    if digest::sha256(&bytes) != sha256 {
         return Ok(Inspection::Refused(CHANGED.to_string()));
     }
 
@@ -244,9 +242,7 @@ async fn store_cleaned(
         return Ok((size_bytes, sha256, Vec::new()));
     };
 
-    let mut hasher = Sha256::new();
-    hasher.update(&cleaned.pdf);
-    let (size_bytes, sha256) = (i64::try_from(cleaned.pdf.len())?, digest::hex(&hasher.finalize()));
+    let (size_bytes, sha256) = (i64::try_from(cleaned.pdf.len())?, digest::sha256(&cleaned.pdf));
     storage::put(key, cleaned.pdf).await?;
     if !cleaned.removed.is_empty() {
         tracing::info!(key, removed = ?cleaned.removed, "Removed a PDF's active content");
@@ -406,21 +402,19 @@ pub async fn refuse(document: Document, reason: String) -> laravel::Result<()> {
     };
     storage::delete(&document.storage_key).await?;
 
+    let reason = crate::i18n::refusal(crate::i18n::current(), &reason);
     if let Some(user_id) = document.created_by_user_id {
         Message::error(crate::tr!(
             "documents.soItWasntUploaded",
             filename = document.original_filename,
-            reason = crate::i18n::refusal(crate::i18n::current(), &reason)
+            reason = reason
         ))
         .title(crate::tr!("documents.uploadRefused"))
         .send_to(user_id)
         .await?;
     }
 
-    let why = crate::tr!(
-        "documents.itWasntSaved",
-        reason = crate::i18n::refusal(crate::i18n::current(), &reason)
-    );
+    let why = crate::tr!("documents.itWasntSaved", reason = reason);
     turned_away(
         document.id,
         document.tenant_id,
@@ -507,103 +501,168 @@ pub async fn abandon(document: Document) -> laravel::Result<()> {
 /// complete the upload twice. If something else changed the document between loading it and
 /// writing (a rename, say), the write misses. Reload and try again, unless the fresh copy shows
 /// the upload already completed.
-pub async fn complete_upload(
-    mut document: Document,
-    key: &str,
-    size_bytes: i64,
-    sha256: String,
-) -> laravel::Result<bool> {
-    for _ in 0..WRITE_ATTEMPTS {
-        let changed = document
-            .versioned_update()
-            .storage_key(key.to_string())
-            .size_bytes(Some(size_bytes))
-            .sha256(Some(sha256.clone()))
-            .upload_ended(Some(laravel::now()))
-            .await?;
-
-        if changed > 0 {
-            return Ok(true);
-        }
-
-        let Some(fresh) = Document::scoped(document.tenant_id).find(document.id).await? else {
-            return Ok(false);
-        };
-
-        if fresh.upload_ended.is_some() {
-            return Ok(false);
-        }
-
-        document = fresh;
-    }
-
-    tracing::warn!(document_id = %document.id, "Gave up completing upload after repeated version conflicts");
-    laravel::abort!(StatusCode::CONFLICT);
+pub async fn complete_upload(document: Document, key: &str, size_bytes: i64, sha256: String) -> laravel::Result<bool> {
+    let written = write_while(
+        document,
+        |update| {
+            update
+                .storage_key(key.to_string())
+                .size_bytes(Some(size_bytes))
+                .sha256(Some(sha256.clone()))
+                .upload_ended(Some(laravel::now()))
+        },
+        |fresh| fresh.upload_ended.is_none(),
+    )
+    .await?;
+    Ok(written.is_some())
 }
 
 /// Records the checked copy's key, size and hash and marks the upload waiting for its scan. Returns `false`
 /// if it was settled or handed to the scanner meanwhile. Retries when a rename lands in between.
-async fn await_scan(mut document: Document, key: &str, size_bytes: i64, sha256: String) -> laravel::Result<bool> {
-    for _ in 0..WRITE_ATTEMPTS {
-        let changed = document
-            .versioned_update()
-            .storage_key(key.to_string())
-            .size_bytes(Some(size_bytes))
-            .sha256(Some(sha256.clone()))
-            .scan_status(ScanStatus::Pending)
-            .await?;
-        if changed > 0 {
-            return Ok(true);
-        }
-
-        match Document::scoped(document.tenant_id).find(document.id).await? {
-            Some(fresh)
-                if fresh.deleted_at.is_none()
-                    && fresh.upload_ended.is_none()
-                    && fresh.scan_status == ScanStatus::NotScanned =>
-            {
-                document = fresh;
-            }
-            _ => return Ok(false),
-        }
-    }
-
-    laravel::abort!(StatusCode::CONFLICT);
+async fn await_scan(document: Document, key: &str, size_bytes: i64, sha256: String) -> laravel::Result<bool> {
+    let written = write_while(
+        document,
+        |update| {
+            update
+                .storage_key(key.to_string())
+                .size_bytes(Some(size_bytes))
+                .sha256(Some(sha256.clone()))
+                .scan_status(ScanStatus::Pending)
+        },
+        |fresh| {
+            fresh.deleted_at.is_none() && fresh.upload_ended.is_none() && fresh.scan_status == ScanStatus::NotScanned
+        },
+    )
+    .await?;
+    Ok(written.is_some())
 }
 
 /// Writes a scan's outcome, while the document still waits for one. Returns `false` if another
 /// scan settled it meanwhile. Retries when a rename lands in between.
 async fn settle_scan(
-    mut document: Document,
+    document: Document,
     outcome: impl Fn(<Document as Model>::MassUpdate) -> <Document as Model>::MassUpdate,
 ) -> laravel::Result<bool> {
-    for _ in 0..WRITE_ATTEMPTS {
-        if outcome(document.versioned_update()).await? > 0 {
-            return Ok(true);
-        }
-
-        match Document::scoped(document.tenant_id).find(document.id).await? {
-            Some(fresh) if fresh.deleted_at.is_none() && fresh.scan_status.awaits_scan() => document = fresh,
-            _ => return Ok(false),
-        }
-    }
-
-    laravel::abort!(StatusCode::CONFLICT);
+    let written = write_while(document, outcome, |fresh| {
+        fresh.deleted_at.is_none() && fresh.scan_status.awaits_scan()
+    })
+    .await?;
+    Ok(written.is_some())
 }
 
 /// Soft-deletes an upload that hasn't finished. A rename can land in between, so it reloads and
 /// tries again; returns `None` when the upload was settled meanwhile.
-async fn delete_unfinished(mut document: Document) -> laravel::Result<Option<Document>> {
+async fn delete_unfinished(document: Document) -> laravel::Result<Option<Document>> {
+    write_while(
+        document,
+        |update| update.deleted_at(Some(laravel::now())),
+        |fresh| fresh.deleted_at.is_none() && fresh.upload_ended.is_none(),
+    )
+    .await
+}
+
+/// Makes `write` as a compare-and-swap on the document's version, and returns the document it
+/// wrote. When the write misses because the document changed, it's reloaded and tried again
+/// while `still_applies` to the fresh copy; `None` once it doesn't, or the document is gone.
+async fn write_while(
+    mut document: Document,
+    write: impl Fn(<Document as Model>::MassUpdate) -> <Document as Model>::MassUpdate,
+    still_applies: impl Fn(&Document) -> bool,
+) -> laravel::Result<Option<Document>> {
     for _ in 0..WRITE_ATTEMPTS {
-        if document.versioned_update().deleted_at(Some(laravel::now())).await? > 0 {
+        if write(document.versioned_update()).await? > 0 {
             return Ok(Some(document));
         }
 
         match Document::scoped(document.tenant_id).find(document.id).await? {
-            Some(fresh) if fresh.deleted_at.is_none() && fresh.upload_ended.is_none() => document = fresh,
+            Some(fresh) if still_applies(&fresh) => document = fresh,
             _ => return Ok(None),
         }
     }
 
+    tracing::warn!(document_id = %document.id, "Gave up writing a document after repeated version conflicts");
     laravel::abort!(StatusCode::CONFLICT);
+}
+
+/// Why an uploaded image can't be used, if it can't: it must be at most `max_bytes`, `fits` its
+/// first bytes, and decode, within the size limits, in the upload sandbox. `unfit` says why it
+/// doesn't fit, and `refused` words the sandbox's reason, already in the current language.
+pub async fn image_refusal(
+    document: &Document,
+    max_bytes: i64,
+    kind: Kind,
+    fits: impl FnOnce(&[u8]) -> bool,
+    unfit: impl Fn() -> String,
+    refused: impl FnOnce(String) -> String,
+) -> laravel::Result<Option<String>> {
+    if document.size_bytes.is_none_or(|size| size > max_bytes) {
+        return Ok(Some(unfit()));
+    }
+
+    let bytes = storage::get(&document.storage_key).await?;
+    if bytes.len() as i64 > max_bytes || !fits(&bytes) {
+        return Ok(Some(unfit()));
+    }
+
+    let inspector = laravel::resolve::<Inspector>().await?;
+    Ok(inspector
+        .inspect(kind, &bytes)
+        .await?
+        .map(|reason| refused(crate::i18n::refusal(crate::i18n::current(), &reason))))
+}
+
+/// Turns away an uploaded signature or logo that `image_refusal` refused: it's deleted, and
+/// `user_id`, who uploaded it, is told why under `title`. `noun` names it in the error that sends
+/// a document changed since it was loaded back to the queue, to be looked at again.
+pub async fn refuse_image(
+    document: &Document,
+    user_id: uuid::Uuid,
+    noun: &str,
+    title: String,
+    reason: String,
+) -> laravel::Result<()> {
+    if document.versioned_update().deleted_at(Some(laravel::now())).await? == 0 {
+        return Err(laravel::Error::msg(format!(
+            "The {noun} changed while it was being checked."
+        )));
+    }
+
+    storage::delete(&document.storage_key).await?;
+
+    Message::error(&reason).title(title).send_to(user_id).await?;
+
+    turned_away(document.id, document.tenant_id, document.kind, Some(user_id), reason).await
+}
+
+/// The image type `bytes` start like, from the signature every file of that type begins with.
+pub fn image_type(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]) {
+        Some("image/png")
+    } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some("image/jpeg")
+    } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        Some("image/gif")
+    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP".as_slice()) {
+        Some("image/webp")
+    } else if bytes.starts_with(b"BM") {
+        Some("image/bmp")
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::image_type;
+
+    #[test]
+    fn images_are_told_apart_by_their_first_bytes() {
+        assert_eq!(image_type(b"\x89PNG\r\n\x1a\n...."), Some("image/png"));
+        assert_eq!(image_type(b"\xFF\xD8\xFF\xE0"), Some("image/jpeg"));
+        assert_eq!(image_type(b"GIF89a"), Some("image/gif"));
+        assert_eq!(image_type(b"RIFF\0\0\0\0WEBPVP8 "), Some("image/webp"));
+        assert_eq!(image_type(b"BM...."), Some("image/bmp"));
+        assert_eq!(image_type(br#"<svg xmlns="http://www.w3.org/2000/svg"></svg>"#), None);
+        assert_eq!(image_type(b"%PDF-1.7"), None);
+    }
 }

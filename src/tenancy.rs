@@ -53,7 +53,7 @@ pub fn current_tenant_id() -> Option<uuid::Uuid> {
 /// Whether `host` serves only the platform admin pages. The platform domain may also be a
 /// tenant's domain, as in local development, and then it serves that tenant's pages as usual.
 pub async fn is_platform_only(host: &str) -> laravel::Result<bool> {
-    if !host.eq_ignore_ascii_case(&laravel::config().section::<Domains>().platform) {
+    if !laravel::config().section::<Domains>().is_platform(host) {
         return Ok(false);
     }
 
@@ -66,21 +66,13 @@ pub async fn is_platform_only(host: &str) -> laravel::Result<bool> {
 /// The organizations whose sign-in pages may be emailed to `user`, by name: every one they're a
 /// member of, except those that chose to be left out (`login.hide_from_sign_in_emails`).
 pub async fn sign_in_organizations(user: &User) -> laravel::Result<Vec<Tenant>> {
-    let tenant_ids: Vec<uuid::Uuid> = TenantUser::query()
+    let memberships = TenantUser::query()
         .filter(TenantUser::user_id.eq(user.id))
-        .get()
-        .await?
-        .into_iter()
-        .map(|membership| membership.tenant_id)
-        .collect();
-
-    if tenant_ids.is_empty() {
-        return Ok(Vec::new());
-    }
+        .select_column(TenantUser::tenant_id);
 
     let mut organizations = Vec::new();
     for tenant in Tenant::query()
-        .filter(Tenant::id.is_in(tenant_ids))
+        .filter(Tenant::id.is_in(memberships))
         .order_by(Tenant::name.asc())
         .get()
         .await?
@@ -96,7 +88,7 @@ pub async fn sign_in_organizations(user: &User) -> laravel::Result<Vec<Tenant>> 
 /// Whether `user` may sign in at `host`: members at their organization's domain, and platform
 /// admins at the platform domain.
 pub async fn may_sign_in_at(user: &User, host: &str) -> laravel::Result<bool> {
-    if user.is_platform_admin() && host.eq_ignore_ascii_case(&laravel::config().section::<Domains>().platform) {
+    if user.is_platform_admin() && laravel::config().section::<Domains>().is_platform(host) {
         return Ok(true);
     }
 

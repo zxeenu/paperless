@@ -70,7 +70,6 @@ where
     T: RouteModel + Lockable,
 {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        // Resolve the model from its route parameter.
         let model = request.model::<T>(T::PARAMETER).await?;
 
         // `get` takes the lock, runs the closure, then releases the lock, all in one call. It returns

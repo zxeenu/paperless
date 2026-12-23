@@ -18,7 +18,7 @@ use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)
 )]
 pub async fn handler(domains: Section<Domains>, request: Request) -> laravel::Result<Response> {
-    if !request.host().eq_ignore_ascii_case(&domains.platform) {
+    if !domains.is_platform(&request.host()) {
         return Ok(Redirect::to(login_page::path()).into_response());
     }
 

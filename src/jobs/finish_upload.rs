@@ -38,7 +38,7 @@ impl FinishUpload {
             &format!(
                 "🚨 <b>An upload couldn't be finished</b>\n<code>{}</code>\n<code>{}</code>\nThe stale-upload check tries it again.",
                 escape(&self.key),
-                escape(&error.to_string().chars().take(1000).collect::<String>())
+                escape(&crate::text::short_error(error))
             ),
         )
         .await

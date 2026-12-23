@@ -1,7 +1,7 @@
 use laravel::http::StatusCode;
 use laravel::http::{Next, Request, Response, middleware};
 
-use crate::impersonation::IMPERSONATOR_SESSION_KEY;
+use crate::impersonation;
 
 /// Refuses actions only the real user may take, such as anything that stands in for their
 /// signature, while someone impersonates them.
@@ -10,11 +10,7 @@ use crate::impersonation::IMPERSONATOR_SESSION_KEY;
 /// tested by impersonating; the audit log still records the real user.
 #[middleware]
 pub async fn forbid_impersonation(request: Request, next: Next) -> laravel::Result<Response> {
-    let impersonating = request
-        .session()
-        .is_ok_and(|session| session.has(IMPERSONATOR_SESSION_KEY));
-
-    if impersonating && !laravel::config().app.env.is_local() {
+    if impersonation::impersonator_id(&request).is_some() && !laravel::config().app.env.is_local() {
         laravel::abort!(StatusCode::FORBIDDEN, crate::tr!("auth.thisCantBeDone"));
     }
 

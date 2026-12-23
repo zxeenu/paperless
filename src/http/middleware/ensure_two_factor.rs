@@ -1,11 +1,10 @@
 use laravel::auth::Auth;
-use laravel::db::sqlx::types::uuid;
 use laravel::http::StatusCode;
 use laravel::http::{Next, Request, Response, middleware};
 use laravel::prelude::*;
 
 use crate::http::handlers::settings_two_factor;
-use crate::impersonation::IMPERSONATOR_SESSION_KEY;
+use crate::impersonation;
 use crate::models::User;
 use crate::tenancy::CurrentTenant;
 use crate::two_factor;
@@ -20,11 +19,7 @@ pub async fn ensure_two_factor(
     request: Request,
     next: Next,
 ) -> laravel::Result<Response> {
-    let impersonating = request
-        .session()
-        .ok()
-        .and_then(|session| session.get::<uuid::Uuid>(IMPERSONATOR_SESSION_KEY))
-        .is_some();
+    let impersonating = impersonation::impersonator_id(&request).is_some();
 
     if let Some(user) = auth.user().await?
         && !user.has_two_factor()

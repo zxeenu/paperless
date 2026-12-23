@@ -8,9 +8,7 @@ use crate::config::domains::Domains;
 
 #[middleware]
 pub async fn is_platform_domain(domains: Section<Domains>, request: Request, next: Next) -> laravel::Result<Response> {
-    let host = request.host();
-
-    if !host.eq_ignore_ascii_case(&domains.platform) {
+    if !domains.is_platform(&request.host()) {
         laravel::abort!(StatusCode::NOT_FOUND);
     }
 

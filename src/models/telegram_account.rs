@@ -72,6 +72,11 @@ impl TelegramAccount {
         .await
     }
 
+    /// The chat notifications go to, once the account is verified.
+    pub fn verified_chat_id(&self) -> Option<i64> {
+        self.verified_at.and(self.chat_id)
+    }
+
     pub fn status(&self) -> TelegramConnection {
         if self.verified_at.is_some() {
             TelegramConnection::Connected

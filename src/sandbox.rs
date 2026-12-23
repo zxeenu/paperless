@@ -226,10 +226,7 @@ fn clean_answer(_args: &[String], bytes: &[u8]) -> Option<Vec<u8>> {
         Ok(cleaned) => (None, cleaned.removed, cleaned.pdf),
         Err(error) => (Some(error.to_string()), Vec::new(), Vec::new()),
     };
-    let mut answer = serde_json::to_vec(&CleaningAnswer { error, removed }).ok()?;
-    answer.push(b'\n');
-    answer.extend(pdf);
-    Some(answer)
+    framed(&CleaningAnswer { error, removed }, pdf)
 }
 
 fn sign_answer(_args: &[String], bytes: &[u8]) -> Option<Vec<u8>> {
@@ -254,10 +251,23 @@ fn sign_answer(_args: &[String], bytes: &[u8]) -> Option<Vec<u8>> {
         Ok(signed) => (None, signed),
         Err(error) => (Some(error.to_string()), Vec::new()),
     };
-    let mut answer = serde_json::to_vec(&SigningAnswer { error }).ok()?;
+    framed(&SigningAnswer { error }, signed)
+}
+
+/// A JSON header line followed by the bytes it describes, as the child answers.
+fn framed(header: &impl Serialize, body: Vec<u8>) -> Option<Vec<u8>> {
+    let mut answer = serde_json::to_vec(header).ok()?;
     answer.push(b'\n');
-    answer.extend(signed);
+    answer.extend(body);
     Some(answer)
+}
+
+/// The child's answer split into its JSON header line and the bytes after it.
+fn split_answer<T: serde::de::DeserializeOwned>(mut answer: Vec<u8>) -> Option<(T, Vec<u8>)> {
+    let split = answer.iter().position(|byte| *byte == b'\n')?;
+    let body = answer.split_off(split + 1);
+    let header = serde_json::from_slice(&answer[..split]).ok()?;
+    Some((header, body))
 }
 
 /// Checks uploaded files, in a limited child process or, for the tests, in place.
@@ -317,7 +327,7 @@ impl Inspector {
         }
 
         let answer = self
-            .run(&[COMMAND, kind.name()], bytes.to_vec(), MAX_ANSWER_BYTES)
+            .run(&[COMMAND, kind.name()], bytes, MAX_ANSWER_BYTES)
             .await?
             .and_then(|answer| serde_json::from_slice::<Answer>(&answer).ok());
         match answer {
@@ -367,12 +377,11 @@ impl Inspector {
                 "The signing sandbox gave no answer: the PDF or a signature image may be damaged, or too large to sign within its limits.",
             )
         };
-        let answer = self.run(&[SIGN_COMMAND], input, most).await?.ok_or_else(failed)?;
-        let split = answer.iter().position(|byte| *byte == b'\n').ok_or_else(failed)?;
-        let header: SigningAnswer = serde_json::from_slice(&answer[..split]).map_err(|_| failed())?;
+        let answer = self.run(&[SIGN_COMMAND], &input, most).await?.ok_or_else(failed)?;
+        let (header, signed) = split_answer::<SigningAnswer>(answer).ok_or_else(failed)?;
         match header.error {
             Some(error) => Err(laravel::Error::msg(error)),
-            None => Ok(answer[split + 1..].to_vec()),
+            None => Ok(signed),
         }
     }
 
@@ -386,18 +395,14 @@ impl Inspector {
 
         let failed = || laravel::Error::msg("The sandbox gave no answer while removing the PDF's active content.");
         let most = 2 * pdf.len() as u64 + MAX_SIGNED_GROWTH_BYTES;
-        let answer = self
-            .run(&[CLEAN_COMMAND], pdf.to_vec(), most)
-            .await?
-            .ok_or_else(failed)?;
-        let split = answer.iter().position(|byte| *byte == b'\n').ok_or_else(failed)?;
-        let header: CleaningAnswer = serde_json::from_slice(&answer[..split]).map_err(|_| failed())?;
+        let answer = self.run(&[CLEAN_COMMAND], pdf, most).await?.ok_or_else(failed)?;
+        let (header, pdf) = split_answer::<CleaningAnswer>(answer).ok_or_else(failed)?;
         if let Some(error) = header.error {
             return Err(laravel::Error::msg(error));
         }
 
         Ok(Cleaned {
-            pdf: answer[split + 1..].to_vec(),
+            pdf,
             removed: header.removed,
         })
     }
@@ -405,7 +410,7 @@ impl Inspector {
     /// Runs the child with `args`, sends it `input` and returns what it answered, up to
     /// `most` bytes. `None` when it's killed, runs out of time, crashes or exits with a failure;
     /// an error when it can't be started.
-    async fn run(&self, args: &[&str], input: Vec<u8>, most: u64) -> laravel::Result<Option<Vec<u8>>> {
+    async fn run(&self, args: &[&str], input: &[u8], most: u64) -> laravel::Result<Option<Vec<u8>>> {
         let Mode::Process {
             binary,
             memory_bytes,
@@ -434,7 +439,7 @@ impl Inspector {
         let run = async move {
             // A child that dies early closes its end; what it answered still counts.
             let writing = async move {
-                let _ = stdin.write_all(&input).await;
+                let _ = stdin.write_all(input).await;
                 drop(stdin);
             };
             let mut answer = Vec::new();
@@ -498,19 +503,7 @@ fn limit(_command: &mut Command, _memory_bytes: u64, _cpu_seconds: u64) {}
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn png(width: u32, height: u32) -> Vec<u8> {
-        let mut bytes = Vec::new();
-        let mut encoder = png::Encoder::new(&mut bytes, width, height);
-        encoder.set_color(png::ColorType::Rgba);
-        encoder.set_depth(png::BitDepth::Eight);
-        let mut writer = encoder.write_header().unwrap();
-        writer
-            .write_image_data(&vec![0; (width * height * 4) as usize])
-            .unwrap();
-        drop(writer);
-        bytes
-    }
+    use crate::testing::png;
 
     /// A PNG whose header claims `width` × `height` but carries no pixels.
     fn claimed(width: u32, height: u32) -> Vec<u8> {

@@ -390,7 +390,8 @@ pub fn clean(pdf: &[u8]) -> laravel::Result<Cleaned> {
     document.save_to(&mut cleaned)?;
     // Freed before the copy is read: a large PDF has to fit in the sandbox's memory.
     drop(document);
-    ensure_none(&lopdf::Document::load_mem(&cleaned)?)?;
+    // Stripped in place rather than through `find`, which would copy it.
+    refuse_left(strip(&mut lopdf::Document::load_mem(&cleaned)?))?;
 
     Ok(Cleaned {
         pdf: cleaned,
@@ -400,7 +401,11 @@ pub fn clean(pdf: &[u8]) -> laravel::Result<Cleaned> {
 
 /// Refuses a document that still has active content.
 pub fn ensure_none(document: &lopdf::Document) -> laravel::Result<()> {
-    let left = find(document);
+    refuse_left(find(document))
+}
+
+/// Refuses a document in which `left` was still found.
+fn refuse_left(left: BTreeSet<Removed>) -> laravel::Result<()> {
     if left.is_empty() {
         return Ok(());
     }

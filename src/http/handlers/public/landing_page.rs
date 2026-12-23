@@ -46,7 +46,7 @@ pub async fn props(request: &Request) -> laravel::Result<LandingPageProps> {
     props = LandingPageProps
 )]
 pub async fn handler(domains: Section<Domains>, request: Request) -> laravel::Result<Response> {
-    if !request.host().eq_ignore_ascii_case(&domains.platform) {
+    if !domains.is_platform(&request.host()) {
         return Ok(redirect!(login_page::handler).into_response());
     }
 
