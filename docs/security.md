@@ -76,7 +76,7 @@ flowchart LR
 The boundaries, outermost first:
 
 1. **Browser ↔ Traefik.** Everything from the internet is untrusted. Only Traefik publishes ports (80, 443); TLS from Let's Encrypt through a Cloudflare DNS challenge.
-2. **Traefik ↔ app, Reverb, RustFS.** Traefik routes by host: `ws.<domain>` to Reverb, `s3.<domain>` to RustFS, anything else to the app, which decides from the host which organization it's serving (`identify_tenant`) or whether it's the platform (`is_platform_domain`). RustFS's console is published on `127.0.0.1:9001` only, for an SSH tunnel.
+2. **Traefik ↔ app, Reverb, RustFS.** Traefik routes by host: `ws.<domain>` to Reverb, `s3.<domain>` to RustFS, anything else to the app, which decides from the host which organization it's serving (`identify_tenant`) or whether it's the platform: the platform admin routes are registered on the platform domain only (`route.domain(...)` in `src/routes/web.rs`), so they don't exist on any other host. RustFS's console is published on `127.0.0.1:9001` only, for an SSH tunnel.
 3. **App ↔ Postgres, RustFS and ClamAV.** On the private Docker network; Postgres and ClamAV have no published port. The app trusts all three; ClamAV's answers count only for the bytes they were about.
 4. **RustFS → app.** The upload webhook comes back in over the private network to `POST /webhooks/rustfs`, accepted only with the shared bearer token (`ensure_rs_webhook_api_key`).
 5. **App and worker → Telegram and mail.** Outbound only. Telegram linking reads the bot's updates (`getUpdates`) rather than receiving a webhook, so Telegram never calls in.

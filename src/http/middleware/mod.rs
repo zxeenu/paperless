@@ -14,7 +14,6 @@ pub mod ensure_version;
 pub mod forbid_impersonation;
 mod handle_inertia_requests;
 pub mod identify_tenant;
-pub mod is_platform_domain;
 pub mod localize;
 pub mod lock_model;
 pub mod log_impersonation;

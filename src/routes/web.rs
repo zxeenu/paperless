@@ -3,14 +3,15 @@ use crate::{
         confine_impersonation::confine_impersonation, ensure_not_production::ensure_not_production,
         ensure_platform_admin::ensure_platform_admin, ensure_tenant_membership::ensure_tenant_membership,
         ensure_two_factor::ensure_two_factor, ensure_user_enabled::ensure_user_enabled,
-        identify_tenant::identify_tenant, is_platform_domain::is_platform_domain, log_impersonation::log_impersonation,
+        identify_tenant::identify_tenant, log_impersonation::log_impersonation,
     },
     routes::register_tagged_routes,
 };
 use laravel::http::StatusCode;
 use laravel::{auth::Authenticate, prelude::*};
 
-pub fn routes(route: &mut Router) {
+/// `platform` is the platform domain, where the platform admin pages are.
+pub fn routes(route: &mut Router, platform: &str) {
     // END USER ROUTES
     register_tagged_routes(
         route,
@@ -25,19 +26,21 @@ pub fn routes(route: &mut Router) {
         ),
     );
 
-    // ADMIN ONLY ROUTES, on the platform domain, across every tenant.
-    register_tagged_routes(
-        route,
-        super::RouteGroup::Platform,
-        (
-            is_platform_domain,
-            Authenticate,
-            ensure_user_enabled,
-            ensure_two_factor,
-            (log_impersonation, confine_impersonation),
-            ensure_platform_admin,
-        ),
-    );
+    // ADMIN ONLY ROUTES, across every tenant. They exist only on the platform domain: on any
+    // other host no route matches, so it's a 404 before a session or a sign-in is looked at.
+    route.domain(platform).group(|route| {
+        register_tagged_routes(
+            route,
+            super::RouteGroup::Platform,
+            (
+                Authenticate,
+                ensure_user_enabled,
+                ensure_two_factor,
+                (log_impersonation, confine_impersonation),
+                ensure_platform_admin,
+            ),
+        );
+    });
 
     route
         .get("/docs/api", laravel_openapi::docs_ui)

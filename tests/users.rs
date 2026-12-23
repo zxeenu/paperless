@@ -53,12 +53,11 @@ async fn users_and_impersonation_need_their_permissions(app: Application) -> lar
         .acting_as(&member)
         .await
         .assert_forbidden();
-    app.get("/documents")
+    app.get("/navigation")
         .header("Host", &tenant.domain)
         .acting_as(&member)
         .await
-        .assert_inertia()
-        .equals("can_view_users", false);
+        .assert_json_path("can_view_users", false);
 
     grant(tenant.id, &member, PermissionName::ViewUsers).await?;
     grant(tenant.id, &member, PermissionName::ImpersonateUsers).await?;
@@ -69,8 +68,12 @@ async fn users_and_impersonation_need_their_permissions(app: Application) -> lar
         .await
         .assert_ok()
         .assert_inertia()
-        .equals("can_view_users", true)
         .equals("can_impersonate", true);
+    app.get("/navigation")
+        .header("Host", &tenant.domain)
+        .acting_as(&member)
+        .await
+        .assert_json_path("can_view_users", true);
 
     // Permissions belong to one organization.
     let elsewhere = Tenant::factory().create().await?;

@@ -96,7 +96,7 @@ export default function GroupsIndex({ title, groups }: PageProps) {
 
 ### 4. The sidebar
 
-If people should find the page from the sidebar, add a `NavigationItem` in `resources/js/layouts/AppLayout.tsx` (`navigation`, `organizationNavigation` or `platformNavigation`), shown only to those allowed to open it, using the matching `can_…` shared prop.
+If people should find the page from the sidebar, add a `NavigationItem` in `resources/js/layouts/AppLayout.tsx` (`navigation`, `organizationNavigation` or `platformNavigation`), shown only to those allowed to open it, using the matching `can_…` flag from `useNavigation()` (`GET /navigation`, `src/http/handlers/navigation/navigation_query.rs`; add the flag there if it's new).
 
 ## A public page
 
@@ -186,7 +186,7 @@ export default function FindOrganization() {
 }
 ```
 
-- The shared props have no user here: `user_id` and the permission flags are empty. Read the flashed `status` from `useSharedPageProps()`.
+- The shared props have no user here: `user_id` is empty, and `useNavigation()` has nothing to load. Read the flashed `status` from `useSharedPageProps()`.
 - Link to the page from wherever people need it, usually the sign-in page (`Login.tsx`), guarded by a prop the handler sets when it applies.
 
 ## Testing a page

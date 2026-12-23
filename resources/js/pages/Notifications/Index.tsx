@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import ListFooter from "@/components/ListFooter";
 import { InboxEntry, type InboxItem, markNotificationsRead } from "@/components/NotificationBell";
 import PageHeader from "@/components/PageHeader";
+import { useSetUnreadNotifications } from "@/hooks/use-navigation";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
@@ -31,6 +32,12 @@ export default function NotificationsIndex(props: PageProps) {
 
     const { filters } = props;
     const { user_id: userId, tenant_id: tenantId } = useSharedPageProps();
+    const setUnread = useSetUnreadNotifications();
+
+    async function markRead(id?: string) {
+        const count = await markNotificationsRead(id);
+        if (count !== null) setUnread(count);
+    }
 
     function visit(next: { unread?: boolean; page?: number; channel?: Channel }) {
         const channel = next.channel ?? filters.channel;
@@ -48,7 +55,7 @@ export default function NotificationsIndex(props: PageProps) {
     }
 
     async function open(item: InboxItem) {
-        if (item.channel === "in_app" && !item.read_at) await markNotificationsRead(item.id);
+        if (item.channel === "in_app" && !item.read_at) await markRead(item.id);
         if (item.path) router.visit(item.path);
         else router.reload();
     }
@@ -68,7 +75,7 @@ export default function NotificationsIndex(props: PageProps) {
                         leftSection={<IconChecks size={16} />}
                         disabled={props.unread_count === 0}
                         onClick={async () => {
-                            await markNotificationsRead();
+                            await markRead();
                             router.reload();
                         }}
                     >

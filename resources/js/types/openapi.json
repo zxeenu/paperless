@@ -5279,6 +5279,134 @@
                 }
             }
         },
+        "/navigation": {
+            "get": {
+                "operationId": "navigationQuery.handler",
+                "tags": ["NavigationQuery"],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Navigation"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/notification-deliveries/{notification_delivery}/retries": {
             "post": {
                 "operationId": "notificationRetries.storeAction.handler",
@@ -29029,6 +29157,71 @@
                 },
                 "required": ["permission", "label", "description"]
             },
+            "Navigation": {
+                "type": "object",
+                "properties": {
+                    "can_view_users": {
+                        "type": "boolean",
+                        "description": "Whether to offer the Users page; mirrors `UserPolicy::view_any`."
+                    },
+                    "can_manage_roles": {
+                        "type": "boolean",
+                        "description": "Whether to offer the Roles page; mirrors `RolePolicy::manage`."
+                    },
+                    "can_manage_groups": {
+                        "type": "boolean",
+                        "description": "Whether to offer the Groups page; mirrors `GroupPolicy::manage`."
+                    },
+                    "can_manage_organization": {
+                        "type": "boolean",
+                        "description": "Whether to offer the Organization page; mirrors `TenantPolicy::manage`."
+                    },
+                    "can_view_all_documents": {
+                        "type": "boolean",
+                        "description": "Whether to offer the organization's Documents page; mirrors `DocumentPolicy::view_any`."
+                    },
+                    "can_view_all_workflows": {
+                        "type": "boolean",
+                        "description": "Whether to offer the organization's Workflows page; mirrors `DocumentWorkflowPolicy::view_any`."
+                    },
+                    "can_reassign_folders": {
+                        "type": "boolean",
+                        "description": "Whether to offer the organization's Folders page; mirrors `FolderPolicy::reassign`."
+                    },
+                    "can_view_impersonation_logs": {
+                        "type": "boolean",
+                        "description": "Whether to offer the organization's impersonation logs; mirrors `ImpersonationLogPolicy::view_any`."
+                    },
+                    "can_manage_notifications": {
+                        "type": "boolean",
+                        "description": "Whether to offer the organization's Notifications page; mirrors `NotificationSettingPolicy::manage`."
+                    },
+                    "show_folders": {
+                        "type": "boolean",
+                        "description": "Whether the sidebar offers the Folders page; the organization's `navigation.show_folders`."
+                    },
+                    "unread_notifications": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0,
+                        "description": "How many inbox notifications in this organization the member hasn't read, for the bell."
+                    }
+                },
+                "required": [
+                    "can_view_users",
+                    "can_manage_roles",
+                    "can_manage_groups",
+                    "can_manage_organization",
+                    "can_view_all_documents",
+                    "can_view_all_workflows",
+                    "can_reassign_folders",
+                    "can_view_impersonation_logs",
+                    "can_manage_notifications",
+                    "show_folders",
+                    "unread_notifications"
+                ],
+                "description": "What the sidebar and header offer the member, which pages leave out of their props so a\npage load doesn't work it out each time; the frontend keeps it for a short while."
+            },
             "NotificationChannel": {
                 "oneOf": [
                     {
@@ -32411,52 +32604,6 @@
                         "description": "The real user's name, while they act as `user_id`.",
                         "type": ["string", "null"]
                     },
-                    "can_view_users": {
-                        "description": "Whether to offer the Users page; mirrors `UserPolicy::view_any`.",
-                        "type": "boolean"
-                    },
-                    "can_manage_roles": {
-                        "description": "Whether to offer the Roles page; mirrors `RolePolicy::manage`.",
-                        "type": "boolean"
-                    },
-                    "can_manage_groups": {
-                        "description": "Whether to offer the Groups page; mirrors `GroupPolicy::manage`.",
-                        "type": "boolean"
-                    },
-                    "can_manage_organization": {
-                        "description": "Whether to offer the Organization page; mirrors `TenantPolicy::manage`.",
-                        "type": "boolean"
-                    },
-                    "can_view_all_documents": {
-                        "description": "Whether to offer the organization's Documents page; mirrors `DocumentPolicy::view_any`.",
-                        "type": "boolean"
-                    },
-                    "can_view_all_workflows": {
-                        "description": "Whether to offer the organization's Workflows page; mirrors `DocumentWorkflowPolicy::view_any`.",
-                        "type": "boolean"
-                    },
-                    "can_reassign_folders": {
-                        "description": "Whether to offer the organization's Folders page; mirrors `FolderPolicy::reassign`.",
-                        "type": "boolean"
-                    },
-                    "can_view_impersonation_logs": {
-                        "description": "Whether to offer the organization's impersonation logs; mirrors `ImpersonationLogPolicy::view_any`.",
-                        "type": "boolean"
-                    },
-                    "can_manage_notifications": {
-                        "description": "Whether to offer the organization's Notifications page; mirrors `NotificationSettingPolicy::manage`.",
-                        "type": "boolean"
-                    },
-                    "unread_notifications": {
-                        "description": "How many inbox notifications in this organization the user hasn't read, for the bell.",
-                        "type": "integer",
-                        "format": "uint64",
-                        "minimum": 0
-                    },
-                    "show_folders": {
-                        "description": "Whether the sidebar offers the Folders page; the organization's `navigation.show_folders`.",
-                        "type": "boolean"
-                    },
                     "on_platform": {
                         "description": "Whether this host serves only the platform admin pages, so the tenant pages are left out.",
                         "type": "boolean"
@@ -32503,17 +32650,6 @@
                     "name",
                     "environment",
                     "app_version",
-                    "can_view_users",
-                    "can_manage_roles",
-                    "can_manage_groups",
-                    "can_manage_organization",
-                    "can_view_all_documents",
-                    "can_view_all_workflows",
-                    "can_reassign_folders",
-                    "can_view_impersonation_logs",
-                    "can_manage_notifications",
-                    "unread_notifications",
-                    "show_folders",
                     "on_platform",
                     "local_tools",
                     "reverb_key",

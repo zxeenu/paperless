@@ -195,11 +195,15 @@ async fn only_permitted_members_manage_the_organizations_notifications(app: Appl
         .await
         .assert_ok()
         .assert_inertia()
-        .equals("can_manage_notifications", true)
         .equals("settings.0.can_change", true)
         // In the app, by email, and Telegram skipped.
         .equals("total", 3)
         .equals("deliveries.0.user.id", member.id.to_string());
+    app.get("/navigation")
+        .header("Host", &tenant.domain)
+        .acting_as(&admin)
+        .await
+        .assert_json_path("can_manage_notifications", true);
 
     Ok(())
 }
@@ -267,12 +271,11 @@ async fn people_read_their_own_inbox(app: Application) -> laravel::Result<()> {
         .assert_json_path_where("unread_count", |count: u64| count == 2)
         .assert_json_path_where("notifications", |items: Vec<serde_json::Value>| items.len() == 2);
 
-    app.get("/dashboard")
+    app.get("/navigation")
         .header("Host", &tenant.domain)
         .acting_as(&reader)
         .await
-        .assert_inertia()
-        .equals("unread_notifications", 2);
+        .assert_json_path("unread_notifications", 2);
 
     app.post("/notification-reads")
         .header("Host", &tenant.domain)
@@ -405,12 +408,11 @@ async fn people_see_what_was_emailed_to_them(app: Application) -> laravel::Resul
         .has_count("notifications", 2);
 
     // Email never counts as unread.
-    app.get("/dashboard")
+    app.get("/navigation")
         .header("Host", &tenant.domain)
         .acting_as(&reader)
         .await
-        .assert_inertia()
-        .equals("unread_notifications", 1);
+        .assert_json_path("unread_notifications", 1);
 
     Ok(())
 }

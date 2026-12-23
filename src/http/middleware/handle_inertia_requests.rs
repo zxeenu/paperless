@@ -12,10 +12,7 @@ use crate::config::rustfs::RustFs;
 use crate::http::cross_domain::url_on;
 use crate::http::handlers::platform;
 use crate::impersonation;
-use crate::models::{
-    ConfigKey, DynamicPlatformConfig, DynamicTenantConfig, NotificationDelivery, PermissionName, PlatformConfigKey,
-    Tenant, TenantAlias, TenantUser, User, UserAlias,
-};
+use crate::models::{DynamicPlatformConfig, PlatformConfigKey, Tenant, TenantAlias, TenantUser, User, UserAlias};
 
 pub struct HandleInertiaRequests;
 
@@ -43,28 +40,6 @@ pub struct SharedPageProps {
     pub timezone: Option<String>,
     /// The real user's name, while they act as `user_id`.
     pub impersonator_name: Option<String>,
-    /// Whether to offer the Users page; mirrors `UserPolicy::view_any`.
-    pub can_view_users: bool,
-    /// Whether to offer the Roles page; mirrors `RolePolicy::manage`.
-    pub can_manage_roles: bool,
-    /// Whether to offer the Groups page; mirrors `GroupPolicy::manage`.
-    pub can_manage_groups: bool,
-    /// Whether to offer the Organization page; mirrors `TenantPolicy::manage`.
-    pub can_manage_organization: bool,
-    /// Whether to offer the organization's Documents page; mirrors `DocumentPolicy::view_any`.
-    pub can_view_all_documents: bool,
-    /// Whether to offer the organization's Workflows page; mirrors `DocumentWorkflowPolicy::view_any`.
-    pub can_view_all_workflows: bool,
-    /// Whether to offer the organization's Folders page; mirrors `FolderPolicy::reassign`.
-    pub can_reassign_folders: bool,
-    /// Whether to offer the organization's impersonation logs; mirrors `ImpersonationLogPolicy::view_any`.
-    pub can_view_impersonation_logs: bool,
-    /// Whether to offer the organization's Notifications page; mirrors `NotificationSettingPolicy::manage`.
-    pub can_manage_notifications: bool,
-    /// How many inbox notifications in this organization the user hasn't read, for the bell.
-    pub unread_notifications: u64,
-    /// Whether the sidebar offers the Folders page; the organization's `navigation.show_folders`.
-    pub show_folders: bool,
     /// Whether this host serves only the platform admin pages, so the tenant pages are left out.
     pub on_platform: bool,
     /// Where platform admins manage every tenant's users; `None` for everyone else.
@@ -132,7 +107,6 @@ impl inertia::Middleware for HandleInertiaRequests {
             .map(|_| url_on(&request.url(), platform_domain, &platform::users::index_page::path()));
 
         let reverb = laravel::config().section::<ReverbClient>().clone();
-        let can = |permission: PermissionName| from(&context, move |loaded| loaded.held.contains(&permission));
 
         Ok(props! {
             name => laravel::config().app.name.clone(),
@@ -148,17 +122,6 @@ impl inertia::Middleware for HandleInertiaRequests {
             organization_timezone => from(&context, |loaded| loaded.tenant.as_ref().map(|tenant| tenant.timezone.clone())),
             timezone => from(&context, |loaded| loaded.timezone.clone()),
             impersonator_name => from(&context, |loaded| loaded.impersonator_name.clone()),
-            can_view_users => can(PermissionName::ViewUsers),
-            can_manage_roles => can(PermissionName::ManageRoles),
-            can_manage_groups => can(PermissionName::ManageGroups),
-            can_manage_organization => can(PermissionName::ManageOrganization),
-            can_view_all_documents => can(PermissionName::ViewAnyDocument),
-            can_view_all_workflows => can(PermissionName::ViewAnyWorkflow),
-            can_reassign_folders => can(PermissionName::ReassignFolders),
-            can_view_impersonation_logs => can(PermissionName::ViewImpersonationLogs),
-            can_manage_notifications => can(PermissionName::ManageNotifications),
-            unread_notifications => from(&context, |loaded| loaded.unread_notifications),
-            show_folders => from(&context, |loaded| loaded.show_folders),
             on_platform => from(&context, |loaded| loaded.on_platform),
             platform_url => platform_url,
             local_tools => local_tools(user.as_ref()),
@@ -187,9 +150,6 @@ struct Context {
 struct Loaded {
     tenant: Option<Tenant>,
     on_platform: bool,
-    held: Vec<PermissionName>,
-    show_folders: bool,
-    unread_notifications: u64,
     user_name: Option<String>,
     organization_name: Option<String>,
     timezone: Option<String>,
@@ -213,16 +173,6 @@ impl Context {
             _ => None,
         };
 
-        let (held, unread_notifications, show_folders) = match (user, &tenant) {
-            (Some(user), Some(tenant)) => (
-                // The policy reads the tenant from the request context, which isn't set yet.
-                user.held_permissions(tenant.id).await?,
-                NotificationDelivery::unread_count(tenant.id, user.id).await?,
-                DynamicTenantConfig::flag(tenant.id, ConfigKey::ShowFolders).await?,
-            ),
-            _ => (Vec::new(), 0, true),
-        };
-
         let impersonator_name = match self.impersonator_id {
             Some(id) => User::find(id).await?.map(|user| user.name),
             None => None,
@@ -230,9 +180,6 @@ impl Context {
 
         Ok(Loaded {
             on_platform,
-            held,
-            show_folders,
-            unread_notifications,
             user_name: match user {
                 Some(user) => Some(named(self.language, &user.name, UserAlias::of(user.id)).await?),
                 None => None,

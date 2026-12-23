@@ -18,6 +18,7 @@ import {
 import { IconBell, IconChecks } from "@tabler/icons-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigation, useSetUnreadNotifications } from "@/hooks/use-navigation";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { api, JSON_HEADERS } from "@/lib/api";
 import { formatDate } from "@/lib/format";
@@ -84,40 +85,20 @@ export function InboxEntry({
 
 /** The bell in the header: the unread count, kept live over Reverb, and the latest notifications. */
 export default function NotificationBell() {
-    const { user_id: userId, tenant_id: tenantId, unread_notifications } = useSharedPageProps();
+    const { user_id: userId, tenant_id: tenantId } = useSharedPageProps();
 
     if (!userId || !tenantId) return null;
 
-    return (
-        <Bell
-            key={`${userId}:${tenantId}`}
-            userId={userId}
-            tenantId={tenantId}
-            initialUnread={unread_notifications}
-        />
-    );
+    return <Bell key={`${userId}:${tenantId}`} userId={userId} tenantId={tenantId} />;
 }
 
-function Bell({
-    userId,
-    tenantId,
-    initialUnread,
-}: {
-    userId: string;
-    tenantId: string;
-    initialUnread: number;
-}) {
+function Bell({ userId, tenantId }: { userId: string; tenantId: string }) {
     const { t } = useTranslation("layout");
-    const [unread, setUnread] = useState(initialUnread);
+    // Refetched now and then, which also covers reads in other tabs.
+    const { unread_notifications: unread } = useNavigation();
+    const setUnread = useSetUnreadNotifications();
     const [items, setItems] = useState<InboxItem[] | null>(null);
     const [opened, setOpened] = useState(false);
-
-    // Each page load brings the server's count, which also covers reads in other tabs.
-    const [serverUnread, setServerUnread] = useState(initialUnread);
-    if (serverUnread !== initialUnread) {
-        setServerUnread(initialUnread);
-        setUnread(initialUnread);
-    }
 
     useEchoPresence<{ notification: InboxItem }>(
         `users.${userId}`,

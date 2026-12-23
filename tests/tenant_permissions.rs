@@ -242,9 +242,9 @@ async fn policies_deny_permissions_the_organization_has_lost(app: Application) -
         .header("Host", &tenant.domain)
         .acting_as(&user)
         .await
-        .assert_ok()
-        .assert_inertia()
-        .equals("can_view_users", true);
+        .assert_ok();
+    let navigation = || app.get("/navigation").header("Host", &tenant.domain).acting_as(&user);
+    navigation().await.assert_json_path("can_view_users", true);
 
     TenantPermission::sync(tenant.id, &[PermissionName::ManageAccess], None).await?;
 
@@ -261,11 +261,11 @@ async fn policies_deny_permissions_the_organization_has_lost(app: Application) -
         .await
         .assert_ok()
         .assert_inertia()
-        .equals("can_view_users", false)
         .equals("access.held", json!(["users.manage_access"]))
         .equals("access.permissions.0.permission", "users.view")
         .equals("access.permissions.0.status", "not_allowed")
         .equals("access.permissions.1.status", "active");
+    navigation().await.assert_json_path("can_view_users", false);
 
     Ok(())
 }

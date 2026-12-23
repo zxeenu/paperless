@@ -10,6 +10,7 @@ import {
     Image,
     NavLink,
     ScrollArea,
+    Skeleton,
     Stack,
     Text,
     Tooltip,
@@ -42,7 +43,7 @@ import {
     IconUsers,
     IconUsersGroup,
 } from "@tabler/icons-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ImpersonationBanner, {
     IMPERSONATION_BANNER_HEIGHT,
@@ -63,6 +64,7 @@ import TimeZoneNotice from "@/components/TimeZoneNotice";
 import UploadTray from "@/components/UploadTray";
 import UserMenu from "@/components/UserMenu";
 import UserNotifications from "@/components/UserNotifications";
+import { useNavigation, useNavigationRefresh } from "@/hooks/use-navigation";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { directionOf, setDisplayTimeZone } from "@/lib/format";
 import { isServerMessage, showServerMessage } from "@/lib/messages";
@@ -321,6 +323,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
     });
 
     const { url: currentUrl, flash } = usePage();
+    useNavigationRefresh();
     const {
         can_view_users: canViewUsers,
         can_manage_roles: canManageRoles,
@@ -332,6 +335,9 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         can_view_impersonation_logs: canViewImpersonationLogs,
         can_manage_notifications: canManageNotifications,
         show_folders: showFolders,
+        loading: navigationLoading,
+    } = useNavigation();
+    const {
         on_platform: onPlatform,
         platform_url: platformUrl,
         local_tools: localTools,
@@ -665,9 +671,14 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                             </Stack>
                         )}
 
-                        {groups.map(({ label, items }, index) =>
-                            renderGroup(label, items, index === 0),
-                        )}
+                        {groups.map(({ label, items }, index) => (
+                            <Fragment key={label}>
+                                {renderGroup(label, items, index === 0)}
+                                {index === 0 && navigationLoading && !onPlatform && (
+                                    <NavigationSkeleton rail={railShown} />
+                                )}
+                            </Fragment>
+                        ))}
                     </AppShell.Section>
 
                     {!isMobile && (
@@ -722,5 +733,30 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
             </AppShell>
             <UploadTray />
         </>
+    );
+}
+
+const SKELETON_ROWS = ["a", "b", "c", "d"];
+
+/**
+ * Where the links someone's permissions decide will go, until their navigation has loaded: on a
+ * tab's first page, as later pages keep it.
+ */
+function NavigationSkeleton({ rail }: { rail: boolean }) {
+    return (
+        <Stack
+            gap={rail ? 6 : 2}
+            align={rail ? "center" : "stretch"}
+            mt={rail ? 6 : "md"}
+            aria-busy
+        >
+            {SKELETON_ROWS.map((row) =>
+                rail ? (
+                    <Skeleton key={row} height={44} width={44} radius="md" />
+                ) : (
+                    <Skeleton key={row} height={36} radius="sm" />
+                ),
+            )}
+        </Stack>
     );
 }

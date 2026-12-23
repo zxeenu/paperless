@@ -103,6 +103,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The platform admin routes (`group = Platform`) are registered on the platform domain with `route.domain(...)`, so on any other host they don't exist and the router answers `404` before sessions, sign-in or other middleware; the `is_platform_domain` middleware is gone. `routes::web::routes` takes the platform domain from the config `with_routing` passes it.
+- The sidebar's permission flags (`can_view_users` … `can_manage_notifications`), `show_folders` and the bell's `unread_notifications` move from shared page props to `GET /navigation` (`navigation_query`), which the frontend reads with React Query (`useNavigation`, kept 30 seconds, refetched after any non-GET Inertia visit and on window focus); page loads no longer look up permissions, the unread count or the folders setting. The bell's count lives in that cache (`useSetUnreadNotifications`). Until it loads, on a tab's first page, the sidebar shows skeleton links (`NavigationSkeleton`).
 - Shared page props are lazy (`HandleInertiaRequests`): redirects and JSON answers no longer load them, and a page render loads them once, after its handler, so they reflect what the request just changed (an unread count after marking read, say).
 - GET and HEAD requests remember each person's permissions once looked up (`remember_permissions` middleware, `READ_ONLY_REQUEST`, `laravel::once_for`), so lists that check a policy per row ask the database once; requests that write, commands and jobs always look again.
 - Who may decide recalls is found in one query (`User::holding`), for the organization page's decider count and the recall request's deciders, instead of checking each member.

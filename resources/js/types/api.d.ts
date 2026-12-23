@@ -500,6 +500,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/navigation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["navigationQuery.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notification-deliveries/{notification_delivery}/retries": {
         parameters: {
             query?: never;
@@ -3640,6 +3656,37 @@ export interface components {
             label: string;
             description: string;
         };
+        /**
+         * @description What the sidebar and header offer the member, which pages leave out of their props so a
+         *     page load doesn't work it out each time; the frontend keeps it for a short while.
+         */
+        Navigation: {
+            /** @description Whether to offer the Users page; mirrors `UserPolicy::view_any`. */
+            can_view_users: boolean;
+            /** @description Whether to offer the Roles page; mirrors `RolePolicy::manage`. */
+            can_manage_roles: boolean;
+            /** @description Whether to offer the Groups page; mirrors `GroupPolicy::manage`. */
+            can_manage_groups: boolean;
+            /** @description Whether to offer the Organization page; mirrors `TenantPolicy::manage`. */
+            can_manage_organization: boolean;
+            /** @description Whether to offer the organization's Documents page; mirrors `DocumentPolicy::view_any`. */
+            can_view_all_documents: boolean;
+            /** @description Whether to offer the organization's Workflows page; mirrors `DocumentWorkflowPolicy::view_any`. */
+            can_view_all_workflows: boolean;
+            /** @description Whether to offer the organization's Folders page; mirrors `FolderPolicy::reassign`. */
+            can_reassign_folders: boolean;
+            /** @description Whether to offer the organization's impersonation logs; mirrors `ImpersonationLogPolicy::view_any`. */
+            can_view_impersonation_logs: boolean;
+            /** @description Whether to offer the organization's Notifications page; mirrors `NotificationSettingPolicy::manage`. */
+            can_manage_notifications: boolean;
+            /** @description Whether the sidebar offers the Folders page; the organization's `navigation.show_folders`. */
+            show_folders: boolean;
+            /**
+             * Format: uint64
+             * @description How many inbox notifications in this organization the member hasn't read, for the bell.
+             */
+            unread_notifications: number;
+        };
         /** @description Where a notification goes. */
         NotificationChannel: "email" | "in_app" | "telegram";
         /** @description A delivery, as the organization's and the platform's notification pages list it. */
@@ -4914,31 +4961,6 @@ export interface components {
             timezone?: string | null;
             /** @description The real user's name, while they act as `user_id`. */
             impersonator_name?: string | null;
-            /** @description Whether to offer the Users page; mirrors `UserPolicy::view_any`. */
-            can_view_users: boolean;
-            /** @description Whether to offer the Roles page; mirrors `RolePolicy::manage`. */
-            can_manage_roles: boolean;
-            /** @description Whether to offer the Groups page; mirrors `GroupPolicy::manage`. */
-            can_manage_groups: boolean;
-            /** @description Whether to offer the Organization page; mirrors `TenantPolicy::manage`. */
-            can_manage_organization: boolean;
-            /** @description Whether to offer the organization's Documents page; mirrors `DocumentPolicy::view_any`. */
-            can_view_all_documents: boolean;
-            /** @description Whether to offer the organization's Workflows page; mirrors `DocumentWorkflowPolicy::view_any`. */
-            can_view_all_workflows: boolean;
-            /** @description Whether to offer the organization's Folders page; mirrors `FolderPolicy::reassign`. */
-            can_reassign_folders: boolean;
-            /** @description Whether to offer the organization's impersonation logs; mirrors `ImpersonationLogPolicy::view_any`. */
-            can_view_impersonation_logs: boolean;
-            /** @description Whether to offer the organization's Notifications page; mirrors `NotificationSettingPolicy::manage`. */
-            can_manage_notifications: boolean;
-            /**
-             * Format: uint64
-             * @description How many inbox notifications in this organization the user hasn't read, for the bell.
-             */
-            unread_notifications: number;
-            /** @description Whether the sidebar offers the Folders page; the organization's `navigation.show_folders`. */
-            show_folders: boolean;
             /** @description Whether this host serves only the platform admin pages, so the tenant pages are left out. */
             on_platform: boolean;
             /** @description Where platform admins manage every tenant's users; `None` for everyone else. */
@@ -10335,6 +10357,124 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "navigationQuery.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Navigation"];
+                };
+            };
             /** @description The request failed. */
             400: {
                 headers: {

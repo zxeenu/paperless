@@ -141,9 +141,13 @@ async fn settings_change_the_app(app: Application) -> laravel::Result<()> {
         .await
         .assert_ok()
         .assert_inertia()
-        .equals("show_folders", false)
         .equals("per_page", 5_u64)
         .has_count("documents", 5);
+    app.get("/navigation")
+        .header("Host", &tenant.domain)
+        .acting_as(&member)
+        .await
+        .assert_json_path("show_folders", false);
 
     Ok(())
 }

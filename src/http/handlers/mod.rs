@@ -11,6 +11,7 @@ pub mod folders;
 pub mod groups;
 pub mod impersonation;
 pub mod invitation_acceptances;
+pub mod navigation;
 pub mod notification_preferences;
 pub mod notification_reads;
 pub mod notification_retries;

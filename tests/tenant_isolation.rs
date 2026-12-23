@@ -336,10 +336,7 @@ async fn lists_show_only_the_current_organization(app: Application) -> laravel::
         .await
         .assert_inertia()
         .has_count("notifications", 0);
-    page("/dashboard")
-        .await
-        .assert_inertia()
-        .equals("unread_notifications", 0);
+    page("/navigation").await.assert_json_path("unread_notifications", 0);
     page("/users")
         .await
         .assert_inertia()

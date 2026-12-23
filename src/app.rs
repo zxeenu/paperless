@@ -62,9 +62,10 @@ pub fn configure() -> ApplicationBuilder {
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
         })
-        .with_routing(|routing, _| {
+        .with_routing(|routing, config| {
+            let platform = config.section::<Domains>().platform.clone();
             routing
-                .web(routes::web::routes)
+                .web(move |route| routes::web::routes(route, &platform))
                 .api(routes::api::routes)
                 .channels(routes::channels::routes)
                 .health("/up");
