@@ -223,6 +223,31 @@ fn replace(app: &Application, running: &Running, by: &User, participant_id: Uuid
 }
 
 #[laravel::test]
+async fn a_signatory_is_never_removed_without_a_reason(app: Application) -> laravel::Result<()> {
+    let running = running_workflow().await?;
+    let second = participant(&running, &running.second).await?;
+
+    for reason in [json!(null), json!(""), json!("   ")] {
+        app.delete(format!("/workflows/{}/signatories/{}", running.workflow.id, second.id))
+            .header("Host", &running.tenant.domain)
+            .acting_as(&running.admin)
+            .json(json!({ "reason": reason }))
+            .await
+            .assert_invalid(&["reason"]);
+    }
+
+    assert!(
+        DocumentWorkflowParticipant::find_or_fail(second.id)
+            .await?
+            .deleted_at
+            .is_none()
+    );
+    assert!(!notified(&running.second, NotificationType::SignatoriesChanged).await?);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_last_one_a_level_waits_for_is_replaced_not_removed(app: Application) -> laravel::Result<()> {
     let running = running_workflow().await?;
     let newcomer = member_of(&running.tenant, "Nia New").await?;

@@ -1,4 +1,5 @@
 import {
+    Avatar,
     alpha,
     Badge,
     type CSSVariablesResolver,
@@ -92,6 +93,8 @@ export const theme = createTheme({
                 root: props.size === "lg" || props.size === "xl" ? "phone-full-screen" : "",
             }),
         }),
+        // Brand-tinted initials: Mantine's grey circle vanished against the cream header.
+        Avatar: Avatar.extend({ defaultProps: { color: "forest" } }),
         // One look for every "nothing here": small, its icon dimmed with no circle behind it.
         EmptyState: EmptyState.extend({ defaultProps: { size: "sm" } }),
         // Sentence case: capitals shout from every row, and Thaana has none to match them.

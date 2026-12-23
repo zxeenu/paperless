@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Your initials next to your name at the top of the page are easy to see again in light mode, on a green circle.
 - Your settings page no longer shows a greyed-out "Save changes" button under each section; each form keeps its own save button.
 - When saving who needs approval to recall a workflow, the form now tells you under the member list why it couldn't save, such as when no one is chosen.
 - Search finds pages too: type part of a page's name, such as Users or Notifications, to go straight there, or use Go to a page at the top of the sidebar.

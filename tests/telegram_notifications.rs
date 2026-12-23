@@ -130,6 +130,48 @@ async fn people_connect_telegram_with_a_code_from_the_bot(app: Application) -> l
 }
 
 #[laravel::test(app = with_bot)]
+async fn five_wrong_codes_need_a_new_one(app: Application) -> laravel::Result<()> {
+    feature::fake(features::telegram, true);
+    let tenant = Tenant::factory().create().await?;
+    let ada = member_of(&tenant).await?;
+    let post = |path: &str| app.post(path).header("Host", &tenant.domain).acting_as(&ada);
+    let verify = |code: &str| post("/settings/telegram/verification").json(json!({ "code": code }));
+
+    post("/settings/telegram")
+        .json(json!({ "username": "@Ada_Lovelace" }))
+        .await
+        .assert_redirect();
+    let account = TelegramAccount::for_user(ada.id).await?.expect("a connection");
+    let http = client::fake().with(
+        "api.telegram.org/*/getUpdates",
+        started(&account.start_token, "ada_lovelace"),
+    );
+    post("/settings/telegram/code").await.assert_redirect();
+    let code = sent_code(&http);
+    let wrong = if code == "000000" { "111111" } else { "000000" };
+
+    for _ in 0..5 {
+        verify(wrong).await.assert_invalid(&["code"]);
+    }
+    verify(&code)
+        .await
+        .assert_invalid_messages(&[("code", "Too many wrong codes. Send a new one.")]);
+
+    let http = client::fake().with(
+        "api.telegram.org/*/getUpdates",
+        started(&account.start_token, "ada_lovelace"),
+    );
+    post("/settings/telegram/code").await.assert_redirect();
+    verify(&sent_code(&http)).await.assert_redirect();
+    assert_eq!(
+        TelegramAccount::for_user(ada.id).await?.expect("a connection").status(),
+        TelegramConnection::Connected
+    );
+
+    Ok(())
+}
+
+#[laravel::test(app = with_bot)]
 async fn only_the_named_account_gets_the_code(app: Application) -> laravel::Result<()> {
     feature::fake(features::telegram, true);
     let tenant = Tenant::factory().create().await?;

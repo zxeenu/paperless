@@ -2,6 +2,8 @@
 #![allow(clippy::disallowed_methods)]
 
 use app::models::{Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User};
+use app::notifications::NotificationEmail;
+use laravel::mail;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -176,6 +178,31 @@ async fn names_from_the_console_are_cleaned_too(app: Application) -> laravel::Re
         .await
         .assert_failed();
     assert!(!Tenant::query().filter(Tenant::slug.eq("empty")).exists().await?);
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::production)]
+async fn the_development_setup_refuses_to_run_in_production(app: Application) -> laravel::Result<()> {
+    // It makes accounts whose password is `password`.
+    app.command("setup:fresh:dev")
+        .await
+        .assert_exit_code(1)
+        .assert_error_output_contains("use `setup:fresh:prod` in production");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_console_sends_a_test_email(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+
+    app.command("mail:test ops@paperless.test")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Sent to ops@paperless.test.");
+
+    mail.assert_sent_times::<NotificationEmail>(1);
 
     Ok(())
 }

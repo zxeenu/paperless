@@ -66,6 +66,39 @@ pub fn app_with_reverb() -> Application {
     configure_with_reverb().create()
 }
 
+/// The platform domain of [`production`].
+pub const PRODUCTION_PLATFORM: &str = "platform.paperless.test";
+
+/// The SQLite file [`production`] uses, for a test that needs tables to migrate and then delete.
+pub fn production_database() -> std::path::PathBuf {
+    std::env::temp_dir().join(format!("paperless-production-{}.sqlite", std::process::id()))
+}
+
+/// An application configured as production, for what must behave differently there. Not
+/// [`configure`]: the framework refuses to refresh a database outside `testing`.
+pub fn production() -> Application {
+    let database = format!("sqlite://{}?mode=rwc", production_database().display());
+
+    crate::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("APP_ENV", "production"),
+            ("DB_CONNECTION", "sqlite"),
+            ("DATABASE_URL", database.as_str()),
+            ("APP_URL", "https://platform.paperless.test"),
+            ("PLATFORM_DOMAIN", PRODUCTION_PLATFORM),
+            ("TRUSTED_EXTERNAL_DOMAINS", "paperless.test"),
+            // Long enough for production, which refuses to start with a short one.
+            ("RUSTFS_WEBHOOK_TOKEN", "paperless-test-webhook-token-for-production"),
+            ("AWS_BUCKET", "paperless-test"),
+            ("CACHE_STORE", "memory"),
+            ("SESSION_DRIVER", "memory"),
+            ("BROADCAST_CONNECTION", "discard"),
+            ("OTEL_SDK_DISABLED", "true"),
+        ])
+        .create()
+}
+
 pub fn configure_with_reverb() -> ApplicationBuilder {
     configure().with_envs([
         ("BROADCAST_CONNECTION", "reverb"),
