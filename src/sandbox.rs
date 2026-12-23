@@ -1,7 +1,7 @@
 //! Parsing untrusted files in a separate, limited process. The queue worker never parses an
 //! uploaded file itself: it runs this binary as `paperless sandbox:inspect <kind>`, which reads the
-//! file on stdin, checks it, and answers on stdout, as `paperless sandbox:clean` to strip a PDF's
-//! active content, and as `paperless sandbox:sign` to make a signed copy from the original PDF and
+//! file on stdin, checks it, and answers on stdout, as `paperless sandbox:document` to check an
+//! uploaded PDF and strip its active content in one go, and as `paperless sandbox:sign` to make a signed copy from the original PDF and
 //! the signature images. The child gets no environment (so
 //! no secrets), a cap on memory, CPU time and open files, and is killed if it runs too long. Any
 //! way it fails to answer counts as a damaged file, never as a good one, and as a failed signing.
@@ -25,7 +25,7 @@ use crate::signing::{self, TrailPages, stamp::Stamp};
 /// The child's subcommands. They run before the app is configured.
 pub const COMMAND: &str = "sandbox:inspect";
 pub const SIGN_COMMAND: &str = "sandbox:sign";
-pub const CLEAN_COMMAND: &str = "sandbox:clean";
+pub const DOCUMENT_COMMAND: &str = "sandbox:document";
 
 /// What a file that couldn't be checked is refused as.
 pub const DAMAGED: &str = "is damaged and can't be opened";
@@ -97,12 +97,21 @@ struct ReceivedSigning {
     image_lengths: Vec<usize>,
 }
 
-/// What `sandbox:clean` answers: this as one line of JSON, then the cleaned PDF when there's no
-/// error.
+/// What `sandbox:document` answers: this as one line of JSON, then the cleaned PDF when it was
+/// neither refused nor failed to clean.
 #[derive(Serialize, Deserialize)]
-struct CleaningAnswer {
+struct DocumentAnswer {
+    refusal: Option<String>,
     error: Option<String>,
     removed: Vec<Removed>,
+}
+
+/// An uploaded document after [`Inspector::check_document`].
+pub enum CheckedDocument {
+    /// Why it can't be a document.
+    Refused(String),
+    /// It can, and this is it without its active content.
+    Cleaned(Cleaned),
 }
 
 /// What `sandbox:sign` answers: this as one line of JSON, then the signed PDF when there's no
@@ -192,7 +201,7 @@ pub fn run_child(args: &[String]) -> Option<ExitCode> {
     let answer: fn(&[String], &[u8]) -> Option<Vec<u8>> = match args.get(1).map(String::as_str) {
         Some(COMMAND) => inspect_answer,
         Some(SIGN_COMMAND) => sign_answer,
-        Some(CLEAN_COMMAND) => clean_answer,
+        Some(DOCUMENT_COMMAND) => document_answer,
         _ => return None,
     };
 
@@ -221,12 +230,19 @@ fn inspect_answer(args: &[String], bytes: &[u8]) -> Option<Vec<u8>> {
     .ok()
 }
 
-fn clean_answer(_args: &[String], bytes: &[u8]) -> Option<Vec<u8>> {
-    let (error, removed, pdf) = match active_content::clean(bytes) {
-        Ok(cleaned) => (None, cleaned.removed, cleaned.pdf),
-        Err(error) => (Some(error.to_string()), Vec::new(), Vec::new()),
+fn document_answer(_args: &[String], bytes: &[u8]) -> Option<Vec<u8>> {
+    let answer = |refusal, error, removed| DocumentAnswer {
+        refusal,
+        error,
+        removed,
     };
-    framed(&CleaningAnswer { error, removed }, pdf)
+    if let Some(refusal) = refusal(Kind::Pdf, bytes) {
+        return framed(&answer(Some(refusal), None, Vec::new()), Vec::new());
+    }
+    match active_content::clean(bytes) {
+        Ok(cleaned) => framed(&answer(None, None, cleaned.removed), cleaned.pdf),
+        Err(error) => framed(&answer(None, Some(error.to_string()), Vec::new()), Vec::new()),
+    }
 }
 
 fn sign_answer(_args: &[String], bytes: &[u8]) -> Option<Vec<u8>> {
@@ -385,32 +401,47 @@ impl Inspector {
         }
     }
 
-    /// `pdf` without its active content (see [`active_content::clean`]), made in the
-    /// child. A child that gives no answer is an error, so the upload is tried
-    /// again rather than kept with its active content.
-    pub async fn clean(&self, pdf: &[u8]) -> laravel::Result<Cleaned> {
+    /// Checks an uploaded document the way [`inspect`](Self::inspect) checks a PDF and, if it
+    /// passes, strips its active content (see [`active_content::clean`]), in one child that
+    /// parses it once and has twice the time. A child that's killed, runs out of time or crashes
+    /// refuses it as [`DAMAGED`], so it's never kept with its active content; one that can't be
+    /// started, or a PDF that passed but couldn't be cleaned, is an error, so the job is retried.
+    pub async fn check_document(&self, pdf: &[u8]) -> laravel::Result<CheckedDocument> {
         if matches!(self.mode, Mode::InPlace) {
-            return active_content::clean(pdf);
+            return Ok(match refusal(Kind::Pdf, pdf) {
+                Some(reason) => CheckedDocument::Refused(reason),
+                None => CheckedDocument::Cleaned(active_content::clean(pdf)?),
+            });
         }
 
-        let failed = || laravel::Error::msg("The sandbox gave no answer while removing the PDF's active content.");
         let most = 2 * pdf.len() as u64 + MAX_SIGNED_GROWTH_BYTES;
-        let answer = self.run(&[CLEAN_COMMAND], pdf, most).await?.ok_or_else(failed)?;
-        let (header, pdf) = split_answer::<CleaningAnswer>(answer).ok_or_else(failed)?;
-        if let Some(error) = header.error {
-            return Err(laravel::Error::msg(error));
-        }
+        let answer = self
+            .run_for(&[DOCUMENT_COMMAND], pdf, most, 2)
+            .await?
+            .and_then(split_answer::<DocumentAnswer>);
+        let Some((header, cleaned)) = answer else {
+            tracing::warn!("The upload sandbox failed on a document; refusing it");
+            return Ok(CheckedDocument::Refused(DAMAGED.to_string()));
+        };
 
-        Ok(Cleaned {
-            pdf,
-            removed: header.removed,
-        })
+        match (header.refusal, header.error) {
+            (Some(reason), _) => Ok(CheckedDocument::Refused(reason)),
+            (None, Some(error)) => Err(laravel::Error::msg(error)),
+            (None, None) => Ok(CheckedDocument::Cleaned(Cleaned {
+                pdf: cleaned,
+                removed: header.removed,
+            })),
+        }
+    }
+
+    async fn run(&self, args: &[&str], input: &[u8], most: u64) -> laravel::Result<Option<Vec<u8>>> {
+        self.run_for(args, input, most, 1).await
     }
 
     /// Runs the child with `args`, sends it `input` and returns what it answered, up to
-    /// `most` bytes. `None` when it's killed, runs out of time, crashes or exits with a failure;
-    /// an error when it can't be started.
-    async fn run(&self, args: &[&str], input: &[u8], most: u64) -> laravel::Result<Option<Vec<u8>>> {
+    /// `most` bytes, giving it `turns` times the configured time. `None` when it's killed, runs
+    /// out of time, crashes or exits with a failure; an error when it can't be started.
+    async fn run_for(&self, args: &[&str], input: &[u8], most: u64, turns: u32) -> laravel::Result<Option<Vec<u8>>> {
         let Mode::Process {
             binary,
             memory_bytes,
@@ -428,6 +459,7 @@ impl Inspector {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .kill_on_drop(true);
+        let time = *time * turns;
         limit(&mut command, *memory_bytes, time.as_secs().max(1));
 
         let mut child = command.spawn().map_err(|error| {
@@ -449,7 +481,7 @@ impl Inspector {
             read.map(|_| answer)
         };
 
-        let answer = match tokio::time::timeout(*time, run).await {
+        let answer = match tokio::time::timeout(time, run).await {
             Ok(Ok(answer)) => answer,
             Ok(Err(_)) | Err(_) => {
                 let _ = child.kill().await;
@@ -458,7 +490,7 @@ impl Inspector {
             }
         };
 
-        match tokio::time::timeout(*time, child.wait()).await {
+        match tokio::time::timeout(time, child.wait()).await {
             Ok(Ok(status)) if status.success() => Ok(Some(answer)),
             status => {
                 let _ = child.kill().await;

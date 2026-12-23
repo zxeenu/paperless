@@ -701,7 +701,7 @@ Every upload (documents, signatures and logos) is scanned by ClamAV before anyon
 
 ### Upload sandbox
 
-Uploaded PDFs, signatures and logos are opened in a separate process, never in the queue worker itself: the app runs its own binary as `paperless sandbox:inspect` to check them, as `paperless sandbox:clean` to strip a PDF's scripts, automatic actions and attached files, and as `paperless sandbox:sign` to make signed copies, with no environment (so no secrets) and limits on memory and CPU time. A crafted file that crashes the parser, uses too much memory or takes too long is refused as damaged, and the worker carries on.
+Uploaded PDFs, signatures and logos are opened in a separate process, never in the queue worker itself: the app runs its own binary as `paperless sandbox:inspect` to check signatures and logos, as `paperless sandbox:document` to check an uploaded PDF and strip its scripts, automatic actions and attached files in one go, and as `paperless sandbox:sign` to make signed copies, with no environment (so no secrets) and limits on memory and CPU time. A crafted file that crashes the parser, uses too much memory or takes too long is refused as damaged, and the worker carries on.
 
 - `UPLOAD_SANDBOX_MEMORY_MB` (default 1024, at least 256): the most memory one check or signing may use. Raise it if large, legitimate PDFs are refused as damaged or fail to sign.
 - `UPLOAD_SANDBOX_SECONDS` (default 30): the most CPU time, and the longest wall-clock time, one check or signing may take.

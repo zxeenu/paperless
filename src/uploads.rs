@@ -25,7 +25,7 @@ use crate::malware::{Scan, Scanner, Verdict};
 use crate::messages::Message;
 use crate::models::{Document, DocumentKind, DynamicPlatformConfig, NotificationType, ScanStatus, UserLog};
 use crate::notifications::{Notification, notify};
-use crate::sandbox::{Inspector, Kind};
+use crate::sandbox::{CheckedDocument, Inspector, Kind};
 use serde_json::json;
 
 /// Why a file whose bytes no longer match its hash is refused.
@@ -222,11 +222,12 @@ async fn inspect(document: &Document, key: &str, sha256: &str) -> laravel::Resul
         return Ok(Inspection::Refused(CHANGED.to_string()));
     }
 
-    let inspector = laravel::resolve::<Inspector>().await?;
-    if let Some(reason) = inspector.inspect(Kind::Pdf, &bytes).await? {
-        return Ok(Inspection::Refused(reason));
-    }
-    Ok(Inspection::Passed(Some(inspector.clean(&bytes).await?)))
+    Ok(
+        match laravel::resolve::<Inspector>().await?.check_document(&bytes).await? {
+            CheckedDocument::Refused(reason) => Inspection::Refused(reason),
+            CheckedDocument::Cleaned(cleaned) => Inspection::Passed(Some(cleaned)),
+        },
+    )
 }
 
 /// Replaces the stored file with its cleaned copy, if there is one, and returns the size and hash

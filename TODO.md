@@ -128,6 +128,7 @@ Organizations choose extra languages, Dhivehi first; that one setting allows nam
 - [ ] **Translation:**
     - [ ] A glossary of the key terms (approval, recall, audit trail, signatory, level…).
     - [ ] Reviewed by a native speaker familiar with official and government Dhivehi: the interface (`resources/js/i18n/dv/`) and the server's messages, emails and notifications (`resources/lang/dv/`), both first drafts.
+    - [ ] Look more closely at the newest approximations, written without a speaker: the sign-up code errors (`registration.codeHasExpired`, `tooManyWrongCodes`, `codeIsntRight`), the sign-in links notice (`auth.signInListOnItsWay`) and the optional text box caption (`workflows:pdfSignaturePlacement.textOptional`).
 - [ ] **Checks and decisions:**
     - [ ] Mixed Dhivehi and English text (names, numbers) through the input cleaning: `text::clean_line` drops format characters, LRM and RLM among them, so check that doesn't scramble the order they display in.
     - [ ] Turn it on for one pilot organization first, and use their feedback to choose what to translate next.

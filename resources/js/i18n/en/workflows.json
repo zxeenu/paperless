@@ -254,6 +254,7 @@
         "dateSigned": "Date signed ({{organizationZone}})",
         "dateSignedUtc": "Date signed (UTC)",
         "text": "Text",
+        "textOptional": "Text (optional)",
         "small": "Small",
         "medium": "Medium",
         "large": "Large",

@@ -31,8 +31,6 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import type Konva from "konva";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import * as pdfjs from "pdfjs-dist";
-import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min?url";
 import type { RenderTask } from "pdfjs-dist/types/src/display/api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -46,12 +44,11 @@ import {
     Transformer,
 } from "react-konva";
 import { ActionMenuItems, type ActionSection } from "@/components/ActionMenu";
+import { usePdfDocument } from "@/hooks/use-pdf-document";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import i18n from "@/i18n";
 import { documentFileUrl } from "@/lib/documents";
 import type { components } from "@/types/api";
-
-pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 interface PlacementSignatory {
     id: string;
@@ -220,7 +217,6 @@ export default function PdfSignaturePlacement({
 }: PdfSignaturePlacementProps) {
     const { t } = useTranslation("workflows");
 
-    const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
     const [pageNumber, setPageNumber] = useState(1);
     const [pageDimensions, setPageDimensions] = useState<PageDimensions | null>(null);
     const [pageCanvas, setPageCanvas] = useState<HTMLCanvasElement | null>(null);
@@ -239,7 +235,9 @@ export default function PdfSignaturePlacement({
     /** What a placed box says it is, under its signatory's name. */
     const boxCaption = (field: SignatureField) => {
         if (field.type !== "text") return boxType(field.type).label;
-        return field.required ? "Text" : "Text (optional)";
+        return field.required
+            ? t("pdfSignaturePlacement.text")
+            : t("pdfSignaturePlacement.textOptional");
     };
     // Choosing someone else starts again with a signature box, the one everybody needs.
     const [newBoxTypeFor, setNewBoxTypeFor] = useState(selectedSignatory);
@@ -248,7 +246,11 @@ export default function PdfSignaturePlacement({
         setNewBoxType("signature");
     }
     const newBox = BOX_SIZES[newBoxSize];
-    const [pointerPosition, setPointerPosition] = useState<{ x: number; y: number } | null>(null);
+    // The new-box preview follows the pointer by moving its Konva node, so moving the mouse
+    // doesn't re-render every box; state only changes as it appears and goes.
+    const pointer = useRef<{ x: number; y: number } | null>(null);
+    const previewRef = useRef<Konva.Group>(null);
+    const [previewShown, setPreviewShown] = useState(false);
     const [containerWidth, setContainerWidth] = useState(640);
     // While the panes are resized the current bitmap is stretched; the sharp re-render waits
     // until the width settles.
@@ -279,10 +281,15 @@ export default function PdfSignaturePlacement({
         retry: 1,
     });
 
+    const { pdf, error: loadError } = usePdfDocument(
+        pdfQuery.data,
+        t("pdfSignaturePlacement.thePdfCouldNot"),
+    );
     const preparationError = pdfQuery.error;
 
     const error =
         renderError ??
+        loadError ??
         (preparationError instanceof Error
             ? preparationError.message
             : preparationError
@@ -317,45 +324,14 @@ export default function PdfSignaturePlacement({
         return () => observer.disconnect();
     }, []);
 
+    // A new document starts again on its first page.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the document changes.
     useEffect(() => {
-        const pdfData = pdfQuery.data;
-
-        setPdf(null);
         setPageCanvas(null);
         setPageDimensions(null);
         setPageNumber(1);
         setRenderError(null);
-
-        if (!pdfData) return;
-
-        let cancelled = false;
-
-        const loadingTask = pdfjs.getDocument({
-            data: new Uint8Array(pdfData.slice(0)),
-        });
-
-        loadingTask.promise
-            .then((loadedPdf) => {
-                if (cancelled) return;
-
-                setPdf(loadedPdf);
-                setRenderError(null);
-            })
-            .catch((loadError: unknown) => {
-                if (cancelled) return;
-
-                setRenderError(
-                    loadError instanceof Error
-                        ? loadError.message
-                        : t("pdfSignaturePlacement.thePdfCouldNot"),
-                );
-            });
-
-        return () => {
-            cancelled = true;
-            void loadingTask.destroy();
-        };
-    }, [pdfQuery.data, t]);
+    }, [pdf]);
 
     useEffect(() => {
         let cancelled = false;
@@ -508,20 +484,41 @@ export default function PdfSignaturePlacement({
         ],
     );
 
+    /** Where the preview's corner goes to centre it on `position`, kept on the page. */
+    const previewPosition = useCallback(
+        (position: { x: number; y: number }) => {
+            const width = pageWidth * newBox.width;
+            const height = pageHeight * newBox.height;
+
+            return {
+                x: clamp(position.x - width / 2, 0, pageWidth - width),
+                y: clamp(position.y - height / 2, 0, pageHeight - height),
+            };
+        },
+        [pageWidth, pageHeight, newBox.width, newBox.height],
+    );
+
     const handleStagePointerMove = useCallback(
         (event: Konva.KonvaEventObject<MouseEvent>) => {
             if (cursorMode === "select") return;
 
-            const stage = event.target.getStage();
-            const position = stage?.getPointerPosition();
+            const position = event.target.getStage()?.getPointerPosition();
+            if (!position) return;
 
-            setPointerPosition(position ?? null);
+            pointer.current = position;
+            const preview = previewRef.current;
+            if (preview) {
+                preview.position(previewPosition(position));
+                preview.getLayer()?.batchDraw();
+            }
+            setPreviewShown(true);
         },
-        [cursorMode],
+        [cursorMode, previewPosition],
     );
 
     const handleStagePointerLeave = useCallback(() => {
-        setPointerPosition(null);
+        pointer.current = null;
+        setPreviewShown(false);
     }, []);
 
     const deleteSelectedField = useCallback(() => {
@@ -558,7 +555,8 @@ export default function PdfSignaturePlacement({
 
     useEffect(() => {
         if (cursorMode !== "select") setSelectedFieldId(null);
-        setPointerPosition(null);
+        pointer.current = null;
+        setPreviewShown(false);
     }, [cursorMode]);
 
     const updateField = useCallback(
@@ -1269,21 +1267,13 @@ export default function PdfSignaturePlacement({
                                 })}
 
                                 {cursorMode !== "select" &&
-                                    pointerPosition &&
+                                    previewShown &&
+                                    pointer.current &&
                                     selectedSignatoryDetails &&
                                     (() => {
                                         const width = pageWidth * newBox.width;
                                         const height = pageHeight * newBox.height;
-                                        const x = clamp(
-                                            pointerPosition.x - width / 2,
-                                            0,
-                                            pageWidth - width,
-                                        );
-                                        const y = clamp(
-                                            pointerPosition.y - height / 2,
-                                            0,
-                                            pageHeight - height,
-                                        );
+                                        const { x, y } = previewPosition(pointer.current);
                                         const scope =
                                             cursorMode === "add-all"
                                                 ? t("pdfSignaturePlacement.allPages", {
@@ -1292,7 +1282,12 @@ export default function PdfSignaturePlacement({
                                                 : t("pdfSignaturePlacement.thisPageOnly");
 
                                         return (
-                                            <KonvaGroup listening={false} x={x} y={y}>
+                                            <KonvaGroup
+                                                ref={previewRef}
+                                                listening={false}
+                                                x={x}
+                                                y={y}
+                                            >
                                                 <Rect
                                                     width={width}
                                                     height={height}

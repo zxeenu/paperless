@@ -103,6 +103,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- An uploaded document is checked and stripped of active content by one sandbox child, `paperless sandbox:document` (`Inspector::check_document`, `CheckedDocument`), instead of `sandbox:inspect pdf` then `sandbox:clean`: the PDF is parsed once, and the child gets twice `UPLOAD_SANDBOX_SECONDS`. A child that gives no answer now refuses the upload as damaged instead of retrying the job; `sandbox:clean` is gone.
+- Placing signature boxes no longer re-renders the whole placement view on every mouse move: the new-box preview follows the pointer by moving its Konva node. Both PDF views open documents through `usePdfDocument`, which sets up the pdf.js worker once.
+- The sign-up email code's errors, the sign-in links notice and the optional text box caption are translated (`registration.codeHasExpired`, `tooManyWrongCodes`, `codeIsntRight`, `auth.signInListOnItsWay`, `pdfSignaturePlacement.textOptional`), with approximate Dhivehi to review (`TODO.md`).
 - The platform admin routes (`group = Platform`) are registered on the platform domain with `route.domain(...)`, so on any other host they don't exist and the router answers `404` before sessions, sign-in or other middleware; the `is_platform_domain` middleware is gone. `routes::web::routes` takes the platform domain from the config `with_routing` passes it.
 - The sidebar's permission flags (`can_view_users` … `can_manage_notifications`), `show_folders` and the bell's `unread_notifications` move from shared page props to `GET /navigation` (`navigation_query`), which the frontend reads with React Query (`useNavigation`, kept 30 seconds, refetched after any non-GET Inertia visit and on window focus); page loads no longer look up permissions, the unread count or the folders setting. The bell's count lives in that cache (`useSetUnreadNotifications`). Until it loads, on a tab's first page, the sidebar shows skeleton links (`NavigationSkeleton`).
 - Shared page props are lazy (`HandleInertiaRequests`): redirects and JSON answers no longer load them, and a page render loads them once, after its handler, so they reflect what the request just changed (an unread count after marking read, say).
@@ -278,6 +281,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Removed
 
+- The disabled "Save changes" button under each section of the Settings page (`Section`, `settings:index.saveChanges`); each form saves itself.
 - The scaffold leftovers `example_middleware`, `ExampleEvent` and its listener, the unused `ensure_trusted_external_domain` middleware, and the unread `Sentry` config section.
 - The `inspire` starter command.
 - Organization admins can no longer change members' accounts: `PATCH /users/{user}`, `POST /users/{user}/password-reset`, `POST /users/{user}/password-reset-link` and `DELETE /users/{user}/two-factor` are gone, with `UserPolicy::update_member` and `can` and `two_factor` on the Users page's members. With only `users.manage`, they let someone reset a more privileged member's account and sign in as them. The platform's own routes stay; members who lose both their phone and their recovery codes now need a platform admin.

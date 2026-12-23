@@ -37,14 +37,14 @@ pub async fn handler(session: Session, form: ValidRequest<VerifyRegistration>) -
     }
 
     let problem = if pending.code_has_expired() {
-        Some("This code has expired. Send a new one.")
+        Some(crate::tr!("registration.codeHasExpired"))
     } else if !pending.may_try_code().await? {
-        Some("Too many wrong codes. Send a new one.")
+        Some(crate::tr!("registration.tooManyWrongCodes"))
     } else {
         let code: String = form.code.chars().filter(char::is_ascii_digit).collect();
         let hash = PasswordHash::from(pending.code_hash.as_str());
 
-        (!hash::check(&code, &hash).await).then_some("That code isn't right. Check the email and try again.")
+        (!hash::check(&code, &hash).await).then(|| crate::tr!("registration.codeIsntRight"))
     };
 
     if let Some(problem) = problem {

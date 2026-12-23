@@ -254,6 +254,7 @@
         "dateSigned": "ސޮއިކުރި ތާރީޚު ({{organizationZone}})",
         "dateSignedUtc": "ސޮއިކުރި ތާރީޚު (UTC)",
         "text": "ލިޔުން",
+        "textOptional": "ލިޔުން (ލާޒިމެއް ނޫން)",
         "small": "ކުޑަ",
         "medium": "މެދު",
         "large": "ބޮޑު",

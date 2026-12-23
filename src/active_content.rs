@@ -3,7 +3,7 @@
 //! signed copy's recipients, whose software may run all of it. Links (`/URI` on a link) stay:
 //! readers ask before following one, and they're common in contracts.
 //!
-//! Parses untrusted PDFs, so it runs in the sandbox (`sandbox:clean`, and `sandbox:sign` through
+//! Parses untrusted PDFs, so it runs in the sandbox (`sandbox:document`, and `sandbox:sign` through
 //! [`crate::signing::render`]), never on its own in the worker.
 
 use std::collections::{BTreeSet, HashMap, HashSet};

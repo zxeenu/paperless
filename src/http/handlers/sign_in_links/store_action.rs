@@ -67,8 +67,5 @@ pub async fn handler(domains: Section<Domains>, form: ValidRequest<FindOrganizat
         }
     }
 
-    Ok(redirect!(create_page::handler).with(
-        "status",
-        "If that email belongs to an account, a list of where to sign in is on its way.",
-    ))
+    Ok(redirect!(create_page::handler).with("status", crate::tr!("auth.signInListOnItsWay")))
 }

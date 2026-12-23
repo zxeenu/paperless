@@ -5,7 +5,6 @@ import {
     Badge,
     Box,
     Button,
-    Divider,
     Group,
     Paper,
     PasswordInput,
@@ -218,8 +217,6 @@ function Section({
     description: string;
     children: ReactNode;
 }) {
-    const { t } = useTranslation("settings");
-
     return (
         <Paper withBorder radius="sm" p="md" mt="md">
             <Stack gap="md">
@@ -231,14 +228,6 @@ function Section({
                 </Box>
 
                 {children}
-
-                <Divider />
-
-                <Group justify="flex-end">
-                    <Button size="sm" disabled>
-                        {t("index.saveChanges")}
-                    </Button>
-                </Group>
             </Stack>
         </Paper>
     );

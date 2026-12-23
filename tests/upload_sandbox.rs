@@ -5,7 +5,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::time::Duration;
 
 use app::active_content;
-use app::sandbox::{DAMAGED, Inspector, Kind};
+use app::sandbox::{CheckedDocument, DAMAGED, Inspector, Kind};
 use app::signing::TrailPages;
 use app::signing::audit_trail::{Entry, Section, Trail};
 use app::signing::fonts;
@@ -63,17 +63,26 @@ async fn the_child_checks_each_kind_of_file(_app: Application) -> laravel::Resul
 }
 
 #[laravel::test]
-async fn the_child_strips_active_content(_app: Application) -> laravel::Result<()> {
-    let cleaned = sandbox().clean(&pdf_with_active_content()).await?;
+async fn one_child_checks_a_document_and_strips_its_active_content(_app: Application) -> laravel::Result<()> {
+    let checked = |document: Vec<u8>| async move { sandbox().check_document(&document).await };
 
+    let CheckedDocument::Cleaned(cleaned) = checked(pdf_with_active_content()).await? else {
+        panic!("a PDF with active content passes, cleaned");
+    };
     assert_eq!(cleaned.removed.len(), 4);
     let saved = lopdf::Document::load_mem(&cleaned.pdf).expect("the cleaned copy opens");
     assert!(active_content::find(&saved).is_empty());
-    assert!(sandbox().clean(&pdf()).await?.removed.is_empty());
+    assert!(matches!(checked(pdf()).await?, CheckedDocument::Cleaned(cleaned) if cleaned.removed.is_empty()));
 
-    // A child that gives no answer is an error, never the file kept as it was.
+    // What isn't a PDF is refused before anything is cleaned.
+    assert!(matches!(checked(b"hello".to_vec()).await?, CheckedDocument::Refused(_)));
+
+    // A child that gives no answer refuses the file, never keeps it as it was.
     let silent = Inspector::process(stand_in("silent", "exit 0"), 512 * MB, Duration::from_secs(1));
-    assert!(silent.clean(&pdf_with_active_content()).await.is_err());
+    assert!(matches!(
+        silent.check_document(&pdf_with_active_content()).await?,
+        CheckedDocument::Refused(reason) if reason == DAMAGED
+    ));
 
     Ok(())
 }

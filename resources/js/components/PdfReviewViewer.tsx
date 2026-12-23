@@ -1,14 +1,10 @@
 import { ActionIcon, Alert, Box, Group, Paper, Skeleton, Text } from "@mantine/core";
 import { IconAlertCircle, IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
-import type { PDFDocumentProxy } from "pdfjs-dist";
-import * as pdfjs from "pdfjs-dist";
-import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min?url";
 import type { RenderTask } from "pdfjs-dist/types/src/display/api";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { useTranslation } from "react-i18next";
-
-pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+import { usePdfDocument } from "@/hooks/use-pdf-document";
 
 interface ReviewBox {
     id: string;
@@ -42,9 +38,10 @@ export default function PdfReviewViewer<Placed extends ReviewBox>({
     const containerRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [width, setWidth] = useState(0);
-    const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
+    const { pdf, error: loadError } = usePdfDocument(url, t("pdfReviewViewer.thePdfCouldNot"));
     const [aspect, setAspect] = useState<number | null>(null);
-    const [error, setError] = useState<string | null>(null);
+    const [pageError, setPageError] = useState<string | null>(null);
+    const error = loadError ?? pageError;
 
     useEffect(() => {
         const element = containerRef.current;
@@ -61,34 +58,8 @@ export default function PdfReviewViewer<Placed extends ReviewBox>({
     }, []);
 
     useEffect(() => {
-        let cancelled = false;
-        const loadingTask = pdfjs.getDocument({ url });
-
-        setPdf(null);
-        setError(null);
-
-        loadingTask.promise
-            .then((loaded) => {
-                if (!cancelled) setPdf(loaded);
-            })
-            .catch((loadError: unknown) => {
-                if (!cancelled) {
-                    setError(
-                        loadError instanceof Error
-                            ? loadError.message
-                            : t("pdfReviewViewer.thePdfCouldNot"),
-                    );
-                }
-            });
-
-        return () => {
-            cancelled = true;
-            void loadingTask.destroy();
-        };
-    }, [url, t]);
-
-    useEffect(() => {
         const canvas = canvasRef.current;
+        setPageError(null);
         if (!pdf || !canvas || width === 0) return;
 
         let cancelled = false;
@@ -120,7 +91,7 @@ export default function PdfReviewViewer<Placed extends ReviewBox>({
                 )
                     return;
 
-                setError(t("pdfReviewViewer.thisPageCouldNot"));
+                setPageError(t("pdfReviewViewer.thisPageCouldNot"));
             });
 
         return () => {
