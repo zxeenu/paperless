@@ -104,6 +104,19 @@ pub struct DocumentWorkflowParticipant {
 }
 
 impl DocumentWorkflowParticipant {
+    /// The workflow's signatories, at any level, leaving out removed ones.
+    pub fn of_workflow(workflow: &DocumentWorkflow) -> laravel::db::Builder<Self> {
+        let levels = DocumentWorkflowLevel::scoped(workflow.tenant_id)
+            .filter(
+                DocumentWorkflowLevel::document_workflow_id.eq(workflow.id)
+                    & DocumentWorkflowLevel::deleted_at.is_null(),
+            )
+            .select_column(DocumentWorkflowLevel::id);
+
+        Self::scoped(workflow.tenant_id)
+            .filter(Self::document_workflow_level_id.is_in(levels) & Self::deleted_at.is_null())
+    }
+
     /// Whether they're still to decide: they haven't, and weren't removed.
     pub fn is_undecided(&self) -> bool {
         self.status == ParticipantStatus::Pending && self.deleted_at.is_none()
@@ -129,10 +142,7 @@ impl DocumentWorkflowParticipant {
     /// can are left out.
     pub async fn cant_sign(tenant_id: uuid::Uuid, users: &[&User]) -> laravel::Result<HashMap<uuid::Uuid, CantSign>> {
         let user_ids: Vec<uuid::Uuid> = users.iter().map(|user| user.id).collect();
-        let members = TenantUser::query()
-            .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.is_in(&user_ids))
-            .pluck(TenantUser::user_id)
-            .await?;
+        let members = TenantUser::members_among(tenant_id, &user_ids).await?;
 
         Ok(users
             .iter()
@@ -152,12 +162,12 @@ impl DocumentWorkflowParticipant {
     /// Where `user_id` still has to sign in the organization's running workflows: their undecided
     /// places in levels that haven't finished, with the level and its workflow loaded.
     pub async fn awaiting(tenant_id: uuid::Uuid, user_id: uuid::Uuid) -> laravel::Result<Vec<Self>> {
-        let level_ids = running_levels(tenant_id, &[WorkflowLevelStatus::Active, WorkflowLevelStatus::Pending]).await?;
-
         Self::scoped(tenant_id)
             .filter(
-                Self::document_workflow_level_id.is_in(&level_ids)
-                    & Self::user_id.eq(user_id)
+                Self::document_workflow_level_id.is_in(running_levels(
+                    tenant_id,
+                    &[WorkflowLevelStatus::Active, WorkflowLevelStatus::Pending],
+                )) & Self::user_id.eq(user_id)
                     & Self::status.eq(ParticipantStatus::Pending)
                     & Self::deleted_at.is_null(),
             )
@@ -170,10 +180,9 @@ impl DocumentWorkflowParticipant {
     /// can't sign any more, so each such workflow waits until someone changes its signatories.
     /// With the user, level and workflow loaded.
     pub async fn stranded(tenant_id: uuid::Uuid) -> laravel::Result<Vec<(Self, CantSign)>> {
-        let level_ids = running_levels(tenant_id, &[WorkflowLevelStatus::Active]).await?;
         let waiting = Self::scoped(tenant_id)
             .filter(
-                Self::document_workflow_level_id.is_in(&level_ids)
+                Self::document_workflow_level_id.is_in(running_levels(tenant_id, &[WorkflowLevelStatus::Active]))
                     & Self::status.eq(ParticipantStatus::Pending)
                     & Self::deleted_at.is_null(),
             )
@@ -197,24 +206,23 @@ impl DocumentWorkflowParticipant {
     }
 }
 
-/// The levels, in one of `statuses`, of the organization's running workflows.
-async fn running_levels(tenant_id: uuid::Uuid, statuses: &[WorkflowLevelStatus]) -> laravel::Result<Vec<uuid::Uuid>> {
-    let workflow_ids = DocumentWorkflow::scoped(tenant_id)
+/// The ids of the levels, in one of `statuses`, of the organization's running workflows, as a
+/// subquery.
+fn running_levels(tenant_id: uuid::Uuid, statuses: &[WorkflowLevelStatus]) -> laravel::db::Builder {
+    let workflows = DocumentWorkflow::scoped(tenant_id)
         .filter(
             DocumentWorkflow::deleted_at.is_null()
                 & DocumentWorkflow::status.is_in([WorkflowStatus::Pending, WorkflowStatus::RecallPending]),
         )
-        .pluck(DocumentWorkflow::id)
-        .await?;
+        .select_column(DocumentWorkflow::id);
 
     DocumentWorkflowLevel::scoped(tenant_id)
         .filter(
-            DocumentWorkflowLevel::document_workflow_id.is_in(&workflow_ids)
+            DocumentWorkflowLevel::document_workflow_id.is_in(workflows)
                 & DocumentWorkflowLevel::status.is_in(statuses.iter().copied())
                 & DocumentWorkflowLevel::deleted_at.is_null(),
         )
-        .pluck(DocumentWorkflowLevel::id)
-        .await
+        .select_column(DocumentWorkflowLevel::id)
 }
 
 impl Hooks for DocumentWorkflowParticipant {

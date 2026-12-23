@@ -5,7 +5,7 @@ use laravel::time::Timestamp;
 use model_macros::tenant_owned;
 use serde::{Deserialize, Serialize};
 
-use crate::impersonation::current_impersonator_id;
+use crate::impersonation::impersonator;
 use crate::models::{DocumentWorkflow, Tenant, TenantAlias, User, UserAlias};
 use crate::origin::current_origin;
 
@@ -96,9 +96,7 @@ impl DocumentWorkflowAuditLog {
                 .map(|user| (user.name.clone(), user.email.clone()))
         })
     }
-}
 
-impl DocumentWorkflowAuditLog {
     /// Records that `actor` did `action` to the workflow, with what it involved.
     pub async fn record(
         workflow: &DocumentWorkflow,
@@ -119,6 +117,13 @@ impl DocumentWorkflowAuditLog {
         subject_id: uuid::Uuid,
         metadata: Option<serde_json::Value>,
     ) -> laravel::Result<Self> {
+        let languages = workflow.name_languages().await?;
+        let tenant = Tenant::find(workflow.tenant_id).await?;
+        let tenant_aliases = match &tenant {
+            Some(tenant) => TenantAlias::recorded(tenant.id, &languages).await?,
+            None => None,
+        };
+
         create!(DocumentWorkflowAuditLog {
             document_workflow_id: workflow.id,
             tenant_id: workflow.tenant_id,
@@ -128,6 +133,12 @@ impl DocumentWorkflowAuditLog {
             subject_type: Some(subject_type),
             subject_id: Some(subject_id),
             metadata: metadata,
+            actor_name: Some(actor.name.as_str()),
+            actor_email: Some(actor.email.as_str()),
+            actor_aliases: UserAlias::recorded(actor.id, &languages).await?,
+            tenant_name: tenant.as_ref().map(|tenant| tenant.name.as_str()),
+            tenant_domain: tenant.as_ref().map(|tenant| tenant.domain.as_str()),
+            tenant_aliases: tenant_aliases,
         })
         .await
     }
@@ -281,6 +292,21 @@ fn recorded(name: &Option<String>, email: &Option<String>) -> Option<(String, St
 
 impl Hooks for DocumentWorkflowAuditLog {
     async fn creating(log: &mut Draft<Self>) -> laravel::Result<()> {
+        if log.get(DocumentWorkflowAuditLog::actor_type) != Some(&AuditActorType::System)
+            && log.get(DocumentWorkflowAuditLog::ip_address).is_none()
+            && let Some(origin) = current_origin()
+        {
+            log.set(DocumentWorkflowAuditLog::ip_address, Some(origin.ip_address));
+            log.set(DocumentWorkflowAuditLog::user_agent, origin.user_agent);
+        }
+
+        // `record_about` brings the actor's and organization's names, from what it was given.
+        let named = log.get(DocumentWorkflowAuditLog::tenant_name).is_some();
+        let impersonator = impersonator(log.get(DocumentWorkflowAuditLog::impersonator_id).copied()).await?;
+        if named && impersonator.is_none() {
+            return Ok(());
+        }
+
         // An entry takes its organization from its workflow, and keeps names in the languages
         // the workflow's audit trail needs.
         let workflow = match log.get(DocumentWorkflowAuditLog::document_workflow_id) {
@@ -297,20 +323,20 @@ impl Hooks for DocumentWorkflowAuditLog {
             None => Vec::new(),
         };
 
-        if log.get(DocumentWorkflowAuditLog::actor_type) != Some(&AuditActorType::System)
-            && log.get(DocumentWorkflowAuditLog::ip_address).is_none()
-            && let Some(origin) = current_origin()
-        {
-            log.set(DocumentWorkflowAuditLog::ip_address, Some(origin.ip_address));
-            log.set(DocumentWorkflowAuditLog::user_agent, origin.user_agent);
-        }
-
-        if log.get(DocumentWorkflowAuditLog::impersonator_id).is_none()
-            && let Some(impersonator_id) = current_impersonator_id()
-        {
+        if let Some((impersonator_id, impersonator)) = impersonator {
             log.set(DocumentWorkflowAuditLog::impersonator_id, Some(impersonator_id));
+            if let Some(impersonator) = impersonator {
+                log.set(
+                    DocumentWorkflowAuditLog::impersonator_aliases,
+                    UserAlias::recorded(impersonator.id, &languages).await?,
+                );
+                log.set(DocumentWorkflowAuditLog::impersonator_name, Some(impersonator.name));
+                log.set(DocumentWorkflowAuditLog::impersonator_email, Some(impersonator.email));
+            }
         }
-
+        if named {
+            return Ok(());
+        }
         if let Some(&Some(user_id)) = log.get(DocumentWorkflowAuditLog::user_id)
             && let Some(user) = User::find(user_id).await?
         {
@@ -320,16 +346,6 @@ impl Hooks for DocumentWorkflowAuditLog {
             );
             log.set(DocumentWorkflowAuditLog::actor_name, Some(user.name));
             log.set(DocumentWorkflowAuditLog::actor_email, Some(user.email));
-        }
-        if let Some(&Some(impersonator_id)) = log.get(DocumentWorkflowAuditLog::impersonator_id)
-            && let Some(impersonator) = User::find(impersonator_id).await?
-        {
-            log.set(
-                DocumentWorkflowAuditLog::impersonator_aliases,
-                UserAlias::recorded(impersonator.id, &languages).await?,
-            );
-            log.set(DocumentWorkflowAuditLog::impersonator_name, Some(impersonator.name));
-            log.set(DocumentWorkflowAuditLog::impersonator_email, Some(impersonator.email));
         }
         if let Some(&tenant_id) = log.get(DocumentWorkflowAuditLog::tenant_id)
             && let Some(tenant) = Tenant::find(tenant_id).await?

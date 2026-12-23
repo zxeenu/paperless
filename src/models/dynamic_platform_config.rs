@@ -216,12 +216,7 @@ impl DynamicPlatformConfig {
 
     /// Where people can ask for help, if platform admins set it.
     pub async fn contact_email() -> laravel::Result<Option<String>> {
-        Ok(Self::current(PlatformConfigKey::ContactEmailAddress)
-            .await?
-            .as_str()
-            .map(str::trim)
-            .filter(|email| !email.is_empty())
-            .map(str::to_string))
+        Self::text(PlatformConfigKey::ContactEmailAddress).await
     }
 
     /// The largest PDF anyone can upload, in bytes.
@@ -237,25 +232,17 @@ impl DynamicPlatformConfig {
     /// Where the landing page's demo buttons lead: the platform's choice, or this app's sign-in
     /// page. Not the bare `APP_URL`, since that's the landing page again for guests.
     pub async fn demo_url() -> laravel::Result<String> {
-        let chosen = Self::current(PlatformConfigKey::DemoUrl)
-            .await?
-            .as_str()
-            .map(str::trim)
-            .unwrap_or_default()
-            .to_string();
-
-        if chosen.is_empty() {
-            let app_url = laravel::config().app.url.trim_end_matches('/').to_string();
-            return Ok(format!(
-                "{app_url}{}",
-                crate::http::handlers::public::login_page::path()
-            ));
+        if let Some(chosen) = Self::text(PlatformConfigKey::DemoUrl).await? {
+            return Ok(chosen);
         }
 
-        Ok(chosen)
+        let app_url = laravel::config().app.url.trim_end_matches('/').to_string();
+        Ok(format!(
+            "{app_url}{}",
+            crate::http::handlers::public::login_page::path()
+        ))
     }
 
-    /// The platform's value for a text setting, trimmed, or `None` when it's empty.
     /// Whether `email` is in `two_factor_exempt_emails`.
     pub async fn exempt_from_two_factor(email: &str) -> laravel::Result<bool> {
         let list = Self::text(PlatformConfigKey::TwoFactorExemptEmails)
@@ -266,6 +253,7 @@ impl DynamicPlatformConfig {
         Ok(email_list(&list).any(|listed| listed == email))
     }
 
+    /// The platform's value for a text setting, trimmed, or `None` when it's empty.
     pub async fn text(key: PlatformConfigKey) -> laravel::Result<Option<String>> {
         Ok(Self::current(key)
             .await?
@@ -292,24 +280,15 @@ impl DynamicPlatformConfig {
         value: Value,
         by_user_id: impl Into<Option<uuid::Uuid>>,
     ) -> laravel::Result<()> {
-        let by_user_id = by_user_id.into();
-        match DynamicPlatformConfig::query()
-            .filter(DynamicPlatformConfig::key.eq(key.name()))
-            .first()
-            .await?
-        {
-            Some(mut config) => {
-                config.update().value(value).updated_by_user_id(by_user_id).await?;
-            }
-            None => {
-                create!(DynamicPlatformConfig {
-                    key: key.name(),
-                    value: value,
-                    updated_by_user_id: by_user_id,
-                })
-                .await?;
-            }
-        }
+        DynamicPlatformConfig::update_or_create(
+            DynamicPlatformConfig::key.eq(key.name()),
+            create!(DynamicPlatformConfig {
+                value: value,
+                updated_by_user_id: by_user_id.into(),
+                ..
+            }),
+        )
+        .await?;
 
         Ok(())
     }

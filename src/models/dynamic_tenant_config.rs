@@ -476,8 +476,8 @@ impl DynamicTenantConfig {
 
         Ok(resolve_config(
             key,
-            platform.map(PlatformConfigRule::rule),
-            for_organization.map(TenantConfigRule::rule),
+            platform.as_ref().map(PlatformConfigRule::setting),
+            for_organization.as_ref().map(TenantConfigRule::setting),
             own.map(|config| config.value),
         ))
     }
@@ -497,13 +497,11 @@ impl DynamicTenantConfig {
             platform
                 .iter()
                 .find(|rule| rule.key == key.name())
-                .cloned()
-                .map(PlatformConfigRule::rule),
+                .map(PlatformConfigRule::setting),
             for_organizations
                 .iter()
                 .find(|rule| rule.tenant_id == tenant_id && rule.key == key.name())
-                .cloned()
-                .map(TenantConfigRule::rule),
+                .map(TenantConfigRule::setting),
             own.iter()
                 .find(|config| config.tenant_id == tenant_id && config.key == key.name())
                 .map(|config| config.value.clone()),
@@ -518,18 +516,22 @@ impl DynamicTenantConfig {
     ) -> Option<RuleSetting> {
         rule_setting(
             key,
-            tenant_settings(for_organizations)
-                .zip(for_organizations)
-                .filter_map(|(setting, rule)| (rule.tenant_id == tenant_id).then_some(setting)),
+            for_organizations
+                .iter()
+                .filter(|rule| rule.tenant_id == tenant_id)
+                .map(|rule| (rule.key.clone(), rule.setting())),
         )
     }
 
     /// Every setting the organization's settings page shows: all but those the platform hid.
     pub async fn items(tenant_id: uuid::Uuid) -> laravel::Result<Vec<TenantConfigItem>> {
         let languages = Language::query().get().await?;
+        let platform = PlatformConfigRule::all().await?;
+        let for_organization = TenantConfigRule::scoped(tenant_id).get().await?;
+        let own = DynamicTenantConfig::scoped(tenant_id).get().await?;
         let mut items = Vec::new();
         for &key in ConfigKey::ALL {
-            let resolved = Self::resolved(tenant_id, key).await?;
+            let resolved = Self::resolved_from(tenant_id, key, &platform, &for_organization, &own);
             if resolved.hidden {
                 continue;
             }
@@ -645,29 +647,15 @@ impl DynamicTenantConfig {
         value: Value,
         by_user_id: uuid::Uuid,
     ) -> laravel::Result<()> {
-        let existing = DynamicTenantConfig::scoped(tenant_id)
-            .filter(DynamicTenantConfig::key.eq(key.name()))
-            .first()
-            .await?;
-
-        match existing {
-            Some(mut config) => {
-                config
-                    .update()
-                    .value(value)
-                    .updated_by_user_id(Some(by_user_id))
-                    .await?;
-            }
-            None => {
-                create!(DynamicTenantConfig {
-                    tenant_id: tenant_id,
-                    key: key.name(),
-                    value: value,
-                    updated_by_user_id: Some(by_user_id),
-                })
-                .await?;
-            }
-        }
+        DynamicTenantConfig::update_or_create(
+            DynamicTenantConfig::tenant_id.eq(tenant_id) & DynamicTenantConfig::key.eq(key.name()),
+            create!(DynamicTenantConfig {
+                value: value,
+                updated_by_user_id: Some(by_user_id),
+                ..
+            }),
+        )
+        .await?;
 
         Ok(())
     }
@@ -696,15 +684,6 @@ pub enum ConfigLevel {
     Organization,
 }
 
-/// A platform rule: the value it sets, whether the level below may change it, and whether the
-/// organization sees the setting at all.
-#[derive(Clone, Debug, PartialEq)]
-pub struct ConfigRule {
-    pub value: Value,
-    pub overridable: bool,
-    pub hidden: bool,
-}
-
 /// The value that applies, which level decided it, whether the organization may change it, and
 /// whether it sees the setting at all.
 #[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
@@ -725,11 +704,11 @@ pub struct ResolvedConfig {
 /// the rule is unlocked. A hidden rule is locked too, whatever it says.
 pub fn resolve_config(
     key: ConfigKey,
-    platform: Option<ConfigRule>,
-    for_organization: Option<ConfigRule>,
+    platform: Option<RuleSetting>,
+    for_organization: Option<RuleSetting>,
     organization: Option<Value>,
 ) -> ResolvedConfig {
-    let valid = |rule: &ConfigRule| key.check(&rule.value).is_ok();
+    let valid = |rule: &RuleSetting| key.check(&rule.value).is_ok();
     let rule = match (for_organization.filter(valid), platform.filter(valid)) {
         (Some(rule), _) => Some((ConfigLevel::PlatformForOrganization, rule)),
         (None, Some(rule)) => Some((ConfigLevel::Platform, rule)),
@@ -812,14 +791,6 @@ impl RuleSetting {
             value,
             overridable: false,
             hidden: true,
-        }
-    }
-
-    fn rule(self) -> ConfigRule {
-        ConfigRule {
-            value: self.value,
-            overridable: self.overridable && !self.hidden,
-            hidden: self.hidden,
         }
     }
 }
@@ -943,10 +914,6 @@ impl PlatformConfigRule {
         }
     }
 
-    fn rule(self) -> ConfigRule {
-        self.setting().rule()
-    }
-
     /// Sets the rule for `key`; the caller has checked its value with [`ConfigKeyDefinition::check`].
     pub async fn set(key: ConfigKey, setting: RuleSetting, by_user_id: uuid::Uuid) -> laravel::Result<()> {
         let RuleSetting {
@@ -954,31 +921,17 @@ impl PlatformConfigRule {
             overridable,
             hidden,
         } = setting;
-        let overridable = overridable && !hidden;
-        match PlatformConfigRule::query()
-            .filter(PlatformConfigRule::key.eq(key.name()))
-            .first()
-            .await?
-        {
-            Some(mut rule) => {
-                rule.update()
-                    .value(value)
-                    .overridable(overridable)
-                    .hidden(hidden)
-                    .updated_by_user_id(Some(by_user_id))
-                    .await?;
-            }
-            None => {
-                create!(PlatformConfigRule {
-                    key: key.name(),
-                    value: value,
-                    overridable: overridable,
-                    hidden: hidden,
-                    updated_by_user_id: Some(by_user_id),
-                })
-                .await?;
-            }
-        }
+        PlatformConfigRule::update_or_create(
+            PlatformConfigRule::key.eq(key.name()),
+            create!(PlatformConfigRule {
+                value: value,
+                overridable: overridable && !hidden,
+                hidden: hidden,
+                updated_by_user_id: Some(by_user_id),
+                ..
+            }),
+        )
+        .await?;
 
         Ok(())
     }
@@ -1026,10 +979,6 @@ impl TenantConfigRule {
         }
     }
 
-    fn rule(self) -> ConfigRule {
-        self.setting().rule()
-    }
-
     /// Sets the rule for `key` in the organization; the caller has checked its value.
     pub async fn set(
         tenant_id: uuid::Uuid,
@@ -1042,32 +991,17 @@ impl TenantConfigRule {
             overridable,
             hidden,
         } = setting;
-        let overridable = overridable && !hidden;
-        match TenantConfigRule::scoped(tenant_id)
-            .filter(TenantConfigRule::key.eq(key.name()))
-            .first()
-            .await?
-        {
-            Some(mut rule) => {
-                rule.update()
-                    .value(value)
-                    .overridable(overridable)
-                    .hidden(hidden)
-                    .updated_by_user_id(Some(by_user_id))
-                    .await?;
-            }
-            None => {
-                create!(TenantConfigRule {
-                    tenant_id: tenant_id,
-                    key: key.name(),
-                    value: value,
-                    overridable: overridable,
-                    hidden: hidden,
-                    updated_by_user_id: Some(by_user_id),
-                })
-                .await?;
-            }
-        }
+        TenantConfigRule::update_or_create(
+            TenantConfigRule::tenant_id.eq(tenant_id) & TenantConfigRule::key.eq(key.name()),
+            create!(TenantConfigRule {
+                value: value,
+                overridable: overridable && !hidden,
+                hidden: hidden,
+                updated_by_user_id: Some(by_user_id),
+                ..
+            }),
+        )
+        .await?;
 
         Ok(())
     }
@@ -1087,8 +1021,8 @@ impl TenantConfigRule {
 mod tests {
     use super::*;
 
-    fn rule(value: Value, overridable: bool) -> Option<ConfigRule> {
-        Some(ConfigRule {
+    fn rule(value: Value, overridable: bool) -> Option<RuleSetting> {
+        Some(RuleSetting {
             value,
             overridable,
             hidden: false,

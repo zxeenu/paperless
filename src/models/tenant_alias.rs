@@ -66,30 +66,20 @@ impl TenantAlias {
 
     /// Sets the organization's name in `code`, or with `None` removes it.
     pub async fn set(tenant_id: uuid::Uuid, code: &str, name: Option<&str>) -> laravel::Result<()> {
-        let existing = TenantAlias::scoped(tenant_id)
-            .filter(TenantAlias::language_code.eq(code))
-            .first()
-            .await?;
-
-        match (existing, name) {
-            (Some(mut alias), Some(name)) => {
-                alias.update().name(name.to_string()).await?;
+        match name {
+            Some(name) => {
+                TenantAlias::update_or_create(
+                    TenantAlias::tenant_id.eq(tenant_id) & TenantAlias::language_code.eq(code),
+                    create!(TenantAlias { name: name, .. }),
+                )
+                .await?;
             }
-            (Some(alias), None) => {
+            None => {
                 TenantAlias::scoped(tenant_id)
-                    .filter(TenantAlias::id.eq(alias.id))
+                    .filter(TenantAlias::language_code.eq(code))
                     .delete()
                     .await?;
             }
-            (None, Some(name)) => {
-                create!(TenantAlias {
-                    tenant_id: tenant_id,
-                    language_code: code,
-                    name: name,
-                })
-                .await?;
-            }
-            (None, None) => {}
         }
 
         Ok(())

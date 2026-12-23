@@ -23,7 +23,7 @@ pub async fn handler(
         name: request.name.trim(),
     })
     .await?;
-    FolderLog::record(&folder, user.id, "folder.created", None).await?;
+    FolderLog::record(&folder, &user, "folder.created", None).await?;
 
     Ok(inertia
         .flash(

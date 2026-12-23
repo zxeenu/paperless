@@ -47,7 +47,7 @@ pub async fn handler(
         invalid!("user_id" => crate::tr!("folders.foldersCanOnlyBeGiven"));
     }
 
-    db::transaction(async |_| folder.change_owner(request.user_id, user.id).await).await?;
+    db::transaction(async |_| folder.change_owner(request.user_id, &user).await).await?;
     let owner = User::find_or_fail(request.user_id).await?;
 
     Ok(inertia

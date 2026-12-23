@@ -25,7 +25,7 @@ pub async fn handler(
     folder.ensure_exists()?;
     user.authorize(FolderPolicy::manage, &folder).await?;
 
-    db::transaction(async |_| folder.soft_delete(user.id).await).await?;
+    db::transaction(async |_| folder.soft_delete(&user).await).await?;
 
     inertia.flash(
         "message",

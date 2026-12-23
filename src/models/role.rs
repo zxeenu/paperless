@@ -4,9 +4,9 @@ use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, mod
 use laravel::time::Timestamp;
 use model_macros::tenant_owned;
 
-use crate::models::permission::allow_with;
+use crate::models::permission::{allow_with, platform_admin_only};
 use crate::models::{
-    Permission, PermissionName, RoleAssignment, RolePermission, Tenant, TenantPermission, TenantUser, User, UserRole,
+    Permission, PermissionName, RoleAssignment, RolePermission, Tenant, TenantPermission, User, UserRole,
 };
 use laravel::auth::{Access, policy};
 
@@ -96,7 +96,7 @@ impl Role {
             return Ok(());
         }
 
-        let holder_ids = RoleAssignment::scoped(self.tenant_id)
+        let holders = RoleAssignment::scoped(self.tenant_id)
             .filter(
                 RoleAssignment::role_id.eq(self.id)
                     & RoleAssignment::user_id.ne(user_id)
@@ -104,14 +104,9 @@ impl Role {
                     & RoleAssignment::deleted_at.is_null()
                     & (RoleAssignment::expires_at.is_null() | RoleAssignment::expires_at.gt(laravel::now())),
             )
-            .pluck(RoleAssignment::user_id)
-            .await?;
-        let member_ids = TenantUser::query()
-            .filter(TenantUser::tenant_id.eq(self.tenant_id) & TenantUser::user_id.is_in(&holder_ids))
-            .pluck(TenantUser::user_id)
-            .await?;
+            .select_column(RoleAssignment::user_id);
         let still_held = User::query()
-            .filter(User::id.is_in(&member_ids) & User::role.ne(UserRole::PlatformAdmin))
+            .filter(User::id.is_in(holders) & User::member_of(self.tenant_id) & User::role.ne(UserRole::PlatformAdmin))
             .exists()
             .await?;
 
@@ -134,11 +129,10 @@ impl Role {
                     & RoleAssignment::deactivated_at.is_null()
                     & RoleAssignment::deleted_at.is_null(),
             )
-            .pluck(RoleAssignment::role_id)
-            .await?;
+            .select_column(RoleAssignment::role_id);
 
         for role in Role::scoped(tenant_id)
-            .filter(Role::id.is_in(&held_role_ids) & Role::protected.eq(true) & Role::deleted_at.is_null())
+            .filter(Role::id.is_in(held_role_ids) & Role::protected.eq(true) & Role::deleted_at.is_null())
             .get()
             .await?
         {
@@ -156,11 +150,10 @@ impl Role {
                     & RolePermission::deactivated_at.is_null()
                     & RolePermission::deleted_at.is_null(),
             )
-            .pluck(RolePermission::permission_id)
-            .await?;
+            .select_column(RolePermission::permission_id);
 
         let names = Permission::query()
-            .filter(Permission::id.is_in(&permission_ids))
+            .filter(Permission::id.is_in(permission_ids))
             .pluck(Permission::name)
             .await?;
 
@@ -318,20 +311,12 @@ impl RolePolicy {
     }
 
     pub fn delete(user: &User) -> Access {
-        if user.is_platform_admin() {
-            Access::allow()
-        } else {
-            Access::deny(crate::tr!("users.onlyPlatformAdminsDeleteRoles"))
-        }
+        platform_admin_only(user, "users.onlyPlatformAdminsDeleteRoles")
     }
 
     /// Protecting a role from the organization, or lifting its protection.
     pub fn protect(user: &User) -> Access {
-        if user.is_platform_admin() {
-            Access::allow()
-        } else {
-            Access::deny(crate::tr!("users.onlyPlatformAdminsProtectRoles"))
-        }
+        platform_admin_only(user, "users.onlyPlatformAdminsProtectRoles")
     }
 }
 

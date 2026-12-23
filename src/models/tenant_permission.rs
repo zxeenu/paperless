@@ -30,11 +30,10 @@ impl TenantPermission {
     pub async fn allowed(tenant_id: uuid::Uuid) -> laravel::Result<Vec<PermissionName>> {
         let permission_ids = TenantPermission::scoped(tenant_id)
             .filter(TenantPermission::deleted_at.is_null())
-            .pluck(TenantPermission::permission_id)
-            .await?;
+            .select_column(TenantPermission::permission_id);
 
         let names = Permission::query()
-            .filter(Permission::id.is_in(&permission_ids))
+            .filter(Permission::id.is_in(permission_ids))
             .pluck(Permission::name)
             .await?;
 

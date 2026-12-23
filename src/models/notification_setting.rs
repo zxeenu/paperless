@@ -338,31 +338,16 @@ impl PlatformNotificationSetting {
         rule: Rule,
         by_user_id: uuid::Uuid,
     ) -> laravel::Result<()> {
-        let existing = PlatformNotificationSetting::query()
-            .filter(PlatformNotificationSetting::r#type.eq(r#type) & PlatformNotificationSetting::channel.eq(channel))
-            .first()
-            .await?;
-
-        match existing {
-            Some(mut setting) => {
-                setting
-                    .update()
-                    .enabled(rule.enabled)
-                    .overridable(rule.overridable)
-                    .updated_by_user_id(Some(by_user_id))
-                    .await?;
-            }
-            None => {
-                create!(PlatformNotificationSetting {
-                    r#type: r#type,
-                    channel: channel,
-                    enabled: rule.enabled,
-                    overridable: rule.overridable,
-                    updated_by_user_id: Some(by_user_id),
-                })
-                .await?;
-            }
-        }
+        PlatformNotificationSetting::update_or_create(
+            PlatformNotificationSetting::r#type.eq(r#type) & PlatformNotificationSetting::channel.eq(channel),
+            create!(PlatformNotificationSetting {
+                enabled: rule.enabled,
+                overridable: rule.overridable,
+                updated_by_user_id: Some(by_user_id),
+                ..
+            }),
+        )
+        .await?;
 
         Ok(())
     }
@@ -385,32 +370,18 @@ impl TenantNotificationSetting {
         rule: Rule,
         by_user_id: uuid::Uuid,
     ) -> laravel::Result<()> {
-        let existing = TenantNotificationSetting::scoped(tenant_id)
-            .filter(TenantNotificationSetting::r#type.eq(r#type) & TenantNotificationSetting::channel.eq(channel))
-            .first()
-            .await?;
-
-        match existing {
-            Some(mut setting) => {
-                setting
-                    .update()
-                    .enabled(rule.enabled)
-                    .overridable(rule.overridable)
-                    .updated_by_user_id(Some(by_user_id))
-                    .await?;
-            }
-            None => {
-                create!(TenantNotificationSetting {
-                    tenant_id: tenant_id,
-                    r#type: r#type,
-                    channel: channel,
-                    enabled: rule.enabled,
-                    overridable: rule.overridable,
-                    updated_by_user_id: Some(by_user_id),
-                })
-                .await?;
-            }
-        }
+        TenantNotificationSetting::update_or_create(
+            TenantNotificationSetting::tenant_id.eq(tenant_id)
+                & TenantNotificationSetting::r#type.eq(r#type)
+                & TenantNotificationSetting::channel.eq(channel),
+            create!(TenantNotificationSetting {
+                enabled: rule.enabled,
+                overridable: rule.overridable,
+                updated_by_user_id: Some(by_user_id),
+                ..
+            }),
+        )
+        .await?;
 
         Ok(())
     }
@@ -437,30 +408,14 @@ impl UserNotificationSetting {
         channel: NotificationChannel,
         enabled: bool,
     ) -> laravel::Result<()> {
-        let existing = UserNotificationSetting::scoped(tenant_id)
-            .filter(
-                UserNotificationSetting::user_id.eq(user_id)
-                    & UserNotificationSetting::r#type.eq(r#type)
-                    & UserNotificationSetting::channel.eq(channel),
-            )
-            .first()
-            .await?;
-
-        match existing {
-            Some(mut setting) => {
-                setting.update().enabled(enabled).await?;
-            }
-            None => {
-                create!(UserNotificationSetting {
-                    tenant_id: tenant_id,
-                    user_id: user_id,
-                    r#type: r#type,
-                    channel: channel,
-                    enabled: enabled,
-                })
-                .await?;
-            }
-        }
+        UserNotificationSetting::update_or_create(
+            UserNotificationSetting::tenant_id.eq(tenant_id)
+                & UserNotificationSetting::user_id.eq(user_id)
+                & UserNotificationSetting::r#type.eq(r#type)
+                & UserNotificationSetting::channel.eq(channel),
+            create!(UserNotificationSetting { enabled: enabled, .. }),
+        )
+        .await?;
 
         Ok(())
     }

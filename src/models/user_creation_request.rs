@@ -1,5 +1,5 @@
 use laravel::Enum;
-use laravel::db::{self, sqlx::types::uuid};
+use laravel::db::{self, Condition, sqlx::types::uuid};
 use laravel::hash::{self, Password, PasswordHash};
 use laravel::http::StatusCode;
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
@@ -88,10 +88,15 @@ impl UserCreationRequest {
         Ok((invitation, token))
     }
 
+    /// Matches invitations still waiting to be accepted: pending and not expired.
+    pub fn open() -> Condition {
+        Self::status.eq(CreationRequestStatus::Pending) & Self::expires_at.gt(laravel::now().timestamp())
+    }
+
     /// The organization's invitations still waiting to be accepted, soonest to expire first.
     pub async fn open_in(tenant_id: uuid::Uuid) -> laravel::Result<Vec<Self>> {
         Self::scoped(tenant_id)
-            .filter(Self::status.eq(CreationRequestStatus::Pending) & Self::expires_at.gt(laravel::now().timestamp()))
+            .filter(Self::open())
             .order_by(Self::expires_at.asc())
             .get()
             .await
@@ -100,11 +105,7 @@ impl UserCreationRequest {
     /// Whether `email` has an invitation to the organization still waiting to be accepted.
     pub async fn is_open_for(tenant_id: uuid::Uuid, email: &str) -> laravel::Result<bool> {
         Self::scoped(tenant_id)
-            .filter(
-                Self::email.eq(email)
-                    & Self::status.eq(CreationRequestStatus::Pending)
-                    & Self::expires_at.gt(laravel::now().timestamp()),
-            )
+            .filter(Self::email.eq(email) & Self::open())
             .exists()
             .await
     }
@@ -138,11 +139,7 @@ impl UserCreationRequest {
     pub async fn open_in_any(tenant_ids: &[uuid::Uuid]) -> laravel::Result<Vec<Self>> {
         // The platform's page lists every organization.
         Self::unscoped()
-            .filter(
-                Self::tenant_id.is_in(tenant_ids)
-                    & Self::status.eq(CreationRequestStatus::Pending)
-                    & Self::expires_at.gt(laravel::now().timestamp()),
-            )
+            .filter(Self::tenant_id.is_in(tenant_ids) & Self::open())
             .order_by(Self::expires_at.asc())
             .get()
             .await
@@ -152,11 +149,7 @@ impl UserCreationRequest {
     pub async fn open_for(email: &str) -> laravel::Result<Vec<Self>> {
         // One person's invitations, across organizations, for the platform.
         Self::unscoped()
-            .filter(
-                Self::email.eq(email)
-                    & Self::status.eq(CreationRequestStatus::Pending)
-                    & Self::expires_at.gt(laravel::now().timestamp()),
-            )
+            .filter(Self::email.eq(email) & Self::open())
             .order_by(Self::expires_at.asc())
             .get()
             .await

@@ -69,27 +69,14 @@ impl UserAlias {
 
     /// Sets the person's name in `code`, or with `None` removes it.
     pub async fn set(user_id: uuid::Uuid, code: &str, name: Option<&str>) -> laravel::Result<()> {
-        let existing = UserAlias::query()
-            .filter(UserAlias::user_id.eq(user_id) & UserAlias::language_code.eq(code))
-            .first()
-            .await?;
-
-        match (existing, name) {
-            (Some(mut alias), Some(name)) => {
-                alias.update().name(name.to_string()).await?;
+        let alias = UserAlias::user_id.eq(user_id) & UserAlias::language_code.eq(code);
+        match name {
+            Some(name) => {
+                UserAlias::update_or_create(alias, create!(UserAlias { name: name, .. })).await?;
             }
-            (Some(alias), None) => {
-                UserAlias::query().filter(UserAlias::id.eq(alias.id)).delete().await?;
+            None => {
+                UserAlias::query().filter(alias).delete().await?;
             }
-            (None, Some(name)) => {
-                create!(UserAlias {
-                    user_id: user_id,
-                    language_code: code,
-                    name: name,
-                })
-                .await?;
-            }
-            (None, None) => {}
         }
 
         Ok(())

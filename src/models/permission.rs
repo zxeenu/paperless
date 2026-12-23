@@ -192,16 +192,26 @@ pub(crate) async fn allow_with(
     permission: PermissionName,
     denial: &'static str,
 ) -> laravel::Result<Access> {
-    let denied = || Access::deny(crate::i18n::translate(crate::i18n::current(), denial, &[]));
-    let Some(tenant_id) = current_tenant_id() else {
-        return Ok(denied());
+    let allowed = match current_tenant_id() {
+        Some(tenant_id) => user.has_permission(tenant_id, permission).await?,
+        None => false,
     };
 
-    Ok(if user.has_permission(tenant_id, permission).await? {
+    Ok(allow_if(allowed, denial))
+}
+
+/// Allows when `allowed`, and denies with the message at the `denial` key otherwise.
+pub(crate) fn allow_if(allowed: bool, denial: &'static str) -> Access {
+    if allowed {
         Access::allow()
     } else {
-        denied()
-    })
+        Access::deny(crate::i18n::translate(crate::i18n::current(), denial, &[]))
+    }
+}
+
+/// Allows platform admins only, and denies everyone else with the message at the `denial` key.
+pub(crate) fn platform_admin_only(user: &User, denial: &'static str) -> Access {
+    allow_if(user.is_platform_admin(), denial)
 }
 
 #[model]

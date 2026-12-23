@@ -43,7 +43,7 @@ pub async fn handler(
 pub(crate) async fn discard(workflow_id: uuid::Uuid, actor: &User) -> laravel::Result<()> {
     db::transaction(async |_| {
         // Locked and checked again, so a start that got in first wins and this answers 409.
-        let workflow = DocumentWorkflow::lock(workflow_id).await?;
+        let workflow = DocumentWorkflow::locked(workflow_id).await?;
 
         workflow.ensure_allows(WorkflowAction::Discard)?;
 

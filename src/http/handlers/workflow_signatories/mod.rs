@@ -281,7 +281,7 @@ async fn remove_in_transaction(
 }
 
 async fn locked(workflow_id: uuid::Uuid) -> laravel::Result<DocumentWorkflow> {
-    let workflow = DocumentWorkflow::lock(workflow_id).await?;
+    let workflow = DocumentWorkflow::locked(workflow_id).await?;
     workflow.ensure_allows(WorkflowAction::ChangeSignatories)?;
 
     Ok(workflow)
@@ -289,19 +289,8 @@ async fn locked(workflow_id: uuid::Uuid) -> laravel::Result<DocumentWorkflow> {
 
 /// Whether `user_id` has a place in the workflow, at any level, decided or not.
 async fn signs_in(workflow: &DocumentWorkflow, user_id: uuid::Uuid) -> laravel::Result<bool> {
-    let level_ids = DocumentWorkflowLevel::scoped(workflow.tenant_id)
-        .filter(
-            DocumentWorkflowLevel::document_workflow_id.eq(workflow.id) & DocumentWorkflowLevel::deleted_at.is_null(),
-        )
-        .pluck(DocumentWorkflowLevel::id)
-        .await?;
-
-    DocumentWorkflowParticipant::scoped(workflow.tenant_id)
-        .filter(
-            DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
-                & DocumentWorkflowParticipant::user_id.eq(user_id)
-                & DocumentWorkflowParticipant::deleted_at.is_null(),
-        )
+    DocumentWorkflowParticipant::of_workflow(workflow)
+        .filter(DocumentWorkflowParticipant::user_id.eq(user_id))
         .exists()
         .await
 }

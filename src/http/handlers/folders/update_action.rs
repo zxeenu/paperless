@@ -34,7 +34,7 @@ pub async fn handler(
         folder.update().name(request.name.trim()).await?;
         match change(&previous, &folder.name) {
             Some(renamed) => {
-                FolderLog::record(&folder, user.id, "folder.renamed", Some(json!({ "name": renamed }))).await
+                FolderLog::record(&folder, &user, "folder.renamed", Some(json!({ "name": renamed }))).await
             }
             None => Ok(()),
         }

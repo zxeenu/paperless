@@ -32,7 +32,7 @@ pub async fn handler(
     request: ValidRequest<VerifyTelegramAccountRequest>,
 ) -> laravel::Result<HttpResponse> {
     connectable_bot().await?;
-    let Some(account) = TelegramAccount::for_user(user.id).await? else {
+    let Some(mut account) = TelegramAccount::for_user(user.id).await? else {
         laravel::abort!(StatusCode::NOT_FOUND);
     };
 

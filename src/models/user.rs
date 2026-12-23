@@ -9,7 +9,7 @@ use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::permission::allow_with;
+use crate::models::permission::{allow_with, platform_admin_only};
 use crate::models::{
     Document, DocumentWorkflow, DocumentWorkflowComment, DocumentWorkflowParticipant, DocumentWorkflowRecall,
     PermissionAssignment, PermissionName, RoleAssignment, RolePermission, Tenant, TenantPermission, TenantUser,
@@ -83,10 +83,6 @@ impl User {
         self.role == UserRole::PlatformAdmin
     }
 
-    pub fn is_customer(&self) -> bool {
-        self.role == UserRole::Customer
-    }
-
     /// Whether signing in asks for a code from their authenticator app.
     pub fn has_two_factor(&self) -> bool {
         self.two_factor_confirmed_at.is_some() && self.two_factor_secret.is_some()
@@ -131,7 +127,8 @@ impl User {
         if target.id == self.id {
             return Ok(Some(crate::tr!("users.thisIsYou")));
         }
-        if !self.has_permission(tenant_id, PermissionName::ImpersonateUsers).await? {
+        let own = self.held_permissions(tenant_id).await?;
+        if !own.contains(&PermissionName::ImpersonateUsers) {
             return Ok(Some(crate::tr!("users.notAllowedToImpersonate")));
         }
         if self.is_platform_admin() {
@@ -141,7 +138,6 @@ impl User {
             return Ok(Some(crate::tr!("users.platformAdminsCantBeImpersonated")));
         }
 
-        let own = self.held_permissions(tenant_id).await?;
         let gains_permissions = target
             .held_permissions(tenant_id)
             .await?
@@ -300,11 +296,7 @@ impl UserPolicy {
     }
 
     pub fn delete_access(user: &User) -> Access {
-        if user.is_platform_admin() {
-            Access::allow()
-        } else {
-            Access::deny(crate::tr!("users.onlyPlatformAdminsDeleteAccess"))
-        }
+        platform_admin_only(user, "users.onlyPlatformAdminsDeleteAccess")
     }
 }
 

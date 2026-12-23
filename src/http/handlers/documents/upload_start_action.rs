@@ -145,7 +145,7 @@ pub async fn handler(
         })
         .await?;
         for folder in &folders {
-            folder.file(&[document.id], user.id).await?;
+            folder.file(&[document.id], &user).await?;
         }
 
         Ok(document)

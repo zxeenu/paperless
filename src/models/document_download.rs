@@ -3,7 +3,7 @@ use laravel::model::{Draft, Hooks, create, model};
 use laravel::time::Timestamp;
 use serde::Serialize;
 
-use crate::impersonation::current_impersonator_id;
+use crate::impersonation::impersonator;
 use crate::models::{Document, User};
 use crate::origin::current_origin;
 
@@ -96,9 +96,9 @@ impl DocumentDownload {
 
 impl Hooks for DocumentDownload {
     async fn creating(download: &mut Draft<Self>) -> laravel::Result<()> {
-        if let Some(impersonator_id) = current_impersonator_id() {
+        if let Some((impersonator_id, impersonator)) = impersonator(None).await? {
             download.set(DocumentDownload::impersonator_id, Some(impersonator_id));
-            if let Some(impersonator) = User::find(impersonator_id).await? {
+            if let Some(impersonator) = impersonator {
                 download.set(DocumentDownload::impersonator_name, Some(impersonator.name));
             }
         }

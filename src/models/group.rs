@@ -2,7 +2,7 @@ use laravel::auth::{Access, policy};
 use laravel::db::Condition;
 use laravel::db::sqlx::types::uuid;
 use laravel::http::StatusCode;
-use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model, row};
 use laravel::time::Timestamp;
 use model_macros::tenant_owned;
 
@@ -70,9 +70,8 @@ impl Group {
         if !user.has_permission(tenant_id, PermissionName::ManageGroups).await? {
             let granted = GroupShareGrant::scoped(tenant_id)
                 .filter(GroupShareGrant::user_id.eq(user.id))
-                .pluck(GroupShareGrant::group_id)
-                .await?;
-            groups = groups.filter(Group::id.is_in(&granted));
+                .select_column(GroupShareGrant::group_id);
+            groups = groups.filter(Group::id.is_in(granted));
         }
 
         groups.order_by(Group::name.asc()).get().await
@@ -89,14 +88,14 @@ impl Group {
             .pluck(GroupMember::user_id)
             .await?;
 
-        for &user_id in user_ids.iter().filter(|id| !current.contains(id)) {
-            create!(GroupMember {
+        GroupMember::insert(missing_from(&current, user_ids).into_iter().map(|user_id| {
+            row!(GroupMember {
                 tenant_id: self.tenant_id,
                 group_id: self.id,
                 user_id: user_id,
             })
-            .await?;
-        }
+        }))
+        .await?;
 
         Ok(())
     }
@@ -112,17 +111,28 @@ impl Group {
             .pluck(GroupShareGrant::user_id)
             .await?;
 
-        for &user_id in user_ids.iter().filter(|id| !current.contains(id)) {
-            create!(GroupShareGrant {
+        GroupShareGrant::insert(missing_from(&current, user_ids).into_iter().map(|user_id| {
+            row!(GroupShareGrant {
                 tenant_id: self.tenant_id,
                 group_id: self.id,
                 user_id: user_id,
             })
-            .await?;
-        }
+        }))
+        .await?;
 
         Ok(())
     }
+}
+
+/// The `user_ids` not in `current`, each once, in their order.
+fn missing_from(current: &[uuid::Uuid], user_ids: &[uuid::Uuid]) -> Vec<uuid::Uuid> {
+    let mut missing = Vec::new();
+    for &user_id in user_ids {
+        if !current.contains(&user_id) && !missing.contains(&user_id) {
+            missing.push(user_id);
+        }
+    }
+    missing
 }
 
 /// Puts a member of the organization in a group.

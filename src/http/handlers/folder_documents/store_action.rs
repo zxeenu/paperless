@@ -45,7 +45,7 @@ pub async fn handler(
         invalid!("document_ids" => crate::tr!("folders.youCanOnlyFile"));
     }
 
-    db::transaction(async |_| folder.file(&document_ids, user.id).await).await?;
+    db::transaction(async |_| folder.file(&document_ids, &user).await).await?;
 
     let message = match document_ids.len() {
         1 => crate::tr!("folders.oneDocumentFiled", folder = folder.name),

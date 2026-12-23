@@ -25,7 +25,7 @@ pub async fn cancel(workflow_id: uuid::Uuid, actor: &User, reason: String) -> la
 }
 
 async fn cancel_in_transaction(workflow_id: uuid::Uuid, actor: &User, reason: String) -> laravel::Result<()> {
-    let workflow = DocumentWorkflow::lock(workflow_id).await?;
+    let workflow = DocumentWorkflow::locked(workflow_id).await?;
     workflow.ensure_allows(WorkflowAction::Cancel)?;
     let now = laravel::now();
 

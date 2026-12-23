@@ -63,7 +63,7 @@ async fn one_entry_in_each(tenant: &Tenant) -> laravel::Result<()> {
         .owned_by(user.id)
         .create()
         .await?;
-    FolderLog::record(&folder, user.id, "folder.created", None).await?;
+    FolderLog::record(&folder, &user, "folder.created", None).await?;
 
     Ok(())
 }

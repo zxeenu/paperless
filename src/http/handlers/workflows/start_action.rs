@@ -56,7 +56,7 @@ pub(crate) async fn start(workflow_id: uuid::Uuid, actor: &User) -> laravel::Res
 
 async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel::Result<DocumentWorkflow> {
     // Every check reads what's committed now, under a lock, so two starts can't both pass.
-    let workflow = DocumentWorkflow::lock(workflow_id).await?;
+    let workflow = DocumentWorkflow::locked(workflow_id).await?;
 
     workflow.ensure_allows(WorkflowAction::Start)?;
     TenantAlias::ensure_named_for_audit_trail(workflow.tenant_id, &workflow.audit_trail_languages).await?;

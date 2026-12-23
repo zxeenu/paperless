@@ -91,7 +91,7 @@ pub async fn handler(
         folder.sync_shares(&shares, user.id).await?;
 
         match before.changes(&folder.sharing_snapshot().await?) {
-            Some(changes) => FolderLog::record(&folder, user.id, "sharing.updated", Some(changes)).await,
+            Some(changes) => FolderLog::record(&folder, &user, "sharing.updated", Some(changes)).await,
             None => Ok(()),
         }
     })
@@ -132,10 +132,7 @@ async fn ensure_recipients(
 ) -> laravel::Result<()> {
     let mut errors = InvalidInput::new();
 
-    let members = TenantUser::query()
-        .filter(TenantUser::tenant_id.eq(folder.tenant_id) & TenantUser::user_id.is_in(user_ids))
-        .pluck(TenantUser::user_id)
-        .await?;
+    let members = TenantUser::members_among(folder.tenant_id, user_ids).await?;
     if user_ids
         .iter()
         .any(|id| *id == folder.owner_user_id || !members.contains(id))

@@ -110,14 +110,13 @@ impl DocumentWorkflowReminder {
     /// The workflows with a deadline that has run out and still stands. Only running workflows
     /// count as overdue: a recall pauses one without ending its deadlines.
     pub async fn overdue_workflow_ids(tenant_id: uuid::Uuid) -> laravel::Result<Vec<uuid::Uuid>> {
-        let workflow_ids = Self::scoped(tenant_id)
+        let overdue = Self::scoped(tenant_id)
             .filter(Self::deadline_at.lt(laravel::now()) & Self::cancelled_at.is_null())
-            .pluck(Self::document_workflow_id)
-            .await?;
+            .select_column(Self::document_workflow_id);
 
         DocumentWorkflow::scoped(tenant_id)
             .filter(
-                DocumentWorkflow::id.is_in(&workflow_ids)
+                DocumentWorkflow::id.is_in(overdue)
                     & DocumentWorkflow::status.eq(WorkflowStatus::Pending)
                     & DocumentWorkflow::deleted_at.is_null(),
             )

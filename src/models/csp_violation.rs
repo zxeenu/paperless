@@ -1,4 +1,4 @@
-use laravel::db::{self, sqlx::types::uuid};
+use laravel::db::sqlx::types::uuid;
 use laravel::model::{create, model};
 use laravel::time::Timestamp;
 use serde_json::Value;
@@ -100,16 +100,8 @@ impl CspViolation {
             .first()
             .await?;
 
-        if let Some(known) = known {
-            let id = known.id;
-            db::query!("UPDATE csp_violations SET occurrences = occurrences + 1 WHERE id = {id}")
-                .update()
-                .await?;
-            CspViolation::query()
-                .filter(CspViolation::id.eq(id))
-                .update()
-                .last_seen_at(now)
-                .await?;
+        if let Some(mut known) = known {
+            known.increment(CspViolation::occurrences, 1).last_seen_at(now).await?;
             return Ok(false);
         }
 

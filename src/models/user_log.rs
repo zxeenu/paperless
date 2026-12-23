@@ -3,7 +3,7 @@ use laravel::model::{Draft, Hooks, create, model};
 use laravel::time::Timestamp;
 use serde_json::Value;
 
-use crate::impersonation::current_impersonator_id;
+use crate::impersonation::impersonator;
 use crate::models::{Tenant, User};
 
 /// One change to a person's account, never changed or removed: who made it (and who was
@@ -180,10 +180,12 @@ pub fn change<T: PartialEq + serde::Serialize>(from: &T, to: &T) -> Option<Value
 
 impl Hooks for UserLog {
     async fn creating(log: &mut Draft<Self>) -> laravel::Result<()> {
-        if log.get(UserLog::impersonator_id).is_none()
-            && let Some(impersonator_id) = current_impersonator_id()
-        {
+        if let Some((impersonator_id, impersonator)) = impersonator(log.get(UserLog::impersonator_id).copied()).await? {
             log.set(UserLog::impersonator_id, Some(impersonator_id));
+            if let Some(impersonator) = impersonator {
+                log.set(UserLog::impersonator_name, Some(impersonator.name));
+                log.set(UserLog::impersonator_email, Some(impersonator.email));
+            }
         }
 
         if let Some(&Some(actor_id)) = log.get(UserLog::actor_id)
@@ -191,12 +193,6 @@ impl Hooks for UserLog {
         {
             log.set(UserLog::actor_name, Some(actor.name));
             log.set(UserLog::actor_email, Some(actor.email));
-        }
-        if let Some(&Some(impersonator_id)) = log.get(UserLog::impersonator_id)
-            && let Some(impersonator) = User::find(impersonator_id).await?
-        {
-            log.set(UserLog::impersonator_name, Some(impersonator.name));
-            log.set(UserLog::impersonator_email, Some(impersonator.email));
         }
         if let Some(&Some(tenant_id)) = log.get(UserLog::tenant_id)
             && let Some(tenant) = Tenant::find(tenant_id).await?

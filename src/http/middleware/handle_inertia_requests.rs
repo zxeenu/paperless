@@ -220,10 +220,7 @@ async fn member_tenant(host: &str, user: &User) -> laravel::Result<Option<Tenant
         return Ok(None);
     };
 
-    let member = TenantUser::query()
-        .filter(TenantUser::tenant_id.eq(tenant.id) & TenantUser::user_id.eq(user.id))
-        .exists()
-        .await?;
+    let member = TenantUser::is_member(tenant.id, user.id).await?;
 
     Ok(member.then_some(tenant))
 }

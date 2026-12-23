@@ -2,6 +2,8 @@ use laravel::context;
 use laravel::db::sqlx::types::uuid;
 use laravel::prelude::Session;
 
+use crate::models::User;
+
 /// The session key holding the real user's ID while they act as someone else.
 pub const IMPERSONATOR_SESSION_KEY: &str = "impersonator_id";
 
@@ -15,6 +17,17 @@ const CONTEXT_KEY: &str = "impersonator_id";
 /// The real user behind the current request, or the job it dispatched, while they impersonate.
 pub fn current_impersonator_id() -> Option<uuid::Uuid> {
     context::get_hidden(CONTEXT_KEY)
+}
+
+/// The impersonator a log entry being created records, with their account if it still exists:
+/// `named`, whom the entry already names (`Some(None)` for nobody), or else the real user behind
+/// the current request.
+pub async fn impersonator(named: Option<Option<uuid::Uuid>>) -> laravel::Result<Option<(uuid::Uuid, Option<User>)>> {
+    let Some(impersonator_id) = named.unwrap_or_else(current_impersonator_id) else {
+        return Ok(None);
+    };
+
+    Ok(Some((impersonator_id, User::find(impersonator_id).await?)))
 }
 
 pub fn set_current_impersonator_id(impersonator_id: uuid::Uuid) {

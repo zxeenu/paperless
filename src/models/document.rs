@@ -5,8 +5,7 @@ use laravel::http::StatusCode;
 use laravel::model::{BelongsTo, Faker, HasMany, HasOne, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::models::document_workflow::signs_in_any;
-use crate::models::permission::allow_with;
+use crate::models::permission::{allow_if, allow_with};
 use crate::models::{DocumentWorkflow, Folder, PermissionName, Tenant, User};
 use model_macros::{tenant_owned, versioned};
 use serde::{Deserialize, Serialize};
@@ -200,9 +199,6 @@ impl Document {
         )))
     }
 
-    /// Renames the document unless someone else changed it since it was loaded.
-    ///
-    /// Returns `false` when the stored version no longer matches.
     /// Signatures are personal; routes for documents treat them as if they didn't exist.
     pub fn ensure_is_document(&self) -> laravel::Result<()> {
         laravel::abort_if(self.kind != DocumentKind::Document, StatusCode::NOT_FOUND)
@@ -244,20 +240,20 @@ impl Document {
             return Ok(true);
         }
 
-        let workflows = DocumentWorkflow::scoped(self.tenant_id)
-            .filter(DocumentWorkflow::original_document_id.eq(self.id) & DocumentWorkflow::deleted_at.is_null())
-            .get()
-            .await?;
-
-        if workflows.iter().any(|workflow| workflow.is_started_by(user_id)) {
-            return Ok(true);
-        }
-
-        let workflow_ids: Vec<uuid::Uuid> = workflows.iter().map(|workflow| workflow.id).collect();
-
-        signs_in_any(self.tenant_id, &workflow_ids, user_id).await
+        DocumentWorkflow::scoped(self.tenant_id)
+            .filter(
+                DocumentWorkflow::original_document_id.eq(self.id)
+                    & DocumentWorkflow::deleted_at.is_null()
+                    & (DocumentWorkflow::created_by_user_id.eq(user_id)
+                        | DocumentWorkflow::id.is_in(DocumentWorkflow::signed_in_by(self.tenant_id, user_id))),
+            )
+            .exists()
+            .await
     }
 
+    /// Renames the document unless someone else changed it since it was loaded.
+    ///
+    /// Returns `false` when the stored version no longer matches.
     pub async fn rename(&self, original_filename: String) -> laravel::Result<bool> {
         Ok(self.versioned_update().original_filename(original_filename).await? > 0)
     }
@@ -281,39 +277,31 @@ impl DocumentPolicy {
     /// it; so may anyone who can see a folder it's in, and anyone holding
     /// `documents.download_any` in the document's tenant.
     pub async fn download(user: &User, document: &Document) -> laravel::Result<Access> {
-        if document.involves(user.id).await?
-            || Folder::shares_document_with(document, user.id).await?
-            || user
-                .has_permission(document.tenant_id, PermissionName::DownloadAnyDocument)
-                .await?
-        {
-            return Ok(Access::allow());
-        }
-
-        Ok(Access::deny(crate::tr!("documents.onlyInvolvedCanDownload")))
+        Ok(allow_if(
+            document.involves(user.id).await?
+                || Folder::shares_document_with(document, user.id).await?
+                || user
+                    .has_permission(document.tenant_id, PermissionName::DownloadAnyDocument)
+                    .await?,
+            "documents.onlyInvolvedCanDownload",
+        ))
     }
 
     /// Who opened or downloaded the document and its signed copies: its uploader, and anyone who
     /// may see every document in its tenant.
     pub async fn view_downloads(user: &User, document: &Document) -> laravel::Result<Access> {
-        if document.is_uploaded_by(user.id)
-            || user
-                .has_permission(document.tenant_id, PermissionName::ViewAnyDocument)
-                .await?
-        {
-            return Ok(Access::allow());
-        }
-
-        Ok(Access::deny(crate::tr!("documents.onlyUploaderSeesDownloads")))
+        Ok(allow_if(
+            document.is_uploaded_by(user.id)
+                || user
+                    .has_permission(document.tenant_id, PermissionName::ViewAnyDocument)
+                    .await?,
+            "documents.onlyUploaderSeesDownloads",
+        ))
     }
 
     /// Only the uploader renames a document.
     pub fn rename(user: &User, document: &Document) -> Access {
-        if document.is_uploaded_by(user.id) {
-            Access::allow()
-        } else {
-            Access::deny(crate::tr!("documents.onlyUploaderCanRename"))
-        }
+        allow_if(document.is_uploaded_by(user.id), "documents.onlyUploaderCanRename")
     }
 
     /// The uploader may start a workflow on their own document; anyone holding
@@ -321,16 +309,14 @@ impl DocumentPolicy {
     /// already download. Starting one makes them involved, so it must not be a way to see a
     /// document they couldn't otherwise.
     pub async fn start_workflow(user: &User, document: &Document) -> laravel::Result<Access> {
-        if document.is_uploaded_by(user.id)
-            || (user
-                .has_permission(document.tenant_id, PermissionName::StartWorkflows)
-                .await?
-                && Self::download(user, document).await?.allowed())
-        {
-            return Ok(Access::allow());
-        }
-
-        Ok(Access::deny(crate::tr!("documents.onlyUploaderOrStarterCanStart")))
+        Ok(allow_if(
+            document.is_uploaded_by(user.id)
+                || (user
+                    .has_permission(document.tenant_id, PermissionName::StartWorkflows)
+                    .await?
+                    && Self::download(user, document).await?.allowed()),
+            "documents.onlyUploaderOrStarterCanStart",
+        ))
     }
 }
 

@@ -4,6 +4,7 @@ use laravel::model::{BelongsTo, Draft, Faker, Hooks, IntoCreate, create, factory
 use laravel::time::Timestamp;
 use model_macros::tenant_owned;
 
+use crate::models::permission::allow_if;
 use crate::models::{Document, User};
 
 #[tenant_owned]
@@ -47,11 +48,10 @@ pub struct UserSignatureDocumentPolicy;
 impl UserSignatureDocumentPolicy {
     /// A saved signature is shown only to the person it belongs to, and only while it's current.
     pub fn view(user: &User, signature: &UserSignatureDocument) -> Access {
-        if signature.user_id == user.id && signature.deleted_at.is_none() {
-            Access::allow()
-        } else {
-            Access::deny(crate::tr!("signatures.notYourSignature"))
-        }
+        allow_if(
+            signature.user_id == user.id && signature.deleted_at.is_none(),
+            "signatures.notYourSignature",
+        )
     }
 }
 

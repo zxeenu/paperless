@@ -85,26 +85,21 @@ impl TelegramAccount {
     /// Looks for their Start on the bot and, once it's there, sends a new code to that chat.
     /// Returns whether it was found.
     pub async fn send_code(&mut self) -> laravel::Result<bool> {
-        let chat = match self.chat_id {
-            Some(chat_id) => chat_id,
+        let (telegram_user_id, chat) = match self.chat_id {
+            Some(chat_id) => (self.telegram_user_id, chat_id),
             None => match telegram::find_start(&self.start_token, &self.username).await? {
-                Some(started) => {
-                    self.telegram_user_id = Some(started.user_id);
-                    self.chat_id = Some(started.chat_id);
-                    started.chat_id
-                }
+                Some(started) => (Some(started.user_id), started.chat_id),
                 None => return Ok(false),
             },
         };
 
         let code = format!("{:06}", laravel::str::uuid().as_u128() % 1_000_000);
         let expires_at = (laravel::now() + 10.minutes()).timestamp();
-        TelegramAccount::query()
-            .filter(TelegramAccount::id.eq(self.id))
-            .update()
-            .telegram_user_id(self.telegram_user_id)
-            .chat_id(self.chat_id)
-            .code_hash(Some(hash::make(&code).await?.into_string()))
+        let code_hash = hash::make(&code).await?.into_string();
+        self.update()
+            .telegram_user_id(telegram_user_id)
+            .chat_id(Some(chat))
+            .code_hash(Some(code_hash))
             .code_expires_at(Some(expires_at))
             .attempts(0)
             .await?;
@@ -120,7 +115,7 @@ impl TelegramAccount {
     }
 
     /// Checks the code they entered, connecting the account when it's right.
-    pub async fn verify(&self, code: &str) -> laravel::Result<Result<(), CodeProblem>> {
+    pub async fn verify(&mut self, code: &str) -> laravel::Result<Result<(), CodeProblem>> {
         let (Some(code_hash), Some(expires_at)) = (&self.code_hash, &self.code_expires_at) else {
             return Ok(Err(CodeProblem::Expired));
         };
@@ -132,17 +127,11 @@ impl TelegramAccount {
         }
 
         if !hash::check(code.trim(), code_hash).await {
-            TelegramAccount::query()
-                .filter(TelegramAccount::id.eq(self.id))
-                .update()
-                .attempts(self.attempts + 1)
-                .await?;
+            self.increment(TelegramAccount::attempts, 1).await?;
             return Ok(Err(CodeProblem::Wrong));
         }
 
-        TelegramAccount::query()
-            .filter(TelegramAccount::id.eq(self.id))
-            .update()
+        self.update()
             .code_hash(None::<String>)
             .code_expires_at(None::<Timestamp>)
             .verified_at(Some(laravel::now().timestamp()))

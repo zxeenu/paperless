@@ -4,7 +4,7 @@ use laravel::time::Timestamp;
 use model_macros::tenant_owned;
 use serde_json::Value;
 
-use crate::impersonation::current_impersonator_id;
+use crate::impersonation::impersonator;
 use crate::models::{Folder, User};
 
 /// One change to a folder, never changed or removed: who made it (and who was impersonating
@@ -34,17 +34,14 @@ pub struct FolderLog {
 }
 
 impl FolderLog {
-    /// Records that `actor_id` did `action` to the folder, under the name it has now.
-    pub async fn record(
-        folder: &Folder,
-        actor_id: uuid::Uuid,
-        action: &str,
-        metadata: Option<Value>,
-    ) -> laravel::Result<()> {
+    /// Records that `actor` did `action` to the folder, under the name it has now.
+    pub async fn record(folder: &Folder, actor: &User, action: &str, metadata: Option<Value>) -> laravel::Result<()> {
         create!(FolderLog {
             tenant_id: folder.tenant_id,
             folder_id: folder.id,
-            actor_id: Some(actor_id),
+            actor_id: Some(actor.id),
+            actor_name: Some(actor.name.as_str()),
+            actor_email: Some(actor.email.as_str()),
             folder_name: folder.name.as_str(),
             action: action,
             metadata: metadata,
@@ -135,23 +132,14 @@ impl FolderLog {
 
 impl Hooks for FolderLog {
     async fn creating(log: &mut Draft<Self>) -> laravel::Result<()> {
-        if log.get(FolderLog::impersonator_id).is_none()
-            && let Some(impersonator_id) = current_impersonator_id()
+        if let Some((impersonator_id, impersonator)) =
+            impersonator(log.get(FolderLog::impersonator_id).copied()).await?
         {
             log.set(FolderLog::impersonator_id, Some(impersonator_id));
-        }
-
-        if let Some(&Some(actor_id)) = log.get(FolderLog::actor_id)
-            && let Some(actor) = User::find(actor_id).await?
-        {
-            log.set(FolderLog::actor_name, Some(actor.name));
-            log.set(FolderLog::actor_email, Some(actor.email));
-        }
-        if let Some(&Some(impersonator_id)) = log.get(FolderLog::impersonator_id)
-            && let Some(impersonator) = User::find(impersonator_id).await?
-        {
-            log.set(FolderLog::impersonator_name, Some(impersonator.name));
-            log.set(FolderLog::impersonator_email, Some(impersonator.email));
+            if let Some(impersonator) = impersonator {
+                log.set(FolderLog::impersonator_name, Some(impersonator.name));
+                log.set(FolderLog::impersonator_email, Some(impersonator.email));
+            }
         }
 
         Ok(())

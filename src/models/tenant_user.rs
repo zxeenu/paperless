@@ -1,4 +1,4 @@
-use laravel::db::{self, sqlx::types::uuid};
+use laravel::db::{self, Condition, sqlx::types::uuid};
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
@@ -24,10 +24,23 @@ pub struct TenantUser {
 }
 
 impl TenantUser {
+    /// Matches the user's membership of the tenant.
+    pub fn membership(tenant_id: uuid::Uuid, user_id: uuid::Uuid) -> Condition {
+        TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.eq(user_id)
+    }
+
     pub async fn is_member(tenant_id: uuid::Uuid, user_id: uuid::Uuid) -> laravel::Result<bool> {
         TenantUser::query()
-            .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.eq(user_id))
+            .filter(TenantUser::membership(tenant_id, user_id))
             .exists()
+            .await
+    }
+
+    /// Which of `user_ids` are the tenant's members.
+    pub async fn members_among(tenant_id: uuid::Uuid, user_ids: &[uuid::Uuid]) -> laravel::Result<Vec<uuid::Uuid>> {
+        TenantUser::query()
+            .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.is_in(user_ids))
+            .pluck(TenantUser::user_id)
             .await
     }
 
@@ -43,7 +56,7 @@ impl TenantUser {
 
         let now = laravel::now().timestamp();
         let role = TenantUser::query()
-            .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.eq(user_id))
+            .filter(TenantUser::membership(tenant_id, user_id))
             .pluck(TenantUser::role)
             .await?
             .pop()
@@ -78,7 +91,7 @@ impl TenantUser {
                 .delete()
                 .await?;
             TenantUser::query()
-                .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.eq(user_id))
+                .filter(TenantUser::membership(tenant_id, user_id))
                 .delete()
                 .await?;
             create!(TenantUserRemoval {

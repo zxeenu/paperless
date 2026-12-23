@@ -9,8 +9,8 @@ use route_macros::get;
 use serde::Serialize;
 
 use crate::models::{
-    Document, DocumentKind, DocumentPolicy, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowPolicy, Folder, FolderDocument, User, WorkflowStatus,
+    Document, DocumentKind, DocumentPolicy, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowPolicy, Folder,
+    FolderDocument, User, WorkflowStatus,
 };
 use crate::tenancy::CurrentTenant;
 
@@ -334,11 +334,7 @@ async fn add_persons(
 ) -> laravel::Result<()> {
     let name = Some(person.name.as_str());
 
-    let levels = DocumentWorkflowParticipant::scoped(tenant_id)
-        .filter(DocumentWorkflowParticipant::user_id.eq(person.id) & DocumentWorkflowParticipant::deleted_at.is_null())
-        .select_column(DocumentWorkflowParticipant::document_workflow_level_id);
-    let signs_in = DocumentWorkflowLevel::scoped(tenant_id)
-        .filter(DocumentWorkflowLevel::id.is_in(levels) & DocumentWorkflowLevel::deleted_at.is_null())
+    let signs_in: Vec<uuid::Uuid> = DocumentWorkflow::signed_in_by(tenant_id, person.id)
         .pluck(DocumentWorkflowLevel::document_workflow_id)
         .await?;
     for workflow in DocumentWorkflow::scoped(tenant_id)

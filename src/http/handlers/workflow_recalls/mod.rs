@@ -49,7 +49,7 @@ async fn request_in_transaction(
     actor: &User,
     reason: String,
 ) -> laravel::Result<RecallOutcome> {
-    let workflow = DocumentWorkflow::lock(workflow_id).await?;
+    let workflow = DocumentWorkflow::locked(workflow_id).await?;
     workflow.ensure_allows(WorkflowAction::Recall)?;
 
     if !RecallApprovalPolicy::requires_approval(workflow.tenant_id, actor.id).await? {
@@ -261,7 +261,7 @@ async fn locked_with_pending(recall_id: uuid::Uuid) -> laravel::Result<(Document
         .find_or_fail(recall_id)
         .await?
         .document_workflow_id;
-    let workflow = DocumentWorkflow::lock(workflow_id).await?;
+    let workflow = DocumentWorkflow::locked(workflow_id).await?;
     workflow.ensure_allows(WorkflowAction::DecideRecall)?;
 
     // Read again under the workflow's lock, and checked below.

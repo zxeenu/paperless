@@ -7,7 +7,7 @@ use laravel::model::{BelongsTo, Draft, Faker, HasMany, Hooks, IntoCreate, create
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::permission::allow_with;
+use crate::models::permission::{allow_if, allow_with};
 use crate::models::tenant_owned::TenantOwned;
 use crate::models::{
     Document, DocumentWorkflowAuditLog, DocumentWorkflowComment, DocumentWorkflowLevel, DocumentWorkflowParticipant,
@@ -208,7 +208,7 @@ pub struct DocumentWorkflow {
 
 impl DocumentWorkflow {
     /// The workflow, re-read and locked for the rest of the transaction; `404` when it's gone.
-    pub async fn lock(id: uuid::Uuid) -> laravel::Result<Self> {
+    pub async fn locked(id: uuid::Uuid) -> laravel::Result<Self> {
         // Unscoped: the id is of a workflow the route already checked is this organization's.
         Self::unscoped()
             .filter(Self::id.eq(id))
@@ -217,10 +217,20 @@ impl DocumentWorkflow {
             .await?
             .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))
     }
-}
 
-// Who may see or act on a workflow; `DocumentWorkflowPolicy` widens these, such as through folders that show workflows.
-impl DocumentWorkflow {
+    /// The ids of the tenant's workflows `user_id` signs in, at any level, as a subquery.
+    pub fn signed_in_by(tenant_id: uuid::Uuid, user_id: uuid::Uuid) -> laravel::db::Builder {
+        let levels = DocumentWorkflowParticipant::scoped(tenant_id)
+            .filter(
+                DocumentWorkflowParticipant::user_id.eq(user_id) & DocumentWorkflowParticipant::deleted_at.is_null(),
+            )
+            .select_column(DocumentWorkflowParticipant::document_workflow_level_id);
+
+        DocumentWorkflowLevel::scoped(tenant_id)
+            .filter(DocumentWorkflowLevel::id.is_in(levels) & DocumentWorkflowLevel::deleted_at.is_null())
+            .select_column(DocumentWorkflowLevel::document_workflow_id)
+    }
+
     /// The languages its history keeps names in: the organization's now, and always the ones its
     /// audit trail was saved with, so the trail has them even after the organization drops one.
     pub async fn name_languages(&self) -> laravel::Result<Vec<String>> {
@@ -393,23 +403,16 @@ impl DocumentWorkflow {
 
     /// Whether the user started the workflow or signs in it, at any level.
     pub async fn involves(&self, user_id: uuid::Uuid) -> laravel::Result<bool> {
-        Ok(self.is_started_by(user_id) || signs_in_any(self.tenant_id, &[self.id], user_id).await?)
+        Ok(self.is_started_by(user_id)
+            || Self::signed_in_by(self.tenant_id, user_id)
+                .filter(DocumentWorkflowLevel::document_workflow_id.eq(self.id))
+                .exists()
+                .await?)
     }
 
     /// Everyone who signs in the workflow, at any level.
     pub async fn signatory_user_ids(&self) -> laravel::Result<Vec<uuid::Uuid>> {
-        let level_ids = DocumentWorkflowLevel::scoped(self.tenant_id)
-            .filter(
-                DocumentWorkflowLevel::document_workflow_id.eq(self.id) & DocumentWorkflowLevel::deleted_at.is_null(),
-            )
-            .pluck(DocumentWorkflowLevel::id)
-            .await?;
-
-        DocumentWorkflowParticipant::scoped(self.tenant_id)
-            .filter(
-                DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
-                    & DocumentWorkflowParticipant::deleted_at.is_null(),
-            )
+        DocumentWorkflowParticipant::of_workflow(self)
             .pluck(DocumentWorkflowParticipant::user_id)
             .await
     }
@@ -431,34 +434,24 @@ impl DocumentWorkflowPolicy {
 
     /// Only the creator may change a workflow, place its signature boxes, or start it.
     pub fn update(user: &User, workflow: &DocumentWorkflow) -> Access {
-        if workflow.is_started_by(user.id) {
-            Access::allow()
-        } else {
-            Access::deny(crate::tr!("workflows.onlyCreatorCanChange"))
-        }
+        allow_if(workflow.is_started_by(user.id), "workflows.onlyCreatorCanChange")
     }
 
     /// Discarding a draft: its creator, or anyone holding `workflows.discard_any_draft` in its
     /// tenant.
     pub async fn discard(user: &User, workflow: &DocumentWorkflow) -> laravel::Result<Access> {
-        if workflow.is_started_by(user.id)
-            || user
-                .has_permission(workflow.tenant_id, PermissionName::DiscardAnyDraft)
-                .await?
-        {
-            return Ok(Access::allow());
-        }
-
-        Ok(Access::deny(crate::tr!("workflows.onlyCreatorCanDiscard")))
+        Ok(allow_if(
+            workflow.is_started_by(user.id)
+                || user
+                    .has_permission(workflow.tenant_id, PermissionName::DiscardAnyDraft)
+                    .await?,
+            "workflows.onlyCreatorCanDiscard",
+        ))
     }
 
     /// Recalling a running workflow, or asking to: its creator.
     pub fn recall(user: &User, workflow: &DocumentWorkflow) -> Access {
-        if workflow.is_started_by(user.id) {
-            Access::allow()
-        } else {
-            Access::deny(crate::tr!("workflows.onlyCreatorCanRecall"))
-        }
+        allow_if(workflow.is_started_by(user.id), "workflows.onlyCreatorCanRecall")
     }
 
     /// Cancelling a running workflow: anyone holding `workflows.cancel_any` in its tenant, except
@@ -467,69 +460,56 @@ impl DocumentWorkflowPolicy {
         if workflow.is_started_by(user.id) {
             return Ok(Access::deny(crate::tr!("workflows.youStartedSoRecall")));
         }
-        if user
-            .has_permission(workflow.tenant_id, PermissionName::CancelAnyWorkflow)
-            .await?
-        {
-            return Ok(Access::allow());
-        }
-
-        Ok(Access::deny(crate::tr!("workflows.notAllowedToCancel")))
+        Ok(allow_if(
+            user.has_permission(workflow.tenant_id, PermissionName::CancelAnyWorkflow)
+                .await?,
+            "workflows.notAllowedToCancel",
+        ))
     }
 
     /// Changing the signatories of a running workflow: anyone holding
     /// `workflows.ongoing.change_signatories` in its tenant, its creator included.
     pub async fn change_signatories(user: &User, workflow: &DocumentWorkflow) -> laravel::Result<Access> {
-        if user
-            .has_permission(workflow.tenant_id, PermissionName::ChangeOngoingSignatories)
-            .await?
-        {
-            return Ok(Access::allow());
-        }
-
-        Ok(Access::deny(crate::tr!("workflows.notAllowedToChangeSignatories")))
+        Ok(allow_if(
+            user.has_permission(workflow.tenant_id, PermissionName::ChangeOngoingSignatories)
+                .await?,
+            "workflows.notAllowedToChangeSignatories",
+        ))
     }
 
     /// Placing the boxes of signatories added to a running workflow: whoever may change its
     /// signatories, and its creator, who placed everyone else's, so an admin can add someone and
     /// leave the boxes to them.
     pub async fn place_new_boxes(user: &User, workflow: &DocumentWorkflow) -> laravel::Result<Access> {
-        if workflow.created_by_user_id == user.id
-            || user
-                .has_permission(workflow.tenant_id, PermissionName::ChangeOngoingSignatories)
-                .await?
-        {
-            return Ok(Access::allow());
-        }
-
-        Ok(Access::deny(crate::tr!("workflows.onlyCreatorPlacesNewBoxes")))
+        Ok(allow_if(
+            workflow.is_started_by(user.id)
+                || user
+                    .has_permission(workflow.tenant_id, PermissionName::ChangeOngoingSignatories)
+                    .await?,
+            "workflows.onlyCreatorPlacesNewBoxes",
+        ))
     }
 
     /// Approving or refusing a recall request: anyone holding `workflows.decide_recalls` in the
     /// workflow's tenant.
     pub async fn decide_recall(user: &User, workflow: &DocumentWorkflow) -> laravel::Result<Access> {
-        if user
-            .has_permission(workflow.tenant_id, PermissionName::DecideRecalls)
-            .await?
-        {
-            return Ok(Access::allow());
-        }
-
-        Ok(Access::deny(crate::tr!("workflows.notAllowedToDecideRecalls")))
+        Ok(allow_if(
+            user.has_permission(workflow.tenant_id, PermissionName::DecideRecalls)
+                .await?,
+            "workflows.notAllowedToDecideRecalls",
+        ))
     }
 
     /// Making the signed copy of an approved workflow when it wasn't made: its creator, or anyone
     /// holding `electronic_signatures.retry` in its tenant.
     pub async fn retry_signing(user: &User, workflow: &DocumentWorkflow) -> laravel::Result<Access> {
-        if workflow.is_started_by(user.id)
-            || user
-                .has_permission(workflow.tenant_id, PermissionName::RetrySigning)
-                .await?
-        {
-            return Ok(Access::allow());
-        }
-
-        Ok(Access::deny(crate::tr!("workflows.onlyCreatorRetriesSignedCopy")))
+        Ok(allow_if(
+            workflow.is_started_by(user.id)
+                || user
+                    .has_permission(workflow.tenant_id, PermissionName::RetrySigning)
+                    .await?,
+            "workflows.onlyCreatorRetriesSignedCopy",
+        ))
     }
 
     /// The creator and signatories may see a workflow's approvals; so may anyone holding
@@ -537,49 +517,20 @@ impl DocumentWorkflowPolicy {
     /// to recall it, and, once it has started, anyone who can see a folder its document is in
     /// that shows its documents' workflows.
     pub async fn view(user: &User, workflow: &DocumentWorkflow) -> laravel::Result<Access> {
-        if workflow.involves(user.id).await?
-            || user
-                .has_permission(workflow.tenant_id, PermissionName::ViewAnyWorkflow)
-                .await?
-            || (workflow.has_recall_requests().await?
-                && user
-                    .has_permission(workflow.tenant_id, PermissionName::DecideRecalls)
-                    .await?)
-            || (workflow.status != WorkflowStatus::Draft
-                && Folder::shows_workflows_of(
-                    &Document::scoped(workflow.tenant_id)
-                        .find_or_fail(workflow.original_document_id)
-                        .await?,
-                    user.id,
-                )
-                .await?)
-        {
-            return Ok(Access::allow());
-        }
-
-        Ok(Access::deny(crate::tr!("workflows.onlyInvolvedSeeApprovals")))
+        Ok(allow_if(
+            workflow.involves(user.id).await?
+                || user
+                    .has_permission(workflow.tenant_id, PermissionName::ViewAnyWorkflow)
+                    .await?
+                || (workflow.has_recall_requests().await?
+                    && user
+                        .has_permission(workflow.tenant_id, PermissionName::DecideRecalls)
+                        .await?)
+                || (workflow.status != WorkflowStatus::Draft
+                    && Folder::shows_workflows_of(workflow.tenant_id, workflow.original_document_id, user.id).await?),
+            "workflows.onlyInvolvedSeeApprovals",
+        ))
     }
-}
-
-/// Whether the user is a signatory in any of the workflows.
-pub(crate) async fn signs_in_any(
-    tenant_id: uuid::Uuid,
-    workflow_ids: &[uuid::Uuid],
-    user_id: uuid::Uuid,
-) -> laravel::Result<bool> {
-    let level_ids = DocumentWorkflowParticipant::scoped(tenant_id)
-        .filter(DocumentWorkflowParticipant::user_id.eq(user_id) & DocumentWorkflowParticipant::deleted_at.is_null())
-        .pluck(DocumentWorkflowParticipant::document_workflow_level_id)
-        .await?;
-
-    DocumentWorkflowLevel::scoped(tenant_id)
-        .filter(
-            DocumentWorkflowLevel::id.is_in(&level_ids)
-                & DocumentWorkflowLevel::document_workflow_id.is_in(workflow_ids)
-                & DocumentWorkflowLevel::deleted_at.is_null(),
-        )
-        .exists()
-        .await
 }
 
 #[versioned]

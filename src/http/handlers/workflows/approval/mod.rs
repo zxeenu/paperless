@@ -82,7 +82,7 @@ async fn decide_in_transaction(
     decided: Decided,
 ) -> laravel::Result<DocumentWorkflow> {
     // Locked, so two signatories finishing a level at once can't both advance it.
-    let workflow = DocumentWorkflow::lock(workflow_id).await?;
+    let workflow = DocumentWorkflow::locked(workflow_id).await?;
 
     let participation = workflow.active_participation(actor.id).await?;
     workflow.ensure_can_decide(participation.as_ref().map(|(level, participant)| (level, participant)))?;

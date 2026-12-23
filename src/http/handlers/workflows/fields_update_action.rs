@@ -185,18 +185,7 @@ pub async fn authorize_placing(user: &User, workflow: &DocumentWorkflow) -> lara
 }
 
 async fn participants(workflow: &DocumentWorkflow) -> laravel::Result<Vec<DocumentWorkflowParticipant>> {
-    let level_ids = DocumentWorkflowLevel::scoped(workflow.tenant_id)
-        .filter(
-            DocumentWorkflowLevel::document_workflow_id.eq(workflow.id) & DocumentWorkflowLevel::deleted_at.is_null(),
-        )
-        .pluck(DocumentWorkflowLevel::id)
-        .await?;
-
-    DocumentWorkflowParticipant::scoped(workflow.tenant_id)
-        .filter(
-            DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
-                & DocumentWorkflowParticipant::deleted_at.is_null(),
-        )
+    DocumentWorkflowParticipant::of_workflow(workflow)
         .with(
             DocumentWorkflowParticipant::fields
                 .query(|fields| fields.filter(DocumentWorkflowField::deleted_at.is_null())),

@@ -321,13 +321,7 @@ pub(crate) async fn participating_workflow_ids(
     tenant_id: uuid::Uuid,
     user_id: uuid::Uuid,
 ) -> laravel::Result<Vec<uuid::Uuid>> {
-    let level_ids = DocumentWorkflowParticipant::scoped(tenant_id)
-        .filter(DocumentWorkflowParticipant::user_id.eq(user_id) & DocumentWorkflowParticipant::deleted_at.is_null())
-        .pluck(DocumentWorkflowParticipant::document_workflow_level_id)
-        .await?;
-
-    DocumentWorkflowLevel::scoped(tenant_id)
-        .filter(DocumentWorkflowLevel::id.is_in(&level_ids) & DocumentWorkflowLevel::deleted_at.is_null())
+    DocumentWorkflow::signed_in_by(tenant_id, user_id)
         .pluck(DocumentWorkflowLevel::document_workflow_id)
         .await
 }

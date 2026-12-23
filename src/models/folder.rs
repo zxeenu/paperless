@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 use crate::http::handlers::folders::folder_page;
-use crate::models::permission::allow_with;
+use crate::models::permission::{allow_if, allow_with};
 use crate::models::user_log::change;
 use crate::models::{
     Document, DocumentKind, DocumentPolicy, FolderLog, Group, NotificationType, PermissionName, Tenant, User,
@@ -134,13 +134,13 @@ impl Folder {
         laravel::abort_if(self.deleted_at.is_some(), StatusCode::NOT_FOUND)
     }
 
-    pub async fn soft_delete(&mut self, by_user_id: uuid::Uuid) -> laravel::Result<()> {
+    pub async fn soft_delete(&mut self, by: &User) -> laravel::Result<()> {
         self.update()
             .deleted_at(Some(laravel::now().timestamp()))
-            .deleted_by_user_id(Some(by_user_id))
+            .deleted_by_user_id(Some(by.id))
             .await?;
 
-        FolderLog::record(self, by_user_id, "folder.deleted", None).await
+        FolderLog::record(self, by, "folder.deleted", None).await
     }
 
     /// Matches the tenant's folders the user can see: their own, the organization's, and those
@@ -186,18 +186,26 @@ impl Folder {
     /// Whether the document is in a folder the user can see.
     pub async fn shares_document_with(document: &Document, user_id: uuid::Uuid) -> laravel::Result<bool> {
         Folder::scoped(document.tenant_id)
-            .filter(Folder::id.is_in(holding(document)) & Folder::visible_to(document.tenant_id, user_id))
+            .filter(
+                Folder::id.is_in(holding(document.tenant_id, document.id))
+                    & Folder::visible_to(document.tenant_id, user_id),
+            )
             .exists()
             .await
     }
 
-    /// Whether the document is in a folder the user can see that shows its documents' workflows.
-    pub async fn shows_workflows_of(document: &Document, user_id: uuid::Uuid) -> laravel::Result<bool> {
-        Folder::scoped(document.tenant_id)
+    /// Whether the tenant's document is in a folder the user can see that shows its documents'
+    /// workflows.
+    pub async fn shows_workflows_of(
+        tenant_id: uuid::Uuid,
+        document_id: uuid::Uuid,
+        user_id: uuid::Uuid,
+    ) -> laravel::Result<bool> {
+        Folder::scoped(tenant_id)
             .filter(
-                Folder::id.is_in(holding(document))
+                Folder::id.is_in(holding(tenant_id, document_id))
                     & Folder::show_workflows.eq(true)
-                    & Folder::visible_to(document.tenant_id, user_id),
+                    & Folder::visible_to(tenant_id, user_id),
             )
             .exists()
             .await
@@ -255,9 +263,9 @@ impl Folder {
         })
     }
 
-    /// Files the documents in the folder, by `by_user_id`, skipping ones already in it, and
-    /// records each in the folder's log.
-    pub async fn file(&self, document_ids: &[uuid::Uuid], by_user_id: uuid::Uuid) -> laravel::Result<()> {
+    /// Files the documents in the folder, by `by`, skipping ones already in it, and records each
+    /// in the folder's log.
+    pub async fn file(&self, document_ids: &[uuid::Uuid], by: &User) -> laravel::Result<()> {
         let filed = FolderDocument::scoped(self.tenant_id)
             .filter(FolderDocument::folder_id.eq(self.id) & FolderDocument::deleted_at.is_null())
             .pluck(FolderDocument::document_id)
@@ -273,18 +281,18 @@ impl Folder {
                 tenant_id: self.tenant_id,
                 folder_id: self.id,
                 document_id: document.id,
-                added_by_user_id: Some(by_user_id),
+                added_by_user_id: Some(by.id),
             })
             .await?;
-            FolderLog::record(self, by_user_id, "document.added", Some(document_entry(document))).await?;
+            FolderLog::record(self, by, "document.added", Some(document_entry(document))).await?;
         }
 
         Ok(())
     }
 
-    /// Takes the document out of the folder, by `by_user_id`, and records it in the folder's log.
+    /// Takes the document out of the folder, by `by`, and records it in the folder's log.
     /// Returns whether it was in the folder.
-    pub async fn take_out(&self, document: &Document, by_user_id: uuid::Uuid) -> laravel::Result<bool> {
+    pub async fn take_out(&self, document: &Document, by: &User) -> laravel::Result<bool> {
         let taken_out = FolderDocument::scoped(self.tenant_id)
             .filter(
                 FolderDocument::folder_id.eq(self.id)
@@ -293,13 +301,13 @@ impl Folder {
             )
             .update()
             .deleted_at(Some(laravel::now().timestamp()))
-            .deleted_by_user_id(Some(by_user_id))
+            .deleted_by_user_id(Some(by.id))
             .await?;
         if taken_out == 0 {
             return Ok(false);
         }
 
-        FolderLog::record(self, by_user_id, "document.removed", Some(document_entry(document))).await?;
+        FolderLog::record(self, by, "document.removed", Some(document_entry(document))).await?;
         Ok(true)
     }
 
@@ -360,13 +368,13 @@ impl Folder {
         Ok(())
     }
 
-    /// Gives the folder to `new_owner_id`, by `by_user_id`. The previous owner keeps nothing of
-    /// it but what they see through other shares; a share with the new owner is dropped, since
-    /// owning it covers that.
-    pub async fn change_owner(&mut self, new_owner_id: uuid::Uuid, by_user_id: uuid::Uuid) -> laravel::Result<()> {
+    /// Gives the folder to `new_owner_id`, by `by`. The previous owner keeps nothing of it but
+    /// what they see through other shares; a share with the new owner is dropped, since owning it
+    /// covers that.
+    pub async fn change_owner(&mut self, new_owner_id: uuid::Uuid, by: &User) -> laravel::Result<()> {
         let previous_owner_id = self.owner_user_id;
         let people: Vec<User> = User::query()
-            .filter(User::id.is_in([previous_owner_id, new_owner_id, by_user_id]))
+            .filter(User::id.is_in([previous_owner_id, new_owner_id, by.id]))
             .get()
             .await?;
         let person = |id: uuid::Uuid| people.iter().find(|user| user.id == id);
@@ -385,7 +393,7 @@ impl Folder {
             .delete()
             .await?;
         self.update().owner_user_id(new_owner_id).await?;
-        FolderLog::record(self, by_user_id, "owner.changed", Some(entry)).await?;
+        FolderLog::record(self, by, "owner.changed", Some(entry)).await?;
 
         notify(
             self.tenant_id,
@@ -395,7 +403,7 @@ impl Folder {
                 title: crate::text!("notifications.isNowYours2", name = self.name),
                 body: crate::text!(
                     "notifications.gaveYouTheFolder",
-                    by = named(by_user_id),
+                    by = named(by.id),
                     name = self.name,
                     previousOwner = named(previous_owner_id)
                 ),
@@ -415,7 +423,7 @@ impl Folder {
                 ),
                 body: crate::text!(
                     "notifications.gaveTheFolderTo",
-                    by = named(by_user_id),
+                    by = named(by.id),
                     name = self.name,
                     newOwner = named(new_owner_id)
                 ),
@@ -431,10 +439,10 @@ fn document_entry(document: &Document) -> serde_json::Value {
     serde_json::json!({ "document": document.original_filename, "document_id": document.id })
 }
 
-/// Matches the folders the document is filed in now.
-fn holding(document: &Document) -> laravel::db::Builder {
-    FolderDocument::scoped(document.tenant_id)
-        .filter(FolderDocument::document_id.eq(document.id) & FolderDocument::deleted_at.is_null())
+/// Matches the folders the tenant's document is filed in now.
+fn holding(tenant_id: uuid::Uuid, document_id: uuid::Uuid) -> laravel::db::Builder {
+    FolderDocument::scoped(tenant_id)
+        .filter(FolderDocument::document_id.eq(document_id) & FolderDocument::deleted_at.is_null())
         .select_column(FolderDocument::folder_id)
 }
 
@@ -515,43 +523,33 @@ pub struct FolderPolicy;
 #[policy]
 impl FolderPolicy {
     pub async fn view(user: &User, folder: &Folder) -> laravel::Result<Access> {
-        Ok(if folder.is_visible_to(user.id).await? {
-            Access::allow()
-        } else {
-            Access::deny(crate::tr!("folders.notSharedWithYou"))
-        })
+        Ok(allow_if(
+            folder.is_visible_to(user.id).await?,
+            "folders.notSharedWithYou",
+        ))
     }
 
     /// Renaming, deleting and sharing it, and taking out any of its documents.
     pub fn manage(user: &User, folder: &Folder) -> Access {
-        if folder.is_owned_by(user.id) {
-            Access::allow()
-        } else {
-            Access::deny(crate::tr!("folders.onlyOwnerCanChange"))
-        }
+        allow_if(folder.is_owned_by(user.id), "folders.onlyOwnerCanChange")
     }
 
     /// Adding documents to it: its owner, and those it's shared with who may add.
     pub async fn add_documents(user: &User, folder: &Folder) -> laravel::Result<Access> {
-        Ok(if folder.accepts_documents_from(user.id).await? {
-            Access::allow()
-        } else {
-            Access::deny(crate::tr!("folders.notAllowedToAddDocuments"))
-        })
+        Ok(allow_if(
+            folder.accepts_documents_from(user.id).await?,
+            "folders.notAllowedToAddDocuments",
+        ))
     }
 
     /// Taking a document out: its owner, or whoever added it while they may still add.
     pub async fn take_out(user: &User, filing: &FolderDocument) -> laravel::Result<Access> {
         let folder = Folder::scoped(filing.tenant_id).find_or_fail(filing.folder_id).await?;
-        Ok(
-            if folder.is_owned_by(user.id)
-                || (filing.added_by_user_id == Some(user.id) && folder.accepts_documents_from(user.id).await?)
-            {
-                Access::allow()
-            } else {
-                Access::deny(crate::tr!("folders.onlyOwnerOrFilerCanTakeOut"))
-            },
-        )
+        Ok(allow_if(
+            folder.is_owned_by(user.id)
+                || (filing.added_by_user_id == Some(user.id) && folder.accepts_documents_from(user.id).await?),
+            "folders.onlyOwnerOrFilerCanTakeOut",
+        ))
     }
 
     pub async fn share_with_organization(user: &User) -> laravel::Result<Access> {
@@ -570,17 +568,13 @@ impl FolderPolicy {
 
     /// The folder's history: its owner, and those allowed to reassign folders.
     pub async fn view_history(user: &User, folder: &Folder) -> laravel::Result<Access> {
-        Ok(
-            if folder.is_owned_by(user.id)
+        Ok(allow_if(
+            folder.is_owned_by(user.id)
                 || user
                     .has_permission(folder.tenant_id, PermissionName::ReassignFolders)
-                    .await?
-            {
-                Access::allow()
-            } else {
-                Access::deny(crate::tr!("folders.onlyOwnerOrReassignerSeesHistory"))
-            },
-        )
+                    .await?,
+            "folders.onlyOwnerOrReassignerSeesHistory",
+        ))
     }
 }
 

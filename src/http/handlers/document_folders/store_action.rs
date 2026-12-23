@@ -54,7 +54,7 @@ pub async fn handler(
 
     db::transaction(async |_| {
         for folder in &folders {
-            folder.file(&[document.id], user.id).await?;
+            folder.file(&[document.id], &user).await?;
         }
 
         Ok(())

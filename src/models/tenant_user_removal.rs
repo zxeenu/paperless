@@ -39,10 +39,9 @@ impl TenantUserRemoval {
     pub async fn former_members(tenant_id: uuid::Uuid) -> laravel::Result<Vec<Self>> {
         let member_ids = TenantUser::query()
             .filter(TenantUser::tenant_id.eq(tenant_id))
-            .pluck(TenantUser::user_id)
-            .await?;
+            .select_column(TenantUser::user_id);
         let removals = Self::scoped(tenant_id)
-            .filter(Self::reactivated_at.is_null() & Self::user_id.is_not_in(&member_ids))
+            .filter(Self::reactivated_at.is_null() & Self::user_id.is_not_in(member_ids))
             .order_by(Self::removed_at.desc())
             .with((Self::user, Self::removed_by_user))
             .get()

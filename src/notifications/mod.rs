@@ -279,10 +279,7 @@ async fn deliver(
     let title = notification.title.in_language(language);
     let body = notification.body.in_language(language);
     let users = User::query().filter(User::id.is_in(&user_ids)).get().await?;
-    let members = TenantUser::query()
-        .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.is_in(&user_ids))
-        .pluck(TenantUser::user_id)
-        .await?;
+    let members = TenantUser::members_among(tenant_id, &user_ids).await?;
     let settings = NotificationSettings::load(Some(tenant_id), &user_ids).await?;
     let telegram_off = telegram_unavailable(&tenant).await?;
     let on_telegram: Vec<uuid::Uuid> = if telegram_off.is_none() {

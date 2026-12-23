@@ -76,9 +76,7 @@ pub async fn ensure_signatories_are_members(
 ) -> laravel::Result<()> {
     let user_ids: Vec<uuid::Uuid> = levels.iter().flat_map(|level| level.user_ids.iter().copied()).collect();
 
-    let members: HashSet<uuid::Uuid> = TenantUser::query()
-        .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.is_in(&user_ids))
-        .pluck(TenantUser::user_id)
+    let members: HashSet<uuid::Uuid> = TenantUser::members_among(tenant_id, &user_ids)
         .await?
         .into_iter()
         .collect();

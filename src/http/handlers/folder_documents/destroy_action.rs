@@ -37,7 +37,7 @@ pub async fn handler(
         .ok_or_else(|| laravel::abort(StatusCode::NOT_FOUND))?;
     user.authorize(FolderPolicy::take_out, &filing).await?;
 
-    let taken_out = db::transaction(async |_| folder.take_out(&document, user.id).await).await?;
+    let taken_out = db::transaction(async |_| folder.take_out(&document, &user).await).await?;
     if !taken_out {
         laravel::abort!(StatusCode::NOT_FOUND);
     }

@@ -54,11 +54,7 @@ impl RecallApprovalPolicy {
     /// The organization's scope, and the members it lists. The list is kept while the scope is
     /// something else, so switching back to `selected` restores it.
     pub async fn of(tenant_id: uuid::Uuid) -> laravel::Result<(RecallApprovalScope, Vec<uuid::Uuid>)> {
-        let scope = RecallApprovalPolicy::scoped(tenant_id)
-            .first()
-            .await?
-            .map(|policy| policy.scope)
-            .unwrap_or_default();
+        let scope = Self::current_scope(tenant_id).await?;
         let members = RecallApprovalMember::scoped(tenant_id)
             .pluck(RecallApprovalMember::user_id)
             .await?;
@@ -66,14 +62,27 @@ impl RecallApprovalPolicy {
         Ok((scope, members))
     }
 
+    async fn current_scope(tenant_id: uuid::Uuid) -> laravel::Result<RecallApprovalScope> {
+        Ok(RecallApprovalPolicy::scoped(tenant_id)
+            .first()
+            .await?
+            .map(|policy| policy.scope)
+            .unwrap_or_default())
+    }
+
     /// Whether a recall by `user_id` in the organization has to be approved first.
     pub async fn requires_approval(tenant_id: uuid::Uuid, user_id: uuid::Uuid) -> laravel::Result<bool> {
-        let (scope, members) = Self::of(tenant_id).await?;
+        let scope = Self::current_scope(tenant_id).await?;
 
         Ok(match scope {
             RecallApprovalScope::Off => false,
             RecallApprovalScope::Everyone => true,
-            RecallApprovalScope::Selected => members.contains(&user_id),
+            RecallApprovalScope::Selected => {
+                RecallApprovalMember::scoped(tenant_id)
+                    .filter(RecallApprovalMember::user_id.eq(user_id))
+                    .exists()
+                    .await?
+            }
         })
     }
 
@@ -87,9 +96,8 @@ impl RecallApprovalPolicy {
     ) -> laravel::Result<()> {
         db::transaction(async |_| {
             match RecallApprovalPolicy::scoped(tenant_id).first().await? {
-                Some(policy) => {
-                    RecallApprovalPolicy::scoped(tenant_id)
-                        .filter(RecallApprovalPolicy::id.eq(policy.id))
+                Some(mut policy) => {
+                    policy
                         .update()
                         .scope(scope)
                         .updated_by_user_id(Some(by_user_id))
