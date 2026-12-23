@@ -2,6 +2,10 @@
 //! recorded signature drawn into their boxes, then audit-trail pages recording how it was approved.
 //! The original is never changed; the copy is its own `signed` document, kept with its SHA-256 on
 //! the workflow.
+//!
+//! The job carries only the workflow's id, so the workflow and everything loaded from it are read
+//! unscoped, then checked to be the workflow's organization's ([`owned_by`]): a row of another
+//! organization stops the signed copy.
 
 pub mod audit_trail;
 pub mod fonts;
@@ -9,7 +13,7 @@ pub mod stamp;
 pub mod typeset;
 pub mod wording;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use laravel::db::{self, sqlx::types::uuid};
 use laravel::http::StatusCode;
@@ -17,18 +21,18 @@ use laravel::model::create;
 use laravel::storage;
 use laravel::str;
 use laravel::time::Timestamp;
-use sha2::{Digest, Sha256};
 
 use crate::active_content;
+use crate::digest;
 use crate::features;
 use crate::http::cross_domain::url_on;
 use crate::http::handlers::verifications;
 use crate::http::handlers::workflows::approvals_page;
 use crate::models::{
-    AuditActorType, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
+    Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
     DocumentWorkflowFieldValue, DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowSigningAttempt,
     IdentityConfirmation, Language, LanguageDirection, NotificationType, ParticipantStatus, SigningSource, Tenant,
-    TenantOwned, User, UserSignatureDocument, WorkflowAction, WorkflowFieldType,
+    TenantOwned, User, WorkflowAction, WorkflowFieldType,
 };
 use crate::notifications::{Notification, notify};
 use crate::ops;
@@ -84,7 +88,6 @@ pub async fn attempt(workflow_id: uuid::Uuid, trigger: Trigger) -> laravel::Resu
         Err(error) => (false, Some(reason(error))),
     };
 
-    // The job carries only the workflow's id.
     if DocumentWorkflow::unscoped().find(workflow_id).await?.is_some() {
         create!(DocumentWorkflowSigningAttempt {
             document_workflow_id: workflow_id,
@@ -129,8 +132,7 @@ pub fn render(
     trail: &TrailPages,
     slot: Option<&Slot>,
 ) -> laravel::Result<Vec<u8>> {
-    let pdf_error = |error: lopdf::Error| laravel::Error::msg(format!("{error}"));
-    let mut document = lopdf::Document::load_mem(pdf).map_err(pdf_error)?;
+    let mut document = lopdf::Document::load_mem(pdf)?;
     if document.is_encrypted() {
         return Err(laravel::Error::msg("Encrypted PDFs can't be signed."));
     }
@@ -148,7 +150,7 @@ pub fn render(
         }
     }
     if let Some(slot) = slot {
-        seal::add_slot(&mut document, slot).map_err(pdf_error)?;
+        seal::add_slot(&mut document, slot)?;
     }
     active_content::ensure_none(&document)?;
 
@@ -181,7 +183,6 @@ pub async fn make_copy(
 /// Makes the signed copy of an approved workflow's document, once, and says whether it did.
 /// Anything else is left alone.
 pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
-    // The job carries only the workflow's id; everything loaded from it is checked to be its organization's.
     let Some(workflow) = DocumentWorkflow::unscoped().find(workflow_id).await? else {
         return Ok(false);
     };
@@ -192,7 +193,6 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
         return Ok(false);
     }
 
-    // Checked below, so a document of another organization stops the signed copy.
     let original = Document::unscoped().find_or_fail(workflow.original_document_id).await?;
     original.ensure_belongs_to(workflow.tenant_id)?;
     original.ensure_stored_in_its_folder()?;
@@ -204,7 +204,7 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
     }
     let pdf = storage::get(&original.storage_key).await?;
     let expected = workflow.original_document_sha256.as_ref().or(original.sha256.as_ref());
-    if expected.is_some_and(|expected| *expected != sha256(&pdf)) {
+    if expected.is_some_and(|expected| *expected != digest::sha256(&pdf)) {
         return Err(laravel::Error::msg(format!(
             "The document for workflow {} no longer matches the one that was signed.",
             workflow.id
@@ -212,7 +212,8 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
     }
 
     let signatures = recorded_signatures(&workflow).await?;
-    let clock = &Clock::of(&Tenant::find_or_fail(workflow.tenant_id).await?);
+    let tenant = Tenant::find_or_fail(workflow.tenant_id).await?;
+    let clock = &Clock::of(&tenant);
     let stamps: Vec<Stamp> = signatures
         .iter()
         .enumerate()
@@ -224,12 +225,13 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
         })
         .collect();
     let images: Vec<Vec<u8>> = signatures.into_iter().map(|signed| signed.image).collect();
-    let trail = trail_pages(&workflow, &original, expected).await?;
+    let trail = trail_pages(&workflow, &tenant, &original, expected).await?;
 
     let (signed_pdf, signer) = make_copy(&pdf, &images, &stamps, &trail).await?;
-    let signed_sha256 = sha256(&signed_pdf);
+    let signed_sha256 = digest::sha256(&signed_pdf);
+    let size_bytes = signed_pdf.len() as i64;
     let key = Document::storage_key_for(workflow.tenant_id, &format!("signed/{}.pdf", str::uuid()))?;
-    storage::put(&key, signed_pdf.clone()).await?;
+    storage::put(&key, signed_pdf).await?;
 
     let stored = db::transaction(async |_| {
         let workflow = DocumentWorkflow::scoped(workflow.tenant_id)
@@ -248,7 +250,7 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
             storage_key: key.clone(),
             original_filename: signed_filename(&original.original_filename),
             content_type: "application/pdf",
-            size_bytes: Some(signed_pdf.len() as i64),
+            size_bytes: Some(size_bytes),
             sha256: Some(signed_sha256.clone()),
             upload_started: Timestamp::now(),
             upload_ended: Some(Timestamp::now()),
@@ -262,21 +264,18 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
             .await?;
         laravel::abort_if(updated == 0, StatusCode::CONFLICT)?;
 
-        create!(DocumentWorkflowAuditLog {
-            document_workflow_id: workflow.id,
-            tenant_id: workflow.tenant_id,
-            actor_type: AuditActorType::System,
-            action: CREATED_ACTION,
-            subject_type: Some("document"),
-            subject_id: Some(signed.id),
-            metadata: Some(match &signer {
+        DocumentWorkflowAuditLog::record_by_system(
+            &workflow,
+            CREATED_ACTION,
+            Some(("document", signed.id)),
+            match &signer {
                 None => serde_json::json!({ "sha256": signed_sha256 }),
                 Some(signer) => serde_json::json!({
                     "sha256": signed_sha256,
                     "seal": { "signer": signer.name, "certificate_sha256": signer.fingerprint },
                 }),
-            }),
-        })
+            },
+        )
         .await?;
 
         notify(
@@ -312,7 +311,6 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
 /// with the error in its metadata, and the ops group hears which workflow it was. The latest
 /// try stops counting as one the queue will repeat. Nothing changes once a copy exists.
 pub async fn give_up(workflow_id: uuid::Uuid, error: &laravel::Error) -> laravel::Result<()> {
-    // The job carries only the workflow's id.
     let Some(workflow) = DocumentWorkflow::unscoped().find(workflow_id).await? else {
         return Ok(());
     };
@@ -329,16 +327,8 @@ pub async fn give_up(workflow_id: uuid::Uuid, error: &laravel::Error) -> laravel
         .update()
         .will_retry(false)
         .await?;
-    create!(DocumentWorkflowAuditLog {
-        document_workflow_id: workflow.id,
-        tenant_id: workflow.tenant_id,
-        actor_type: AuditActorType::System,
-        action: FAILED_ACTION,
-        subject_type: None::<String>,
-        subject_id: None::<uuid::Uuid>,
-        metadata: Some(serde_json::json!({ "error": reason })),
-    })
-    .await?;
+    DocumentWorkflowAuditLog::record_by_system(&workflow, FAILED_ACTION, None, serde_json::json!({ "error": reason }))
+        .await?;
 
     let organization = Tenant::find(workflow.tenant_id)
         .await?
@@ -372,50 +362,50 @@ fn reason(error: &laravel::Error) -> String {
 /// trail was saved with, with the `typst_audit_trail` flag, otherwise drawn, in English.
 pub async fn trail_pages(
     workflow: &DocumentWorkflow,
+    tenant: &Tenant,
     original: &Document,
     original_sha256: Option<&String>,
 ) -> laravel::Result<TrailPages> {
-    let tenant = Tenant::find_or_fail(workflow.tenant_id).await?;
-    if !tenant.features().active(features::typst_audit_trail).await? {
-        return Ok(TrailPages::Drawn(
-            trail(workflow, original, original_sha256, &Wording::english()).await?,
-        ));
+    let typeset = tenant.features().active(features::typst_audit_trail).await?;
+    let history = history(workflow).await?;
+    let clock = Clock::of(tenant);
+    let trail = |wording: &Wording| trail(workflow, tenant, original, original_sha256, &history, &clock, wording);
+    if !typeset {
+        return Ok(TrailPages::Drawn(trail(&Wording::english())));
     }
 
-    let mut trails = Vec::new();
-    for code in workflow.audit_trail_languages.iter().cloned() {
-        let rtl = Language::query()
-            .filter(Language::code.eq(&code))
-            .first()
-            .await?
-            .is_some_and(|language| language.direction == LanguageDirection::Rtl);
-        trails.push(trail(workflow, original, original_sha256, &Wording { code, rtl }).await?);
-    }
+    let rtl: HashSet<String> = Language::of_audit_trail(&workflow.audit_trail_languages)
+        .await?
+        .into_iter()
+        .filter(|language| language.direction == LanguageDirection::Rtl)
+        .map(|language| language.code)
+        .collect();
 
-    Ok(TrailPages::Typeset(trails))
+    Ok(TrailPages::Typeset(
+        workflow
+            .audit_trail_languages
+            .iter()
+            .map(|code| {
+                trail(&Wording {
+                    code: code.clone(),
+                    rtl: rtl.contains(code),
+                })
+            })
+            .collect(),
+    ))
 }
 
-/// Everything that happened on the way to the approval, for the pages after the document, in
-/// `wording`'s language. People and the organization are named as the history recorded them, in
-/// that language where it kept a name in it, otherwise as they're named in English.
-async fn trail(
-    workflow: &DocumentWorkflow,
-    original: &Document,
-    original_sha256: Option<&String>,
-    wording: &Wording,
-) -> laravel::Result<Trail> {
-    let w = wording;
-    let creator = User::find_or_fail(workflow.created_by_user_id).await?;
-    let tenant = Tenant::find_or_fail(workflow.tenant_id).await?;
-    let clock = Clock::of(&tenant);
-    let verify_url = url_on(
-        &laravel::config().app.url,
-        &tenant.domain,
-        &verifications::public_page::path(),
-    );
-    let when = |timestamp: Option<&Timestamp>| timestamp.map_or_else(|| "—".to_string(), |at| clock.both(at));
+/// What the trail records, loaded once for every language it's written in.
+struct History {
+    creator: User,
+    logs: Vec<DocumentWorkflowAuditLog>,
+    /// The workflow's levels in order, each with its signatories.
+    levels: Vec<(DocumentWorkflowLevel, Vec<DocumentWorkflowParticipant>)>,
+}
 
-    // Checked below, so an entry of another organization stops the signed copy.
+async fn history(workflow: &DocumentWorkflow) -> laravel::Result<History> {
+    let creator = User::find_or_fail(workflow.created_by_user_id).await?;
+
     let logs = DocumentWorkflowAuditLog::unscoped()
         .filter(
             DocumentWorkflowAuditLog::document_workflow_id.eq(workflow.id)
@@ -427,7 +417,65 @@ async fn trail(
         .get()
         .await?;
     let logs = owned_by(logs, workflow.tenant_id)?;
-    let organization = organization(workflow, &logs, w).await?;
+
+    let levels = DocumentWorkflowLevel::unscoped()
+        .filter(
+            DocumentWorkflowLevel::document_workflow_id.eq(workflow.id) & DocumentWorkflowLevel::deleted_at.is_null(),
+        )
+        .order_by(DocumentWorkflowLevel::level.asc())
+        .get()
+        .await?;
+    let levels = owned_by(levels, workflow.tenant_id)?;
+
+    let level_ids: Vec<uuid::Uuid> = levels.iter().map(|level| level.id).collect();
+    let mut participants: HashMap<uuid::Uuid, Vec<DocumentWorkflowParticipant>> = HashMap::new();
+    for participant in DocumentWorkflowParticipant::unscoped()
+        .filter(
+            DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
+                & DocumentWorkflowParticipant::deleted_at.is_null(),
+        )
+        .with(DocumentWorkflowParticipant::user)
+        .get()
+        .await?
+    {
+        participants
+            .entry(participant.document_workflow_level_id)
+            .or_default()
+            .push(participant);
+    }
+    let levels = levels
+        .into_iter()
+        .map(|level| {
+            let participants = owned_by(participants.remove(&level.id).unwrap_or_default(), workflow.tenant_id)?;
+            Ok((level, participants))
+        })
+        .collect::<laravel::Result<_>>()?;
+
+    Ok(History { creator, logs, levels })
+}
+
+/// Everything that happened on the way to the approval, for the pages after the document, in
+/// `wording`'s language. People and the organization are named as the history recorded them, in
+/// that language where it kept a name in it, otherwise as they're named in English.
+fn trail(
+    workflow: &DocumentWorkflow,
+    tenant: &Tenant,
+    original: &Document,
+    original_sha256: Option<&String>,
+    history: &History,
+    clock: &Clock,
+    wording: &Wording,
+) -> Trail {
+    let w = wording;
+    let History { creator, logs, levels } = history;
+    let verify_url = url_on(
+        &laravel::config().app.url,
+        &tenant.domain,
+        &verifications::public_page::path(),
+    );
+    let when = |timestamp: Option<&Timestamp>| timestamp.map_or_else(|| "—".to_string(), |at| clock.both(at));
+
+    let organization = organization(tenant, logs, w);
     let creator_name = logs
         .iter()
         .find(|log| log.action == "workflow.created")
@@ -474,34 +522,15 @@ async fn trail(
         ],
     };
 
-    // Checked below, so a level of another organization stops the signed copy.
-    let levels = DocumentWorkflowLevel::unscoped()
-        .filter(
-            DocumentWorkflowLevel::document_workflow_id.eq(workflow.id) & DocumentWorkflowLevel::deleted_at.is_null(),
-        )
-        .order_by(DocumentWorkflowLevel::level.asc())
-        .get()
-        .await?;
-    let levels = owned_by(levels, workflow.tenant_id)?;
     let mut signatories = Vec::new();
-    for level in &levels {
+    for (level, participants) in levels {
         let number = level.level.to_string();
         signatories.push(Entry::Subheading(match &level.name {
             Some(name) => w.fill("Level {0}: {1}", &[&number, name]),
             None => w.fill("Level {0}", &[&number]),
         }));
 
-        // Checked below, so a signatory of another organization stops the signed copy.
-        let participants = DocumentWorkflowParticipant::unscoped()
-            .filter(
-                DocumentWorkflowParticipant::document_workflow_level_id.eq(level.id)
-                    & DocumentWorkflowParticipant::deleted_at.is_null(),
-            )
-            .with(DocumentWorkflowParticipant::user)
-            .get()
-            .await?;
-        let participants = owned_by(participants, workflow.tenant_id)?;
-        for participant in &participants {
+        for participant in participants {
             let (name, email) = participant.signatory();
             let name = alias(&participant.decided_aliases, w).unwrap_or(name);
             let decided = when(participant.decision_at.as_ref());
@@ -532,9 +561,9 @@ async fn trail(
         }
     }
 
-    let events = logs.iter().map(|log| event(log, &clock, w)).collect();
+    let events = logs.iter().map(|log| event(log, clock, w)).collect();
 
-    Ok(Trail {
+    Trail {
         title: w.say("Audit trail").into(),
         subtitle: w.fill(
             "How “{0}” was approved: the workflow, the document, who signed it, and every recorded event, oldest first. {1}",
@@ -555,7 +584,7 @@ async fn trail(
         footer: w.fill("Paperless audit trail · workflow {0}", &[&workflow.id.to_string()]),
         language: w.code.clone(),
         rtl: w.rtl,
-    })
+    }
 }
 
 /// The name the history kept in the trail's language, if it kept one.
@@ -565,27 +594,17 @@ fn alias(aliases: &Option<serde_json::Value>, wording: &Wording) -> Option<Strin
 
 /// The organization as the history recorded it, from the latest entry, so renaming it later
 /// doesn't change a copy made again. Today's name only for a workflow with no entries.
-async fn organization(
-    workflow: &DocumentWorkflow,
-    logs: &[DocumentWorkflowAuditLog],
-    wording: &Wording,
-) -> laravel::Result<String> {
+fn organization(tenant: &Tenant, logs: &[DocumentWorkflowAuditLog], wording: &Wording) -> String {
     let recorded = logs.iter().rev().find_map(|log| {
         let name = alias(&log.tenant_aliases, wording).or_else(|| log.tenant_name.clone())?;
         Some((name, log.tenant_domain.clone()))
     });
-    let (name, domain) = match recorded {
-        Some(recorded) => recorded,
-        None => {
-            let tenant = Tenant::find_or_fail(workflow.tenant_id).await?;
-            (tenant.name, Some(tenant.domain))
-        }
-    };
+    let (name, domain) = recorded.unwrap_or_else(|| (tenant.name.clone(), Some(tenant.domain.clone())));
 
-    Ok(match domain {
+    match domain {
         Some(domain) => format!("{name} ({domain})"),
         None => name,
-    })
+    }
 }
 
 fn event(log: &DocumentWorkflowAuditLog, clock: &Clock, w: &Wording) -> Entry {
@@ -666,7 +685,6 @@ fn described(action: &str) -> Option<&'static str> {
     })
 }
 
-/// `YYYY-MM-DD HH:MM:SS UTC`, to the second.
 /// How the trail writes times: in UTC, and in the organization's timezone too unless that's UTC.
 /// The timezone is the one set when the copy is made.
 struct Clock {
@@ -715,12 +733,9 @@ impl Clock {
     }
 }
 
+/// `YYYY-MM-DD HH:MM:SS UTC`, to the second.
 fn utc(timestamp: &Timestamp) -> String {
-    let iso = timestamp.to_string();
-    match iso.get(..19) {
-        Some(seconds) => format!("{} UTC", seconds.replace('T', " ")),
-        None => iso,
-    }
+    timestamp.strftime("%Y-%m-%d %H:%M:%S UTC").to_string()
 }
 
 fn field(label: &str, value: &str) -> Entry {
@@ -749,22 +764,45 @@ struct RecordedSignature {
 }
 
 async fn recorded_signatures(workflow: &DocumentWorkflow) -> laravel::Result<Vec<RecordedSignature>> {
-    let level_ids = DocumentWorkflowLevel::scoped(workflow.tenant_id)
+    let levels = DocumentWorkflowLevel::scoped(workflow.tenant_id)
         .filter(
             DocumentWorkflowLevel::document_workflow_id.eq(workflow.id) & DocumentWorkflowLevel::deleted_at.is_null(),
         )
-        .pluck(DocumentWorkflowLevel::id)
-        .await?;
-    // Checked below, so a signatory of another organization stops the signed copy.
+        .select_column(DocumentWorkflowLevel::id);
     let participants = DocumentWorkflowParticipant::unscoped()
         .filter(
-            DocumentWorkflowParticipant::document_workflow_level_id.is_in(&level_ids)
+            DocumentWorkflowParticipant::document_workflow_level_id.is_in(levels)
                 & DocumentWorkflowParticipant::status.eq(ParticipantStatus::Approved)
                 & DocumentWorkflowParticipant::deleted_at.is_null(),
         )
+        .with(DocumentWorkflowParticipant::user_signature_document)
         .get()
         .await?;
     let participants = owned_by(participants, workflow.tenant_id)?;
+
+    let participant_ids: Vec<uuid::Uuid> = participants.iter().map(|participant| participant.id).collect();
+    let mut fields: HashMap<uuid::Uuid, Vec<DocumentWorkflowField>> = HashMap::new();
+    for field in DocumentWorkflowField::unscoped()
+        .filter(
+            DocumentWorkflowField::document_workflow_participant_id.is_in(&participant_ids)
+                & DocumentWorkflowField::deleted_at.is_null(),
+        )
+        .get()
+        .await?
+    {
+        fields
+            .entry(field.document_workflow_participant_id)
+            .or_default()
+            .push(field);
+    }
+    let field_ids: Vec<uuid::Uuid> = fields.values().flatten().map(|field| field.id).collect();
+    let mut values: HashMap<uuid::Uuid, DocumentWorkflowFieldValue> = DocumentWorkflowFieldValue::unscoped()
+        .filter(DocumentWorkflowFieldValue::document_workflow_field_id.is_in(&field_ids))
+        .get()
+        .await?
+        .into_iter()
+        .map(|value| (value.document_workflow_field_id, value))
+        .collect();
 
     let mut signatures = Vec::new();
     for participant in participants {
@@ -775,43 +813,24 @@ async fn recorded_signatures(workflow: &DocumentWorkflow) -> laravel::Result<Vec
             ))
         };
 
-        // Checked below, so a signature of another organization stops the signed copy.
-        let link = UserSignatureDocument::unscoped()
-            .find(participant.user_signature_document_id.ok_or_else(missing)?)
-            .await?
-            .ok_or_else(missing)?;
+        let link = participant.user_signature_document.as_ref().ok_or_else(missing)?;
         link.ensure_belongs_to(workflow.tenant_id)?;
-        // Checked below, so an image of another organization stops the signed copy.
         let document = Document::unscoped().find_or_fail(link.document_id).await?;
         document.ensure_belongs_to(workflow.tenant_id)?;
         document.ensure_stored_in_its_folder()?;
         let image = storage::get(&document.storage_key).await?.to_vec();
 
         // The image must be exactly the one recorded when they approved.
-        if participant.user_signature_sha256.as_deref() != Some(sha256(&image).as_str()) {
+        if participant.user_signature_sha256.as_deref() != Some(digest::sha256(&image).as_str()) {
             return Err(laravel::Error::msg(format!(
                 "Signatory {}'s signature for workflow {} doesn't match the one they signed with.",
                 participant.user_id, workflow.id
             )));
         }
 
-        // Checked below, so a box of another organization stops the signed copy.
-        let fields = DocumentWorkflowField::unscoped()
-            .filter(
-                DocumentWorkflowField::document_workflow_participant_id.eq(participant.id)
-                    & DocumentWorkflowField::deleted_at.is_null(),
-            )
-            .get()
-            .await?;
-        let fields = owned_by(fields, workflow.tenant_id)?;
-
-        let field_ids: Vec<uuid::Uuid> = fields.iter().map(|field| field.id).collect();
-        // Checked below, so a value of another organization stops the signed copy.
-        let values = DocumentWorkflowFieldValue::unscoped()
-            .filter(DocumentWorkflowFieldValue::document_workflow_field_id.is_in(&field_ids))
-            .get()
-            .await?;
-        let texts = owned_by(values, workflow.tenant_id)?
+        let fields = owned_by(fields.remove(&participant.id).unwrap_or_default(), workflow.tenant_id)?;
+        let typed = fields.iter().filter_map(|field| values.remove(&field.id)).collect();
+        let texts = owned_by(typed, workflow.tenant_id)?
             .into_iter()
             .map(|value| (value.document_workflow_field_id, value.value))
             .collect();
@@ -852,7 +871,7 @@ fn stamp_for(field: &DocumentWorkflowField, image: usize, signed: &RecordedSigna
 
 /// The calendar day of `timestamp` in UTC, as `YYYY-MM-DD`.
 fn utc_day(timestamp: &Timestamp) -> String {
-    timestamp.to_string().chars().take(10).collect()
+    timestamp.strftime("%Y-%m-%d").to_string()
 }
 
 fn signed_filename(original: &str) -> String {
@@ -862,8 +881,4 @@ fn signed_filename(original: &str) -> String {
         .unwrap_or(original);
 
     format!("{stem}-signed.pdf")
-}
-
-fn sha256(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
 }

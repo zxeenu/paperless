@@ -2,11 +2,10 @@ use laravel::db;
 use laravel::queue::{Queueable, job};
 
 use crate::http::handlers::workflows::review_page;
-use laravel::model::create;
 use serde_json::json;
 
 use crate::models::{
-    AuditActorType, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
+    DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
     DocumentWorkflowReminder, NotificationType, ParticipantStatus, User, WorkflowLevelStatus, WorkflowStatus,
 };
 use crate::notifications::{Notification, notify};
@@ -173,19 +172,16 @@ async fn record(
     level: &DocumentWorkflowLevel,
 ) -> laravel::Result<()> {
     let signatory = User::find_or_fail(participant.user_id).await?;
-    create!(DocumentWorkflowAuditLog {
-        document_workflow_id: workflow.id,
-        tenant_id: workflow.tenant_id,
-        actor_type: AuditActorType::System,
-        action: action,
-        subject_type: Some("document_workflow_participant"),
-        subject_id: Some(participant.id),
-        metadata: Some(json!({
+    DocumentWorkflowAuditLog::record_by_system(
+        workflow,
+        action,
+        Some(("document_workflow_participant", participant.id)),
+        json!({
             "signatory": { "name": signatory.name, "email": signatory.email },
             "level": level.level,
             "deadline_at": reminder.deadline_at.to_string(),
-        })),
-    })
+        }),
+    )
     .await?;
 
     Ok(())

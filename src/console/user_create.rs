@@ -33,33 +33,50 @@ async fn user_create(
             user
         }
         None => {
-            let chosen = password.is_some();
-            let password = password.unwrap_or_else(|| laravel::str::random(24));
-            let user = create!(User {
-                name: text::clean_line(&name),
-                email: email.clone(),
-                email_verified_at: laravel::now().timestamp(),
-                role: UserRole::Customer,
-                password: password.clone(),
-            })
-            .await?;
-            console.success(format!("Created {email}."));
-            if !chosen {
-                console.line(format!("Password, shown only once: {password}"));
-            }
-            user
+            let created = format!("Created {email}.");
+            create_account(
+                console,
+                text::clean_line(&name),
+                &email,
+                UserRole::Customer,
+                password,
+                created,
+            )
+            .await?
         }
     };
 
-    if !TenantUser::is_member(tenant.id, user.id).await? {
-        create!(TenantUser {
-            tenant_id: tenant.id,
-            user_id: user.id,
-            role: "customer".to_string(),
-        })
-        .await?;
+    if TenantUser::ensure(tenant.id, user.id, "customer").await? {
         console.success(format!("{email} is now a member of {}.", tenant.name));
     }
 
     Ok(0)
+}
+
+/// Creates a verified account and reports it with `created`. Without a `password` it gets a
+/// random one, printed this once.
+pub(super) async fn create_account(
+    console: &mut Console,
+    name: String,
+    email: &str,
+    role: UserRole,
+    password: Option<String>,
+    created: String,
+) -> laravel::Result<User> {
+    let chosen = password.is_some();
+    let password = password.unwrap_or_else(|| laravel::str::random(24));
+    let user = create!(User {
+        name: name,
+        email: email.to_string(),
+        email_verified_at: laravel::now().timestamp(),
+        role: role,
+        password: password.clone(),
+    })
+    .await?;
+    console.success(created);
+    if !chosen {
+        console.line(format!("Password, shown only once: {password}"));
+    }
+
+    Ok(user)
 }

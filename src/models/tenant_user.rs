@@ -36,6 +36,22 @@ impl TenantUser {
             .await
     }
 
+    /// Adds the user to the tenant with `role` unless they're already a member. Returns whether
+    /// they were added.
+    pub async fn ensure(tenant_id: uuid::Uuid, user_id: uuid::Uuid, role: &str) -> laravel::Result<bool> {
+        if TenantUser::is_member(tenant_id, user_id).await? {
+            return Ok(false);
+        }
+        create!(TenantUser {
+            tenant_id: tenant_id,
+            user_id: user_id,
+            role: role,
+        })
+        .await?;
+
+        Ok(true)
+    }
+
     /// Which of `user_ids` are the tenant's members.
     pub async fn members_among(tenant_id: uuid::Uuid, user_ids: &[uuid::Uuid]) -> laravel::Result<Vec<uuid::Uuid>> {
         TenantUser::query()

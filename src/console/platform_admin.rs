@@ -1,7 +1,8 @@
 use crate::text;
 use laravel::console::{Console, command};
-use laravel::model::{create, update};
+use laravel::model::update;
 
+use super::user_create::create_account;
 use crate::models::{User, UserRole};
 
 /// Create the first platform admin on a new server, or promote an existing user to one.
@@ -35,20 +36,8 @@ async fn platform_admin(
             console.success(format!("{email} is now a platform admin."));
         }
         None => {
-            let chosen = password.is_some();
-            let password = password.unwrap_or_else(|| laravel::str::random(24));
-            create!(User {
-                name: name,
-                email: email.clone(),
-                email_verified_at: laravel::now().timestamp(),
-                role: UserRole::PlatformAdmin,
-                password: password.clone(),
-            })
-            .await?;
-            console.success(format!("Created platform admin {email}."));
-            if !chosen {
-                console.line(format!("Password, shown only once: {password}"));
-            }
+            let created = format!("Created platform admin {email}.");
+            create_account(console, name, &email, UserRole::PlatformAdmin, password, created).await?;
         }
     }
 

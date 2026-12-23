@@ -2,12 +2,11 @@ use std::collections::BTreeMap;
 
 use laravel::console::{Console, command};
 use laravel::feature;
-use laravel::http::client;
 use serde_json::Value;
 
 use crate::config::telegram::Telegram;
 use crate::features;
-use crate::telegram::without_token;
+use crate::telegram::bot_get;
 
 /// A chat the bot has seen a message in, with the topics those messages were posted in.
 struct SeenChat {
@@ -32,11 +31,7 @@ async fn telegram_setup(console: &mut Console) -> laravel::Result<u8> {
     };
     done(console, "Bot token is set");
 
-    let me: Value = client::get(format!("https://api.telegram.org/bot{token}/getMe"))
-        .await
-        .map_err(without_token(token))?
-        .json()
-        .map_err(without_token(token))?;
+    let me = bot_get(token, "getMe").await?;
     let Some(bot) = me["result"]["username"].as_str().map(str::to_string) else {
         missing(console, "Bot");
         let reason = me["description"].as_str().unwrap_or("no reason given");
@@ -47,11 +42,7 @@ async fn telegram_setup(console: &mut Console) -> laravel::Result<u8> {
     };
     done(console, &format!("The token belongs to @{bot}"));
 
-    let reply: Value = client::get(format!("https://api.telegram.org/bot{token}/getUpdates"))
-        .await
-        .map_err(without_token(token))?
-        .json()
-        .map_err(without_token(token))?;
+    let reply = bot_get(token, "getUpdates").await?;
     if reply["ok"] != Value::Bool(true) {
         missing(console, "Messages the bot has seen");
         let reason = reply["description"].as_str().unwrap_or("no reason given");
@@ -171,7 +162,7 @@ fn missing(console: &mut Console, step: &str) {
 
 /// How to run an app command here: through Compose on a server, `laravel` elsewhere.
 fn app_command(command: &str) -> String {
-    if laravel::config().app.env.to_string() == "production" {
+    if laravel::config().app.env.is_production() {
         format!("docker compose run --rm app {command}")
     } else {
         format!("laravel {command}")

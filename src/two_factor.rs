@@ -12,9 +12,9 @@ use laravel::mail::{self, Mailable};
 use laravel::prelude::*;
 use laravel::str;
 use laravel::time::Timestamp;
-use sha2::{Digest, Sha256};
 use totp_rs::{Builder, Secret, Totp};
 
+use crate::digest;
 use crate::models::{
     ConfigKey, DynamicPlatformConfig, DynamicTenantConfig, IdentityConfirmation, PermissionName, User, UserLog,
 };
@@ -207,10 +207,7 @@ fn hash_recovery_code(code: &str) -> String {
         .map(|c| c.to_ascii_lowercase())
         .collect();
 
-    Sha256::digest(normalized.as_bytes())
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    digest::sha256(normalized)
 }
 
 /// Turns two-factor on with the app being set up, from the step its first code matched, and

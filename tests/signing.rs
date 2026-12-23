@@ -829,7 +829,7 @@ async fn with_the_typeset_trail_the_copy_carries_one_trail_per_chosen_language(
         .await?;
     // Renamed since: the trail keeps the names from when it happened.
     UserAlias::set(approved.signatory.id, "dv", Some("އެލިސް")).await?;
-    let pages = signing::trail_pages(&workflow, &approved.original, approved.original.sha256.as_ref()).await?;
+    let pages = signing::trail_pages(&workflow, tenant, &approved.original, approved.original.sha256.as_ref()).await?;
     let signing::TrailPages::Typeset(trails) = &pages else {
         panic!("the typeset trail");
     };

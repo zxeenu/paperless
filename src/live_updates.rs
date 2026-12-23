@@ -11,6 +11,7 @@ use laravel::time::ToSpan;
 use serde_json::json;
 use sha2::Sha256;
 
+use crate::digest;
 use crate::models::User;
 
 /// How `user` appears on a channel: an id derived from theirs that other members can't trace back
@@ -71,11 +72,7 @@ fn sign(key: &[u8], message: &str) -> String {
     let mut mac = Hmac::<Sha256>::new_from_slice(key).expect("HMAC accepts keys of any length");
     mac.update(message.as_bytes());
 
-    mac.finalize()
-        .into_bytes()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    digest::hex(&mac.finalize().into_bytes())
 }
 
 #[cfg(test)]

@@ -85,17 +85,11 @@ struct Line {
 
 /// Adds the trail's pages after the document's last page.
 pub fn append(document: &mut lopdf::Document, trail: &Trail) -> laravel::Result<()> {
-    let pdf_error = |error: lopdf::Error| laravel::Error::msg(format!("{error}"));
-
     let lines = layout(trail, document.get_pages().len());
     let pages = paginate(&lines);
     let count = pages.len();
 
-    let root = document
-        .catalog()
-        .and_then(|catalog| catalog.get(b"Pages"))
-        .and_then(Object::as_reference)
-        .map_err(pdf_error)?;
+    let root = pages_root(document)?;
 
     let mut fonts = Fonts::new();
     let mut font_resources = Dictionary::new();
@@ -131,17 +125,28 @@ pub fn append(document: &mut lopdf::Document, trail: &Trail) -> laravel::Result<
         }));
     }
 
-    let root = document
-        .get_object_mut(root)
-        .and_then(Object::as_dict_mut)
-        .map_err(pdf_error)?;
+    append_pages(document, &page_ids)
+}
+
+/// The root of the document's page tree, which added pages hang from.
+pub(super) fn pages_root(document: &lopdf::Document) -> laravel::Result<ObjectId> {
+    Ok(document
+        .catalog()
+        .and_then(|catalog| catalog.get(b"Pages"))
+        .and_then(Object::as_reference)?)
+}
+
+/// Lists `pages`, already in the document, after its last page.
+pub(super) fn append_pages(document: &mut lopdf::Document, pages: &[ObjectId]) -> laravel::Result<()> {
+    let root = pages_root(document)?;
+    let root = document.get_object_mut(root).and_then(Object::as_dict_mut)?;
     let mut kids = root
         .get(b"Kids")
         .and_then(Object::as_array)
         .cloned()
         .unwrap_or_default();
-    kids.extend(page_ids.into_iter().map(Object::Reference));
-    let total = root.get(b"Count").and_then(Object::as_i64).unwrap_or(0) + count as i64;
+    kids.extend(pages.iter().map(|&id| Object::Reference(id)));
+    let total = root.get(b"Count").and_then(Object::as_i64).unwrap_or(0) + pages.len() as i64;
     root.set("Kids", kids);
     root.set("Count", total);
 

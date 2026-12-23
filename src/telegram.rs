@@ -102,6 +102,15 @@ pub fn without_token(token: &str) -> impl Fn(client::Error) -> laravel::Error + 
     move |error| laravel::Error::msg(redact_token(&error.to_string(), token))
 }
 
+/// Calls the Bot API's `method` with a GET and returns its JSON reply, errors without the token.
+pub async fn bot_get(token: &str, method: &str) -> laravel::Result<serde_json::Value> {
+    client::get(format!("https://api.telegram.org/bot{token}/{method}"))
+        .await
+        .map_err(without_token(token))?
+        .json()
+        .map_err(without_token(token))
+}
+
 /// `text` with the bot token replaced by `<bot token>`.
 pub fn redact_token(text: &str, token: &str) -> String {
     if token.is_empty() {
@@ -130,11 +139,7 @@ pub async fn find_start(start_token: &str, username: &str) -> laravel::Result<Op
         return Ok(None);
     };
 
-    let reply: serde_json::Value = client::get(format!("https://api.telegram.org/bot{token}/getUpdates"))
-        .await
-        .map_err(without_token(token))?
-        .json()
-        .map_err(without_token(token))?;
+    let reply = bot_get(token, "getUpdates").await?;
     let wanted = format!("/start {start_token}");
 
     Ok(reply["result"]

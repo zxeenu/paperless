@@ -123,9 +123,7 @@ async fn signing_samples(
     };
 
     let mut blank = Vec::new();
-    blank_page()
-        .save_to(&mut blank)
-        .map_err(|error| laravel::Error::msg(format!("{error}")))?;
+    blank_page().save_to(&mut blank)?;
     let (bytes, signer) = make_copy(&blank, &[], &stamps, &pages).await?;
     let key = format!("{FOLDER}/{}-scripts.pdf", laravel::now().strftime("%Y%m%d-%H%M%S"));
     if let Some(path) = &copy_to {

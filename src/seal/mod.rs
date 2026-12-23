@@ -16,12 +16,12 @@ mod slot;
 use std::pin::Pin;
 
 use laravel::time::Timestamp;
-use sha2::{Digest, Sha256};
 use x509_cert::Certificate;
 use x509_cert::der::Encode;
 use x509_cert::spki::AlgorithmIdentifierOwned;
 
 use crate::config::seal::Seal as SealConfig;
+use crate::digest;
 use crate::ops;
 use crate::telegram::escape;
 
@@ -88,7 +88,7 @@ impl Signer {
 
         Ok(Self {
             name: names.map_or_else(|| tbs.subject().to_string(), |name| name.value().to_string()),
-            fingerprint: hex(&Sha256::digest(certificate.to_der().map_err(error)?)),
+            fingerprint: digest::sha256(certificate.to_der().map_err(error)?),
             valid_from: moment(&tbs.validity().not_before)?,
             valid_until: moment(&tbs.validity().not_after)?,
         })
@@ -152,8 +152,4 @@ pub async fn alert_problems() -> laravel::Result<()> {
 
 fn error(error: impl std::fmt::Display) -> laravel::Error {
     laravel::Error::msg(format!("The seal: {error}"))
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }

@@ -2,6 +2,7 @@ pub mod active_content;
 mod app;
 pub mod config;
 mod console;
+mod digest;
 pub mod downloads;
 pub mod events;
 pub mod features;

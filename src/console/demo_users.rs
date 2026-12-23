@@ -1,8 +1,6 @@
 use laravel::console::{Console, command};
 use laravel::db::sqlx::types::uuid;
-use laravel::hash::{self, PasswordHash};
 use laravel::model::{create, update};
-use laravel::str;
 use serde_json::json;
 use unicode_normalization::UnicodeNormalization;
 
@@ -52,14 +50,17 @@ async fn demo_admin_command(
     let email = email.trim().to_lowercase();
     // The sign-in page shows the password to anyone, so it must never open a platform admin.
     let existing = User::query().filter(User::email.eq(&email)).first().await?;
-    if existing.is_some_and(|user| user.role == UserRole::PlatformAdmin) {
+    if existing
+        .as_ref()
+        .is_some_and(|user| user.role == UserRole::PlatformAdmin)
+    {
         console.error(format!(
             "{email} is a platform admin. The sign-in page shows the demo password to anyone, so use an account of its own."
         ));
         return Ok(1);
     }
 
-    let demo = demo_admin(console, &tenant, &email, &name).await?;
+    let demo = demo_admin(console, &tenant, existing, &email, &name).await?;
     prefill_sign_in(console, &demo, password.as_deref()).await?;
 
     Ok(0)
@@ -223,9 +224,15 @@ async fn organization(console: &mut Console, slug: &str) -> laravel::Result<Opti
     Ok(tenant)
 }
 
-/// The demo account, created if it's missing, holding the organization's Admin role.
-async fn demo_admin(console: &mut Console, tenant: &Tenant, email: &str, name: &str) -> laravel::Result<User> {
-    let user = match User::query().filter(User::email.eq(email)).first().await? {
+/// The demo account, `existing` or created, holding the organization's Admin role.
+async fn demo_admin(
+    console: &mut Console,
+    tenant: &Tenant,
+    existing: Option<User>,
+    email: &str,
+    name: &str,
+) -> laravel::Result<User> {
+    let user = match existing {
         Some(user) => user,
         None => {
             let user = create!(User {
@@ -264,7 +271,7 @@ async fn prefill_sign_in(console: &mut Console, demo: &User, password: Option<&s
         User::query()
             .filter(User::id.eq(demo.id))
             .update()
-            .password(PasswordHash::from(hash::make(&password).await?.into_string().as_str()))
+            .password(password.as_str())
             .await?;
         DynamicPlatformConfig::set(PlatformConfigKey::SignInPrefillEmail, json!(demo.email), None).await?;
         DynamicPlatformConfig::set(PlatformConfigKey::SignInPrefillPassword, json!(password), None).await?;
@@ -284,15 +291,7 @@ async fn prefill_sign_in(console: &mut Console, demo: &User, password: Option<&s
 }
 
 async fn join(tenant: &Tenant, user: &User) -> laravel::Result<()> {
-    if !TenantUser::is_member(tenant.id, user.id).await? {
-        create!(TenantUser {
-            id: str::uuid(),
-            tenant_id: tenant.id,
-            user_id: user.id,
-            role: "customer".to_string(),
-        })
-        .await?;
-    }
+    TenantUser::ensure(tenant.id, user.id, "customer").await?;
 
     Ok(())
 }

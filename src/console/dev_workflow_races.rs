@@ -251,9 +251,8 @@ async fn two_creates(fixture: &Fixture) -> laravel::Result<Option<String>> {
     let succeeded = usize::from(once.is_ok()) + usize::from(twice.is_ok());
     let created = DocumentWorkflow::query()
         .filter(DocumentWorkflow::original_document_id.eq(document.id))
-        .get()
-        .await?
-        .len();
+        .count()
+        .await?;
 
     Ok((succeeded != 1 || created != 1).then(|| {
         format!("{succeeded} of 2 creates succeeded and the document has {created} workflows; expected 1 and 1")
@@ -519,15 +518,14 @@ impl Fixture {
         workflow_signatories::remove(self.workflow_id, &self.owner, participant.id, "Racing.".to_string()).await
     }
 
-    async fn audit_count(&self, action: &str) -> laravel::Result<usize> {
-        Ok(DocumentWorkflowAuditLog::query()
+    async fn audit_count(&self, action: &str) -> laravel::Result<u64> {
+        DocumentWorkflowAuditLog::query()
             .filter(
                 DocumentWorkflowAuditLog::document_workflow_id.eq(self.workflow_id)
                     & DocumentWorkflowAuditLog::action.eq(action),
             )
-            .get()
-            .await?
-            .len())
+            .count()
+            .await
     }
 }
 

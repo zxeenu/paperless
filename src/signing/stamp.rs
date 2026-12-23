@@ -1,6 +1,6 @@
 //! Drawing signatures and dates onto a PDF's pages, without changing anything already there.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, hash_map};
 use std::io::{Cursor, Write};
 
 use flate2::Compression;
@@ -55,13 +55,13 @@ pub fn stamp(document: &mut lopdf::Document, stamps: &[Stamp], images: &[Vec<u8>
 
             match &stamp.content {
                 StampContent::Image(image_index) => {
-                    let image = match embedded.get(image_index) {
-                        Some(image) => *image,
-                        None => {
+                    let image = match embedded.entry(*image_index) {
+                        hash_map::Entry::Occupied(entry) => *entry.get(),
+                        hash_map::Entry::Vacant(entry) => {
                             let png = images.get(*image_index).ok_or_else(|| {
                                 laravel::Error::msg("A stamp names a signature image that wasn't given.")
                             })?;
-                            *embedded.entry(*image_index).or_insert(embed_png(document, png)?)
+                            *entry.insert(embed_png(document, png)?)
                         }
                     };
                     let name = format!("PaperlessStamp{image_index}");
@@ -200,7 +200,7 @@ impl PageView {
 }
 
 /// A page attribute, from the page or the nearest page-tree node above it that sets it.
-fn inherited<'a>(document: &'a lopdf::Document, page_id: ObjectId, key: &[u8]) -> Option<&'a Object> {
+pub(super) fn inherited<'a>(document: &'a lopdf::Document, page_id: ObjectId, key: &[u8]) -> Option<&'a Object> {
     let mut node = document.get_dictionary(page_id).ok()?;
 
     for _ in 0..32 {
@@ -249,8 +249,7 @@ fn draw_over(document: &mut lopdf::Document, page_id: ObjectId, content: Vec<u8>
 
     document
         .get_object_mut(page_id)
-        .and_then(Object::as_dict_mut)
-        .map_err(|error| laravel::Error::msg(format!("{error}")))?
+        .and_then(Object::as_dict_mut)?
         .set("Contents", contents);
 
     Ok(())
@@ -264,16 +263,14 @@ fn add_resource(
     name: &str,
     id: ObjectId,
 ) -> laravel::Result<()> {
-    let pdf_error = |error: lopdf::Error| laravel::Error::msg(format!("{error}"));
-
-    let resources = match document.get_or_create_resources(page_id).map_err(pdf_error)? {
+    let resources = match document.get_or_create_resources(page_id)? {
         Object::Reference(id) => {
             let id = *id;
-            document.get_object_mut(id).map_err(pdf_error)?
+            document.get_object_mut(id)?
         }
         object => object,
     };
-    let resources = resources.as_dict_mut().map_err(pdf_error)?;
+    let resources = resources.as_dict_mut()?;
 
     let category_object = match resources.get(category.as_bytes()) {
         Ok(Object::Reference(id)) => Some(*id),
@@ -284,8 +281,7 @@ fn add_resource(
         Some(category_id) => {
             document
                 .get_object_mut(category_id)
-                .and_then(Object::as_dict_mut)
-                .map_err(pdf_error)?
+                .and_then(Object::as_dict_mut)?
                 .set(name, Object::Reference(id));
         }
         None => {
@@ -294,8 +290,7 @@ fn add_resource(
             }
             resources
                 .get_mut(category.as_bytes())
-                .and_then(Object::as_dict_mut)
-                .map_err(pdf_error)?
+                .and_then(Object::as_dict_mut)?
                 .set(name, Object::Reference(id));
         }
     }

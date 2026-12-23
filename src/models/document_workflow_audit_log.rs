@@ -143,6 +143,26 @@ impl DocumentWorkflowAuditLog {
         .await
     }
 
+    /// Records that Paperless itself did `action` in the workflow, to the `(subject_type,
+    /// subject_id)` row if it was about one. The hook names the organization.
+    pub async fn record_by_system(
+        workflow: &DocumentWorkflow,
+        action: &str,
+        subject: Option<(&str, uuid::Uuid)>,
+        metadata: serde_json::Value,
+    ) -> laravel::Result<Self> {
+        create!(DocumentWorkflowAuditLog {
+            document_workflow_id: workflow.id,
+            tenant_id: workflow.tenant_id,
+            actor_type: AuditActorType::System,
+            action: action,
+            subject_type: subject.map(|(subject_type, _)| subject_type),
+            subject_id: subject.map(|(_, subject_id)| subject_id),
+            metadata: Some(metadata),
+        })
+        .await
+    }
+
     /// What the entry's metadata says, one line each, for the signed copy's audit trail and the
     /// approvals page: the level, a reason, how identity was confirmed, and what a draft edit or
     /// box placement changed.

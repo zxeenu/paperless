@@ -3,7 +3,8 @@ use lopdf::{Dictionary, Document, Object, ObjectId, StringFormat, dictionary};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::{SealProvider, cms, hex};
+use super::{SealProvider, cms};
+use crate::digest::hex;
 
 /// Room for the signature: one with a certificate takes about 1 KB, and one with an issuer's chain
 /// and a timestamp several times that.

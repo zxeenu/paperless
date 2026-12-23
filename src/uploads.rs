@@ -13,6 +13,7 @@ use sha2::{Digest, Sha256};
 
 use crate::active_content::{Cleaned, Removed};
 use crate::config::clamav::ClamAv;
+use crate::digest;
 use crate::events::document_uploaded::{DocumentRefused, DocumentScanning, DocumentUploaded};
 use crate::events::logos::{LogoProcessed, LogoUploaded};
 use crate::events::signatures::{SignatureProcessed, SignatureUploaded};
@@ -90,7 +91,7 @@ async fn check(document: Document, key: &str) -> laravel::Result<()> {
     while let Some(chunk) = file.stream.next().await {
         hasher.update(&chunk?);
     }
-    let sha256 = hex(hasher);
+    let sha256 = digest::hex(&hasher.finalize());
     tracing::debug!(
         key = document.storage_key,
         size_bytes,
@@ -219,7 +220,7 @@ async fn inspect(document: &Document, key: &str, sha256: &str) -> laravel::Resul
     let bytes = storage::get(key).await?;
     let mut hasher = Sha256::new();
     hasher.update(&bytes);
-    if hex(hasher) != sha256 {
+    if digest::hex(&hasher.finalize()) != sha256 {
         return Ok(Inspection::Refused(CHANGED.to_string()));
     }
 
@@ -245,7 +246,7 @@ async fn store_cleaned(
 
     let mut hasher = Sha256::new();
     hasher.update(&cleaned.pdf);
-    let (size_bytes, sha256) = (i64::try_from(cleaned.pdf.len())?, hex(hasher));
+    let (size_bytes, sha256) = (i64::try_from(cleaned.pdf.len())?, digest::hex(&hasher.finalize()));
     storage::put(key, cleaned.pdf).await?;
     if !cleaned.removed.is_empty() {
         tracing::info!(key, removed = ?cleaned.removed, "Removed a PDF's active content");
@@ -277,10 +278,6 @@ async fn tell_about_removed(uploader: Option<uuid::Uuid>, filename: &str, remove
     .title(crate::tr!("documents.pdfMadeSafe"))
     .send_to(user_id)
     .await
-}
-
-fn hex(hasher: Sha256) -> String {
-    hasher.finalize().iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// The scanner couldn't answer after every retry: the upload stays hidden, marked `failed`, and the

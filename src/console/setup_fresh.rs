@@ -29,7 +29,7 @@ const DEMO_PLATFORM_ADMIN: &str = "demo.platform.admin@eggbase.net";
 /// setting it up and the code step.
 #[command("setup:fresh:dev")]
 async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
-    if is_production() {
+    if laravel::config().app.env.is_production() {
         console.error("`setup:fresh:dev` creates users with known passwords; use `setup:fresh:prod` in production.");
         return Ok(1);
     }
@@ -217,10 +217,6 @@ async fn setup_fresh_prod(
     );
 
     Ok(0)
-}
-
-fn is_production() -> bool {
-    laravel::config().app.env.to_string() == "production"
 }
 
 /// Runs each command in turn through this binary, stopping at the first failure, logging in to

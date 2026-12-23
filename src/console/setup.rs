@@ -31,7 +31,6 @@ pub async fn setup(console: &mut Console) -> laravel::Result<()> {
 
     let s3 = Client::from_conf(s3_config);
 
-    // Ensure bucket exists.
     console.line(format!("Checking storage bucket '{bucket}'..."));
 
     match s3.head_bucket().bucket(&bucket).send().await {
@@ -53,7 +52,6 @@ pub async fn setup(console: &mut Console) -> laravel::Result<()> {
         }
     }
 
-    // Configure upload notifications.
     console.line("Configuring document upload notifications...");
 
     let existing = s3

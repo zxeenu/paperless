@@ -15,7 +15,8 @@ use typst::utils::LazyHash;
 use typst::{Library, LibraryExt, World};
 use typst_layout::PagedDocument;
 
-use super::audit_trail::{Entry, Trail};
+use super::audit_trail::{Entry, Trail, append_pages, pages_root};
+use super::stamp::inherited;
 
 const TEMPLATE: &str = include_str!("../../resources/signing/audit-trail.typ");
 
@@ -41,7 +42,7 @@ pub fn append(document: &mut lopdf::Document, trail: &Trail, page_count: usize) 
 }
 
 /// The trail as a PDF of its own; `page_count` is the document's, for its page-count field.
-pub fn render(trail: &Trail, page_count: usize) -> laravel::Result<Vec<u8>> {
+fn render(trail: &Trail, page_count: usize) -> laravel::Result<Vec<u8>> {
     let data = serde_json::to_vec(&prepared(trail, page_count))?;
     let world = Sealed::new(data);
 
@@ -191,9 +192,8 @@ impl World for Sealed {
 }
 
 /// Copies `pdf`'s pages, with everything they use, after `document`'s last page.
-pub fn merge(document: &mut lopdf::Document, pdf: &[u8]) -> laravel::Result<()> {
-    let pdf_error = |error: lopdf::Error| laravel::Error::msg(format!("{error}"));
-    let mut other = lopdf::Document::load_mem(pdf).map_err(pdf_error)?;
+fn merge(document: &mut lopdf::Document, pdf: &[u8]) -> laravel::Result<()> {
+    let mut other = lopdf::Document::load_mem(pdf)?;
     split_thaana_clusters(&mut other);
     other.renumber_objects_with(document.max_id + 1);
 
@@ -201,21 +201,19 @@ pub fn merge(document: &mut lopdf::Document, pdf: &[u8]) -> laravel::Result<()> 
     // Attributes a page may inherit from its page tree, which isn't copied.
     for &page in &pages {
         for key in [b"MediaBox".as_slice(), b"CropBox", b"Resources", b"Rotate"] {
-            if let Some(value) = inherited(&other, page, key) {
+            if other.get_dictionary(page).is_ok_and(|page| page.has(key)) {
+                continue;
+            }
+            if let Some(value) = inherited(&other, page, key).cloned() {
                 other
                     .get_object_mut(page)
-                    .and_then(Object::as_dict_mut)
-                    .map_err(pdf_error)?
+                    .and_then(Object::as_dict_mut)?
                     .set(key, value);
             }
         }
     }
 
-    let root = document
-        .catalog()
-        .and_then(|catalog| catalog.get(b"Pages"))
-        .and_then(Object::as_reference)
-        .map_err(pdf_error)?;
+    let root = pages_root(document)?;
 
     let skipped: Vec<ObjectId> = other
         .objects
@@ -242,21 +240,7 @@ pub fn merge(document: &mut lopdf::Document, pdf: &[u8]) -> laravel::Result<()> 
     }
     document.max_id = document.max_id.max(other.max_id);
 
-    let root = document
-        .get_object_mut(root)
-        .and_then(Object::as_dict_mut)
-        .map_err(pdf_error)?;
-    let mut kids = root
-        .get(b"Kids")
-        .and_then(Object::as_array)
-        .cloned()
-        .unwrap_or_default();
-    kids.extend(pages.iter().map(|&id| Object::Reference(id)));
-    let total = root.get(b"Count").and_then(Object::as_i64).unwrap_or(0) + pages.len() as i64;
-    root.set("Kids", kids);
-    root.set("Count", total);
-
-    Ok(())
+    append_pages(document, &pages)
 }
 
 fn is_letter(c: char) -> bool {
@@ -273,7 +257,6 @@ fn is_fili(c: char) -> bool {
 /// the narrow one, the mark, and drops those spans, as the drawn trail does: a Thaana glyph is
 /// always the same letter or mark.
 fn split_thaana_clusters(document: &mut lopdf::Document) {
-    let (letter, fili) = (is_letter, is_fili);
     drop_thaana_actual_text(document);
 
     let fonts: Vec<(ObjectId, std::collections::HashMap<u16, f32>)> = document
@@ -329,7 +312,7 @@ fn split_thaana_clusters(document: &mut lopdf::Document) {
                 let (Ok(glyph), [first, second]) = (u16::from_str_radix(code, 16), chars.as_slice()) else {
                     return line.to_string();
                 };
-                if !letter(*first) || !fili(*second) {
+                if !is_letter(*first) || !is_fili(*second) {
                     return line.to_string();
                 }
 
@@ -456,25 +439,6 @@ fn widths(array: &[Object]) -> std::collections::HashMap<u16, f32> {
     }
 
     widths
-}
-
-/// `key` on the page, or on the nearest of its page-tree ancestors that has it.
-fn inherited(document: &lopdf::Document, page: ObjectId, key: &[u8]) -> Option<Object> {
-    let mut node = document.get_dictionary(page).ok()?;
-    if node.has(key) {
-        return None;
-    }
-
-    // A tree deeper than this is broken.
-    for _ in 0..32 {
-        let parent = node.get(b"Parent").and_then(Object::as_reference).ok()?;
-        node = document.get_dictionary(parent).ok()?;
-        if let Ok(value) = node.get(key) {
-            return Some(value.clone());
-        }
-    }
-
-    None
 }
 
 #[cfg(test)]

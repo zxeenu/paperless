@@ -92,14 +92,7 @@ async fn organization_create(
     };
 
     if let Some(admin) = admin {
-        if !TenantUser::is_member(tenant.id, admin.id).await? {
-            create!(TenantUser {
-                tenant_id: tenant.id,
-                user_id: admin.id,
-                role: "member",
-            })
-            .await?;
-        }
+        TenantUser::ensure(tenant.id, admin.id, "member").await?;
         Role::ensure_admin(tenant.id).await?.ensure_assigned(admin.id).await?;
         console.info(format!("{} is an admin of {}.", admin.email, tenant.name));
     }

@@ -6,8 +6,8 @@ use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::{Timestamp, ToSpan};
 use model_macros::tenant_owned;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
+use crate::digest;
 use crate::models::{Role, Tenant, TenantUser, TenantUserRemoval, User, UserLog, UserRole};
 
 /// How long an invitation link works.
@@ -279,10 +279,7 @@ fn new_token() -> String {
 }
 
 fn token_hash(token: &str) -> String {
-    Sha256::digest(token.as_bytes())
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    digest::sha256(token)
 }
 
 fn new_expiry() -> Timestamp {

@@ -383,15 +383,14 @@ pub struct Cleaned {
 /// so only what was read and checked is kept. The result is read back and checked again, so saving
 /// can't bring anything back.
 pub fn clean(pdf: &[u8]) -> laravel::Result<Cleaned> {
-    let pdf_error = |error: lopdf::Error| laravel::Error::msg(format!("{error}"));
-    let mut document = lopdf::Document::load_mem(pdf).map_err(pdf_error)?;
+    let mut document = lopdf::Document::load_mem(pdf)?;
     let removed = strip(&mut document);
 
     let mut cleaned = Vec::new();
     document.save_to(&mut cleaned)?;
     // Freed before the copy is read: a large PDF has to fit in the sandbox's memory.
     drop(document);
-    ensure_none(&lopdf::Document::load_mem(&cleaned).map_err(pdf_error)?)?;
+    ensure_none(&lopdf::Document::load_mem(&cleaned)?)?;
 
     Ok(Cleaned {
         pdf: cleaned,

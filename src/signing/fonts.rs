@@ -83,13 +83,9 @@ impl Style {
         }
     }
 
-    fn thaana(self) -> FontFile {
-        FontFile::Thaana
-    }
-
     /// The font that draws `character`, if any does.
     fn font_for(self, character: char) -> Option<FontFile> {
-        [self.main(), self.thaana()]
+        [self.main(), FontFile::Thaana]
             .into_iter()
             .find(|font| font.face().glyph_index(character).is_some())
     }
