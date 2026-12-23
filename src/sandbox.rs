@@ -425,6 +425,11 @@ impl Inspector {
         };
 
         match (header.refusal, header.error) {
+            // A real reason is a short line; a longer one means the child was taken over.
+            (Some(reason), _) if reason.len() as u64 > MAX_ANSWER_BYTES => {
+                tracing::warn!("The upload sandbox answered with an overlong refusal; refusing the file");
+                Ok(CheckedDocument::Refused(DAMAGED.to_string()))
+            }
             (Some(reason), _) => Ok(CheckedDocument::Refused(reason)),
             (None, Some(error)) => Err(laravel::Error::msg(error)),
             (None, None) => Ok(CheckedDocument::Cleaned(Cleaned {

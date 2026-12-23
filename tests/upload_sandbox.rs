@@ -77,6 +77,20 @@ async fn one_child_checks_a_document_and_strips_its_active_content(_app: Applica
     // What isn't a PDF is refused before anything is cleaned.
     assert!(matches!(checked(b"hello".to_vec()).await?, CheckedDocument::Refused(_)));
 
+    // A refusal no real check would give, too long to pass on to the uploader, is refused as damaged.
+    let rambling = Inspector::process(
+        stand_in(
+            "rambling",
+            r#"cat >/dev/null; printf '{"refusal":"%05000d","error":null,"removed":[]}\n' 0"#,
+        ),
+        512 * MB,
+        Duration::from_secs(1),
+    );
+    assert!(matches!(
+        rambling.check_document(&pdf()).await?,
+        CheckedDocument::Refused(reason) if reason == DAMAGED
+    ));
+
     // A child that gives no answer refuses the file, never keeps it as it was.
     let silent = Inspector::process(stand_in("silent", "exit 0"), 512 * MB, Duration::from_secs(1));
     assert!(matches!(
