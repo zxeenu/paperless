@@ -155,7 +155,7 @@ pub async fn handler(
         create!(TenantUser {
             tenant_id: tenant.id,
             user_id: user.id,
-            role: "member",
+            role: "customer",
         })
         .await?;
         admin_role.ensure_assigned(user.id).await?;

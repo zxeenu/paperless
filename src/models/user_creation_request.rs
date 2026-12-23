@@ -242,7 +242,7 @@ impl UserCreationRequest {
                 create!(TenantUser {
                     tenant_id: self.tenant_id,
                     user_id: user.id,
-                    role: "member",
+                    role: "customer",
                 })
                 .await?;
                 UserLog::record(

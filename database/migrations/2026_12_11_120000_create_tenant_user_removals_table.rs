@@ -11,7 +11,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.foreign_uuid("user_id").references("users").cascade_on_delete();
 
             // Their `tenant_users.role`, given back if they're reactivated.
-            table.string("role").default("member");
+            table.string("role").default("customer");
             table.timestamp("removed_at");
             table
                 .foreign_uuid("removed_by_user_id")

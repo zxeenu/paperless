@@ -98,7 +98,7 @@ impl TenantUserRemovalFactory {
         create!(TenantUserRemoval {
             tenant: Tenant::factory(),
             user: User::factory(),
-            role: "member",
+            role: "customer",
             removed_at: laravel::now(),
         })
     }

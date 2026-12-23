@@ -76,7 +76,7 @@ impl TenantUser {
             .pluck(TenantUser::role)
             .await?
             .pop()
-            .unwrap_or_else(|| "member".to_string());
+            .unwrap_or_else(|| "customer".to_string());
         db::transaction(async |_| {
             RoleAssignment::scoped(tenant_id)
                 .filter(RoleAssignment::user_id.eq(user_id) & RoleAssignment::deactivated_at.is_null())
@@ -183,7 +183,7 @@ impl TenantUserFactory {
         create!(TenantUser {
             tenant_id: fake.uuid(),
             user_id: fake.uuid(),
-            role: "member",
+            role: "customer",
         })
     }
 

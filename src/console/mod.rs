@@ -2,7 +2,6 @@ mod demo_users;
 mod dev_certs;
 mod dev_workflow_races;
 mod features;
-mod inspire;
 mod mail_test;
 mod maintenance;
 mod make_model;
