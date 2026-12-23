@@ -1,11 +1,9 @@
-import { router } from "@inertiajs/react";
 import {
     ActionIcon,
     Badge,
     Box,
     EmptyState,
     Group,
-    Pagination,
     Paper,
     ScrollArea,
     Select,
@@ -16,7 +14,6 @@ import {
     Tooltip,
 } from "@mantine/core";
 import { IconDownload, IconFiles, IconFileText, IconSearch } from "@tabler/icons-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import ListFooter from "@/components/ListFooter";
 import OwnerCell from "@/components/OwnerCell";

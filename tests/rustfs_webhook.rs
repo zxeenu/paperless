@@ -4,7 +4,7 @@
 use app::jobs::FinishUpload;
 use app::testing::member_of;
 use app::{
-    config::{domains::Domains, rustfs::RustFs},
+    config::{domains::Domains, object_storage::ObjectStorage, rustfs::RustFs},
     models::{document::Document, tenant::Tenant},
 };
 use laravel::testing::prelude::*;
@@ -132,7 +132,7 @@ async fn rustfs_webhook_ignores_unrelated_event_types(app: Application) -> larav
     let domains = config.section::<Domains>();
     let rustfs = config.section::<RustFs>();
 
-    let payload = webhook_payload(&rustfs.bucket, &document.storage_key, "s3:ObjectRemoved:Delete");
+    let payload = webhook_payload(&bucket(), &document.storage_key, "s3:ObjectRemoved:Delete");
 
     app.post("/api/webhooks/rustfs")
         .header("Host", &domains.platform)
@@ -160,7 +160,7 @@ async fn rustfs_webhook_ignores_unknown_storage_keys(app: Application) -> larave
 
     let unknown_key = format!("tenants/{}/documents/{}", str::uuid(), str::uuid());
 
-    let payload = webhook_payload(&rustfs.bucket, &unknown_key, "s3:ObjectCreated:Put");
+    let payload = webhook_payload(&bucket(), &unknown_key, "s3:ObjectCreated:Put");
 
     app.post("/api/webhooks/rustfs")
         .header("Host", &domains.platform)
@@ -185,13 +185,13 @@ async fn rustfs_webhook_queues_each_arrived_upload_to_be_finished(app: Applicati
         |bucket: &str, key: &str, event_name: &str| webhook_payload(bucket, key, event_name)["Records"][0].clone();
     let payload = serde_json::json!({
         "Records": [
-            record(&rustfs.bucket, &document.storage_key, "s3:ObjectCreated:Put"),
-            record(&rustfs.bucket, &document.storage_key, "s3:ObjectRemoved:Delete"),
+            record(&bucket(), &document.storage_key, "s3:ObjectCreated:Put"),
+            record(&bucket(), &document.storage_key, "s3:ObjectRemoved:Delete"),
             record("some-other-bucket", &document.storage_key, "s3:ObjectCreated:Put"),
-            record(&rustfs.bucket, "spool/elsewhere.json", "s3:ObjectCreated:Put"),
+            record(&bucket(), "spool/elsewhere.json", "s3:ObjectCreated:Put"),
             // Moving a file into quarantine, and keys in the old layout, never finish an upload.
-            record(&rustfs.bucket, &document.quarantine_key(), "s3:ObjectCreated:Copy"),
-            record(&rustfs.bucket, &format!("documents/{}/x", document.tenant_id), "s3:ObjectCreated:Put"),
+            record(&bucket(), &document.quarantine_key(), "s3:ObjectCreated:Copy"),
+            record(&bucket(), &format!("documents/{}/x", document.tenant_id), "s3:ObjectCreated:Put"),
         ],
     });
 
@@ -223,7 +223,7 @@ async fn webhook_keys_are_decoded_once_and_matched_exactly(app: Application) -> 
     let created = |key: String| {
         serde_json::json!({
             "eventName": "s3:ObjectCreated:Put",
-            "s3": { "bucket": { "name": rustfs.bucket }, "object": { "key": key } },
+            "s3": { "bucket": { "name": bucket() }, "object": { "key": key } },
         })
     };
     // Every character percent-encoded, as storage may send it, decodes to the key itself; a key
@@ -337,4 +337,8 @@ async fn quarantine_keeps_a_file_under_its_organization_outside_documents(_app: 
     assert!(!Document::is_document_key(&document.quarantine_key()));
 
     Ok(())
+}
+
+fn bucket() -> String {
+    laravel::config().section::<ObjectStorage>().bucket.clone()
 }

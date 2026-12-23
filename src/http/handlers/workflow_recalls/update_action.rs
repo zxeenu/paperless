@@ -1,10 +1,8 @@
-use laravel::Enum;
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
 use laravel::validation::Valid;
 use route_macros::put;
-use serde::{Deserialize, Serialize};
 
 use super::{RecallDecision, decide};
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
@@ -12,19 +10,12 @@ use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::messages::Message;
 use crate::models::{DocumentWorkflow, DocumentWorkflowPolicy, DocumentWorkflowRecall, User};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum RecallDecisionKind {
-    Approve,
-    Refuse,
-}
-
 #[laravel::input]
 #[validate(authenticated)]
 #[derive(schemars::JsonSchema)]
 pub struct RecallDecisionRequest {
     #[validate(required)]
-    pub decision: RecallDecisionKind,
+    pub decision: RecallDecision,
     /// Passed on to whoever asked for the recall.
     #[validate(max_length(1000))]
     pub comment: Option<String>,
@@ -52,10 +43,7 @@ pub async fn handler(
     workflow.ensure_exists()?;
     user.authorize(DocumentWorkflowPolicy::decide_recall, &workflow).await?;
 
-    let decision = match request.decision {
-        RecallDecisionKind::Approve => RecallDecision::Approve,
-        RecallDecisionKind::Refuse => RecallDecision::Refuse,
-    };
+    let decision = request.decision;
     let comment = request
         .comment
         .map(|comment| comment.trim().to_string())

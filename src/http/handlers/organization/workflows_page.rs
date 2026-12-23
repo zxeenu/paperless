@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use super::{Owner, owner_options};
 use crate::http::handlers::workflows::workflows_page::{
-    WorkflowListItem, WorkflowSort, WorkflowStatusCounts, list_item, sorted, status_counts, with_list_details,
+    WorkflowListItem, WorkflowSort, WorkflowStatusCounts, list_items, sorted, status_counts, with_list_details,
 };
 use crate::models::{
     Document, DocumentKind, DocumentWorkflow, DocumentWorkflowPolicy, DocumentWorkflowReminder, User, WorkflowStatus,
@@ -112,13 +112,16 @@ pub async fn handler(
     let per_page = paginator.per_page();
     let total = paginator.total();
 
-    let mut workflows = Vec::new();
-    for workflow in paginator.into_items() {
-        workflows.push(OrganizationWorkflowItem {
-            workflow: list_item(&user, &workflow).await?,
+    let page = paginator.into_items();
+    let workflows = list_items(&user, &page)
+        .await?
+        .into_iter()
+        .zip(&page)
+        .map(|(item, workflow)| OrganizationWorkflowItem {
+            workflow: item,
             owner: Owner::from(&*workflow.created_by_user),
-        });
-    }
+        })
+        .collect();
 
     Ok(inertia::render(
         "Organization/Workflows",

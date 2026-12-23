@@ -10,6 +10,7 @@ use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::http::middleware::ensure_two_factor::ensure_two_factor;
 use crate::messages::Message;
 use crate::models::User;
+use crate::tenancy::CurrentTenant;
 use crate::two_factor::{self, Change};
 
 #[laravel::input]
@@ -35,6 +36,7 @@ pub struct TwoFactorChallenge {
 pub async fn handler(
     auth: Auth<User>,
     session: Session,
+    tenant: Option<CurrentTenant>,
     request: ValidRequest<TwoFactorChallenge>,
 ) -> laravel::Result<Redirect> {
     let Some((mut user, remember)) = two_factor::pending(&session).await? else {
@@ -99,5 +101,5 @@ pub async fn handler(
         laravel::inertia::flash("message", Message::warning(warning))?;
     }
 
-    home(&user, &request.request().host()).await
+    home(&user, tenant.as_ref().map(|CurrentTenant(tenant)| tenant)).await
 }

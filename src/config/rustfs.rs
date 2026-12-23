@@ -18,9 +18,6 @@ pub struct RustFs {
     #[env("RUSTFS_WEBHOOK_TOKEN_PREVIOUS")]
     pub previous_webhook_token: Option<String>,
 
-    #[env("AWS_BUCKET", required)]
-    pub bucket: String,
-
     /// RustFS's web console, linked for platform admins in local development.
     #[env("RUSTFS_CONSOLE_URL", default = "http://127.0.0.1:9003/rustfs/console/")]
     pub console_url: String,
@@ -80,7 +77,6 @@ mod tests {
         RustFs {
             webhook_token: token.to_string(),
             previous_webhook_token: previous.map(str::to_string),
-            bucket: "paperless".to_string(),
             console_url: String::new(),
         }
     }

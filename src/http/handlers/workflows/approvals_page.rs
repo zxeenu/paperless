@@ -218,16 +218,6 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
         .load((
             DocumentWorkflow::original_document,
             DocumentWorkflow::created_by_user,
-            DocumentWorkflow::levels
-                .query(|levels| levels.filter(DocumentWorkflowLevel::deleted_at.is_null()))
-                .with(
-                    DocumentWorkflowLevel::participants
-                        .query(|participants| participants.filter(DocumentWorkflowParticipant::deleted_at.is_null()))
-                        .with(
-                            DocumentWorkflowParticipant::fields
-                                .query(|fields| fields.filter(DocumentWorkflowField::deleted_at.is_null())),
-                        ),
-                ),
             DocumentWorkflow::audit_logs
                 .query(|logs| {
                     logs.order_by(DocumentWorkflowAuditLog::created_at.desc())
@@ -237,7 +227,8 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
         ))
         .await?;
 
-    let levels = approval_levels(workflow.tenant_id, workflow.id).await?;
+    let loaded_levels = levels_of(workflow.tenant_id, workflow.id).await?;
+    let levels = approval_levels_from(&loaded_levels).await?;
     let audit_trail_languages = audit_trail_languages(&workflow.audit_trail_languages).await?;
 
     let wording = Wording::current();
@@ -309,7 +300,7 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
         place_new_boxes: may_place_new_boxes(
             &user,
             &workflow,
-            workflow.levels.iter().flat_map(|level| level.participants.iter()),
+            loaded_levels.iter().flat_map(|level| level.participants.iter()),
         )
         .await?,
         change_signatories: workflow.allows(WorkflowAction::ChangeSignatories)
@@ -408,7 +399,13 @@ async fn current_recall(workflow: &DocumentWorkflow) -> laravel::Result<Option<A
 
 /// The workflow's levels in order, with who approves in each and what they decided.
 pub async fn approval_levels(tenant_id: uuid::Uuid, workflow_id: uuid::Uuid) -> laravel::Result<Vec<ApprovalLevel>> {
-    let levels = DocumentWorkflowLevel::scoped(tenant_id)
+    approval_levels_from(&levels_of(tenant_id, workflow_id).await?).await
+}
+
+/// The workflow's live levels in order, with their live participants, who they are, and their
+/// boxes.
+async fn levels_of(tenant_id: uuid::Uuid, workflow_id: uuid::Uuid) -> laravel::Result<Vec<DocumentWorkflowLevel>> {
+    DocumentWorkflowLevel::scoped(tenant_id)
         .filter(
             DocumentWorkflowLevel::document_workflow_id.eq(workflow_id) & DocumentWorkflowLevel::deleted_at.is_null(),
         )
@@ -427,18 +424,20 @@ pub async fn approval_levels(tenant_id: uuid::Uuid, workflow_id: uuid::Uuid) -> 
                 )),
         )
         .get()
-        .await?;
+        .await
+}
 
+async fn approval_levels_from(levels: &[DocumentWorkflowLevel]) -> laravel::Result<Vec<ApprovalLevel>> {
+    let Some(first) = levels.first() else {
+        return Ok(Vec::new());
+    };
     let undecided: Vec<&User> = levels
         .iter()
         .flat_map(|level| level.participants.iter())
         .filter(|participant| participant.status == ParticipantStatus::Pending)
         .map(|participant| &*participant.user)
         .collect();
-    let cant_sign = match levels.first() {
-        Some(level) => DocumentWorkflowParticipant::cant_sign(level.tenant_id, &undecided).await?,
-        None => HashMap::new(),
-    };
+    let cant_sign = DocumentWorkflowParticipant::cant_sign(first.tenant_id, &undecided).await?;
     let waiting: Vec<uuid::Uuid> = levels
         .iter()
         .flat_map(|level| {
@@ -449,7 +448,7 @@ pub async fn approval_levels(tenant_id: uuid::Uuid, workflow_id: uuid::Uuid) -> 
         })
         .map(|participant| participant.id)
         .collect();
-    let deadlines = DocumentWorkflowReminder::deadlines_of(tenant_id, &waiting).await?;
+    let deadlines = DocumentWorkflowReminder::deadlines_of(first.tenant_id, &waiting).await?;
 
     Ok(levels
         .iter()

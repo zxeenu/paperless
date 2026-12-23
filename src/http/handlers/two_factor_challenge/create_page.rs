@@ -1,4 +1,3 @@
-use laravel::http::Request;
 use laravel::inertia;
 use laravel::prelude::*;
 use route_macros::get;
@@ -8,6 +7,7 @@ use crate::http::handlers::public::login_page;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::http::middleware::ensure_two_factor::ensure_two_factor;
 use crate::models::Tenant;
+use crate::tenancy::CurrentTenant;
 use crate::two_factor;
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -27,12 +27,12 @@ pub struct TwoFactorChallengePageProps {
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership, ensure_two_factor),
     props = TwoFactorChallengePageProps
 )]
-pub async fn handler(session: Session, request: Request) -> laravel::Result<Response> {
+pub async fn handler(session: Session, tenant: Option<CurrentTenant>) -> laravel::Result<Response> {
     if two_factor::pending(&session).await?.is_none() {
         return Ok(Redirect::to(login_page::path()).into_response());
     }
 
-    let tenant = Tenant::for_host(&request.host()).await?;
+    let tenant = tenant.map(|CurrentTenant(tenant)| tenant);
 
     Ok(inertia::render(
         "TwoFactorChallenge",

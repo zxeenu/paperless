@@ -265,7 +265,7 @@ pub async fn notify_uploaded(app: &Application, key: &str) {
             "Records": [{
                 "eventName": "s3:ObjectCreated:Put",
                 "s3": {
-                    "bucket": { "name": rustfs.bucket },
+                    "bucket": { "name": config.section::<crate::config::object_storage::ObjectStorage>().bucket },
                     "object": { "key": urlencoding::encode(key).into_owned() },
                 },
             }],

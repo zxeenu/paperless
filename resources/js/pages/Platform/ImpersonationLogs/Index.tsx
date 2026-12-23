@@ -1,16 +1,5 @@
-import { router } from "@inertiajs/react";
-import {
-    EmptyState,
-    Group,
-    Pagination,
-    Paper,
-    Select,
-    Stack,
-    Text,
-    TextInput,
-} from "@mantine/core";
+import { EmptyState, Group, Paper, Select, Stack, Text, TextInput } from "@mantine/core";
 import { IconSearch, IconUserShare } from "@tabler/icons-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import ImpersonationLogTable from "@/components/ImpersonationLogTable";
 import ListFooter from "@/components/ListFooter";

@@ -13,7 +13,7 @@ use crate::http::handlers::signatures::signatures_page::{
     SignatureRequest, SignatureTab, participations, signature_request, with_request_details,
 };
 use crate::http::handlers::workflows::workflows_page::{
-    WorkflowListItem, list_item, participating_workflow_ids, with_list_details,
+    WorkflowListItem, list_items, participating_workflow_ids, with_list_details,
 };
 use crate::models::{
     Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowParticipant, User,
@@ -118,15 +118,12 @@ pub async fn handler(user: Authenticated<User>, CurrentTenant(tenant): CurrentTe
             .await?,
     };
 
-    let mut in_progress = Vec::new();
-    for workflow in with_list_details(running)
+    let running = with_list_details(running)
         .order_by(DocumentWorkflow::started_at.desc())
         .limit(5)
         .get()
-        .await?
-    {
-        in_progress.push(list_item(&user, &workflow).await?);
-    }
+        .await?;
+    let in_progress = list_items(&user, &running).await?;
 
     let mut involved = started.pluck(DocumentWorkflow::id).await?;
     involved.extend(participating_workflow_ids(tenant.id, user.id).await?);

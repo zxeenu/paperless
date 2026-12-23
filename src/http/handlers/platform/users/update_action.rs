@@ -21,6 +21,7 @@ pub struct UpdatePlatformUserRequest {
     pub name: String,
     #[transform(lowercase)]
     #[validate(required, email, max_length(255))]
+    #[validate(unique(User::email, ignore = route("user")).message("Another user already has this email address."))]
     pub email: String,
     pub platform_admin: bool,
     /// Blocks the user from signing in, and ends their sessions.
@@ -43,13 +44,6 @@ pub async fn handler(
 ) -> laravel::Result<HttpResponse> {
     let mut errors = InvalidInput::new();
 
-    let email_taken = User::query()
-        .filter(User::email.eq(&request.email) & User::id.ne(user.id))
-        .exists()
-        .await?;
-    if email_taken {
-        errors.add("email", "Another user already has this email address.");
-    }
     if user.id == admin.id && !request.platform_admin {
         errors.add("platform_admin", "You can't remove your own platform admin access.");
     }

@@ -10,17 +10,19 @@ pub mod destroy_action;
 pub mod store_action;
 pub mod update_action;
 
+use laravel::Enum;
 use laravel::db::{self, sqlx::types::uuid};
 use laravel::http::StatusCode;
 use laravel::model::create;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::http::handlers::workflows::approvals_page;
 use crate::models::TenantOwned;
 use crate::models::{
     DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowRecall,
-    DocumentWorkflowReminder, NotificationType, PermissionName, RecallApprovalPolicy, RecallPolicy, RecallStatus,
-    TenantUser, User, WorkflowAction, WorkflowStatus,
+    DocumentWorkflowReminder, NotificationType, PermissionName, RecallApprovalPolicy, RecallPolicy, RecallStatus, User,
+    WorkflowAction, WorkflowStatus,
 };
 use crate::notifications::{Notification, notify};
 
@@ -33,7 +35,8 @@ pub enum RecallOutcome {
     NobodyCanDecide,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum RecallDecision {
     Approve,
     Refuse,
@@ -315,20 +318,12 @@ async fn restore(workflow: &DocumentWorkflow) -> laravel::Result<()> {
 
 /// Members allowed to decide recall requests, other than the requester.
 async fn deciders(tenant_id: uuid::Uuid, requester_id: uuid::Uuid) -> laravel::Result<Vec<uuid::Uuid>> {
-    let members = TenantUser::query()
-        .filter(TenantUser::tenant_id.eq(tenant_id) & TenantUser::user_id.ne(requester_id))
-        .pluck(TenantUser::user_id)
-        .await?;
-    let users = User::query().filter(User::id.is_in(&members)).get().await?;
-
-    let mut deciders = Vec::new();
-    for user in users {
-        if !user.is_disabled() && user.has_permission(tenant_id, PermissionName::DecideRecalls).await? {
-            deciders.push(user.id);
-        }
-    }
-
-    Ok(deciders)
+    Ok(User::holding(tenant_id, PermissionName::DecideRecalls)
+        .await?
+        .into_iter()
+        .filter(|user| user.id != requester_id && !user.is_disabled())
+        .map(|user| user.id)
+        .collect())
 }
 
 /// Tells everyone who signs in the workflow, at any level, that it was recalled.

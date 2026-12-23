@@ -89,7 +89,7 @@ async fn platform_admins_edit_and_disable_users(app: Application) -> laravel::Re
         json!({ "name": "Ada L.", "email": other.email, "platform_admin": false, "disabled": false }),
     )
     .await
-    .assert_unprocessable();
+    .assert_invalid_messages(&[("email", "Another user already has this email address.")]);
 
     update(
         &user,

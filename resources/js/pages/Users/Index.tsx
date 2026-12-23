@@ -7,7 +7,6 @@ import {
     EmptyState,
     Group,
     Modal,
-    Pagination,
     Paper,
     ScrollArea,
     Stack,

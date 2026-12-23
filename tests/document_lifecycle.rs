@@ -2,7 +2,7 @@
 #![allow(clippy::disallowed_methods)]
 
 use app::{
-    config::{domains::Domains, rustfs::RustFs},
+    config::{domains::Domains, object_storage::ObjectStorage, rustfs::RustFs},
     models::{User, document::Document, tenant::Tenant},
 };
 use laravel::{storage, testing::prelude::*};
@@ -17,7 +17,7 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
 
     let platform_domain = domains.platform.clone();
     let webhook_token = rustfs.webhook_token.clone();
-    let bucket = rustfs.bucket.clone();
+    let bucket = config.section::<ObjectStorage>().bucket.clone();
 
     const ORIGINAL_FILENAME: &str = "lifecycle-test.pdf";
     const CONTENT_TYPE: &str = "application/pdf";

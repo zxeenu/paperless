@@ -19,6 +19,7 @@ pub mod localize;
 pub mod lock_model;
 pub mod log_impersonation;
 pub mod remember_origin;
+pub mod remember_permissions;
 pub mod security_headers;
 
 pub use ensure_tenant_ownership::EnsureTenantOwnership;

@@ -1,5 +1,5 @@
 import { router } from "@inertiajs/react";
-import { Group, Pagination, Stack, Text, Title } from "@mantine/core";
+import { Group, Stack, Text, Title } from "@mantine/core";
 import { IconEye } from "@tabler/icons-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";

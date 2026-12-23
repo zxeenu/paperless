@@ -4,6 +4,7 @@ use crate::http::cross_domain::url_on;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::models::{ConfigKey, DynamicPlatformConfig, DynamicTenantConfig, PlatformConfigKey, Tenant};
 use crate::registration::registration_open;
+use crate::tenancy::CurrentTenant;
 use laravel::config::Section;
 use laravel::feature;
 use laravel::http::Request;
@@ -42,8 +43,12 @@ pub struct LoginPageProps {
     props = LoginPageProps
 )]
 #[laravel::auth::page(login)]
-pub async fn handler(domains: Section<Domains>, request: Request) -> laravel::Result<Page> {
-    let tenant = Tenant::for_host(&request.host()).await?;
+pub async fn handler(
+    domains: Section<Domains>,
+    tenant: Option<CurrentTenant>,
+    request: Request,
+) -> laravel::Result<Page> {
+    let tenant = tenant.map(|CurrentTenant(tenant)| tenant);
     let welcome_message = match &tenant {
         Some(tenant) => Some(DynamicTenantConfig::text(tenant.id, ConfigKey::LoginWelcomeMessage).await?)
             .filter(|message| !message.trim().is_empty()),

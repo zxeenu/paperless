@@ -8,7 +8,7 @@ use crate::http::handlers::public::forgot_password_page;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::http::password_resets::send_reset_link;
 use crate::models::User;
-use crate::tenancy::may_reset_password_at;
+use crate::tenancy::{CurrentTenant, may_reset_password_at};
 
 #[laravel::input]
 #[validate(anyone)]
@@ -29,7 +29,11 @@ pub struct ForgotPassword {
     middleware(laravel::auth::RedirectIfAuthenticated),
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)
 )]
-pub async fn handler(passwords: Passwords<User>, form: ValidRequest<ForgotPassword>) -> laravel::Result<Redirect> {
+pub async fn handler(
+    passwords: Passwords<User>,
+    tenant: Option<CurrentTenant>,
+    form: ValidRequest<ForgotPassword>,
+) -> laravel::Result<Redirect> {
     let request = form.request();
     let host = request.host();
 
@@ -38,7 +42,7 @@ pub async fn handler(passwords: Passwords<User>, form: ValidRequest<ForgotPasswo
     let user = User::query().filter(User::email.eq(&form.email)).first().await?;
     if let Some(user) = user
         && !user.is_disabled()
-        && may_reset_password_at(&user, &host).await?
+        && may_reset_password_at(&user, tenant.as_ref().map(|CurrentTenant(tenant)| tenant), &host).await?
     {
         send_reset_link(&passwords, &user, &request.url(), &host).await?;
     }

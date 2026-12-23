@@ -42,16 +42,11 @@ import { EnglishText } from "@/components/EnglishText";
 import Invitations, { showInvitationLink } from "@/components/Invitations";
 import LogoForm from "@/components/LogoForm";
 import PageHeader from "@/components/PageHeader";
-import {
-    PermissionBadges,
-    PermissionChecklist,
-    PermissionLabel,
-} from "@/components/PermissionLabel";
+import { PermissionBadges, PermissionChecklist } from "@/components/PermissionLabel";
 import { useSearchField } from "@/hooks/use-search-field";
 import i18n from "@/i18n";
 import { confirm } from "@/lib/confirm";
 import { describeChange } from "@/lib/features";
-import { formatDate } from "@/lib/format";
 import { url, visitFiltered } from "@/lib/url";
 import type { components } from "@/types/api";
 

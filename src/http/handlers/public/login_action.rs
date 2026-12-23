@@ -3,7 +3,7 @@ use crate::http::handlers::{dashboard, platform};
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::http::password_checks::{account_key, account_limit};
 use crate::models::{Tenant, TenantUser, User};
-use crate::tenancy::may_sign_in_at;
+use crate::tenancy::{CurrentTenant, may_sign_in_at};
 use crate::two_factor;
 use laravel::auth::Auth;
 use laravel::hash::Password;
@@ -36,7 +36,13 @@ pub struct Login {
     responses(StatusCode::FOUND, StatusCode::UNPROCESSABLE_ENTITY, StatusCode::TOO_MANY_REQUESTS),
     body = Login,
 )]
-pub async fn handler(auth: Auth<User>, session: Session, login: ValidRequest<Login>) -> laravel::Result<Redirect> {
+pub async fn handler(
+    auth: Auth<User>,
+    session: Session,
+    tenant: Option<CurrentTenant>,
+    login: ValidRequest<Login>,
+) -> laravel::Result<Redirect> {
+    let tenant = tenant.map(|CurrentTenant(tenant)| tenant);
     let email = &login.email;
     let ip = login.request().ip();
 
@@ -59,7 +65,7 @@ pub async fn handler(auth: Auth<User>, session: Session, login: ValidRequest<Log
     let user = match auth.validate(&login.email, &login.password).await? {
         // Same answer as a wrong password for an account in another organization, so this page
         // doesn't reveal accounts elsewhere.
-        Some(user) if may_sign_in_at(&user, &login.request().host()).await? => user,
+        Some(user) if may_sign_in_at(&user, tenant.as_ref(), &login.request().host()).await? => user,
         _ => {
             rate_limit::hit(&key, limit).await?;
             rate_limit::hit(&ip_key, ip_limit).await?;
@@ -82,15 +88,15 @@ pub async fn handler(auth: Auth<User>, session: Session, login: ValidRequest<Log
 
     auth.login(&user).remember(login.remember).await?;
 
-    home(&user, &login.request().host()).await
+    home(&user, tenant.as_ref()).await
 }
 
 /// Where someone goes once signed in: the page they were trying to reach, or else their home.
-/// A platform admin goes to the platform pages unless they're a member of the organization at
-/// this host (one can share the platform domain); its pages would refuse them.
-pub async fn home(user: &User, host: &str) -> laravel::Result<Redirect> {
+/// A platform admin goes to the platform pages unless they're a member of `tenant`, the
+/// organization at this host (one can share the platform domain); its pages would refuse them.
+pub async fn home(user: &User, tenant: Option<&Tenant>) -> laravel::Result<Redirect> {
     if user.is_platform_admin() {
-        let member_here = match Tenant::for_host(host).await? {
+        let member_here = match tenant {
             Some(tenant) => TenantUser::is_member(tenant.id, user.id).await?,
             None => false,
         };

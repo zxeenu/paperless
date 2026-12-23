@@ -7,6 +7,7 @@ use crate::http::middleware::alert_server_errors::alert_server_errors;
 use crate::http::middleware::clean_text_input::clean_text_input;
 use crate::http::middleware::localize::{COOKIE as LANGUAGE_COOKIE, localize};
 use crate::http::middleware::remember_origin::remember_origin;
+use crate::http::middleware::remember_permissions::remember_permissions;
 use crate::http::middleware::security_headers::security_headers;
 use crate::http::middleware::{HandleInertiaRequests, SharedPageProps};
 use crate::models::User;
@@ -113,6 +114,7 @@ pub fn configure() -> ApplicationBuilder {
             middleware.web(|web| {
                 // Before anything reads the input, so validation and handlers see it clean.
                 web.prepend(clean_text_input)
+                    .prepend(remember_permissions)
                     .prepend(alert_server_errors)
                     .append(remember_origin)
                     .append(security_headers)
@@ -121,7 +123,7 @@ pub fn configure() -> ApplicationBuilder {
                     .append(localize);
             });
             middleware.api(|api| {
-                api.prepend(alert_server_errors);
+                api.prepend(remember_permissions).prepend(alert_server_errors);
             });
         })
 }

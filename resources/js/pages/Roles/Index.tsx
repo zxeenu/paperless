@@ -2,7 +2,6 @@ import { router, useForm } from "@inertiajs/react";
 import {
     Badge,
     Button,
-    Checkbox,
     EmptyState,
     Group,
     Modal,
@@ -30,13 +29,8 @@ import {
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
-import { EnglishText } from "@/components/EnglishText";
 import PageHeader from "@/components/PageHeader";
-import {
-    PermissionBadges,
-    PermissionChecklist,
-    PermissionLabel,
-} from "@/components/PermissionLabel";
+import { PermissionBadges, PermissionChecklist } from "@/components/PermissionLabel";
 import i18n from "@/i18n";
 import { confirm } from "@/lib/confirm";
 import { url } from "@/lib/url";

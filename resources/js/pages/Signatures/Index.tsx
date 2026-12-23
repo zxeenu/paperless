@@ -1,5 +1,4 @@
 import { Link, router } from "@inertiajs/react";
-import { useEchoPresence } from "@laravel/echo-react";
 import {
     Alert,
     Anchor,
@@ -34,19 +33,20 @@ import {
     IconSignature,
     IconUpload,
 } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
 import FileDropZone from "@/components/FileDropZone";
 import PageHeader from "@/components/PageHeader";
 import SignaturePad from "@/components/SignaturePad";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
-import { useSharedPageProps } from "@/hooks/use-shared-page-props";
+import { useProcessedUpload } from "@/hooks/use-processed-upload";
 import i18n from "@/i18n";
 import { api, JSON_HEADERS } from "@/lib/api";
 import { downloadDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import { checkImageSize, imageSizeLimit } from "@/lib/images";
+import { errorMessage, putToStorage } from "@/lib/uploads";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
@@ -285,9 +285,6 @@ function RequestRow({ request, tab }: { request: SignatureRequest; tab: Tab }) {
 
 const MAX_SIGNATURE_BYTES = 1024 * 1024;
 
-/** How long to wait for the server's verdict before letting the user try again. */
-const PROCESSING_TIMEOUT_MS = 30_000;
-
 async function uploadSignature(file: File) {
     // Checked here for a quick answer; the server checks the file's contents either way.
     if (file.type !== "image/png") {
@@ -305,99 +302,37 @@ async function uploadSignature(file: File) {
     });
 
     if (error || !upload) {
-        const message = (error as { message?: unknown } | undefined)?.message;
-        throw new Error(
-            typeof message === "string" ? message : i18n.t("signatures:index.yourSignatureCouldnT"),
-        );
+        throw new Error(errorMessage(error, i18n.t("signatures:index.yourSignatureCouldnT")));
     }
 
-    const response = await fetch(upload.url, {
-        method: upload.method,
-        headers: upload.headers,
-        body: file,
-    });
-
-    if (!response.ok) {
-        throw new Error(
-            i18n.t("signatures:index.storageUploadFailed", { status: response.status }),
-        );
-    }
-}
-
-type UploadState = "idle" | "uploading" | "processing";
-
-/** Hears when the server has checked an uploaded signature. */
-function SignatureProcessedListener({
-    userId,
-    onProcessed,
-}: {
-    userId: string;
-    onProcessed: (saved: boolean, reason: string | null) => void;
-}) {
-    useEchoPresence<{ saved: boolean; reason: string | null }>(
-        `users.${userId}`,
-        ".SignatureProcessed",
-        (event) => onProcessed(event.saved, event.reason),
+    await putToStorage(upload, file, (status) =>
+        i18n.t("signatures:index.storageUploadFailed", { status }),
     );
-
-    return null;
 }
 
 function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) {
     const { t } = useTranslation("signatures");
 
-    const { user_id: userId } = useSharedPageProps();
-    const [state, setState] = useState<UploadState>("idle");
-    const [error, setError] = useState<string | null>(null);
-    const [notice, setNotice] = useState<string | null>(null);
     const hasSignature = Boolean(saved);
     const [drawing, setDrawing] = useState(false);
+    const { state, error, notice, setError, start, listener } = useProcessedUpload({
+        event: ".SignatureProcessed",
+        send: uploadSignature,
+        failed: t("index.yourSignatureCouldnT2"),
+        onSaved: () => router.reload({ only: ["saved_signature"] }),
+        rejected: t("index.yourSignatureWasnT"),
+        stillChecking: t(
+            hasSignature ? "index.stillCheckingKeepsCurrent" : "index.yourSignatureIsStill",
+        ),
+    });
 
-    useEffect(() => {
-        if (state !== "processing") return;
-
-        const timer = window.setTimeout(() => {
-            // Still listening: the answer updates the signature whenever it comes.
-            setState("idle");
-            setNotice(
-                t(hasSignature ? "index.stillCheckingKeepsCurrent" : "index.yourSignatureIsStill"),
-            );
-        }, PROCESSING_TIMEOUT_MS);
-
-        return () => window.clearTimeout(timer);
-    }, [state, hasSignature, t]);
-
-    async function choose(file: File | null) {
-        if (!file) return;
-
-        setState("uploading");
-        setError(null);
-        setNotice(null);
-
-        try {
-            await uploadSignature(file);
-            setState("processing");
-        } catch (caught) {
-            setState("idle");
-            setError(caught instanceof Error ? caught.message : t("index.yourSignatureCouldnT2"));
-        }
-    }
-
-    function processed(savedNow: boolean, reason: string | null) {
-        setState("idle");
-        setNotice(null);
-
-        // A rejection arrives as an error notification too; the alert keeps it in view.
-        if (savedNow) {
-            router.reload({ only: ["saved_signature"] });
-        } else {
-            setError(reason ?? t("index.yourSignatureWasnT"));
-        }
+    function choose(file: File | null) {
+        if (file) void start(file);
     }
 
     return (
         <Paper withBorder radius="sm" p="md">
-            {userId && <SignatureProcessedListener userId={userId} onProcessed={processed} />}
+            {listener}
 
             <Stack gap="md">
                 <Box>
@@ -410,7 +345,7 @@ function SavedSignatureCard({ saved }: { saved: PageProps["saved_signature"] }) 
                 <FileDropZone
                     h={120}
                     disabled={state !== "idle"}
-                    onFiles={([file]) => void choose(file)}
+                    onFiles={([file]) => choose(file)}
                     onRefuse={setError}
                     style={{
                         // Signatures are usually dark ink on a transparent background.

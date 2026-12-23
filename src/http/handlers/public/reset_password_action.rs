@@ -7,7 +7,7 @@ use route_macros::post;
 use crate::http::handlers::public::login_page;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::models::{User, UserLog};
-use crate::tenancy::may_reset_password_at;
+use crate::tenancy::{CurrentTenant, may_reset_password_at};
 
 #[laravel::input]
 #[validate(anyone)]
@@ -32,10 +32,17 @@ pub struct ResetPassword {
     middleware(laravel::auth::RedirectIfAuthenticated),
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership)
 )]
-pub async fn handler(passwords: Passwords<User>, form: ValidRequest<ResetPassword>) -> laravel::Result<Redirect> {
+pub async fn handler(
+    passwords: Passwords<User>,
+    tenant: Option<CurrentTenant>,
+    form: ValidRequest<ResetPassword>,
+) -> laravel::Result<Redirect> {
     let user = User::query().filter(User::email.eq(&form.email)).first().await?;
     let usable_here = match &user {
-        Some(user) => may_reset_password_at(user, &form.request().host()).await?,
+        Some(user) => {
+            let tenant = tenant.as_ref().map(|CurrentTenant(tenant)| tenant);
+            may_reset_password_at(user, tenant, &form.request().host()).await?
+        }
         None => false,
     };
 

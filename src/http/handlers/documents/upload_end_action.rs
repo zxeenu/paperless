@@ -1,5 +1,5 @@
 use crate::{
-    config::rustfs::RustFs,
+    config::object_storage::ObjectStorage,
     http::middleware::{
         ensure_either_trusted_external_domain_or_platform_domain::ensure_either_trusted_external_domain_or_platform_domain,
         ensure_rs_webhook_api_key::ensure_rs_webhook_api_key,
@@ -63,7 +63,7 @@ pub struct RustFsWebhookResponse {
     middleware(ensure_rs_webhook_api_key)
 )]
 pub async fn handler(
-    config: Section<RustFs>,
+    storage: Section<ObjectStorage>,
     request: ValidRequest<UploadEndRequest>,
 ) -> laravel::Result<(StatusCode, Json<RustFsWebhookResponse>)> {
     for record in &request.records {
@@ -71,7 +71,7 @@ pub async fn handler(
             continue;
         }
 
-        if record.s3.bucket.name != config.bucket {
+        if record.s3.bucket.name != storage.bucket {
             continue;
         }
 

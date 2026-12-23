@@ -1,15 +1,6 @@
 import { router } from "@inertiajs/react";
 import { useEchoPresence } from "@laravel/echo-react";
-import {
-    Button,
-    EmptyState,
-    Group,
-    Pagination,
-    Paper,
-    SegmentedControl,
-    Stack,
-    Text,
-} from "@mantine/core";
+import { Button, EmptyState, Group, Paper, SegmentedControl, Stack } from "@mantine/core";
 import { IconBell, IconChecks } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import ListFooter from "@/components/ListFooter";

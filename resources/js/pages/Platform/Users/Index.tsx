@@ -1,10 +1,9 @@
-import { Link, router } from "@inertiajs/react";
+import { Link } from "@inertiajs/react";
 import {
     Anchor,
     Badge,
     EmptyState,
     Group,
-    Pagination,
     Paper,
     ScrollArea,
     Select,
@@ -14,7 +13,6 @@ import {
     TextInput,
 } from "@mantine/core";
 import { IconBan, IconSearch, IconShieldStar, IconUsers } from "@tabler/icons-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import ListFooter from "@/components/ListFooter";
 import PageHeader from "@/components/PageHeader";

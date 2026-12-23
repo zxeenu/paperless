@@ -1,16 +1,5 @@
 import { router, useForm } from "@inertiajs/react";
-import {
-    Button,
-    Group,
-    List,
-    Modal,
-    MultiSelect,
-    Pagination,
-    Select,
-    Stack,
-    Text,
-    Title,
-} from "@mantine/core";
+import { Button, Group, List, Modal, MultiSelect, Select, Stack, Text, Title } from "@mantine/core";
 import { IconEye, IconSend } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";

@@ -1,11 +1,10 @@
-import { router, useForm } from "@inertiajs/react";
+import { useForm } from "@inertiajs/react";
 import {
     Badge,
     Button,
     EmptyState,
     Group,
     Modal,
-    Pagination,
     Paper,
     ScrollArea,
     Select,

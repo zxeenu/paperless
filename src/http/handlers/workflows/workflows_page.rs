@@ -1,9 +1,12 @@
+use std::collections::HashMap;
+
 use laravel::Enum;
 use laravel::auth::{Authenticated, Authorizable};
 use laravel::db::{self, col, sqlx::types::uuid};
 use laravel::http::Query;
 use laravel::inertia::{self, Page};
 use laravel::model::Relation as _;
+use laravel::time::Timestamp;
 use route_macros::get;
 use serde::{Deserialize, Serialize};
 
@@ -176,10 +179,7 @@ pub async fn handler(
     let per_page = paginator.per_page();
     let total = paginator.total();
 
-    let mut workflows = Vec::new();
-    for workflow in paginator.into_items() {
-        workflows.push(list_item(&user, &workflow).await?);
-    }
+    let workflows = list_items(&user, &paginator.into_items()).await?;
 
     Ok(inertia::render(
         "Workflows/Index",
@@ -243,26 +243,49 @@ pub(crate) fn with_list_details(workflows: db::Builder<DocumentWorkflow>) -> db:
 }
 
 pub(crate) async fn list_item(viewer: &User, workflow: &DocumentWorkflow) -> laravel::Result<WorkflowListItem> {
-    let participants = workflow.levels.iter().flat_map(|level| level.participants.iter());
+    Ok(list_items(viewer, std::slice::from_ref(workflow)).await?.remove(0))
+}
 
-    let waiting: Vec<uuid::Uuid> = if workflow.status == WorkflowStatus::Pending {
-        workflow
-            .levels
-            .iter()
-            .flat_map(|level| {
+/// The list rows of `workflows`, in order, with the deadlines of them all looked up at once.
+pub(crate) async fn list_items(
+    viewer: &User,
+    workflows: &[DocumentWorkflow],
+) -> laravel::Result<Vec<WorkflowListItem>> {
+    let Some(first) = workflows.first() else {
+        return Ok(Vec::new());
+    };
+    let waiting: Vec<uuid::Uuid> = workflows
+        .iter()
+        .filter(|workflow| workflow.status == WorkflowStatus::Pending)
+        .flat_map(|workflow| {
+            workflow.levels.iter().flat_map(|level| {
                 level
                     .participants
                     .iter()
                     .filter(|participant| participant.is_waiting_in(level))
             })
-            .map(|participant| participant.id)
-            .collect()
-    } else {
-        Vec::new()
-    };
-    let deadline_at = DocumentWorkflowReminder::deadlines_of(workflow.tenant_id, &waiting)
-        .await?
-        .into_values()
+        })
+        .map(|participant| participant.id)
+        .collect();
+    let deadlines = DocumentWorkflowReminder::deadlines_of(first.tenant_id, &waiting).await?;
+
+    let mut items = Vec::with_capacity(workflows.len());
+    for workflow in workflows {
+        items.push(row(viewer, workflow, &deadlines).await?);
+    }
+
+    Ok(items)
+}
+
+async fn row(
+    viewer: &User,
+    workflow: &DocumentWorkflow,
+    deadlines: &HashMap<uuid::Uuid, Timestamp>,
+) -> laravel::Result<WorkflowListItem> {
+    let participants = workflow.levels.iter().flat_map(|level| level.participants.iter());
+    let deadline_at = participants
+        .clone()
+        .filter_map(|participant| deadlines.get(&participant.id))
         .min();
 
     let current_level_name = workflow.current_level.and_then(|current| {

@@ -584,16 +584,8 @@ impl DynamicTenantConfig {
     /// The organization's languages besides English that are still turned on, in its order.
     pub async fn extra_languages(tenant_id: uuid::Uuid) -> laravel::Result<Vec<String>> {
         let chosen = Self::current(tenant_id, ConfigKey::ExtraLanguages).await?;
-        let enabled = Language::enabled_codes().await?;
 
-        Ok(chosen
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .filter(|code| enabled.iter().any(|enabled| enabled == code))
-            .map(str::to_string)
-            .collect())
+        Ok(still_enabled(&chosen, &Language::enabled_codes().await?))
     }
 
     /// The languages each signed copy's audit trail is written in, one trail per language, by
@@ -619,12 +611,31 @@ impl DynamicTenantConfig {
         mode: ConfigKey,
         language: ConfigKey,
     ) -> laravel::Result<Vec<String>> {
+        let keys = [mode.name(), language.name(), ConfigKey::ExtraLanguages.name()];
+        let platform = PlatformConfigRule::query()
+            .filter(PlatformConfigRule::key.is_in(keys))
+            .get()
+            .await?;
+        let for_organization = TenantConfigRule::scoped(tenant_id)
+            .filter(TenantConfigRule::key.is_in(keys))
+            .get()
+            .await?;
+        let own = DynamicTenantConfig::scoped(tenant_id)
+            .filter(DynamicTenantConfig::key.is_in(keys))
+            .get()
+            .await?;
+        let current = |key| Self::resolved_from(tenant_id, key, &platform, &for_organization, &own).value;
+
         let english = || Language::ENGLISH.to_string();
-        let mode = LanguageMode::from_name(Self::text(tenant_id, mode).await?.as_str());
-        let chosen = Self::text(tenant_id, language).await?;
-        let chosen = Some(chosen).filter(|code| !code.is_empty());
-        let usable = match chosen {
-            Some(code) if Self::extra_languages(tenant_id).await?.contains(&code) => Some(code),
+        let mode = LanguageMode::from_name(current(mode).as_str().unwrap_or_default());
+        let usable = match current(language).as_str().filter(|code| !code.is_empty()) {
+            Some(code)
+                if still_enabled(&current(ConfigKey::ExtraLanguages), &Language::enabled_codes().await?)
+                    .iter()
+                    .any(|extra| extra == code) =>
+            {
+                Some(code.to_string())
+            }
             _ => None,
         };
 
@@ -669,6 +680,18 @@ impl DynamicTenantConfig {
 
         Ok(())
     }
+}
+
+/// The chosen extra languages that are still turned on, in the organization's order.
+fn still_enabled(chosen: &Value, enabled: &[String]) -> Vec<String> {
+    chosen
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter(|code| enabled.iter().any(|enabled| enabled == code))
+        .map(str::to_string)
+        .collect()
 }
 
 /// Which level decided the value of an organization setting.

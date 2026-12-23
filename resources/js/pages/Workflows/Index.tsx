@@ -5,7 +5,6 @@ import {
     Drawer,
     EmptyState,
     Group,
-    Pagination,
     Paper,
     ScrollArea,
     Stack,

@@ -1,6 +1,6 @@
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::models::Tenant;
-use laravel::http::Request;
+use crate::tenancy::CurrentTenant;
 use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
@@ -21,8 +21,8 @@ pub struct ForgotPasswordPageProps {
     without_middleware(laravel::auth::Authenticate, ensure_tenant_membership),
     props = ForgotPasswordPageProps
 )]
-pub async fn handler(request: Request) -> laravel::Result<Page> {
-    let tenant = Tenant::for_host(&request.host()).await?;
+pub async fn handler(tenant: Option<CurrentTenant>) -> laravel::Result<Page> {
+    let tenant = tenant.map(|CurrentTenant(tenant)| tenant);
 
     Ok(inertia::render(
         "ForgotPassword",

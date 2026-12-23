@@ -20,7 +20,6 @@ import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { EnglishText } from "@/components/EnglishText";
 import PageHeader from "@/components/PageHeader";
-import i18n from "@/i18n";
 import { describeChange } from "@/lib/features";
 import { formatDate } from "@/lib/format";
 import { url } from "@/lib/url";

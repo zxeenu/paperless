@@ -200,3 +200,24 @@ if (typeof window !== "undefined") {
         if (uploads.some(isActive)) event.preventDefault();
     });
 }
+
+/** The server's message from a failed `api` call, or `fallback` when it sent none. */
+export function errorMessage(error: unknown, fallback: string): string {
+    const message = (error as { message?: unknown } | undefined)?.message;
+    return typeof message === "string" ? message : fallback;
+}
+
+/** Sends `file` straight to storage with the upload link the server signed for it. */
+export async function putToStorage(
+    upload: { url: string; method: string; headers: Record<string, string> },
+    file: File,
+    failed: (status: number) => string,
+) {
+    const response = await fetch(upload.url, {
+        method: upload.method,
+        headers: upload.headers,
+        body: file,
+    });
+
+    if (!response.ok) throw new Error(failed(response.status));
+}

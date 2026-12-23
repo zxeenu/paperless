@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 use crate::models::permission::{allow_with, platform_admin_only};
 use crate::models::{
     Document, DocumentWorkflow, DocumentWorkflowComment, DocumentWorkflowParticipant, DocumentWorkflowRecall,
-    PermissionAssignment, PermissionName, RoleAssignment, RolePermission, Tenant, TenantPermission, TenantUser,
-    UserSignatureDocument,
+    Permission, PermissionAssignment, PermissionName, Role, RoleAssignment, RolePermission, Tenant, TenantPermission,
+    TenantUser, UserSignatureDocument,
 };
 use crate::tenancy::current_tenant_id;
 
@@ -78,6 +78,18 @@ pub struct User {
     pub permission_grants: HasMany<PermissionAssignment>,
 }
 
+/// Set for the length of a request that only reads (see `remember_permissions`): nothing in it
+/// changes grants, so each person's permissions are looked up once and remembered. Requests that
+/// write, commands and jobs always look again, as they may have just changed them.
+pub const READ_ONLY_REQUEST: &str = "permissions.read_only_request";
+
+fn held_from(grants: Vec<ActiveGrant>) -> laravel::Result<Vec<PermissionName>> {
+    Ok(PermissionName::ALL
+        .into_iter()
+        .filter(|name| grants.iter().any(|grant| grant.permission == *name))
+        .collect())
+}
+
 impl User {
     pub fn is_platform_admin(&self) -> bool {
         self.role == UserRole::PlatformAdmin
@@ -106,6 +118,58 @@ impl User {
         User::query()
             .filter(User::member_of(tenant_id))
             .order_by(User::name.asc())
+            .get()
+            .await
+    }
+
+    /// The tenant's members who hold `permission` there, as `has_permission` decides it for each,
+    /// by name: platform admins, and anyone with a live grant of it, directly or through a live
+    /// role, while the tenant is allowed it.
+    pub async fn holding(tenant_id: uuid::Uuid, permission: PermissionName) -> laravel::Result<Vec<User>> {
+        let members = User::query()
+            .filter(User::member_of(tenant_id))
+            .order_by(User::name.asc());
+        let platform_admins = User::role.eq(UserRole::PlatformAdmin);
+        if !TenantPermission::allowed(tenant_id).await?.contains(&permission) {
+            return members.filter(platform_admins).get().await;
+        }
+
+        let now = laravel::now();
+        let permission_id = || {
+            Permission::query()
+                .filter(Permission::name.eq(permission))
+                .select_column(Permission::id)
+        };
+        let direct = PermissionAssignment::scoped(tenant_id)
+            .filter(
+                PermissionAssignment::permission_id.is_in(permission_id())
+                    & PermissionAssignment::deactivated_at.is_null()
+                    & PermissionAssignment::deleted_at.is_null()
+                    & (PermissionAssignment::expires_at.is_null() | PermissionAssignment::expires_at.gt(now.clone())),
+            )
+            .select_column(PermissionAssignment::user_id);
+        let live_roles = Role::scoped(tenant_id)
+            .filter(Role::deactivated_at.is_null() & Role::deleted_at.is_null())
+            .select_column(Role::id);
+        let granting_roles = RolePermission::scoped(tenant_id)
+            .filter(
+                RolePermission::permission_id.is_in(permission_id())
+                    & RolePermission::role_id.is_in(live_roles)
+                    & RolePermission::deactivated_at.is_null()
+                    & RolePermission::deleted_at.is_null(),
+            )
+            .select_column(RolePermission::role_id);
+        let through_roles = RoleAssignment::scoped(tenant_id)
+            .filter(
+                RoleAssignment::role_id.is_in(granting_roles)
+                    & RoleAssignment::deactivated_at.is_null()
+                    & RoleAssignment::deleted_at.is_null()
+                    & (RoleAssignment::expires_at.is_null() | RoleAssignment::expires_at.gt(now)),
+            )
+            .select_column(RoleAssignment::user_id);
+
+        members
+            .filter(platform_admins | User::id.is_in(direct) | User::id.is_in(through_roles))
             .get()
             .await
     }
@@ -160,23 +224,29 @@ impl User {
             return Ok(PermissionName::ALL.to_vec());
         }
 
-        let grants = self.active_grants(tenant_id).await?;
-
-        Ok(PermissionName::ALL
-            .into_iter()
-            .filter(|name| grants.iter().any(|grant| grant.permission == *name))
-            .collect())
+        if laravel::context::get_hidden::<bool>(READ_ONLY_REQUEST).unwrap_or(false) {
+            laravel::once_for((self.id, tenant_id), async |(user_id, tenant_id)| {
+                held_from(User::grants_of(user_id, tenant_id).await?)
+            })
+            .await
+        } else {
+            held_from(User::grants_of(self.id, tenant_id).await?)
+        }
     }
 
     /// The grants that give the user permissions in the tenant right now, directly or through a
     /// role. Only grants, assignments and roles that are neither deactivated, deleted nor expired
     /// count, and only for permissions the tenant is allowed.
     pub async fn active_grants(&self, tenant_id: uuid::Uuid) -> laravel::Result<Vec<ActiveGrant>> {
+        User::grants_of(self.id, tenant_id).await
+    }
+
+    async fn grants_of(user_id: uuid::Uuid, tenant_id: uuid::Uuid) -> laravel::Result<Vec<ActiveGrant>> {
         let now = laravel::now();
 
         let mut grants: Vec<ActiveGrant> = PermissionAssignment::scoped(tenant_id)
             .filter(
-                PermissionAssignment::user_id.eq(self.id)
+                PermissionAssignment::user_id.eq(user_id)
                     & PermissionAssignment::deactivated_at.is_null()
                     & PermissionAssignment::deleted_at.is_null()
                     & (PermissionAssignment::expires_at.is_null() | PermissionAssignment::expires_at.gt(now.clone())),
@@ -194,7 +264,7 @@ impl User {
 
         let assignments: Vec<RoleAssignment> = RoleAssignment::scoped(tenant_id)
             .filter(
-                RoleAssignment::user_id.eq(self.id)
+                RoleAssignment::user_id.eq(user_id)
                     & RoleAssignment::deactivated_at.is_null()
                     & RoleAssignment::deleted_at.is_null()
                     & (RoleAssignment::expires_at.is_null() | RoleAssignment::expires_at.gt(now)),

@@ -143,13 +143,11 @@ pub async fn handler(user: Authenticated<User>, CurrentTenant(tenant): CurrentTe
 async fn recall_approval(tenant_id: uuid::Uuid) -> laravel::Result<RecallApproval> {
     let (scope, user_ids) = RecallApprovalPolicy::of(tenant_id).await?;
     let users = User::members_of(tenant_id).await?;
-
-    let mut decider_count = 0;
-    for user in &users {
-        if !user.is_disabled() && user.has_permission(tenant_id, PermissionName::DecideRecalls).await? {
-            decider_count += 1;
-        }
-    }
+    let decider_count = User::holding(tenant_id, PermissionName::DecideRecalls)
+        .await?
+        .iter()
+        .filter(|user| !user.is_disabled())
+        .count() as u64;
 
     Ok(RecallApproval {
         scope,

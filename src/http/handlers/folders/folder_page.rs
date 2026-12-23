@@ -8,7 +8,7 @@ use serde::Serialize;
 
 use super::filed_in;
 use crate::http::handlers::groups::{MemberOption, member_options};
-use crate::http::handlers::workflows::workflows_page::{WorkflowListItem, list_item, with_list_details};
+use crate::http::handlers::workflows::workflows_page::{WorkflowListItem, list_items, with_list_details};
 use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::{
     Document, DocumentWorkflow, Folder, FolderDocument, FolderPolicy, FolderShare, FolderVisibility, Group, User,
@@ -258,17 +258,13 @@ async fn workflows(user: &User, folder: &Folder, filed: &[uuid::Uuid]) -> larave
             & DocumentWorkflow::deleted_at.is_null(),
     );
 
-    let mut items = Vec::new();
-    for workflow in with_list_details(started)
+    let workflows = with_list_details(started)
         .order_by(DocumentWorkflow::created_at.desc())
         .order_by(DocumentWorkflow::id.desc())
         .get()
-        .await?
-    {
-        items.push(list_item(user, &workflow).await?);
-    }
+        .await?;
 
-    Ok(items)
+    list_items(user, &workflows).await
 }
 
 /// The documents the viewer may add to the folder that aren't in it yet: their own uploads, or

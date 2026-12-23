@@ -53,16 +53,18 @@ export function word(language: Language, key: string, values: Record<string, str
 /** The marks that keep Dhivehi text in order, which the app adds around labels and values. */
 const BIDI_MARKS = "[\\u200e\\u200f\\u2066-\\u2069]*";
 
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /** A whole name, as `exact` would match it, wherever the app adds bidi marks to it. */
 export const named = (label: string) => ({
     name: new RegExp(
-        `^${BIDI_MARKS}${[...label].map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + BIDI_MARKS).join("")}$`,
+        `^${BIDI_MARKS}${[...label].map((c) => escapeRegExp(c) + BIDI_MARKS).join("")}$`,
     ),
 });
 
 /** Text that contains `label`, wherever the app adds bidi marks to it. */
 export const containing = (label: string) =>
-    new RegExp([...label].map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(BIDI_MARKS));
+    new RegExp([...label].map(escapeRegExp).join(BIDI_MARKS));
 
 /** Runs one of the app's console commands. */
 function run(...args: string[]) {
@@ -72,7 +74,6 @@ function run(...args: string[]) {
     });
 }
 
-/** A fresh browser context in `language`, light, signed in as `user` when given. */
 /**
  * The organization admin's signed-in session, saved by the setup: signing in again would ask for
  * a two-factor code.
@@ -87,6 +88,7 @@ export async function saveOfficeSession(page: Page) {
 export const officeSession = (browser: Browser) =>
     session(browser, "en", undefined, OFFICE_SESSION);
 
+/** A fresh browser context in `language`, light, signed in as `user` when given. */
 export async function session(
     browser: Browser,
     language: Language,

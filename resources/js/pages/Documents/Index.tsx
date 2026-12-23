@@ -10,7 +10,6 @@ import {
     Group,
     Modal,
     MultiSelect,
-    Pagination,
     Paper,
     ScrollArea,
     Stack,

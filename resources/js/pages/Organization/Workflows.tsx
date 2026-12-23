@@ -2,7 +2,6 @@ import {
     Box,
     EmptyState,
     Group,
-    Pagination,
     Paper,
     ScrollArea,
     Select,

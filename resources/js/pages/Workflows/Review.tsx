@@ -41,6 +41,7 @@ import i18n from "@/i18n";
 import { api, JSON_HEADERS } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { paneSplitterStyles } from "@/lib/splitter";
+import { errorMessage } from "@/lib/uploads";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
@@ -73,9 +74,8 @@ async function sendDecision(workflowId: string, body: DecisionRequest) {
     });
 
     if (error) {
-        const { message } = error as { message?: unknown };
         throw new DecisionError(
-            typeof message === "string" ? message : i18n.t("workflows:review.yourDecisionCouldnT"),
+            errorMessage(error, i18n.t("workflows:review.yourDecisionCouldnT")),
             response.status,
         );
     }

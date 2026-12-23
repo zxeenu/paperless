@@ -85,14 +85,14 @@ pub async fn sign_in_organizations(user: &User) -> laravel::Result<Vec<Tenant>> 
     Ok(organizations)
 }
 
-/// Whether `user` may sign in at `host`: members at their organization's domain, and platform
-/// admins at the platform domain.
-pub async fn may_sign_in_at(user: &User, host: &str) -> laravel::Result<bool> {
+/// Whether `user` may sign in at `host`, the organization `tenant`'s domain if it's one: members
+/// at their organization's domain, and platform admins at the platform domain.
+pub async fn may_sign_in_at(user: &User, tenant: Option<&Tenant>, host: &str) -> laravel::Result<bool> {
     if user.is_platform_admin() && laravel::config().section::<Domains>().is_platform(host) {
         return Ok(true);
     }
 
-    match Tenant::for_host(host).await? {
+    match tenant {
         Some(tenant) => TenantUser::is_member(tenant.id, user.id).await,
         None => Ok(false),
     }
@@ -100,12 +100,12 @@ pub async fn may_sign_in_at(user: &User, host: &str) -> laravel::Result<bool> {
 
 /// Whether `user` may reset their password at `host`: where they may sign in, and where they're
 /// invited, since accepting needs their password and they may belong nowhere else.
-pub async fn may_reset_password_at(user: &User, host: &str) -> laravel::Result<bool> {
-    if may_sign_in_at(user, host).await? {
+pub async fn may_reset_password_at(user: &User, tenant: Option<&Tenant>, host: &str) -> laravel::Result<bool> {
+    if may_sign_in_at(user, tenant, host).await? {
         return Ok(true);
     }
 
-    match Tenant::for_host(host).await? {
+    match tenant {
         Some(tenant) => UserCreationRequest::is_open_for(tenant.id, &user.email).await,
         None => Ok(false),
     }

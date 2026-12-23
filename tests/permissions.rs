@@ -2,9 +2,10 @@
 #![allow(clippy::disallowed_methods)]
 
 use app::models::{
-    Permission, PermissionAssignment, PermissionName, Role, RoleAssignment, RolePermission, Tenant, User,
+    Permission, PermissionAssignment, PermissionName, Role, RoleAssignment, RolePermission, Tenant, TenantPermission,
+    User, UserRole,
 };
-use app::testing::allow;
+use app::testing::{allow, join};
 use laravel::testing::prelude::*;
 use laravel::time::{Dates, ToSpan};
 
@@ -202,6 +203,81 @@ async fn platform_admins_get_every_tenants_admin_role(_app: Application) -> lara
             .await?;
         assert_eq!(assignments, 1);
     }
+
+    Ok(())
+}
+
+async fn member_named(tenant: &Tenant, name: &str) -> laravel::Result<User> {
+    let user = User::factory().named(name).create().await?;
+    join(tenant, &user).await?;
+
+    Ok(user)
+}
+
+#[laravel::test]
+async fn the_holders_of_a_permission_are_whoever_has_it(_app: Application) -> laravel::Result<()> {
+    let tenant = Tenant::factory().create().await?;
+    allow(tenant.id, &PermissionName::ALL).await?;
+    let elsewhere = Tenant::factory().create().await?;
+    let name = PermissionName::DecideRecalls;
+
+    let direct = member_named(&tenant, "Direct").await?;
+    PermissionAssignment::factory()
+        .for_tenant(tenant.id)
+        .for_(PermissionAssignment::user, &direct)
+        .for_(PermissionAssignment::permission, &permission(name).await?)
+        .create()
+        .await?;
+    let expired = member_named(&tenant, "Expired").await?;
+    PermissionAssignment::factory()
+        .for_tenant(tenant.id)
+        .for_(PermissionAssignment::user, &expired)
+        .for_(PermissionAssignment::permission, &permission(name).await?)
+        .state(|grant, _| grant.expires_at(Some(laravel::now().minus(1.minute()))))
+        .create()
+        .await?;
+    let through_role = member_named(&tenant, "Through role").await?;
+    role_granting(&tenant, &through_role, name).await?;
+    let lapsed_role = member_named(&tenant, "Lapsed role").await?;
+    let (mut role, _, _) = role_granting(&tenant, &lapsed_role, name).await?;
+    role.update().deactivated_at(Some(laravel::now())).await?;
+    let other_permission = member_named(&tenant, "Other permission").await?;
+    role_granting(&tenant, &other_permission, PermissionName::ViewUsers).await?;
+    let platform_admin = User::factory()
+        .named("Platform admin")
+        .state(|user, _| user.role(UserRole::PlatformAdmin))
+        .create()
+        .await?;
+    join(&tenant, &platform_admin).await?;
+    // Holds it elsewhere but isn't a member here.
+    let outsider = User::factory().create().await?;
+    role_granting(&elsewhere, &outsider, name).await?;
+
+    let mut expected = Vec::new();
+    for user in [
+        &direct,
+        &expired,
+        &through_role,
+        &lapsed_role,
+        &other_permission,
+        &platform_admin,
+    ] {
+        if user.has_permission(tenant.id, name).await? {
+            expected.push(user.name.clone());
+        }
+    }
+    let holders = |tenant_id| async move {
+        let users = User::holding(tenant_id, name).await?;
+        Ok::<_, laravel::Error>(users.into_iter().map(|user| user.name).collect::<Vec<_>>())
+    };
+
+    assert_eq!(expected, ["Direct", "Through role", "Platform admin"]);
+    assert_eq!(holders(tenant.id).await?, ["Direct", "Platform admin", "Through role"]);
+
+    // An organization that isn't allowed the permission leaves only platform admins holding it.
+    TenantPermission::sync(tenant.id, &[PermissionName::ViewUsers], None).await?;
+    assert!(!direct.has_permission(tenant.id, name).await?);
+    assert_eq!(holders(tenant.id).await?, ["Platform admin"]);
 
     Ok(())
 }

@@ -1,6 +1,9 @@
+use std::sync::Arc;
+
 use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 use serde::Serialize;
+use tokio::sync::OnceCell;
 
 use crate::config::domains::Domains;
 use crate::config::mailpit::Mailpit;
@@ -109,42 +112,18 @@ fn local_tools(user: Option<&User>) -> Vec<LocalTool> {
 }
 
 impl inertia::Middleware for HandleInertiaRequests {
+    // Everything that reads the database is lazy: redirects and JSON answers never render the
+    // shared props, so they shouldn't pay for them, and a page sees what its handler changed.
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         let environment = &laravel::config().app.env.to_string();
         let user: Option<User> = request.user().await?;
-        let language = super::localize::language_of(request).await;
-
-        // Shared props are built before route middleware such as `identify_tenant` runs, so the
-        // tenant is looked up from the host here rather than read from the request context.
-        let host = request.host();
-        let host_tenant = Tenant::for_host(&host).await?;
-        // The platform domain may also be a tenant's, and then it serves that tenant's pages.
-        let on_platform = host_tenant.is_none() && laravel::config().section::<Domains>().is_platform(&host);
-        let tenant = match (&user, host_tenant) {
-            (Some(user), Some(tenant)) if TenantUser::is_member(tenant.id, user.id).await? => Some(tenant),
-            _ => None,
-        };
-        let tenant_id = tenant.as_ref().map(|tenant| tenant.id);
-        let show_folders = match tenant_id {
-            Some(tenant_id) => DynamicTenantConfig::flag(tenant_id, ConfigKey::ShowFolders).await?,
-            None => true,
-        };
-
-        // The policy reads the tenant from the request context, which isn't set yet.
-        let held = match (&user, tenant_id) {
-            (Some(user), Some(tenant_id)) => user.held_permissions(tenant_id).await?,
-            _ => Vec::new(),
-        };
-
-        let unread_notifications = match (&user, tenant_id) {
-            (Some(user), Some(tenant_id)) => NotificationDelivery::unread_count(tenant_id, user.id).await?,
-            _ => 0,
-        };
-
-        let impersonator_name = match impersonation::impersonator_id(request) {
-            Some(id) => User::find(id).await?.map(|user| user.name),
-            None => None,
-        };
+        let context = Arc::new(Context {
+            user: user.clone(),
+            host: request.host(),
+            language: super::localize::language_of(request).await,
+            impersonator_id: impersonation::impersonator_id(request),
+            loaded: OnceCell::new(),
+        });
 
         let platform_domain = &laravel::config().section::<Domains>().platform.clone();
         let platform_url = user
@@ -153,39 +132,34 @@ impl inertia::Middleware for HandleInertiaRequests {
             .map(|_| url_on(&request.url(), platform_domain, &platform::users::index_page::path()));
 
         let reverb = laravel::config().section::<ReverbClient>().clone();
+        let can = |permission: PermissionName| from(&context, move |loaded| loaded.held.contains(&permission));
 
         Ok(props! {
             name => laravel::config().app.name.clone(),
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
             environment => environment,
             app_version => env!("CARGO_PKG_VERSION"),
-            banner => DynamicPlatformConfig::text(PlatformConfigKey::Banner).await?,
+            banner => inertia::lazy(async || DynamicPlatformConfig::text(PlatformConfigKey::Banner).await),
             user_id => user.as_ref().map(|user| user.id),
-            user_name => match &user {
-                Some(user) => Some(named(language, &user.name, UserAlias::of(user.id)).await?),
-                None => None,
-            },
-            tenant_id => tenant_id,
-            organization_name => match &tenant {
-                Some(tenant) => Some(named(language, &tenant.name, TenantAlias::of(tenant.id)).await?),
-                None => None,
-            },
-            organization_logo_url => tenant.as_ref().and_then(Tenant::logo_url),
-            organization_timezone => tenant.as_ref().map(|tenant| tenant.timezone.clone()),
-            timezone => user.as_ref().map(|user| user.reads_times_in(tenant.as_ref())),
-            impersonator_name => impersonator_name,
-            can_view_users => held.contains(&PermissionName::ViewUsers),
-            can_manage_roles => held.contains(&PermissionName::ManageRoles),
-            can_manage_groups => held.contains(&PermissionName::ManageGroups),
-            can_manage_organization => held.contains(&PermissionName::ManageOrganization),
-            can_view_all_documents => held.contains(&PermissionName::ViewAnyDocument),
-            can_view_all_workflows => held.contains(&PermissionName::ViewAnyWorkflow),
-            can_reassign_folders => held.contains(&PermissionName::ReassignFolders),
-            can_view_impersonation_logs => held.contains(&PermissionName::ViewImpersonationLogs),
-            can_manage_notifications => held.contains(&PermissionName::ManageNotifications),
-            unread_notifications => unread_notifications,
-            show_folders => show_folders,
-            on_platform => on_platform,
+            user_name => from(&context, |loaded| loaded.user_name.clone()),
+            tenant_id => from(&context, |loaded| loaded.tenant.as_ref().map(|tenant| tenant.id)),
+            organization_name => from(&context, |loaded| loaded.organization_name.clone()),
+            organization_logo_url => from(&context, |loaded| loaded.tenant.as_ref().and_then(Tenant::logo_url)),
+            organization_timezone => from(&context, |loaded| loaded.tenant.as_ref().map(|tenant| tenant.timezone.clone())),
+            timezone => from(&context, |loaded| loaded.timezone.clone()),
+            impersonator_name => from(&context, |loaded| loaded.impersonator_name.clone()),
+            can_view_users => can(PermissionName::ViewUsers),
+            can_manage_roles => can(PermissionName::ManageRoles),
+            can_manage_groups => can(PermissionName::ManageGroups),
+            can_manage_organization => can(PermissionName::ManageOrganization),
+            can_view_all_documents => can(PermissionName::ViewAnyDocument),
+            can_view_all_workflows => can(PermissionName::ViewAnyWorkflow),
+            can_reassign_folders => can(PermissionName::ReassignFolders),
+            can_view_impersonation_logs => can(PermissionName::ViewImpersonationLogs),
+            can_manage_notifications => can(PermissionName::ManageNotifications),
+            unread_notifications => from(&context, |loaded| loaded.unread_notifications),
+            show_folders => from(&context, |loaded| loaded.show_folders),
+            on_platform => from(&context, |loaded| loaded.on_platform),
             platform_url => platform_url,
             local_tools => local_tools(user.as_ref()),
             reverb_key => reverb.key,
@@ -198,6 +172,89 @@ impl inertia::Middleware for HandleInertiaRequests {
     fn error_page(&self) -> Option<&str> {
         Some("Error")
     }
+}
+
+/// What the shared props are read from: taken from the request up front, and loaded from the
+/// database once, by whichever prop the page asks for first.
+struct Context {
+    user: Option<User>,
+    host: String,
+    language: &'static str,
+    impersonator_id: Option<laravel::db::sqlx::types::uuid::Uuid>,
+    loaded: OnceCell<Loaded>,
+}
+
+struct Loaded {
+    tenant: Option<Tenant>,
+    on_platform: bool,
+    held: Vec<PermissionName>,
+    show_folders: bool,
+    unread_notifications: u64,
+    user_name: Option<String>,
+    organization_name: Option<String>,
+    timezone: Option<String>,
+    impersonator_name: Option<String>,
+}
+
+impl Context {
+    async fn loaded(&self) -> laravel::Result<&Loaded> {
+        self.loaded.get_or_try_init(|| self.load()).await
+    }
+
+    async fn load(&self) -> laravel::Result<Loaded> {
+        let user = self.user.as_ref();
+        // Shared props are built before route middleware such as `identify_tenant` runs, so the
+        // tenant is looked up from the host here rather than read from the request context.
+        let host_tenant = Tenant::for_host(&self.host).await?;
+        // The platform domain may also be a tenant's, and then it serves that tenant's pages.
+        let on_platform = host_tenant.is_none() && laravel::config().section::<Domains>().is_platform(&self.host);
+        let tenant = match (user, host_tenant) {
+            (Some(user), Some(tenant)) if TenantUser::is_member(tenant.id, user.id).await? => Some(tenant),
+            _ => None,
+        };
+
+        let (held, unread_notifications, show_folders) = match (user, &tenant) {
+            (Some(user), Some(tenant)) => (
+                // The policy reads the tenant from the request context, which isn't set yet.
+                user.held_permissions(tenant.id).await?,
+                NotificationDelivery::unread_count(tenant.id, user.id).await?,
+                DynamicTenantConfig::flag(tenant.id, ConfigKey::ShowFolders).await?,
+            ),
+            _ => (Vec::new(), 0, true),
+        };
+
+        let impersonator_name = match self.impersonator_id {
+            Some(id) => User::find(id).await?.map(|user| user.name),
+            None => None,
+        };
+
+        Ok(Loaded {
+            on_platform,
+            held,
+            show_folders,
+            unread_notifications,
+            user_name: match user {
+                Some(user) => Some(named(self.language, &user.name, UserAlias::of(user.id)).await?),
+                None => None,
+            },
+            organization_name: match &tenant {
+                Some(tenant) => Some(named(self.language, &tenant.name, TenantAlias::of(tenant.id)).await?),
+                None => None,
+            },
+            timezone: user.map(|user| user.reads_times_in(tenant.as_ref())),
+            impersonator_name,
+            tenant,
+        })
+    }
+}
+
+/// A shared prop picked from the loaded context.
+fn from<T: Serialize + Send + 'static>(
+    context: &Arc<Context>,
+    pick: impl FnOnce(&Loaded) -> T + Send + 'static,
+) -> inertia::Prop {
+    let context = context.clone();
+    inertia::lazy(async move || context.loaded().await.map(pick))
 }
 
 /// `name`, or what its owner wrote for it in `language` when the page isn't English.
