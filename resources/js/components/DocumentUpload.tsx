@@ -29,7 +29,7 @@ interface DocumentUploadProps {
 }
 
 /** Why the file can't be uploaded, if it can't. The server checks again, and checks the PDF itself once it arrives. */
-export function fileRefusal(file: File, maxBytes: number): string | null {
+function fileRefusal(file: File, maxBytes: number): string | null {
     if (file.type !== "application/pdf" || !file.name.toLowerCase().endsWith(".pdf")) {
         return i18n.t("documents:uploader.notPdf");
     }

@@ -1,21 +1,10 @@
 use app::events::document_uploaded::DocumentUploaded;
 use app::events::user_notified::UserNotified;
 use app::messages::Message;
-use app::models::{Document, Tenant, TenantUser, User};
+use app::models::{Document, Tenant, User};
+use app::testing::{app_with_reverb, member_of};
 use laravel::broadcast;
 use laravel::testing::prelude::*;
-
-/// Tests discard broadcasts, which refuses every subscription; signing them needs Reverb.
-fn app_with_reverb() -> Application {
-    app::testing::configure()
-        .with_envs([
-            ("BROADCAST_CONNECTION", "reverb"),
-            ("REVERB_APP_ID", "paperless-test"),
-            ("REVERB_APP_KEY", "paperless-test-key"),
-            ("REVERB_APP_SECRET", "paperless-test-secret"),
-        ])
-        .create()
-}
 
 fn subscribe(channel: String) -> serde_json::Value {
     json!({ "socket_id": "1234.5678", "channel_name": channel })
@@ -73,14 +62,8 @@ async fn messages_are_sent_to_the_users_channel(_app: Application) -> laravel::R
 #[laravel::test(app = app_with_reverb)]
 async fn only_members_can_listen_for_their_organizations_documents(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let member = User::factory().create().await?;
+    let member = member_of(&tenant).await?;
     let outsider = User::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(member.id)
-        .create()
-        .await?;
 
     let channel = || subscribe(format!("presence-tenants.{}.documents", tenant.id));
 

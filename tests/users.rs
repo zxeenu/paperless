@@ -1,32 +1,16 @@
-use app::models::{ImpersonationLog, PermissionName, Tenant, TenantUser, User};
-use app::testing::grant;
+use app::models::{ImpersonationLog, PermissionName, Tenant, User};
+use app::testing::{grant, join};
 use laravel::testing::prelude::*;
 use serde_json::json;
-
-async fn member_of(tenant: &Tenant, name: &str) -> laravel::Result<User> {
-    let name = name.to_string();
-    let user = User::factory()
-        .state(move |user, _| user.name(name.clone()))
-        .create()
-        .await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
 
 #[laravel::test]
 async fn the_organizations_members_are_listed(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let viewer = member_of(&tenant, "Ada").await?;
+    let viewer = User::factory().named("Ada").member_of(tenant.id).create().await?;
     grant(tenant.id, &viewer, PermissionName::ViewUsers).await?;
-    member_of(&tenant, "Grace").await?;
+    User::factory().named("Grace").member_of(tenant.id).create().await?;
     let elsewhere = Tenant::factory().create().await?;
-    member_of(&elsewhere, "Linus").await?;
+    User::factory().named("Linus").member_of(elsewhere.id).create().await?;
 
     app.get("/users")
         .header("Host", &tenant.domain)
@@ -56,8 +40,8 @@ async fn the_organizations_members_are_listed(app: Application) -> laravel::Resu
 #[laravel::test]
 async fn users_and_impersonation_need_their_permissions(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let member = member_of(&tenant, "Ada").await?;
-    let colleague = member_of(&tenant, "Grace").await?;
+    let member = User::factory().named("Ada").member_of(tenant.id).create().await?;
+    let colleague = User::factory().named("Grace").member_of(tenant.id).create().await?;
 
     app.get("/users")
         .header("Host", &tenant.domain)
@@ -90,11 +74,7 @@ async fn users_and_impersonation_need_their_permissions(app: Application) -> lar
 
     // Permissions belong to one organization.
     let elsewhere = Tenant::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(elsewhere.id)
-        .for_user(member.id)
-        .create()
-        .await?;
+    join(&elsewhere, &member).await?;
     app.get("/users")
         .header("Host", &elsewhere.domain)
         .acting_as(&member)
@@ -107,9 +87,9 @@ async fn users_and_impersonation_need_their_permissions(app: Application) -> lar
 #[laravel::test]
 async fn a_member_can_impersonate_and_switch_back(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let actor = member_of(&tenant, "Ada").await?;
+    let actor = User::factory().named("Ada").member_of(tenant.id).create().await?;
     grant(tenant.id, &actor, PermissionName::ImpersonateUsers).await?;
-    let target = member_of(&tenant, "Grace").await?;
+    let target = User::factory().named("Grace").member_of(tenant.id).create().await?;
 
     let started = app
         .post(format!("/users/{}/impersonation", target.id))
@@ -149,23 +129,19 @@ async fn a_member_can_impersonate_and_switch_back(app: Application) -> laravel::
 #[laravel::test]
 async fn impersonating_never_gains_permissions(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let actor = member_of(&tenant, "Ada").await?;
+    let actor = User::factory().named("Ada").member_of(tenant.id).create().await?;
     grant(tenant.id, &actor, PermissionName::ImpersonateUsers).await?;
     grant(tenant.id, &actor, PermissionName::ViewUsers).await?;
     // Holds nothing Ada doesn't.
-    let peer = member_of(&tenant, "Grace").await?;
+    let peer = User::factory().named("Grace").member_of(tenant.id).create().await?;
     grant(tenant.id, &peer, PermissionName::ViewUsers).await?;
     // Holds a permission Ada lacks.
-    let manager = member_of(&tenant, "Linus").await?;
+    let manager = User::factory().named("Linus").member_of(tenant.id).create().await?;
     grant(tenant.id, &manager, PermissionName::ManageRoles).await?;
     let platform_admin = User::factory()
         .admin()
-        .state(|user, _| user.name("Margaret"))
-        .create()
-        .await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(platform_admin.id)
+        .named("Margaret")
+        .member_of(tenant.id)
         .create()
         .await?;
     let impersonate = |target: &User| {
@@ -206,13 +182,8 @@ async fn impersonating_never_gains_permissions(app: Application) -> laravel::Res
 #[laravel::test]
 async fn platform_admins_impersonate_anyone_in_the_organization(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let platform_admin = User::factory().admin().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(platform_admin.id)
-        .create()
-        .await?;
-    let manager = member_of(&tenant, "Linus").await?;
+    let platform_admin = User::factory().admin().member_of(tenant.id).create().await?;
+    let manager = User::factory().named("Linus").member_of(tenant.id).create().await?;
     grant(tenant.id, &manager, PermissionName::ManageRoles).await?;
 
     app.post(format!("/users/{}/impersonation", manager.id))
@@ -228,10 +199,10 @@ async fn platform_admins_impersonate_anyone_in_the_organization(app: Application
 #[laravel::test]
 async fn only_other_members_of_the_organization_can_be_impersonated(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let actor = member_of(&tenant, "Ada").await?;
+    let actor = User::factory().named("Ada").member_of(tenant.id).create().await?;
     grant(tenant.id, &actor, PermissionName::ImpersonateUsers).await?;
     let elsewhere = Tenant::factory().create().await?;
-    let outsider = member_of(&elsewhere, "Linus").await?;
+    let outsider = User::factory().named("Linus").member_of(elsewhere.id).create().await?;
 
     app.post(format!("/users/{}/impersonation", outsider.id))
         .header("Host", &tenant.domain)
@@ -243,7 +214,7 @@ async fn only_other_members_of_the_organization_can_be_impersonated(app: Applica
         .header("Host", &tenant.domain)
         .acting_as(&actor)
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     Ok(())
 }
@@ -251,9 +222,9 @@ async fn only_other_members_of_the_organization_can_be_impersonated(app: Applica
 #[laravel::test]
 async fn impersonation_does_not_nest(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let actor = member_of(&tenant, "Ada").await?;
-    let target = member_of(&tenant, "Grace").await?;
-    let third = member_of(&tenant, "Linus").await?;
+    let actor = User::factory().named("Ada").member_of(tenant.id).create().await?;
+    let target = User::factory().named("Grace").member_of(tenant.id).create().await?;
+    let third = User::factory().named("Linus").member_of(tenant.id).create().await?;
 
     app.post(format!("/users/{}/impersonation", third.id))
         .header("Host", &tenant.domain)
@@ -268,13 +239,13 @@ async fn impersonation_does_not_nest(app: Application) -> laravel::Result<()> {
 #[laravel::test]
 async fn stopping_without_impersonating_is_refused(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let user = member_of(&tenant, "Ada").await?;
+    let user = User::factory().named("Ada").member_of(tenant.id).create().await?;
 
     app.delete("/impersonation")
         .header("Host", &tenant.domain)
         .acting_as(&user)
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     Ok(())
 }
@@ -290,9 +261,9 @@ async fn impersonation_logs() -> laravel::Result<Vec<ImpersonationLog>> {
 #[laravel::test]
 async fn every_request_made_while_impersonating_is_recorded(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let actor = member_of(&tenant, "Ada").await?;
+    let actor = User::factory().named("Ada").member_of(tenant.id).create().await?;
     grant(tenant.id, &actor, PermissionName::ImpersonateUsers).await?;
-    let target = member_of(&tenant, "Grace").await?;
+    let target = User::factory().named("Grace").member_of(tenant.id).create().await?;
 
     // Ordinary requests, and starting to impersonate, are the real user acting as themselves.
     app.get("/documents")
@@ -370,13 +341,13 @@ async fn every_request_made_while_impersonating_is_recorded(app: Application) ->
 #[laravel::test]
 async fn an_impersonated_session_works_only_in_the_organization_it_started_in(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let actor = member_of(&tenant, "Ada").await?;
+    let actor = User::factory().named("Ada").member_of(tenant.id).create().await?;
     grant(tenant.id, &actor, PermissionName::ImpersonateUsers).await?;
-    let target = member_of(&tenant, "Grace").await?;
     let elsewhere = Tenant::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(elsewhere.id)
-        .for_user(target.id)
+    let target = User::factory()
+        .named("Grace")
+        .member_of(tenant.id)
+        .member_of(elsewhere.id)
         .create()
         .await?;
 

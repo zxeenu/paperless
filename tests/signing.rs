@@ -8,11 +8,11 @@ use app::models::{
     ConfigKey, Document, DocumentDownload, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog,
     DocumentWorkflowField, DocumentWorkflowFieldValue, DocumentWorkflowLevel, DocumentWorkflowParticipant,
     DocumentWorkflowSigningAttempt, DynamicTenantConfig, IdentityConfirmation, NotificationDelivery, NotificationType,
-    PermissionName, SigningSource, Tenant, TenantAlias, TenantUser, User, UserAlias, UserSignatureDocument,
-    WorkflowFieldType, WorkflowStatus,
+    PermissionName, SigningSource, Tenant, TenantAlias, User, UserAlias, UserSignatureDocument, WorkflowFieldType,
+    WorkflowStatus,
 };
 use app::signing::{self, Trigger, fonts};
-use app::testing::{grant, pdf, pdf_with_active_content};
+use app::testing::{member_of, member_with, pdf, pdf_with_active_content};
 use laravel::feature::HasFeatures as _;
 use laravel::model::create;
 use laravel::storage;
@@ -40,23 +40,12 @@ struct Approved {
     signature: Document,
 }
 
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
-
-/// An approved workflow whose one signatory signed a signature box and a date box.
 /// The text of the signed copy's page `page` as a reader copies it, each line ending in `\n`.
 fn trail_text(pdf: &lopdf::Document, page: u32) -> String {
     pdf.extract_text(&[page]).unwrap().replace(" \n", "\n")
 }
 
+/// An approved workflow whose one signatory signed a signature box and a date box.
 async fn approved_workflow() -> laravel::Result<Approved> {
     approved_workflow_of(pdf()).await
 }
@@ -559,9 +548,11 @@ async fn people_who_may_download_the_original_download_the_signed_copy(app: Appl
 async fn the_creator_or_a_permitted_member_retries_the_signed_copy(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("s3")?;
     let approved = approved_workflow().await?;
-    let retrier = member_of(&approved.tenant).await?;
-    grant(approved.tenant.id, &retrier, PermissionName::RetrySigning).await?;
-    grant(approved.tenant.id, &retrier, PermissionName::ViewAnyWorkflow).await?;
+    let retrier = member_with(
+        &approved.tenant,
+        &[PermissionName::RetrySigning, PermissionName::ViewAnyWorkflow],
+    )
+    .await?;
     let retry = |user: &User| {
         app.post(format!("/workflows/{}/signed-document", approved.workflow.id))
             .header("Host", &approved.tenant.domain)
@@ -603,7 +594,7 @@ async fn the_creator_or_a_permitted_member_retries_the_signed_copy(app: Applicat
     );
 
     // Already made.
-    retry(&approved.owner).await.assert_status(409);
+    retry(&approved.owner).await.assert_conflict();
 
     Ok(())
 }
@@ -622,7 +613,7 @@ async fn only_approved_workflows_are_retried(app: Application) -> laravel::Resul
         .header("Host", &approved.tenant.domain)
         .acting_as(&approved.owner)
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     Ok(())
 }

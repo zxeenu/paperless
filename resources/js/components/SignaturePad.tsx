@@ -1,4 +1,5 @@
 import { Box, Button, Group, Modal, Stack, Text } from "@mantine/core";
+import { useWindowEvent } from "@mantine/hooks";
 import { IconArrowBackUp, IconEraser } from "@tabler/icons-react";
 import { type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -135,11 +136,7 @@ export default function SignaturePad({
         redraw(strokes);
     }, [strokes, redraw]);
 
-    useEffect(() => {
-        const resize = () => redraw(strokes);
-        window.addEventListener("resize", resize);
-        return () => window.removeEventListener("resize", resize);
-    }, [strokes, redraw]);
+    useWindowEvent("resize", () => redraw(strokes));
 
     function pointFrom(event: PointerEvent<HTMLCanvasElement>): Point {
         const bounds = event.currentTarget.getBoundingClientRect();

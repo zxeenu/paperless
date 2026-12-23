@@ -46,10 +46,11 @@ import ElectronicSignatureWorkflowBuilder, {
     type SignatureWorkflowDraft,
     type WorkflowBuilderValues,
 } from "@/components/ElectronicSignatureWorkflowBuilder";
+import ListFooter from "@/components/ListFooter";
 import WorkflowSummary from "@/components/WorkflowSummary";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import i18n from "@/i18n";
-import { api } from "@/lib/api";
+import { api, JSON_HEADERS } from "@/lib/api";
 import { downloadDocument, UPLOAD_HASH, UPLOAD_OPEN_DELAY_MS } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import { onUploaded } from "@/lib/uploads";
@@ -60,11 +61,6 @@ import type { components } from "@/types/api";
 type PageProps = components["schemas"]["DocumentsPageProps"];
 type Document = PageProps["documents"][number];
 type FolderOption = PageProps["folders"][number];
-
-const jsonHeaders = {
-    Accept: "application/json",
-    "X-Requested-With": "XMLHttpRequest",
-};
 
 /** Refreshes the list when an upload in the organization is being scanned, finishes or is refused, which may be one of the user's own. */
 function DocumentUploadListener({ tenantId }: { tenantId: string }) {
@@ -364,7 +360,7 @@ export default function Documents(props: PageProps) {
 
         const { data, error } = await api.GET("/workflows/{document_workflow}", {
             params: { path: { document_workflow: workflowId } },
-            headers: jsonHeaders,
+            headers: JSON_HEADERS,
         });
 
         if (error || !data) {
@@ -400,12 +396,12 @@ export default function Documents(props: PageProps) {
         const { data, error } = builder?.workflowId
             ? await api.PUT("/workflows/{document_workflow}", {
                   params: { path: { document_workflow: builder.workflowId } },
-                  headers: jsonHeaders,
+                  headers: JSON_HEADERS,
                   body,
               })
             : await api.POST("/documents/{document}/workflows", {
                   params: { path: { document: draft.document.id.toString() } },
-                  headers: jsonHeaders,
+                  headers: JSON_HEADERS,
                   body,
               });
 
@@ -552,7 +548,7 @@ export default function Documents(props: PageProps) {
 
     function changePage(page: number) {
         router.get(
-            window.location.pathname,
+            url.GET("/documents"),
             { page },
             {
                 preserveState: true,
@@ -665,19 +661,13 @@ export default function Documents(props: PageProps) {
                     </>
                 )}
 
-                <Group justify="space-between" align="center">
-                    <Text size="xs" c="dimmed">
-                        {t("count", { count: props.total })}
-                    </Text>
-
-                    <Pagination
-                        size="sm"
-                        value={props.current_page}
-                        total={props.last_page}
-                        onChange={changePage}
-                        disabled={props.last_page <= 1}
-                    />
-                </Group>
+                <ListFooter
+                    label={t("count", { count: props.total })}
+                    page={props.current_page}
+                    lastPage={props.last_page}
+                    onChange={changePage}
+                    always
+                />
             </Stack>
 
             <Drawer

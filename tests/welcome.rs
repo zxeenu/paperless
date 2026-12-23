@@ -1,5 +1,6 @@
 use app::features;
-use app::models::{DynamicPlatformConfig, PlatformConfigKey, User, tenant::Tenant, tenant_user::TenantUser};
+use app::models::{DynamicPlatformConfig, PlatformConfigKey, User, tenant::Tenant};
+use app::testing::member_of;
 use laravel::feature;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -57,13 +58,8 @@ async fn organization_domains_send_guests_to_sign_in(app: Application) -> larave
 
 #[laravel::test]
 async fn signed_in_members_go_from_the_landing_page_to_their_dashboard(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
     let tenant = Tenant::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
+    let user = member_of(&tenant).await?;
 
     app.get("/")
         .header("Host", &tenant.domain)
@@ -95,14 +91,8 @@ async fn the_login_page_leads_home_to_the_platform_landing_page(app: Application
 
 #[laravel::test]
 async fn authenticated_tenant_members_can_access_the_documents_page(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
     let tenant = Tenant::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
+    let user = member_of(&tenant).await?;
 
     app.get("/documents")
         .header("Host", &tenant.domain)

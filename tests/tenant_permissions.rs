@@ -1,22 +1,12 @@
 // Tests read what's stored directly, across organizations, to check it.
 #![allow(clippy::disallowed_methods)]
 
-use app::models::{PermissionName, Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User};
-use app::testing::{allow, grant};
+use app::models::{PermissionName, Role, RoleAssignment, Tenant, TenantPermission, User};
+use app::testing::{allow, grant, member_of, member_with};
 use laravel::testing::prelude::*;
 use serde_json::json;
 
 const PLATFORM: &str = "platform.paperless.test";
-
-async fn member_of(tenant: &Tenant, user: User) -> laravel::Result<User> {
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
 
 #[laravel::test]
 async fn permissions_the_organization_isnt_allowed_stop_working(_app: Application) -> laravel::Result<()> {
@@ -52,8 +42,8 @@ async fn permissions_the_organization_isnt_allowed_stop_working(_app: Applicatio
 #[laravel::test]
 async fn roles_and_grants_only_offer_and_accept_allowed_permissions(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let manager = member_of(&tenant, User::factory().create().await?).await?;
-    let member = member_of(&tenant, User::factory().create().await?).await?;
+    let manager = member_of(&tenant).await?;
+    let member = member_of(&tenant).await?;
     grant(tenant.id, &manager, PermissionName::ManageRoles).await?;
     grant(tenant.id, &manager, PermissionName::ManageAccess).await?;
 
@@ -98,8 +88,7 @@ async fn roles_and_grants_only_offer_and_accept_allowed_permissions(app: Applica
 #[laravel::test]
 async fn roles_can_be_duplicated(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let manager = member_of(&tenant, User::factory().create().await?).await?;
-    grant(tenant.id, &manager, PermissionName::ManageRoles).await?;
+    let manager = member_with(&tenant, &[PermissionName::ManageRoles]).await?;
     allow(tenant.id, &[PermissionName::StartWorkflows, PermissionName::ViewUsers]).await?;
     let role = Role::factory().for_tenant(tenant.id).create().await?;
     role.sync_permissions(&[PermissionName::StartWorkflows, PermissionName::ViewUsers], manager.id)
@@ -148,8 +137,7 @@ async fn roles_can_be_duplicated(app: Application) -> laravel::Result<()> {
 
     // Another organization's roles stay hidden.
     let elsewhere = Tenant::factory().create().await?;
-    let outsider = member_of(&elsewhere, User::factory().create().await?).await?;
-    grant(elsewhere.id, &outsider, PermissionName::ManageRoles).await?;
+    let outsider = member_with(&elsewhere, &[PermissionName::ManageRoles]).await?;
     app.post(format!("/roles/{}/copies", role.id))
         .header("Host", &elsewhere.domain)
         .acting_as(&outsider)
@@ -164,7 +152,7 @@ async fn platform_admins_set_and_copy_an_organizations_permissions(app: Applicat
     let admin = User::factory().admin().create().await?;
     let acme = Tenant::factory().create().await?;
     let globex = Tenant::factory().create().await?;
-    member_of(&acme, User::factory().create().await?).await?;
+    member_of(&acme).await?;
     allow(globex.id, &PermissionName::ALL).await?;
 
     app.patch(format!("/platform/tenants/{}/permissions", acme.id))
@@ -248,9 +236,7 @@ async fn the_seeder_allows_every_permission_only_to_organizations_never_configur
 #[laravel::test]
 async fn policies_deny_permissions_the_organization_has_lost(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let user = member_of(&tenant, User::factory().create().await?).await?;
-    grant(tenant.id, &user, PermissionName::ViewUsers).await?;
-    grant(tenant.id, &user, PermissionName::ManageAccess).await?;
+    let user = member_with(&tenant, &[PermissionName::ViewUsers, PermissionName::ManageAccess]).await?;
 
     app.get("/users")
         .header("Host", &tenant.domain)
@@ -287,8 +273,7 @@ async fn policies_deny_permissions_the_organization_has_lost(app: Application) -
 #[laravel::test]
 async fn saving_a_role_keeps_grants_the_organization_has_lost(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let manager = member_of(&tenant, User::factory().create().await?).await?;
-    grant(tenant.id, &manager, PermissionName::ManageRoles).await?;
+    let manager = member_with(&tenant, &[PermissionName::ManageRoles]).await?;
     allow(tenant.id, &[PermissionName::StartWorkflows, PermissionName::ViewUsers]).await?;
     let role = Role::factory().for_tenant(tenant.id).create().await?;
     role.sync_permissions(&[PermissionName::StartWorkflows, PermissionName::ViewUsers], manager.id)
@@ -322,8 +307,8 @@ async fn platform_admins_hold_every_permission_whatever_the_organization_is_allo
     app: Application,
 ) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let platform_admin = member_of(&tenant, User::factory().admin().create().await?).await?;
-    let tenant_admin = member_of(&tenant, User::factory().create().await?).await?;
+    let platform_admin = User::factory().admin().member_of(tenant.id).create().await?;
+    let tenant_admin = member_of(&tenant).await?;
     Role::ensure_admin(tenant.id)
         .await?
         .ensure_assigned(tenant_admin.id)

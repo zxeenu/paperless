@@ -1,33 +1,17 @@
 // Tests read what's stored directly, across organizations, to check it.
 #![allow(clippy::disallowed_methods)]
 
-use app::config::{domains::Domains, rustfs::RustFs};
 use app::events::signatures::{SignatureProcessed, SignatureUploaded};
 use app::events::user_notified::UserNotified;
 use app::listeners::signatures::link_uploaded_signature;
-use app::models::{Document, DocumentKind, Tenant, TenantUser, User, UserSignatureDocument};
+use app::models::{Document, DocumentKind, Tenant, User, UserSignatureDocument};
+use app::testing::{member_of, notify_uploaded, png};
 use laravel::testing::prelude::*;
 use laravel::{broadcast, storage};
 use serde_json::json;
 
-fn png_bytes() -> Vec<u8> {
-    app::testing::png(2, 1)
-}
-
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
-
 async fn start_upload(app: &Application, tenant: &Tenant, user: &User) -> laravel::Result<Document> {
-    start_upload_of(app, tenant, user, png_bytes().len()).await
+    start_upload_of(app, tenant, user, png(2, 1).len()).await
 }
 
 /// Starts uploading an image of `size_bytes`, the only size storage then keeps.
@@ -53,27 +37,6 @@ async fn start_upload_of(
         .first()
         .await?
         .expect("the upload should create a pending document"))
-}
-
-async fn notify_uploaded(app: &Application, key: &str) {
-    let config = laravel::config();
-    let domains = config.section::<Domains>();
-    let rustfs = config.section::<RustFs>();
-
-    app.post("/api/webhooks/rustfs")
-        .header("Host", &domains.platform)
-        .header("Authorization", format!("Bearer {}", rustfs.webhook_token))
-        .json(json!({
-            "Records": [{
-                "eventName": "s3:ObjectCreated:Put",
-                "s3": {
-                    "bucket": { "name": rustfs.bucket },
-                    "object": { "key": urlencoding::encode(key).into_owned() },
-                },
-            }],
-        }))
-        .await
-        .assert_accepted();
 }
 
 async fn linked_signatures(user: &User) -> laravel::Result<Vec<UserSignatureDocument>> {
@@ -114,7 +77,7 @@ async fn an_uploaded_png_becomes_the_users_signature(app: Application) -> larave
     let user = member_of(&tenant).await?;
 
     let document = start_upload(&app, &tenant, &user).await?;
-    storage::put(&document.storage_key, png_bytes()).await?;
+    storage::put(&document.storage_key, png(2, 1)).await?;
 
     notify_uploaded(&app, &document.storage_key).await;
 
@@ -139,7 +102,7 @@ async fn a_new_signature_replaces_the_old_one(app: Application) -> laravel::Resu
 
     for _ in 0..2 {
         let document = start_upload(&app, &tenant, &user).await?;
-        storage::put(&document.storage_key, png_bytes()).await?;
+        storage::put(&document.storage_key, png(2, 1)).await?;
         notify_uploaded(&app, &document.storage_key).await;
     }
 
@@ -191,7 +154,7 @@ async fn ordinary_documents_are_not_treated_as_signatures(app: Application) -> l
     let user = member_of(&tenant).await?;
 
     let document = Document::factory().for_tenant(tenant.id).create().await?;
-    storage::put(&document.storage_key, png_bytes()).await?;
+    storage::put(&document.storage_key, png(2, 1)).await?;
 
     app.listener(
         link_uploaded_signature,
@@ -220,7 +183,7 @@ async fn a_repeated_delivery_links_the_signature_once(app: Application) -> larav
     let user = member_of(&tenant).await?;
 
     let document = start_upload(&app, &tenant, &user).await?;
-    storage::put(&document.storage_key, png_bytes()).await?;
+    storage::put(&document.storage_key, png(2, 1)).await?;
     notify_uploaded(&app, &document.storage_key).await;
 
     app.listener(
@@ -249,10 +212,9 @@ async fn a_signature_cannot_be_uploaded_while_impersonating(app: Application) ->
 
     app.post("/signatures/upload/start")
         .header("Host", &tenant.domain)
-        .header("Accept", "application/json")
         .acting_as(&user)
         .with_session(json!({ "impersonator_id": impersonator.id, "impersonated_tenant_id": tenant.id }))
-        .json(json!({ "size_bytes": png_bytes().len() }))
+        .json(json!({ "size_bytes": png(2, 1).len() }))
         .await
         .assert_forbidden();
 
@@ -273,15 +235,14 @@ async fn starting_signature_uploads_is_throttled(app: Application) -> laravel::R
     let start = || {
         app.post("/signatures/upload/start")
             .header("Host", &tenant.domain)
-            .header("Accept", "application/json")
             .acting_as(&user)
-            .json(json!({ "size_bytes": png_bytes().len() }))
+            .json(json!({ "size_bytes": png(2, 1).len() }))
     };
 
     for _ in 0..5 {
         start().await.assert_created();
     }
-    start().await.assert_status(429);
+    start().await.assert_too_many_requests();
 
     Ok(())
 }
@@ -320,7 +281,6 @@ async fn only_signatures_of_a_megabyte_or_less_are_started(app: Application) -> 
     for size_bytes in [0, 1024 * 1024 + 1] {
         app.post("/signatures/upload/start")
             .header("Host", &tenant.domain)
-            .header("Accept", "application/json")
             .acting_as(&user)
             .json(json!({ "size_bytes": size_bytes }))
             .await

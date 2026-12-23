@@ -15,13 +15,16 @@ export const TYPE_LABELS: Record<ConfigType, string> = {
     language: i18n.t("organization:configInput.language"),
 };
 
+/** What an input holds for a setting's value. */
+export type ConfigDraft = string | number | boolean | null | string[];
+
 /** What an input holds: objects are edited as JSON text until they're saved. */
-export function draftOf(type: ConfigType, value: unknown): unknown {
-    return type === "object" ? JSON.stringify(value, null, 2) : value;
+export function draftOf(type: ConfigType, value: unknown): ConfigDraft {
+    return type === "object" ? JSON.stringify(value, null, 2) : (value as ConfigDraft);
 }
 
 /** The value to save from a draft, or `undefined` when an object's JSON doesn't parse. */
-export function valueOf(type: ConfigType, draft: unknown): unknown {
+export function valueOf(type: ConfigType, draft: ConfigDraft): unknown {
     if (type !== "object") return draft;
 
     try {
@@ -41,8 +44,8 @@ export default function ConfigInput({
     choices = [],
 }: {
     type: ConfigType;
-    draft: unknown;
-    onChange: (draft: unknown) => void;
+    draft: ConfigDraft;
+    onChange: (draft: ConfigDraft) => void;
     error?: string;
     disabled?: boolean;
     /** What a language list offers. */

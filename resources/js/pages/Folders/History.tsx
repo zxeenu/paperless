@@ -6,15 +6,13 @@ import {
     Group,
     Pagination,
     Paper,
-    ScrollArea,
     Stack,
-    Table,
     Text,
 } from "@mantine/core";
 import { IconHistory } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import AuditLogTable from "@/components/AuditLogTable";
 import PageHeader from "@/components/PageHeader";
-import { formatDate } from "@/lib/format";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
@@ -66,48 +64,7 @@ export default function FolderHistory(props: PageProps) {
                     />
                 </Paper>
             ) : (
-                <Paper withBorder radius="sm">
-                    <ScrollArea>
-                        <Table verticalSpacing="sm" horizontalSpacing="md" miw={560}>
-                            <Table.Thead>
-                                <Table.Tr>
-                                    <Table.Th>{t("history.when")}</Table.Th>
-                                    <Table.Th>{t("history.what")}</Table.Th>
-                                    <Table.Th>{t("history.by")}</Table.Th>
-                                </Table.Tr>
-                            </Table.Thead>
-                            <Table.Tbody>
-                                {props.entries.map((entry) => (
-                                    <Table.Tr key={entry.id}>
-                                        <Table.Td style={{ whiteSpace: "nowrap" }}>
-                                            <Text size="sm">{formatDate(entry.created_at)}</Text>
-                                        </Table.Td>
-                                        <Table.Td>
-                                            <Text size="sm" fw={500}>
-                                                {entry.summary}
-                                            </Text>
-                                            {entry.details.map((line) => (
-                                                <Text key={line} size="xs" c="dimmed">
-                                                    {line}
-                                                </Text>
-                                            ))}
-                                        </Table.Td>
-                                        <Table.Td>
-                                            <Text size="sm">{entry.actor_name ?? "Paperless"}</Text>
-                                            {entry.impersonator_name && (
-                                                <Text size="xs" c="orange">
-                                                    {t("history.impersonatedBy", {
-                                                        impersonatorName: entry.impersonator_name,
-                                                    })}
-                                                </Text>
-                                            )}
-                                        </Table.Td>
-                                    </Table.Tr>
-                                ))}
-                            </Table.Tbody>
-                        </Table>
-                    </ScrollArea>
-                </Paper>
+                <AuditLogTable entries={props.entries} miw={560} />
             )}
 
             <Group justify="flex-end">
@@ -117,9 +74,13 @@ export default function FolderHistory(props: PageProps) {
                     total={props.last_page}
                     disabled={props.last_page <= 1}
                     onChange={(page) =>
-                        router.get(window.location.pathname, page > 1 ? { page } : {}, {
-                            preserveScroll: true,
-                        })
+                        router.get(
+                            url.GET("/folders/{folder}/history", {
+                                params: { path: { folder: folder.id } },
+                            }),
+                            page > 1 ? { page } : {},
+                            { preserveScroll: true },
+                        )
                     }
                 />
             </Group>

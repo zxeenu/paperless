@@ -1,11 +1,9 @@
-import { router } from "@inertiajs/react";
-import { Button, Group, Modal, Select, Stack, Text, Textarea } from "@mantine/core";
-import { useDebouncedValue } from "@mantine/hooks";
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useForm } from "@inertiajs/react";
+import { Button, Group, Modal, Stack, Text, Textarea } from "@mantine/core";
+import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
+import MemberSelect from "@/components/MemberSelect";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
-import { api } from "@/lib/api";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
@@ -16,66 +14,22 @@ type Approver = components["schemas"]["Approver"];
  * Searching the organization's members for someone to sign. Leaves out the viewer, who can't add
  * themselves, and whoever already signs in the workflow.
  */
-function MemberSelect({
+function SignatorySelect({
     signing,
-    enabled,
-    value,
-    onChange,
-    label,
-    description,
-    required,
-}: {
-    signing: string[];
-    enabled: boolean;
-    value: string | null;
-    onChange: (userId: string | null) => void;
-    label: string;
-    description?: string;
-    required?: boolean;
-}) {
+    ...props
+}: { signing: string[] } & Omit<ComponentProps<typeof MemberSelect>, "excluded" | "nothingFound">) {
     const { t } = useTranslation("workflows");
 
     const { user_id: viewerId } = useSharedPageProps();
-    const [search, setSearch] = useState("");
-    const [debouncedSearch] = useDebouncedValue(search.trim(), 250);
-
-    const people = useQuery({
-        queryKey: ["eligible-signatories", debouncedSearch],
-        enabled,
-        queryFn: async () => {
-            const { data, error } = await api.GET("/eligible-signatories", {
-                params: { query: { search: debouncedSearch || undefined, page: 1 } },
-                headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
-            });
-            if (error || !data) throw new Error(t("workflowSignatoryChanges.couldNotLoadMembers"));
-
-            return data.signatories;
-        },
-    });
-
-    const options = (people.data ?? [])
-        .filter((person) => person.id !== viewerId && !signing.includes(person.id))
-        .map((person) => ({ value: person.id, label: `${person.name} (${person.email})` }));
 
     return (
-        <Select
-            label={label}
-            description={description}
-            required={required}
+        <MemberSelect
+            {...props}
+            excluded={viewerId ? [viewerId, ...signing] : signing}
             placeholder={t("workflowSignatoryChanges.searchByNameOr")}
-            searchable
-            clearable={!required}
-            searchValue={search}
-            onSearchChange={setSearch}
+            clearable={!props.required}
             filter={({ options }) => options}
-            data={options}
-            value={value}
-            onChange={onChange}
-            nothingFoundMessage={
-                people.isFetching
-                    ? t("workflowSignatoryChanges.searching")
-                    : t("workflowSignatoryChanges.nobodyFound")
-            }
+            nothingFound={t("workflowSignatoryChanges.nobodyFound")}
         />
     );
 }
@@ -99,9 +53,8 @@ export function RemoveSignatoryModal({
 }) {
     const { t } = useTranslation("workflows");
 
-    const [reason, setReason] = useState("");
-    const [replacementId, setReplacementId] = useState<string | null>(null);
-    const [sending, setSending] = useState(false);
+    const form = useForm({ reason: "", replacement_user_id: null as string | null });
+    const { reason, replacement_user_id: replacementId } = form.data;
 
     const mustReplace =
         removing !== null &&
@@ -111,15 +64,18 @@ export function RemoveSignatoryModal({
         );
 
     function close() {
-        setReason("");
-        setReplacementId(null);
+        form.reset();
         onClose();
     }
 
     function submit() {
         if (!removing) return;
 
-        router.delete(
+        form.transform(({ reason, replacement_user_id }) => ({
+            reason,
+            ...(replacement_user_id ? { replacement_user_id } : {}),
+        }));
+        form.delete(
             url.DELETE("/workflows/{document_workflow}/signatories/{participant}", {
                 params: {
                     path: {
@@ -128,13 +84,7 @@ export function RemoveSignatoryModal({
                     },
                 },
             }),
-            {
-                data: { reason, ...(replacementId ? { replacement_user_id: replacementId } : {}) },
-                preserveScroll: true,
-                onStart: () => setSending(true),
-                onFinish: () => setSending(false),
-                onSuccess: close,
-            },
+            { preserveScroll: true, onSuccess: close },
         );
     }
 
@@ -161,14 +111,14 @@ export function RemoveSignatoryModal({
                               })
                             : t("workflowSignatoryChanges.youCanChooseSomeone")}
                     </Text>
-                    <MemberSelect
+                    <SignatorySelect
                         label={t("workflowSignatoryChanges.signInTheirPlace")}
                         description={t("workflowSignatoryChanges.theirBoxesArePlaced")}
                         required={mustReplace}
                         signing={signing}
                         enabled={removing !== null}
                         value={replacementId}
-                        onChange={setReplacementId}
+                        onChange={(userId) => form.setData("replacement_user_id", userId)}
                     />
                     <Textarea
                         label={t("workflowSignatoryChanges.reason")}
@@ -179,7 +129,7 @@ export function RemoveSignatoryModal({
                         maxLength={1000}
                         required
                         value={reason}
-                        onChange={(event) => setReason(event.currentTarget.value)}
+                        onChange={(event) => form.setData("reason", event.currentTarget.value)}
                     />
                     <Group justify="flex-end">
                         <Button variant="default" onClick={close} data-autofocus>
@@ -187,7 +137,7 @@ export function RemoveSignatoryModal({
                         </Button>
                         <Button
                             color="red"
-                            loading={sending}
+                            loading={form.processing}
                             disabled={reason.trim() === "" || (mustReplace && !replacementId)}
                             onClick={submit}
                         >
@@ -217,28 +167,23 @@ export function AddSignatoryModal({
 }) {
     const { t } = useTranslation("workflows");
 
-    const [userId, setUserId] = useState<string | null>(null);
-    const [sending, setSending] = useState(false);
+    const form = useForm({ user_id: null as string | null });
+    const userId = form.data.user_id;
 
     function close() {
-        setUserId(null);
+        form.reset();
         onClose();
     }
 
     function submit() {
         if (!level || !userId) return;
 
-        router.post(
+        form.transform(({ user_id }) => ({ level: level.level, user_id }));
+        form.post(
             url.POST("/workflows/{document_workflow}/signatories", {
                 params: { path: { document_workflow: workflowId } },
             }),
-            { level: level.level, user_id: userId },
-            {
-                preserveScroll: true,
-                onStart: () => setSending(true),
-                onFinish: () => setSending(false),
-                onSuccess: close,
-            },
+            { preserveScroll: true, onSuccess: close },
         );
     }
 
@@ -259,18 +204,18 @@ export function AddSignatoryModal({
                             ? t("workflowSignatoryChanges.theyReAskedTo")
                             : t("workflowSignatoryChanges.theyReToldThey")}
                     </Text>
-                    <MemberSelect
+                    <SignatorySelect
                         label={t("workflowSignatoryChanges.member")}
                         signing={signing}
                         enabled={level !== null}
                         value={userId}
-                        onChange={setUserId}
+                        onChange={(next) => form.setData("user_id", next)}
                     />
                     <Group justify="flex-end">
                         <Button variant="default" onClick={close}>
                             {t("workflowSignatoryChanges.cancel")}
                         </Button>
-                        <Button loading={sending} disabled={!userId} onClick={submit}>
+                        <Button loading={form.processing} disabled={!userId} onClick={submit}>
                             {t("workflowSignatoryChanges.add")}
                         </Button>
                     </Group>

@@ -16,7 +16,7 @@ import {
     UnstyledButton,
     useDirection,
 } from "@mantine/core";
-import { useDisclosure, useLocalStorage, useMediaQuery, useSplitter } from "@mantine/hooks";
+import { clamp, useDisclosure, useLocalStorage, useMediaQuery, useSplitter } from "@mantine/hooks";
 import {
     IconBell,
     IconBug,
@@ -72,8 +72,6 @@ interface AppLayoutProps {
     children: React.ReactNode;
     title?: string;
 }
-
-const STORAGE_KEY = "paperless.sidebar.collapsed";
 
 /**
  * The sidebar's widths on larger screens: the icon rail it folds to, and the range it can be dragged
@@ -242,18 +240,6 @@ function isActive(url: string, href: string) {
     return href === "/" ? url === "/" : url === href || url.startsWith(`${href}/`);
 }
 
-function getInitialSidebarState() {
-    if (typeof window === "undefined") {
-        return false;
-    }
-
-    try {
-        return window.localStorage.getItem(STORAGE_KEY) === "true";
-    } catch {
-        return false;
-    }
-}
-
 /** The product, with the organization it's serving underneath. */
 function Brand({ logoUrl, subtitle }: { logoUrl?: string | null; subtitle?: string }) {
     const { t } = useTranslation("layout");
@@ -328,7 +314,11 @@ function Brand({ logoUrl, subtitle }: { logoUrl?: string | null; subtitle?: stri
 export default function AppLayout({ children, title = "Paperless" }: AppLayoutProps) {
     const { t } = useTranslation("layout");
     const [opened, { toggle, close }] = useDisclosure();
-    const [collapsed, setCollapsed] = useState(getInitialSidebarState);
+    const [collapsed, setCollapsed] = useLocalStorage({
+        key: "paperless.sidebar.collapsed",
+        defaultValue: false,
+        getInitialValueInEffect: false,
+    });
 
     const { url: currentUrl, flash } = usePage();
     const {
@@ -414,30 +404,16 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
     const [dragWidth, setDragWidth] = useState<number | null>(null);
     const dragging = useRef(false);
     const railShown = !isMobile && (dragWidth !== null ? dragWidth < SIDEBAR.snap : collapsed);
-    const compact = railShown;
     const navbarWidth = railShown
         ? SIDEBAR.rail
-        : Math.min(SIDEBAR.max, Math.max(SIDEBAR.min, dragWidth ?? sidebarWidth));
-
-    function setCollapsedSaved(next: boolean) {
-        setCollapsed(next);
-        try {
-            window.localStorage.setItem(STORAGE_KEY, String(next));
-        } catch {
-            // Ignore unavailable localStorage.
-        }
-    }
-
-    function toggleSidebar() {
-        setCollapsedSaved(!collapsed);
-    }
+        : clamp(dragWidth ?? sidebarWidth, SIDEBAR.min, SIDEBAR.max);
 
     /** Settles a dragged or keyed width: folded to the rail below `snap`, else kept for next time. */
     function settle(width: number) {
         setDragWidth(null);
-        if (width < SIDEBAR.snap) return setCollapsedSaved(true);
-        setCollapsedSaved(false);
-        setSidebarWidth(Math.round(Math.min(SIDEBAR.max, Math.max(SIDEBAR.min, width))));
+        if (width < SIDEBAR.snap) return setCollapsed(true);
+        setCollapsed(false);
+        setSidebarWidth(Math.round(clamp(width, SIDEBAR.min, SIDEBAR.max)));
     }
 
     // The sidebar is fixed in place, so the splitter measures the whole shell and moves its edge.
@@ -450,7 +426,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
             },
             { defaultSize: 1 },
         ],
-        sizes: [`${railShown ? SIDEBAR.rail : navbarWidth}px`, 1],
+        sizes: [`${navbarWidth}px`, 1],
         onResizeStart: () => {
             dragging.current = true;
         },
@@ -490,17 +466,27 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
           }))
         : [];
 
+    // The sidebar's groups, in order, leaving out any with nothing in them.
+    const groups = (
+        onPlatform
+            ? [
+                  { label: t("groups.platformAdmin"), items: platformNavigation },
+                  { label: t("groups.localTools"), items: localToolsNavigation },
+              ]
+            : [
+                  { label: t("groups.workspace"), items: workspaceNavigation },
+                  { label: t("groups.platformAdmin"), items: platformLinks },
+                  { label: t("groups.organization"), items: organizationNavigation },
+                  { label: t("groups.preferences"), items: preferences },
+                  { label: t("groups.localTools"), items: localToolsNavigation },
+              ]
+    ).filter((group) => group.items.length > 0);
+
     // Every page the sidebar links to, for the search to go to by name.
-    const searchPages: SearchPage[] = [
-        [t("groups.workspace"), workspaceNavigation],
-        [t("groups.platformAdmin"), platformLinks],
-        [t("groups.organization"), organizationNavigation],
-        [t("groups.preferences"), preferences],
-        [t("groups.localTools"), localToolsNavigation],
-    ].flatMap(([group, items]) =>
-        (items as NavigationItem[]).map((item) => ({
+    const searchPages: SearchPage[] = groups.flatMap(({ label: group, items }) =>
+        items.map((item) => ({
             label: labelOf(item),
-            group: group as string,
+            group,
             href: item.href,
             icon: item.icon,
             external: item.external,
@@ -521,7 +507,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
             ...(item.newTab ? { target: "_blank", rel: "noreferrer" } : {}),
         };
 
-        if (!compact) {
+        if (!railShown) {
             return (
                 <NavLink
                     key={item.href}
@@ -553,13 +539,21 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         );
     }
 
-    function renderGroup(label: string, items: NavigationItem[]) {
+    function renderGroup(label: string, items: NavigationItem[], first: boolean) {
         return (
-            <Stack gap={compact ? 6 : 2} align={compact ? "center" : "stretch"}>
-                {compact ? (
-                    <Divider w={32} my={6} />
+            <Stack key={label} gap={railShown ? 6 : 2} align={railShown ? "center" : "stretch"}>
+                {/* The first group's divider would sit under nothing, so it gets none. */}
+                {railShown ? (
+                    !first && <Divider w={32} my={6} />
                 ) : (
-                    <Text size="xs" fw={700} c="dimmed" tt="uppercase" mt="md" mb={6}>
+                    <Text
+                        size="xs"
+                        fw={700}
+                        c="dimmed"
+                        tt="uppercase"
+                        mt={first ? undefined : "md"}
+                        mb={6}
+                    >
                         {label}
                     </Text>
                 )}
@@ -651,7 +645,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                     </Group>
                 </AppShell.Header>
 
-                <AppShell.Navbar p={compact ? "sm" : "md"}>
+                <AppShell.Navbar p={railShown ? "sm" : "md"}>
                     {/* Scrolls when the links are taller than the window, such as when collapsed, with its
                         scrollbar showing so the links below aren't missed. */}
                     <AppShell.Section
@@ -659,40 +653,21 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                         component={ScrollArea}
                         type="auto"
                         scrollbarSize={6}
-                        mx={compact ? "-sm" : "-md"}
-                        px={compact ? "sm" : "md"}
+                        mx={railShown ? "-sm" : "-md"}
+                        px={railShown ? "sm" : "md"}
                     >
                         {!onPlatform && (
-                            <Stack align={compact ? "center" : "stretch"} mb={compact ? 6 : "md"}>
-                                <PageSearchTrigger compact={compact} onOpen={close} />
+                            <Stack
+                                align={railShown ? "center" : "stretch"}
+                                mb={railShown ? 6 : "md"}
+                            >
+                                <PageSearchTrigger compact={railShown} onOpen={close} />
                             </Stack>
                         )}
 
-                        {/* The first group's divider would sit under nothing, so it gets none. */}
-                        <Stack gap={compact ? 6 : 2} align={compact ? "center" : "stretch"}>
-                            {!compact && (
-                                <Text size="xs" fw={700} c="dimmed" tt="uppercase" mb={6}>
-                                    {onPlatform ? t("groups.platformAdmin") : t("groups.workspace")}
-                                </Text>
-                            )}
-
-                            {(onPlatform ? platformNavigation : workspaceNavigation).map(
-                                renderNavLink,
-                            )}
-                        </Stack>
-
-                        {!onPlatform &&
-                            platformLinks.length > 0 &&
-                            renderGroup(t("groups.platformAdmin"), platformLinks)}
-
-                        {!onPlatform &&
-                            organizationNavigation.length > 0 &&
-                            renderGroup(t("groups.organization"), organizationNavigation)}
-
-                        {!onPlatform && renderGroup(t("groups.preferences"), preferences)}
-
-                        {localToolsNavigation.length > 0 &&
-                            renderGroup(t("groups.localTools"), localToolsNavigation)}
+                        {groups.map(({ label, items }, index) =>
+                            renderGroup(label, items, index === 0),
+                        )}
                     </AppShell.Section>
 
                     {!isMobile && (
@@ -706,24 +681,24 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                             title={t("sidebar.dragToResize")}
                             data-active={sidebarSplitter.activeHandle === 0 || undefined}
                             onDoubleClick={() => {
-                                setCollapsedSaved(false);
+                                setCollapsed(false);
                                 setSidebarWidth(SIDEBAR.default);
                             }}
                         />
                     )}
 
                     <AppShell.Section visibleFrom="sm" pt="sm">
-                        <Group justify={compact ? "center" : "flex-end"}>
+                        <Group justify={railShown ? "center" : "flex-end"}>
                             <Tooltip
                                 label={collapsed ? t("sidebar.expand") : t("sidebar.collapse")}
                                 position="right"
                                 withArrow
                             >
                                 <ActionIcon
-                                    onClick={toggleSidebar}
+                                    onClick={() => setCollapsed(!collapsed)}
                                     variant="subtle"
                                     color="gray"
-                                    size={compact ? 44 : "lg"}
+                                    size={railShown ? 44 : "lg"}
                                     radius="md"
                                     aria-label={
                                         collapsed ? t("sidebar.expand") : t("sidebar.collapse")

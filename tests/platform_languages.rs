@@ -64,7 +64,7 @@ async fn platform_admins_add_languages_with_a_new_code(app: Application) -> lara
     for code in ["dv", "en", "dhivehi", "dv_mv"] {
         add(json!({ "code": code, "name": "Another", "native_name": "Another", "direction": "ltr" }))
             .await
-            .assert_status(422)
+            .assert_unprocessable()
             .assert_invalid(&["code"]);
     }
 

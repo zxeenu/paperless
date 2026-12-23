@@ -1,6 +1,7 @@
 use app::features;
 use app::http::middleware::alert_server_errors::within_the_hours_limit;
-use app::models::{Tenant, TenantUser, User};
+use app::models::{Tenant, User};
+use app::testing::member_of;
 use laravel::http::client;
 use laravel::testing::prelude::*;
 use laravel::{db, feature};
@@ -22,12 +23,7 @@ fn with_ops_group() -> Application {
 
 async fn member() -> laravel::Result<(Tenant, User)> {
     let tenant = Tenant::factory().create().await?;
-    let user = User::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
+    let user = member_of(&tenant).await?;
 
     Ok((tenant, user))
 }
@@ -48,13 +44,13 @@ async fn a_server_error_tells_the_ops_group_once_an_hour(app: Application) -> la
         .header("Host", &tenant.domain)
         .acting_as(&user)
         .await;
-    response.assert_status(500);
+    response.assert_internal_server_error();
     let request_id = response.header("x-request-id").expect("a request id").to_string();
     app.get("/folders")
         .header("Host", &tenant.domain)
         .acting_as(&user)
         .await
-        .assert_status(500);
+        .assert_internal_server_error();
 
     http.assert_sent_count(1);
     http.assert_sent(|request| {
@@ -89,7 +85,7 @@ async fn an_outage_sends_at_most_five_alerts_an_hour(app: Application) -> larave
         .header("Host", &tenant.domain)
         .acting_as(&user)
         .await
-        .assert_status(500);
+        .assert_internal_server_error();
 
     http.assert_sent_count(0);
 
@@ -139,7 +135,7 @@ async fn a_panic_tells_the_ops_group(app: Application) -> laravel::Result<()> {
     feature::fake(features::telegram, true);
     feature::fake(features::ops_telegram, true);
 
-    app.get("/a-panic").await.assert_status(500);
+    app.get("/a-panic").await.assert_internal_server_error();
 
     http.assert_sent_count(1);
     http.assert_sent(|request| {
@@ -168,7 +164,7 @@ async fn alerts_still_go_out_once_an_hour_without_the_database_cache(app: Applic
             .header("Host", &tenant.domain)
             .acting_as(&user)
             .await
-            .assert_status(500);
+            .assert_internal_server_error();
     }
 
     http.assert_sent_count(1);

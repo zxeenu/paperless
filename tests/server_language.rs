@@ -2,28 +2,14 @@
 #![allow(clippy::disallowed_methods)]
 
 use app::i18n;
-use app::models::{
-    NotificationChannel, NotificationDelivery, NotificationType, PermissionName, Tenant, TenantUser, User,
-};
+use app::models::{NotificationChannel, NotificationDelivery, NotificationType, PermissionName, Tenant};
 use app::notifications::{Notification, NotificationEmail, notify, outbox};
-use app::testing::grant;
+use app::testing::member_with;
 use laravel::mail;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
 const PLATFORM: &str = "platform.paperless.test";
-
-async fn member_of(tenant: &Tenant, permission: PermissionName) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-    grant(tenant.id, &user, permission).await?;
-
-    Ok(user)
-}
 
 fn dhivehi(key: &str) -> &'static str {
     i18n::message("dv", key).expect("the message has Dhivehi")
@@ -32,7 +18,7 @@ fn dhivehi(key: &str) -> &'static str {
 #[laravel::test]
 async fn messages_come_back_in_the_language_the_page_is_shown_in(app: Application) -> laravel::Result<()> {
     let acme = Tenant::factory().create().await?;
-    let manager = member_of(&acme, PermissionName::ManageGroups).await?;
+    let manager = member_with(&acme, &[PermissionName::ManageGroups]).await?;
 
     let created = app
         .post("/groups")
@@ -64,7 +50,7 @@ async fn messages_come_back_in_the_language_the_page_is_shown_in(app: Applicatio
 #[laravel::test]
 async fn field_errors_come_back_in_the_language_the_page_is_shown_in(app: Application) -> laravel::Result<()> {
     let acme = Tenant::factory().create().await?;
-    let manager = member_of(&acme, PermissionName::ManageGroups).await?;
+    let manager = member_with(&acme, &[PermissionName::ManageGroups]).await?;
     let required = i18n::translate(
         "dv",
         "validation.required",
@@ -87,10 +73,9 @@ async fn field_errors_come_back_in_the_language_the_page_is_shown_in(app: Applic
         .header("Host", &acme.domain)
         .acting_as(&manager)
         .cookie("language", "dv")
-        .header("Accept", "application/json")
         .json(json!({ "member_ids": [], "sharer_ids": [] }))
         .await;
-    answer.assert_status(422);
+    answer.assert_unprocessable();
     let body: serde_json::Value = answer.json();
     assert_eq!(body["errors"]["name"][0], json!(required));
     assert_eq!(body["message"], json!(required));
@@ -147,7 +132,7 @@ async fn an_organization_on_the_platforms_domain_answers_in_the_chosen_language(
 #[laravel::test]
 async fn notifications_are_written_in_the_organizations_notification_language(app: Application) -> laravel::Result<()> {
     let acme = Tenant::factory().create().await?;
-    let manager = member_of(&acme, PermissionName::ManageOrganization).await?;
+    let manager = member_with(&acme, &[PermissionName::ManageOrganization]).await?;
     let notification = || Notification {
         r#type: NotificationType::SignatureRequested,
         title: app::text!("notifications.wasntUploaded2", filename = "scan.pdf"),

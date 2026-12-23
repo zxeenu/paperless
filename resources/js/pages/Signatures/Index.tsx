@@ -43,7 +43,7 @@ import SignaturePad from "@/components/SignaturePad";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import i18n from "@/i18n";
-import { api } from "@/lib/api";
+import { api, JSON_HEADERS } from "@/lib/api";
 import { downloadDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
 import { checkImageSize, imageSizeLimit } from "@/lib/images";
@@ -300,7 +300,7 @@ async function uploadSignature(file: File) {
 
     // Storage takes exactly this many bytes: the upload link is signed for the size.
     const { data: upload, error } = await api.POST("/signatures/upload/start", {
-        headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
+        headers: JSON_HEADERS,
         body: { size_bytes: file.size },
     });
 

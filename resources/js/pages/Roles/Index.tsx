@@ -32,7 +32,11 @@ import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
 import { EnglishText } from "@/components/EnglishText";
 import PageHeader from "@/components/PageHeader";
-import { PermissionBadges, PermissionLabel } from "@/components/PermissionLabel";
+import {
+    PermissionBadges,
+    PermissionChecklist,
+    PermissionLabel,
+} from "@/components/PermissionLabel";
 import i18n from "@/i18n";
 import { confirm } from "@/lib/confirm";
 import { url } from "@/lib/url";
@@ -91,24 +95,14 @@ function RoleForm({
                     onChange={(event) => form.setData("description", event.currentTarget.value)}
                     error={form.errors.description}
                 />
-                <Checkbox.Group
+                <PermissionChecklist
                     label={t("index.permissions")}
                     description={t("index.everyoneHoldingTheRole")}
+                    permissions={permissions}
                     value={form.data.permissions}
-                    onChange={(value) => form.setData("permissions", value as Role["permissions"])}
+                    onChange={(value) => form.setData("permissions", value)}
                     error={form.errors.permissions}
-                >
-                    <Stack gap="xs" mt="xs">
-                        {permissions.map((permission) => (
-                            <Checkbox
-                                key={permission.name}
-                                value={permission.name}
-                                label={<PermissionLabel permission={permission} />}
-                                description={<EnglishText>{permission.description}</EnglishText>}
-                            />
-                        ))}
-                    </Stack>
-                </Checkbox.Group>
+                />
                 {role && (
                     <Switch
                         label={t("index.active")}

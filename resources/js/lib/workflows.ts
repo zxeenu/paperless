@@ -1,6 +1,6 @@
 import { router } from "@inertiajs/react";
 import i18n from "@/i18n";
-import { api } from "@/lib/api";
+import { api, JSON_HEADERS } from "@/lib/api";
 import { confirm } from "@/lib/confirm";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
@@ -61,7 +61,7 @@ export async function startWorkflow(workflow: { id: string; subject: string }): 
 
     const { data, error } = await api.POST("/workflows/{document_workflow}/start", {
         params: { path: { document_workflow: workflow.id } },
-        headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
+        headers: JSON_HEADERS,
     });
 
     if (error || !data) {

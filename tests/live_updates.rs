@@ -1,5 +1,6 @@
 use app::live_updates;
 use app::models::{Tenant, TenantUser, User};
+use app::testing::member_of;
 use laravel::http::client;
 use laravel::testing::prelude::*;
 
@@ -7,12 +8,8 @@ const PLATFORM: &str = "platform.paperless.test";
 
 /// Signing subscriptions and closing connections both need Reverb.
 fn app_with_reverb() -> Application {
-    app::testing::configure()
+    app::testing::configure_with_reverb()
         .with_envs([
-            ("BROADCAST_CONNECTION", "reverb"),
-            ("REVERB_APP_ID", "paperless-test"),
-            ("REVERB_APP_KEY", "paperless-test-key"),
-            ("REVERB_APP_SECRET", "paperless-test-secret"),
             ("REVERB_HOST", "reverb.test"),
             ("REVERB_PORT", "8080"),
             ("REVERB_SCHEME", "http"),
@@ -22,17 +19,6 @@ fn app_with_reverb() -> Application {
 
 fn subscribe(channel: String) -> serde_json::Value {
     json!({ "socket_id": "1234.5678", "channel_name": channel })
-}
-
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
 }
 
 /// Whether a request asked Reverb to close `user`'s connections, signed with the app's key.
@@ -152,10 +138,9 @@ async fn impersonating_hears_only_the_organization_it_started_in(app: Applicatio
     let tenant = Tenant::factory().create().await?;
     let elsewhere = Tenant::factory().create().await?;
     let impersonator = member_of(&tenant).await?;
-    let member = member_of(&tenant).await?;
-    TenantUser::factory()
-        .for_tenant(elsewhere.id)
-        .for_user(member.id)
+    let member = User::factory()
+        .member_of(tenant.id)
+        .member_of(elsewhere.id)
         .create()
         .await?;
     let listen = |channel: String| {

@@ -40,7 +40,7 @@ type RoleAssignment = TenantAccess["roles"][number];
 type PermissionAssignment = TenantAccess["permissions"][number];
 
 /** Where the manager sends its changes, which differs between a tenant and the platform. */
-export type AccessRoutes = {
+type AccessRoutes = {
     assignRole: string;
     grantPermission: string;
     roleAssignment: (id: string) => string;

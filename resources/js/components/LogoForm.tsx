@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import FileDropZone from "@/components/FileDropZone";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import i18n from "@/i18n";
-import { api } from "@/lib/api";
+import { api, JSON_HEADERS } from "@/lib/api";
 import { checkImageSize, imageSizeLimit } from "@/lib/images";
 import { url } from "@/lib/url";
 
@@ -28,8 +28,6 @@ const PROCESSING_TIMEOUT_MS = 30_000;
 
 type UploadState = "idle" | "uploading" | "processing";
 
-const jsonHeaders = { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" };
-
 /** Asks for somewhere to upload the logo, then sends it straight to storage. */
 async function uploadLogo(file: File, tenantId: string | undefined) {
     // Checked here for a quick answer; the server checks the file's contents either way.
@@ -44,10 +42,10 @@ async function uploadLogo(file: File, tenantId: string | undefined) {
     const { data: upload, error } = tenantId
         ? await api.POST("/platform/tenants/{tenant}/logo", {
               params: { path: { tenant: tenantId } },
-              headers: jsonHeaders,
+              headers: JSON_HEADERS,
               body,
           })
-        : await api.POST("/organization/logo", { headers: jsonHeaders, body });
+        : await api.POST("/organization/logo", { headers: JSON_HEADERS, body });
 
     if (error || !upload) {
         const message = (error as { message?: unknown } | undefined)?.message;

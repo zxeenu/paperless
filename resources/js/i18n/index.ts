@@ -205,6 +205,9 @@ function loadThaanaFont() {
 // constants above, which it reads.
 if (import.meta.env.DEV && typeof document !== "undefined" && language === "dv") loadThaanaFont();
 
+/** Thaana's letters and vowel signs. */
+export const THAANA_LETTERS = /[\u0780-\u07BF]/;
+
 /**
  * The mark a translation starts with in a right-to-left language: right to left when its own words
  * are Thaana, left to right when it's only the values put into it (a calendar's "Name: Workflow"), so
@@ -212,7 +215,7 @@ if (import.meta.env.DEV && typeof document !== "undefined" && language === "dv")
  */
 function leadingMark(value: string) {
     const ownWords = value.replace(/\u2068[^\u2069]*\u2069/g, "");
-    if (/[\u0780-\u07BF]/.test(ownWords)) return "\u200F";
+    if (THAANA_LETTERS.test(ownWords)) return "\u200F";
     return /[A-Za-z]/.test(value) ? "\u200E" : "";
 }
 

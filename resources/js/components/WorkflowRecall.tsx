@@ -1,4 +1,4 @@
-import { router } from "@inertiajs/react";
+import { router, useForm } from "@inertiajs/react";
 import { Alert, Button, Group, Modal, Stack, Text, Textarea } from "@mantine/core";
 import { IconArrowBackUp, IconCheck, IconX } from "@tabler/icons-react";
 import { useState } from "react";
@@ -15,22 +15,18 @@ export function RecallButton({ workflow }: { workflow: Workflow }) {
     const { t } = useTranslation("workflows");
 
     const [open, setOpen] = useState(false);
-    const [reason, setReason] = useState("");
-    const [sending, setSending] = useState(false);
+    const form = useForm({ reason: "" });
 
     function submit() {
-        router.post(
+        form.post(
             url.POST("/workflows/{document_workflow}/recalls", {
                 params: { path: { document_workflow: workflow.id } },
             }),
-            { reason },
             {
                 preserveScroll: true,
-                onStart: () => setSending(true),
-                onFinish: () => setSending(false),
                 onSuccess: () => {
                     setOpen(false);
-                    setReason("");
+                    form.reset();
                 },
             },
         );
@@ -64,8 +60,8 @@ export function RecallButton({ workflow }: { workflow: Workflow }) {
                         minRows={3}
                         maxLength={1000}
                         required
-                        value={reason}
-                        onChange={(event) => setReason(event.currentTarget.value)}
+                        value={form.data.reason}
+                        onChange={(event) => form.setData("reason", event.currentTarget.value)}
                     />
                     <Group justify="flex-end">
                         <Button variant="default" onClick={() => setOpen(false)}>
@@ -73,8 +69,8 @@ export function RecallButton({ workflow }: { workflow: Workflow }) {
                         </Button>
                         <Button
                             color="grape"
-                            loading={sending}
-                            disabled={reason.trim() === ""}
+                            loading={form.processing}
+                            disabled={form.data.reason.trim() === ""}
                             onClick={submit}
                         >
                             {t("workflowRecall.recallWorkflow")}
@@ -89,22 +85,17 @@ export function RecallButton({ workflow }: { workflow: Workflow }) {
 function DecideRecall({ recall }: { recall: Recall }) {
     const { t } = useTranslation("workflows");
 
-    const [decision, setDecision] = useState<"approve" | "refuse" | null>(null);
-    const [comment, setComment] = useState("");
-    const [sending, setSending] = useState(false);
+    const form = useForm({ decision: null as "approve" | "refuse" | null, comment: "" });
+    const { decision } = form.data;
+    const setDecision = (next: typeof decision) => form.setData("decision", next);
 
     function submit() {
-        router.put(
+        form.transform(({ decision, comment }) => ({ decision, comment: comment.trim() || null }));
+        form.put(
             url.PUT("/workflow-recalls/{document_workflow_recall}", {
                 params: { path: { document_workflow_recall: recall.id } },
             }),
-            { decision, comment: comment.trim() || null },
-            {
-                preserveScroll: true,
-                onStart: () => setSending(true),
-                onFinish: () => setSending(false),
-                onSuccess: () => setDecision(null),
-            },
+            { preserveScroll: true, onSuccess: () => setDecision(null) },
         );
     }
 
@@ -151,8 +142,8 @@ function DecideRecall({ recall }: { recall: Recall }) {
                         autosize
                         minRows={2}
                         maxLength={1000}
-                        value={comment}
-                        onChange={(event) => setComment(event.currentTarget.value)}
+                        value={form.data.comment}
+                        onChange={(event) => form.setData("comment", event.currentTarget.value)}
                     />
                     <Group justify="flex-end">
                         <Button variant="default" onClick={() => setDecision(null)}>
@@ -160,7 +151,7 @@ function DecideRecall({ recall }: { recall: Recall }) {
                         </Button>
                         <Button
                             color={decision === "approve" ? "grape" : "red"}
-                            loading={sending}
+                            loading={form.processing}
                             onClick={submit}
                         >
                             {decision === "approve"

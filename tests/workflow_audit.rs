@@ -1,27 +1,10 @@
 // Tests read what's stored directly, across organizations, to check it.
 #![allow(clippy::disallowed_methods)]
 
-use app::models::{
-    Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowParticipant, Tenant, TenantUser, User,
-};
+use app::models::{Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowParticipant, Tenant, User};
 use laravel::db::sqlx::types::uuid::Uuid;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
-
-async fn member_of(tenant: &Tenant, name: &str) -> laravel::Result<User> {
-    let name = name.to_string();
-    let user = User::factory()
-        .state(move |user, _| user.name(name.clone()))
-        .create()
-        .await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
 
 async fn entries(workflow_id: Uuid, action: &str) -> laravel::Result<Vec<DocumentWorkflowAuditLog>> {
     DocumentWorkflowAuditLog::query()
@@ -46,10 +29,26 @@ struct Draft {
 /// A draft created the way the builder creates one: Ada reviews, then Grace approves.
 async fn draft(app: &Application) -> laravel::Result<Draft> {
     let tenant = Tenant::factory().create().await?;
-    let owner = member_of(&tenant, "Olive Owner").await?;
-    let ada = member_of(&tenant, "Ada Lovelace").await?;
-    let grace = member_of(&tenant, "Grace Hopper").await?;
-    let alan = member_of(&tenant, "Alan Turing").await?;
+    let owner = User::factory()
+        .named("Olive Owner")
+        .member_of(tenant.id)
+        .create()
+        .await?;
+    let ada = User::factory()
+        .named("Ada Lovelace")
+        .member_of(tenant.id)
+        .create()
+        .await?;
+    let grace = User::factory()
+        .named("Grace Hopper")
+        .member_of(tenant.id)
+        .create()
+        .await?;
+    let alan = User::factory()
+        .named("Alan Turing")
+        .member_of(tenant.id)
+        .create()
+        .await?;
     let document = Document::factory()
         .for_tenant(tenant.id)
         .uploaded_by(owner.id)

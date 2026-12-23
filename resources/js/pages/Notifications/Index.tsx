@@ -12,6 +12,7 @@ import {
 } from "@mantine/core";
 import { IconBell, IconChecks } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import ListFooter from "@/components/ListFooter";
 import { InboxEntry, type InboxItem, markNotificationsRead } from "@/components/NotificationBell";
 import PageHeader from "@/components/PageHeader";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
@@ -146,18 +147,12 @@ export default function NotificationsIndex(props: PageProps) {
                 </Paper>
             )}
 
-            {props.last_page > 1 && (
-                <Group justify="space-between">
-                    <Text size="sm" c="dimmed">
-                        {t("index.notifications", { count: props.total })}
-                    </Text>
-                    <Pagination
-                        total={props.last_page}
-                        value={props.current_page}
-                        onChange={(page) => visit({ page })}
-                    />
-                </Group>
-            )}
+            <ListFooter
+                label={t("index.notifications", { count: props.total })}
+                page={props.current_page}
+                lastPage={props.last_page}
+                onChange={(page) => visit({ page })}
+            />
         </Stack>
     );
 }

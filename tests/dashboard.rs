@@ -1,25 +1,12 @@
 use app::models::{
-    AuditActorType, Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, ParticipantStatus, Tenant, TenantUser, User, WorkflowLevelStatus, WorkflowStatus,
+    Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
+    ParticipantStatus, Tenant, User, WorkflowStatus,
 };
 use laravel::db;
 use laravel::db::sqlx::types::uuid;
-use laravel::model::create;
 use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
 use laravel::time::ZonedDateTime;
-
-async fn member_named(tenant: &Tenant, name: &'static str) -> laravel::Result<User> {
-    let user = User::factory().state(move |user, _| user.name(name)).create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
 
 async fn document_of(tenant: &Tenant, uploader: &User, filename: &'static str) -> laravel::Result<Document> {
     Document::factory()
@@ -47,11 +34,7 @@ async fn running_workflow(
         .await?;
     let level = DocumentWorkflowLevel::factory()
         .for_(DocumentWorkflowLevel::document_workflow, &workflow)
-        .state(|level, _| {
-            level
-                .status(WorkflowLevelStatus::Active)
-                .activated_at(Some(laravel::now()))
-        })
+        .active()
         .create()
         .await?;
     DocumentWorkflowParticipant::factory()
@@ -87,8 +70,8 @@ fn dashboard(app: &Application, tenant: &Tenant, user: &User) -> TestRequest {
 #[laravel::test]
 async fn the_dashboard_counts_what_needs_the_users_attention(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let me = member_named(&tenant, "Ada").await?;
-    let colleague = member_named(&tenant, "Grace").await?;
+    let me = User::factory().named("Ada").member_of(tenant.id).create().await?;
+    let colleague = User::factory().named("Grace").member_of(tenant.id).create().await?;
 
     // Waiting for my signature, started by a colleague.
     running_workflow(&tenant, &colleague, &me, "Lease approval").await?;
@@ -130,25 +113,19 @@ async fn the_dashboard_counts_what_needs_the_users_attention(app: Application) -
 #[laravel::test]
 async fn the_dashboard_shows_activity_on_the_users_workflows(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let me = member_named(&tenant, "Ada").await?;
-    let colleague = member_named(&tenant, "Grace").await?;
-    let outsider = member_named(&tenant, "Linus").await?;
+    let me = User::factory().named("Ada").member_of(tenant.id).create().await?;
+    let colleague = User::factory().named("Grace").member_of(tenant.id).create().await?;
+    let outsider = User::factory().named("Linus").member_of(tenant.id).create().await?;
 
     let signing = running_workflow(&tenant, &colleague, &me, "Lease approval").await?;
     let unrelated = running_workflow(&tenant, &colleague, &outsider, "Payroll").await?;
 
     let log = |workflow: &DocumentWorkflow, action: &'static str, user: &User, impersonator: Option<uuid::Uuid>| {
-        create!(DocumentWorkflowAuditLog {
-            document_workflow_id: workflow.id,
-            tenant_id: workflow.tenant_id,
-            actor_type: AuditActorType::User,
-            user_id: Some(user.id),
-            impersonator_id: impersonator,
-            action: action,
-            subject_type: None::<String>,
-            subject_id: None::<uuid::Uuid>,
-            metadata: None::<serde_json::Value>,
-        })
+        DocumentWorkflowAuditLog::factory()
+            .for_(DocumentWorkflowAuditLog::document_workflow, workflow)
+            .for_(DocumentWorkflowAuditLog::user, user)
+            .state(move |log, _| log.action(action).impersonator_id(impersonator))
+            .create()
     };
 
     log(&signing, "workflow.started", &colleague, Some(outsider.id)).await?;

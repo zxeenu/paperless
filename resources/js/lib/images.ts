@@ -16,7 +16,7 @@ export function imageSizeLimit() {
 }
 
 /** Whether an image of this size is within the limits. */
-export function fitsImageLimits(width: number, height: number) {
+function fitsImageLimits(width: number, height: number) {
     return (
         width <= MAX_IMAGE_SIDE && height <= MAX_IMAGE_SIDE && width * height <= MAX_IMAGE_PIXELS
     );

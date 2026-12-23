@@ -3,7 +3,7 @@
 
 use app::{
     config::{domains::Domains, rustfs::RustFs},
-    models::{User, document::Document, tenant::Tenant, tenant_user::TenantUser},
+    models::{User, document::Document, tenant::Tenant},
 };
 use laravel::{storage, testing::prelude::*};
 
@@ -24,20 +24,11 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
     let pdf_content = app::testing::pdf();
 
     // Set up two tenants and a user belonging to both.
-    let user = User::factory().create().await?;
-
     let tenant_a = Tenant::factory().create().await?;
     let tenant_b = Tenant::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant_a.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant_b.id)
-        .for_user(user.id)
+    let user = User::factory()
+        .member_of(tenant_a.id)
+        .member_of(tenant_b.id)
         .create()
         .await?;
 

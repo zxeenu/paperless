@@ -13,13 +13,14 @@ import {
     Text,
     TextInput,
 } from "@mantine/core";
-import { useDebouncedCallback } from "@mantine/hooks";
 import { IconBan, IconSearch, IconShieldStar, IconUsers } from "@tabler/icons-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import ListFooter from "@/components/ListFooter";
 import PageHeader from "@/components/PageHeader";
+import { useSearchField } from "@/hooks/use-search-field";
 import { formatDate } from "@/lib/format";
-import { url } from "@/lib/url";
+import { url, visitFiltered } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["PlatformUsersPageProps"];
@@ -28,24 +29,15 @@ export default function PlatformUsersIndex(props: PageProps) {
     const { t } = useTranslation("platform");
 
     const { filters } = props;
-    const [search, setSearch] = useState(filters.search);
+    const search = useSearchField(filters.search, (term) => visit({ search: term }));
 
     function visit(next: { search?: string; tenant_id?: string | null; page?: number }) {
-        const term = (next.search ?? search).trim();
-        const tenantId = next.tenant_id === undefined ? filters.tenant_id : next.tenant_id;
-
-        router.get(
-            url.GET("/platform/users"),
-            {
-                ...(term ? { search: term } : {}),
-                ...(tenantId ? { tenant_id: tenantId } : {}),
-                ...(next.page && next.page > 1 ? { page: next.page } : {}),
-            },
-            { preserveState: true, preserveScroll: true, replace: true },
-        );
+        visitFiltered(url.GET("/platform/users"), {
+            search: (next.search ?? search.value).trim(),
+            tenant_id: next.tenant_id === undefined ? filters.tenant_id : next.tenant_id,
+            page: next.page,
+        });
     }
-
-    const searchLater = useDebouncedCallback((term: string) => visit({ search: term }), 300);
 
     return (
         <Stack gap="lg">
@@ -71,11 +63,7 @@ export default function PlatformUsersIndex(props: PageProps) {
                 <TextInput
                     placeholder={t("index.searchByNameOr")}
                     leftSection={<IconSearch size={16} />}
-                    value={search}
-                    onChange={(event) => {
-                        setSearch(event.currentTarget.value);
-                        searchLater(event.currentTarget.value);
-                    }}
+                    {...search}
                     w={{ base: "100%", sm: 280 }}
                     aria-label={t("index.searchUsers")}
                 />
@@ -170,18 +158,13 @@ export default function PlatformUsersIndex(props: PageProps) {
                 )}
             </Paper>
 
-            <Group justify="space-between" align="center">
-                <Text size="xs" c="dimmed">
-                    {t("index.userCount", { count: props.total })}
-                </Text>
-                <Pagination
-                    value={props.current_page}
-                    total={props.last_page}
-                    onChange={(page) => visit({ page })}
-                    disabled={props.last_page <= 1}
-                    size="sm"
-                />
-            </Group>
+            <ListFooter
+                label={t("index.userCount", { count: props.total })}
+                page={props.current_page}
+                lastPage={props.last_page}
+                onChange={(page) => visit({ page })}
+                always
+            />
         </Stack>
     );
 }

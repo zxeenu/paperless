@@ -1,21 +1,11 @@
 // Tests read what's stored directly, across organizations, to check it.
 #![allow(clippy::disallowed_methods)]
 
-use app::models::{Permission, PermissionAssignment, PermissionName, Role, RoleAssignment, Tenant, TenantUser, User};
+use app::models::{Permission, PermissionAssignment, PermissionName, Role, RoleAssignment, Tenant, User};
 use app::testing::{allow, grant};
 use laravel::testing::prelude::*;
 use laravel::time::{Dates, ToSpan};
 use serde_json::json;
-
-async fn member_of(tenant: &Tenant, user: User) -> laravel::Result<User> {
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
 
 #[laravel::test]
 async fn the_profile_shows_the_users_details_and_where_each_ability_comes_from(
@@ -23,8 +13,11 @@ async fn the_profile_shows_the_users_details_and_where_each_ability_comes_from(
 ) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let elsewhere = Tenant::factory().create().await?;
-    let user = member_of(&tenant, User::factory().create().await?).await?;
-    member_of(&elsewhere, user.clone()).await?;
+    let user = User::factory()
+        .member_of(tenant.id)
+        .member_of(elsewhere.id)
+        .create()
+        .await?;
     allow(tenant.id, &PermissionName::ALL).await?;
 
     let role = Role::factory().for_tenant(tenant.id).create().await?;
@@ -77,7 +70,7 @@ async fn the_profile_shows_the_users_details_and_where_each_ability_comes_from(
 #[laravel::test]
 async fn the_profile_marks_platform_admins_abilities(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let admin = member_of(&tenant, User::factory().admin().create().await?).await?;
+    let admin = User::factory().admin().member_of(tenant.id).create().await?;
 
     app.get("/profile")
         .header("Host", &tenant.domain)

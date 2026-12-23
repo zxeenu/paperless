@@ -7,7 +7,10 @@ import NotificationPreview from "./NotificationPreview";
 type Previews = components["schemas"]["NotificationPreviews"];
 
 const api = vi.hoisted(() => ({ GET: vi.fn() }));
-vi.mock("@/lib/api", () => ({ api }));
+vi.mock("@/lib/api", async (original) => ({
+    ...(await original<typeof import("@/lib/api")>()),
+    api,
+}));
 
 const preview = (overrides: Partial<Previews["previews"][number]> = {}) => ({
     language: "en",

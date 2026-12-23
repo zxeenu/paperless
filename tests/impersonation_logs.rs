@@ -1,4 +1,4 @@
-use app::models::{ImpersonationLog, PermissionName, Tenant, TenantUser, User};
+use app::models::{ImpersonationLog, PermissionName, Tenant, User};
 use app::testing::grant;
 use laravel::db;
 use laravel::db::sqlx::types::uuid;
@@ -6,18 +6,6 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 
 const PLATFORM: &str = "platform.paperless.test";
-
-async fn member_of(tenant: &Tenant, name: &'static str) -> laravel::Result<User> {
-    let user = User::factory().state(move |user, _| user.name(name)).create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
 
 async fn log(
     tenant_id: Option<uuid::Uuid>,
@@ -44,10 +32,10 @@ async fn log(
 #[laravel::test]
 async fn viewers_see_their_organizations_impersonation_logs(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let viewer = member_of(&tenant, "Ada").await?;
+    let viewer = User::factory().named("Ada").member_of(tenant.id).create().await?;
     grant(tenant.id, &viewer, PermissionName::ViewImpersonationLogs).await?;
-    let support = member_of(&tenant, "Grace").await?;
-    let customer = member_of(&tenant, "Linus").await?;
+    let support = User::factory().named("Grace").member_of(tenant.id).create().await?;
+    let customer = User::factory().named("Linus").member_of(tenant.id).create().await?;
     log(Some(tenant.id), &support, &customer, "/documents").await?;
     let latest = log(Some(tenant.id), &support, &customer, "/workflows").await?;
     log(Some(tenant.id), &viewer, &support, "/signatures").await?;
@@ -107,7 +95,7 @@ async fn viewers_see_their_organizations_impersonation_logs(app: Application) ->
 #[laravel::test]
 async fn organization_logs_need_their_permission(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let member = member_of(&tenant, "Ada").await?;
+    let member = User::factory().named("Ada").member_of(tenant.id).create().await?;
     // Impersonating doesn't let you see the logs.
     grant(tenant.id, &member, PermissionName::ImpersonateUsers).await?;
 
@@ -125,8 +113,8 @@ async fn platform_admins_see_every_impersonation_log(app: Application) -> larave
     let admin = User::factory().admin().create().await?;
     let acme = Tenant::factory().create().await?;
     let globex = Tenant::factory().create().await?;
-    let ada = member_of(&acme, "Ada").await?;
-    let grace = member_of(&globex, "Grace").await?;
+    let ada = User::factory().named("Ada").member_of(acme.id).create().await?;
+    let grace = User::factory().named("Grace").member_of(globex.id).create().await?;
     let in_acme = log(Some(acme.id), &admin, &ada, "/documents").await?;
     log(Some(globex.id), &admin, &grace, "/documents").await?;
     log(None, &admin, &grace, "/platform/users").await?;
@@ -159,7 +147,7 @@ async fn platform_admins_see_every_impersonation_log(app: Application) -> larave
 #[laravel::test]
 async fn the_platform_logs_are_for_platform_admins_only(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let member = member_of(&tenant, "Ada").await?;
+    let member = User::factory().named("Ada").member_of(tenant.id).create().await?;
     grant(tenant.id, &member, PermissionName::ViewImpersonationLogs).await?;
 
     app.get("/platform/impersonation-logs")

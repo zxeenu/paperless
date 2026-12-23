@@ -4,24 +4,13 @@
 use app::events::notifications::InboxNotificationArrived;
 use app::models::{
     DeliveryStatus, NotificationChannel, NotificationDelivery, NotificationType, PermissionName,
-    PlatformNotificationSetting, Rule, SettingLevel, SkipReason, Tenant, TenantUser, User, UserRole,
+    PlatformNotificationSetting, Rule, SettingLevel, SkipReason, Tenant, User, UserRole,
 };
 use app::notifications::{Notification, NotificationEmail, notify, outbox};
-use app::testing::grant;
+use app::testing::{grant, member_of, member_with};
 use laravel::testing::prelude::*;
 use laravel::{broadcast, mail};
 use serde_json::json;
-
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
 
 fn signature_requested() -> Notification {
     Notification {
@@ -98,8 +87,7 @@ async fn each_level_decides_unless_the_one_above_allows_no_changes(app: Applicat
     let _mail = mail::fake();
     let _broadcasts = broadcast::fake();
     let tenant = Tenant::factory().create().await?;
-    let admin = member_of(&tenant).await?;
-    grant(tenant.id, &admin, PermissionName::ManageNotifications).await?;
+    let admin = member_with(&tenant, &[PermissionName::ManageNotifications]).await?;
     let member = member_of(&tenant).await?;
     let email = "/organization/notification-settings/signature_requested/email";
     let my_email = "/settings/notifications/signature_requested/email";
@@ -132,7 +120,7 @@ async fn each_level_decides_unless_the_one_above_allows_no_changes(app: Applicat
     );
     put(&member, my_email, json!({ "enabled": false }))
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     app.get("/settings")
         .header("Host", &tenant.domain)
@@ -162,7 +150,7 @@ async fn each_level_decides_unless_the_one_above_allows_no_changes(app: Applicat
     assert_eq!(skipped.skipped_by, Some(SettingLevel::Platform));
     put(&admin, email, json!({ "enabled": true, "overridable": true }))
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     // Unknown notifications and channels aren't there.
     put(
@@ -180,8 +168,7 @@ async fn each_level_decides_unless_the_one_above_allows_no_changes(app: Applicat
 async fn only_permitted_members_manage_the_organizations_notifications(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let member = member_of(&tenant).await?;
-    let admin = member_of(&tenant).await?;
-    grant(tenant.id, &admin, PermissionName::ManageNotifications).await?;
+    let admin = member_with(&tenant, &[PermissionName::ManageNotifications]).await?;
 
     app.get("/organization/notifications")
         .header("Host", &tenant.domain)
@@ -485,15 +472,7 @@ async fn nothing_reaches_someone_outside_the_organization(_app: Application) -> 
 async fn platform_admins_send_themselves_a_test_in_every_language(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let tenant = Tenant::factory().create().await?;
-    let admin = User::factory()
-        .state(|user, _| user.role(UserRole::PlatformAdmin))
-        .create()
-        .await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(admin.id)
-        .create()
-        .await?;
+    let admin = User::factory().admin().member_of(tenant.id).create().await?;
     let elsewhere = Tenant::factory().create().await?;
     let platform = laravel::config()
         .section::<app::config::domains::Domains>()
@@ -557,15 +536,7 @@ async fn platform_admins_test_one_type_in_the_languages_and_channels_they_choose
     app: Application,
 ) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let admin = User::factory()
-        .state(|user, _| user.role(UserRole::PlatformAdmin))
-        .create()
-        .await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(admin.id)
-        .create()
-        .await?;
+    let admin = User::factory().admin().member_of(tenant.id).create().await?;
     let platform = laravel::config()
         .section::<app::config::domains::Domains>()
         .platform
@@ -612,8 +583,7 @@ async fn platform_admins_test_one_type_in_the_languages_and_channels_they_choose
 async fn notifications_are_previewed_on_every_channel_in_every_language(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let member = member_of(&tenant).await?;
-    let admin = member_of(&tenant).await?;
-    grant(tenant.id, &admin, PermissionName::ManageNotifications).await?;
+    let admin = member_with(&tenant, &[PermissionName::ManageNotifications]).await?;
 
     app.get("/organization/notification-previews/workflow_rejected")
         .header("Host", &tenant.domain)

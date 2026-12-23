@@ -117,7 +117,6 @@
     },
     "workflowSignatoryChanges": {
         "searchByNameOr": "Search by name or email",
-        "searching": "Searching…",
         "nobodyFound": "Nobody found",
         "remove": "Remove {{name}}?",
         "theyReTheLast": "They're the last one {{name}} waits for, so choose someone to sign in their place.",
@@ -136,7 +135,6 @@
         "member": "Member",
         "cancel": "Cancel",
         "add": "Add",
-        "couldNotLoadMembers": "Could not load members.",
         "removing": "{{name}} won't be asked to sign {{level}}, and their signature boxes are removed. Decisions already made stay."
     },
     "recallApprovalForm": {

@@ -11,7 +11,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ink, muted, solidButton } from "@/components/Brand";
-import { api } from "@/lib/api";
+import { api, JSON_HEADERS } from "@/lib/api";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
@@ -44,7 +44,7 @@ export default function RegistrationOrganizationForm({
         queryFn: async () => {
             const { data: result, error } = await api.GET("/register/subdomain", {
                 params: { query: { name } },
-                headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
+                headers: JSON_HEADERS,
             });
             if (error || !result) throw new Error(t("organization.couldnTCheckThe"));
 

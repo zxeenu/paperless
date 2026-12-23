@@ -142,9 +142,7 @@
         "remove": "Remove",
         "theirTurnNow": "Their turn now",
         "youCanTChange": "You can't change this workflow's signatories, so it will wait on them.",
-        "couldNotLoadMembers": "Could not load members.",
         "leaveThemInPlace": "Leave them in place",
-        "searching": "Searching…",
         "noMembersFound": "No members found",
         "stillHasToSign_one": "{{name}} still has to sign a running workflow. Choose who signs in their place.",
         "stillHasToSign_other": "{{name}} still has to sign {{count}} running workflows. Choose who signs in their place.",
@@ -153,11 +151,7 @@
     },
     "userLog": {
         "nothingHasBeenRecorded": "Nothing has been recorded for {{name}} yet.",
-        "when": "When",
-        "what": "What",
-        "by": "By",
         "where": "Where",
-        "impersonatedBy": "impersonated by {{impersonatorName}}",
         "theirAccount": "Their account",
         "title": "{{name}}'s log"
     },

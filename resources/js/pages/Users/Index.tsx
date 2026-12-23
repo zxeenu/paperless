@@ -15,7 +15,6 @@ import {
     Text,
     TextInput,
 } from "@mantine/core";
-import { useDebouncedCallback } from "@mantine/hooks";
 import {
     IconBell,
     IconHistory,
@@ -30,14 +29,16 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
 import Invitations from "@/components/Invitations";
+import ListFooter from "@/components/ListFooter";
 import PageHeader from "@/components/PageHeader";
 import { PasswordLink } from "@/components/PasswordLink";
 import RemoveMemberModal from "@/components/RemoveMemberModal";
 import UsersTabs from "@/components/UsersTabs";
+import { useSearchField } from "@/hooks/use-search-field";
 import i18n from "@/i18n";
 import { confirm } from "@/lib/confirm";
 import { formatDate } from "@/lib/format";
-import { url } from "@/lib/url";
+import { url, visitFiltered } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["UsersPageProps"];
@@ -173,7 +174,7 @@ export default function UsersIndex(props: PageProps) {
     const { t } = useTranslation("users");
 
     const { filters } = props;
-    const [search, setSearch] = useState(filters.search);
+    const search = useSearchField(filters.search, (term) => visit({ search: term }));
     const [adding, setAdding] = useState(false);
     const [removing, setRemoving] = useState<User | null>(null);
 
@@ -256,19 +257,11 @@ export default function UsersIndex(props: PageProps) {
         props.can_view_notifications;
 
     function visit(next: { search?: string; page?: number }) {
-        const term = (next.search ?? search).trim();
-
-        router.get(
-            url.GET("/users"),
-            {
-                ...(term ? { search: term } : {}),
-                ...(next.page && next.page > 1 ? { page: next.page } : {}),
-            },
-            { preserveState: true, preserveScroll: true, replace: true },
-        );
+        visitFiltered(url.GET("/users"), {
+            search: (next.search ?? search.value).trim(),
+            page: next.page,
+        });
     }
-
-    const searchLater = useDebouncedCallback((term: string) => visit({ search: term }), 300);
 
     return (
         <Stack gap="lg">
@@ -293,11 +286,7 @@ export default function UsersIndex(props: PageProps) {
                 <TextInput
                     placeholder={t("index.searchByNameOr")}
                     leftSection={<IconSearch size={16} />}
-                    value={search}
-                    onChange={(event) => {
-                        setSearch(event.currentTarget.value);
-                        searchLater(event.currentTarget.value);
-                    }}
+                    {...search}
                     w={{ base: "100%", sm: 280 }}
                     aria-label={t("index.searchUsers")}
                 />
@@ -396,18 +385,13 @@ export default function UsersIndex(props: PageProps) {
                 </>
             )}
 
-            <Group justify="space-between" align="center">
-                <Text size="xs" c="dimmed">
-                    {t("count", { count: props.total })}
-                </Text>
-                <Pagination
-                    size="sm"
-                    value={props.current_page}
-                    total={props.last_page}
-                    onChange={(page) => visit({ page })}
-                    disabled={props.last_page <= 1}
-                />
-            </Group>
+            <ListFooter
+                label={t("count", { count: props.total })}
+                page={props.current_page}
+                lastPage={props.last_page}
+                onChange={(page) => visit({ page })}
+                always
+            />
 
             <Modal opened={adding} onClose={() => setAdding(false)} title={t("index.addUser")}>
                 <AddUserForm onDone={() => setAdding(false)} />

@@ -2,26 +2,15 @@
 #![allow(clippy::disallowed_methods)]
 
 use app::models::{PermissionName, Role, RoleAssignment, Tenant, TenantUser, User};
-use app::testing::{allow, grant};
-use laravel::testing::TestRequest;
+use app::testing::{OnTenant, allow, grant, member_of};
 use laravel::testing::prelude::*;
 use serde_json::json;
 
 const PLATFORM: &str = "platform.paperless.test";
 
-async fn member_of(tenant: &Tenant, user: User) -> laravel::Result<User> {
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
-
 /// A member holding the organization's Admin role, which grants everything.
 async fn org_admin(tenant: &Tenant, admin_role: &Role) -> laravel::Result<User> {
-    let user = member_of(tenant, User::factory().create().await?).await?;
+    let user = member_of(tenant).await?;
     admin_role.ensure_assigned(user.id).await?;
 
     Ok(user)
@@ -35,45 +24,27 @@ async fn assignment(role: &Role, user: &User) -> laravel::Result<RoleAssignment>
         .expect("the role is assigned"))
 }
 
-fn on(app: &Application, method: &str, path: String, tenant: &Tenant, user: &User) -> TestRequest {
-    let request = match method {
-        "PATCH" => app.patch(path),
-        "DELETE" => app.delete(path),
-        _ => app.get(path),
-    };
-
-    request.header("Host", &tenant.domain).acting_as(user)
-}
-
 #[laravel::test]
 async fn protected_roles_cant_be_changed_or_deleted(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     allow(tenant.id, &PermissionName::ALL).await?;
     let admin_role = Role::ensure_admin(tenant.id).await?;
-    let platform_admin = member_of(&tenant, User::factory().admin().create().await?).await?;
+    let platform_admin = User::factory().admin().member_of(tenant.id).create().await?;
     grant(tenant.id, &platform_admin, PermissionName::ManageRoles).await?;
 
     assert!(admin_role.protected);
 
-    on(
-        &app,
-        "PATCH",
-        format!("/roles/{}", admin_role.id),
-        &tenant,
-        &platform_admin,
-    )
-    .json(json!({ "name": "Owners", "permissions": [], "active": true }))
-    .await
-    .assert_status(409);
-    on(
-        &app,
-        "DELETE",
-        format!("/roles/{}", admin_role.id),
-        &tenant,
-        &platform_admin,
-    )
-    .await
-    .assert_status(409);
+    app.patch(format!("/roles/{}", admin_role.id))
+        .on(&tenant)
+        .acting_as(&platform_admin)
+        .json(json!({ "name": "Owners", "permissions": [], "active": true }))
+        .await
+        .assert_conflict();
+    app.delete(format!("/roles/{}", admin_role.id))
+        .on(&tenant)
+        .acting_as(&platform_admin)
+        .await
+        .assert_conflict();
 
     let admin_role = Role::find_or_fail(admin_role.id).await?;
     assert_eq!(admin_role.name, Role::ADMIN);
@@ -90,48 +61,32 @@ async fn the_last_admin_keeps_the_role(app: Application) -> laravel::Result<()> 
     let admin_role = Role::ensure_admin(tenant.id).await?;
     let ada = org_admin(&tenant, &admin_role).await?;
     // Platform admins hold the role everywhere, but aren't the organization's own admins.
-    let platform_admin = member_of(&tenant, User::factory().admin().create().await?).await?;
+    let platform_admin = User::factory().admin().member_of(tenant.id).create().await?;
     admin_role.ensure_assigned(platform_admin.id).await?;
     let adas = assignment(&admin_role, &ada).await?;
 
-    on(
-        &app,
-        "PATCH",
-        format!("/role-assignments/{}", adas.id),
-        &tenant,
-        &platform_admin,
-    )
-    .json(json!({ "active": false }))
-    .await
-    .assert_status(409);
-    on(
-        &app,
-        "PATCH",
-        format!("/role-assignments/{}", adas.id),
-        &tenant,
-        &platform_admin,
-    )
-    .json(json!({ "active": true, "expires_at": "2099-01-01T00:00:00Z" }))
-    .await
-    .assert_status(409);
-    on(
-        &app,
-        "DELETE",
-        format!("/role-assignments/{}", adas.id),
-        &tenant,
-        &platform_admin,
-    )
-    .await
-    .assert_status(409);
-    on(
-        &app,
-        "DELETE",
-        format!("/users/{}/membership", ada.id),
-        &tenant,
-        &platform_admin,
-    )
-    .await
-    .assert_status(409);
+    app.patch(format!("/role-assignments/{}", adas.id))
+        .on(&tenant)
+        .acting_as(&platform_admin)
+        .json(json!({ "active": false }))
+        .await
+        .assert_conflict();
+    app.patch(format!("/role-assignments/{}", adas.id))
+        .on(&tenant)
+        .acting_as(&platform_admin)
+        .json(json!({ "active": true, "expires_at": "2099-01-01T00:00:00Z" }))
+        .await
+        .assert_conflict();
+    app.delete(format!("/role-assignments/{}", adas.id))
+        .on(&tenant)
+        .acting_as(&platform_admin)
+        .await
+        .assert_conflict();
+    app.delete(format!("/users/{}/membership", ada.id))
+        .on(&tenant)
+        .acting_as(&platform_admin)
+        .await
+        .assert_conflict();
     app.delete(format!(
         "/platform/memberships/{}",
         TenantUser::query()
@@ -144,7 +99,7 @@ async fn the_last_admin_keeps_the_role(app: Application) -> laravel::Result<()> 
     .header("Host", PLATFORM)
     .acting_as(&platform_admin)
     .await
-    .assert_status(409);
+    .assert_conflict();
 
     let adas = assignment(&admin_role, &ada).await?;
     assert!(adas.deactivated_at.is_none() && adas.deleted_at.is_none() && adas.expires_at.is_none());
@@ -153,25 +108,17 @@ async fn the_last_admin_keeps_the_role(app: Application) -> laravel::Result<()> 
     // With a second admin, either may step down.
     org_admin(&tenant, &admin_role).await?;
 
-    on(
-        &app,
-        "PATCH",
-        format!("/role-assignments/{}", adas.id),
-        &tenant,
-        &platform_admin,
-    )
-    .json(json!({ "active": false }))
-    .await
-    .assert_redirect();
-    on(
-        &app,
-        "DELETE",
-        format!("/users/{}/membership", ada.id),
-        &tenant,
-        &platform_admin,
-    )
-    .await
-    .assert_redirect();
+    app.patch(format!("/role-assignments/{}", adas.id))
+        .on(&tenant)
+        .acting_as(&platform_admin)
+        .json(json!({ "active": false }))
+        .await
+        .assert_redirect();
+    app.delete(format!("/users/{}/membership", ada.id))
+        .on(&tenant)
+        .acting_as(&platform_admin)
+        .await
+        .assert_redirect();
 
     Ok(())
 }
@@ -184,7 +131,7 @@ async fn copies_of_a_protected_role_are_ordinary_roles(app: Application) -> lara
     let ada = org_admin(&tenant, &admin_role).await?;
 
     app.post(format!("/roles/{}/copies", admin_role.id))
-        .header("Host", &tenant.domain)
+        .on(&tenant)
         .acting_as(&ada)
         .json(json!({}))
         .await
@@ -206,26 +153,26 @@ async fn platform_admins_protect_and_unprotect_roles(app: Application) -> larave
     allow(tenant.id, &PermissionName::ALL).await?;
     let admin_role = Role::ensure_admin(tenant.id).await?;
     let manager = org_admin(&tenant, &admin_role).await?;
-    let platform_admin = member_of(&tenant, User::factory().admin().create().await?).await?;
+    let platform_admin = User::factory().admin().member_of(tenant.id).create().await?;
     let role = Role::factory().for_tenant(tenant.id).create().await?;
     let rename = |name: &'static str| {
         app.patch(format!("/roles/{}", role.id))
-            .header("Host", &tenant.domain)
+            .on(&tenant)
             .acting_as(&manager)
             .json(json!({ "name": name, "permissions": [] }))
     };
 
     app.post(format!("/roles/{}/protection", role.id))
-        .header("Host", &tenant.domain)
+        .on(&tenant)
         .acting_as(&platform_admin)
         .await
         .assert_redirect();
 
     assert!(Role::find_or_fail(role.id).await?.protected);
-    rename("Renamed").await.assert_status(409);
+    rename("Renamed").await.assert_conflict();
 
     app.get("/roles")
-        .header("Host", &tenant.domain)
+        .on(&tenant)
         .acting_as(&platform_admin)
         .await
         .assert_ok()
@@ -233,7 +180,7 @@ async fn platform_admins_protect_and_unprotect_roles(app: Application) -> larave
         .equals("can_protect", true);
 
     app.delete(format!("/roles/{}/protection", role.id))
-        .header("Host", &tenant.domain)
+        .on(&tenant)
         .acting_as(&platform_admin)
         .await
         .assert_redirect();
@@ -243,7 +190,7 @@ async fn platform_admins_protect_and_unprotect_roles(app: Application) -> larave
 
     // The Admin role too: the organization may then change it.
     app.delete(format!("/roles/{}/protection", admin_role.id))
-        .header("Host", &tenant.domain)
+        .on(&tenant)
         .acting_as(&platform_admin)
         .await
         .assert_redirect();
@@ -262,18 +209,18 @@ async fn only_platform_admins_protect_roles(app: Application) -> laravel::Result
     let role = Role::factory().for_tenant(tenant.id).create().await?;
 
     app.post(format!("/roles/{}/protection", role.id))
-        .header("Host", &tenant.domain)
+        .on(&tenant)
         .acting_as(&manager)
         .await
         .assert_forbidden();
     app.delete(format!("/roles/{}/protection", admin_role.id))
-        .header("Host", &tenant.domain)
+        .on(&tenant)
         .acting_as(&manager)
         .await
         .assert_forbidden();
 
     app.get("/roles")
-        .header("Host", &tenant.domain)
+        .on(&tenant)
         .acting_as(&manager)
         .await
         .assert_ok()
@@ -289,7 +236,7 @@ async fn only_platform_admins_protect_roles(app: Application) -> laravel::Result
 #[laravel::test]
 async fn deactivated_roles_cant_be_protected(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let platform_admin = member_of(&tenant, User::factory().admin().create().await?).await?;
+    let platform_admin = User::factory().admin().member_of(tenant.id).create().await?;
     let role = Role::factory()
         .for_tenant(tenant.id)
         .state(|role, _| role.deactivated_at(Some(laravel::now().timestamp())))
@@ -297,10 +244,10 @@ async fn deactivated_roles_cant_be_protected(app: Application) -> laravel::Resul
         .await?;
 
     app.post(format!("/roles/{}/protection", role.id))
-        .header("Host", &tenant.domain)
+        .on(&tenant)
         .acting_as(&platform_admin)
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     assert!(!Role::find_or_fail(role.id).await?.protected);
 
@@ -336,10 +283,12 @@ async fn platform_admins_protect_roles_from_the_organizations_page(app: Applicat
         .assert_redirect();
 
     assert!(Role::find_or_fail(role.id).await?.protected);
-    on(&app, "PATCH", format!("/roles/{}", role.id), &tenant, &manager)
+    app.patch(format!("/roles/{}", role.id))
+        .on(&tenant)
+        .acting_as(&manager)
         .json(json!({ "name": "Renamed", "permissions": [] }))
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     app.delete(format!("/platform/roles/{}/protection", role.id))
         .header("Host", PLATFORM)

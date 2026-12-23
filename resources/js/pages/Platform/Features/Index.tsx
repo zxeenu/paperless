@@ -21,21 +21,12 @@ import { Trans, useTranslation } from "react-i18next";
 import { EnglishText } from "@/components/EnglishText";
 import PageHeader from "@/components/PageHeader";
 import i18n from "@/i18n";
+import { describeChange } from "@/lib/features";
 import { formatDate } from "@/lib/format";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["PlatformFeaturesPageProps"];
-type LastChange = components["schemas"]["LastChange"];
-
-function describeChange(change: LastChange | null | undefined) {
-    if (!change) return i18n.t("platform:index.neverSwitched");
-
-    return i18n.t("platform:index.switched", {
-        at: formatDate(change.at),
-        by: change.by_name ?? i18n.t("platform:index.theConsole"),
-    });
-}
 
 /** A switch that saves as soon as it's flipped, and waits for the server before moving again. */
 function FeatureSwitch({ path, active, label }: { path: string; active: boolean; label: string }) {

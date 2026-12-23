@@ -3,14 +3,13 @@
 
 use app::events::workflows::WorkflowApproved;
 use app::models::{
-    Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
+    Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
     DocumentWorkflowParticipant, NotificationDelivery, NotificationType, ParticipantStatus, PermissionName, Tenant,
-    TenantUser, User, UserSignatureDocument, WorkflowLevelStatus, WorkflowStatus,
+    TenantUser, User, WorkflowLevelStatus, WorkflowStatus,
 };
-use app::testing::grant;
+use app::testing::{grant, save_signature, signatory};
 use laravel::db::sqlx::types::uuid::Uuid;
 use laravel::event;
-use laravel::http::StatusCode;
 use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -28,48 +27,12 @@ struct Running {
     last: User,
 }
 
+/// A member who has saved a signature.
 async fn member_of(tenant: &Tenant, name: &str) -> laravel::Result<User> {
-    let name = name.to_string();
-    let user = User::factory()
-        .state(move |user, _| user.name(name.clone()))
-        .create()
-        .await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    let image = Document::factory()
-        .for_tenant(tenant.id)
-        .state(|document, _| {
-            document
-                .kind(DocumentKind::Signature)
-                .sha256(Some("signature-hash".to_string()))
-        })
-        .create()
-        .await?;
-    UserSignatureDocument::factory()
-        .for_(UserSignatureDocument::document, &image)
-        .for_(UserSignatureDocument::user, &user)
-        .create()
-        .await?;
+    let user = User::factory().named(name).member_of(tenant.id).create().await?;
+    save_signature(tenant, &user).await?;
 
     Ok(user)
-}
-
-async fn signatory(level: &DocumentWorkflowLevel, user: &User) -> laravel::Result<()> {
-    let participant = DocumentWorkflowParticipant::factory()
-        .for_(DocumentWorkflowParticipant::document_workflow_level, level)
-        .for_(DocumentWorkflowParticipant::user, user)
-        .create()
-        .await?;
-    DocumentWorkflowField::factory()
-        .for_(DocumentWorkflowField::document_workflow_participant, &participant)
-        .create()
-        .await?;
-
-    Ok(())
 }
 
 async fn running_workflow() -> laravel::Result<Running> {
@@ -156,7 +119,6 @@ fn add(app: &Application, running: &Running, by: &User, level: i16, user: &User)
 fn approve(app: &Application, running: &Running, user: &User) -> TestRequest {
     app.post(format!("/workflows/{}/decision", running.workflow.id))
         .header("Host", &running.tenant.domain)
-        .header("Accept", "application/json")
         .acting_as(user)
         .json(json!({ "decision": "approve" }))
 }
@@ -270,7 +232,7 @@ async fn the_last_one_a_level_waits_for_is_replaced_not_removed(app: Application
     let second = participant(&running, &running.second).await?;
     remove(&app, &running, &running.admin, second.id)
         .await
-        .assert_status(StatusCode::CONFLICT);
+        .assert_conflict();
     assert!(participant(&running, &running.second).await?.deleted_at.is_none());
 
     replace(&app, &running, &running.admin, second.id, &newcomer)
@@ -301,9 +263,7 @@ async fn nobody_finishes_a_workflow_by_removing_its_last_signatory(app: Applicat
 
     // Eve never got boxes, but she's the last one level 2 waits for.
     let eve = participant(&running, &extra).await?;
-    remove(&app, &running, &running.admin, eve.id)
-        .await
-        .assert_status(StatusCode::CONFLICT);
+    remove(&app, &running, &running.admin, eve.id).await.assert_conflict();
 
     let workflow = DocumentWorkflow::find_or_fail(running.workflow.id).await?;
     assert_eq!(workflow.status, WorkflowStatus::Pending);
@@ -360,13 +320,9 @@ async fn decided_signatories_and_a_levels_only_one_stay(app: Application) -> lar
     approve(&app, &running, &running.first).await.assert_ok();
 
     let first = participant(&running, &running.first).await?;
-    remove(&app, &running, &running.admin, first.id)
-        .await
-        .assert_status(StatusCode::CONFLICT);
+    remove(&app, &running, &running.admin, first.id).await.assert_conflict();
     let last = participant(&running, &running.last).await?;
-    remove(&app, &running, &running.admin, last.id)
-        .await
-        .assert_status(StatusCode::CONFLICT);
+    remove(&app, &running, &running.admin, last.id).await.assert_conflict();
 
     assert_eq!(
         participant(&running, &running.first).await?.status,
@@ -394,9 +350,7 @@ async fn someone_added_signs_once_their_boxes_are_placed(app: Application) -> la
         [format!("Nia New <{}>", newcomer.email), "Level 1".to_string()]
     );
 
-    approve(&app, &running, &newcomer)
-        .await
-        .assert_status(StatusCode::CONFLICT);
+    approve(&app, &running, &newcomer).await.assert_conflict();
 
     let _disk = laravel::storage::fake("s3")?;
     app.get(format!("/workflows/{}/signature-placement", running.workflow.id))
@@ -429,13 +383,9 @@ async fn someone_added_signs_once_their_boxes_are_placed(app: Application) -> la
                 "page": 1, "x": 0.5, "y": 0.8, "width": 0.25, "height": 0.06, "rotation": 0,
             }] }))
     };
-    place(&running.first, joined.id)
-        .await
-        .assert_status(StatusCode::CONFLICT);
+    place(&running.first, joined.id).await.assert_conflict();
     let first = participant(&running, &running.first).await?;
-    place(&running.owner, first.id)
-        .await
-        .assert_status(StatusCode::UNPROCESSABLE_ENTITY);
+    place(&running.owner, first.id).await.assert_unprocessable();
     place(&running.owner, joined.id)
         .await
         .assert_ok()
@@ -443,9 +393,7 @@ async fn someone_added_signs_once_their_boxes_are_placed(app: Application) -> la
     assert_eq!(DocumentWorkflowField::query().count().await?, 4);
 
     // Saved boxes are final.
-    place(&running.owner, joined.id)
-        .await
-        .assert_status(StatusCode::CONFLICT);
+    place(&running.owner, joined.id).await.assert_conflict();
     assert_eq!(DocumentWorkflowField::query().count().await?, 4);
 
     approve(&app, &running, &newcomer).await.assert_ok();
@@ -465,13 +413,13 @@ async fn only_members_not_already_signing_join_levels_that_havent_finished(app: 
 
     add(&app, &running, &running.admin, 1, &outsider)
         .await
-        .assert_status(StatusCode::UNPROCESSABLE_ENTITY);
+        .assert_unprocessable();
     add(&app, &running, &running.admin, 2, &running.first)
         .await
-        .assert_status(StatusCode::CONFLICT);
+        .assert_conflict();
     add(&app, &running, &running.admin, 3, &newcomer)
         .await
-        .assert_status(StatusCode::UNPROCESSABLE_ENTITY);
+        .assert_unprocessable();
 
     // Someone in a later level is told they were added, not asked to sign yet.
     add(&app, &running, &running.admin, 2, &newcomer)
@@ -483,9 +431,7 @@ async fn only_members_not_already_signing_join_levels_that_havent_finished(app: 
     let late = member_of(&running.tenant, "Lou Late").await?;
     approve(&app, &running, &running.first).await.assert_ok();
     approve(&app, &running, &running.second).await.assert_ok();
-    add(&app, &running, &running.admin, 1, &late)
-        .await
-        .assert_status(StatusCode::CONFLICT);
+    add(&app, &running, &running.admin, 1, &late).await.assert_conflict();
 
     Ok(())
 }
@@ -522,7 +468,7 @@ async fn signatories_change_only_while_it_runs(app: Application) -> laravel::Res
 
     add(&app, &running, &running.admin, 1, &newcomer)
         .await
-        .assert_status(StatusCode::CONFLICT);
+        .assert_conflict();
 
     Ok(())
 }
@@ -590,7 +536,7 @@ async fn the_creator_places_boxes_for_someone_added_to_a_later_level(app: Applic
         .header("Host", &running.tenant.domain)
         .acting_as(&running.owner)
         .await
-        .assert_status(StatusCode::CONFLICT);
+        .assert_conflict();
 
     Ok(())
 }
@@ -882,11 +828,9 @@ async fn the_approvals_page_offers_changes_where_the_actions_allow_them(app: App
     let newcomer = member_of(&running.tenant, "Nia New").await?;
     add(&app, &running, &running.admin, 1, &newcomer)
         .await
-        .assert_status(StatusCode::CONFLICT);
+        .assert_conflict();
     let first = participant(&running, &running.first).await?;
-    remove(&app, &running, &running.admin, first.id)
-        .await
-        .assert_status(StatusCode::CONFLICT);
+    remove(&app, &running, &running.admin, first.id).await.assert_conflict();
 
     Ok(())
 }

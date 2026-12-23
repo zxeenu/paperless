@@ -4,9 +4,10 @@
 use app::features;
 use app::models::{
     DeliveryStatus, NotificationChannel, NotificationDelivery, NotificationType, SkipReason, TelegramAccount,
-    TelegramConnection, Tenant, TenantUser, User,
+    TelegramConnection, Tenant, User,
 };
 use app::notifications::{Notification, notify, outbox};
+use app::testing::member_of;
 use laravel::feature::{self, HasFeatures as _};
 use laravel::http::client;
 use laravel::model::create;
@@ -23,17 +24,6 @@ fn with_bot() -> Application {
             ("TELEGRAM_BOT_USERNAME", "paperless_ops_bot"),
         ])
         .create()
-}
-
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
 }
 
 /// What the bot saw: `username` pressing Start through the link carrying `start_token`.

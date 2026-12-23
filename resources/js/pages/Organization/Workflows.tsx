@@ -1,46 +1,44 @@
-import { Link, router } from "@inertiajs/react";
 import {
-    Anchor,
     Box,
     EmptyState,
     Group,
     Pagination,
     Paper,
     ScrollArea,
-    SegmentedControl,
     Select,
     Stack,
     Table,
     Text,
     TextInput,
 } from "@mantine/core";
-import { useDebouncedCallback } from "@mantine/hooks";
 import {
     IconDownload,
     IconFileCertificate,
-    IconFileText,
     IconGalaxy,
     IconListCheck,
     IconSearch,
     IconTrash,
 } from "@tabler/icons-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
+import ListFooter from "@/components/ListFooter";
 import OwnerCell from "@/components/OwnerCell";
 import PageHeader from "@/components/PageHeader";
 import {
     DeadlineBadge,
     OverdueToggle,
+    WorkflowName,
     WorkflowSortSelect,
     WorkflowStatusBadge,
+    WorkflowStatusFilter,
     WorkflowTypeBadge,
 } from "@/components/WorkflowBadges";
 import WorkflowProgress from "@/components/WorkflowProgress";
+import { useSearchField } from "@/hooks/use-search-field";
 import { downloadDocument, downloadSignedDocument } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
-import { url } from "@/lib/url";
-import { discardWorkflow, WORKFLOW_STATUSES, type WorkflowStatus } from "@/lib/workflows";
+import { url, visitFiltered } from "@/lib/url";
+import { discardWorkflow, type WorkflowStatus } from "@/lib/workflows";
 import type { components } from "@/types/api";
 
 type WorkflowSort = components["schemas"]["WorkflowSort"];
@@ -48,46 +46,11 @@ type WorkflowSort = components["schemas"]["WorkflowSort"];
 type PageProps = components["schemas"]["OrganizationWorkflowsPageProps"];
 type Workflow = PageProps["workflows"][number];
 
-const STATUS_FILTERS: WorkflowStatus[] = [
-    "draft",
-    "pending",
-    "recall_pending",
-    "approved",
-    "rejected",
-    "recalled",
-    "cancelled",
-];
-
-function WorkflowName({ workflow }: { workflow: Workflow }) {
-    return (
-        <Stack gap={2}>
-            <Anchor
-                component={Link}
-                href={url.GET("/workflows/{document_workflow}/approvals", {
-                    params: { path: { document_workflow: workflow.id } },
-                })}
-                size="sm"
-                fw={500}
-                lineClamp={1}
-                c="inherit"
-            >
-                {workflow.name}
-            </Anchor>
-            <Group gap={4} wrap="nowrap">
-                <IconFileText size={14} stroke={1.5} color="gray" />
-                <Text size="xs" c="dimmed" lineClamp={1}>
-                    {workflow.document.original_filename}
-                </Text>
-            </Group>
-        </Stack>
-    );
-}
-
 export default function OrganizationWorkflows(props: PageProps) {
     const { t } = useTranslation("workflows");
 
     const { filters, status_counts: counts } = props;
-    const [search, setSearch] = useState(filters.search);
+    const search = useSearchField(filters.search, (term) => applyFilters({ search: term }));
 
     const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
 
@@ -154,35 +117,18 @@ export default function OrganizationWorkflows(props: PageProps) {
     }) {
         const status = next.status === undefined ? filters.status : next.status;
         const owner = next.owner === undefined ? filters.owner : next.owner;
-        const term = (next.search ?? search).trim();
         const overdue = next.overdue ?? filters.overdue;
         const sort = next.sort ?? filters.sort;
 
-        router.get(
-            url.GET("/organization/workflows"),
-            {
-                ...(status ? { status } : {}),
-                ...(owner ? { owner } : {}),
-                ...(term ? { search: term } : {}),
-                ...(overdue ? { overdue: true } : {}),
-                ...(sort !== "newest" ? { sort } : {}),
-                ...(next.page && next.page > 1 ? { page: next.page } : {}),
-            },
-            { preserveState: true, preserveScroll: true, replace: true },
-        );
+        visitFiltered(url.GET("/organization/workflows"), {
+            status,
+            owner,
+            search: (next.search ?? search.value).trim(),
+            overdue,
+            sort: sort !== "newest" ? sort : null,
+            page: next.page,
+        });
     }
-
-    const searchLater = useDebouncedCallback((term: string) => applyFilters({ search: term }), 300);
-
-    const statusOptions = [
-        { value: "all", label: t("workflows.all", { total }) },
-        ...STATUS_FILTERS.filter((status) => counts[status] > 0 || status === filters.status).map(
-            (status) => ({
-                value: status,
-                label: `${WORKFLOW_STATUSES[status].label} · ${counts[status]}`,
-            }),
-        ),
-    ];
 
     const filtered = Boolean(filters.status || filters.owner || filters.search || filters.overdue);
 
@@ -195,17 +141,12 @@ export default function OrganizationWorkflows(props: PageProps) {
 
             <Group justify="space-between" gap="sm">
                 <Group gap="sm" wrap="nowrap" maw="100%" style={{ minWidth: 0 }}>
-                    <ScrollArea type="never" style={{ minWidth: 0 }}>
-                        <SegmentedControl
-                            value={filters.status ?? "all"}
-                            onChange={(value) =>
-                                applyFilters({
-                                    status: value === "all" ? null : (value as WorkflowStatus),
-                                })
-                            }
-                            data={statusOptions}
-                        />
-                    </ScrollArea>
+                    <WorkflowStatusFilter
+                        counts={counts}
+                        value={filters.status}
+                        allLabel={t("workflows.all", { total })}
+                        onChange={(status) => applyFilters({ status })}
+                    />
                     <OverdueToggle
                         count={props.overdue_count}
                         checked={filters.overdue}
@@ -231,11 +172,7 @@ export default function OrganizationWorkflows(props: PageProps) {
                     <TextInput
                         placeholder={t("workflows.searchByWorkflowOr")}
                         leftSection={<IconSearch size={16} />}
-                        value={search}
-                        onChange={(event) => {
-                            setSearch(event.currentTarget.value);
-                            searchLater(event.currentTarget.value);
-                        }}
+                        {...search}
                         w={{ base: "100%", sm: 260 }}
                         aria-label={t("workflows.searchWorkflows")}
                     />
@@ -354,18 +291,13 @@ export default function OrganizationWorkflows(props: PageProps) {
                 </>
             )}
 
-            <Group justify="space-between" align="center">
-                <Text size="xs" c="dimmed">
-                    {t("count", { count: props.total })}
-                </Text>
-                <Pagination
-                    size="sm"
-                    value={props.current_page}
-                    total={props.last_page}
-                    onChange={(page) => applyFilters({ page })}
-                    disabled={props.last_page <= 1}
-                />
-            </Group>
+            <ListFooter
+                label={t("count", { count: props.total })}
+                page={props.current_page}
+                lastPage={props.last_page}
+                onChange={(page) => applyFilters({ page })}
+                always
+            />
         </Stack>
     );
 }

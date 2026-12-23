@@ -2,38 +2,14 @@
 #![allow(clippy::disallowed_methods)]
 
 use app::models::{Group, GroupMember, GroupShareGrant, PermissionName, Tenant, TenantUser, User};
-use app::testing::grant;
-use laravel::testing::TestRequest;
+use app::testing::{OnTenant, member_of, member_with};
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
-
 async fn group_manager(tenant: &Tenant) -> laravel::Result<User> {
-    let user = member_of(tenant).await?;
-    grant(tenant.id, &user, PermissionName::ManageGroups).await?;
+    let user = member_with(tenant, &[PermissionName::ManageGroups]).await?;
 
     Ok(user)
-}
-
-fn request(app: &Application, method: &str, path: String, tenant: &Tenant, user: &User) -> TestRequest {
-    let request = match method {
-        "POST" => app.post(path),
-        "PATCH" => app.patch(path),
-        "DELETE" => app.delete(path),
-        _ => app.get(path),
-    };
-
-    request.header("Host", &tenant.domain).acting_as(user)
 }
 
 #[laravel::test]
@@ -43,7 +19,9 @@ async fn managers_create_groups_with_members_and_sharers(app: Application) -> la
     let alice = member_of(&tenant).await?;
     let bob = member_of(&tenant).await?;
 
-    request(&app, "POST", "/groups".into(), &tenant, &manager)
+    app.post("/groups")
+        .on(&tenant)
+        .acting_as(&manager)
         .json(json!({
             "name": "HR",
             "description": "Human resources.",
@@ -73,7 +51,9 @@ async fn managers_create_groups_with_members_and_sharers(app: Application) -> la
         [alice.id]
     );
 
-    request(&app, "GET", "/groups".into(), &tenant, &manager)
+    app.get("/groups")
+        .on(&tenant)
+        .acting_as(&manager)
         .await
         .assert_ok()
         .assert_inertia()
@@ -84,7 +64,9 @@ async fn managers_create_groups_with_members_and_sharers(app: Application) -> la
         .has_count("groups.0.sharers", 1);
 
     // Names are unique among the organization's groups.
-    request(&app, "POST", "/groups".into(), &tenant, &manager)
+    app.post("/groups")
+        .on(&tenant)
+        .acting_as(&manager)
         .json(json!({ "name": "HR" }))
         .await
         .assert_unprocessable();
@@ -98,7 +80,9 @@ async fn groups_only_take_members_of_the_organization(app: Application) -> larav
     let manager = group_manager(&tenant).await?;
     let outsider = User::factory().create().await?;
 
-    request(&app, "POST", "/groups".into(), &tenant, &manager)
+    app.post("/groups")
+        .on(&tenant)
+        .acting_as(&manager)
         .json(json!({ "name": "HR", "member_ids": [outsider.id], "sharer_ids": [outsider.id] }))
         .await
         .assert_invalid(&["member_ids", "sharer_ids"]);
@@ -116,7 +100,9 @@ async fn updating_a_group_changes_its_members_and_sharers(app: Application) -> l
     group.sync_members(&[alice.id]).await?;
     group.sync_share_grants(&[alice.id]).await?;
 
-    request(&app, "PATCH", format!("/groups/{}", group.id), &tenant, &manager)
+    app.patch(format!("/groups/{}", group.id))
+        .on(&tenant)
+        .acting_as(&manager)
         .json(json!({ "name": "People", "member_ids": [bob.id], "sharer_ids": [] }))
         .await
         .assert_redirect();
@@ -145,7 +131,9 @@ async fn deleting_a_group_keeps_it_but_hides_it(app: Application) -> laravel::Re
     let manager = group_manager(&tenant).await?;
     let group = Group::factory().for_tenant(tenant.id).named("HR").create().await?;
 
-    request(&app, "DELETE", format!("/groups/{}", group.id), &tenant, &manager)
+    app.delete(format!("/groups/{}", group.id))
+        .on(&tenant)
+        .acting_as(&manager)
         .await
         .assert_redirect();
 
@@ -153,17 +141,23 @@ async fn deleting_a_group_keeps_it_but_hides_it(app: Application) -> laravel::Re
     assert!(deleted.deleted_at.is_some());
     assert_eq!(deleted.deleted_by_user_id, Some(manager.id));
 
-    request(&app, "GET", "/groups".into(), &tenant, &manager)
+    app.get("/groups")
+        .on(&tenant)
+        .acting_as(&manager)
         .await
         .assert_inertia()
         .has_count("groups", 0);
-    request(&app, "PATCH", format!("/groups/{}", group.id), &tenant, &manager)
+    app.patch(format!("/groups/{}", group.id))
+        .on(&tenant)
+        .acting_as(&manager)
         .json(json!({ "name": "HR" }))
         .await
         .assert_not_found();
 
     // Its name is free again.
-    request(&app, "POST", "/groups".into(), &tenant, &manager)
+    app.post("/groups")
+        .on(&tenant)
+        .acting_as(&manager)
         .json(json!({ "name": "HR" }))
         .await
         .assert_redirect();
@@ -177,25 +171,35 @@ async fn groups_need_the_manage_groups_permission(app: Application) -> laravel::
     let member = member_of(&tenant).await?;
     let group = Group::factory().for_tenant(tenant.id).create().await?;
 
-    request(&app, "GET", "/groups".into(), &tenant, &member)
+    app.get("/groups")
+        .on(&tenant)
+        .acting_as(&member)
         .await
         .assert_forbidden();
-    request(&app, "POST", "/groups".into(), &tenant, &member)
+    app.post("/groups")
+        .on(&tenant)
+        .acting_as(&member)
         .json(json!({ "name": "HR" }))
         .await
         .assert_forbidden();
-    request(&app, "PATCH", format!("/groups/{}", group.id), &tenant, &member)
+    app.patch(format!("/groups/{}", group.id))
+        .on(&tenant)
+        .acting_as(&member)
         .json(json!({ "name": "HR" }))
         .await
         .assert_forbidden();
-    request(&app, "DELETE", format!("/groups/{}", group.id), &tenant, &member)
+    app.delete(format!("/groups/{}", group.id))
+        .on(&tenant)
+        .acting_as(&member)
         .await
         .assert_forbidden();
 
     // Another organization's groups stay hidden.
     let elsewhere = Tenant::factory().create().await?;
     let manager = group_manager(&elsewhere).await?;
-    request(&app, "PATCH", format!("/groups/{}", group.id), &elsewhere, &manager)
+    app.patch(format!("/groups/{}", group.id))
+        .on(&elsewhere)
+        .acting_as(&manager)
         .json(json!({ "name": "HR" }))
         .await
         .assert_not_found();

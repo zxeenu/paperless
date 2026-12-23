@@ -5,8 +5,8 @@ use app::http::invitations::InvitationEmail;
 use app::models::{
     Document, PermissionName, Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User, UserCreationRequest,
 };
-use app::testing::accept_last_invitation;
 use app::testing::grant;
+use app::testing::{accept_last_invitation, member_of};
 use laravel::mail;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -211,17 +211,12 @@ async fn only_empty_organizations_can_be_deleted(app: Application) -> laravel::R
     };
 
     let with_member = Tenant::factory().create().await?;
-    let member = User::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(with_member.id)
-        .for_user(member.id)
-        .create()
-        .await?;
-    delete(&with_member).await.assert_status(409);
+    let _member = member_of(&with_member).await?;
+    delete(&with_member).await.assert_conflict();
 
     let with_documents = Tenant::factory().create().await?;
     Document::factory().for_tenant(with_documents.id).create().await?;
-    delete(&with_documents).await.assert_status(409);
+    delete(&with_documents).await.assert_conflict();
 
     // Roles, grants and allowances go with it.
     let empty = Tenant::factory().create().await?;

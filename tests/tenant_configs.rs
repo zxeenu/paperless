@@ -1,31 +1,12 @@
-use app::models::{ConfigKey, Document, DynamicTenantConfig, PermissionName, Tenant, TenantUser, User};
-use app::testing::grant;
+use app::models::{ConfigKey, Document, DynamicTenantConfig, PermissionName, Tenant};
+use app::testing::{member_of, member_with};
 use laravel::testing::prelude::*;
 use serde_json::json;
-
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
-
-async fn manager_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = member_of(tenant).await?;
-    grant(tenant.id, &user, PermissionName::ManageOrganization).await?;
-
-    Ok(user)
-}
 
 #[laravel::test]
 async fn managers_set_values_of_each_type(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let manager = manager_of(&tenant).await?;
+    let manager = member_with(&tenant, &[PermissionName::ManageOrganization]).await?;
     let put = |key: &str, value: serde_json::Value| {
         app.put(format!("/organization/configs/{key}"))
             .header("Host", &tenant.domain)
@@ -66,7 +47,7 @@ async fn managers_set_values_of_each_type(app: Application) -> laravel::Result<(
 #[laravel::test]
 async fn values_must_match_the_keys_type(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let manager = manager_of(&tenant).await?;
+    let manager = member_with(&tenant, &[PermissionName::ManageOrganization]).await?;
     let put = |key: &str, value: serde_json::Value| {
         app.put(format!("/organization/configs/{key}"))
             .header("Host", &tenant.domain)
@@ -92,7 +73,7 @@ async fn values_must_match_the_keys_type(app: Application) -> laravel::Result<()
 #[laravel::test]
 async fn resetting_goes_back_to_the_default(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let manager = manager_of(&tenant).await?;
+    let manager = member_with(&tenant, &[PermissionName::ManageOrganization]).await?;
     DynamicTenantConfig::set(tenant.id, ConfigKey::DocumentsPerPage, json!(5), manager.id).await?;
 
     app.delete("/organization/configs/documents.per_page")
@@ -170,7 +151,7 @@ async fn settings_change_the_app(app: Application) -> laravel::Result<()> {
 #[laravel::test]
 async fn the_welcome_message_can_be_emptied(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let manager = manager_of(&tenant).await?;
+    let manager = member_with(&tenant, &[PermissionName::ManageOrganization]).await?;
     let put = |value: &str| {
         app.put("/organization/configs/login.welcome_message")
             .header("Host", &tenant.domain)

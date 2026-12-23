@@ -2,7 +2,10 @@ import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const api = vi.hoisted(() => ({ POST: vi.fn() }));
-vi.mock("@/lib/api", () => ({ api }));
+vi.mock("@/lib/api", async (original) => ({
+    ...(await original<typeof import("@/lib/api")>()),
+    api,
+}));
 
 /** Storage's side of an upload: each request waits until the test answers it. */
 class FakeRequest {

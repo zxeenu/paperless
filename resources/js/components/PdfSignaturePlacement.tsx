@@ -11,7 +11,7 @@ import {
     Toolbar,
     Tooltip,
 } from "@mantine/core";
-import { useDebouncedValue, useMediaQuery } from "@mantine/hooks";
+import { clamp, useDebouncedValue, useMediaQuery } from "@mantine/hooks";
 import {
     IconAlertCircle,
     IconAsterisk,
@@ -53,7 +53,7 @@ import type { components } from "@/types/api";
 
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
-export interface PlacementSignatory {
+interface PlacementSignatory {
     id: string;
     name: string;
 }
@@ -92,7 +92,7 @@ interface PdfSignaturePlacementProps {
     onToggleSignatories?: () => void;
 }
 
-export type BoxType = components["schemas"]["WorkflowFieldType"];
+type BoxType = components["schemas"]["WorkflowFieldType"];
 
 /**
  * The kinds of box a creator places; initials boxes are signature boxes too. A date box prints
@@ -469,15 +469,9 @@ export default function PdfSignaturePlacement({
 
             const { width, height } = newBox;
 
-            const x = Math.max(
-                0,
-                Math.min(1 - width, (position.x - (width * pageWidth) / 2) / pageWidth),
-            );
+            const x = clamp((position.x - (width * pageWidth) / 2) / pageWidth, 0, 1 - width);
 
-            const y = Math.max(
-                0,
-                Math.min(1 - height, (position.y - (height * pageHeight) / 2) / pageHeight),
-            );
+            const y = clamp((position.y - (height * pageHeight) / 2) / pageHeight, 0, 1 - height);
 
             const pages = allPages
                 ? Array.from({ length: pdf?.numPages ?? 0 }, (_, index) => index + 1)
@@ -576,6 +570,13 @@ export default function PdfSignaturePlacement({
         [fields, onFieldsChange],
     );
 
+    function selectField(field: SignatureField) {
+        if (cursorMode !== "select" || field.locked) return;
+
+        setSelectedFieldId(field.id);
+        onSelectedSignatoryChange(field.signatoryId);
+    }
+
     function resizeField(id: string, size: BoxSize) {
         const field = fields.find((item) => item.id === id);
         if (!field) return;
@@ -587,8 +588,8 @@ export default function PdfSignaturePlacement({
         updateField(id, {
             width: size.width,
             height: size.height,
-            x: Math.max(0, Math.min(1 - size.width, centerX - size.width / 2)),
-            y: Math.max(0, Math.min(1 - size.height, centerY - size.height / 2)),
+            x: clamp(centerX - size.width / 2, 0, 1 - size.width),
+            y: clamp(centerY - size.height / 2, 0, 1 - size.height),
         });
     }
 
@@ -1192,33 +1193,12 @@ export default function PdfSignaturePlacement({
                                             rotation={field.rotation}
                                             opacity={field.locked ? 0.45 : 1}
                                             draggable={cursorMode === "select" && !field.locked}
-                                            onClick={() => {
-                                                if (cursorMode !== "select" || field.locked) return;
-
-                                                setSelectedFieldId(field.id);
-                                                onSelectedSignatoryChange(field.signatoryId);
-                                            }}
-                                            onTap={() => {
-                                                if (cursorMode !== "select" || field.locked) return;
-
-                                                setSelectedFieldId(field.id);
-                                                onSelectedSignatoryChange(field.signatoryId);
-                                            }}
-                                            onDragStart={() => {
-                                                if (cursorMode !== "select" || field.locked) return;
-
-                                                setSelectedFieldId(field.id);
-                                                onSelectedSignatoryChange(field.signatoryId);
-                                            }}
+                                            onClick={() => selectField(field)}
+                                            onTap={() => selectField(field)}
+                                            onDragStart={() => selectField(field)}
                                             dragBoundFunc={(position) => ({
-                                                x: Math.max(
-                                                    0,
-                                                    Math.min(pageWidth - width, position.x),
-                                                ),
-                                                y: Math.max(
-                                                    0,
-                                                    Math.min(pageHeight - height, position.y),
-                                                ),
+                                                x: clamp(position.x, 0, pageWidth - width),
+                                                y: clamp(position.y, 0, pageHeight - height),
                                             })}
                                             onDragEnd={(event) => {
                                                 updateField(field.id, {
@@ -1231,36 +1211,28 @@ export default function PdfSignaturePlacement({
                                                 const scaleX = node.scaleX();
                                                 const scaleY = node.scaleY();
 
-                                                const nextWidth = Math.max(
+                                                const nextWidth = clamp(
+                                                    (node.width() * scaleX) / pageWidth,
                                                     0.06,
-                                                    Math.min(
-                                                        0.9,
-                                                        (node.width() * scaleX) / pageWidth,
-                                                    ),
+                                                    0.9,
                                                 );
 
-                                                const nextHeight = Math.max(
+                                                const nextHeight = clamp(
+                                                    (node.height() * scaleY) / pageHeight,
                                                     0.04,
-                                                    Math.min(
-                                                        0.3,
-                                                        (node.height() * scaleY) / pageHeight,
-                                                    ),
+                                                    0.3,
                                                 );
 
                                                 updateField(field.id, {
-                                                    x: Math.max(
+                                                    x: clamp(
+                                                        node.x() / pageWidth,
                                                         0,
-                                                        Math.min(
-                                                            1 - nextWidth,
-                                                            node.x() / pageWidth,
-                                                        ),
+                                                        1 - nextWidth,
                                                     ),
-                                                    y: Math.max(
+                                                    y: clamp(
+                                                        node.y() / pageHeight,
                                                         0,
-                                                        Math.min(
-                                                            1 - nextHeight,
-                                                            node.y() / pageHeight,
-                                                        ),
+                                                        1 - nextHeight,
                                                     ),
                                                     width: nextWidth,
                                                     height: nextHeight,
@@ -1288,7 +1260,7 @@ export default function PdfSignaturePlacement({
                                                 height={height}
                                                 align="center"
                                                 verticalAlign="middle"
-                                                fontSize={Math.max(10, Math.min(14, height * 0.28))}
+                                                fontSize={clamp(height * 0.28, 10, 14)}
                                                 fill="#1864ab"
                                                 ellipsis
                                             />
@@ -1302,19 +1274,15 @@ export default function PdfSignaturePlacement({
                                     (() => {
                                         const width = pageWidth * newBox.width;
                                         const height = pageHeight * newBox.height;
-                                        const x = Math.max(
+                                        const x = clamp(
+                                            pointerPosition.x - width / 2,
                                             0,
-                                            Math.min(
-                                                pageWidth - width,
-                                                pointerPosition.x - width / 2,
-                                            ),
+                                            pageWidth - width,
                                         );
-                                        const y = Math.max(
+                                        const y = clamp(
+                                            pointerPosition.y - height / 2,
                                             0,
-                                            Math.min(
-                                                pageHeight - height,
-                                                pointerPosition.y - height / 2,
-                                            ),
+                                            pageHeight - height,
                                         );
                                         const scope =
                                             cursorMode === "add-all"
@@ -1342,10 +1310,7 @@ export default function PdfSignaturePlacement({
                                                     align="center"
                                                     verticalAlign="middle"
                                                     lineHeight={1.25}
-                                                    fontSize={Math.max(
-                                                        9,
-                                                        Math.min(13, height * 0.24),
-                                                    )}
+                                                    fontSize={clamp(height * 0.24, 9, 13)}
                                                     fill="#2b8a3e"
                                                     ellipsis
                                                 />

@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
-export interface ReviewBox {
+interface ReviewBox {
     id: string;
     page: number;
     /** Position and size as fractions of the page. */

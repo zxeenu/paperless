@@ -11,20 +11,10 @@ use app::models::{
     Tenant, TenantOwned, TenantUser, User, WorkflowStatus,
 };
 use app::notifications::{Notification, notify};
-use app::testing::grant;
+use app::testing::{app_with_reverb, grant, member_of};
 use laravel::testing::prelude::*;
 use laravel::{broadcast, mail};
 use serde_json::{Value, json};
-
-async fn member_of(tenant: &Tenant, user: &User) -> laravel::Result<()> {
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(())
-}
 
 async fn holding_everything(tenant: &Tenant, user: &User) -> laravel::Result<()> {
     for name in PermissionName::ALL {
@@ -54,11 +44,8 @@ struct World {
 async fn world() -> laravel::Result<World> {
     let a = Tenant::factory().create().await?;
     let b = Tenant::factory().create().await?;
-    let ada = User::factory().create().await?;
-    let bea = User::factory().create().await?;
-    member_of(&a, &ada).await?;
-    member_of(&b, &ada).await?;
-    member_of(&b, &bea).await?;
+    let ada = User::factory().member_of(a.id).member_of(b.id).create().await?;
+    let bea = member_of(&b).await?;
     holding_everything(&a, &ada).await?;
     holding_everything(&b, &ada).await?;
 
@@ -267,12 +254,7 @@ async fn nothing_of_another_organization_is_reachable_by_id(app: Application) ->
             "PATCH" => app.patch(&path),
             _ => app.delete(&path),
         };
-        let response = request
-            .header("Host", &w.a.domain)
-            .header("Accept", "application/json")
-            .acting_as(&w.ada)
-            .json(body)
-            .await;
+        let response = request.header("Host", &w.a.domain).acting_as(&w.ada).json(body).await;
 
         let status = response.status().as_u16();
         if status != 404 && status != 403 {
@@ -424,23 +406,11 @@ async fn members_of_one_organization_cannot_use_anothers_domain(app: Application
     Ok(())
 }
 
-fn app_with_reverb() -> Application {
-    app::testing::configure()
-        .with_envs([
-            ("BROADCAST_CONNECTION", "reverb"),
-            ("REVERB_APP_ID", "paperless-test"),
-            ("REVERB_APP_KEY", "paperless-test-key"),
-            ("REVERB_APP_SECRET", "paperless-test-secret"),
-        ])
-        .create()
-}
-
 #[laravel::test(app = app_with_reverb)]
 async fn only_members_hear_an_organizations_document_and_workflow_changes(app: Application) -> laravel::Result<()> {
     let a = Tenant::factory().create().await?;
     let b = Tenant::factory().create().await?;
-    let bea = User::factory().create().await?;
-    member_of(&b, &bea).await?;
+    let bea = member_of(&b).await?;
 
     for topic in ["documents", "workflows"] {
         let subscribe = |tenant: &Tenant| {

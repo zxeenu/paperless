@@ -2,9 +2,10 @@
 #![allow(clippy::disallowed_methods)]
 
 use app::jobs::FinishUpload;
+use app::testing::member_of;
 use app::{
     config::{domains::Domains, rustfs::RustFs},
-    models::{User, document::Document, tenant::Tenant, tenant_user::TenantUser},
+    models::{document::Document, tenant::Tenant},
 };
 use laravel::testing::prelude::*;
 use laravel::{Application, queue, storage, str};
@@ -12,14 +13,8 @@ use laravel::{Application, queue, storage, str};
 async fn create_incomplete_document(app: &Application) -> laravel::Result<Document> {
     let _disk = storage::fake("s3").unwrap();
 
-    let user = User::factory().create().await?;
     let tenant = Tenant::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
+    let user = member_of(&tenant).await?;
 
     let filename = format!("{}.pdf", str::uuid());
 
@@ -79,7 +74,7 @@ async fn rustfs_webhook_rejects_missing_authorization(app: Application) -> larav
             "Records": [],
         }))
         .await
-        .assert_status(401);
+        .assert_unauthorized();
 
     Ok(())
 }
@@ -96,7 +91,7 @@ async fn rustfs_webhook_rejects_invalid_authorization(app: Application) -> larav
             "Records": [],
         }))
         .await
-        .assert_status(401);
+        .assert_unauthorized();
 
     Ok(())
 }

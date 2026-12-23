@@ -1,18 +1,7 @@
-use app::models::{PermissionName, Tenant, TenantUser, User};
-use app::testing::grant;
+use app::models::{PermissionName, Tenant, User};
+use app::testing::{grant, member_of};
 use laravel::testing::prelude::*;
 use serde_json::json;
-
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
 
 #[laravel::test]
 async fn organization_managers_set_the_timezone(app: Application) -> laravel::Result<()> {
@@ -24,7 +13,6 @@ async fn organization_managers_set_the_timezone(app: Application) -> laravel::Re
     let update = |user: &User, timezone: &str| {
         app.put("/organization/timezone")
             .header("Host", &tenant.domain)
-            .header("Accept", "application/json")
             .acting_as(user)
             .json(json!({ "timezone": timezone }))
     };
@@ -42,7 +30,7 @@ async fn organization_managers_set_the_timezone(app: Application) -> laravel::Re
     update(&member, "Indian/Maldives").await.assert_forbidden();
     update(&manager, "Mars/Olympus_Mons")
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_invalid(&["timezone"]);
     update(&manager, "Indian/Maldives").await.assert_redirect();
 

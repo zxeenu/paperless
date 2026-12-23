@@ -1,6 +1,5 @@
 import { Link, router } from "@inertiajs/react";
 import {
-    Anchor,
     Box,
     Button,
     Drawer,
@@ -9,18 +8,15 @@ import {
     Pagination,
     Paper,
     ScrollArea,
-    SegmentedControl,
     Stack,
     Table,
     Text,
     TextInput,
     Title,
 } from "@mantine/core";
-import { useDebouncedCallback } from "@mantine/hooks";
 import {
     IconDownload,
     IconFileCertificate,
-    IconFileText,
     IconGalaxy,
     IconInfoCircle,
     IconListCheck,
@@ -30,31 +26,34 @@ import {
     IconTrash,
     IconUpload,
 } from "@tabler/icons-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
+import ListFooter from "@/components/ListFooter";
 import PageHeader from "@/components/PageHeader";
 import {
     DeadlineBadge,
     isOverdue,
     OverdueToggle,
+    WorkflowName,
     WorkflowSortSelect,
     WorkflowStatusBadge,
+    WorkflowStatusFilter,
     WorkflowTypeBadge,
 } from "@/components/WorkflowBadges";
 import WorkflowChanges from "@/components/WorkflowChanges";
 import WorkflowProgress from "@/components/WorkflowProgress";
 import WorkflowProperties from "@/components/WorkflowProperties";
+import { useSearchField } from "@/hooks/use-search-field";
 import i18n from "@/i18n";
-import { api } from "@/lib/api";
+import { api, JSON_HEADERS } from "@/lib/api";
 import { downloadDocument, downloadSignedDocument, UPLOAD_HASH } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
-import { url } from "@/lib/url";
+import { url, visitFiltered } from "@/lib/url";
 import {
     discardWorkflow,
     HAS_WORKFLOW_TYPES,
     startWorkflow,
-    WORKFLOW_STATUSES,
     type WorkflowStatus,
 } from "@/lib/workflows";
 import type { components } from "@/types/api";
@@ -63,17 +62,6 @@ type WorkflowSort = components["schemas"]["WorkflowSort"];
 
 type PageProps = components["schemas"]["WorkflowsPageProps"];
 type Workflow = PageProps["workflows"][number];
-
-// The filter tabs, in the order a workflow moves through them.
-const STATUS_FILTERS: WorkflowStatus[] = [
-    "draft",
-    "pending",
-    "recall_pending",
-    "approved",
-    "rejected",
-    "recalled",
-    "cancelled",
-];
 
 function workflowActions(inspect: (workflow: Workflow) => void): ActionSection<Workflow>[] {
     return [
@@ -191,26 +179,7 @@ function WorkflowRow({
     return (
         <Table.Tr {...rowProps(actions, workflow)}>
             <Table.Td>
-                <Stack gap={2}>
-                    <Anchor
-                        component={Link}
-                        href={url.GET("/workflows/{document_workflow}/approvals", {
-                            params: { path: { document_workflow: workflow.id } },
-                        })}
-                        size="sm"
-                        fw={500}
-                        lineClamp={1}
-                        c="inherit"
-                    >
-                        {workflow.name}
-                    </Anchor>
-                    <Group gap={4} wrap="nowrap">
-                        <IconFileText size={14} stroke={1.5} color="gray" />
-                        <Text size="xs" c="dimmed" lineClamp={1}>
-                            {workflow.document.original_filename}
-                        </Text>
-                    </Group>
-                </Stack>
+                <WorkflowName workflow={workflow} />
             </Table.Td>
             {HAS_WORKFLOW_TYPES && (
                 <Table.Td>
@@ -261,21 +230,7 @@ function MobileWorkflowRow({
             <Stack gap="sm">
                 <Group justify="space-between" align="flex-start" wrap="nowrap">
                     <Box style={{ minWidth: 0 }}>
-                        <Anchor
-                            component={Link}
-                            href={url.GET("/workflows/{document_workflow}/approvals", {
-                                params: { path: { document_workflow: workflow.id } },
-                            })}
-                            size="sm"
-                            fw={500}
-                            lineClamp={2}
-                            c="inherit"
-                        >
-                            {workflow.name}
-                        </Anchor>
-                        <Text size="xs" c="dimmed" lineClamp={1}>
-                            {workflow.document.original_filename}
-                        </Text>
+                        <WorkflowName workflow={workflow} lineClamp={2} withIcon={false} />
                     </Box>
                 </Group>
 
@@ -304,15 +259,20 @@ export default function WorkflowsIndex(props: PageProps) {
     const { t } = useTranslation("workflows");
 
     const { filters } = props;
-    const [search, setSearch] = useState(filters.search);
+    const search = useSearchField(filters.search, (term) => applyFilters({ search: term }));
     const [inspecting, setInspecting] = useState<Workflow | null>(null);
     const actions = workflowActions(setInspecting);
 
-    // Rows and counts refresh one workflow at a time as changes arrive, between page loads.
+    // Rows and counts refresh one workflow at a time as changes arrive, between page loads; each
+    // page load starts them again from its props.
     const [workflows, setWorkflows] = useState(props.workflows);
     const [counts, setCounts] = useState(props.status_counts);
-    useEffect(() => setWorkflows(props.workflows), [props.workflows]);
-    useEffect(() => setCounts(props.status_counts), [props.status_counts]);
+    const [loaded, setLoaded] = useState(props);
+    if (loaded.workflows !== props.workflows || loaded.status_counts !== props.status_counts) {
+        if (loaded.workflows !== props.workflows) setWorkflows(props.workflows);
+        if (loaded.status_counts !== props.status_counts) setCounts(props.status_counts);
+        setLoaded(props);
+    }
     const shown = useRef(workflows);
     shown.current = workflows;
 
@@ -322,7 +282,7 @@ export default function WorkflowsIndex(props: PageProps) {
 
         const { data, response } = await api.GET("/workflows/{document_workflow}/list-item", {
             params: { path: { document_workflow: workflowId } },
-            headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
+            headers: JSON_HEADERS,
         });
         if (!data && response.status !== 403 && response.status !== 404) return;
 
@@ -356,34 +316,17 @@ export default function WorkflowsIndex(props: PageProps) {
         page?: number;
     }) {
         const status = next.status === undefined ? filters.status : next.status;
-        const term = (next.search ?? search).trim();
         const overdue = next.overdue ?? filters.overdue;
         const sort = next.sort ?? filters.sort;
 
-        router.get(
-            url.GET("/workflows"),
-            {
-                ...(status ? { status } : {}),
-                ...(term ? { search: term } : {}),
-                ...(overdue ? { overdue: true } : {}),
-                ...(sort !== "newest" ? { sort } : {}),
-                ...(next.page && next.page > 1 ? { page: next.page } : {}),
-            },
-            { preserveState: true, preserveScroll: true, replace: true },
-        );
+        visitFiltered(url.GET("/workflows"), {
+            status,
+            search: (next.search ?? search.value).trim(),
+            overdue,
+            sort: sort !== "newest" ? sort : null,
+            page: next.page,
+        });
     }
-
-    const searchLater = useDebouncedCallback((term: string) => applyFilters({ search: term }), 300);
-
-    const statusOptions = [
-        { value: "all", label: t("index.all", { total }) },
-        ...STATUS_FILTERS.filter((status) => counts[status] > 0 || status === filters.status).map(
-            (status) => ({
-                value: status,
-                label: `${WORKFLOW_STATUSES[status].label} · ${counts[status]}`,
-            }),
-        ),
-    ];
 
     const filtered = Boolean(filters.status || filters.search || filters.overdue);
 
@@ -408,17 +351,12 @@ export default function WorkflowsIndex(props: PageProps) {
 
             <Group justify="space-between" gap="sm">
                 <Group gap="sm" wrap="nowrap" maw="100%" style={{ minWidth: 0 }}>
-                    <ScrollArea type="never" style={{ minWidth: 0 }}>
-                        <SegmentedControl
-                            value={filters.status ?? "all"}
-                            onChange={(value) =>
-                                applyFilters({
-                                    status: value === "all" ? null : (value as WorkflowStatus),
-                                })
-                            }
-                            data={statusOptions}
-                        />
-                    </ScrollArea>
+                    <WorkflowStatusFilter
+                        counts={counts}
+                        value={filters.status}
+                        allLabel={t("index.all", { total })}
+                        onChange={(status) => applyFilters({ status })}
+                    />
                     <OverdueToggle
                         count={props.overdue_count}
                         checked={filters.overdue}
@@ -434,11 +372,7 @@ export default function WorkflowsIndex(props: PageProps) {
                     <TextInput
                         placeholder={t("index.searchByWorkflowOr")}
                         leftSection={<IconSearch size={16} />}
-                        value={search}
-                        onChange={(event) => {
-                            setSearch(event.currentTarget.value);
-                            searchLater(event.currentTarget.value);
-                        }}
+                        {...search}
                         w={{ base: "100%", sm: 280 }}
                         aria-label={t("index.searchWorkflows")}
                     />
@@ -506,18 +440,13 @@ export default function WorkflowsIndex(props: PageProps) {
                 </>
             )}
 
-            <Group justify="space-between" align="center">
-                <Text size="xs" c="dimmed">
-                    {t("count", { count: props.total })}
-                </Text>
-                <Pagination
-                    size="sm"
-                    value={props.current_page}
-                    total={props.last_page}
-                    onChange={(page) => applyFilters({ page })}
-                    disabled={props.last_page <= 1}
-                />
-            </Group>
+            <ListFooter
+                label={t("count", { count: props.total })}
+                page={props.current_page}
+                lastPage={props.last_page}
+                onChange={(page) => applyFilters({ page })}
+                always
+            />
 
             <Drawer
                 opened={inspecting !== null}

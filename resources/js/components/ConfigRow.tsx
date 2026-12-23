@@ -1,9 +1,10 @@
-import { router } from "@inertiajs/react";
+import { router, useForm } from "@inertiajs/react";
 import { Badge, Box, Button, Group, Stack, Text } from "@mantine/core";
-import { useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import ConfigInput, {
     type ConfigChoice,
+    type ConfigDraft,
     type ConfigType,
     draftOf,
     TYPE_LABELS,
@@ -11,8 +12,9 @@ import ConfigInput, {
 } from "@/components/ConfigInput";
 import { EnglishText } from "@/components/EnglishText";
 import { url } from "@/lib/url";
+
 /** A setting as a row shows it: a platform setting, or an organization's own. */
-export type ConfigRowItem = {
+type ConfigRowItem = {
     key: string;
     label: string;
     description: string;
@@ -71,28 +73,20 @@ export default function ConfigRow({
 }) {
     const { t } = useTranslation("organization");
 
-    const [draft, setDraft] = useState<unknown>(() => draftOf(config.type, config.value));
-    const [error, setError] = useState<string | undefined>();
-    const [saving, setSaving] = useState(false);
+    // `value` holds the input's draft; it's turned into the setting's value when it's saved.
+    const form = useForm<{ value: ConfigDraft }>(() => ({
+        value: draftOf(config.type, config.value),
+    }));
 
     function save() {
-        const value = valueOf(config.type, draft);
+        const value = valueOf(config.type, form.data.value);
         if (value === undefined) {
-            setError(t("configRow.thisIsnTValid"));
+            form.setError("value", t("configRow.thisIsnTValid"));
             return;
         }
 
-        router.put(
-            routes.save(config.key),
-            { value: value as never },
-            {
-                preserveScroll: true,
-                onStart: () => setSaving(true),
-                onFinish: () => setSaving(false),
-                onSuccess: () => setError(undefined),
-                onError: (errors) => setError(errors.value),
-            },
-        );
+        form.transform(() => ({ value }));
+        form.put(routes.save(config.key), { preserveScroll: true });
     }
 
     function reset() {
@@ -103,8 +97,8 @@ export default function ConfigRow({
                 const fresh = (page.props.configs as ConfigRowItem[] | undefined)?.find(
                     (item) => item.key === config.key,
                 );
-                setDraft(draftOf(config.type, fresh?.value ?? config.default));
-                setError(undefined);
+                form.setData("value", draftOf(config.type, fresh?.value ?? config.default));
+                form.clearErrors();
             },
         });
     }
@@ -112,15 +106,10 @@ export default function ConfigRow({
     return (
         <Stack gap="xs">
             <Group justify="space-between" align="flex-start" wrap="nowrap">
-                <Box style={{ minWidth: 0 }}>
-                    <Group gap={6}>
-                        <Text size="sm" fw={500}>
-                            <EnglishText>{config.label}</EnglishText>
-                        </Text>
-                        <Badge size="xs" variant="light" color="gray" tt="none">
-                            {TYPE_LABELS[config.type]}
-                        </Badge>
-                        {locked ? (
+                <ConfigHeading
+                    config={config}
+                    badge={
+                        locked ? (
                             <Badge size="xs" variant="light" color="orange" tt="none">
                                 {t("configRow.setByThePlatform")}
                             </Badge>
@@ -130,22 +119,16 @@ export default function ConfigRow({
                                     {t("configRow.customized")}
                                 </Badge>
                             )
-                        )}
-                    </Group>
-                    <Text size="xs" c="dimmed">
-                        <EnglishText>{config.description}</EnglishText>
-                    </Text>
-                    <Text size="xs" c="dimmed" ff="monospace">
-                        {config.key}
-                    </Text>
-                </Box>
+                        )
+                    }
+                />
             </Group>
 
             <ConfigInput
                 type={config.type}
-                draft={draft}
-                onChange={setDraft}
-                error={error}
+                draft={form.data.value}
+                onChange={(draft) => form.setData("value", draft)}
+                error={form.errors.value}
                 disabled={Boolean(locked)}
                 choices={config.choices}
             />
@@ -161,11 +144,40 @@ export default function ConfigRow({
                             {resetLabel ?? t("configRow.resetToDefault")}
                         </Button>
                     )}
-                    <Button size="xs" loading={saving} onClick={save}>
+                    <Button size="xs" loading={form.processing} onClick={save}>
                         {t("configRow.save")}
                     </Button>
                 </Group>
             )}
         </Stack>
+    );
+}
+
+/** A setting's name, type and description, with `badge` saying where its value stands. */
+export function ConfigHeading({
+    config,
+    badge,
+}: {
+    config: Pick<ConfigRowItem, "key" | "label" | "description" | "type">;
+    badge: ReactNode;
+}) {
+    return (
+        <Box style={{ minWidth: 0 }}>
+            <Group gap={6}>
+                <Text size="sm" fw={500}>
+                    <EnglishText>{config.label}</EnglishText>
+                </Text>
+                <Badge size="xs" variant="light" color="gray" tt="none">
+                    {TYPE_LABELS[config.type]}
+                </Badge>
+                {badge}
+            </Group>
+            <Text size="xs" c="dimmed">
+                <EnglishText>{config.description}</EnglishText>
+            </Text>
+            <Text size="xs" c="dimmed" ff="monospace">
+                {config.key}
+            </Text>
+        </Box>
     );
 }

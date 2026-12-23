@@ -32,6 +32,7 @@
     "unknown": "Unknown",
     "dismiss": "Dismiss",
     "cancel": "Cancel",
+    "searching": "Searching…",
     "drop": {
         "tooMany_one": "Drop one file at a time.",
         "tooMany_other": "Drop up to {{count}} files at a time."
@@ -43,5 +44,11 @@
     "banner": {
         "pause": "Stop the notice scrolling",
         "play": "Scroll the notice"
+    },
+    "auditLog": {
+        "when": "When",
+        "what": "What",
+        "by": "By",
+        "impersonatedBy": "impersonated by {{impersonatorName}}"
     }
 }

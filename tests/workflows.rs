@@ -6,24 +6,12 @@ use app::events::user_notified::UserNotified;
 use app::models::PermissionName;
 use app::models::{
     ConfigKey, Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, DynamicTenantConfig, Tenant, TenantAlias, TenantUser, User, UserAlias,
-    WorkflowFieldType, WorkflowLevelStatus, WorkflowStatus,
+    DocumentWorkflowParticipant, DynamicTenantConfig, Tenant, TenantAlias, User, UserAlias, WorkflowFieldType,
+    WorkflowLevelStatus, WorkflowStatus,
 };
-use app::testing::grant;
+use app::testing::{grant, member_of};
 use laravel::broadcast;
 use laravel::testing::prelude::*;
-
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
 
 /// A draft on the document, started by whoever uploaded it.
 async fn draft_workflow(document: &Document, signatories: &[&User]) -> laravel::Result<DocumentWorkflow> {
@@ -168,7 +156,7 @@ async fn workflows_cannot_be_created_while_the_document_is_uploading(app: Applic
         .acting_as(&user)
         .json(json!({ "name": "Approval", "levels": [{ "name": "Review", "user_ids": [user.id] }] }))
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     Ok(())
 }
@@ -189,7 +177,7 @@ async fn a_document_can_only_have_one_ongoing_workflow(app: Application) -> lara
         .acting_as(&user)
         .json(json!({ "name": "Approval", "levels": [{ "name": "Review", "user_ids": [user.id] }] }))
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     assert_eq!(DocumentWorkflow::query().count().await?, 1);
 
@@ -216,7 +204,7 @@ async fn an_approved_document_cannot_have_another_workflow(app: Application) -> 
         .acting_as(&user)
         .json(json!({ "name": "Approval", "levels": [{ "name": "Review", "user_ids": [user.id] }] }))
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     assert_eq!(DocumentWorkflow::query().count().await?, 1);
 
@@ -302,7 +290,7 @@ async fn signatories_must_be_members_and_appear_once(app: Application) -> larave
             ],
         }))
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_json_path_where("errors", |errors: serde_json::Value| {
             errors.get("levels.0.user_ids.1").is_some() && errors.get("levels.1.user_ids.0").is_some()
         });
@@ -312,7 +300,7 @@ async fn signatories_must_be_members_and_appear_once(app: Application) -> larave
         .acting_as(&user)
         .json(json!({ "name": "Approval", "levels": [] }))
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_json_path_where("errors.levels", |errors: Vec<String>| !errors.is_empty());
 
     assert_eq!(DocumentWorkflow::query().count().await?, 0);
@@ -388,14 +376,14 @@ async fn only_drafts_can_be_placed(app: Application) -> laravel::Result<()> {
         .header("Host", &tenant.domain)
         .acting_as(&user)
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     app.put(format!("/workflows/{}/fields", workflow.id))
         .header("Host", &tenant.domain)
         .acting_as(&user)
         .json(json!({ "fields": [] }))
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     Ok(())
 }
@@ -518,7 +506,7 @@ async fn boxes_must_belong_to_the_workflow_and_fit_on_the_page(app: Application)
         .acting_as(&user)
         .json(json!({ "fields": [field(other_participant.id, 0.1), field(participant.id, 0.9)] }))
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_json_path_where("errors", |errors: serde_json::Value| {
             errors.get("fields.0.participant_id").is_some() && errors.get("fields.1.width").is_some()
         });
@@ -690,7 +678,7 @@ async fn only_drafts_of_the_current_tenant_can_be_edited(app: Application) -> la
         .acting_as(&user)
         .json(body.clone())
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     app.put(format!("/workflows/{}", foreign.id))
         .header("Host", &tenant.domain)
@@ -743,7 +731,7 @@ async fn a_draft_cannot_start_until_everyone_has_a_box(app: Application) -> lara
         .header("Accept", "application/json")
         .acting_as(&placed)
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_json_path_where("message", |message: String| {
             message == format!("{} still needs a signature box.", waiting.name)
         });
@@ -868,7 +856,7 @@ async fn a_workflow_can_only_start_once(app: Application) -> laravel::Result<()>
     start().await.assert_ok();
     start()
         .await
-        .assert_status(409)
+        .assert_conflict()
         .assert_json_path_where("message", |message: String| {
             message == "This workflow is waiting for decisions, so it can't be started."
         });
@@ -878,11 +866,10 @@ async fn a_workflow_can_only_start_once(app: Application) -> laravel::Result<()>
     // Once it runs, the state machine stops it being changed, and the page stops offering it.
     app.put(format!("/workflows/{}/fields", workflow.id))
         .header("Host", &tenant.domain)
-        .header("Accept", "application/json")
         .acting_as(&user)
         .json(serde_json::json!({ "fields": [] }))
         .await
-        .assert_status(409)
+        .assert_conflict()
         .assert_json_path_where("message", |message: String| {
             message == "This workflow is waiting for decisions, so it can't have its signature boxes placed."
         });
@@ -916,7 +903,7 @@ async fn only_drafts_of_the_current_tenant_can_start(app: Application) -> larave
         .header("Host", &tenant.domain)
         .acting_as(&user)
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     let other_tenant = Tenant::factory().create().await?;
     let other_document = Document::factory().for_tenant(other_tenant.id).create().await?;
@@ -926,7 +913,7 @@ async fn only_drafts_of_the_current_tenant_can_start(app: Application) -> larave
         .header("Host", &tenant.domain)
         .acting_as(&user)
         .await
-        .assert_status(404);
+        .assert_not_found();
 
     Ok(())
 }
@@ -1091,7 +1078,7 @@ async fn only_the_creator_or_a_permission_holder_can_discard_and_only_drafts(app
     discard(&draft, &colleague).await.assert_forbidden();
     discard(&started, &user)
         .await
-        .assert_status(409)
+        .assert_conflict()
         .assert_json_path_where("message", |message: String| {
             message == "This workflow is waiting for decisions, so it can't be discarded."
         });
@@ -1229,7 +1216,7 @@ async fn a_draft_cannot_start_while_the_organization_has_no_name_in_its_audit_tr
 
     start()
         .await
-        .assert_status(409)
+        .assert_conflict()
         .assert_json_path_where("message", |message: String| {
             message.starts_with("The organization's name in Dhivehi is needed first")
         });
@@ -1242,7 +1229,7 @@ async fn a_draft_cannot_start_while_the_organization_has_no_name_in_its_audit_tr
     // The trail also names whoever created it.
     start()
         .await
-        .assert_status(409)
+        .assert_conflict()
         .assert_json_path_where("message", |message: String| {
             message == "Add your name in Dhivehi under Settings → Profile first: this organization's signed copies record it."
         });
@@ -1273,7 +1260,6 @@ async fn creating_a_workflow_needs_your_name_in_the_audit_trails_language(app: A
     let create = || {
         app.post(format!("/documents/{}/workflows", document.id))
             .header("Host", &tenant.domain)
-            .header("Accept", "application/json")
             .acting_as(&owner)
             .json(json!({
                 "name": "Contract approval",
@@ -1283,7 +1269,7 @@ async fn creating_a_workflow_needs_your_name_in_the_audit_trails_language(app: A
 
     create()
         .await
-        .assert_status(409)
+        .assert_conflict()
         .assert_json_path_where("message", |message: String| {
             message == "Add your name in Dhivehi under Settings → Profile first: this organization's signed copies record it."
         });

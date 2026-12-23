@@ -19,7 +19,7 @@ import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 /** A notification type, as a row's actions see it. */
-export interface NotificationRow {
+interface NotificationRow {
     type: Item["type"];
     label: string;
 }

@@ -18,7 +18,6 @@ import {
     Title,
     Tooltip,
 } from "@mantine/core";
-import { useDebouncedValue } from "@mantine/hooks";
 import {
     IconArrowRight,
     IconFileText,
@@ -27,13 +26,13 @@ import {
     IconUsers,
     IconX,
 } from "@tabler/icons-react";
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import DocumentId from "@/components/DocumentId";
+import { useEligibleSignatories } from "@/hooks/use-eligible-signatories";
 import i18n from "@/i18n";
-import { api } from "@/lib/api";
-export interface WorkflowDocument {
+
+interface WorkflowDocument {
     id: string | number;
     original_filename: string;
 }
@@ -53,7 +52,7 @@ export interface WorkflowLevel {
 }
 
 /** What a new level offers: 3 days, or the organization's limit if it's less. */
-export function defaultSlaDays(maxSlaDays: number | null | undefined) {
+function defaultSlaDays(maxSlaDays: number | null | undefined) {
     return Math.min(3, maxSlaDays ?? 3);
 }
 
@@ -118,37 +117,7 @@ export default function ElectronicSignatureWorkflowBuilder({
     const [submitting, setSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState<string | null>(null);
 
-    const [debouncedSearch] = useDebouncedValue(search.trim(), 250);
-
-    const signatoriesQuery = useQuery({
-        queryKey: ["eligible-signatories", debouncedSearch],
-        queryFn: async () => {
-            const { data, error } = await api.GET("/eligible-signatories", {
-                params: {
-                    query: {
-                        search: debouncedSearch || undefined,
-                        page: 1,
-                    },
-                },
-                headers: {
-                    Accept: "application/json",
-                    "X-Requested-With": "XMLHttpRequest",
-                },
-            });
-
-            if (error) {
-                throw new Error(error.message);
-            }
-
-            if (!data) {
-                throw new Error(t("electronicSignatureWorkflowBuilder.couldNotLoadEligible"));
-            }
-
-            return data.signatories;
-        },
-        staleTime: 30_000,
-        retry: 1,
-    });
+    const signatoriesQuery = useEligibleSignatories(search);
 
     // Preserve previously fetched users so assigned signatories remain
     // available even when subsequent searches return different results.

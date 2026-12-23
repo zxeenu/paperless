@@ -1,27 +1,14 @@
 import { router } from "@inertiajs/react";
-import {
-    Alert,
-    Anchor,
-    Badge,
-    Button,
-    Group,
-    Loader,
-    Modal,
-    Select,
-    Stack,
-    Text,
-} from "@mantine/core";
-import { useDebouncedValue } from "@mantine/hooks";
+import { Alert, Anchor, Badge, Button, Group, Loader, Modal, Stack, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { api } from "@/lib/api";
+import MemberSelect from "@/components/MemberSelect";
+import { api, JSON_HEADERS } from "@/lib/api";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PendingSignature = components["schemas"]["PendingSignature"];
-
-const JSON_HEADERS = { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" };
 
 /**
  * Removing a member from the organization. Running workflows they still have to sign are listed
@@ -191,68 +178,20 @@ function ReplacementRow({
                 )}
             </Group>
             {signature.can_replace ? (
-                <MemberSelect excluded={excluded} value={value} onChange={onChange} />
+                <MemberSelect
+                    size="xs"
+                    placeholder={t("removeMemberModal.leaveThemInPlace")}
+                    clearable
+                    excluded={[excluded]}
+                    value={value}
+                    onChange={onChange}
+                    nothingFound={t("removeMemberModal.noMembersFound")}
+                />
             ) : (
                 <Text size="xs" c="dimmed">
                     {t("removeMemberModal.youCanTChange")}
                 </Text>
             )}
         </Stack>
-    );
-}
-
-function MemberSelect({
-    excluded,
-    value,
-    onChange,
-}: {
-    excluded: string;
-    value: string | null;
-    onChange: (userId: string | null) => void;
-}) {
-    const { t } = useTranslation("users");
-
-    const [search, setSearch] = useState("");
-    const [debouncedSearch] = useDebouncedValue(search.trim(), 250);
-    const [chosen, setChosen] = useState<{ value: string; label: string } | null>(null);
-
-    const people = useQuery({
-        queryKey: ["eligible-signatories", debouncedSearch],
-        queryFn: async () => {
-            const { data, error } = await api.GET("/eligible-signatories", {
-                params: { query: { search: debouncedSearch || undefined, page: 1 } },
-                headers: JSON_HEADERS,
-            });
-            if (error || !data) throw new Error(t("removeMemberModal.couldNotLoadMembers"));
-
-            return data.signatories;
-        },
-    });
-
-    const options = (people.data ?? [])
-        .filter((person) => person.id !== excluded)
-        .map((person) => ({ value: person.id, label: `${person.name} (${person.email})` }));
-    if (chosen && !options.some((option) => option.value === chosen.value)) options.unshift(chosen);
-
-    return (
-        <Select
-            size="xs"
-            placeholder={t("removeMemberModal.leaveThemInPlace")}
-            searchable
-            clearable
-            data={options}
-            value={value}
-            searchValue={search}
-            onSearchChange={setSearch}
-            nothingFoundMessage={
-                people.isFetching
-                    ? t("removeMemberModal.searching")
-                    : t("removeMemberModal.noMembersFound")
-            }
-            onChange={(userId, option) => {
-                setChosen(userId ? option : null);
-                onChange(userId);
-            }}
-        />
     );
 }

@@ -3,23 +3,12 @@
 
 use app::models::{
     DeliveryStatus, NotificationChannel, NotificationDelivery, NotificationType, PermissionName, SkipReason, Tenant,
-    TenantUser, User, UserRole,
+    User, UserRole,
 };
 use app::notifications::{Notification, notify, outbox};
-use app::testing::grant;
+use app::testing::{member_of, member_with};
 use laravel::testing::prelude::*;
 use laravel::{broadcast, mail};
-
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
 
 /// A failed email to a new member of `tenant`.
 async fn failed_email(tenant: &Tenant) -> laravel::Result<NotificationDelivery> {
@@ -67,8 +56,7 @@ async fn admins_send_a_failed_notification_again(app: Application) -> laravel::R
     let mail = mail::fake();
     let _broadcasts = broadcast::fake();
     let tenant = Tenant::factory().create().await?;
-    let admin = member_of(&tenant).await?;
-    grant(tenant.id, &admin, PermissionName::ManageNotifications).await?;
+    let admin = member_with(&tenant, &[PermissionName::ManageNotifications]).await?;
     let email = failed_email(&tenant).await?;
     let retry = || {
         app.post(format!("/notification-deliveries/{}/retries", email.id))
@@ -87,7 +75,7 @@ async fn admins_send_a_failed_notification_again(app: Application) -> laravel::R
     mail.assert_sent_times::<app::notifications::NotificationEmail>(1);
 
     // Only a failed one can be sent again.
-    retry().await.assert_status(409);
+    retry().await.assert_conflict();
 
     Ok(())
 }
@@ -98,8 +86,7 @@ async fn retrying_needs_the_permission_and_the_organizations_own_notification(ap
     let _broadcasts = broadcast::fake();
     let tenant = Tenant::factory().create().await?;
     let member = member_of(&tenant).await?;
-    let admin = member_of(&tenant).await?;
-    grant(tenant.id, &admin, PermissionName::ManageNotifications).await?;
+    let admin = member_with(&tenant, &[PermissionName::ManageNotifications]).await?;
     let ours = failed_email(&tenant).await?;
     let elsewhere = Tenant::factory().create().await?;
     let theirs = failed_email(&elsewhere).await?;

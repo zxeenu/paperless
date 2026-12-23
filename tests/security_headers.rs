@@ -74,14 +74,14 @@ async fn reported_violations_are_stored_once_per_kind_and_counted(app: Applicati
             .header("User-Agent", "Mozilla/5.0  test")
             .body(report(page))
             .await
-            .assert_status(204);
+            .assert_status(StatusCode::NO_CONTENT);
     }
     // Anything that isn't a report is answered the same way and not stored.
     app.post("/api/csp-reports")
         .header("Host", PLATFORM)
         .body("hello")
         .await
-        .assert_status(204);
+        .assert_status(StatusCode::NO_CONTENT);
 
     let violations = CspViolation::query().order_by(CspViolation::page.asc()).get().await?;
     assert_eq!(violations.len(), 2);

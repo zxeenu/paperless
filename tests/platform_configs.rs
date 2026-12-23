@@ -157,13 +157,7 @@ async fn the_console_sets_a_platform_setting_with_the_same_checks(app: Applicati
 async fn the_banner_shows_on_every_page_once_platform_admins_set_it(app: Application) -> laravel::Result<()> {
     let admin = User::factory().admin().create().await?;
     let acme = Tenant::factory().create().await?;
-    let member = User::factory().create().await?;
-    app::models::TenantUser::factory()
-        .for_tenant(acme.id)
-        .for_user(member.id)
-        .create()
-        .await?;
-    app::testing::grant(acme.id, &member, app::models::PermissionName::ManageOrganization).await?;
+    let member = app::testing::member_with(&acme, &[app::models::PermissionName::ManageOrganization]).await?;
     let banner = "This is a demo environment. Please don't use it for real documents.";
 
     app.get("/login")

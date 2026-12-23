@@ -2,7 +2,7 @@ import dayjs from "dayjs";
 import "dayjs/locale/dv";
 import timezonePlugin from "dayjs/plugin/timezone";
 import utc from "dayjs/plugin/utc";
-import { language } from "@/i18n";
+import { language, THAANA_LETTERS } from "@/i18n";
 
 dayjs.extend(utc);
 dayjs.extend(timezonePlugin);
@@ -126,5 +126,5 @@ export function toDisplayDateTime(value: string | Date): string {
  * page, a line that's only English, such as a name and an email, then reads and sits as English.
  */
 export function directionOf(text: string): "ltr" | "rtl" {
-    return /[\u0780-\u07BF]/.test(text) ? "rtl" : "ltr";
+    return THAANA_LETTERS.test(text) ? "rtl" : "ltr";
 }

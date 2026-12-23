@@ -15,16 +15,17 @@ import {
     TextInput,
     Tooltip,
 } from "@mantine/core";
-import { useDebouncedCallback } from "@mantine/hooks";
 import { IconDownload, IconFiles, IconFileText, IconSearch } from "@tabler/icons-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import ListFooter from "@/components/ListFooter";
 import OwnerCell from "@/components/OwnerCell";
 import PageHeader from "@/components/PageHeader";
 import WorkflowSummary from "@/components/WorkflowSummary";
+import { useSearchField } from "@/hooks/use-search-field";
 import { downloadDocument } from "@/lib/documents";
 import { formatBytes, formatDate } from "@/lib/format";
-import { url } from "@/lib/url";
+import { url, visitFiltered } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["OrganizationDocumentsPageProps"];
@@ -86,24 +87,18 @@ function DocumentName({ document }: { document: Document }) {
 export default function OrganizationDocuments(props: PageProps) {
     const { t } = useTranslation("documents");
     const { filters } = props;
-    const [search, setSearch] = useState(filters.search);
+    const search = useSearchField(filters.search, (term) => applyFilters({ search: term }));
 
     function applyFilters(next: { owner?: string | null; search?: string; page?: number }) {
         const owner = next.owner === undefined ? filters.owner : next.owner;
-        const term = (next.search ?? search).trim();
 
-        router.get(
-            url.GET("/organization/documents"),
-            {
-                ...(owner ? { owner } : {}),
-                ...(term ? { search: term } : {}),
-                ...(next.page && next.page > 1 ? { page: next.page } : {}),
-            },
-            { preserveState: true, preserveScroll: true, replace: true },
-        );
+        visitFiltered(url.GET("/organization/documents"), {
+            owner,
+            search: (next.search ?? search.value).trim(),
+            page: next.page,
+        });
     }
 
-    const searchLater = useDebouncedCallback((term: string) => applyFilters({ search: term }), 300);
     const filtered = Boolean(filters.owner || filters.search);
 
     return (
@@ -127,11 +122,7 @@ export default function OrganizationDocuments(props: PageProps) {
                 <TextInput
                     placeholder={t("organization.search")}
                     leftSection={<IconSearch size={16} />}
-                    value={search}
-                    onChange={(event) => {
-                        setSearch(event.currentTarget.value);
-                        searchLater(event.currentTarget.value);
-                    }}
+                    {...search}
                     w={{ base: "100%", sm: 260 }}
                     aria-label={t("organization.searchLabel")}
                 />
@@ -218,18 +209,13 @@ export default function OrganizationDocuments(props: PageProps) {
                 </>
             )}
 
-            <Group justify="space-between" align="center">
-                <Text size="xs" c="dimmed">
-                    {t("count", { count: props.total })}
-                </Text>
-                <Pagination
-                    size="sm"
-                    value={props.current_page}
-                    total={props.last_page}
-                    onChange={(page) => applyFilters({ page })}
-                    disabled={props.last_page <= 1}
-                />
-            </Group>
+            <ListFooter
+                label={t("count", { count: props.total })}
+                page={props.current_page}
+                lastPage={props.last_page}
+                onChange={(page) => applyFilters({ page })}
+                always
+            />
         </Stack>
     );
 }

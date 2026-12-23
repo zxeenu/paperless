@@ -1,20 +1,11 @@
 use app::models::{Tenant, TenantUser, User, UserCreationRequest};
+use app::testing::member_of;
 use laravel::auth::ResetPasswordEmail;
 use laravel::mail;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
 const PLATFORM: &str = "platform.paperless.test";
-
-async fn member_of(tenant: &Tenant, user: User) -> laravel::Result<User> {
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
 
 fn new_password(token: &str, email: &str) -> serde_json::Value {
     json!({
@@ -29,7 +20,7 @@ fn new_password(token: &str, email: &str) -> serde_json::Value {
 async fn members_get_a_reset_link_to_their_own_organizations_domain(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let acme = Tenant::factory().create().await?;
-    let member = member_of(&acme, User::factory().create().await?).await?;
+    let member = member_of(&acme).await?;
 
     app.get("/forgot-password")
         .header("Host", &acme.domain)
@@ -69,8 +60,8 @@ async fn nobody_gets_a_link_for_a_domain_they_dont_sign_in_at(app: Application) 
     let mail = mail::fake();
     let acme = Tenant::factory().create().await?;
     let globex = Tenant::factory().create().await?;
-    let outsider = member_of(&globex, User::factory().create().await?).await?;
-    let disabled = member_of(&acme, User::factory().disabled().create().await?).await?;
+    let outsider = member_of(&globex).await?;
+    let disabled = User::factory().disabled().member_of(acme.id).create().await?;
 
     for email in [outsider.email.as_str(), disabled.email.as_str(), "nobody@example.com"] {
         app.post("/forgot-password")
@@ -120,7 +111,7 @@ async fn reset_links_work_only_where_their_account_signs_in(app: Application) ->
     let mail = mail::fake();
     let acme = Tenant::factory().create().await?;
     let globex = Tenant::factory().create().await?;
-    let member = member_of(&acme, User::factory().create().await?).await?;
+    let member = member_of(&acme).await?;
 
     app.post("/forgot-password")
         .header("Host", &acme.domain)
@@ -161,7 +152,7 @@ async fn asking_for_links_is_rate_limited(app: Application) -> laravel::Result<(
         .header("Host", &acme.domain)
         .json(json!({ "email": "nobody@example.com" }))
         .await
-        .assert_status(429);
+        .assert_too_many_requests();
 
     Ok(())
 }

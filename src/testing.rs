@@ -2,6 +2,9 @@ use laravel::Application;
 use laravel::config::Env;
 use laravel::foundation::ApplicationBuilder;
 use laravel::http::StatusCode;
+use laravel::testing::TestRequest;
+
+use crate::models::{PermissionName, Tenant, User, UserSignatureDocument};
 
 /// Create a fresh application for tests, reading `.env.testing` or `.env` with the overrides below.
 ///
@@ -58,6 +61,20 @@ pub fn configure() -> ApplicationBuilder {
         .seed_once(crate::seeders::permissions)
 }
 
+/// An application that broadcasts through Reverb, as in production, rather than discarding.
+pub fn app_with_reverb() -> Application {
+    configure_with_reverb().create()
+}
+
+pub fn configure_with_reverb() -> ApplicationBuilder {
+    configure().with_envs([
+        ("BROADCAST_CONNECTION", "reverb"),
+        ("REVERB_APP_ID", "paperless-test"),
+        ("REVERB_APP_KEY", "paperless-test-key"),
+        ("REVERB_APP_SECRET", "paperless-test-secret"),
+    ])
+}
+
 fn test_database() -> (&'static str, String) {
     let Some(url) = Env::from_process().get::<String>("TEST_DATABASE_URL") else {
         // In memory, each test builds its own database. The framework's numbered SQLite files
@@ -77,10 +94,7 @@ fn test_database() -> (&'static str, String) {
 }
 
 /// Allows the tenant to use `names`, on top of what it is allowed already.
-pub async fn allow(
-    tenant_id: laravel::db::sqlx::types::uuid::Uuid,
-    names: &[crate::models::PermissionName],
-) -> laravel::Result<()> {
+pub async fn allow(tenant_id: laravel::db::sqlx::types::uuid::Uuid, names: &[PermissionName]) -> laravel::Result<()> {
     use crate::models::TenantPermission;
 
     let mut allowed = TenantPermission::allowed(tenant_id).await?;
@@ -98,8 +112,8 @@ pub async fn allow(
 /// Grants `user` the permission directly in the tenant, and allows the tenant to use it.
 pub async fn grant(
     tenant_id: laravel::db::sqlx::types::uuid::Uuid,
-    user: &crate::models::User,
-    name: crate::models::PermissionName,
+    user: &User,
+    name: PermissionName,
 ) -> laravel::Result<()> {
     use crate::models::{Permission, PermissionAssignment};
 
@@ -119,6 +133,156 @@ pub async fn grant(
         .await?;
 
     Ok(())
+}
+
+/// A new member of `tenant`.
+pub async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
+    User::factory().member_of(tenant.id).create().await
+}
+
+/// A new member of `tenant` granted `permissions` directly.
+pub async fn member_with(tenant: &Tenant, permissions: &[PermissionName]) -> laravel::Result<User> {
+    let user = member_of(tenant).await?;
+    for &permission in permissions {
+        grant(tenant.id, &user, permission).await?;
+    }
+
+    Ok(user)
+}
+
+/// Adds someone who already has an account to `tenant`.
+pub async fn join(tenant: &Tenant, user: &User) -> laravel::Result<()> {
+    crate::models::TenantUser::factory()
+        .for_tenant(tenant.id)
+        .for_user(user.id)
+        .create()
+        .await?;
+
+    Ok(())
+}
+
+/// An upload a new member of a new organization has started, whose file hasn't arrived.
+pub async fn pending_upload() -> laravel::Result<(Tenant, User, crate::models::Document)> {
+    let tenant = Tenant::factory().create().await?;
+    let user = member_of(&tenant).await?;
+    let document = crate::models::Document::factory()
+        .for_tenant(tenant.id)
+        .uploaded_by(user.id)
+        .incomplete()
+        .create()
+        .await?;
+
+    Ok((tenant, user, document))
+}
+
+/// Saves a signature for `user` in `tenant`, whose image's hash is `signature-hash`.
+pub async fn save_signature(tenant: &Tenant, user: &User) -> laravel::Result<UserSignatureDocument> {
+    use crate::models::{Document, DocumentKind};
+
+    let image = Document::factory()
+        .for_tenant(tenant.id)
+        .state(|document, _| {
+            document
+                .kind(DocumentKind::Signature)
+                .sha256(Some("signature-hash".to_string()))
+        })
+        .create()
+        .await?;
+
+    UserSignatureDocument::factory()
+        .for_(UserSignatureDocument::document, &image)
+        .for_(UserSignatureDocument::user, user)
+        .create()
+        .await
+}
+
+/// Adds `user` to sign in `level`, with a box to sign in.
+pub async fn signatory(level: &crate::models::DocumentWorkflowLevel, user: &User) -> laravel::Result<()> {
+    use crate::models::{DocumentWorkflowField, DocumentWorkflowParticipant};
+
+    let participant = DocumentWorkflowParticipant::factory()
+        .for_(DocumentWorkflowParticipant::document_workflow_level, level)
+        .for_(DocumentWorkflowParticipant::user, user)
+        .create()
+        .await?;
+    DocumentWorkflowField::factory()
+        .for_(DocumentWorkflowField::document_workflow_participant, &participant)
+        .create()
+        .await?;
+
+    Ok(())
+}
+
+/// "Q3 contract", started by `owner`, with each of `signers` alone in a level of their own, in
+/// order. The first level is active.
+pub async fn started_workflow(
+    tenant: &Tenant,
+    owner: &User,
+    signers: &[&User],
+) -> laravel::Result<crate::models::DocumentWorkflow> {
+    use crate::models::{Document, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant};
+
+    let max_level = signers.len() as i16;
+    let document = Document::factory().for_tenant(tenant.id).create().await?;
+    let workflow = DocumentWorkflow::factory()
+        .started()
+        .for_(DocumentWorkflow::original_document, &document)
+        .for_(DocumentWorkflow::created_by_user, owner)
+        .state(move |workflow, _| workflow.name("Q3 contract").max_level(max_level))
+        .create()
+        .await?;
+
+    for (level, user) in (1..).zip(signers) {
+        let factory = DocumentWorkflowLevel::factory()
+            .for_(DocumentWorkflowLevel::document_workflow, &workflow)
+            .level(level);
+        let level = if level == 1 { factory.active() } else { factory }.create().await?;
+
+        DocumentWorkflowParticipant::factory()
+            .for_(DocumentWorkflowParticipant::document_workflow_level, &level)
+            .for_(DocumentWorkflowParticipant::user, *user)
+            .create()
+            .await?;
+    }
+
+    Ok(workflow)
+}
+
+/// Tells the app that an object was uploaded at `key`, as RustFS's webhook does.
+pub async fn notify_uploaded(app: &Application, key: &str) {
+    use crate::config::domains::Domains;
+    use crate::config::rustfs::RustFs;
+    use laravel::testing::MakesHttpRequests as _;
+
+    let config = laravel::config();
+    let domains = config.section::<Domains>();
+    let rustfs = config.section::<RustFs>();
+
+    app.post("/api/webhooks/rustfs")
+        .header("Host", &domains.platform)
+        .header("Authorization", format!("Bearer {}", rustfs.webhook_token))
+        .json(serde_json::json!({
+            "Records": [{
+                "eventName": "s3:ObjectCreated:Put",
+                "s3": {
+                    "bucket": { "name": rustfs.bucket },
+                    "object": { "key": urlencoding::encode(key).into_owned() },
+                },
+            }],
+        }))
+        .await
+        .assert_accepted();
+}
+
+pub trait OnTenant {
+    /// Sends the request to the organization's own domain.
+    fn on(self, tenant: &Tenant) -> Self;
+}
+
+impl OnTenant for TestRequest {
+    fn on(self, tenant: &Tenant) -> Self {
+        self.header("Host", &tenant.domain)
+    }
 }
 
 /// A transparent RGBA PNG of `width` × `height` pixels.
@@ -223,7 +387,7 @@ pub fn pdf_with_active_content() -> Vec<u8> {
 /// aren't about confirming.
 pub async fn without_identity_confirmation(
     tenant_id: laravel::db::sqlx::types::uuid::Uuid,
-    by: &crate::models::User,
+    by: &User,
 ) -> laravel::Result<()> {
     crate::models::DynamicTenantConfig::set(
         tenant_id,
@@ -236,7 +400,7 @@ pub async fn without_identity_confirmation(
 
 /// The code `user`'s authenticator app shows `steps` time steps (of 30 seconds) from now, as
 /// tests enter it at the two-factor challenge.
-pub fn two_factor_code(user: &crate::models::User, steps: i64) -> String {
+pub fn two_factor_code(user: &User, steps: i64) -> String {
     use totp_rs::{Builder, Secret};
 
     let secret = user

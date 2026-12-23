@@ -6,36 +6,12 @@ use app::models::{
     NotificationChannel, NotificationDelivery, NotificationType, PermissionName, SkipReason, Tenant, TenantUser, User,
     WorkflowStatus,
 };
-use app::testing::grant;
+use app::testing::{OnTenant, grant, member_of, member_with};
 use laravel::db::sqlx::types::uuid;
 use laravel::model::create;
 use laravel::storage;
-use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
 use serde_json::json;
-
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
-
-fn request(app: &Application, method: &str, path: String, tenant: &Tenant, user: &User) -> TestRequest {
-    let request = match method {
-        "POST" => app.post(path),
-        "PUT" => app.put(path),
-        "PATCH" => app.patch(path),
-        "DELETE" => app.delete(path),
-        _ => app.get(path),
-    };
-
-    request.header("Host", &tenant.domain).acting_as(user)
-}
 
 async fn folder_of(tenant: &Tenant, owner: &User) -> laravel::Result<Folder> {
     Folder::factory()
@@ -66,7 +42,9 @@ async fn file(folder: &Folder, document: &Document) -> laravel::Result<()> {
 }
 
 async fn share(app: &Application, tenant: &Tenant, owner: &User, folder: &Folder, body: serde_json::Value) {
-    request(app, "PUT", format!("/folders/{}/sharing", folder.id), tenant, owner)
+    app.put(format!("/folders/{}/sharing", folder.id))
+        .on(tenant)
+        .acting_as(owner)
         .json(body)
         .await
         .assert_redirect();
@@ -96,10 +74,12 @@ async fn the_owner_chooses_who_may_add_documents(app: Application) -> laravel::R
     let viewers = document_of(&tenant, &viewer).await?;
 
     // Only people it's shared with can be let add.
-    request(&app, "PUT", format!("/folders/{}/sharing", folder.id), &tenant, &owner)
+    app.put(format!("/folders/{}/sharing", folder.id))
+        .on(&tenant)
+        .acting_as(&owner)
         .json(json!({ "visibility": "private", "user_ids": [viewer.id], "adding_user_ids": [adder.id] }))
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_invalid(&["adding_user_ids"]);
 
     share(
@@ -111,7 +91,9 @@ async fn the_owner_chooses_who_may_add_documents(app: Application) -> laravel::R
     )
     .await;
 
-    request(&app, "GET", format!("/folders/{}", folder.id), &tenant, &adder)
+    app.get(format!("/folders/{}", folder.id))
+        .on(&tenant)
+        .acting_as(&adder)
         .await
         .assert_ok()
         .assert_inertia()
@@ -119,59 +101,53 @@ async fn the_owner_chooses_who_may_add_documents(app: Application) -> laravel::R
         .equals("can.view_history", false)
         .has_count("addable_documents", 1)
         .equals("documents.0.removable", false);
-    request(&app, "GET", format!("/folders/{}", folder.id), &tenant, &viewer)
+    app.get(format!("/folders/{}", folder.id))
+        .on(&tenant)
+        .acting_as(&viewer)
         .await
         .assert_inertia()
         .equals("can.add_documents", false)
         .has_count("addable_documents", 0);
 
     let add = |user: &User, document: &Document| {
-        request(&app, "POST", format!("/folders/{}/documents", folder.id), &tenant, user)
+        app.post(format!("/folders/{}/documents", folder.id))
+            .on(&tenant)
+            .acting_as(user)
             .json(json!({ "document_ids": [document.id] }))
     };
     add(&viewer, &viewers).await.assert_forbidden();
     // Those who may add, add only their own uploads.
-    add(&adder, &owners).await.assert_status(422);
+    add(&adder, &owners).await.assert_unprocessable();
     add(&adder, &adders).await.assert_redirect();
     assert!(folder.is_visible_to(viewer.id).await?);
 
     // Whoever added a document may take it out again, but not anyone else's.
     let take_out = |user: &User, document: &Document| {
-        request(
-            &app,
-            "DELETE",
-            format!("/folders/{}/documents/{}", folder.id, document.id),
-            &tenant,
-            user,
-        )
+        app.delete(format!("/folders/{}/documents/{}", folder.id, document.id))
+            .on(&tenant)
+            .acting_as(user)
     };
     take_out(&adder, &owners).await.assert_forbidden();
     take_out(&viewer, &adders).await.assert_forbidden();
     take_out(&adder, &adders).await.assert_redirect();
 
     // From the Documents page, the folder is offered to those who may add.
-    request(
-        &app,
-        "POST",
-        format!("/documents/{}/folders", adders.id),
-        &tenant,
-        &adder,
-    )
-    .json(json!({ "folder_ids": [folder.id] }))
-    .await
-    .assert_redirect();
-    request(
-        &app,
-        "POST",
-        format!("/documents/{}/folders", viewers.id),
-        &tenant,
-        &viewer,
-    )
-    .json(json!({ "folder_ids": [folder.id] }))
-    .await
-    .assert_status(422)
-    .assert_invalid(&["folder_ids"]);
-    request(&app, "GET", "/documents".into(), &tenant, &adder)
+    app.post(format!("/documents/{}/folders", adders.id))
+        .on(&tenant)
+        .acting_as(&adder)
+        .json(json!({ "folder_ids": [folder.id] }))
+        .await
+        .assert_redirect();
+    app.post(format!("/documents/{}/folders", viewers.id))
+        .on(&tenant)
+        .acting_as(&viewer)
+        .json(json!({ "folder_ids": [folder.id] }))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["folder_ids"]);
+    app.get("/documents")
+        .on(&tenant)
+        .acting_as(&adder)
         .await
         .assert_inertia()
         .has_count("folders", 1);
@@ -221,16 +197,12 @@ async fn groups_may_be_let_add_documents(app: Application) -> laravel::Result<()
         json!({ "visibility": "private", "group_ids": [group.id], "adding_group_ids": [group.id] }),
     )
     .await;
-    request(
-        &app,
-        "POST",
-        format!("/folders/{}/documents", folder.id),
-        &tenant,
-        &member,
-    )
-    .json(json!({ "document_ids": [document.id] }))
-    .await
-    .assert_redirect();
+    app.post(format!("/folders/{}/documents", folder.id))
+        .on(&tenant)
+        .acting_as(&member)
+        .json(json!({ "document_ids": [document.id] }))
+        .await
+        .assert_redirect();
 
     let share = FolderShare::query()
         .filter(FolderShare::folder_id.eq(folder.id))
@@ -269,17 +241,20 @@ async fn uploads_can_go_straight_into_folders(app: Application) -> laravel::Resu
     .await;
 
     let upload = |folder_ids: Vec<uuid::Uuid>| {
-        request(&app, "POST", "/documents/upload/start".into(), &tenant, &uploader).json(json!({
-            "original_filename": "contract.pdf",
-            "content_type": "application/pdf",
-            "size_bytes": 1024,
-            "folder_ids": folder_ids,
-        }))
+        app.post("/documents/upload/start")
+            .on(&tenant)
+            .acting_as(&uploader)
+            .json(json!({
+                "original_filename": "contract.pdf",
+                "content_type": "application/pdf",
+                "size_bytes": 1024,
+                "folder_ids": folder_ids,
+            }))
     };
 
     upload(vec![mine.id, viewing.id])
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_invalid(&["folder_ids"]);
     assert_eq!(
         Document::query()
@@ -308,7 +283,9 @@ async fn uploads_can_go_straight_into_folders(app: Application) -> laravel::Resu
         );
     }
     // It shows in the folder only once its upload has finished.
-    request(&app, "GET", format!("/folders/{}", adding.id), &tenant, &owner)
+    app.get(format!("/folders/{}", adding.id))
+        .on(&tenant)
+        .acting_as(&owner)
         .await
         .assert_inertia()
         .has_count("documents", 0);
@@ -337,13 +314,9 @@ async fn folders_can_show_their_documents_workflows(app: Application) -> laravel
     let pending = workflow_on(&document, WorkflowStatus::Pending).await?;
     let draft = workflow_on(&drafted, WorkflowStatus::Draft).await?;
     let approvals = |workflow: &DocumentWorkflow, user: &User| {
-        request(
-            &app,
-            "GET",
-            format!("/workflows/{}/approvals", workflow.id),
-            &tenant,
-            user,
-        )
+        app.get(format!("/workflows/{}/approvals", workflow.id))
+            .on(&tenant)
+            .acting_as(user)
     };
 
     share(
@@ -355,7 +328,9 @@ async fn folders_can_show_their_documents_workflows(app: Application) -> laravel
     )
     .await;
     approvals(&pending, &head).await.assert_forbidden();
-    request(&app, "GET", format!("/folders/{}", folder.id), &tenant, &head)
+    app.get(format!("/folders/{}", folder.id))
+        .on(&tenant)
+        .acting_as(&head)
         .await
         .assert_inertia()
         .equals("folder.show_workflows", false)
@@ -373,7 +348,9 @@ async fn folders_can_show_their_documents_workflows(app: Application) -> laravel
     // Drafts stay their creator's, and nobody else gains anything.
     approvals(&draft, &head).await.assert_forbidden();
     approvals(&pending, &outsider).await.assert_forbidden();
-    request(&app, "GET", format!("/folders/{}", folder.id), &tenant, &head)
+    app.get(format!("/folders/{}", folder.id))
+        .on(&tenant)
+        .acting_as(&head)
         .await
         .assert_inertia()
         .equals("folder.show_workflows", true)
@@ -381,15 +358,11 @@ async fn folders_can_show_their_documents_workflows(app: Application) -> laravel
         .equals("workflows.0.id", pending.id.to_string());
 
     // Taking the document out of the folder takes its workflows away with it.
-    request(
-        &app,
-        "DELETE",
-        format!("/folders/{}/documents/{}", folder.id, document.id),
-        &tenant,
-        &owner,
-    )
-    .await
-    .assert_redirect();
+    app.delete(format!("/folders/{}/documents/{}", folder.id, document.id))
+        .on(&tenant)
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
     approvals(&pending, &head).await.assert_forbidden();
 
     let log = FolderLog::query()
@@ -420,24 +393,28 @@ async fn admins_give_folders_new_owners(app: Application) -> laravel::Result<()>
     )
     .await;
     let change = |user: &User, new_owner: &User| {
-        request(&app, "PUT", format!("/folders/{}/owner", folder.id), &tenant, user)
+        app.put(format!("/folders/{}/owner", folder.id))
+            .on(&tenant)
+            .acting_as(user)
             .json(json!({ "user_id": new_owner.id }))
     };
 
     // Owners don't hand folders over themselves.
     change(&owner, &successor).await.assert_forbidden();
-    request(&app, "GET", "/organization/folders".into(), &tenant, &admin)
+    app.get("/organization/folders")
+        .on(&tenant)
+        .acting_as(&admin)
         .await
         .assert_forbidden();
 
     grant(tenant.id, &admin, PermissionName::ReassignFolders).await?;
     change(&admin, &stranger)
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_invalid(&["user_id"]);
     change(&admin, &owner)
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_invalid(&["user_id"]);
     change(&admin, &successor).await.assert_redirect();
 
@@ -451,7 +428,9 @@ async fn admins_give_folders_new_owners(app: Application) -> laravel::Result<()>
             .exists()
             .await?
     );
-    request(&app, "GET", format!("/folders/{}", folder.id), &tenant, &successor)
+    app.get(format!("/folders/{}", folder.id))
+        .on(&tenant)
+        .acting_as(&successor)
         .await
         .assert_inertia()
         .equals("folder.owned", true);
@@ -498,8 +477,7 @@ async fn admins_give_folders_new_owners(app: Application) -> laravel::Result<()>
 #[laravel::test]
 async fn an_owner_who_left_is_not_told(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let admin = member_of(&tenant).await?;
-    grant(tenant.id, &admin, PermissionName::ReassignFolders).await?;
+    let admin = member_with(&tenant, &[PermissionName::ReassignFolders]).await?;
     let leaver = member_of(&tenant).await?;
     let successor = member_of(&tenant).await?;
     let folder = folder_of(&tenant, &leaver).await?;
@@ -508,7 +486,9 @@ async fn an_owner_who_left_is_not_told(app: Application) -> laravel::Result<()> 
         .delete()
         .await?;
 
-    request(&app, "PUT", format!("/folders/{}/owner", folder.id), &tenant, &admin)
+    app.put(format!("/folders/{}/owner", folder.id))
+        .on(&tenant)
+        .acting_as(&admin)
         .json(json!({ "user_id": successor.id }))
         .await
         .assert_redirect();
@@ -531,8 +511,7 @@ async fn an_owner_who_left_is_not_told(app: Application) -> laravel::Result<()> 
 #[laravel::test]
 async fn admins_find_folders_whose_owner_left(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let admin = member_of(&tenant).await?;
-    grant(tenant.id, &admin, PermissionName::ReassignFolders).await?;
+    let admin = member_with(&tenant, &[PermissionName::ReassignFolders]).await?;
     let stayer = member_of(&tenant).await?;
     let leaver = member_of(&tenant).await?;
     folder_of(&tenant, &stayer).await?;
@@ -545,24 +524,22 @@ async fn admins_find_folders_whose_owner_left(app: Application) -> laravel::Resu
     let elsewhere = member_of(&other).await?;
     folder_of(&other, &elsewhere).await?;
 
-    request(&app, "GET", "/organization/folders".into(), &tenant, &admin)
+    app.get("/organization/folders")
+        .on(&tenant)
+        .acting_as(&admin)
         .await
         .assert_ok()
         .assert_inertia()
         .component("Organization/Folders")
         .has_count("folders", 2);
-    request(
-        &app,
-        "GET",
-        "/organization/folders?orphaned=true".into(),
-        &tenant,
-        &admin,
-    )
-    .await
-    .assert_inertia()
-    .has_count("folders", 1)
-    .equals("folders.0.id", orphan.id.to_string())
-    .equals("folders.0.owner_is_member", false);
+    app.get("/organization/folders?orphaned=true")
+        .on(&tenant)
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .has_count("folders", 1)
+        .equals("folders.0.id", orphan.id.to_string())
+        .equals("folders.0.owner_is_member", false);
 
     Ok(())
 }
@@ -572,10 +549,11 @@ async fn the_owner_and_admins_see_a_folders_history(app: Application) -> laravel
     let tenant = Tenant::factory().create().await?;
     let owner = member_of(&tenant).await?;
     let colleague = member_of(&tenant).await?;
-    let admin = member_of(&tenant).await?;
-    grant(tenant.id, &admin, PermissionName::ReassignFolders).await?;
+    let admin = member_with(&tenant, &[PermissionName::ReassignFolders]).await?;
 
-    request(&app, "POST", "/folders".into(), &tenant, &owner)
+    app.post("/folders")
+        .on(&tenant)
+        .acting_as(&owner)
         .json(json!({ "name": "Contracts" }))
         .await
         .assert_redirect();
@@ -584,7 +562,9 @@ async fn the_owner_and_admins_see_a_folders_history(app: Application) -> laravel
         .first()
         .await?
         .expect("the folder was created");
-    request(&app, "PATCH", format!("/folders/{}", folder.id), &tenant, &owner)
+    app.patch(format!("/folders/{}", folder.id))
+        .on(&tenant)
+        .acting_as(&owner)
         .json(json!({ "name": "Signed contracts" }))
         .await
         .assert_redirect();
@@ -597,25 +577,27 @@ async fn the_owner_and_admins_see_a_folders_history(app: Application) -> laravel
     )
     .await;
     let document = document_of(&tenant, &owner).await?;
-    request(
-        &app,
-        "POST",
-        format!("/folders/{}/documents", folder.id),
-        &tenant,
-        &owner,
-    )
-    .json(json!({ "document_ids": [document.id] }))
-    .await
-    .assert_redirect();
-    request(&app, "DELETE", format!("/folders/{}", folder.id), &tenant, &owner)
+    app.post(format!("/folders/{}/documents", folder.id))
+        .on(&tenant)
+        .acting_as(&owner)
+        .json(json!({ "document_ids": [document.id] }))
+        .await
+        .assert_redirect();
+    app.delete(format!("/folders/{}", folder.id))
+        .on(&tenant)
+        .acting_as(&owner)
         .await
         .assert_redirect();
 
     let history = format!("/folders/{}/history", folder.id);
-    request(&app, "GET", history.clone(), &tenant, &colleague)
+    app.get(history.clone())
+        .on(&tenant)
+        .acting_as(&colleague)
         .await
         .assert_forbidden();
-    request(&app, "GET", history.clone(), &tenant, &owner)
+    app.get(history.clone())
+        .on(&tenant)
+        .acting_as(&owner)
         .await
         .assert_ok()
         .assert_inertia()
@@ -627,8 +609,10 @@ async fn the_owner_and_admins_see_a_folders_history(app: Application) -> laravel
         .equals("entries.3.summary", "Renamed")
         .equals("entries.4.summary", "Folder created")
         .equals("entries.4.actor_name", owner.name.clone());
-    request(&app, "GET", history.clone(), &tenant, &admin).await.assert_ok();
-    request(&app, "GET", history, &tenant, &owner)
+    app.get(history.clone()).on(&tenant).acting_as(&admin).await.assert_ok();
+    app.get(history)
+        .on(&tenant)
+        .acting_as(&owner)
         .header("Cookie", "language=dv")
         .await
         .assert_ok()
@@ -659,16 +643,19 @@ async fn the_owner_and_admins_see_a_folders_history(app: Application) -> laravel
 #[laravel::test]
 async fn another_organizations_folder_stays_out_of_reach(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let admin = member_of(&tenant).await?;
-    grant(tenant.id, &admin, PermissionName::ReassignFolders).await?;
+    let admin = member_with(&tenant, &[PermissionName::ReassignFolders]).await?;
     let other = Tenant::factory().create().await?;
     let their_owner = member_of(&other).await?;
     let theirs = folder_of(&other, &their_owner).await?;
 
-    request(&app, "GET", format!("/folders/{}/history", theirs.id), &tenant, &admin)
+    app.get(format!("/folders/{}/history", theirs.id))
+        .on(&tenant)
+        .acting_as(&admin)
         .await
         .assert_not_found();
-    request(&app, "PUT", format!("/folders/{}/owner", theirs.id), &tenant, &admin)
+    app.put(format!("/folders/{}/owner", theirs.id))
+        .on(&tenant)
+        .acting_as(&admin)
         .json(json!({ "user_id": admin.id }))
         .await
         .assert_not_found();

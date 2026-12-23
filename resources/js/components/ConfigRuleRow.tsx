@@ -1,10 +1,8 @@
-import { router } from "@inertiajs/react";
-import { Badge, Box, Button, Group, SegmentedControl, Stack, Text } from "@mantine/core";
-import { useState } from "react";
+import { router, useForm } from "@inertiajs/react";
+import { Badge, Button, Group, SegmentedControl, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
-import ConfigInput, { draftOf, TYPE_LABELS, valueOf } from "@/components/ConfigInput";
-import type { ConfigRoutes } from "@/components/ConfigRow";
-import { EnglishText } from "@/components/EnglishText";
+import ConfigInput, { type ConfigDraft, draftOf, valueOf } from "@/components/ConfigInput";
+import { ConfigHeading, type ConfigRoutes } from "@/components/ConfigRow";
 import i18n from "@/i18n";
 import type { components } from "@/types/api";
 
@@ -64,57 +62,47 @@ export default function ConfigRuleRow({
     const { t } = useTranslation("organization");
 
     const start = config.rule ?? config.inherited;
-    const [draft, setDraft] = useState<unknown>(() => draftOf(config.type, start.value));
-    const [access, setAccess] = useState<Access>(accessOf(start));
-    const [error, setError] = useState<string | undefined>();
-    const [saving, setSaving] = useState(false);
+    // `value` holds the input's draft; it's turned into the rule's value when it's saved.
+    const form = useForm<{ value: ConfigDraft; access: Access }>(() => ({
+        value: draftOf(config.type, start.value),
+        access: accessOf(start),
+    }));
+    const { access } = form.data;
 
     function save() {
-        const value = valueOf(config.type, draft);
+        const value = valueOf(config.type, form.data.value);
         if (value === undefined) {
-            setError(t("configRuleRow.thisIsnTValid"));
+            form.setError("value", t("configRuleRow.thisIsnTValid"));
             return;
         }
 
-        router.put(
-            routes.save(config.key),
-            {
-                value: value as never,
-                overridable: access === "change",
-                hidden: access === "hidden",
-            },
-            {
-                preserveScroll: true,
-                onStart: () => setSaving(true),
-                onFinish: () => setSaving(false),
-                onSuccess: () => setError(undefined),
-                onError: (errors) => setError(errors.value),
-            },
-        );
+        form.transform(({ access }) => ({
+            value,
+            overridable: access === "change",
+            hidden: access === "hidden",
+        }));
+        form.put(routes.save(config.key), { preserveScroll: true });
     }
 
     function remove() {
         router.delete(routes.reset(config.key), {
             preserveScroll: true,
             onSuccess: () => {
-                setDraft(draftOf(config.type, config.inherited.value));
-                setAccess(accessOf(config.inherited));
-                setError(undefined);
+                form.setData({
+                    value: draftOf(config.type, config.inherited.value),
+                    access: accessOf(config.inherited),
+                });
+                form.clearErrors();
             },
         });
     }
 
     return (
         <Stack gap="xs">
-            <Box style={{ minWidth: 0 }}>
-                <Group gap={6}>
-                    <Text size="sm" fw={500}>
-                        <EnglishText>{config.label}</EnglishText>
-                    </Text>
-                    <Badge size="xs" variant="light" color="gray" tt="none">
-                        {TYPE_LABELS[config.type]}
-                    </Badge>
-                    {config.rule && (
+            <ConfigHeading
+                config={config}
+                badge={
+                    config.rule && (
                         <Badge
                             size="xs"
                             variant="light"
@@ -129,15 +117,9 @@ export default function ConfigRuleRow({
                                 }[accessOf(config.rule)]
                             }
                         </Badge>
-                    )}
-                </Group>
-                <Text size="xs" c="dimmed">
-                    <EnglishText>{config.description}</EnglishText>
-                </Text>
-                <Text size="xs" c="dimmed" ff="monospace">
-                    {config.key}
-                </Text>
-            </Box>
+                    )
+                }
+            />
 
             {!config.rule && (
                 <Text size="xs" c="dimmed">
@@ -154,9 +136,9 @@ export default function ConfigRuleRow({
 
             <ConfigInput
                 type={config.type}
-                draft={draft}
-                onChange={setDraft}
-                error={error}
+                draft={form.data.value}
+                onChange={(draft) => form.setData("value", draft)}
+                error={form.errors.value}
                 choices={config.choices}
             />
 
@@ -167,7 +149,7 @@ export default function ConfigRuleRow({
                 <SegmentedControl
                     size="xs"
                     value={access}
-                    onChange={(value) => setAccess(value as Access)}
+                    onChange={(value) => form.setData("access", value as Access)}
                     data={(Object.keys(ACCESS_LABELS) as Access[]).map((value) => ({
                         value,
                         label: ACCESS_LABELS[value],
@@ -184,7 +166,7 @@ export default function ConfigRuleRow({
                         {t("configRuleRow.removeRule")}
                     </Button>
                 )}
-                <Button size="xs" loading={saving} onClick={save}>
+                <Button size="xs" loading={form.processing} onClick={save}>
                     {config.rule ? t("configRuleRow.save") : t("configRuleRow.setFor", { scope })}
                 </Button>
             </Group>

@@ -38,7 +38,7 @@ import PdfReviewViewer from "@/components/PdfReviewViewer";
 import { WorkflowStatusBadge, WorkflowTypeBadge } from "@/components/WorkflowBadges";
 import WorkflowChanges from "@/components/WorkflowChanges";
 import i18n from "@/i18n";
-import { api } from "@/lib/api";
+import { api, JSON_HEADERS } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { paneSplitterStyles } from "@/lib/splitter";
 import { url } from "@/lib/url";
@@ -68,7 +68,7 @@ class DecisionError extends Error {
 async function sendDecision(workflowId: string, body: DecisionRequest) {
     const { error, response } = await api.POST("/workflows/{document_workflow}/decision", {
         params: { path: { document_workflow: workflowId } },
-        headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
+        headers: JSON_HEADERS,
         body,
     });
 

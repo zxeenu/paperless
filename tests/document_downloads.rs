@@ -1,19 +1,9 @@
-use app::models::{Document, DocumentDownload, PermissionName, Tenant, TenantUser, User};
-use app::testing::{grant, pdf};
+use app::models::{Document, DocumentDownload, PermissionName, Tenant, User};
+use app::testing::{grant, member_of, member_with, pdf};
 use laravel::storage;
 use laravel::testing::prelude::*;
 
 const BROWSER: &str = "Mozilla/5.0 (X11; Linux x86_64) Firefox/133.0";
-
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-    Ok(user)
-}
 
 async fn stored_document(tenant: &Tenant, uploader: &User) -> laravel::Result<Document> {
     let document = Document::factory()
@@ -59,7 +49,10 @@ async fn opening_and_downloading_are_logged_with_where_they_came_from(app: Appli
         .assert_header("x-content-type-options", "nosniff");
 
     // A viewer reading the rest of the file in ranges isn't a new download.
-    get("").header("Range", "bytes=100-199").await.assert_status(206);
+    get("")
+        .header("Range", "bytes=100-199")
+        .await
+        .assert_status(StatusCode::PARTIAL_CONTENT);
 
     let log = log_of(&document).await?;
     let actions: Vec<_> = log.iter().map(|entry| entry.action.as_str()).collect();
@@ -99,8 +92,7 @@ async fn the_uploader_and_those_who_see_every_document_see_the_log(app: Applicat
     let _disk = storage::fake("s3")?;
     let tenant = Tenant::factory().create().await?;
     let uploader = member_of(&tenant).await?;
-    let downloader = member_of(&tenant).await?;
-    grant(tenant.id, &downloader, PermissionName::DownloadAnyDocument).await?;
+    let downloader = member_with(&tenant, &[PermissionName::DownloadAnyDocument]).await?;
     let document = stored_document(&tenant, &uploader).await?;
 
     app.get(format!("/documents/{}/file?download=true", document.id))

@@ -1,31 +1,15 @@
 use app::models::{
     Document, DocumentWorkflow, DocumentWorkflowComment, DocumentWorkflowField, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, ParticipantStatus, Tenant, TenantUser, User, WorkflowLevelStatus,
+    DocumentWorkflowParticipant, Tenant, User, WorkflowLevelStatus,
 };
 use laravel::testing::prelude::*;
-
-async fn member_of(tenant: &Tenant, name: &str) -> laravel::Result<User> {
-    let name = name.to_string();
-    let user = User::factory()
-        .state(move |user, _| user.name(name.clone()))
-        .create()
-        .await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
 
 #[laravel::test]
 async fn properties_show_a_workflows_levels_signatories_and_counts(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let creator = member_of(&tenant, "Ada").await?;
-    let grace = member_of(&tenant, "Grace").await?;
-    let bystander = member_of(&tenant, "Linus").await?;
+    let creator = User::factory().named("Ada").member_of(tenant.id).create().await?;
+    let grace = User::factory().named("Grace").member_of(tenant.id).create().await?;
+    let bystander = User::factory().named("Linus").member_of(tenant.id).create().await?;
 
     let document = Document::factory()
         .for_tenant(tenant.id)
@@ -51,11 +35,7 @@ async fn properties_show_a_workflows_levels_signatories_and_counts(app: Applicat
     let signatory = DocumentWorkflowParticipant::factory()
         .for_(DocumentWorkflowParticipant::document_workflow_level, &level)
         .for_(DocumentWorkflowParticipant::user, &grace)
-        .state(|participant, _| {
-            participant
-                .status(ParticipantStatus::Approved)
-                .decision_at(Some(laravel::now()))
-        })
+        .approved()
         .create()
         .await?;
     DocumentWorkflowField::factory()

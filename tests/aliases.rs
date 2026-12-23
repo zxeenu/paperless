@@ -1,20 +1,11 @@
 #![allow(clippy::disallowed_methods)]
 
 use app::models::{
-    ConfigKey, DynamicTenantConfig, Language, PermissionName, Tenant, TenantAlias, TenantUser, User, UserAlias, UserLog,
+    ConfigKey, DynamicTenantConfig, Language, PermissionName, Tenant, TenantAlias, User, UserAlias, UserLog,
 };
-use app::testing::grant;
+use app::testing::{member_of, member_with};
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
-
-async fn member_of(tenant: &Tenant, user: &User) -> laravel::Result<()> {
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-    Ok(())
-}
 
 /// An organization that uses Dhivehi besides English.
 async fn using_dhivehi() -> laravel::Result<Tenant> {
@@ -31,8 +22,7 @@ fn aliases(code: &str, name: &str) -> Value {
 #[laravel::test]
 async fn people_write_their_own_name_in_their_organizations_languages(app: Application) -> laravel::Result<()> {
     let acme = using_dhivehi().await?;
-    let ada = User::factory().create().await?;
-    member_of(&acme, &ada).await?;
+    let ada = member_of(&acme).await?;
     let save = |body: Value| {
         app.put("/settings/aliases")
             .header("Host", &acme.domain)
@@ -66,7 +56,7 @@ async fn people_write_their_own_name_in_their_organizations_languages(app: Appli
         .await?;
     save(aliases("ar", "Ada"))
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_invalid(&["aliases.ar"]);
 
     // An empty name removes it.
@@ -83,10 +73,12 @@ async fn a_persons_names_follow_them_to_every_organization_that_uses_the_languag
     let acme = using_dhivehi().await?;
     let globex = using_dhivehi().await?;
     let english_only = Tenant::factory().create().await?;
-    let ada = User::factory().create().await?;
-    for tenant in [&acme, &globex, &english_only] {
-        member_of(tenant, &ada).await?;
-    }
+    let ada = User::factory()
+        .member_of(acme.id)
+        .member_of(globex.id)
+        .member_of(english_only.id)
+        .create()
+        .await?;
 
     app.put("/settings/aliases")
         .header("Host", &acme.domain)
@@ -112,7 +104,7 @@ async fn a_persons_names_follow_them_to_every_organization_that_uses_the_languag
         .acting_as(&ada)
         .json(aliases("dv", "Ada"))
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_invalid(&["aliases.dv"]);
     assert_eq!(UserAlias::of(ada.id).await?.get("dv").map(String::as_str), Some("އޭޑާ"));
 
@@ -122,11 +114,8 @@ async fn a_persons_names_follow_them_to_every_organization_that_uses_the_languag
 #[laravel::test]
 async fn those_who_manage_the_organization_name_it_in_its_languages(app: Application) -> laravel::Result<()> {
     let acme = using_dhivehi().await?;
-    let manager = User::factory().create().await?;
-    member_of(&acme, &manager).await?;
-    grant(acme.id, &manager, PermissionName::ManageOrganization).await?;
-    let member = User::factory().create().await?;
-    member_of(&acme, &member).await?;
+    let manager = member_with(&acme, &[PermissionName::ManageOrganization]).await?;
+    let member = member_of(&acme).await?;
 
     app.put("/organization/aliases")
         .header("Host", &acme.domain)

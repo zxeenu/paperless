@@ -28,7 +28,7 @@ import "@fontsource/instrument-sans/500.css";
 import "@fontsource/instrument-sans/600.css";
 import "@fontsource/instrument-sans/700.css";
 
-import { theme as baseTheme, cssVariablesResolver } from "@/theme";
+import { theme as baseTheme, cssVariablesResolver, FONT_STACK } from "@/theme";
 import type { components } from "@/types/api";
 import { PublicLayout } from "./components/PlatformBanner";
 import { direction, language, languageFor } from "./i18n";
@@ -58,8 +58,7 @@ const THAANA_LINE_HEIGHT = "1.8";
 const THAANA_HEADING_LINE_HEIGHT = "1.6";
 // Badges draw Thaana from a larger face ("Faseyha Badge", see i18n/index.ts) to match their Latin
 // capitals, and get four pixels more height, so the marks above and below the letters have room.
-const THAANA_BADGE_FONT =
-    '"Faseyha Badge", "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+const THAANA_BADGE_FONT = `"Faseyha Badge", ${FONT_STACK}`;
 const THAANA_BADGE_HEIGHTS: Record<string, string> = {
     xs: "1.25rem",
     sm: "1.375rem",
@@ -67,8 +66,8 @@ const THAANA_BADGE_HEIGHTS: Record<string, string> = {
     lg: "1.875rem",
     xl: "2.25rem",
 };
-const THAANA_FONT =
-    'Faseyha, "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+// i18n-ignore: a font stack
+const THAANA_FONT = `Faseyha, ${FONT_STACK}`;
 // A step up for the small headings, whose Thaana grows less than the text under them: a section's
 // h5 otherwise came out the size of its entries. Each stays below the level above it.
 const THAANA_SMALL_HEADINGS: Record<string, string> = {
@@ -77,8 +76,7 @@ const THAANA_SMALL_HEADINGS: Record<string, string> = {
     h5: "1.25rem",
     h6: "1.0625rem",
 };
-const THAANA_HEADING_FONT =
-    '"Faseyha Heading", "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+const THAANA_HEADING_FONT = `"Faseyha Heading", ${FONT_STACK}`;
 const theme =
     language === "dv"
         ? mergeThemeOverrides(

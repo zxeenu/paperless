@@ -1,6 +1,6 @@
 use app::http::email_changes::EmailChangedEmail;
 use app::models::{PermissionName, Role, Tenant, TenantUser, User};
-use app::testing::two_factor_code;
+use app::testing::{join, member_of, two_factor_code};
 use laravel::auth::ResetPasswordEmail;
 use laravel::mail;
 use laravel::testing::prelude::*;
@@ -8,23 +8,9 @@ use serde_json::json;
 
 const PLATFORM: &str = "platform.paperless.test";
 
-async fn member_of(tenant: &Tenant, user: User) -> laravel::Result<User> {
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
-
 async fn without_two_factor(mut user: User) -> laravel::Result<User> {
     app::two_factor::turn_off(&mut user).await?;
     Ok(user)
-}
-
-async fn named(name: &'static str) -> laravel::Result<User> {
-    User::factory().state(move |user, _| user.name(name)).create().await
 }
 
 #[laravel::test]
@@ -38,9 +24,13 @@ async fn platform_admins_see_every_user_on_the_platform_domain(app: Application)
         .state(|tenant, _| tenant.name("Globex"))
         .create()
         .await?;
-    let ada = member_of(&acme, named("Ada").await?).await?;
-    member_of(&globex, ada.clone()).await?;
-    member_of(&globex, named("Grace").await?).await?;
+    let ada = User::factory()
+        .named("Ada")
+        .member_of(acme.id)
+        .member_of(globex.id)
+        .create()
+        .await?;
+    User::factory().named("Grace").member_of(globex.id).create().await?;
 
     app.get("/platform/users")
         .header("Host", PLATFORM)
@@ -67,7 +57,7 @@ async fn platform_admins_see_every_user_on_the_platform_domain(app: Application)
         .assert_not_found();
 
     // On a tenant's domain, platform admins get a link to the platform.
-    member_of(&acme, admin.clone()).await?;
+    join(&acme, &admin).await?;
     app.get("/documents")
         .header("Host", &acme.domain)
         .acting_as(&admin)
@@ -84,7 +74,7 @@ async fn platform_admins_edit_and_disable_users(app: Application) -> laravel::Re
     let mail = mail::fake();
     let admin = User::factory().admin().create().await?;
     let tenant = Tenant::factory().create().await?;
-    let user = member_of(&tenant, named("Ada").await?).await?;
+    let user = User::factory().named("Ada").member_of(tenant.id).create().await?;
     let other = User::factory().create().await?;
 
     let update = |user: &User, body: serde_json::Value| {
@@ -269,7 +259,7 @@ async fn platform_admins_manage_memberships_and_access_in_any_organization(app: 
 async fn platform_admins_impersonate_across_domains_with_a_single_use_link(app: Application) -> laravel::Result<()> {
     let admin = User::factory().admin().create().await?;
     let tenant = Tenant::factory().create().await?;
-    let user = member_of(&tenant, named("Ada").await?).await?;
+    let user = User::factory().named("Ada").member_of(tenant.id).create().await?;
 
     let started = app
         .post(format!("/platform/users/{}/impersonation", user.id))
@@ -347,7 +337,11 @@ async fn platform_admins_send_password_reset_links_to_the_users_organization(app
     let mail = mail::fake();
     let admin = User::factory().admin().create().await?;
     let tenant = Tenant::factory().create().await?;
-    let user = member_of(&tenant, User::factory().without_two_factor().create().await?).await?;
+    let user = User::factory()
+        .without_two_factor()
+        .member_of(tenant.id)
+        .create()
+        .await?;
 
     let sent = app
         .post(format!("/platform/users/{}/password-reset", user.id))
@@ -448,8 +442,8 @@ async fn a_tenant_on_the_platform_domain_keeps_its_own_pages(app: Application) -
         .state(|tenant, _| tenant.domain(PLATFORM))
         .create()
         .await?;
-    let admin = member_of(&tenant, User::factory().admin().create().await?).await?;
-    let user = member_of(&tenant, without_two_factor(named("Ada").await?).await?).await?;
+    let admin = User::factory().admin().member_of(tenant.id).create().await?;
+    let user = without_two_factor(User::factory().named("Ada").member_of(tenant.id).create().await?).await?;
 
     // Members sign in to their dashboard, and see the organization's pages.
     app.post("/login")
@@ -523,13 +517,8 @@ async fn a_tenant_on_the_platform_domain_keeps_its_own_pages(app: Application) -
 async fn users_can_be_filtered_by_organization(app: Application) -> laravel::Result<()> {
     let admin = User::factory().admin().create().await?;
     let acme = Tenant::factory().create().await?;
-    let member = User::factory().create().await?;
+    let member = member_of(&acme).await?;
     User::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(acme.id)
-        .for_user(member.id)
-        .create()
-        .await?;
 
     app.get(format!("/platform/users?tenant_id={}", acme.id))
         .header("Host", PLATFORM)
@@ -549,7 +538,7 @@ async fn platform_admins_create_password_links_without_emailing_them(app: Applic
     let mail = mail::fake();
     let admin = User::factory().admin().create().await?;
     let tenant = Tenant::factory().create().await?;
-    let user = member_of(&tenant, User::factory().create().await?).await?;
+    let user = member_of(&tenant).await?;
 
     let created = app
         .post(format!("/platform/users/{}/password-reset-link", user.id))
@@ -587,7 +576,7 @@ async fn platform_admins_are_told_why_a_reset_link_would_be_no_use(app: Applicat
     let admin = User::factory().admin().create().await?;
     let tenant = Tenant::factory().create().await?;
     let loner = User::factory().create().await?;
-    let disabled = member_of(&tenant, User::factory().disabled().create().await?).await?;
+    let disabled = User::factory().disabled().member_of(tenant.id).create().await?;
 
     for (user, reason) in [
         (&loner, "doesn't belong to any organization"),

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import i18n from "@/i18n";
-import { api } from "@/lib/api";
+import { api, JSON_HEADERS } from "@/lib/api";
 
 /**
  * Uploads in progress, kept outside React so they carry on while people move between pages: the
@@ -57,16 +57,13 @@ function uploadFile({ url, method, headers, file, onProgress }: UploadFileOption
 }
 
 /** Starts an upload with the server, sends the file to storage and returns its storage key. */
-export async function uploadDocument(
+async function uploadDocument(
     file: File,
     folderIds: string[],
     onProgress: (progress: number) => void,
 ): Promise<string> {
     const { data: upload, error } = await api.POST("/documents/upload/start", {
-        headers: {
-            Accept: "application/json",
-            "X-Requested-With": "XMLHttpRequest",
-        },
+        headers: JSON_HEADERS,
         body: {
             original_filename: file.name,
             content_type: file.type || "application/octet-stream",
@@ -126,7 +123,12 @@ async function run() {
         const { id, file, folderIds } = next;
         change(id, { status: "uploading", progress: 0, error: undefined });
         try {
-            await uploadDocument(file, folderIds, (progress) => change(id, { progress }));
+            // Storage reports progress far more often than the whole percentage it's shown as moves.
+            await uploadDocument(file, folderIds, (progress) => {
+                if (uploads.find((upload) => upload.id === id)?.progress !== progress) {
+                    change(id, { progress });
+                }
+            });
             change(id, { status: "uploaded", progress: 100 });
             for (const listener of uploadedListeners) listener();
         } catch (error) {

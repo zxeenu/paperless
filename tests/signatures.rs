@@ -3,25 +3,13 @@
 
 use app::models::{
     Document, DocumentDownload, DocumentKind, DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, ParticipantStatus, Tenant, TenantUser, User, UserSignatureDocument,
-    WorkflowLevelStatus,
+    DocumentWorkflowParticipant, ParticipantStatus, Tenant, User, UserSignatureDocument,
 };
+use app::testing::{join, member_of};
 use laravel::model::update;
 use laravel::storage;
 use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
-
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
 
 /// A running two-level workflow; `first` signs in level 1, which is active, and `second` in level 2.
 async fn running_workflow(
@@ -40,12 +28,8 @@ async fn running_workflow(
 
     let active = DocumentWorkflowLevel::factory()
         .for_(DocumentWorkflowLevel::document_workflow, &workflow)
-        .state(|level, _| {
-            level
-                .status(WorkflowLevelStatus::Active)
-                .activated_at(Some(laravel::now()))
-                .name(Some("Legal review".to_string()))
-        })
+        .active()
+        .state(|level, _| level.name(Some("Legal review".to_string())))
         .create()
         .await?;
     let later = DocumentWorkflowLevel::factory()
@@ -174,11 +158,7 @@ async fn drafts_and_other_organizations_are_left_out(app: Application) -> larave
 
     // Neither does another organization's workflow, even when the same person signs in it.
     let elsewhere = Tenant::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(elsewhere.id)
-        .for_user(me.id)
-        .create()
-        .await?;
+    join(&elsewhere, &me).await?;
     let stranger = member_of(&elsewhere).await?;
     running_workflow(&elsewhere, "Elsewhere", &me, &stranger).await?;
 
@@ -245,7 +225,7 @@ async fn a_saved_signature_is_served_by_the_app_to_its_owner_only(app: Applicati
         .header("Host", &tenant.domain)
         .acting_as(&colleague)
         .await
-        .assert_status(403);
+        .assert_forbidden();
 
     // Another organization's member gets nothing, not even a refusal.
     let elsewhere = Tenant::factory().create().await?;
@@ -254,7 +234,7 @@ async fn a_saved_signature_is_served_by_the_app_to_its_owner_only(app: Applicati
         .header("Host", &elsewhere.domain)
         .acting_as(&outsider)
         .await
-        .assert_status(404);
+        .assert_not_found();
 
     // A replaced signature is gone, even for its owner.
     let mut signature = signature;
@@ -266,7 +246,7 @@ async fn a_saved_signature_is_served_by_the_app_to_its_owner_only(app: Applicati
         .header("Host", &tenant.domain)
         .acting_as(&owner)
         .await
-        .assert_status(404);
+        .assert_not_found();
 
     // Refusals aren't logged as loads.
     assert_eq!(DocumentDownload::query().count().await?, 1);

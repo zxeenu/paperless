@@ -9,7 +9,8 @@ use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use app::live_updates;
-use app::models::{Tenant, TenantUser, User};
+use app::models::{Tenant, TenantUser};
+use app::testing::member_of;
 use laravel::testing::prelude::*;
 
 const APP_ID: &str = "live-test";
@@ -82,16 +83,9 @@ fn start_reverb() -> Running {
 async fn removing_a_member_closes_their_real_connection_and_no_one_elses(_app: Application) -> laravel::Result<()> {
     let _reverb = start_reverb();
     let tenant = Tenant::factory().create().await?;
-    let admin = User::factory().create().await?;
-    let removed = User::factory().create().await?;
-    let stays = User::factory().create().await?;
-    for user in [&admin, &removed, &stays] {
-        TenantUser::factory()
-            .for_tenant(tenant.id)
-            .for_user(user.id)
-            .create()
-            .await?;
-    }
+    let admin = member_of(&tenant).await?;
+    let removed = member_of(&tenant).await?;
+    let stays = member_of(&tenant).await?;
     let removed_id = live_updates::member_id(removed.id);
     let stays_id = live_updates::member_id(stays.id);
 

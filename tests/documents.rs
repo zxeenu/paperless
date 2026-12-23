@@ -2,8 +2,9 @@ use std::time::Duration;
 
 use app::models::{
     DocumentWorkflow, DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant, Lockable, User,
-    WorkflowStatus, document::Document, tenant::Tenant, tenant_user::TenantUser,
+    WorkflowStatus, document::Document, tenant::Tenant,
 };
+use app::testing::member_of;
 use laravel::{storage, str, testing::prelude::*};
 
 #[laravel::test]
@@ -45,14 +46,8 @@ async fn authenticated_non_members_cannot_access_a_tenant(app: Application) -> l
 
 #[laravel::test]
 async fn tenant_members_cannot_download_nonexistent_documents(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
     let tenant = Tenant::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
+    let user = member_of(&tenant).await?;
 
     let document_id = str::uuid();
 
@@ -67,14 +62,8 @@ async fn tenant_members_cannot_download_nonexistent_documents(app: Application) 
 
 #[laravel::test]
 async fn invalid_document_ids_return_not_found(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
     let tenant = Tenant::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
+    let user = member_of(&tenant).await?;
 
     app.get("/documents/not-a-uuid/file")
         .header("Host", &tenant.domain)
@@ -87,16 +76,9 @@ async fn invalid_document_ids_return_not_found(app: Application) -> laravel::Res
 
 #[laravel::test]
 async fn tenant_members_cannot_download_documents_owned_by_another_tenant(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
-
     let tenant_a = Tenant::factory().create().await?;
     let tenant_b = Tenant::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant_b.id)
-        .for_user(user.id)
-        .create()
-        .await?;
+    let user = member_of(&tenant_b).await?;
 
     let document = Document::factory().for_tenant(tenant_a.id).create().await?;
 
@@ -111,14 +93,8 @@ async fn tenant_members_cannot_download_documents_owned_by_another_tenant(app: A
 
 #[laravel::test]
 async fn incomplete_documents_cannot_be_downloaded(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
     let tenant = Tenant::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
+    let user = member_of(&tenant).await?;
 
     let document = Document::factory()
         .for_tenant(tenant.id)
@@ -131,7 +107,7 @@ async fn incomplete_documents_cannot_be_downloaded(app: Application) -> laravel:
         .header("Host", &tenant.domain)
         .acting_as(&user)
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     // The middleware should release the lock even when the handler rejects the request.
     let lock = document.lock(Duration::from_secs(60))?;
@@ -144,16 +120,9 @@ async fn incomplete_documents_cannot_be_downloaded(app: Application) -> laravel:
 
 #[laravel::test]
 async fn documents_page_only_displays_documents_owned_by_current_tenant(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
-
     let tenant_a = Tenant::factory().create().await?;
     let tenant_b = Tenant::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant_b.id)
-        .for_user(user.id)
-        .create()
-        .await?;
+    let user = member_of(&tenant_b).await?;
 
     let document_a = Document::factory().for_tenant(tenant_a.id).create().await?;
 
@@ -180,14 +149,8 @@ async fn documents_page_only_displays_documents_owned_by_current_tenant(app: App
 
 #[laravel::test]
 async fn documents_page_exposes_each_documents_current_version(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
     let tenant = Tenant::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
+    let user = member_of(&tenant).await?;
 
     let document = Document::factory()
         .for_tenant(tenant.id)
@@ -211,14 +174,8 @@ async fn documents_page_exposes_each_documents_current_version(app: Application)
 
 #[laravel::test]
 async fn documents_page_counts_workflows_by_status(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
     let tenant = Tenant::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
+    let user = member_of(&tenant).await?;
 
     let document = Document::factory()
         .for_tenant(tenant.id)
@@ -253,14 +210,8 @@ async fn documents_page_counts_workflows_by_status(app: Application) -> laravel:
 
 #[laravel::test]
 async fn documents_page_links_to_the_workflow_draft(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
     let tenant = Tenant::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
+    let user = member_of(&tenant).await?;
 
     let document = Document::factory()
         .for_tenant(tenant.id)
@@ -309,13 +260,8 @@ async fn documents_page_links_to_the_workflow_draft(app: Application) -> laravel
 
 #[laravel::test]
 async fn documents_page_links_to_the_running_or_approved_workflows_approvals(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
     let tenant = Tenant::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
+    let user = member_of(&tenant).await?;
 
     let mut current = Vec::new();
     for status in [WorkflowStatus::Pending, WorkflowStatus::Approved, WorkflowStatus::Draft] {
@@ -356,14 +302,8 @@ async fn documents_page_links_to_the_running_or_approved_workflows_approvals(app
 async fn tenant_members_can_download_completed_documents(app: Application) -> laravel::Result<()> {
     let _fake_disk = storage::fake("s3").unwrap();
 
-    let user = User::factory().create().await?;
     let tenant = Tenant::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
+    let user = member_of(&tenant).await?;
 
     let document = Document::factory()
         .for_tenant(tenant.id)
@@ -387,20 +327,11 @@ async fn tenant_members_can_download_completed_documents(app: Application) -> la
 
 #[laravel::test]
 async fn users_cannot_access_documents_owned_by_another_active_tenant(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
-
     let tenant_a = Tenant::factory().create().await?;
     let tenant_b = Tenant::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant_a.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant_b.id)
-        .for_user(user.id)
+    let user = User::factory()
+        .member_of(tenant_a.id)
+        .member_of(tenant_b.id)
         .create()
         .await?;
 
@@ -418,16 +349,9 @@ async fn users_cannot_access_documents_owned_by_another_active_tenant(app: Appli
 
 #[laravel::test]
 async fn tenant_ownership_rejection_releases_the_document_lock(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
-
     let tenant_a = Tenant::factory().create().await?;
     let tenant_b = Tenant::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant_b.id)
-        .for_user(user.id)
-        .create()
-        .await?;
+    let user = member_of(&tenant_b).await?;
 
     let document = Document::factory().for_tenant(tenant_a.id).create().await?;
 
@@ -448,15 +372,9 @@ async fn tenant_ownership_rejection_releases_the_document_lock(app: Application)
 
 #[laravel::test]
 async fn ownership_is_checked_before_document_completion(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
     let tenant_a = Tenant::factory().create().await?;
     let tenant_b = Tenant::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant_b.id)
-        .for_user(user.id)
-        .create()
-        .await?;
+    let user = member_of(&tenant_b).await?;
 
     let document = Document::factory()
         .for_tenant(tenant_a.id)
@@ -476,16 +394,8 @@ async fn ownership_is_checked_before_document_completion(app: Application) -> la
 #[laravel::test]
 async fn documents_page_only_lists_the_users_own_uploads(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let user = User::factory().create().await?;
-    let colleague = User::factory().create().await?;
-
-    for member in [&user, &colleague] {
-        TenantUser::factory()
-            .for_tenant(tenant.id)
-            .for_user(member.id)
-            .create()
-            .await?;
-    }
+    let user = member_of(&tenant).await?;
+    let colleague = member_of(&tenant).await?;
 
     let mine = Document::factory()
         .for_tenant(tenant.id)

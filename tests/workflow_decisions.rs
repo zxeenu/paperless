@@ -4,11 +4,11 @@
 use app::events::notifications::InboxNotificationArrived;
 use app::events::workflows::WorkflowApproved;
 use app::models::{
-    ConfigKey, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
-    DocumentWorkflowFieldValue, DocumentWorkflowLevel, DocumentWorkflowParticipant, DynamicTenantConfig, Language,
-    ParticipantStatus, Tenant, TenantAlias, TenantUser, User, UserAlias, UserSignatureDocument, WorkflowFieldType,
-    WorkflowLevelStatus, WorkflowStatus,
+    ConfigKey, Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowFieldValue,
+    DocumentWorkflowLevel, DocumentWorkflowParticipant, DynamicTenantConfig, Language, ParticipantStatus, Tenant,
+    TenantAlias, User, UserAlias, UserSignatureDocument, WorkflowFieldType, WorkflowLevelStatus, WorkflowStatus,
 };
+use app::testing::{member_of, save_signature, signatory};
 use laravel::broadcast;
 use laravel::event;
 use laravel::testing::TestRequest;
@@ -23,51 +23,6 @@ struct Running {
     second: User,
     /// Signs in level 2.
     last: User,
-}
-
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
-
-async fn save_signature(tenant: &Tenant, user: &User) -> laravel::Result<UserSignatureDocument> {
-    let image = Document::factory()
-        .for_tenant(tenant.id)
-        .state(|document, _| {
-            document
-                .kind(DocumentKind::Signature)
-                .sha256(Some("signature-hash".to_string()))
-        })
-        .create()
-        .await?;
-
-    UserSignatureDocument::factory()
-        .for_(UserSignatureDocument::document, &image)
-        .for_(UserSignatureDocument::user, user)
-        .create()
-        .await
-}
-
-async fn signatory(level: &DocumentWorkflowLevel, user: &User) -> laravel::Result<()> {
-    let participant = DocumentWorkflowParticipant::factory()
-        .for_(DocumentWorkflowParticipant::document_workflow_level, level)
-        .for_(DocumentWorkflowParticipant::user, user)
-        .create()
-        .await?;
-
-    DocumentWorkflowField::factory()
-        .for_(DocumentWorkflowField::document_workflow_participant, &participant)
-        .create()
-        .await?;
-
-    Ok(())
 }
 
 async fn running_workflow() -> laravel::Result<Running> {
@@ -120,7 +75,6 @@ async fn running_workflow() -> laravel::Result<Running> {
 fn decide(app: &Application, running: &Running, user: &User, body: serde_json::Value) -> TestRequest {
     app.post(format!("/workflows/{}/decision", running.workflow.id))
         .header("Host", &running.tenant.domain)
-        .header("Accept", "application/json")
         .acting_as(user)
         .json(body)
 }
@@ -254,7 +208,7 @@ async fn rejecting_needs_a_reason_and_ends_the_workflow(app: Application) -> lar
         json!({ "decision": "reject", "reason": "  " }),
     )
     .await
-    .assert_status(422)
+    .assert_unprocessable()
     .assert_invalid_messages(&[("reason", "Give a reason for rejecting.")]);
     decide(&app, &running, &running.first, json!({ "decision": "reject" }))
         .await
@@ -295,7 +249,7 @@ async fn rejecting_needs_a_reason_and_ends_the_workflow(app: Application) -> lar
     // Nobody else can decide once it's rejected.
     decide(&app, &running, &running.second, json!({ "decision": "approve" }))
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     Ok(())
 }
@@ -312,7 +266,7 @@ async fn approving_without_a_saved_signature_is_refused(app: Application) -> lar
 
     decide(&app, &running, &running.first, json!({ "decision": "approve" }))
         .await
-        .assert_status(422);
+        .assert_unprocessable();
 
     assert_eq!(
         participant(&running, &running.first).await?.status,
@@ -339,7 +293,7 @@ async fn only_signatories_in_the_active_level_decide_and_only_once(app: Applicat
         .assert_ok();
     decide(&app, &running, &running.first, json!({ "decision": "approve" }))
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     Ok(())
 }
@@ -509,7 +463,7 @@ async fn a_decision_on_a_level_that_isnt_active_changes_nothing(app: Application
 
     decide(&app, &running, &running.second, json!({ "decision": "approve" }))
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     assert_eq!(
         participant(&running, &running.second).await?.status,
@@ -618,7 +572,7 @@ async fn approving_keeps_what_was_typed_into_each_text_box(app: Application) -> 
     // A required box left empty, someone else's box, or too much text: nothing is recorded.
     decide(&app, &running, &running.first, json!({ "decision": "approve" }))
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_json_path_where("message", |message: String| {
             message == "Fill in every text box before signing."
         });
@@ -632,7 +586,7 @@ async fn approving_keeps_what_was_typed_into_each_text_box(app: Application) -> 
         ] }),
     )
     .await
-    .assert_status(422);
+    .assert_unprocessable();
     decide(
         &app,
         &running,
@@ -640,7 +594,7 @@ async fn approving_keeps_what_was_typed_into_each_text_box(app: Application) -> 
         json!({ "decision": "approve", "texts": [{ "field_id": reference.id, "value": "x".repeat(201) }] }),
     )
     .await
-    .assert_status(422);
+    .assert_unprocessable();
     assert_eq!(DocumentWorkflowFieldValue::query().count().await?, 0);
     assert_eq!(
         participant(&running, &running.first).await?.status,
@@ -726,7 +680,7 @@ async fn signatories_need_a_name_in_the_audit_trails_language_to_decide(app: App
     ] {
         decide(&app, &running, &running.first, decision)
             .await
-            .assert_status(409)
+            .assert_conflict()
             .assert_json_path_where("message", |message: String| {
                 message == "Add your name in Dhivehi under Settings → Profile first: this organization's signed copies record it."
             });
@@ -746,7 +700,7 @@ async fn signatories_need_a_name_in_the_audit_trails_language_to_decide(app: App
     .await?;
     decide(&app, &running, &running.first, json!({ "decision": "approve" }))
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     UserAlias::set(running.first.id, "dv", Some("އޭޑާ")).await?;
     decide(&app, &running, &running.first, json!({ "decision": "approve" }))

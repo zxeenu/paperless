@@ -16,10 +16,10 @@ import {
     UnstyledButton,
 } from "@mantine/core";
 import { IconBell, IconChecks } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
-import { api } from "@/lib/api";
+import { api, JSON_HEADERS } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { showServerMessage } from "@/lib/messages";
 import { url } from "@/lib/url";
@@ -27,14 +27,9 @@ import type { components } from "@/types/api";
 
 export type InboxItem = components["schemas"]["InboxItem"];
 
-const jsonHeaders = {
-    Accept: "application/json",
-    "X-Requested-With": "XMLHttpRequest",
-};
-
 /** Marks one inbox notification read, or all of them, and returns how many are still unread. */
 export async function markNotificationsRead(id?: string): Promise<number | null> {
-    const { data } = await api.POST("/notification-reads", { headers: jsonHeaders, body: { id } });
+    const { data } = await api.POST("/notification-reads", { headers: JSON_HEADERS, body: { id } });
 
     return data?.unread_count ?? null;
 }
@@ -118,7 +113,11 @@ function Bell({
     const [opened, setOpened] = useState(false);
 
     // Each page load brings the server's count, which also covers reads in other tabs.
-    useEffect(() => setUnread(initialUnread), [initialUnread]);
+    const [serverUnread, setServerUnread] = useState(initialUnread);
+    if (serverUnread !== initialUnread) {
+        setServerUnread(initialUnread);
+        setUnread(initialUnread);
+    }
 
     useEchoPresence<{ notification: InboxItem }>(
         `users.${userId}`,
@@ -137,7 +136,7 @@ function Bell({
     );
 
     async function load() {
-        const { data } = await api.GET("/notifications/recent", { headers: jsonHeaders });
+        const { data } = await api.GET("/notifications/recent", { headers: JSON_HEADERS });
 
         if (data) {
             setItems(data.notifications);

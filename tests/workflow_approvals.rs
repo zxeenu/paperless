@@ -1,33 +1,16 @@
 use app::models::{
-    AuditActorType, Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel,
-    DocumentWorkflowParticipant, ParticipantStatus, Tenant, TenantUser, User, WorkflowLevelStatus, WorkflowStatus,
+    Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant, Tenant,
+    User, WorkflowStatus,
 };
-use laravel::model::create;
 use laravel::testing::prelude::*;
-
-async fn member_of(tenant: &Tenant, name: &str) -> laravel::Result<User> {
-    let name = name.to_string();
-    let user = User::factory()
-        .state(move |user, _| user.name(name.clone()))
-        .create()
-        .await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
 
 #[laravel::test]
 async fn approvals_show_each_level_and_what_its_approvers_decided(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let viewer = member_of(&tenant, "Ada").await?;
-    let grace = member_of(&tenant, "Grace").await?;
-    let linus = member_of(&tenant, "Linus").await?;
-    let ken = member_of(&tenant, "Ken").await?;
+    let viewer = User::factory().named("Ada").member_of(tenant.id).create().await?;
+    let grace = User::factory().named("Grace").member_of(tenant.id).create().await?;
+    let linus = User::factory().named("Linus").member_of(tenant.id).create().await?;
+    let ken = User::factory().named("Ken").member_of(tenant.id).create().await?;
 
     let document = Document::factory().for_tenant(tenant.id).create().await?;
     let workflow = DocumentWorkflow::factory()
@@ -40,12 +23,8 @@ async fn approvals_show_each_level_and_what_its_approvers_decided(app: Applicati
 
     let first = DocumentWorkflowLevel::factory()
         .for_(DocumentWorkflowLevel::document_workflow, &workflow)
-        .state(|level, _| {
-            level
-                .status(WorkflowLevelStatus::Active)
-                .activated_at(Some(laravel::now()))
-                .name(Some("Legal review".to_string()))
-        })
+        .active()
+        .state(|level, _| level.name(Some("Legal review".to_string())))
         .create()
         .await?;
     let second = DocumentWorkflowLevel::factory()
@@ -57,11 +36,7 @@ async fn approvals_show_each_level_and_what_its_approvers_decided(app: Applicati
     DocumentWorkflowParticipant::factory()
         .for_(DocumentWorkflowParticipant::document_workflow_level, &first)
         .for_(DocumentWorkflowParticipant::user, &grace)
-        .state(|participant, _| {
-            participant
-                .status(ParticipantStatus::Approved)
-                .decision_at(Some(laravel::now()))
-        })
+        .approved()
         .create()
         .await?;
     DocumentWorkflowParticipant::factory()
@@ -75,18 +50,12 @@ async fn approvals_show_each_level_and_what_its_approvers_decided(app: Applicati
         .create()
         .await?;
 
-    create!(DocumentWorkflowAuditLog {
-        document_workflow_id: workflow.id,
-        tenant_id: workflow.tenant_id,
-        actor_type: AuditActorType::User,
-        user_id: Some(viewer.id),
-        impersonator_id: Some(grace.id),
-        action: "workflow.started",
-        subject_type: None::<String>,
-        subject_id: None::<laravel::db::sqlx::types::uuid::Uuid>,
-        metadata: None::<serde_json::Value>,
-    })
-    .await?;
+    DocumentWorkflowAuditLog::factory()
+        .for_(DocumentWorkflowAuditLog::document_workflow, &workflow)
+        .for_(DocumentWorkflowAuditLog::user, &viewer)
+        .state(move |log, _| log.action("workflow.started").impersonator_id(Some(grace.id)))
+        .create()
+        .await?;
 
     app.get(format!("/workflows/{}/approvals", workflow.id))
         .header("Host", &tenant.domain)
@@ -127,7 +96,7 @@ async fn approvals_show_each_level_and_what_its_approvers_decided(app: Applicati
 #[laravel::test]
 async fn approvals_show_the_audit_trail_languages_the_workflow_was_saved_with(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let viewer = member_of(&tenant, "Ada").await?;
+    let viewer = User::factory().named("Ada").member_of(tenant.id).create().await?;
     let document = Document::factory()
         .for_tenant(tenant.id)
         .uploaded_by(viewer.id)
@@ -160,7 +129,7 @@ async fn approvals_show_the_audit_trail_languages_the_workflow_was_saved_with(ap
 #[laravel::test]
 async fn another_organizations_approvals_are_not_found(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let viewer = member_of(&tenant, "Ada").await?;
+    let viewer = User::factory().named("Ada").member_of(tenant.id).create().await?;
 
     let elsewhere = Tenant::factory().create().await?;
     let document = Document::factory().for_tenant(elsewhere.id).create().await?;
@@ -181,7 +150,7 @@ async fn another_organizations_approvals_are_not_found(app: Application) -> lara
 #[laravel::test]
 async fn retrying_the_signed_copy_waits_a_minute_after_approval(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let owner = member_of(&tenant, "Ada").await?;
+    let owner = User::factory().named("Ada").member_of(tenant.id).create().await?;
     let document = Document::factory().for_tenant(tenant.id).create().await?;
     let workflow = DocumentWorkflow::factory()
         .for_(DocumentWorkflow::original_document, &document)

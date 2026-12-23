@@ -1,25 +1,13 @@
 // Tests read what's stored directly, across organizations, to check it.
 #![allow(clippy::disallowed_methods)]
 
-use app::models::{
-    Document, DocumentWorkflow, DocumentWorkflowAuditLog, PermissionName, Tenant, TenantUser, User, WorkflowStatus,
-};
-use app::testing::grant;
+use app::models::{Document, DocumentWorkflow, DocumentWorkflowAuditLog, PermissionName, Tenant, User, WorkflowStatus};
+use app::testing::{grant, member_of, member_with};
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
 const SIGNED: &str = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90";
 const ORIGINAL: &str = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0";
-
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-    Ok(user)
-}
 
 /// An approved workflow in `tenant` whose original and signed copy have the hashes above.
 async fn approved(tenant: &Tenant, owner: &User, status: WorkflowStatus) -> laravel::Result<DocumentWorkflow> {
@@ -92,7 +80,7 @@ async fn anyone_learns_only_that_a_file_is_a_signed_copy_and_when(app: Applicati
             .assert_ok()
             .assert_json_path_where("signed_copy", |found: Value| found.is_null());
     }
-    app.get("/verify/not-a-hash").await.assert_status(422);
+    app.get("/verify/not-a-hash").await.assert_unprocessable();
 
     Ok(())
 }
@@ -151,8 +139,7 @@ async fn another_organizations_workflows_stay_out_of_sight(app: Application) -> 
     approved(&theirs, &their_owner, WorkflowStatus::Approved).await?;
 
     let ours = Tenant::factory().create().await?;
-    let admin = member_of(&ours).await?;
-    grant(ours.id, &admin, PermissionName::ViewAnyWorkflow).await?;
+    let admin = member_with(&ours, &[PermissionName::ViewAnyWorkflow]).await?;
 
     let answer: Value = app
         .get(format!("/verifications/{SIGNED}"))

@@ -3,40 +3,17 @@
 
 use app::http::invitations::InvitationEmail;
 use app::models::{PermissionAssignment, PermissionName, Role, RoleAssignment, Tenant, TenantUser, User};
-use app::testing::{accept_last_invitation, grant};
+use app::testing::{OnTenant, accept_last_invitation, grant, member_of, member_with};
 use laravel::auth::ResetPasswordEmail;
+use laravel::http::Method;
 use laravel::mail;
-use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-async fn member_of(tenant: &Tenant, user: User) -> laravel::Result<User> {
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
-
 async fn user_manager(tenant: &Tenant) -> laravel::Result<User> {
-    let user = member_of(tenant, User::factory().create().await?).await?;
-    grant(tenant.id, &user, PermissionName::ViewUsers).await?;
-    grant(tenant.id, &user, PermissionName::ManageUsers).await?;
+    let user = member_with(tenant, &[PermissionName::ViewUsers, PermissionName::ManageUsers]).await?;
 
     Ok(user)
-}
-
-fn request(app: &Application, method: &str, path: String, tenant: &Tenant, user: &User) -> TestRequest {
-    let request = match method {
-        "POST" => app.post(path),
-        "PATCH" => app.patch(path),
-        "DELETE" => app.delete(path),
-        _ => app.get(path),
-    };
-
-    request.header("Host", &tenant.domain).acting_as(user)
 }
 
 #[laravel::test]
@@ -45,9 +22,12 @@ async fn someone_with_an_account_elsewhere_joins_only_by_accepting(app: Applicat
     let tenant = Tenant::factory().create().await?;
     let elsewhere = Tenant::factory().create().await?;
     let manager = user_manager(&tenant).await?;
-    let existing = member_of(&elsewhere, User::factory().create().await?).await?;
+    let existing = member_of(&elsewhere).await?;
 
-    let added = request(&app, "POST", "/users".into(), &tenant, &manager)
+    let added = app
+        .post("/users")
+        .on(&tenant)
+        .acting_as(&manager)
         .json(json!({ "email": existing.email }))
         .await;
     added.assert_redirect();
@@ -58,7 +38,9 @@ async fn someone_with_an_account_elsewhere_joins_only_by_accepting(app: Applicat
     assert!(sent[0].has_to(&existing.email));
     let token = sent[0].mailable().url.rsplit('/').next().unwrap().to_string();
     // The inviter is told the same as for a new email.
-    request(&app, "GET", "/users".into(), &tenant, &manager)
+    app.get("/users")
+        .on(&tenant)
+        .acting_as(&manager)
         .with_cookies_from(&added)
         .await
         .assert_inertia()
@@ -66,11 +48,7 @@ async fn someone_with_an_account_elsewhere_joins_only_by_accepting(app: Applicat
         .missing_flash("invitation_link");
 
     // The link alone doesn't prove it's them.
-    let accept = |body: serde_json::Value| {
-        app.post(format!("/invitations/{token}"))
-            .header("Host", &tenant.domain)
-            .json(body)
-    };
+    let accept = |body: serde_json::Value| app.post(format!("/invitations/{token}")).on(&tenant).json(body);
     accept(json!({})).await.assert_invalid(&["current_password"]);
     accept(json!({ "current_password": "not-theirs" }))
         .await
@@ -85,7 +63,9 @@ async fn someone_with_an_account_elsewhere_joins_only_by_accepting(app: Applicat
     assert_eq!(User::find_or_fail(existing.id).await?.name, existing.name);
 
     // Inviting a member is refused.
-    request(&app, "POST", "/users".into(), &tenant, &manager)
+    app.post("/users")
+        .on(&tenant)
+        .acting_as(&manager)
         .json(json!({ "email": existing.email }))
         .await
         .assert_invalid(&["email"]);
@@ -98,16 +78,18 @@ async fn members_accounts_are_their_own(app: Application) -> laravel::Result<()>
     let mail = mail::fake();
     let tenant = Tenant::factory().create().await?;
     let manager = user_manager(&tenant).await?;
-    let member = member_of(&tenant, User::factory().create().await?).await?;
+    let member = member_of(&tenant).await?;
 
     // Not even someone who manages users, and not only for members with more access than them.
     for (method, path) in [
-        ("PATCH", ""),
-        ("POST", "/password-reset"),
-        ("POST", "/password-reset-link"),
-        ("DELETE", "/two-factor"),
+        (Method::PATCH, ""),
+        (Method::POST, "/password-reset"),
+        (Method::POST, "/password-reset-link"),
+        (Method::DELETE, "/two-factor"),
     ] {
-        request(&app, method, format!("/users/{}{path}", member.id), &tenant, &manager)
+        app.request(method, format!("/users/{}{path}", member.id))
+            .on(&tenant)
+            .acting_as(&manager)
             .json(json!({ "name": "Hijacked", "email": "hijacked@example.com" }))
             .await
             .assert_not_found();
@@ -125,40 +107,28 @@ async fn members_accounts_are_their_own(app: Application) -> laravel::Result<()>
 async fn removing_someone_deactivates_their_access_here(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let manager = user_manager(&tenant).await?;
-    let member = member_of(&tenant, User::factory().create().await?).await?;
+    let member = member_of(&tenant).await?;
     let role = Role::factory().for_tenant(tenant.id).create().await?;
     role.ensure_assigned(member.id).await?;
     grant(tenant.id, &member, PermissionName::StartWorkflows).await?;
-    let platform_admin = member_of(&tenant, User::factory().admin().create().await?).await?;
+    let platform_admin = User::factory().admin().member_of(tenant.id).create().await?;
 
-    request(
-        &app,
-        "DELETE",
-        format!("/users/{}/membership", manager.id),
-        &tenant,
-        &manager,
-    )
-    .await
-    .assert_status(409);
-    request(
-        &app,
-        "DELETE",
-        format!("/users/{}/membership", platform_admin.id),
-        &tenant,
-        &manager,
-    )
-    .await
-    .assert_status(409);
+    app.delete(format!("/users/{}/membership", manager.id))
+        .on(&tenant)
+        .acting_as(&manager)
+        .await
+        .assert_conflict();
+    app.delete(format!("/users/{}/membership", platform_admin.id))
+        .on(&tenant)
+        .acting_as(&manager)
+        .await
+        .assert_conflict();
 
-    request(
-        &app,
-        "DELETE",
-        format!("/users/{}/membership", member.id),
-        &tenant,
-        &manager,
-    )
-    .await
-    .assert_redirect();
+    app.delete(format!("/users/{}/membership", member.id))
+        .on(&tenant)
+        .acting_as(&manager)
+        .await
+        .assert_redirect();
 
     assert!(!TenantUser::is_member(tenant.id, member.id).await?);
     assert!(User::find(member.id).await?.is_some());
@@ -178,28 +148,27 @@ async fn removing_someone_deactivates_their_access_here(app: Application) -> lar
 #[laravel::test]
 async fn managing_users_needs_the_permission(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let viewer = member_of(&tenant, User::factory().create().await?).await?;
-    grant(tenant.id, &viewer, PermissionName::ViewUsers).await?;
-    let member = member_of(&tenant, User::factory().create().await?).await?;
+    let viewer = member_with(&tenant, &[PermissionName::ViewUsers]).await?;
+    let member = member_of(&tenant).await?;
 
-    request(&app, "GET", "/users".into(), &tenant, &viewer)
+    app.get("/users")
+        .on(&tenant)
+        .acting_as(&viewer)
         .await
         .assert_ok()
         .assert_inertia()
         .equals("can_manage_users", false);
-    request(&app, "POST", "/users".into(), &tenant, &viewer)
+    app.post("/users")
+        .on(&tenant)
+        .acting_as(&viewer)
         .json(json!({ "name": "Eve", "email": "eve@example.com" }))
         .await
         .assert_forbidden();
-    request(
-        &app,
-        "DELETE",
-        format!("/users/{}/membership", member.id),
-        &tenant,
-        &viewer,
-    )
-    .await
-    .assert_forbidden();
+    app.delete(format!("/users/{}/membership", member.id))
+        .on(&tenant)
+        .acting_as(&viewer)
+        .await
+        .assert_forbidden();
 
     Ok(())
 }
@@ -209,7 +178,7 @@ async fn removed_members_are_listed_and_get_their_access_back_by_accepting(app: 
     let mail = mail::fake();
     let tenant = Tenant::factory().create().await?;
     let manager = user_manager(&tenant).await?;
-    let member = member_of(&tenant, User::factory().create().await?).await?;
+    let member = member_of(&tenant).await?;
     let kept = Role::factory().for_tenant(tenant.id).create().await?;
     kept.ensure_assigned(member.id).await?;
     let lapsed = Role::factory().for_tenant(tenant.id).create().await?;
@@ -222,17 +191,15 @@ async fn removed_members_are_listed_and_get_their_access_back_by_accepting(app: 
         .await?;
     grant(tenant.id, &member, PermissionName::StartWorkflows).await?;
 
-    request(
-        &app,
-        "DELETE",
-        format!("/users/{}/membership", member.id),
-        &tenant,
-        &manager,
-    )
-    .await
-    .assert_redirect();
+    app.delete(format!("/users/{}/membership", member.id))
+        .on(&tenant)
+        .acting_as(&manager)
+        .await
+        .assert_redirect();
 
-    request(&app, "GET", "/users/removed".into(), &tenant, &manager)
+    app.get("/users/removed")
+        .on(&tenant)
+        .acting_as(&manager)
         .await
         .assert_ok()
         .assert_inertia()
@@ -244,15 +211,11 @@ async fn removed_members_are_listed_and_get_their_access_back_by_accepting(app: 
         .equals("users.0.grants_to_restore", 1_u64)
         .equals("can_reactivate", true);
 
-    request(
-        &app,
-        "POST",
-        format!("/users/{}/membership", member.id),
-        &tenant,
-        &manager,
-    )
-    .await
-    .assert_redirect();
+    app.post(format!("/users/{}/membership", member.id))
+        .on(&tenant)
+        .acting_as(&manager)
+        .await
+        .assert_redirect();
 
     // Nothing comes back until they accept, and they're invited once.
     assert!(!TenantUser::is_member(tenant.id, member.id).await?);
@@ -262,19 +225,17 @@ async fn removed_members_are_listed_and_get_their_access_back_by_accepting(app: 
             .exists()
             .await?
     );
-    request(&app, "GET", "/users/removed".into(), &tenant, &manager)
+    app.get("/users/removed")
+        .on(&tenant)
+        .acting_as(&manager)
         .await
         .assert_inertia()
         .equals("users.0.invited", true);
-    request(
-        &app,
-        "POST",
-        format!("/users/{}/membership", member.id),
-        &tenant,
-        &manager,
-    )
-    .await
-    .assert_status(409);
+    app.post(format!("/users/{}/membership", member.id))
+        .on(&tenant)
+        .acting_as(&manager)
+        .await
+        .assert_conflict();
     accept_last_invitation(&app, &mail, &tenant.domain)
         .await
         .assert_redirect_to("/login");
@@ -292,20 +253,18 @@ async fn removed_members_are_listed_and_get_their_access_back_by_accepting(app: 
         .await?;
     assert_eq!(active_grants, 1);
 
-    request(&app, "GET", "/users/removed".into(), &tenant, &manager)
+    app.get("/users/removed")
+        .on(&tenant)
+        .acting_as(&manager)
         .await
         .assert_ok()
         .assert_inertia()
         .has_count("users", 0);
-    request(
-        &app,
-        "POST",
-        format!("/users/{}/membership", member.id),
-        &tenant,
-        &manager,
-    )
-    .await
-    .assert_status(409);
+    app.post(format!("/users/{}/membership", member.id))
+        .on(&tenant)
+        .acting_as(&manager)
+        .await
+        .assert_conflict();
 
     Ok(())
 }
@@ -314,56 +273,49 @@ async fn removed_members_are_listed_and_get_their_access_back_by_accepting(app: 
 async fn only_former_members_are_reactivated_and_only_by_managers(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let manager = user_manager(&tenant).await?;
-    let viewer = member_of(&tenant, User::factory().create().await?).await?;
-    grant(tenant.id, &viewer, PermissionName::ViewUsers).await?;
+    let viewer = member_with(&tenant, &[PermissionName::ViewUsers]).await?;
     let stranger = User::factory().create().await?;
-    let former = member_of(&tenant, User::factory().create().await?).await?;
-    request(
-        &app,
-        "DELETE",
-        format!("/users/{}/membership", former.id),
-        &tenant,
-        &manager,
-    )
-    .await
-    .assert_redirect();
+    let former = member_of(&tenant).await?;
+    app.delete(format!("/users/{}/membership", former.id))
+        .on(&tenant)
+        .acting_as(&manager)
+        .await
+        .assert_redirect();
 
     // Someone never in the organization is added by email, not let back in.
-    request(
-        &app,
-        "POST",
-        format!("/users/{}/membership", stranger.id),
-        &tenant,
-        &manager,
-    )
-    .await
-    .assert_status(404);
+    app.post(format!("/users/{}/membership", stranger.id))
+        .on(&tenant)
+        .acting_as(&manager)
+        .await
+        .assert_not_found();
 
-    request(&app, "GET", "/users/removed".into(), &tenant, &viewer)
+    app.get("/users/removed")
+        .on(&tenant)
+        .acting_as(&viewer)
         .await
         .assert_ok()
         .assert_inertia()
         .equals("can_reactivate", false);
-    request(
-        &app,
-        "POST",
-        format!("/users/{}/membership", former.id),
-        &tenant,
-        &viewer,
-    )
-    .await
-    .assert_forbidden();
+    app.post(format!("/users/{}/membership", former.id))
+        .on(&tenant)
+        .acting_as(&viewer)
+        .await
+        .assert_forbidden();
 
     // Invited again by email and accepting, they're a member, not a former one.
     let mail = mail::fake();
-    request(&app, "POST", "/users".into(), &tenant, &manager)
+    app.post("/users")
+        .on(&tenant)
+        .acting_as(&manager)
         .json(json!({ "email": former.email }))
         .await
         .assert_redirect();
     accept_last_invitation(&app, &mail, &tenant.domain)
         .await
         .assert_redirect_to("/login");
-    request(&app, "GET", "/users/removed".into(), &tenant, &manager)
+    app.get("/users/removed")
+        .on(&tenant)
+        .acting_as(&manager)
         .await
         .assert_ok()
         .assert_inertia()

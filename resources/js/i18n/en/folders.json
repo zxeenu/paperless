@@ -75,10 +75,6 @@
         "everyChangeToThe": "Every change to the folder, newest first. It has been deleted.",
         "everyChangeToThe2": "Every change to the folder, newest first: renaming, sharing, its owner, and documents added and taken out.",
         "nothingHasBeenRecorded": "Nothing has been recorded for this folder yet.",
-        "when": "When",
-        "what": "What",
-        "by": "By",
-        "impersonatedBy": "impersonated by {{impersonatorName}}",
         "title": "{{folder}} history"
     },
     "folders": {

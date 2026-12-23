@@ -15,6 +15,7 @@ import {
     Tooltip,
 } from "@mantine/core";
 import {
+    clamp,
     type UseSplitterReturnValue,
     useLocalStorage,
     useMediaQuery,
@@ -30,7 +31,7 @@ import type {
 } from "@/components/ElectronicSignatureWorkflowBuilder";
 import type { SignatureField } from "@/components/PdfSignaturePlacement";
 import SignatureWorkflowSidebar from "@/components/SignatureWorkflowSidebar";
-import { api } from "@/lib/api";
+import { api, JSON_HEADERS } from "@/lib/api";
 import { confirm } from "@/lib/confirm";
 import { paneSplitterStyles } from "@/lib/splitter";
 import { url } from "@/lib/url";
@@ -40,7 +41,7 @@ import type { components } from "@/types/api";
 const SIDEBAR_WIDTH = { min: 260, default: 300, max: 560 };
 
 const clampSidebarWidth = (width: number) =>
-    Math.round(Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.min, width)));
+    Math.round(clamp(width, SIDEBAR_WIDTH.min, SIDEBAR_WIDTH.max));
 
 const PdfSignaturePlacement = lazy(() => import("@/components/PdfSignaturePlacement"));
 
@@ -215,10 +216,7 @@ export default function SignaturePlacementPage({
         try {
             const { data, error } = await api.PUT("/workflows/{document_workflow}/fields", {
                 params: { path: { document_workflow: workflow.id } },
-                headers: {
-                    Accept: "application/json",
-                    "X-Requested-With": "XMLHttpRequest",
-                },
+                headers: JSON_HEADERS,
                 body: {
                     fields: fields.flatMap((field) => {
                         const participant = editable.find(

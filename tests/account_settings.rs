@@ -1,18 +1,8 @@
-use app::models::{Tenant, TenantUser, User};
-use laravel::http::{Method, StatusCode};
+use app::models::{Tenant, User};
+use app::testing::member_of;
+use laravel::http::Method;
 use laravel::testing::prelude::*;
 use serde_json::json;
-
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
 
 #[laravel::test]
 async fn people_change_their_name_but_not_their_email(app: Application) -> laravel::Result<()> {
@@ -111,7 +101,6 @@ async fn guessing_the_current_password_is_limited_everywhere_at_once(app: Applic
     let attempt = |(method, path): (Method, &str), password: &str| {
         app.request(method, path)
             .header("Host", &tenant.domain)
-            .header("Accept", "application/json")
             .acting_as(&ada)
             .json(json!({
                 "current_password": password,
@@ -123,12 +112,10 @@ async fn guessing_the_current_password_is_limited_everywhere_at_once(app: Applic
     for number in 0..20 {
         attempt(pages[number % pages.len()].clone(), "guess")
             .await
-            .assert_status(StatusCode::UNPROCESSABLE_ENTITY);
+            .assert_unprocessable();
     }
     for page in pages {
-        attempt(page, "password")
-            .await
-            .assert_status(StatusCode::TOO_MANY_REQUESTS);
+        attempt(page, "password").await.assert_too_many_requests();
     }
 
     Ok(())

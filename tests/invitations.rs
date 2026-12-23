@@ -4,25 +4,13 @@
 use app::http::invitations::InvitationEmail;
 use app::models::{ConfigKey, DynamicTenantConfig, UserAlias};
 use app::models::{CreationRequestStatus, PermissionName, Tenant, TenantUser, User, UserCreationRequest, UserLog};
-use app::testing::grant;
+use app::testing::member_with;
 use laravel::mail;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-async fn member_of(tenant: &Tenant, user: User) -> laravel::Result<User> {
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
-
 async fn user_manager(tenant: &Tenant) -> laravel::Result<User> {
-    let user = member_of(tenant, User::factory().create().await?).await?;
-    grant(tenant.id, &user, PermissionName::ViewUsers).await?;
-    grant(tenant.id, &user, PermissionName::ManageUsers).await?;
+    let user = member_with(tenant, &[PermissionName::ViewUsers, PermissionName::ManageUsers]).await?;
 
     Ok(user)
 }
@@ -316,7 +304,7 @@ async fn managers_resend_and_revoke_invitations(app: Application) -> laravel::Re
         .header("Host", &tenant.domain)
         .acting_as(&manager)
         .await
-        .assert_status(409);
+        .assert_conflict();
     app.get("/users")
         .header("Host", &tenant.domain)
         .acting_as(&manager)
@@ -365,8 +353,7 @@ async fn an_expired_invitation_can_be_sent_again_as_a_new_one(app: Application) 
 async fn managing_invitations_needs_the_permission_and_the_organization(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let elsewhere = Tenant::factory().create().await?;
-    let member = member_of(&tenant, User::factory().create().await?).await?;
-    grant(tenant.id, &member, PermissionName::ViewUsers).await?;
+    let member = member_with(&tenant, &[PermissionName::ViewUsers]).await?;
     let manager_elsewhere = user_manager(&elsewhere).await?;
     let invitation = invitation_for(&tenant, "ada@example.com", "the-token").await?;
 

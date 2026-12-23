@@ -1,4 +1,4 @@
-import { router } from "@inertiajs/react";
+import { useForm } from "@inertiajs/react";
 import { Alert, Button, Group, Modal, Stack, Text, Textarea } from "@mantine/core";
 import { IconBan } from "@tabler/icons-react";
 import { useState } from "react";
@@ -14,22 +14,18 @@ export function CancelButton({ workflow }: { workflow: Workflow }) {
     const { t } = useTranslation("workflows");
 
     const [open, setOpen] = useState(false);
-    const [reason, setReason] = useState("");
-    const [sending, setSending] = useState(false);
+    const form = useForm({ reason: "" });
 
     function submit() {
-        router.post(
+        form.post(
             url.POST("/workflows/{document_workflow}/cancellation", {
                 params: { path: { document_workflow: workflow.id } },
             }),
-            { reason },
             {
                 preserveScroll: true,
-                onStart: () => setSending(true),
-                onFinish: () => setSending(false),
                 onSuccess: () => {
                     setOpen(false);
-                    setReason("");
+                    form.reset();
                 },
             },
         );
@@ -69,8 +65,8 @@ export function CancelButton({ workflow }: { workflow: Workflow }) {
                         minRows={3}
                         maxLength={1000}
                         required
-                        value={reason}
-                        onChange={(event) => setReason(event.currentTarget.value)}
+                        value={form.data.reason}
+                        onChange={(event) => form.setData("reason", event.currentTarget.value)}
                     />
                     <Group justify="flex-end">
                         <Button variant="default" onClick={() => setOpen(false)}>
@@ -78,8 +74,8 @@ export function CancelButton({ workflow }: { workflow: Workflow }) {
                         </Button>
                         <Button
                             color="red"
-                            loading={sending}
-                            disabled={reason.trim() === ""}
+                            loading={form.processing}
+                            disabled={form.data.reason.trim() === ""}
                             onClick={submit}
                         >
                             {t("workflowCancellation.cancelWorkflow")}

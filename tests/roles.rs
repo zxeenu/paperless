@@ -1,49 +1,28 @@
 // Tests read what's stored directly, across organizations, to check it.
 #![allow(clippy::disallowed_methods)]
 
-use app::models::{PermissionName, Role, RoleAssignment, RolePermission, Tenant, TenantUser, User};
-use app::testing::{allow, grant};
-use laravel::testing::TestRequest;
+use app::models::{PermissionName, Role, RoleAssignment, RolePermission, Tenant, User};
+use app::testing::{OnTenant, allow, grant, member_of, member_with};
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-async fn member_of(tenant: &Tenant, user: User) -> laravel::Result<User> {
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
-
 async fn role_manager(tenant: &Tenant) -> laravel::Result<User> {
     allow(tenant.id, &PermissionName::ALL).await?;
-    let user = member_of(tenant, User::factory().create().await?).await?;
-    grant(tenant.id, &user, PermissionName::ManageRoles).await?;
+    let user = member_with(tenant, &[PermissionName::ManageRoles]).await?;
 
     Ok(user)
-}
-
-fn request(app: &Application, method: &str, path: String, tenant: &Tenant, user: &User) -> TestRequest {
-    let request = match method {
-        "POST" => app.post(path),
-        "PATCH" => app.patch(path),
-        "DELETE" => app.delete(path),
-        _ => app.get(path),
-    };
-
-    request.header("Host", &tenant.domain).acting_as(user)
 }
 
 #[laravel::test]
 async fn managers_create_roles_that_grant_their_permissions(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let manager = role_manager(&tenant).await?;
-    let holder = member_of(&tenant, User::factory().create().await?).await?;
+    let holder = member_of(&tenant).await?;
     Role::ensure_admin(tenant.id).await?;
 
-    request(&app, "POST", "/roles".into(), &tenant, &manager)
+    app.post("/roles")
+        .on(&tenant)
+        .acting_as(&manager)
         .json(json!({
             "name": "Department head",
             "description": "Runs a department.",
@@ -68,7 +47,9 @@ async fn managers_create_roles_that_grant_their_permissions(app: Application) ->
         [PermissionName::StartWorkflows, PermissionName::DownloadAnyDocument]
     );
 
-    request(&app, "GET", "/roles".into(), &tenant, &manager)
+    app.get("/roles")
+        .on(&tenant)
+        .acting_as(&manager)
         .await
         .assert_ok()
         .assert_inertia()
@@ -85,7 +66,9 @@ async fn managers_create_roles_that_grant_their_permissions(app: Application) ->
         .equals("can_delete", false);
 
     // Names are unique among the tenant's roles.
-    request(&app, "POST", "/roles".into(), &tenant, &manager)
+    app.post("/roles")
+        .on(&tenant)
+        .acting_as(&manager)
         .json(json!({ "name": "Department head", "permissions": [] }))
         .await
         .assert_unprocessable();
@@ -96,17 +79,23 @@ async fn managers_create_roles_that_grant_their_permissions(app: Application) ->
 #[laravel::test]
 async fn roles_need_the_manage_roles_permission(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let member = member_of(&tenant, User::factory().create().await?).await?;
+    let member = member_of(&tenant).await?;
     let role = Role::factory().for_tenant(tenant.id).create().await?;
 
-    request(&app, "GET", "/roles".into(), &tenant, &member)
+    app.get("/roles")
+        .on(&tenant)
+        .acting_as(&member)
         .await
         .assert_forbidden();
-    request(&app, "POST", "/roles".into(), &tenant, &member)
+    app.post("/roles")
+        .on(&tenant)
+        .acting_as(&member)
         .json(json!({ "name": "Clerk", "permissions": [] }))
         .await
         .assert_forbidden();
-    request(&app, "PATCH", format!("/roles/{}", role.id), &tenant, &member)
+    app.patch(format!("/roles/{}", role.id))
+        .on(&tenant)
+        .acting_as(&member)
         .json(json!({ "name": "Clerk", "permissions": [] }))
         .await
         .assert_forbidden();
@@ -114,7 +103,9 @@ async fn roles_need_the_manage_roles_permission(app: Application) -> laravel::Re
     // Another organization's roles stay hidden.
     let elsewhere = Tenant::factory().create().await?;
     let manager = role_manager(&elsewhere).await?;
-    request(&app, "PATCH", format!("/roles/{}", role.id), &elsewhere, &manager)
+    app.patch(format!("/roles/{}", role.id))
+        .on(&elsewhere)
+        .acting_as(&manager)
         .json(json!({ "name": "Clerk", "permissions": [] }))
         .await
         .assert_not_found();
@@ -126,7 +117,7 @@ async fn roles_need_the_manage_roles_permission(app: Application) -> laravel::Re
 async fn updating_a_role_changes_what_its_holders_can_do(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let manager = role_manager(&tenant).await?;
-    let holder = member_of(&tenant, User::factory().create().await?).await?;
+    let holder = member_of(&tenant).await?;
     let role = Role::factory().for_tenant(tenant.id).create().await?;
     role.sync_permissions(&[PermissionName::StartWorkflows, PermissionName::ViewUsers], manager.id)
         .await?;
@@ -136,8 +127,12 @@ async fn updating_a_role_changes_what_its_holders_can_do(app: Application) -> la
         .create()
         .await?;
 
-    let update =
-        |body: serde_json::Value| request(&app, "PATCH", format!("/roles/{}", role.id), &tenant, &manager).json(body);
+    let update = |body: serde_json::Value| {
+        app.patch(format!("/roles/{}", role.id))
+            .on(&tenant)
+            .acting_as(&manager)
+            .json(body)
+    };
 
     update(json!({ "name": "Reviewer", "permissions": ["users.view", "documents.download_any"] }))
         .await
@@ -185,10 +180,12 @@ async fn the_admin_role_cant_be_changed(app: Application) -> laravel::Result<()>
     let manager = role_manager(&tenant).await?;
     let admin = Role::ensure_admin(tenant.id).await?;
 
-    request(&app, "PATCH", format!("/roles/{}", admin.id), &tenant, &manager)
+    app.patch(format!("/roles/{}", admin.id))
+        .on(&tenant)
+        .acting_as(&manager)
         .json(json!({ "name": "Admin", "permissions": [], "active": false }))
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     Ok(())
 }
@@ -197,19 +194,25 @@ async fn the_admin_role_cant_be_changed(app: Application) -> laravel::Result<()>
 async fn only_platform_admins_delete_roles(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let manager = role_manager(&tenant).await?;
-    let platform_admin = member_of(&tenant, User::factory().admin().create().await?).await?;
+    let platform_admin = User::factory().admin().member_of(tenant.id).create().await?;
     grant(tenant.id, &platform_admin, PermissionName::ManageRoles).await?;
     let role = Role::factory().for_tenant(tenant.id).create().await?;
 
-    request(&app, "DELETE", format!("/roles/{}", role.id), &tenant, &manager)
+    app.delete(format!("/roles/{}", role.id))
+        .on(&tenant)
+        .acting_as(&manager)
         .await
         .assert_forbidden();
 
-    request(&app, "GET", "/roles".into(), &tenant, &platform_admin)
+    app.get("/roles")
+        .on(&tenant)
+        .acting_as(&platform_admin)
         .await
         .assert_inertia()
         .equals("can_delete", true);
-    request(&app, "DELETE", format!("/roles/{}", role.id), &tenant, &platform_admin)
+    app.delete(format!("/roles/{}", role.id))
+        .on(&tenant)
+        .acting_as(&platform_admin)
         .await
         .assert_redirect();
 

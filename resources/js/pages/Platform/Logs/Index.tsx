@@ -18,7 +18,6 @@ import {
     TextInput,
     Tooltip,
 } from "@mantine/core";
-import { useDebouncedCallback } from "@mantine/hooks";
 import {
     IconCheck,
     IconCloudUpload,
@@ -29,8 +28,9 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import PageHeader from "@/components/PageHeader";
+import { useSearchField } from "@/hooks/use-search-field";
 import { formatDate } from "@/lib/format";
-import { url } from "@/lib/url";
+import { url, visitFiltered } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["LogsPageProps"];
@@ -177,26 +177,19 @@ function EntryDetails({ entry }: { entry: LogEntry }) {
 export default function PlatformLogs(props: PageProps) {
     const { t } = useTranslation("platform");
     const { filters } = props;
-    const [search, setSearch] = useState(filters.search);
+    const search = useSearchField(filters.search, (term) => applyFilters({ search: term }));
     const [copying, setCopying] = useState(false);
 
     function applyFilters(next: Filters) {
         const file = next.file === undefined ? props.file : next.file;
         const level = next.level === undefined ? filters.level : next.level;
-        const term = (next.search ?? search).trim();
 
-        router.get(
-            url.GET("/platform/logs"),
-            {
-                ...(file ? { file } : {}),
-                ...(level ? { level } : {}),
-                ...(term ? { search: term } : {}),
-            },
-            { preserveState: true, preserveScroll: true, replace: true },
-        );
+        visitFiltered(url.GET("/platform/logs"), {
+            file,
+            level,
+            search: (next.search ?? search.value).trim(),
+        });
     }
-
-    const searchLater = useDebouncedCallback((term: string) => applyFilters({ search: term }), 300);
 
     // Grouped by day, newest first, each day's files by service.
     const days = new Map<string, { value: string; label: string }[]>();
@@ -279,11 +272,7 @@ export default function PlatformLogs(props: PageProps) {
                         <TextInput
                             placeholder={t("logs.search")}
                             leftSection={<IconSearch size={16} />}
-                            value={search}
-                            onChange={(event) => {
-                                setSearch(event.currentTarget.value);
-                                searchLater(event.currentTarget.value);
-                            }}
+                            {...search}
                             w={{ base: "100%", sm: 280 }}
                             aria-label={t("logs.search")}
                         />

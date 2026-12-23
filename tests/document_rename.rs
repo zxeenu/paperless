@@ -3,25 +3,10 @@
 
 use std::time::Duration;
 
-use app::models::{Document, Lockable, Tenant, TenantUser, User};
+use app::models::{Document, Lockable, Tenant};
+use app::testing::member_of;
 use laravel::testing::prelude::*;
 use serde_json::json;
-
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
-
-async fn reload(document: &Document) -> laravel::Result<Document> {
-    Ok(Document::find(document.id).await?.expect("document should exist"))
-}
 
 #[laravel::test]
 async fn documents_can_be_renamed_at_their_current_version(app: Application) -> laravel::Result<()> {
@@ -41,7 +26,7 @@ async fn documents_can_be_renamed_at_their_current_version(app: Application) -> 
         .assert_ok()
         .assert_json(json!({ "original_filename": "contract.pdf", "version": 2 }));
 
-    let document = reload(&document).await?;
+    let document = Document::find_or_fail(document.id).await?;
 
     assert_eq!(document.original_filename, "contract.pdf");
     assert_eq!(document.version, 2);
@@ -66,9 +51,12 @@ async fn stale_versions_are_rejected(app: Application) -> laravel::Result<()> {
         .acting_as(&user)
         .json(json!({ "original_filename": "contract.pdf", "version": 1 }))
         .await
-        .assert_status(409);
+        .assert_conflict();
 
-    assert_eq!(reload(&document).await?.original_filename, "someone-else.pdf");
+    assert_eq!(
+        Document::find_or_fail(document.id).await?.original_filename,
+        "someone-else.pdf"
+    );
 
     // The lock middleware runs first, so it must still release after the version check rejects.
     let lock = document.lock(Duration::from_secs(60))?;
@@ -93,7 +81,7 @@ async fn a_version_is_required(app: Application) -> laravel::Result<()> {
         .acting_as(&user)
         .json(json!({ "original_filename": "contract.pdf" }))
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_json_path_where("errors.version", |errors: Vec<String>| !errors.is_empty());
 
     app.patch(format!("/documents/{}", document.id))
@@ -101,9 +89,9 @@ async fn a_version_is_required(app: Application) -> laravel::Result<()> {
         .acting_as(&user)
         .json(json!({ "original_filename": "contract.pdf", "version": "latest" }))
         .await
-        .assert_status(422);
+        .assert_unprocessable();
 
-    assert_eq!(reload(&document).await?.version, 1);
+    assert_eq!(Document::find_or_fail(document.id).await?.version, 1);
 
     Ok(())
 }
@@ -122,7 +110,7 @@ async fn documents_of_another_tenant_cannot_be_renamed(app: Application) -> lara
         .await
         .assert_not_found();
 
-    assert_eq!(reload(&document).await?.version, 1);
+    assert_eq!(Document::find_or_fail(document.id).await?.version, 1);
 
     Ok(())
 }
@@ -145,11 +133,11 @@ async fn locked_documents_cannot_be_renamed(app: Application) -> laravel::Result
         .acting_as(&user)
         .json(json!({ "original_filename": "contract.pdf", "version": 1 }))
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     lock.release().await?;
 
-    assert_eq!(reload(&document).await?.version, 1);
+    assert_eq!(Document::find_or_fail(document.id).await?.version, 1);
 
     Ok(())
 }
@@ -173,7 +161,10 @@ async fn names_are_cleaned_when_renamed(app: Application) -> laravel::Result<()>
         .assert_ok()
         .assert_json(json!({ "original_filename": "reports-Q3 final.pdf", "version": 2 }));
 
-    assert_eq!(reload(&document).await?.original_filename, "reports-Q3 final.pdf");
+    assert_eq!(
+        Document::find_or_fail(document.id).await?.original_filename,
+        "reports-Q3 final.pdf"
+    );
 
     Ok(())
 }

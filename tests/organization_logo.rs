@@ -1,11 +1,10 @@
 // Tests read what's stored directly, across organizations, to check it.
 #![allow(clippy::disallowed_methods)]
 
-use app::config::{domains::Domains, rustfs::RustFs};
 use app::events::logos::LogoProcessed;
 use app::events::user_notified::UserNotified;
-use app::models::{Document, DocumentKind, PermissionName, Tenant, TenantUser, User};
-use app::testing::grant;
+use app::models::{Document, DocumentKind, PermissionName, Tenant, User};
+use app::testing::{member_of, member_with, notify_uploaded};
 use laravel::db::sqlx::types::uuid;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -14,29 +13,12 @@ use serde_json::{Value, json};
 
 const PLATFORM: &str = "platform.paperless.test";
 
-fn png_bytes() -> Vec<u8> {
-    app::testing::png(2, 1)
-}
-
 fn png() -> Value {
     json!({ "content_type": "image/png", "size_bytes": 1024 })
 }
 
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
-
 async fn logo_manager(tenant: &Tenant) -> laravel::Result<User> {
-    let user = member_of(tenant).await?;
-    grant(tenant.id, &user, PermissionName::ManageOrganization).await?;
+    let user = member_with(tenant, &[PermissionName::ManageOrganization]).await?;
 
     Ok(user)
 }
@@ -44,7 +26,6 @@ async fn logo_manager(tenant: &Tenant) -> laravel::Result<User> {
 async fn start(app: &Application, tenant: &Tenant, user: &User, body: Value) -> TestResponse {
     app.post("/organization/logo")
         .header("Host", &tenant.domain)
-        .header("Accept", "application/json")
         .acting_as(user)
         .json(body)
         .await
@@ -72,24 +53,7 @@ async fn arrive(app: &Application, logo: &Document, bytes: impl Into<Vec<u8>>) -
         .await?;
     storage::put(&logo.storage_key, bytes).await?;
 
-    let config = laravel::config();
-    let domains = config.section::<Domains>();
-    let rustfs = config.section::<RustFs>();
-
-    app.post("/api/webhooks/rustfs")
-        .header("Host", &domains.platform)
-        .header("Authorization", format!("Bearer {}", rustfs.webhook_token))
-        .json(json!({
-            "Records": [{
-                "eventName": "s3:ObjectCreated:Put",
-                "s3": {
-                    "bucket": { "name": rustfs.bucket },
-                    "object": { "key": urlencoding::encode(&logo.storage_key).into_owned() },
-                },
-            }],
-        }))
-        .await
-        .assert_accepted();
+    notify_uploaded(app, &logo.storage_key).await;
 
     Ok(())
 }
@@ -99,7 +63,7 @@ async fn upload_logo(app: &Application, tenant: &Tenant, manager: &User) -> lara
     let response = start(app, tenant, manager, png()).await;
     response.assert_created();
     let logo = pending_logo(&response).await?;
-    arrive(app, &logo, png_bytes()).await?;
+    arrive(app, &logo, app::testing::png(2, 1)).await?;
 
     Ok(logo.id)
 }
@@ -174,7 +138,7 @@ async fn a_domain_without_an_organization_has_no_logo(app: Application) -> larav
     app.get("/organization/logo")
         .header("Host", PLATFORM)
         .await
-        .assert_status(404);
+        .assert_not_found();
 
     Ok(())
 }
@@ -260,7 +224,7 @@ async fn only_images_of_a_megabyte_or_less_are_started(app: Application) -> lara
         json!({ "content_type": "image/svg+xml", "size_bytes": 1024 }),
     )
     .await
-    .assert_status(422)
+    .assert_unprocessable()
     .assert_invalid(&["content_type"]);
     start(
         &app,
@@ -269,7 +233,7 @@ async fn only_images_of_a_megabyte_or_less_are_started(app: Application) -> lara
         json!({ "content_type": "image/png", "size_bytes": 0 }),
     )
     .await
-    .assert_status(422)
+    .assert_unprocessable()
     .assert_invalid(&["size_bytes"]);
     start(
         &app,
@@ -278,7 +242,7 @@ async fn only_images_of_a_megabyte_or_less_are_started(app: Application) -> lara
         json!({ "content_type": "image/png", "size_bytes": 1024 * 1024 + 1 }),
     )
     .await
-    .assert_status(422)
+    .assert_unprocessable()
     .assert_invalid(&["size_bytes"]);
 
     assert!(
@@ -328,7 +292,7 @@ async fn starting_logo_uploads_is_throttled(app: Application) -> laravel::Result
     for _ in 0..5 {
         start(&app, &tenant, &manager, png()).await.assert_created();
     }
-    start(&app, &tenant, &manager, png()).await.assert_status(429);
+    start(&app, &tenant, &manager, png()).await.assert_too_many_requests();
 
     Ok(())
 }
@@ -392,7 +356,6 @@ async fn platform_admins_change_any_organizations_logo(app: Application) -> lara
     let response = app
         .post(&path)
         .header("Host", PLATFORM)
-        .header("Accept", "application/json")
         .acting_as(&admin)
         .json(png())
         .await;
@@ -401,7 +364,7 @@ async fn platform_admins_change_any_organizations_logo(app: Application) -> lara
     let pending = pending_logo(&response).await?;
     assert_eq!(pending.tenant_id, tenant.id);
     assert_eq!(pending.created_by_user_id, Some(admin.id));
-    arrive(&app, &pending, png_bytes()).await?;
+    arrive(&app, &pending, app::testing::png(2, 1)).await?;
 
     let logo = Tenant::find_or_fail(tenant.id).await?.logo_document_id.expect("a logo");
     assert_eq!(logo, pending.id);
@@ -445,7 +408,6 @@ async fn only_platform_admins_use_the_platform_logo_routes(app: Application) -> 
 
     app.post(&path)
         .header("Host", PLATFORM)
-        .header("Accept", "application/json")
         .acting_as(&manager)
         .json(png())
         .await

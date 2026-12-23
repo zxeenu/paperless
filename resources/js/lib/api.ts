@@ -22,3 +22,6 @@ api.use({
         }
     },
 });
+
+/** Asks for JSON, and marks the request as the app's own rather than a page load. */
+export const JSON_HEADERS = { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" };

@@ -19,7 +19,6 @@ import {
     Text,
     TextInput,
 } from "@mantine/core";
-import { useDebouncedCallback } from "@mantine/hooks";
 import {
     IconAdjustments,
     IconBuilding,
@@ -43,11 +42,17 @@ import { EnglishText } from "@/components/EnglishText";
 import Invitations, { showInvitationLink } from "@/components/Invitations";
 import LogoForm from "@/components/LogoForm";
 import PageHeader from "@/components/PageHeader";
-import { PermissionBadges, PermissionLabel } from "@/components/PermissionLabel";
+import {
+    PermissionBadges,
+    PermissionChecklist,
+    PermissionLabel,
+} from "@/components/PermissionLabel";
+import { useSearchField } from "@/hooks/use-search-field";
 import i18n from "@/i18n";
 import { confirm } from "@/lib/confirm";
+import { describeChange } from "@/lib/features";
 import { formatDate } from "@/lib/format";
-import { url } from "@/lib/url";
+import { url, visitFiltered } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["PlatformTenantsPageProps"];
@@ -315,26 +320,14 @@ function PermissionsForm({
     return (
         <form onSubmit={submit}>
             <Stack gap="md">
-                <Checkbox.Group
+                <PermissionChecklist
                     label={t("index.allowedPermissions")}
                     description={t("index.theOrganizationSRoles")}
+                    permissions={options}
                     value={form.data.permissions}
-                    onChange={(value) =>
-                        form.setData("permissions", value as Tenant["permissions"])
-                    }
+                    onChange={(value) => form.setData("permissions", value)}
                     error={form.errors.permissions}
-                >
-                    <Stack gap="xs" mt="xs">
-                        {options.map((permission) => (
-                            <Checkbox
-                                key={permission.name}
-                                value={permission.name}
-                                label={<PermissionLabel permission={permission} />}
-                                description={<EnglishText>{permission.description}</EnglishText>}
-                            />
-                        ))}
-                    </Stack>
-                </Checkbox.Group>
+                />
                 <Group justify="flex-end">
                     <Button variant="default" onClick={onDone}>
                         {t("index.cancel")}
@@ -509,12 +502,7 @@ function FeaturesList({ tenant }: { tenant: Tenant }) {
                                 </Text>
                             )}
                             <Text size="xs" c="dimmed">
-                                {feature.last_change
-                                    ? t("index.switched", {
-                                          at: formatDate(feature.last_change.at),
-                                          by: feature.last_change.by_name ?? t("index.theConsole"),
-                                      })
-                                    : t("index.neverSwitched")}
+                                {describeChange(feature.last_change)}
                             </Text>
                         </Stack>
                         <Switch
@@ -612,30 +600,19 @@ export default function PlatformTenantsIndex(props: PageProps) {
     const [dialog, setDialog] = useState<Dialog>(null);
     const close = () => setDialog(null);
     // Looked up on every render so the drawer shows each change once the page reloads.
-    const rolesTenant =
-        dialog?.kind === "roles"
+    const drawerTenant =
+        dialog && "tenantId" in dialog
             ? props.tenants.find((tenant) => tenant.id === dialog.tenantId)
             : undefined;
-    const featuresTenant =
-        dialog?.kind === "features"
-            ? props.tenants.find((tenant) => tenant.id === dialog.tenantId)
-            : undefined;
-    const settingsTenant =
-        dialog?.kind === "settings"
-            ? props.tenants.find((tenant) => tenant.id === dialog.tenantId)
-            : undefined;
-    const invitationsTenant =
-        dialog?.kind === "invitations"
-            ? props.tenants.find((tenant) => tenant.id === dialog.tenantId)
-            : undefined;
-    const [search, setSearch] = useState(props.filters.search);
-    const searchLater = useDebouncedCallback((term: string) => {
-        router.get(url.GET("/platform/tenants"), term.trim() ? { search: term.trim() } : {}, {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-        });
-    }, 300);
+    const drawerFor = (kind: "roles" | "features" | "settings" | "invitations") =>
+        dialog?.kind === kind ? drawerTenant : undefined;
+    const rolesTenant = drawerFor("roles");
+    const featuresTenant = drawerFor("features");
+    const settingsTenant = drawerFor("settings");
+    const invitationsTenant = drawerFor("invitations");
+    const search = useSearchField(props.filters.search, (term) =>
+        visitFiltered(url.GET("/platform/tenants"), { search: term.trim() }),
+    );
     const options = new Map(
         props.permission_options.map((permission) => [permission.name, permission]),
     );
@@ -735,11 +712,7 @@ export default function PlatformTenantsIndex(props: PageProps) {
                 <TextInput
                     placeholder={t("index.searchByNameSlug")}
                     leftSection={<IconSearch size={16} />}
-                    value={search}
-                    onChange={(event) => {
-                        setSearch(event.currentTarget.value);
-                        searchLater(event.currentTarget.value);
-                    }}
+                    {...search}
                     w={{ base: "100%", sm: 280 }}
                     aria-label={t("index.searchOrganizations")}
                 />

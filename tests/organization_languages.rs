@@ -1,8 +1,8 @@
 #![allow(clippy::disallowed_methods)]
 
 use app::features;
-use app::models::{DynamicTenantConfig, Language, PermissionName, Tenant, TenantUser, User};
-use app::testing::grant;
+use app::models::{DynamicTenantConfig, Language, PermissionName, Tenant, User};
+use app::testing::member_with;
 use laravel::feature::HasFeatures as _;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -10,18 +10,6 @@ use serde_json::{Value, json};
 
 const PLATFORM: &str = "platform.paperless.test";
 const KEY: &str = "languages.extra";
-
-async fn manager_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-    grant(tenant.id, &user, PermissionName::ManageOrganization).await?;
-
-    Ok(user)
-}
 
 async fn choose(app: &Application, tenant: &Tenant, manager: &User, value: Value) -> TestResponse {
     app.put(format!("/organization/configs/{KEY}"))
@@ -42,7 +30,7 @@ async fn dhivehi() -> laravel::Result<Language> {
 #[laravel::test]
 async fn organizations_choose_from_the_languages_that_are_turned_on(app: Application) -> laravel::Result<()> {
     let acme = Tenant::factory().create().await?;
-    let manager = manager_of(&acme).await?;
+    let manager = member_with(&acme, &[PermissionName::ManageOrganization]).await?;
     let off = Language::factory()
         .state(|language, _| language.code("ar").enabled(false))
         .create()
@@ -59,7 +47,7 @@ async fn organizations_choose_from_the_languages_that_are_turned_on(app: Applica
     ] {
         choose(&app, &acme, &manager, refused.clone())
             .await
-            .assert_status(422)
+            .assert_unprocessable()
             .assert_invalid(&["value"]);
     }
 
@@ -89,7 +77,7 @@ async fn organizations_choose_from_the_languages_that_are_turned_on(app: Applica
 async fn a_language_turned_off_is_kept_but_no_longer_counts(app: Application) -> laravel::Result<()> {
     let admin = User::factory().admin().create().await?;
     let acme = Tenant::factory().create().await?;
-    let manager = manager_of(&acme).await?;
+    let manager = member_with(&acme, &[PermissionName::ManageOrganization]).await?;
     choose(&app, &acme, &manager, json!(["dv"])).await.assert_redirect();
 
     let mut dhivehi = dhivehi().await?;
@@ -111,7 +99,7 @@ async fn a_language_turned_off_is_kept_but_no_longer_counts(app: Application) ->
         .acting_as(&admin)
         .json(json!({ "value": ["dv"], "overridable": false }))
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_invalid(&["value"]);
 
     Ok(())
@@ -130,7 +118,7 @@ async fn audit_trails_and_notifications_use_english_unless_a_language_the_organi
     app: Application,
 ) -> laravel::Result<()> {
     let acme = Tenant::factory().create().await?;
-    let manager = manager_of(&acme).await?;
+    let manager = member_with(&acme, &[PermissionName::ManageOrganization]).await?;
     let trail = || DynamicTenantConfig::audit_trail_languages(acme.id);
     let notifications = || DynamicTenantConfig::notification_language(acme.id);
 
@@ -176,7 +164,7 @@ async fn audit_trails_and_notifications_use_english_unless_a_language_the_organi
 #[laravel::test]
 async fn the_language_modes_take_only_their_own_options(app: Application) -> laravel::Result<()> {
     let acme = Tenant::factory().create().await?;
-    let manager = manager_of(&acme).await?;
+    let manager = member_with(&acme, &[PermissionName::ManageOrganization]).await?;
 
     for (key, value) in [
         ("audit_trail.mode", json!("french")),
@@ -189,7 +177,7 @@ async fn the_language_modes_take_only_their_own_options(app: Application) -> lar
     ] {
         set(&app, &acme, &manager, key, value)
             .await
-            .assert_status(422)
+            .assert_unprocessable()
             .assert_invalid(&["value"]);
     }
 
@@ -228,7 +216,7 @@ async fn the_organization_page_says_whether_audit_trails_can_be_in_other_languag
     app: Application,
 ) -> laravel::Result<()> {
     let acme = Tenant::factory().create().await?;
-    let manager = manager_of(&acme).await?;
+    let manager = member_with(&acme, &[PermissionName::ManageOrganization]).await?;
     let page = || {
         app.get("/organization")
             .header("Host", &acme.domain)

@@ -1,23 +1,11 @@
-use app::models::{ConfigKey, DynamicTenantConfig, PermissionName, Tenant, TenantUser, User};
-use app::testing::grant;
+use app::models::{ConfigKey, DynamicTenantConfig, PermissionName, Tenant, User};
+use app::testing::member_with;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 const PLATFORM: &str = "platform.paperless.test";
 const KEY: &str = "documents.per_page";
-
-async fn manager_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-    grant(tenant.id, &user, PermissionName::ManageOrganization).await?;
-
-    Ok(user)
-}
 
 async fn per_page(tenant: &Tenant) -> laravel::Result<u64> {
     DynamicTenantConfig::documents_per_page(tenant.id).await
@@ -56,7 +44,7 @@ async fn rule(
 async fn an_open_platform_rule_is_a_starting_value_organizations_can_change(app: Application) -> laravel::Result<()> {
     let admin = User::factory().admin().create().await?;
     let acme = Tenant::factory().create().await?;
-    let manager = manager_of(&acme).await?;
+    let manager = member_with(&acme, &[PermissionName::ManageOrganization]).await?;
 
     rule(&app, &admin, None, json!(10), true).await.assert_redirect();
     assert_eq!(per_page(&acme).await?, 10);
@@ -73,18 +61,18 @@ async fn a_locked_platform_rule_decides_and_keeps_the_organizations_choice_for_l
 ) -> laravel::Result<()> {
     let admin = User::factory().admin().create().await?;
     let acme = Tenant::factory().create().await?;
-    let manager = manager_of(&acme).await?;
+    let manager = member_with(&acme, &[PermissionName::ManageOrganization]).await?;
     choose(&app, &acme, &manager, json!(40)).await.assert_redirect();
 
     rule(&app, &admin, None, json!(10), false).await.assert_redirect();
     assert_eq!(per_page(&acme).await?, 10);
 
-    choose(&app, &acme, &manager, json!(60)).await.assert_status(409);
+    choose(&app, &acme, &manager, json!(60)).await.assert_conflict();
     app.delete(format!("/organization/configs/{KEY}"))
         .header("Host", &acme.domain)
         .acting_as(&manager)
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     app.get("/organization")
         .header("Host", &acme.domain)
@@ -112,8 +100,8 @@ async fn a_rule_for_one_organization_replaces_the_rule_for_every_organization(ap
     let admin = User::factory().admin().create().await?;
     let acme = Tenant::factory().create().await?;
     let globex = Tenant::factory().create().await?;
-    let acme_manager = manager_of(&acme).await?;
-    let globex_manager = manager_of(&globex).await?;
+    let acme_manager = member_with(&acme, &[PermissionName::ManageOrganization]).await?;
+    let globex_manager = member_with(&globex, &[PermissionName::ManageOrganization]).await?;
 
     rule(&app, &admin, None, json!(10), false).await.assert_redirect();
     rule(&app, &admin, Some(&acme), json!(75), true).await.assert_redirect();
@@ -126,7 +114,7 @@ async fn a_rule_for_one_organization_replaces_the_rule_for_every_organization(ap
     assert_eq!(per_page(&acme).await?, 30);
     choose(&app, &globex, &globex_manager, json!(30))
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     // Locking Acme's rule decides it there.
     rule(&app, &admin, Some(&acme), json!(75), false)
@@ -159,7 +147,7 @@ async fn a_rule_for_one_organization_replaces_the_rule_for_every_organization(ap
 async fn a_locked_rule_reaches_where_the_setting_is_used(app: Application) -> laravel::Result<()> {
     let admin = User::factory().admin().create().await?;
     let acme = Tenant::factory().create().await?;
-    let manager = manager_of(&acme).await?;
+    let manager = member_with(&acme, &[PermissionName::ManageOrganization]).await?;
 
     app.put(format!(
         "/platform/tenants/{}/config-rules/login.hide_from_sign_in_emails",
@@ -180,7 +168,7 @@ async fn a_locked_rule_reaches_where_the_setting_is_used(app: Application) -> la
 async fn rules_are_for_platform_admins_and_must_fit_the_setting(app: Application) -> laravel::Result<()> {
     let admin = User::factory().admin().create().await?;
     let acme = Tenant::factory().create().await?;
-    let manager = manager_of(&acme).await?;
+    let manager = member_with(&acme, &[PermissionName::ManageOrganization]).await?;
 
     rule(&app, &manager, None, json!(10), false).await.assert_forbidden();
     rule(&app, &manager, Some(&acme), json!(10), false)
@@ -189,7 +177,7 @@ async fn rules_are_for_platform_admins_and_must_fit_the_setting(app: Application
 
     rule(&app, &admin, None, json!("ten"), false)
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_invalid(&["value"]);
     app.put("/platform/config-rules/no.such.setting")
         .header("Host", PLATFORM)
@@ -246,7 +234,7 @@ async fn listed(app: &Application, tenant: &Tenant, manager: &User) -> bool {
 async fn a_hidden_setting_applies_but_organizations_dont_see_or_change_it(app: Application) -> laravel::Result<()> {
     let admin = User::factory().admin().create().await?;
     let acme = Tenant::factory().create().await?;
-    let manager = manager_of(&acme).await?;
+    let manager = member_with(&acme, &[PermissionName::ManageOrganization]).await?;
     assert!(listed(&app, &acme, &manager).await);
 
     // Hidden implies locked, even when sent as changeable.
@@ -273,7 +261,10 @@ async fn one_organization_can_be_shown_a_setting_hidden_from_the_rest(app: Appli
     let admin = User::factory().admin().create().await?;
     let acme = Tenant::factory().create().await?;
     let globex = Tenant::factory().create().await?;
-    let (acme_manager, globex_manager) = (manager_of(&acme).await?, manager_of(&globex).await?);
+    let (acme_manager, globex_manager) = (
+        member_with(&acme, &[PermissionName::ManageOrganization]).await?,
+        member_with(&globex, &[PermissionName::ManageOrganization]).await?,
+    );
 
     hide(&app, &admin, None, json!(10)).await.assert_redirect();
     rule(&app, &admin, Some(&acme), json!(10), true).await.assert_redirect();
@@ -306,7 +297,7 @@ async fn the_platforms_settings_page_shows_each_setting_in_every_organization(ap
         .state(|tenant, _| tenant.name("Globex"))
         .create()
         .await?;
-    let globex_manager = manager_of(&globex).await?;
+    let globex_manager = member_with(&globex, &[PermissionName::ManageOrganization]).await?;
 
     hide(&app, &admin, Some(&acme), json!(50)).await.assert_redirect();
     choose(&app, &globex, &globex_manager, json!(40))

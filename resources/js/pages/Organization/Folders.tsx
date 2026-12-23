@@ -15,7 +15,6 @@ import {
     Text,
     TextInput,
 } from "@mantine/core";
-import { useDebouncedCallback } from "@mantine/hooks";
 import {
     IconFolder,
     IconHistory,
@@ -28,10 +27,12 @@ import {
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
+import ListFooter from "@/components/ListFooter";
 import OwnerCell from "@/components/OwnerCell";
 import PageHeader from "@/components/PageHeader";
+import { useSearchField } from "@/hooks/use-search-field";
 import { formatDate } from "@/lib/format";
-import { url } from "@/lib/url";
+import { url, visitFiltered } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["OrganizationFoldersPageProps"];
@@ -123,7 +124,7 @@ export default function OrganizationFolders(props: PageProps) {
     const { t } = useTranslation("folders");
 
     const { filters } = props;
-    const [search, setSearch] = useState(filters.search);
+    const search = useSearchField(filters.search, (term) => applyFilters({ search: term }));
     const [changing, setChanging] = useState<Folder | null>(null);
 
     const actions: ActionSection<Folder>[] = [
@@ -150,21 +151,13 @@ export default function OrganizationFolders(props: PageProps) {
     ];
 
     function applyFilters(next: { search?: string; orphaned?: boolean; page?: number }) {
-        const term = (next.search ?? search).trim();
-        const orphaned = next.orphaned ?? filters.orphaned;
-
-        router.get(
-            url.GET("/organization/folders"),
-            {
-                ...(term ? { search: term } : {}),
-                ...(orphaned ? { orphaned: true } : {}),
-                ...(next.page && next.page > 1 ? { page: next.page } : {}),
-            },
-            { preserveState: true, preserveScroll: true, replace: true },
-        );
+        visitFiltered(url.GET("/organization/folders"), {
+            search: (next.search ?? search.value).trim(),
+            orphaned: next.orphaned ?? filters.orphaned,
+            page: next.page,
+        });
     }
 
-    const searchLater = useDebouncedCallback((term: string) => applyFilters({ search: term }), 300);
     const filtered = Boolean(filters.search || filters.orphaned);
 
     return (
@@ -180,11 +173,7 @@ export default function OrganizationFolders(props: PageProps) {
                 <TextInput
                     placeholder={t("folders.searchByName")}
                     leftSection={<IconSearch size={16} />}
-                    value={search}
-                    onChange={(event) => {
-                        setSearch(event.currentTarget.value);
-                        searchLater(event.currentTarget.value);
-                    }}
+                    {...search}
                     w={{ base: "100%", sm: 260 }}
                     aria-label={t("folders.searchFolders")}
                 />
@@ -260,18 +249,13 @@ export default function OrganizationFolders(props: PageProps) {
                 )}
             </Paper>
 
-            <Group justify="space-between" align="center">
-                <Text size="xs" c="dimmed">
-                    {t("count", { count: props.total })}
-                </Text>
-                <Pagination
-                    size="sm"
-                    value={props.current_page}
-                    total={props.last_page}
-                    onChange={(page) => applyFilters({ page })}
-                    disabled={props.last_page <= 1}
-                />
-            </Group>
+            <ListFooter
+                label={t("count", { count: props.total })}
+                page={props.current_page}
+                lastPage={props.last_page}
+                onChange={(page) => applyFilters({ page })}
+                always
+            />
 
             <Modal
                 opened={changing !== null}

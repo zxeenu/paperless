@@ -1,5 +1,6 @@
 use app::http::handlers::sign_in_links::SignInPagesEmail;
-use app::models::{ConfigKey, DynamicTenantConfig, Tenant, TenantUser, User};
+use app::models::{ConfigKey, DynamicTenantConfig, Tenant, User};
+use app::testing::member_of;
 use laravel::mail;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -7,18 +8,6 @@ use serde_json::json;
 
 const PLATFORM: &str = "platform.paperless.test";
 const SAME_ANSWER: &str = "If that email belongs to an account, a list of where to sign in is on its way.";
-
-async fn member_of(tenants: &[&Tenant], user: &User) -> laravel::Result<()> {
-    for tenant in tenants {
-        TenantUser::factory()
-            .for_tenant(tenant.id)
-            .for_user(user.id)
-            .create()
-            .await?;
-    }
-
-    Ok(())
-}
 
 async fn ask(app: &Application, email: &str) -> TestResponse {
     app.post("/find-organization")
@@ -30,10 +19,9 @@ async fn ask(app: &Application, email: &str) -> TestResponse {
 #[laravel::test]
 async fn one_email_lists_every_organizations_sign_in_page(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
-    let user = User::factory().create().await?;
     let acme = Tenant::factory().create().await?;
     let globex = Tenant::factory().create().await?;
-    member_of(&[&acme, &globex], &user).await?;
+    let user = User::factory().member_of(acme.id).member_of(globex.id).create().await?;
 
     ask(&app, &user.email.to_uppercase())
         .await
@@ -68,12 +56,10 @@ async fn one_email_lists_every_organizations_sign_in_page(app: Application) -> l
 #[laravel::test]
 async fn organizations_can_leave_themselves_out(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
-    let user = User::factory().create().await?;
     let open = Tenant::factory().create().await?;
     let hidden = Tenant::factory().create().await?;
-    let only_hidden = User::factory().create().await?;
-    member_of(&[&open, &hidden], &user).await?;
-    member_of(&[&hidden], &only_hidden).await?;
+    let user = User::factory().member_of(open.id).member_of(hidden.id).create().await?;
+    let only_hidden = member_of(&hidden).await?;
     DynamicTenantConfig::set(hidden.id, ConfigKey::HideFromSignInEmails, json!(true), user.id).await?;
 
     ask(&app, &user.email).await.assert_redirect();
@@ -94,8 +80,7 @@ async fn organizations_can_leave_themselves_out(app: Application) -> laravel::Re
 async fn unknown_and_disabled_addresses_get_the_same_answer_and_no_email(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let tenant = Tenant::factory().create().await?;
-    let disabled = User::factory().disabled().create().await?;
-    member_of(&[&tenant], &disabled).await?;
+    let disabled = User::factory().disabled().member_of(tenant.id).create().await?;
 
     ask(&app, "nobody@example.com")
         .await
@@ -114,9 +99,8 @@ async fn unknown_and_disabled_addresses_get_the_same_answer_and_no_email(app: Ap
 #[laravel::test]
 async fn an_address_gets_at_most_one_email_a_minute(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
-    let user = User::factory().create().await?;
     let tenant = Tenant::factory().create().await?;
-    member_of(&[&tenant], &user).await?;
+    let user = member_of(&tenant).await?;
 
     ask(&app, &user.email).await.assert_session_has("status", SAME_ANSWER);
     ask(&app, &user.email).await.assert_session_has("status", SAME_ANSWER);
@@ -138,7 +122,7 @@ async fn asking_is_rate_limited_per_ip(app: Application) -> laravel::Result<()> 
             .await
             .assert_redirect();
     }
-    ask(&app, "someone5@example.com").await.assert_status(429);
+    ask(&app, "someone5@example.com").await.assert_too_many_requests();
 
     Ok(())
 }
@@ -147,8 +131,7 @@ async fn asking_is_rate_limited_per_ip(app: Application) -> laravel::Result<()> 
 async fn an_organizations_own_domain_sends_people_to_its_sign_in_page(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let tenant = Tenant::factory().create().await?;
-    let user = User::factory().create().await?;
-    member_of(&[&tenant], &user).await?;
+    let user = member_of(&tenant).await?;
 
     app.get("/find-organization")
         .header("Host", &tenant.domain)

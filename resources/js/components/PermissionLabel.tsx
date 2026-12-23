@@ -1,10 +1,20 @@
-import { Badge, Group, OverflowList, Stack, Text, Tooltip, UnstyledButton } from "@mantine/core";
+import {
+    Badge,
+    Checkbox,
+    Group,
+    OverflowList,
+    Stack,
+    Text,
+    Tooltip,
+    UnstyledButton,
+} from "@mantine/core";
 import { IconShieldLock } from "@tabler/icons-react";
 import { type MouseEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EnglishText } from "@/components/EnglishText";
 import i18n from "@/i18n";
-export const TWO_FACTOR_NOTE = i18n.t("users:permissionLabel.anyoneHoldingThisMust");
+
+const TWO_FACTOR_NOTE = i18n.t("users:permissionLabel.anyoneHoldingThisMust");
 
 /** Marks a permission whose holders must sign in with two-factor. */
 export function TwoFactorBadge() {
@@ -38,6 +48,44 @@ export function PermissionLabel({
             <EnglishText>{permission.label}</EnglishText>
             <TwoFactorBadge />
         </Group>
+    );
+}
+
+/** Permissions to tick, each named (marked when it needs two-factor) over what it allows. */
+export function PermissionChecklist<Name extends string>({
+    label,
+    description,
+    permissions,
+    value,
+    onChange,
+    error,
+}: {
+    label: string;
+    description: string;
+    permissions: { name: Name; label: string; description: string; requires_two_factor: boolean }[];
+    value: Name[];
+    onChange: (value: Name[]) => void;
+    error?: string;
+}) {
+    return (
+        <Checkbox.Group
+            label={label}
+            description={description}
+            value={value}
+            onChange={(names) => onChange(names as Name[])}
+            error={error}
+        >
+            <Stack gap="xs" mt="xs">
+                {permissions.map((permission) => (
+                    <Checkbox
+                        key={permission.name}
+                        value={permission.name}
+                        label={<PermissionLabel permission={permission} />}
+                        description={<EnglishText>{permission.description}</EnglishText>}
+                    />
+                ))}
+            </Stack>
+        </Checkbox.Group>
     );
 }
 

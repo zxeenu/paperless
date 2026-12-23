@@ -1,6 +1,6 @@
 use app::models::{
     Document, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, Folder, FolderDocument,
-    ParticipantStatus, Tenant, TenantUser, User, WorkflowLevelStatus,
+    ParticipantStatus, Tenant, User, WorkflowLevelStatus,
 };
 use laravel::model::create;
 use laravel::testing::TestRequest;
@@ -8,17 +8,12 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 
 async fn member(tenant: &Tenant, name: &'static str, email: &'static str) -> laravel::Result<User> {
-    let user = User::factory()
-        .state(move |user, _| user.name(name).email(email))
+    User::factory()
+        .named(name)
+        .state(move |user, _| user.email(email))
+        .member_of(tenant.id)
         .create()
-        .await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
+        .await
 }
 
 async fn document_of(tenant: &Tenant, uploader: &User, filename: &'static str) -> laravel::Result<Document> {

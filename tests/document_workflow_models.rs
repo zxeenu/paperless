@@ -4,8 +4,9 @@
 use app::models::{
     AuditActorType, Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowComment,
     DocumentWorkflowField, DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowRecall, RecallStatus,
-    Tenant, TenantUser, User, UserSignatureDocument, WorkflowLevelStatus, WorkflowStatus,
+    Tenant, User, UserSignatureDocument, WorkflowLevelStatus, WorkflowStatus,
 };
+use app::testing::member_of;
 use laravel::numeric::Decimal;
 use laravel::testing::prelude::*;
 
@@ -158,14 +159,9 @@ async fn documents_for_a_tenant_do_not_create_another_tenant(_app: Application) 
 #[laravel::test]
 async fn tenants_users_and_documents_list_their_related_records(_app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let owner = User::factory().create().await?;
+    let owner = member_of(&tenant).await?;
     let signer = User::factory().create().await?;
 
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(owner.id)
-        .create()
-        .await?;
     UserSignatureDocument::factory()
         .for_(UserSignatureDocument::user, &signer)
         .recycle(&tenant)

@@ -1,22 +1,10 @@
 use app::events::workflows::WorkflowChanged;
 use app::models::{
-    Document, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, ParticipantStatus, Tenant,
-    TenantUser, User,
+    Document, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, ParticipantStatus, Tenant, User,
 };
+use app::testing::member_of;
 use laravel::broadcast;
 use laravel::testing::prelude::*;
-
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
 
 async fn workflow_named(
     tenant: &Tenant,

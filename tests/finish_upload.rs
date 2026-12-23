@@ -3,33 +3,16 @@
 
 use app::events::document_uploaded::DocumentUploaded;
 use app::jobs::FinishUpload;
-use app::models::{Document, Tenant, TenantUser, User};
-use app::testing::{pdf, pdf_with_active_content};
+use app::models::{Document, Tenant};
+use app::testing::{pdf, pdf_with_active_content, pending_upload};
 use laravel::testing::prelude::*;
 use laravel::{broadcast, storage};
-
-async fn pending_upload() -> laravel::Result<Document> {
-    let tenant = Tenant::factory().create().await?;
-    let user = User::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Document::factory()
-        .for_tenant(tenant.id)
-        .uploaded_by(user.id)
-        .incomplete()
-        .create()
-        .await
-}
 
 #[laravel::test]
 async fn an_arrived_file_completes_its_upload(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("s3")?;
     let broadcasts = broadcast::fake();
-    let document = pending_upload().await?;
+    let (_, _, document) = pending_upload().await?;
     storage::put(&document.storage_key, pdf()).await?;
 
     app.job(FinishUpload {
@@ -55,7 +38,7 @@ async fn an_arrived_file_completes_its_upload(app: Application) -> laravel::Resu
 #[laravel::test]
 async fn a_file_storage_cant_read_fails_the_attempt_for_a_retry(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("s3")?;
-    let document = pending_upload().await?;
+    let (_, _, document) = pending_upload().await?;
 
     // Storage said it arrived, but reading it fails.
     app.job(FinishUpload {
@@ -85,7 +68,7 @@ async fn a_file_with_no_document_is_ignored(app: Application) -> laravel::Result
 #[laravel::test]
 async fn a_document_stored_in_another_organizations_folder_is_never_read(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("s3")?;
-    let document = pending_upload().await?;
+    let (_, _, document) = pending_upload().await?;
     let elsewhere = Tenant::factory().create().await?;
     let key = Document::storage_key_for(elsewhere.id, "stray.pdf")?;
     document.versioned_update().storage_key(key.clone()).await?;
@@ -100,7 +83,7 @@ async fn a_document_stored_in_another_organizations_folder_is_never_read(app: Ap
 #[laravel::test]
 async fn a_file_put_through_the_upload_link_after_its_checks_is_never_served(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("s3")?;
-    let document = pending_upload().await?;
+    let (_, _, document) = pending_upload().await?;
     let upload_key = document.storage_key.clone();
     storage::put(&upload_key, pdf()).await?;
     let finish = || FinishUpload {

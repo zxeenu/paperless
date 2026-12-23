@@ -1,26 +1,19 @@
 // Tests read what's stored directly, across organizations, to check it.
 #![allow(clippy::disallowed_methods)]
 
-use app::models::{PermissionName, Role, RoleAssignment, Tenant, TenantUser, User, UserLog};
+use app::models::{PermissionName, Role, RoleAssignment, Tenant, User, UserLog};
 use app::testing::grant;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
 const PLATFORM: &str = "platform.paperless.test";
 
-async fn member_of(tenant: &Tenant, name: &'static str) -> laravel::Result<User> {
-    let user = User::factory().state(move |user, _| user.name(name)).create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
+async fn manager_of(tenant: &Tenant) -> laravel::Result<User> {
+    let manager = User::factory()
+        .named("Max Manager")
+        .member_of(tenant.id)
         .create()
         .await?;
-
-    Ok(user)
-}
-
-async fn manager_of(tenant: &Tenant) -> laravel::Result<User> {
-    let manager = member_of(tenant, "Max Manager").await?;
     for permission in [
         PermissionName::ViewUsers,
         PermissionName::ManageUsers,
@@ -44,7 +37,7 @@ async fn actions(user: &User) -> laravel::Result<Vec<String>> {
 async fn changes_made_in_an_organization_are_logged_with_who_made_them(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let manager = manager_of(&tenant).await?;
-    let member = member_of(&tenant, "Ada").await?;
+    let member = User::factory().named("Ada").member_of(tenant.id).create().await?;
     let role = Role::factory()
         .for_tenant(tenant.id)
         .state(|role, _| role.name("Reviewer"))
@@ -89,10 +82,10 @@ async fn an_organization_sees_its_own_entries_and_the_account_itself(app: Applic
     let acme = Tenant::factory().create().await?;
     let globex = Tenant::factory().create().await?;
     let manager = manager_of(&acme).await?;
-    let member = member_of(&acme, "Ada").await?;
-    TenantUser::factory()
-        .for_tenant(globex.id)
-        .for_user(member.id)
+    let member = User::factory()
+        .named("Ada")
+        .member_of(acme.id)
+        .member_of(globex.id)
         .create()
         .await?;
     let outsider = User::factory().create().await?;
@@ -131,7 +124,7 @@ async fn an_organization_sees_its_own_entries_and_the_account_itself(app: Applic
 async fn platform_changes_and_leaving_and_rejoining_are_logged(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
     let manager = manager_of(&tenant).await?;
-    let member = member_of(&tenant, "Ada").await?;
+    let member = User::factory().named("Ada").member_of(tenant.id).create().await?;
     let platform_admin = User::factory().admin().create().await?;
 
     // Saving again without a change records nothing.

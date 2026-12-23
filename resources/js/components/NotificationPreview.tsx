@@ -16,14 +16,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Fragment, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CHANNEL_NAMES } from "@/components/NotificationSettingsGrid";
-import { api } from "@/lib/api";
+import { api, JSON_HEADERS } from "@/lib/api";
 import type { components } from "@/types/api";
 
 type NotificationType = components["schemas"]["NotificationType"];
 type Preview = components["schemas"]["NotificationPreview"];
 type Scope = "platform" | "organization";
-
-const JSON_HEADERS = { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" };
 
 async function fetchPreviews(scope: Scope, type: NotificationType) {
     const init = { params: { path: { type } }, headers: JSON_HEADERS };
@@ -216,6 +214,9 @@ function Previews({ scope, type }: { scope: Scope; type: NotificationType }) {
     );
 }
 
+/** A notification type being previewed, with its label for the title. */
+export type Previewing = { type: NotificationType; label: string };
+
 /** One notification type as the inbox, an email and Telegram show it, in each language. */
 export default function NotificationPreview({
     scope,
@@ -224,7 +225,7 @@ export default function NotificationPreview({
 }: {
     scope: Scope;
     /** The type being previewed, with its label for the title; null while closed. */
-    preview: { type: NotificationType; label: string } | null;
+    preview: Previewing | null;
     onClose: () => void;
 }) {
     const { t } = useTranslation("notifications");

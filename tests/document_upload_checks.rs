@@ -1,11 +1,10 @@
 // Tests read what's stored directly, across organizations, to check it.
 #![allow(clippy::disallowed_methods)]
 
-use app::config::{domains::Domains, rustfs::RustFs};
 use app::events::document_uploaded::{DocumentRefused, DocumentUploaded};
 use app::events::user_notified::UserNotified;
-use app::models::{Document, DynamicPlatformConfig, PlatformConfigKey, Tenant, TenantUser, User};
-use app::testing::pdf;
+use app::models::{Document, DynamicPlatformConfig, PlatformConfigKey, Tenant, User};
+use app::testing::{member_of, notify_uploaded, pdf};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::{broadcast, storage};
@@ -41,18 +40,6 @@ fn encrypted(user_password: &str) -> Vec<u8> {
     bytes
 }
 
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
-
 async fn start_upload(app: &Application, tenant: &Tenant, user: &User, body: Value) -> TestResponse {
     app.post("/documents/upload/start")
         .header("Host", &tenant.domain)
@@ -86,27 +73,6 @@ async fn pending_document(
         .expect("the upload should create a pending document"))
 }
 
-async fn notify_uploaded(app: &Application, key: &str) {
-    let config = laravel::config();
-    let domains = config.section::<Domains>();
-    let rustfs = config.section::<RustFs>();
-
-    app.post("/api/webhooks/rustfs")
-        .header("Host", &domains.platform)
-        .header("Authorization", format!("Bearer {}", rustfs.webhook_token))
-        .json(json!({
-            "Records": [{
-                "eventName": "s3:ObjectCreated:Put",
-                "s3": {
-                    "bucket": { "name": rustfs.bucket },
-                    "object": { "key": urlencoding::encode(key).into_owned() },
-                },
-            }],
-        }))
-        .await
-        .assert_accepted();
-}
-
 #[laravel::test]
 async fn uploads_must_be_pdfs_within_the_platforms_limit(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("s3")?;
@@ -123,29 +89,29 @@ async fn uploads_must_be_pdfs_within_the_platforms_limit(app: Application) -> la
 
     upload("photo.png", "image/png", MB)
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_invalid_messages(&[("original_filename", "Only PDF files can be uploaded.")]);
     upload("photo.png", "application/pdf", MB)
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_invalid(&["original_filename"]);
     upload("empty.pdf", "application/pdf", 0)
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_invalid_messages(&[("size_bytes", "The file is empty.")]);
 
     // 25 MB unless platform admins choose otherwise.
     upload("big.PDF", "application/pdf", 25 * MB).await.assert_created();
     upload("bigger.pdf", "application/pdf", 25 * MB + 1)
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_invalid(&["size_bytes"]);
 
     DynamicPlatformConfig::set(PlatformConfigKey::MaxPdfUploadMb, json!(2), user.id).await?;
     upload("small.pdf", "application/pdf", 2 * MB).await.assert_created();
     upload("big.pdf", "application/pdf", 2 * MB + 1)
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_invalid_messages(&[("size_bytes", "PDFs can be at most 2 MB.")]);
 
     Ok(())
@@ -273,7 +239,9 @@ async fn starting_uploads_is_throttled_per_user(app: Application) -> laravel::Re
     for _ in 0..20 {
         start_upload(&app, &tenant, &user, body()).await.assert_created();
     }
-    start_upload(&app, &tenant, &user, body()).await.assert_status(429);
+    start_upload(&app, &tenant, &user, body())
+        .await
+        .assert_too_many_requests();
 
     // The limit is each user's own.
     start_upload(&app, &tenant, &other, body()).await.assert_created();
@@ -322,7 +290,7 @@ async fn uploaded_names_are_cleaned_and_never_used_for_the_storage_key(app: Appl
         json!({ "original_filename": "scan.pdf.exe", "content_type": "application/pdf", "size_bytes": MB }),
     )
     .await
-    .assert_status(422)
+    .assert_unprocessable()
     .assert_invalid(&["original_filename"]);
 
     Ok(())

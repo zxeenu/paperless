@@ -14,12 +14,13 @@ import {
 import { IconEye, IconSend } from "@tabler/icons-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
+import ListFooter from "@/components/ListFooter";
 import NotificationDeliveryFilters, {
     type DeliveryFilterValues,
     deliveryFilterQuery,
 } from "@/components/NotificationDeliveryFilters";
 import NotificationDeliveryTable from "@/components/NotificationDeliveryTable";
-import NotificationPreview from "@/components/NotificationPreview";
+import NotificationPreview, { type Previewing } from "@/components/NotificationPreview";
 import NotificationSettingsGrid, { CHANNEL_NAMES } from "@/components/NotificationSettingsGrid";
 import PageHeader from "@/components/PageHeader";
 import { url } from "@/lib/url";
@@ -152,13 +153,8 @@ export default function PlatformNotifications(props: PageProps) {
     const { filters } = props;
     const [testing, setTesting] = useState(false);
     // The type whose sample is being sent, with its label for the dialog's title.
-    const [sampling, setSampling] = useState<{ type: NotificationType; label: string } | null>(
-        null,
-    );
-    const [previewing, setPreviewing] = useState<{
-        type: NotificationType;
-        label: string;
-    } | null>(null);
+    const [sampling, setSampling] = useState<Previewing | null>(null);
+    const [previewing, setPreviewing] = useState<Previewing | null>(null);
     const channels = [...new Set(props.settings.map((item) => item.channel))];
 
     const values: DeliveryFilterValues = {
@@ -308,18 +304,12 @@ export default function PlatformNotifications(props: PageProps) {
                 }
             />
 
-            {props.last_page > 1 && (
-                <Group justify="space-between">
-                    <Text size="sm" c="dimmed">
-                        {t("index.notifications", { count: props.total })}
-                    </Text>
-                    <Pagination
-                        total={props.last_page}
-                        value={props.current_page}
-                        onChange={(page) => visit({ page })}
-                    />
-                </Group>
-            )}
+            <ListFooter
+                label={t("index.notifications", { count: props.total })}
+                page={props.current_page}
+                lastPage={props.last_page}
+                onChange={(page) => visit({ page })}
+            />
         </Stack>
     );
 }

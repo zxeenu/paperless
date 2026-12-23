@@ -2,11 +2,11 @@
 #![allow(clippy::disallowed_methods)]
 
 use app::models::{
-    ConfigKey, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
-    DocumentWorkflowLevel, DocumentWorkflowParticipant, DynamicTenantConfig, IdentityConfirmation, ParticipantStatus,
-    PlatformConfigRule, RuleSetting, Tenant, TenantUser, User, UserSignatureDocument,
+    ConfigKey, Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
+    DocumentWorkflowParticipant, DynamicTenantConfig, IdentityConfirmation, ParticipantStatus, PlatformConfigRule,
+    RuleSetting, Tenant, User,
 };
-use app::testing::two_factor_code;
+use app::testing::{join, member_of, save_signature, two_factor_code};
 use laravel::http::StatusCode;
 use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
@@ -21,21 +21,11 @@ struct Running {
     participant: DocumentWorkflowParticipant,
 }
 
-async fn member_of(tenant: &Tenant, user: User) -> laravel::Result<User> {
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
-
 /// A running workflow with one level and one signatory, who has a saved signature.
 async fn running_workflow(signatory: User) -> laravel::Result<Running> {
     let tenant = Tenant::factory().create().await?;
-    let owner = member_of(&tenant, User::factory().create().await?).await?;
-    let signatory = member_of(&tenant, signatory).await?;
+    let owner = member_of(&tenant).await?;
+    join(&tenant, &signatory).await?;
 
     let document = Document::factory().for_tenant(tenant.id).create().await?;
     let workflow = DocumentWorkflow::factory()
@@ -59,20 +49,7 @@ async fn running_workflow(signatory: User) -> laravel::Result<Running> {
         .create()
         .await?;
 
-    let image = Document::factory()
-        .for_tenant(tenant.id)
-        .state(|document, _| {
-            document
-                .kind(DocumentKind::Signature)
-                .sha256(Some("signature-hash".to_string()))
-        })
-        .create()
-        .await?;
-    UserSignatureDocument::factory()
-        .for_(UserSignatureDocument::document, &image)
-        .for_(UserSignatureDocument::user, &signatory)
-        .create()
-        .await?;
+    save_signature(&tenant, &signatory).await?;
 
     Ok(Running {
         tenant,
@@ -86,7 +63,6 @@ async fn running_workflow(signatory: User) -> laravel::Result<Running> {
 fn decide(app: &Application, running: &Running, body: serde_json::Value) -> TestRequest {
     app.post(format!("/workflows/{}/decision", running.workflow.id))
         .header("Host", &running.tenant.domain)
-        .header("Accept", "application/json")
         .acting_as(&running.signatory)
         .json(body)
 }
@@ -140,7 +116,7 @@ async fn approving_asks_for_a_code_from_the_authenticator_app(app: Application) 
         json!({ "decision": "approve", "confirmation": "000000" }),
     )
     .await
-    .assert_status(StatusCode::UNPROCESSABLE_ENTITY);
+    .assert_unprocessable();
     assert_eq!(decided(&running).await?.status, ParticipantStatus::Pending);
 
     let code = two_factor_code(&running.signatory, 0);
@@ -176,7 +152,7 @@ async fn someone_without_two_factor_confirms_with_their_password(app: Applicatio
         json!({ "decision": "reject", "reason": "Wrong totals.", "confirmation": "not-it" }),
     )
     .await
-    .assert_status(StatusCode::UNPROCESSABLE_ENTITY)
+    .assert_unprocessable()
     .assert_json_path("message", "That password isn't right.");
 
     decide(
@@ -262,17 +238,17 @@ async fn wrong_answers_are_rate_limited(app: Application) -> laravel::Result<()>
     };
 
     for _ in 0..5 {
-        attempt("guess").await.assert_status(StatusCode::UNPROCESSABLE_ENTITY);
+        attempt("guess").await.assert_unprocessable();
     }
-    attempt("password").await.assert_status(StatusCode::TOO_MANY_REQUESTS);
+    attempt("password").await.assert_too_many_requests();
 
     // Waiting a minute gives five more, and then the hour's are used up.
     app.travel(61.seconds());
     for _ in 0..5 {
-        attempt("guess").await.assert_status(StatusCode::UNPROCESSABLE_ENTITY);
+        attempt("guess").await.assert_unprocessable();
     }
     app.travel(61.seconds());
-    attempt("password").await.assert_status(StatusCode::TOO_MANY_REQUESTS);
+    attempt("password").await.assert_too_many_requests();
     assert_eq!(decided(&running).await?.status, ParticipantStatus::Pending);
 
     Ok(())

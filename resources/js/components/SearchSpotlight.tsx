@@ -21,7 +21,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import DocumentProperties from "@/components/DocumentProperties";
 import { WorkflowStatusBadge } from "@/components/WorkflowBadges";
-import { api } from "@/lib/api";
+import { api, JSON_HEADERS } from "@/lib/api";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
@@ -29,7 +29,6 @@ type SearchResult = components["schemas"]["SearchResult"];
 type SearchKind = components["schemas"]["SearchKind"];
 type SearchMatch = components["schemas"]["SearchMatch"];
 
-const JSON_HEADERS = { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" };
 const KINDS: SearchKind[] = ["document", "workflow", "folder"];
 const ICONS = { document: IconFileText, workflow: IconRoute, folder: IconFolder };
 const COLORS: Record<SearchMatch["relation"], string> = {

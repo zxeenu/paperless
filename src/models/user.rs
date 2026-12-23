@@ -342,4 +342,14 @@ impl UserFactory {
     pub fn admin(self) -> Self {
         self.state(|user, _| user.role(UserRole::PlatformAdmin))
     }
+
+    pub fn named(self, name: impl Into<String>) -> Self {
+        let name = name.into();
+        self.state(move |user, _| user.name(name.clone()))
+    }
+
+    /// Someone who belongs to the organization, as a customer; chain it to join several.
+    pub fn member_of(self, tenant_id: uuid::Uuid) -> Self {
+        self.has(User::memberships, TenantUser::factory().for_tenant(tenant_id))
+    }
 }

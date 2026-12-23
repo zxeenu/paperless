@@ -1,23 +1,13 @@
 use app::models::{
-    ConfigKey, DynamicPlatformConfig, DynamicTenantConfig, PermissionName, PlatformConfigKey, Tenant, TenantUser, User,
+    ConfigKey, DynamicPlatformConfig, DynamicTenantConfig, PermissionName, PlatformConfigKey, Tenant, User,
 };
-use app::testing::{grant, two_factor_code};
+use app::testing::{grant, member_of, member_with, two_factor_code};
 use app::two_factor::{self, TwoFactorNoticeEmail};
 use laravel::mail;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
 const PLATFORM: &str = "platform.paperless.test";
-
-async fn member_of(tenant: &Tenant, user: User) -> laravel::Result<User> {
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
 
 async fn fresh(user: &User) -> laravel::Result<User> {
     User::find_or_fail(user.id).await
@@ -26,7 +16,7 @@ async fn fresh(user: &User) -> laravel::Result<User> {
 #[laravel::test]
 async fn people_with_two_factor_sign_in_with_a_code_after_their_password(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let user = member_of(&tenant, User::factory().create().await?).await?;
+    let user = member_of(&tenant).await?;
 
     let password = app
         .post("/login")
@@ -65,7 +55,7 @@ async fn people_with_two_factor_sign_in_with_a_code_after_their_password(app: Ap
 #[laravel::test]
 async fn a_code_works_only_once(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let user = member_of(&tenant, User::factory().create().await?).await?;
+    let user = member_of(&tenant).await?;
     let code = two_factor_code(&user, 0);
 
     for expected_to_work in [true, false] {
@@ -112,7 +102,7 @@ async fn the_code_step_needs_the_password_step_first(app: Application) -> larave
 #[laravel::test]
 async fn guessing_codes_is_throttled(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let user = member_of(&tenant, User::factory().create().await?).await?;
+    let user = member_of(&tenant).await?;
     let password = app
         .post("/login")
         .header("Host", &tenant.domain)
@@ -134,7 +124,7 @@ async fn guessing_codes_is_throttled(app: Application) -> laravel::Result<()> {
         .with_cookies_from(&password)
         .json(json!({ "code": two_factor_code(&user, 0) }))
         .await
-        .assert_status(StatusCode::TOO_MANY_REQUESTS)
+        .assert_too_many_requests()
         .assert_guest();
 
     Ok(())
@@ -144,7 +134,7 @@ async fn guessing_codes_is_throttled(app: Application) -> laravel::Result<()> {
 async fn guessing_codes_for_long_stops_and_tells_the_person_once(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let tenant = Tenant::factory().create().await?;
-    let user = member_of(&tenant, User::factory().create().await?).await?;
+    let user = member_of(&tenant).await?;
     let password = app
         .post("/login")
         .header("Host", &tenant.domain)
@@ -165,10 +155,10 @@ async fn guessing_codes_for_long_stops_and_tells_the_person_once(app: Applicatio
     }
 
     // A minute later they'd have more tries, but not this hour.
-    guess().await.assert_status(StatusCode::TOO_MANY_REQUESTS);
+    guess().await.assert_too_many_requests();
     app.travel(6.minutes());
     guess().await.assert_invalid(&["code"]);
-    guess().await.assert_status(StatusCode::TOO_MANY_REQUESTS);
+    guess().await.assert_too_many_requests();
 
     let sent = mail.queued::<TwoFactorNoticeEmail>();
     assert_eq!(sent.len(), 1);
@@ -202,7 +192,7 @@ async fn a_code_read_before_it_was_used_elsewhere_is_refused(_app: Application) 
 async fn a_recovery_code_signs_in_once_and_tells_the_person(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let tenant = Tenant::factory().create().await?;
-    let mut user = member_of(&tenant, User::factory().create().await?).await?;
+    let mut user = member_of(&tenant).await?;
     let (codes, hashed) = two_factor::new_recovery_codes();
     user.update().two_factor_recovery_codes(Some(hashed)).await?;
 
@@ -239,7 +229,11 @@ async fn a_recovery_code_signs_in_once_and_tells_the_person(app: Application) ->
 async fn people_set_up_two_factor_with_a_first_code(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let tenant = Tenant::factory().create().await?;
-    let user = member_of(&tenant, User::factory().without_two_factor().create().await?).await?;
+    let user = User::factory()
+        .without_two_factor()
+        .member_of(tenant.id)
+        .create()
+        .await?;
     let as_user =
         |request: laravel::testing::TestRequest, who: &User| request.header("Host", &tenant.domain).acting_as(who);
 
@@ -297,8 +291,16 @@ async fn people_set_up_two_factor_with_a_first_code(app: Application) -> laravel
 #[laravel::test]
 async fn privileged_members_and_platform_admins_must_set_it_up_first(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let member = member_of(&tenant, User::factory().without_two_factor().create().await?).await?;
-    let manager = member_of(&tenant, User::factory().without_two_factor().create().await?).await?;
+    let member = User::factory()
+        .without_two_factor()
+        .member_of(tenant.id)
+        .create()
+        .await?;
+    let manager = User::factory()
+        .without_two_factor()
+        .member_of(tenant.id)
+        .create()
+        .await?;
     grant(tenant.id, &manager, PermissionName::ManageUsers).await?;
     let admin = User::factory().admin().without_two_factor().create().await?;
 
@@ -339,9 +341,13 @@ async fn privileged_members_and_platform_admins_must_set_it_up_first(app: Applic
 #[laravel::test]
 async fn organizations_can_require_it_of_everyone(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let member = member_of(&tenant, User::factory().without_two_factor().create().await?).await?;
     let other = Tenant::factory().create().await?;
-    member_of(&other, member.clone()).await?;
+    let member = User::factory()
+        .without_two_factor()
+        .member_of(tenant.id)
+        .member_of(other.id)
+        .create()
+        .await?;
     DynamicTenantConfig::set(tenant.id, ConfigKey::RequireTwoFactor, json!(true), member.id).await?;
 
     app.get("/dashboard")
@@ -361,15 +367,14 @@ async fn organizations_can_require_it_of_everyone(app: Application) -> laravel::
 #[laravel::test]
 async fn it_cant_be_turned_off_where_its_required(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let manager = member_of(&tenant, User::factory().create().await?).await?;
-    grant(tenant.id, &manager, PermissionName::ManageRoles).await?;
+    let manager = member_with(&tenant, &[PermissionName::ManageRoles]).await?;
 
     app.delete("/settings/two-factor")
         .header("Host", &tenant.domain)
         .acting_as(&manager)
         .json(json!({ "current_password": "password" }))
         .await
-        .assert_status(StatusCode::CONFLICT);
+        .assert_conflict();
     assert!(fresh(&manager).await?.has_two_factor());
 
     Ok(())
@@ -403,9 +408,17 @@ async fn platform_admins_reset_anyones_but_another_admins(app: Application) -> l
 #[laravel::test]
 async fn the_platform_exempts_shared_accounts_by_email(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let demo = member_of(&tenant, User::factory().without_two_factor().create().await?).await?;
+    let demo = User::factory()
+        .without_two_factor()
+        .member_of(tenant.id)
+        .create()
+        .await?;
     grant(tenant.id, &demo, PermissionName::ManageUsers).await?;
-    let other = member_of(&tenant, User::factory().without_two_factor().create().await?).await?;
+    let other = User::factory()
+        .without_two_factor()
+        .member_of(tenant.id)
+        .create()
+        .await?;
     grant(tenant.id, &other, PermissionName::ManageUsers).await?;
 
     app.command("settings:set two_factor_exempt_emails not-an-email")
@@ -435,7 +448,7 @@ async fn the_platform_exempts_shared_accounts_by_email(app: Application) -> lara
         .acting_as(&demo)
         .json(json!({ "current_password": "password" }))
         .await
-        .assert_status(StatusCode::CONFLICT);
+        .assert_conflict();
 
     Ok(())
 }
@@ -443,7 +456,7 @@ async fn the_platform_exempts_shared_accounts_by_email(app: Application) -> lara
 #[laravel::test]
 async fn running_out_of_recovery_codes_is_warned_about(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let mut user = member_of(&tenant, User::factory().create().await?).await?;
+    let mut user = member_of(&tenant).await?;
     let (codes, hashed) = two_factor::new_recovery_codes();
     user.update()
         .two_factor_recovery_codes(Some(hashed[..3].to_vec()))
@@ -500,10 +513,13 @@ async fn running_out_of_recovery_codes_is_warned_about(app: Application) -> lara
 #[laravel::test]
 async fn granting_a_privileged_permission_says_two_factor_will_be_needed(app: Application) -> laravel::Result<()> {
     let tenant = Tenant::factory().create().await?;
-    let manager = member_of(&tenant, User::factory().create().await?).await?;
-    grant(tenant.id, &manager, PermissionName::ManageAccess).await?;
-    let without = member_of(&tenant, User::factory().without_two_factor().create().await?).await?;
-    let with = member_of(&tenant, User::factory().create().await?).await?;
+    let manager = member_with(&tenant, &[PermissionName::ManageAccess]).await?;
+    let without = User::factory()
+        .without_two_factor()
+        .member_of(tenant.id)
+        .create()
+        .await?;
+    let with = member_of(&tenant).await?;
     app::testing::allow(tenant.id, &[PermissionName::ManageRoles, PermissionName::ViewUsers]).await?;
 
     let give = |user: &User, permission: &str| {

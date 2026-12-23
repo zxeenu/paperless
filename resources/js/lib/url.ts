@@ -1,3 +1,4 @@
+import { router } from "@inertiajs/react";
 import {
     createFinalURL,
     createQuerySerializer,
@@ -56,3 +57,24 @@ export const url = {
     PATCH: builder("patch"),
     DELETE: builder("delete"),
 };
+
+type FilterValue = string | number | boolean | null | undefined;
+
+/**
+ * Shows a filtered list at `path`, in place: filters left unset (`null`, `""`, `false`) and the
+ * first page stay out of the query string, which keeps `query`'s order.
+ */
+export function visitFiltered(path: string, query: Record<string, FilterValue>) {
+    const data = Object.fromEntries(
+        Object.entries(query).filter(
+            ([key, value]) =>
+                value !== null &&
+                value !== undefined &&
+                value !== "" &&
+                value !== false &&
+                !(key === "page" && Number(value) <= 1),
+        ),
+    );
+
+    router.get(path, data, { preserveState: true, preserveScroll: true, replace: true });
+}

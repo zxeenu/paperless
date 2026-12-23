@@ -5,12 +5,7 @@ use serde_json::json;
 const PLATFORM: &str = "platform.paperless.test";
 
 async fn admin_named(name: &str) -> laravel::Result<User> {
-    let name = name.to_string();
-    User::factory()
-        .admin()
-        .state(move |user, _| user.name(name.clone()))
-        .create()
-        .await
+    User::factory().admin().named(name).create().await
 }
 
 async fn organization(name: &str) -> laravel::Result<Tenant> {

@@ -5,10 +5,11 @@ use app::features;
 use app::jobs::SendNotification;
 use app::models::{
     DeliveryStatus, NotificationChannel, NotificationDelivery, NotificationType, SkipReason, TelegramAccount, Tenant,
-    TenantUser, User,
+    User,
 };
 use app::notifications::outbox::{self, MAX_ATTEMPTS};
 use app::notifications::{Notification, notify};
+use app::testing::member_of;
 use laravel::http::client;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -30,12 +31,7 @@ async fn on_telegram() -> laravel::Result<(Tenant, User)> {
     feature::fake(features::telegram, true);
     let tenant = Tenant::factory().create().await?;
     tenant.features().activate(features::telegram_notifications).await?;
-    let user = User::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
+    let user = member_of(&tenant).await?;
     create!(TelegramAccount {
         user_id: user.id,
         username: "someone".to_string(),

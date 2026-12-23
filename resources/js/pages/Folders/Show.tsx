@@ -36,7 +36,7 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ActionMenu, { type ActionSection, rowProps } from "@/components/ActionMenu";
 import PageHeader from "@/components/PageHeader";
-import { DeadlineBadge, WorkflowStatusBadge } from "@/components/WorkflowBadges";
+import { DeadlineBadge, WorkflowName, WorkflowStatusBadge } from "@/components/WorkflowBadges";
 import WorkflowProgress from "@/components/WorkflowProgress";
 import i18n from "@/i18n";
 import { confirm } from "@/lib/confirm";
@@ -348,31 +348,7 @@ function WorkflowsTable({ workflows }: { workflows: FolderWorkflow[] }) {
                         {workflows.map((workflow) => (
                             <Table.Tr key={workflow.id}>
                                 <Table.Td>
-                                    <Stack gap={2}>
-                                        <Anchor
-                                            component={Link}
-                                            href={url.GET(
-                                                "/workflows/{document_workflow}/approvals",
-                                                {
-                                                    params: {
-                                                        path: { document_workflow: workflow.id },
-                                                    },
-                                                },
-                                            )}
-                                            size="sm"
-                                            fw={500}
-                                            lineClamp={1}
-                                            c="inherit"
-                                        >
-                                            {workflow.name}
-                                        </Anchor>
-                                        <Group gap={4} wrap="nowrap">
-                                            <IconFileText size={14} stroke={1.5} color="gray" />
-                                            <Text size="xs" c="dimmed" lineClamp={1}>
-                                                {workflow.document.original_filename}
-                                            </Text>
-                                        </Group>
-                                    </Stack>
+                                    <WorkflowName workflow={workflow} />
                                 </Table.Td>
                                 <Table.Td>
                                     <Stack gap={4} align="flex-start">

@@ -2,12 +2,11 @@
 #![allow(clippy::disallowed_methods)]
 
 use app::models::{
-    Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowRecall, NotificationDelivery, NotificationType, PermissionName, RecallApprovalMember,
-    RecallApprovalPolicy, RecallApprovalScope, RecallStatus, Tenant, TenantUser, User, WorkflowLevelStatus,
-    WorkflowStatus,
+    DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowRecall, NotificationDelivery,
+    NotificationType, PermissionName, RecallApprovalMember, RecallApprovalPolicy, RecallApprovalScope, RecallStatus,
+    Tenant, TenantUser, User, WorkflowLevelStatus, WorkflowStatus,
 };
-use app::testing::grant;
+use app::testing::{grant, member_of, member_with, started_workflow};
 use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -22,18 +21,6 @@ struct Running {
     later: User,
 }
 
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
-
 async fn running_workflow() -> laravel::Result<Running> {
     let tenant = Tenant::factory().create().await?;
     let owner = member_of(&tenant).await?;
@@ -41,27 +28,7 @@ async fn running_workflow() -> laravel::Result<Running> {
     let signatory = member_of(&tenant).await?;
     let later = member_of(&tenant).await?;
 
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
-    let workflow = DocumentWorkflow::factory()
-        .started()
-        .for_(DocumentWorkflow::original_document, &document)
-        .for_(DocumentWorkflow::created_by_user, &owner)
-        .state(|workflow, _| workflow.name("Q3 contract").max_level(2i16))
-        .create()
-        .await?;
-
-    for (level, user) in [(1, &signatory), (2, &later)] {
-        let factory = DocumentWorkflowLevel::factory()
-            .for_(DocumentWorkflowLevel::document_workflow, &workflow)
-            .level(level);
-        let level = if level == 1 { factory.active() } else { factory }.create().await?;
-
-        DocumentWorkflowParticipant::factory()
-            .for_(DocumentWorkflowParticipant::document_workflow_level, &level)
-            .for_(DocumentWorkflowParticipant::user, user)
-            .create()
-            .await?;
-    }
+    let workflow = started_workflow(&tenant, &owner, &[&signatory, &later]).await?;
 
     Ok(Running {
         tenant,
@@ -75,7 +42,6 @@ async fn running_workflow() -> laravel::Result<Running> {
 fn update_recall_policy(app: &Application, tenant: &Tenant, user: &User, body: serde_json::Value) -> TestRequest {
     app.put("/organization/recall-policy")
         .header("Host", &tenant.domain)
-        .header("Accept", "application/json")
         .acting_as(user)
         .json(body)
 }
@@ -134,8 +100,7 @@ async fn audited(running: &Running, action: &str) -> laravel::Result<u64> {
 /// Turns approval on for everyone and returns someone who may decide.
 async fn require_approval(running: &Running) -> laravel::Result<User> {
     RecallApprovalPolicy::set(running.tenant.id, RecallApprovalScope::Everyone, &[], running.owner.id).await?;
-    let decider = member_of(&running.tenant).await?;
-    grant(running.tenant.id, &decider, PermissionName::DecideRecalls).await?;
+    let decider = member_with(&running.tenant, &[PermissionName::DecideRecalls]).await?;
 
     Ok(decider)
 }
@@ -175,15 +140,11 @@ async fn the_creator_recalls_straight_away_without_an_approval_policy(app: Appli
     // Nothing more can be decided or recalled.
     app.post(format!("/workflows/{}/decision", running.workflow.id))
         .header("Host", &running.tenant.domain)
-        .header("Accept", "application/json")
         .acting_as(&running.signatory)
         .json(json!({ "decision": "approve" }))
         .await
-        .assert_status(409);
-    recall(&app, &running, &running.owner, "Again.")
-        .header("Accept", "application/json")
-        .await
-        .assert_status(409);
+        .assert_conflict();
+    recall(&app, &running, &running.owner, "Again.").await.assert_conflict();
 
     Ok(())
 }
@@ -193,13 +154,11 @@ async fn only_the_creator_recalls_and_only_with_a_reason(app: Application) -> la
     let running = running_workflow().await?;
 
     recall(&app, &running, &running.signatory, "Not mine.")
-        .header("Accept", "application/json")
         .await
         .assert_forbidden();
     recall(&app, &running, &running.owner, "   ")
-        .header("Accept", "application/json")
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_invalid(&["reason"]);
 
     assert_eq!(reload(&running).await?.status, WorkflowStatus::Pending);
@@ -227,11 +186,10 @@ async fn an_approved_recall_request_recalls_the_workflow(app: Application) -> la
     // Decisions pause while the request waits.
     app.post(format!("/workflows/{}/decision", running.workflow.id))
         .header("Host", &running.tenant.domain)
-        .header("Accept", "application/json")
         .acting_as(&running.signatory)
         .json(json!({ "decision": "approve" }))
         .await
-        .assert_status(409);
+        .assert_conflict();
 
     // The decider can open the workflow and is offered the decision.
     app.get(format!("/workflows/{}/approvals", running.workflow.id))
@@ -312,7 +270,6 @@ async fn a_refused_or_withdrawn_request_puts_the_workflow_back(app: Application)
     // And the signatory can decide again.
     app.post(format!("/workflows/{}/decision", running.workflow.id))
         .header("Host", &running.tenant.domain)
-        .header("Accept", "application/json")
         .acting_as(&running.signatory)
         .json(json!({ "decision": "reject", "reason": "No." }))
         .await
@@ -331,7 +288,6 @@ async fn requesters_cannot_decide_their_own_recall(app: Application) -> laravel:
     let request = only_recall(&running).await?;
 
     decide_recall(&app, &running, request.id, &running.owner, "approve")
-        .header("Accept", "application/json")
         .await
         .assert_forbidden();
     assert_eq!(reload(&running).await?.status, WorkflowStatus::RecallPending);
@@ -407,11 +363,11 @@ async fn organization_managers_set_the_recall_policy(app: Application) -> larave
         .assert_forbidden();
     update(&manager, json!({ "scope": "selected", "user_ids": [outsider.id] }))
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_invalid_messages(&[("user_ids", "Everyone chosen must be a member of the organization.")]);
     update(&manager, json!({ "scope": "selected", "user_ids": [] }))
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_invalid_messages(&[("user_ids", "Choose at least one member, or pick another option.")]);
     update(&manager, json!({ "scope": "selected", "user_ids": [member.id] }))
         .await

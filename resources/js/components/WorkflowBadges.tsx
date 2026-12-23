@@ -1,7 +1,20 @@
-import { Badge, Chip, Select, Tooltip } from "@mantine/core";
-import { IconAlarm, IconArrowsSort, IconSignature } from "@tabler/icons-react";
+import { Link } from "@inertiajs/react";
+import {
+    Anchor,
+    Badge,
+    Chip,
+    Group,
+    ScrollArea,
+    SegmentedControl,
+    Select,
+    Stack,
+    Text,
+    Tooltip,
+} from "@mantine/core";
+import { IconAlarm, IconArrowsSort, IconFileText, IconSignature } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { formatDate } from "@/lib/format";
+import { url } from "@/lib/url";
 import {
     HAS_WORKFLOW_TYPES,
     WORKFLOW_STATUSES,
@@ -173,5 +186,104 @@ export function WorkflowSortSelect({
             w={{ base: "100%", sm: 220 }}
             aria-label={t("index.sortBy")}
         />
+    );
+}
+
+// The filter tabs, in the order a workflow moves through them.
+const STATUS_FILTERS: WorkflowStatus[] = [
+    "draft",
+    "pending",
+    "recall_pending",
+    "approved",
+    "rejected",
+    "recalled",
+    "cancelled",
+];
+
+/** Narrows a workflow list to one status: "all", then each status that has workflows or is chosen. */
+export function WorkflowStatusFilter({
+    counts,
+    value,
+    allLabel,
+    onChange,
+}: {
+    counts: Record<WorkflowStatus, number>;
+    value: WorkflowStatus | null | undefined;
+    allLabel: string;
+    onChange: (status: WorkflowStatus | null) => void;
+}) {
+    const options = [
+        { value: "all", label: allLabel },
+        ...STATUS_FILTERS.filter((status) => counts[status] > 0 || status === value).map(
+            (status) => ({
+                value: status,
+                label: `${WORKFLOW_STATUSES[status].label} · ${counts[status]}`,
+            }),
+        ),
+    ];
+
+    return (
+        <ScrollArea type="never" style={{ minWidth: 0 }}>
+            <SegmentedControl
+                value={value ?? "all"}
+                onChange={(status) =>
+                    onChange(status === "all" ? null : (status as WorkflowStatus))
+                }
+                data={options}
+            />
+        </ScrollArea>
+    );
+}
+
+/**
+ * The workflow's name, linking to its approvals, over its document's file name: with a file icon
+ * (`withIcon`, tables) or as two plain lines inside the caller's box (cards).
+ */
+export function WorkflowName({
+    workflow,
+    lineClamp = 1,
+    withIcon = true,
+}: {
+    workflow: { id: string; name: string; document: { original_filename: string } };
+    lineClamp?: number;
+    withIcon?: boolean;
+}) {
+    const name = (
+        <Anchor
+            component={Link}
+            href={url.GET("/workflows/{document_workflow}/approvals", {
+                params: { path: { document_workflow: workflow.id } },
+            })}
+            size="sm"
+            fw={500}
+            lineClamp={lineClamp}
+            c="inherit"
+        >
+            {workflow.name}
+        </Anchor>
+    );
+    const filename = (
+        <Text size="xs" c="dimmed" lineClamp={1}>
+            {workflow.document.original_filename}
+        </Text>
+    );
+
+    if (!withIcon) {
+        return (
+            <>
+                {name}
+                {filename}
+            </>
+        );
+    }
+
+    return (
+        <Stack gap={2}>
+            {name}
+            <Group gap={4} wrap="nowrap">
+                <IconFileText size={14} stroke={1.5} color="gray" />
+                {filename}
+            </Group>
+        </Stack>
     );
 }

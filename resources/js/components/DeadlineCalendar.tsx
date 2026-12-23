@@ -15,19 +15,18 @@ import {
 import { MobileMonthView, MonthView, type ScheduleEventData } from "@mantine/schedule";
 import { IconCalendarEvent, IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import dayjs from "dayjs";
+import dayjs, { type ConfigType } from "dayjs";
 import "dayjs/locale/dv";
+import type { TFunction } from "i18next";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DeadlineBadge } from "@/components/WorkflowBadges";
-import { api } from "@/lib/api";
+import { api, JSON_HEADERS } from "@/lib/api";
 import { formatDate, formatTime, toDisplayDateTime } from "@/lib/format";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type SignatureDeadline = components["schemas"]["SignatureDeadline"];
-
-const JSON_HEADERS = { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" };
 
 /**
  * A month's deadlines, 100 to a page, each page asked for as soon as the one before arrives, so
@@ -82,6 +81,20 @@ function swatchOf(color: string) {
         : `var(--mantine-color-${color}-filled)`;
 }
 
+/** The user's own deadlines go by the workflow's name, others' by who has to sign it too. */
+function titleOf(deadline: SignatureDeadline, t: TFunction<"overview">) {
+    return deadline.yours
+        ? deadline.workflow_name
+        : t("overview.deadlineOf", {
+              signatory: deadline.signatory_name,
+              workflow: deadline.workflow_name,
+          });
+}
+
+function firstOfMonth(date: ConfigType) {
+    return dayjs(date).startOf("month").format("YYYY-MM-DD");
+}
+
 /** The page a deadline leads to: the review for the user's own, the approvals for others'. */
 function open(deadline: SignatureDeadline) {
     const path = deadline.yours
@@ -102,7 +115,7 @@ export function DeadlineAgenda({ limit = 6 }: { limit?: number }) {
     const { t } = useTranslation("overview");
     const failed = t("overview.deadlinesFailed");
     const today = toDisplayDateTime(new Date()).slice(0, 10);
-    const thisMonth = dayjs(today).startOf("month").format("YYYY-MM-DD");
+    const thisMonth = firstOfMonth(today);
     const nextMonth = dayjs(thisMonth).add(1, "month").format("YYYY-MM-DD");
     const current = useMonthDeadlines(thisMonth, failed);
     const next = useMonthDeadlines(nextMonth, failed);
@@ -163,12 +176,7 @@ export function DeadlineAgenda({ limit = 6 }: { limit?: number }) {
                         />
                         <Box style={{ minWidth: 0, flex: 1 }}>
                             <Text size="sm" fw={deadline.yours ? 600 : 400} lineClamp={1}>
-                                {deadline.yours
-                                    ? deadline.workflow_name
-                                    : t("overview.deadlineOf", {
-                                          signatory: deadline.signatory_name,
-                                          workflow: deadline.workflow_name,
-                                      })}
+                                {titleOf(deadline, t)}
                             </Text>
                             <Text size="xs" c="dimmed">
                                 {formatDate(deadline.deadline_at)}
@@ -187,7 +195,7 @@ export default function DeadlineCalendar() {
     const { t, i18n } = useTranslation("overview");
     const locale = i18n.language === "dv" ? "dv" : "en";
     const today = toDisplayDateTime(new Date()).slice(0, 10);
-    const [month, setMonth] = useState(dayjs(today).startOf("month").format("YYYY-MM-DD"));
+    const [month, setMonth] = useState(firstOfMonth(today));
     const { deadlines, loading, error } = useMonthDeadlines(month, t("overview.deadlinesFailed"));
     const [selectedDay, setSelectedDay] = useState<string | null>(today);
     // i18n-ignore: a date pattern; dayjs's locale names the month
@@ -205,12 +213,7 @@ export default function DeadlineCalendar() {
 
             return {
                 id: deadline.id,
-                title: deadline.yours
-                    ? deadline.workflow_name
-                    : t("overview.deadlineOf", {
-                          signatory: deadline.signatory_name,
-                          workflow: deadline.workflow_name,
-                      }),
+                title: titleOf(deadline, t),
                 start: `${day} 00:00:00`,
                 end: `${day} 23:59:59`,
                 color: colorOf(deadline, now),
@@ -223,7 +226,7 @@ export default function DeadlineCalendar() {
     const monthsFromNow = dayjs(month).diff(dayjs(today).startOf("month"), "month");
 
     function move(months: number) {
-        const first = dayjs(month).add(months, "month").startOf("month").format("YYYY-MM-DD");
+        const first = firstOfMonth(dayjs(month).add(months, "month"));
         setMonth(first);
         setSelectedDay(first.slice(0, 7) === today.slice(0, 7) ? today : first);
     }
@@ -269,9 +272,7 @@ export default function DeadlineCalendar() {
             <Box visibleFrom="sm">
                 <MonthView
                     date={month}
-                    onDateChange={(date) =>
-                        setMonth(dayjs(date).startOf("month").format("YYYY-MM-DD"))
-                    }
+                    onDateChange={(date) => setMonth(firstOfMonth(date))}
                     withHeader={false}
                     locale={locale}
                     events={events}
@@ -294,9 +295,7 @@ export default function DeadlineCalendar() {
             <Box hiddenFrom="sm">
                 <MobileMonthView
                     date={month}
-                    onDateChange={(date) =>
-                        setMonth(dayjs(date).startOf("month").format("YYYY-MM-DD"))
-                    }
+                    onDateChange={(date) => setMonth(firstOfMonth(date))}
                     selectedDate={selectedDay}
                     onSelectedDateChange={setSelectedDay}
                     renderHeader={() => null}
@@ -324,14 +323,13 @@ export default function DeadlineCalendar() {
 
             <Group gap="md">
                 {[
-                    ["var(--mantine-color-forest-filled)", t("overview.legendYours")],
-                    // Others' deadlines are light chips, so a mid grey rather than the solid one.
-                    ["var(--mantine-color-gray-5)", t("overview.legendOthers")],
-                    ["var(--mantine-color-orange-filled)", t("overview.legendSoon")],
-                    ["var(--mantine-color-red-filled)", t("overview.legendOverdue")],
+                    ["forest", t("overview.legendYours")],
+                    ["gray", t("overview.legendOthers")],
+                    ["orange", t("overview.legendSoon")],
+                    ["red", t("overview.legendOverdue")],
                 ].map(([color, label]) => (
                     <Group key={color} gap={6} wrap="nowrap">
-                        <ColorSwatch color={color} size={12} />
+                        <ColorSwatch color={swatchOf(color)} size={12} />
                         <Text size="xs" c="dimmed">
                             {label}
                         </Text>

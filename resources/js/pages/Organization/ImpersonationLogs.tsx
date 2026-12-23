@@ -9,13 +9,14 @@ import {
     Text,
     TextInput,
 } from "@mantine/core";
-import { useDebouncedCallback } from "@mantine/hooks";
 import { IconSearch, IconUserShare } from "@tabler/icons-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import ImpersonationLogTable from "@/components/ImpersonationLogTable";
+import ListFooter from "@/components/ListFooter";
 import PageHeader from "@/components/PageHeader";
-import { url } from "@/lib/url";
+import { useSearchField } from "@/hooks/use-search-field";
+import { url, visitFiltered } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type PageProps = components["schemas"]["ImpersonationLogsPageProps"];
@@ -24,24 +25,18 @@ export default function OrganizationImpersonationLogs(props: PageProps) {
     const { t } = useTranslation("organization");
 
     const { filters } = props;
-    const [search, setSearch] = useState(filters.search);
+    const search = useSearchField(filters.search, (term) => applyFilters({ search: term }));
 
     function applyFilters(next: { person?: string | null; search?: string; page?: number }) {
         const person = next.person === undefined ? filters.person : next.person;
-        const term = (next.search ?? search).trim();
 
-        router.get(
-            url.GET("/organization/impersonation-logs"),
-            {
-                ...(person ? { person } : {}),
-                ...(term ? { search: term } : {}),
-                ...(next.page && next.page > 1 ? { page: next.page } : {}),
-            },
-            { preserveState: true, preserveScroll: true, replace: true },
-        );
+        visitFiltered(url.GET("/organization/impersonation-logs"), {
+            person,
+            search: (next.search ?? search.value).trim(),
+            page: next.page,
+        });
     }
 
-    const searchLater = useDebouncedCallback((term: string) => applyFilters({ search: term }), 300);
     const filtered = Boolean(filters.person || filters.search);
 
     return (
@@ -65,11 +60,7 @@ export default function OrganizationImpersonationLogs(props: PageProps) {
                 <TextInput
                     placeholder={t("impersonationLogs.searchByPath")}
                     leftSection={<IconSearch size={16} />}
-                    value={search}
-                    onChange={(event) => {
-                        setSearch(event.currentTarget.value);
-                        searchLater(event.currentTarget.value);
-                    }}
+                    {...search}
                     w={{ base: "100%", sm: 260 }}
                     aria-label={t("impersonationLogs.searchLogs")}
                 />
@@ -92,18 +83,12 @@ export default function OrganizationImpersonationLogs(props: PageProps) {
                 <ImpersonationLogTable logs={props.logs} />
             )}
 
-            {props.last_page > 1 && (
-                <Group justify="space-between">
-                    <Text size="sm" c="dimmed">
-                        {t("impersonationLogs.requests", { count: props.total })}
-                    </Text>
-                    <Pagination
-                        total={props.last_page}
-                        value={props.current_page}
-                        onChange={(page) => applyFilters({ page })}
-                    />
-                </Group>
-            )}
+            <ListFooter
+                label={t("impersonationLogs.requests", { count: props.total })}
+                page={props.current_page}
+                lastPage={props.last_page}
+                onChange={(page) => applyFilters({ page })}
+            />
         </Stack>
     );
 }

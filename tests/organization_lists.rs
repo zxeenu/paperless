@@ -1,18 +1,6 @@
-use app::models::{Document, DocumentKind, DocumentWorkflow, PermissionName, Tenant, TenantUser, User};
-use app::testing::grant;
+use app::models::{Document, DocumentKind, DocumentWorkflow, PermissionName, Tenant, User};
+use app::testing::{grant, member_of};
 use laravel::testing::prelude::*;
-
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
 
 async fn holding(tenant: &Tenant, permission: PermissionName) -> laravel::Result<User> {
     let user = member_of(tenant).await?;

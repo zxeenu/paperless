@@ -2,11 +2,11 @@
 #![allow(clippy::disallowed_methods)]
 
 use app::models::{
-    Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowParticipant,
-    DocumentWorkflowRecall, NotificationDelivery, NotificationType, PermissionName, RecallApprovalPolicy,
-    RecallApprovalScope, RecallStatus, Tenant, TenantUser, User, WorkflowLevelStatus, WorkflowStatus,
+    DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel, DocumentWorkflowRecall, NotificationDelivery,
+    NotificationType, PermissionName, RecallApprovalPolicy, RecallApprovalScope, RecallStatus, Tenant, User,
+    WorkflowLevelStatus, WorkflowStatus,
 };
-use app::testing::grant;
+use app::testing::{grant, member_of, member_with, started_workflow};
 use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -23,49 +23,19 @@ struct Running {
     admin: User,
 }
 
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
-
 async fn running_workflow() -> laravel::Result<Running> {
     let tenant = Tenant::factory().create().await?;
     let owner = member_of(&tenant).await?;
     app::testing::without_identity_confirmation(tenant.id, &owner).await?;
     let signatory = member_of(&tenant).await?;
     let later = member_of(&tenant).await?;
-    let admin = member_of(&tenant).await?;
-    grant(tenant.id, &admin, PermissionName::CancelAnyWorkflow).await?;
-    grant(tenant.id, &admin, PermissionName::ViewAnyWorkflow).await?;
+    let admin = member_with(
+        &tenant,
+        &[PermissionName::CancelAnyWorkflow, PermissionName::ViewAnyWorkflow],
+    )
+    .await?;
 
-    let document = Document::factory().for_tenant(tenant.id).create().await?;
-    let workflow = DocumentWorkflow::factory()
-        .started()
-        .for_(DocumentWorkflow::original_document, &document)
-        .for_(DocumentWorkflow::created_by_user, &owner)
-        .state(|workflow, _| workflow.name("Q3 contract").max_level(2i16))
-        .create()
-        .await?;
-
-    for (level, user) in [(1, &signatory), (2, &later)] {
-        let factory = DocumentWorkflowLevel::factory()
-            .for_(DocumentWorkflowLevel::document_workflow, &workflow)
-            .level(level);
-        let level = if level == 1 { factory.active() } else { factory }.create().await?;
-
-        DocumentWorkflowParticipant::factory()
-            .for_(DocumentWorkflowParticipant::document_workflow_level, &level)
-            .for_(DocumentWorkflowParticipant::user, user)
-            .create()
-            .await?;
-    }
+    let workflow = started_workflow(&tenant, &owner, &[&signatory, &later]).await?;
 
     Ok(Running {
         tenant,
@@ -80,7 +50,6 @@ async fn running_workflow() -> laravel::Result<Running> {
 fn cancel(app: &Application, running: &Running, user: &User, reason: &str) -> TestRequest {
     app.post(format!("/workflows/{}/cancellation", running.workflow.id))
         .header("Host", &running.tenant.domain)
-        .header("Accept", "application/json")
         .acting_as(user)
         .json(json!({ "reason": reason }))
 }
@@ -144,14 +113,11 @@ async fn an_admin_cancels_a_running_workflow_and_everyone_involved_is_told(app: 
     // Nothing more happens to it, and the approvals page says who stopped it and why.
     app.post(format!("/workflows/{}/decision", running.workflow.id))
         .header("Host", &running.tenant.domain)
-        .header("Accept", "application/json")
         .acting_as(&running.signatory)
         .json(json!({ "decision": "approve" }))
         .await
-        .assert_status(StatusCode::CONFLICT);
-    cancel(&app, &running, &running.admin, "Again.")
-        .await
-        .assert_status(StatusCode::CONFLICT);
+        .assert_conflict();
+    cancel(&app, &running, &running.admin, "Again.").await.assert_conflict();
     app.get(format!("/workflows/{}/approvals", running.workflow.id))
         .header("Host", &running.tenant.domain)
         .acting_as(&running.owner)
@@ -176,7 +142,7 @@ async fn only_admins_cancel_and_never_their_own_workflow(app: Application) -> la
         .assert_forbidden();
     cancel(&app, &running, &running.admin, "   ")
         .await
-        .assert_status(StatusCode::UNPROCESSABLE_ENTITY)
+        .assert_unprocessable()
         .assert_invalid(&["reason"]);
     assert_eq!(reload(&running).await?.status, WorkflowStatus::Pending);
 
@@ -231,7 +197,7 @@ async fn finished_workflows_and_drafts_cant_be_cancelled(app: Application) -> la
         reload(&running).await?.versioned_update().status(status).await?;
         cancel(&app, &running, &running.admin, "Too late.")
             .await
-            .assert_status(StatusCode::CONFLICT);
+            .assert_conflict();
     }
 
     Ok(())

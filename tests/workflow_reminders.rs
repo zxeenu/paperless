@@ -3,12 +3,11 @@
 
 use app::jobs::SendSignatureReminders;
 use app::models::{
-    ConfigKey, Document, DocumentKind, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField,
-    DocumentWorkflowLevel, DocumentWorkflowParticipant, DocumentWorkflowReminder, DynamicTenantConfig,
-    NotificationChannel, NotificationDelivery, NotificationType, PermissionName, Tenant, TenantUser, User,
-    UserSignatureDocument, WorkflowStatus,
+    ConfigKey, Document, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowField, DocumentWorkflowLevel,
+    DocumentWorkflowParticipant, DocumentWorkflowReminder, DynamicTenantConfig, NotificationChannel,
+    NotificationDelivery, NotificationType, PermissionName, Tenant, User, WorkflowStatus,
 };
-use app::testing::grant;
+use app::testing::{member_of, member_with, save_signature};
 use laravel::model::create;
 use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
@@ -24,36 +23,6 @@ struct Setup {
     second: User,
     /// Signs in level 2.
     last: User,
-}
-
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
-}
-
-async fn save_signature(tenant: &Tenant, user: &User) -> laravel::Result<()> {
-    let image = Document::factory()
-        .for_tenant(tenant.id)
-        .state(|document, _| {
-            document
-                .kind(DocumentKind::Signature)
-                .sha256(Some("signature-hash".to_string()))
-        })
-        .create()
-        .await?;
-    UserSignatureDocument::factory()
-        .for_(UserSignatureDocument::document, &image)
-        .for_(UserSignatureDocument::user, user)
-        .create()
-        .await?;
-
-    Ok(())
 }
 
 async fn setup() -> laravel::Result<Setup> {
@@ -87,7 +56,6 @@ async fn setup() -> laravel::Result<Setup> {
 fn create(app: &Application, setup: &Setup, levels: Value) -> TestRequest {
     app.post(format!("/documents/{}/workflows", setup.document.id))
         .header("Host", &setup.tenant.domain)
-        .header("Accept", "application/json")
         .acting_as(&setup.owner)
         .json(json!({ "name": "Q3 contract", "levels": levels }))
 }
@@ -172,7 +140,6 @@ async fn reminded(user: &User) -> laravel::Result<u64> {
 fn decide(app: &Application, setup: &Setup, workflow: &DocumentWorkflow, user: &User, body: Value) -> TestRequest {
     app.post(format!("/workflows/{}/decision", workflow.id))
         .header("Host", &setup.tenant.domain)
-        .header("Accept", "application/json")
         .acting_as(user)
         .json(body)
 }
@@ -189,7 +156,7 @@ async fn each_levels_time_to_sign_is_kept_within_the_organizations_limit(app: Ap
             json!([{ "name": "Review", "user_ids": [setup.first.id], "sla_days": refused }]),
         )
         .await
-        .assert_status(422)
+        .assert_unprocessable()
         .assert_invalid(&["levels.0.sla_days"]);
     }
 
@@ -224,15 +191,14 @@ async fn each_levels_time_to_sign_is_kept_within_the_organizations_limit(app: Ap
         .equals("max_sla_days", 2);
 
     // The limit is a whole number of days, 0 for none.
-    let manager = member_of(&setup.tenant).await?;
-    grant(setup.tenant.id, &manager, PermissionName::ManageOrganization).await?;
+    let manager = member_with(&setup.tenant, &[PermissionName::ManageOrganization]).await?;
     for refused in [json!(400), json!(2.5), json!(-1)] {
         app.put("/organization/configs/workflows.max_sla_days")
             .header("Host", &setup.tenant.domain)
             .acting_as(&manager)
             .json(json!({ "value": refused }))
             .await
-            .assert_status(422)
+            .assert_unprocessable()
             .assert_invalid(&["value"]);
     }
 
@@ -380,9 +346,14 @@ async fn reminders_wait_while_a_recall_is_decided_and_are_dropped_once_the_workf
 async fn someone_added_to_the_active_level_gets_its_whole_time_from_then(app: Application) -> laravel::Result<()> {
     let setup = setup().await?;
     let workflow = started(&app, &setup, json!(2), json!(2)).await?;
-    let admin = member_of(&setup.tenant).await?;
-    grant(setup.tenant.id, &admin, PermissionName::ChangeOngoingSignatories).await?;
-    grant(setup.tenant.id, &admin, PermissionName::ViewAnyWorkflow).await?;
+    let admin = member_with(
+        &setup.tenant,
+        &[
+            PermissionName::ChangeOngoingSignatories,
+            PermissionName::ViewAnyWorkflow,
+        ],
+    )
+    .await?;
     let newcomer = member_of(&setup.tenant).await?;
 
     app.travel(12.hours());
@@ -432,7 +403,6 @@ async fn the_history_records_each_levels_time_to_sign_and_its_changes(app: Appli
 
     app.put(format!("/workflows/{}", workflow.id))
         .header("Host", &setup.tenant.domain)
-        .header("Accept", "application/json")
         .acting_as(&setup.owner)
         .json(json!({ "name": "Q3 contract", "levels": levels(Value::Null) }))
         .await
@@ -639,8 +609,7 @@ async fn workflow_lists_show_the_soonest_deadline_and_filter_the_overdue(app: Ap
         .await?
         .expect("level 1 has a time to sign")
         .deadline_at;
-    let admin = member_of(&setup.tenant).await?;
-    grant(setup.tenant.id, &admin, PermissionName::ViewAnyWorkflow).await?;
+    let admin = member_with(&setup.tenant, &[PermissionName::ViewAnyWorkflow]).await?;
     let list = |path: &str, user: &User| app.get(path).header("Host", &setup.tenant.domain).acting_as(user);
 
     list("/workflows", &setup.owner)
@@ -711,8 +680,7 @@ async fn workflow_lists_sort_by_the_soonest_deadline(app: Application) -> larave
         app.travel(1.minute());
     }
     let [three_days, one_day, no_deadline] = [0, 1, 2].map(|index| started_ids[index].clone());
-    let admin = member_of(&setup.tenant).await?;
-    grant(setup.tenant.id, &admin, PermissionName::ViewAnyWorkflow).await?;
+    let admin = member_with(&setup.tenant, &[PermissionName::ViewAnyWorkflow]).await?;
 
     for (path, user) in [("/workflows", &setup.owner), ("/organization/workflows", &admin)] {
         app.get(path)

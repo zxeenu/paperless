@@ -57,6 +57,10 @@ const dark: MantineColorsTuple = [
     "#090d0b",
 ];
 
+// i18n-ignore: a font stack
+export const FONT_STACK =
+    '"Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+
 export const theme = createTheme({
     // A virtual colour, so `forest` is ink in light and sage in dark while every other colour (red,
     // orange, teal) keeps Mantine's own shade 8 in both: one shade for all had made dark mode's red
@@ -70,12 +74,10 @@ export const theme = createTheme({
     primaryColor: "forest",
     primaryShade: 8,
     autoContrast: true,
-    // i18n-ignore: a font stack
-    fontFamily: '"Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    fontFamily: FONT_STACK,
     fontSizes: { xs: "0.8125rem" },
     headings: {
-        // i18n-ignore: a font stack
-        fontFamily: '"Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+        fontFamily: FONT_STACK,
         fontWeight: "600",
     },
     defaultRadius: "md",

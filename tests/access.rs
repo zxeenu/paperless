@@ -2,10 +2,9 @@
 #![allow(clippy::disallowed_methods)]
 
 use app::models::{
-    Document, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, PermissionName, Tenant, TenantUser,
-    User,
+    Document, DocumentWorkflow, DocumentWorkflowLevel, DocumentWorkflowParticipant, PermissionName, Tenant, User,
 };
-use app::testing::grant;
+use app::testing::{grant, member_of};
 use laravel::storage;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -17,18 +16,6 @@ struct Setup {
     uploader: User,
     signatory: User,
     bystander: User,
-}
-
-async fn member_of(tenant: &Tenant) -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-
-    TenantUser::factory()
-        .for_tenant(tenant.id)
-        .for_user(user.id)
-        .create()
-        .await?;
-
-    Ok(user)
 }
 
 /// A draft the uploader made on their document, with one signatory.
