@@ -16,7 +16,8 @@ services:
             - --entrypoints.websecure.address=:443
             - --log.level=INFO
         ports:
-            - "443:443"
+            # Loopback only: some GitHub runners hold 127.0.0.2:443, which makes 0.0.0.0:443 fail.
+            - "127.0.0.1:443:443"
         volumes:
             - ./dynamic.yml:/etc/traefik/dynamic.yml:ro
             - ./certs:/etc/traefik/certs:ro

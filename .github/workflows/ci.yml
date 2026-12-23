@@ -192,6 +192,7 @@ jobs:
                   infra/dev/setup-local-database-users.sh
                   infra/dev/compose.sh storage up -d --wait
                   infra/dev/compose.sh auxiliaries up -d --wait mailpit
+                  sudo ss -ltnp 'sport = :443' || true
                   infra/dev/compose.sh proxy up -d --wait
 
             - name: Database

@@ -10,7 +10,7 @@ The containers Paperless needs on your machine: PostgreSQL, RustFS (storage), Cl
 | `database/`                     | PostgreSQL, on `127.0.0.1:5433`.                                                                                                                 |
 | `storage/`                      | RustFS: the API on `127.0.0.1:9002`, the console on `9003`.                                                                                      |
 | `auxiliaries/`                  | ClamAV on `127.0.0.1:3310` and Mailpit on `http://localhost:8025`.                                                                               |
-| `proxy/`                        | Traefik on port 443. `dynamic.yml` routes to `laravel dev`'s processes and to RustFS; `certs/` holds the certificate `laravel dev:certs` writes. |
+| `proxy/`                        | Traefik on `127.0.0.1:443`. `dynamic.yml` routes to `laravel dev`'s processes and to RustFS; `certs/` holds the certificate `laravel dev:certs` writes. |
 | `backup-storage/`               | A second RustFS standing in for R2, for [rehearsing backups](#rehearsing-backups-locally). Not part of `all`.                                    |
 | `docker-compose.yml`            | The app's project: only a `migrate` service, behind the `migrate` profile.                                                                       |
 | `.env`                          | Every project's settings: the database's three passwords, RustFS's keys, ports. Copied from `.env.example`.                                      |
