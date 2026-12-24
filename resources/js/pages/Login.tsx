@@ -18,6 +18,7 @@ import {
 import { IconArrowLeft, IconLock, IconMail } from "@tabler/icons-react";
 import { Trans, useTranslation } from "react-i18next";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
+import LegalLinks from "@/components/LegalLinks";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
@@ -196,6 +197,8 @@ export default function Login({
                             />
                         </Text>
                     )}
+
+                    <LegalLinks justify="center" />
                 </Stack>
             </Container>
         </>

@@ -7,7 +7,9 @@ use route_macros::get;
 use serde::Serialize;
 
 use super::open_invitation;
+use crate::http::handlers::legal_documents::LegalAgreement;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
+use crate::legal::{LegalDocumentKind, LegalLibrary};
 use crate::models::{AliasField, Language, User};
 use crate::tenancy::CurrentTenant;
 
@@ -26,6 +28,9 @@ pub struct InvitationDetails {
     /// The email already has an account, so accepting only adds the membership, and asks for that
     /// account's password.
     pub has_account: bool,
+    /// The terms and privacy policy in force they agree to by joining; empty before either is
+    /// published.
+    pub agreements: Vec<LegalAgreement>,
     /// The organization's languages besides English, a name in each needed for a new account;
     /// empty when it uses only English, or the email has an account.
     pub aliases: Vec<AliasField>,
@@ -43,6 +48,7 @@ pub struct InvitationDetails {
 )]
 pub async fn handler(
     tenant: Option<CurrentTenant>,
+    library: Inject<LegalLibrary>,
     Params(token): Params<String>,
     request: Request,
 ) -> laravel::Result<Page> {
@@ -63,6 +69,11 @@ pub async fn handler(
                 organization: tenant.name,
                 has_account,
                 aliases,
+                agreements: library
+                    .in_force_among(&LegalDocumentKind::FOR_MEMBERS)
+                    .iter()
+                    .map(LegalAgreement::of)
+                    .collect(),
                 email: invitation.email,
             })
         }

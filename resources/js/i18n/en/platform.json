@@ -267,5 +267,32 @@
         "expandAll": "Expand all",
         "collapseAll": "Collapse all",
         "copyValue": "Copy {{label}}"
+    },
+    "legal": {
+        "title": "Legal documents",
+        "description": "The terms of service, privacy policy and data-processing agreement, from the repository. Everyone agrees to the terms and privacy policy when they join; whoever registers an organization also agrees to the data-processing agreement for it. Once a new version is in force, or the text in force changes, they're asked to agree again before going on.",
+        "toPublish": "To publish a version, add a Markdown file named for the day it takes effect, with a .dv.md beside it for Dhivehi, and deploy:",
+        "writtenIn": "Written in {{file}}. People agree to its English text, whose SHA-256 is {{sha256}}.",
+        "document": "Document",
+        "takesEffect": "Takes effect",
+        "status": "Status",
+        "dhivehi": "Dhivehi",
+        "english": "English",
+        "agreed": "Agreed",
+        "inForce": "In force",
+        "upcoming": "Upcoming",
+        "superseded": "Superseded",
+        "yes": "Yes",
+        "no": "No",
+        "nothingPublished": "There are no files in resources/legal, so nobody is asked to agree to anything.",
+        "whatChanged": "What changed",
+        "whoAgreed": "Who agreed",
+        "person": "Person",
+        "organization": "Organization",
+        "agreedAt": "Agreed",
+        "from": "From",
+        "nobodyYet": "Nobody has agreed to this version yet.",
+        "agreements_one": "{{count}} agreement",
+        "agreements_other": "{{count}} agreements"
     }
 }

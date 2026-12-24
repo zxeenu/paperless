@@ -47,6 +47,8 @@ const PagesForNoLayout = [
     "TwoFactorChallenge",
     "TwoFactorRequired",
     "Verify",
+    "Legal/Show",
+    "Legal/Accept",
 ];
 // The marketing pages (the landing page, and the public PDF check in its style) don't show the
 // platform's banner; every other page does.

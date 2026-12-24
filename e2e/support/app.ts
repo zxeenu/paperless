@@ -128,6 +128,16 @@ export async function signIn(page: Session, { email }: Person) {
     await page.locator('input[type="password"]').fill(PASSWORD);
     await page.getByRole("button", named(word(page.language, "public.login.signIn"))).click();
     await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+    if (new URL(page.url()).pathname === "/legal/acceptance") await agreeToTerms(page);
+}
+
+/** Agrees to the terms in force (`resources/legal/`) on the page that asks, once per person. */
+async function agreeToTerms(page: Session) {
+    await page.getByRole("checkbox").check();
+    await page
+        .getByRole("button", named(word(page.language, "public.legal.agreeAndContinue")))
+        .click();
+    await page.waitForURL((url) => url.pathname !== "/legal/acceptance");
 }
 
 /** The props of the Inertia page shown now. */

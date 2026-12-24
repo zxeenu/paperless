@@ -12,6 +12,7 @@ use crate::config::rustfs::RustFs;
 use crate::http::cross_domain::url_on;
 use crate::http::handlers::platform;
 use crate::impersonation;
+use crate::legal::{LegalDocumentKind, LegalLibrary};
 use crate::models::{DynamicPlatformConfig, PlatformConfigKey, Tenant, TenantAlias, TenantUser, User, UserAlias};
 
 pub struct HandleInertiaRequests;
@@ -25,6 +26,10 @@ pub struct SharedPageProps {
     pub app_version: String,
     /// The platform's banner (`banner`), shown across the top of every page; `None` for none.
     pub banner: Option<String>,
+    /// The terms of service and privacy policy, those with a version in force, for the links at
+    /// the foot of pages.
+    /// As in their links: `terms`, `privacy`.
+    pub legal_documents: Vec<&'static str>,
     /// The signed-in user, whose `users.{id}` channel carries their notifications.
     pub user_id: Option<laravel::db::sqlx::types::uuid::Uuid>,
     pub user_name: Option<String>,
@@ -114,6 +119,12 @@ impl inertia::Middleware for HandleInertiaRequests {
             environment => environment,
             app_version => env!("CARGO_PKG_VERSION"),
             banner => inertia::lazy(async || DynamicPlatformConfig::text(PlatformConfigKey::Banner).await),
+            legal_documents => laravel::resolve::<LegalLibrary>()
+                .await?
+                .in_force_among(&LegalDocumentKind::FOR_MEMBERS)
+                .iter()
+                .map(|document| document.kind.slug())
+                .collect::<Vec<_>>(),
             user_id => user.as_ref().map(|user| user.id),
             user_name => from(&context, |loaded| loaded.user_name.clone()),
             tenant_id => from(&context, |loaded| loaded.tenant.as_ref().map(|tenant| tenant.id)),

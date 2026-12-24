@@ -20,6 +20,7 @@ pub mod folder_log;
 pub mod group;
 pub mod impersonation_log;
 pub mod language;
+pub mod legal_acceptance;
 mod lockable;
 pub mod notification_delivery;
 pub mod notification_setting;
@@ -75,6 +76,7 @@ pub use folder_log::FolderLog;
 pub use group::{Group, GroupFactory, GroupMember, GroupPolicy, GroupShareGrant};
 pub use impersonation_log::{ImpersonationLog, ImpersonationLogPolicy};
 pub use language::{AliasField, Language, LanguageDirection};
+pub use legal_acceptance::{AcceptedFrom, LegalAcceptance};
 pub use lockable::Lockable;
 pub use notification_delivery::{DeliveryStatus, NotificationDelivery, SkipReason};
 pub use notification_setting::{

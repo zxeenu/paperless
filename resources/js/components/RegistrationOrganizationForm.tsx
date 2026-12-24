@@ -11,20 +11,24 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ink, muted, solidButton } from "@/components/Brand";
+import LegalAgreement from "@/components/LegalAgreement";
 import { api, JSON_HEADERS } from "@/lib/api";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
 type AliasField = components["schemas"]["AliasField"];
 type OrganizationForm = components["schemas"]["StoreRegistrationOrganization"];
+type Agreement = components["schemas"]["LegalAgreement"];
 
 /** The last step of signing up: the organization, whose name becomes its subdomain. */
 export default function RegistrationOrganizationForm({
     platformDomain,
     dhivehi,
+    agreements,
 }: {
     platformDomain: string;
     dhivehi?: AliasField | null;
+    agreements: Agreement[];
 }) {
     const { t } = useTranslation("public");
 
@@ -35,6 +39,7 @@ export default function RegistrationOrganizationForm({
         your_name_dv: "",
         audit_trail_in_dhivehi: true,
         notifications_in_dhivehi: true,
+        accept_legal: false,
     });
     const [name] = useDebouncedValue(data.name.trim(), 300);
 
@@ -194,13 +199,25 @@ export default function RegistrationOrganizationForm({
                     </Stack>
                 )}
 
+                <LegalAgreement
+                    agreements={agreements}
+                    checked={Boolean(data.accept_legal)}
+                    onChange={(checked) => setData("accept_legal", checked)}
+                    error={errors.accept_legal}
+                />
+
                 <Button
                     type="submit"
                     fullWidth
                     radius="xl"
                     size="md"
                     loading={processing}
-                    disabled={data.name.trim() === "" || checking || Boolean(result?.problem)}
+                    disabled={
+                        data.name.trim() === "" ||
+                        checking ||
+                        Boolean(result?.problem) ||
+                        (agreements.length > 0 && !data.accept_legal)
+                    }
                     style={solidButton}
                     rightSection={<IconArrowRight size={16} />}
                 >

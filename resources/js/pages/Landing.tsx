@@ -72,6 +72,7 @@ import {
 } from "@/components/Brand";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
 import LanguagePreviewToggle from "@/components/LanguagePreviewToggle";
+import LegalLinks from "@/components/LegalLinks";
 import RegisterShutters from "@/components/RegisterShutters";
 import VerifyShutters from "@/components/VerifyShutters";
 import i18n, { language } from "@/i18n";
@@ -1685,6 +1686,7 @@ export default function Landing({
                             >
                                 {t("landing.checkASignedPdf")}
                             </Anchor>
+                            <LegalLinks c={muted} />
                             {contactEmail && (
                                 <Anchor size="xs" href={`mailto:${contactEmail}`} c={muted}>
                                     {contactEmail}

@@ -140,6 +140,7 @@ function CurrentStep({ step }: { step: Step }) {
                         <RegistrationOrganizationForm
                             platformDomain={step.platform_domain}
                             dhivehi={step.dhivehi}
+                            agreements={step.agreements}
                         />
                     ),
                 };

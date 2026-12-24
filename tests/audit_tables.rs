@@ -1,7 +1,7 @@
 use app::grants::{self, AUDIT_TABLES, Difference};
 use app::models::{
-    Document, DocumentDownload, DocumentWorkflowAuditLog, DownloadAction, Folder, FolderLog, ImpersonationLog, Tenant,
-    User, UserLog,
+    Document, DocumentDownload, DocumentWorkflowAuditLog, DownloadAction, Folder, FolderLog, ImpersonationLog,
+    LegalAcceptance, Tenant, User, UserLog,
 };
 use laravel::db::{self, AnyTransaction, Driver};
 use laravel::model::create;
@@ -64,6 +64,15 @@ async fn one_entry_in_each(tenant: &Tenant) -> laravel::Result<()> {
         .create()
         .await?;
     FolderLog::record(&folder, &user, "folder.created", None).await?;
+    create!(LegalAcceptance {
+        kind: app::legal::LegalDocumentKind::Terms,
+        version: "2026-01-01",
+        sha256: app::digest::sha256("# Terms"),
+        user_id: user.id,
+        user_name: user.name.clone(),
+        user_email: user.email.clone(),
+    })
+    .await?;
 
     Ok(())
 }
@@ -93,6 +102,8 @@ async fn the_app_can_add_and_read_audit_entries_but_never_change_or_remove_them(
     assert!(refused("TRUNCATE document_downloads").await);
     assert!(refused("UPDATE folder_logs SET folder_name = 'Something else'").await);
     assert!(refused("DELETE FROM folder_logs").await);
+    assert!(refused("UPDATE legal_acceptances SET user_email = 'someone@example.com'").await);
+    assert!(refused("DELETE FROM legal_acceptances").await);
     assert!(refused("DELETE FROM migrations").await);
 
     // Every other table is the app's to change.

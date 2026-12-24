@@ -11,7 +11,8 @@ use crate::http::handlers::public::login_page;
 use crate::http::handlers::settings_aliases::{AliasInput, names};
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::http::password_checks::ensure_current_password;
-use crate::models::{Language, User, UserAlias};
+use crate::legal::{LegalDocumentKind, LegalLibrary};
+use crate::models::{AcceptedFrom, Language, LegalAcceptance, User, UserAlias};
 use crate::tenancy::CurrentTenant;
 
 #[laravel::input]
@@ -33,6 +34,8 @@ pub struct AcceptInvitation {
     /// them; needed for each unless the email already has an account.
     #[validate(max_items(20))]
     pub aliases: Option<Vec<AliasInput>>,
+    /// They agree to the terms and privacy policy the page listed: needed once either is published.
+    pub accept_legal: Option<bool>,
 }
 
 /// Accepts an invitation: makes the person's account with the name and password they chose, and
@@ -49,6 +52,7 @@ pub struct AcceptInvitation {
 )]
 pub async fn handler(
     tenant: Option<CurrentTenant>,
+    library: Inject<LegalLibrary>,
     Params(token): Params<String>,
     form: ValidRequest<AcceptInvitation>,
 ) -> laravel::Result<Redirect> {
@@ -99,6 +103,12 @@ pub async fn handler(
         return Err(errors.into());
     }
 
+    let agreements = library.in_force_among(&LegalDocumentKind::FOR_MEMBERS);
+    if !agreements.is_empty() && form.accept_legal != Some(true) {
+        invalid!("accept_legal" => crate::tr!("legal.agreeToTheTerms"));
+    }
+    let agreed_from = AcceptedFrom::request(form.request(), Some(invitation.tenant_id));
+
     let new_account = form
         .password
         .as_ref()
@@ -112,6 +122,7 @@ pub async fn handler(
         for (language, name) in &aliases {
             UserAlias::set(user.id, &language.code, name.as_deref()).await?;
         }
+        LegalAcceptance::record(&user, &agreements, &agreed_from).await?;
         Ok(Some(user))
     })
     .await?;

@@ -4907,6 +4907,400 @@
                 }
             }
         },
+        "/legal/acceptance": {
+            "get": {
+                "operationId": "legalAcceptances.createPage.handler",
+                "tags": ["CreatePage"],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LegalAcceptancePageProps"
+                                }
+                            }
+                        }
+                    },
+                    "302": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LegalAcceptancePageProps"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/legal/acceptances": {
+            "post": {
+                "operationId": "legalAcceptances.storeAction.handler",
+                "tags": ["StoreAction"],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AcceptLegalDocuments"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/legal/{kind}": {
+            "get": {
+                "operationId": "legalDocuments.showPage.handler",
+                "tags": ["ShowPage"],
+                "parameters": [
+                    {
+                        "name": "kind",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "404": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LegalDocumentPageProps"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/login": {
             "get": {
                 "operationId": "loginPage.handler",
@@ -10143,6 +10537,290 @@
                         }
                     },
                     "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/legal": {
+            "get": {
+                "operationId": "platform.legalDocuments.indexPage.handler",
+                "tags": ["IndexPage"],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlatformLegalDocumentsPageProps"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/legal/{kind}/{version}": {
+            "get": {
+                "operationId": "platform.legalDocuments.showPage.handler",
+                "tags": ["ShowPage"],
+                "parameters": [
+                    {
+                        "name": "kind",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "version",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "format": "uint64",
+                            "minimum": 0,
+                            "default": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlatformLegalDocumentPageProps"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlatformLegalDocumentPageProps"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
                         "description": "The request failed.",
                         "content": {
                             "application/json": {
@@ -26437,6 +27115,10 @@
                             "$ref": "#/components/schemas/AliasInput"
                         },
                         "description": "Their name in each language the organization uses besides English, as the page lists\nthem; needed for each unless the email already has an account."
+                    },
+                    "accept_legal": {
+                        "type": ["boolean", "null"],
+                        "description": "They agree to the terms and privacy policy the page listed: needed once either is published."
                     }
                 }
             },
@@ -26459,6 +27141,19 @@
                     }
                 },
                 "required": ["token"]
+            },
+            "AcceptLegalDocuments": {
+                "type": "object",
+                "properties": {
+                    "documents": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "The `sha256` of each version the page showed, so nobody agrees to one that took effect\nsince."
+                    }
+                },
+                "required": ["documents"]
             },
             "AccessUser": {
                 "type": "object",
@@ -28748,6 +29443,13 @@
                         "type": "boolean",
                         "description": "The email already has an account, so accepting only adds the membership, and asks for that\naccount's password."
                     },
+                    "agreements": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LegalAgreement"
+                        },
+                        "description": "The terms and privacy policy in force they agree to by joining; empty before either is\npublished."
+                    },
                     "aliases": {
                         "type": "array",
                         "items": {
@@ -28756,7 +29458,7 @@
                         "description": "The organization's languages besides English, a name in each needed for a new account;\nempty when it uses only English, or the email has an account."
                     }
                 },
-                "required": ["email", "organization", "has_account", "aliases"]
+                "required": ["email", "organization", "has_account", "agreements", "aliases"]
             },
             "InvitationListItem": {
                 "type": "object",
@@ -28891,6 +29593,132 @@
                 },
                 "required": ["at"],
                 "description": "Who last switched a feature, and when."
+            },
+            "LegalAcceptanceItem": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "user_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "As they were called when they agreed."
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "tenant": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/TenantOption"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "The organization they were joining or using; `None` if it's gone or there was none."
+                    },
+                    "ip_address": {
+                        "type": ["string", "null"]
+                    },
+                    "user_agent": {
+                        "type": ["string", "null"]
+                    },
+                    "accepted_at": {
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "user_id", "name", "email", "accepted_at"]
+            },
+            "LegalAcceptancePageProps": {
+                "type": "object",
+                "properties": {
+                    "documents": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LegalAgreement"
+                        },
+                        "description": "What they're asked to agree to before going on."
+                    }
+                },
+                "required": ["documents"]
+            },
+            "LegalAgreement": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "$ref": "#/components/schemas/LegalDocumentKind"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "version": {
+                        "type": "string",
+                        "description": "The day it takes effect, which names it: `2026-12-24`."
+                    },
+                    "changes": {
+                        "type": ["string", "null"],
+                        "description": "What changed since the version before, if it says."
+                    },
+                    "href": {
+                        "type": "string",
+                        "description": "Its public page."
+                    },
+                    "sha256": {
+                        "type": "string",
+                        "description": "Of its English text: what agreeing to it sends back."
+                    }
+                },
+                "required": ["kind", "title", "version", "href", "sha256"],
+                "description": "A version someone is asked to agree to, as a form lists it."
+            },
+            "LegalDocumentKind": {
+                "oneOf": [
+                    {
+                        "type": "string",
+                        "const": "terms",
+                        "description": "Agreed by everyone, when they join."
+                    },
+                    {
+                        "type": "string",
+                        "const": "privacy",
+                        "description": "Agreed by everyone, when they join."
+                    },
+                    {
+                        "type": "string",
+                        "const": "data_processing",
+                        "description": "Agreed for the organization by whoever registers it, as the controller of its data."
+                    }
+                ],
+                "description": "Which legal document a version belongs to."
+            },
+            "LegalDocumentPageProps": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "$ref": "#/components/schemas/LegalDocumentKind"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "document": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PublishedVersion"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "The version in force, or `None` before one takes effect."
+                    }
+                },
+                "required": ["kind", "title"]
             },
             "LogEntry": {
                 "type": "object",
@@ -30829,6 +31657,149 @@
                 },
                 "required": ["title", "languages"]
             },
+            "PlatformLegalDocument": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "$ref": "#/components/schemas/LegalDocumentKind"
+                    },
+                    "version": {
+                        "type": "string",
+                        "description": "The day it takes effect, which names its file."
+                    },
+                    "file": {
+                        "type": "string",
+                        "description": "Where it's written, in the repository."
+                    },
+                    "href": {
+                        "type": "string",
+                        "description": "This page."
+                    },
+                    "sha256": {
+                        "type": "string"
+                    },
+                    "body_en": {
+                        "type": "string"
+                    },
+                    "body_dv": {
+                        "type": ["string", "null"]
+                    },
+                    "changes_en": {
+                        "type": ["string", "null"]
+                    },
+                    "changes_dv": {
+                        "type": ["string", "null"]
+                    }
+                },
+                "required": ["kind", "version", "file", "href", "sha256", "body_en"]
+            },
+            "PlatformLegalDocumentItem": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "$ref": "#/components/schemas/LegalDocumentKind"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "version": {
+                        "type": "string",
+                        "description": "The day it takes effect, which names its file."
+                    },
+                    "in_force": {
+                        "type": "boolean",
+                        "description": "The version people are asked to agree to now."
+                    },
+                    "upcoming": {
+                        "type": "boolean",
+                        "description": "Its day is still to come."
+                    },
+                    "has_translation": {
+                        "type": "boolean"
+                    },
+                    "acceptances": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "href": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "kind",
+                    "title",
+                    "version",
+                    "in_force",
+                    "upcoming",
+                    "has_translation",
+                    "acceptances",
+                    "href"
+                ]
+            },
+            "PlatformLegalDocumentPageProps": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "document": {
+                        "$ref": "#/components/schemas/PlatformLegalDocument"
+                    },
+                    "acceptances": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LegalAcceptanceItem"
+                        },
+                        "description": "Who agreed to it, newest first."
+                    },
+                    "current_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "last_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "per_page": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    },
+                    "total": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0
+                    }
+                },
+                "required": [
+                    "title",
+                    "document",
+                    "acceptances",
+                    "current_page",
+                    "last_page",
+                    "per_page",
+                    "total"
+                ]
+            },
+            "PlatformLegalDocumentsPageProps": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "documents": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PlatformLegalDocumentItem"
+                        },
+                        "description": "Every version, by document, newest first."
+                    }
+                },
+                "required": ["title", "documents"]
+            },
             "PlatformMembership": {
                 "type": "object",
                 "properties": {
@@ -31521,6 +32492,24 @@
                     }
                 }
             },
+            "PublishedVersion": {
+                "type": "object",
+                "properties": {
+                    "version": {
+                        "type": "string",
+                        "description": "The day it took effect, which names it."
+                    },
+                    "body": {
+                        "type": "string",
+                        "description": "In Markdown, in the reader's language when there's a translation."
+                    },
+                    "translated": {
+                        "type": "boolean",
+                        "description": "Whether `body` is the Dhivehi translation, the English text being the one that governs."
+                    }
+                },
+                "required": ["version", "body", "translated"]
+            },
             "RecallApproval": {
                 "type": "object",
                 "properties": {
@@ -31704,9 +32693,16 @@
                                     }
                                 ],
                                 "description": "Dhivehi, offered to work in from the start, while the platform has it turned on."
+                            },
+                            "agreements": {
+                                "type": "array",
+                                "items": {
+                                    "$ref": "#/components/schemas/LegalAgreement"
+                                },
+                                "description": "The versions in force the new admin agrees to, for themselves and the organization;\nempty before any is published."
                             }
                         },
-                        "required": ["step", "platform_domain"]
+                        "required": ["step", "platform_domain", "agreements"]
                     }
                 ],
                 "description": "A step of signing up, with what its form needs."
@@ -32572,6 +33568,13 @@
                         "description": "The platform's banner (`banner`), shown across the top of every page; `None` for none.",
                         "type": ["string", "null"]
                     },
+                    "legal_documents": {
+                        "description": "The terms of service and privacy policy, those with a version in force, for the links at\nthe foot of pages.\nAs in their links: `terms`, `privacy`.",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
                     "user_id": {
                         "description": "The signed-in user, whose `users.{id}` channel carries their notifications.",
                         "type": ["string", "null"],
@@ -32650,6 +33653,7 @@
                     "name",
                     "environment",
                     "app_version",
+                    "legal_documents",
                     "on_platform",
                     "local_tools",
                     "reverb_key",
@@ -33193,6 +34197,10 @@
                     "notifications_in_dhivehi": {
                         "type": ["boolean", "null"],
                         "description": "With Dhivehi: notifications are written in it rather than English."
+                    },
+                    "accept_legal": {
+                        "type": ["boolean", "null"],
+                        "description": "They agree, for themselves and the organization, to the versions the page listed: needed\nonce any is published."
                     }
                 },
                 "required": ["name"]

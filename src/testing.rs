@@ -59,6 +59,11 @@ pub fn configure() -> ApplicationBuilder {
         ])
         .refresh_database()
         .seed_once(crate::seeders::permissions)
+        // None of `resources/legal/`, so signing in leads where it would before any is in force;
+        // `tests/legal_documents.rs` swaps in its own.
+        .with_services(|app| {
+            app.instance(crate::legal::LegalLibrary::default());
+        })
 }
 
 /// An application that broadcasts through Reverb, as in production, rather than discarding.

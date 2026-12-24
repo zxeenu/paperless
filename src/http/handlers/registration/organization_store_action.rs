@@ -11,10 +11,11 @@ use super::{create_page, pending, verification_page};
 use crate::http::cross_domain::url_on;
 use crate::http::middleware::ensure_registration_open::ensure_registration_open;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
+use crate::legal::{LegalDocumentKind, LegalLibrary};
 use crate::models::dynamic_tenant_config::LanguageMode;
 use crate::models::{
-    ConfigKey, DynamicTenantConfig, Language, PermissionName, Role, Tenant, TenantAlias, TenantPermission, TenantUser,
-    User, UserAlias, UserRole,
+    AcceptedFrom, ConfigKey, DynamicTenantConfig, Language, LegalAcceptance, PermissionName, Role, Tenant, TenantAlias,
+    TenantPermission, TenantUser, User, UserAlias, UserRole,
 };
 use crate::registration::{SESSION_KEY, SignInHandoff, domain_for, issue_handoff, subdomain_for, subdomain_problem};
 use crate::text;
@@ -37,6 +38,9 @@ pub struct StoreRegistrationOrganization {
     pub audit_trail_in_dhivehi: Option<bool>,
     /// With Dhivehi: notifications are written in it rather than English.
     pub notifications_in_dhivehi: Option<bool>,
+    /// They agree, for themselves and the organization, to the versions the page listed: needed
+    /// once any is published.
+    pub accept_legal: Option<bool>,
 }
 
 /// What an organization working in Dhivehi starts with, chosen when it's registered.
@@ -103,6 +107,7 @@ const MALDIVES: &str = "Indian/Maldives";
 pub async fn handler(
     session: Session,
     inertia: Inertia,
+    library: Inject<LegalLibrary>,
     form: ValidRequest<StoreRegistrationOrganization>,
 ) -> laravel::Result<Response> {
     let pending = match pending(&session) {
@@ -117,6 +122,11 @@ pub async fn handler(
     let name = form.name.trim().to_string();
     let subdomain = subdomain_for(&name);
     let dhivehi = form.dhivehi().await?;
+    let agreements = library.in_force_among(&LegalDocumentKind::ALL);
+    if !agreements.is_empty() && form.accept_legal != Some(true) {
+        invalid!("accept_legal" => crate::tr!("legal.agreeToTheTerms"));
+    }
+    let agreed_from = AcceptedFrom::request(form.request(), None);
 
     if let Some(problem) = subdomain_problem(&subdomain).await? {
         invalid!("name" => problem);
@@ -159,6 +169,11 @@ pub async fn handler(
         })
         .await?;
         admin_role.ensure_assigned(user.id).await?;
+        let from = AcceptedFrom {
+            tenant_id: Some(tenant.id),
+            ..agreed_from
+        };
+        LegalAcceptance::record(&user, &agreements, &from).await?;
 
         Ok((user, tenant))
     })

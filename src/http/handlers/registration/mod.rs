@@ -14,6 +14,7 @@ use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 use serde::Serialize;
 
+use crate::http::handlers::legal_documents::LegalAgreement;
 use crate::http::handlers::public::landing_page::{self, LandingPageProps};
 use crate::models::AliasField;
 use crate::registration::{PendingRegistration, SESSION_KEY};
@@ -34,6 +35,9 @@ pub enum RegistrationStep {
         platform_domain: String,
         /// Dhivehi, offered to work in from the start, while the platform has it turned on.
         dhivehi: Option<AliasField>,
+        /// The versions in force the new admin agrees to, for themselves and the organization;
+        /// empty before any is published.
+        agreements: Vec<LegalAgreement>,
     },
 }
 

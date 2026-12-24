@@ -468,6 +468,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/legal/acceptance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["legalAcceptances.createPage.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/legal/acceptances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["legalAcceptances.storeAction.handler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/legal/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["legalDocuments.showPage.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/login": {
         parameters: {
             query?: never;
@@ -946,6 +994,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["platform.languages.updateAction.handler"];
+        trace?: never;
+    };
+    "/platform/legal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["platform.legalDocuments.indexPage.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/legal/{kind}/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["platform.legalDocuments.showPage.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/platform/log-drains": {
@@ -2589,6 +2669,8 @@ export interface components {
              *     them; needed for each unless the email already has an account.
              */
             aliases?: components["schemas"]["AliasInput"][] | null;
+            /** @description They agree to the terms and privacy policy the page listed: needed once either is published. */
+            accept_legal?: boolean | null;
         };
         AcceptInvitationPageProps: {
             token: string;
@@ -2597,6 +2679,13 @@ export interface components {
              *     page doesn't tell apart.
              */
             invitation?: components["schemas"]["InvitationDetails"] | null;
+        };
+        AcceptLegalDocuments: {
+            /**
+             * @description The `sha256` of each version the page showed, so nobody agrees to one that took effect
+             *     since.
+             */
+            documents: string[];
         };
         AccessUser: {
             /** Format: uuid */
@@ -3486,6 +3575,11 @@ export interface components {
              */
             has_account: boolean;
             /**
+             * @description The terms and privacy policy in force they agree to by joining; empty before either is
+             *     published.
+             */
+            agreements: components["schemas"]["LegalAgreement"][];
+            /**
              * @description The organization's languages besides English, a name in each needed for a new account;
              *     empty when it uses only English, or the email has an account.
              */
@@ -3539,6 +3633,45 @@ export interface components {
             /** @description `None` when switched from the console. */
             by_name?: string | null;
             at: string;
+        };
+        LegalAcceptanceItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            user_id: string;
+            /** @description As they were called when they agreed. */
+            name: string;
+            email: string;
+            /** @description The organization they were joining or using; `None` if it's gone or there was none. */
+            tenant?: components["schemas"]["TenantOption"] | null;
+            ip_address?: string | null;
+            user_agent?: string | null;
+            accepted_at: string;
+        };
+        LegalAcceptancePageProps: {
+            /** @description What they're asked to agree to before going on. */
+            documents: components["schemas"]["LegalAgreement"][];
+        };
+        /** @description A version someone is asked to agree to, as a form lists it. */
+        LegalAgreement: {
+            kind: components["schemas"]["LegalDocumentKind"];
+            title: string;
+            /** @description The day it takes effect, which names it: `2026-12-24`. */
+            version: string;
+            /** @description What changed since the version before, if it says. */
+            changes?: string | null;
+            /** @description Its public page. */
+            href: string;
+            /** @description Of its English text: what agreeing to it sends back. */
+            sha256: string;
+        };
+        /** @description Which legal document a version belongs to. */
+        LegalDocumentKind: "terms" | "privacy" | "data_processing";
+        LegalDocumentPageProps: {
+            kind: components["schemas"]["LegalDocumentKind"];
+            title: string;
+            /** @description The version in force, or `None` before one takes effect. */
+            document?: components["schemas"]["PublishedVersion"] | null;
         };
         LogEntry: {
             time?: string | null;
@@ -4302,6 +4435,53 @@ export interface components {
             /** @description Every language besides English, by name. */
             languages: components["schemas"]["LanguageItem"][];
         };
+        PlatformLegalDocument: {
+            kind: components["schemas"]["LegalDocumentKind"];
+            /** @description The day it takes effect, which names its file. */
+            version: string;
+            /** @description Where it's written, in the repository. */
+            file: string;
+            /** @description This page. */
+            href: string;
+            sha256: string;
+            body_en: string;
+            body_dv?: string | null;
+            changes_en?: string | null;
+            changes_dv?: string | null;
+        };
+        PlatformLegalDocumentItem: {
+            kind: components["schemas"]["LegalDocumentKind"];
+            title: string;
+            /** @description The day it takes effect, which names its file. */
+            version: string;
+            /** @description The version people are asked to agree to now. */
+            in_force: boolean;
+            /** @description Its day is still to come. */
+            upcoming: boolean;
+            has_translation: boolean;
+            /** Format: uint64 */
+            acceptances: number;
+            href: string;
+        };
+        PlatformLegalDocumentPageProps: {
+            title: string;
+            document: components["schemas"]["PlatformLegalDocument"];
+            /** @description Who agreed to it, newest first. */
+            acceptances: components["schemas"]["LegalAcceptanceItem"][];
+            /** Format: uint64 */
+            current_page: number;
+            /** Format: uint64 */
+            last_page: number;
+            /** Format: uint64 */
+            per_page: number;
+            /** Format: uint64 */
+            total: number;
+        };
+        PlatformLegalDocumentsPageProps: {
+            title: string;
+            /** @description Every version, by document, newest first. */
+            documents: components["schemas"]["PlatformLegalDocumentItem"][];
+        };
         PlatformMembership: {
             /** Format: uuid */
             id: string;
@@ -4534,6 +4714,14 @@ export interface components {
             /** @description Set when the file is a signed copy Paperless issued. */
             signed_copy?: components["schemas"]["SignedCopyMatch"] | null;
         };
+        PublishedVersion: {
+            /** @description The day it took effect, which names it. */
+            version: string;
+            /** @description In Markdown, in the reader's language when there's a translation. */
+            body: string;
+            /** @description Whether `body` is the Dhivehi translation, the English text being the one that governs. */
+            translated: boolean;
+        };
         /** @description Whose recalls need approval, and who could be chosen. */
         RecallApproval: {
             scope: components["schemas"]["RecallApprovalScope"];
@@ -4599,6 +4787,11 @@ export interface components {
                   platform_domain: string;
                   /** @description Dhivehi, offered to work in from the start, while the platform has it turned on. */
                   dhivehi?: components["schemas"]["AliasField"] | null;
+                  /**
+                   * @description The versions in force the new admin agrees to, for themselves and the organization;
+                   *     empty before any is published.
+                   */
+                  agreements: components["schemas"]["LegalAgreement"][];
               };
         RemoveMemberRequest: {
             /**
@@ -4939,6 +5132,12 @@ export interface components {
             /** @description The platform's banner (`banner`), shown across the top of every page; `None` for none. */
             banner?: string | null;
             /**
+             * @description The terms of service and privacy policy, those with a version in force, for the links at
+             *     the foot of pages.
+             *     As in their links: `terms`, `privacy`.
+             */
+            legal_documents: string[];
+            /**
              * Format: uuid
              * @description The signed-in user, whose `users.{id}` channel carries their notifications.
              */
@@ -5183,6 +5382,11 @@ export interface components {
             audit_trail_in_dhivehi?: boolean | null;
             /** @description With Dhivehi: notifications are written in it rather than English. */
             notifications_in_dhivehi?: boolean | null;
+            /**
+             * @description They agree, for themselves and the organization, to the versions the page listed: needed
+             *     once any is published.
+             */
+            accept_legal?: boolean | null;
         };
         StoreTelegramAccountRequest: {
             /** @description Their Telegram username, with or without the @. */
@@ -10116,6 +10320,357 @@ export interface operations {
             };
         };
     };
+    "legalAcceptances.createPage.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalAcceptancePageProps"];
+                };
+            };
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalAcceptancePageProps"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "legalAcceptances.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptLegalDocuments"];
+            };
+        };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "legalDocuments.showPage.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalDocumentPageProps"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "loginPage.handler": {
         parameters: {
             query?: never;
@@ -14596,6 +15151,246 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.legalDocuments.indexPage.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformLegalDocumentsPageProps"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.legalDocuments.showPage.handler": {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path: {
+                kind: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformLegalDocumentPageProps"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformLegalDocumentPageProps"];
                 };
             };
             /** @description The request failed. */

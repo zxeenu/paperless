@@ -23,7 +23,8 @@
         "verifications": "Check a PDF",
         "testError": "Throw a test error",
         "testPanic": "Throw a test panic",
-        "logs": "Logs"
+        "logs": "Logs",
+        "legalDocuments": "Legal documents"
     },
     "groups": {
         "workspace": "Workspace",

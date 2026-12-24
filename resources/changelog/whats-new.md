@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Paperless now has terms of service, a privacy policy and a data-processing agreement you can read from the home page and the sign-in page. You agree to them when you create an organization or accept an invitation, and when they change you're shown what changed and asked to agree again before carrying on.
+- Platform admins see every version of the legal documents, which is in force, and who has agreed to each.
 - Your initials next to your name at the top of the page are easy to see again in light mode, on a green circle.
 - Your settings page no longer shows a greyed-out "Save changes" button under each section; each form keeps its own save button.
 - When saving who needs approval to recall a workflow, the form now tells you under the member list why it couldn't save, such as when no one is chosen.

@@ -1,9 +1,10 @@
 use crate::{
     http::middleware::{
-        confine_impersonation::confine_impersonation, ensure_not_production::ensure_not_production,
-        ensure_platform_admin::ensure_platform_admin, ensure_tenant_membership::ensure_tenant_membership,
-        ensure_two_factor::ensure_two_factor, ensure_user_enabled::ensure_user_enabled,
-        identify_tenant::identify_tenant, log_impersonation::log_impersonation,
+        confine_impersonation::confine_impersonation, ensure_legal_acceptance::ensure_legal_acceptance,
+        ensure_not_production::ensure_not_production, ensure_platform_admin::ensure_platform_admin,
+        ensure_tenant_membership::ensure_tenant_membership, ensure_two_factor::ensure_two_factor,
+        ensure_user_enabled::ensure_user_enabled, identify_tenant::identify_tenant,
+        log_impersonation::log_impersonation,
     },
     routes::register_tagged_routes,
 };
@@ -22,7 +23,8 @@ pub fn routes(route: &mut Router, platform: &str) {
             ensure_user_enabled,
             ensure_two_factor,
             (log_impersonation, confine_impersonation),
-            ensure_tenant_membership,
+            // Agreeing is recorded in the organization, so it's asked for once membership is known.
+            (ensure_tenant_membership, ensure_legal_acceptance),
         ),
     );
 

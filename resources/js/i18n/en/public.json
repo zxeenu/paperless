@@ -362,5 +362,20 @@
         "exactMatchText": "Any change to a copy, even saving it again, gives it a different fingerprint, so it won't match.",
         "onlyTheDate": "Says only when",
         "onlyTheDateText": "A match tells you when the approval finished. Who signed and what it's about stay with the organization."
+    },
+    "legal": {
+        "iAgreeTo": "I agree to the",
+        "signOut": "Sign out",
+        "weVeUpdatedOurTerms": "We've updated our terms",
+        "beforeYouGoOn": "Before you go on",
+        "readAndAgree": "Read what's changed and agree to carry on. If you don't agree, sign out.",
+        "versionFrom": "In force from {{date}}",
+        "readIt": "Read it in full",
+        "agreeAndContinue": "Agree and continue",
+        "versionInForceSince": "In force since {{date}}",
+        "englishGoverns": "This is a translation. The English text is the one that applies.",
+        "notPublishedYet": "This hasn't been published yet.",
+        "termsOfService": "Terms of service",
+        "privacyPolicy": "Privacy policy"
     }
 }

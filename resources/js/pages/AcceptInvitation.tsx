@@ -16,6 +16,7 @@ import { IconAlertCircle, IconLanguage, IconLock, IconMail, IconUser } from "@ta
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import ColorSchemeToggle from "@/components/ColorSchemeToggle";
+import LegalAgreement from "@/components/LegalAgreement";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
@@ -32,6 +33,7 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
         password_confirmation: "",
         current_password: "",
         aliases: invitation.aliases.map((field) => ({ code: field.code, name: "" })),
+        accept_legal: false,
     });
     const errors = form.errors as Record<string, string | undefined>;
 
@@ -142,7 +144,18 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
                         />
                     </>
                 )}
-                <Button type="submit" fullWidth loading={form.processing}>
+                <LegalAgreement
+                    agreements={invitation.agreements}
+                    checked={form.data.accept_legal}
+                    onChange={(checked) => form.setData("accept_legal", checked)}
+                    error={form.errors.accept_legal}
+                />
+                <Button
+                    type="submit"
+                    fullWidth
+                    loading={form.processing}
+                    disabled={invitation.agreements.length > 0 && !form.data.accept_legal}
+                >
                     {invitation.has_account
                         ? t("acceptInvitation.join")
                         : t("acceptInvitation.createMyAccount")}

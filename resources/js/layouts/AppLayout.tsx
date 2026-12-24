@@ -23,6 +23,7 @@ import {
     IconBug,
     IconBuilding,
     IconDatabase,
+    IconFileCertificate,
     IconFiles,
     IconFileText,
     IconFlag,
@@ -50,6 +51,7 @@ import ImpersonationBanner, {
     useImpersonating,
 } from "@/components/ImpersonationBanner";
 import LanguagePreviewToggle from "@/components/LanguagePreviewToggle";
+import LegalLinks from "@/components/LegalLinks";
 import NotificationBell from "@/components/NotificationBell";
 import PlatformBanner, {
     PLATFORM_BANNER_HEIGHT,
@@ -213,6 +215,11 @@ const platformLanguagesNavigation: NavigationItem = {
     icon: IconLanguage,
     href: url.GET("/platform/languages"),
 };
+const platformLegalNavigation: NavigationItem = {
+    labelKey: "legalDocuments",
+    icon: IconFileCertificate,
+    href: url.GET("/platform/legal"),
+};
 const platformLogsNavigation: NavigationItem = {
     labelKey: "logs",
     icon: IconFileText,
@@ -230,6 +237,7 @@ const platformNavigation = [
     platformNotificationsNavigation,
     platformFeaturesNavigation,
     platformLanguagesNavigation,
+    platformLegalNavigation,
     platformLogsNavigation,
     platformSettingsNavigation,
 ];
@@ -729,6 +737,9 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                 <AppShell.Main>
                     <TimeZoneNotice />
                     {children}
+                    <Box component="footer" mt="xl" pt="md" pb="xs">
+                        <LegalLinks justify="center" />
+                    </Box>
                 </AppShell.Main>
             </AppShell>
             <UploadTray />

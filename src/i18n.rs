@@ -35,6 +35,7 @@ macro_rules! namespaces {
 namespaces!(
     "documents",
     "folders",
+    "legal",
     "mail",
     "notifications",
     "organization",

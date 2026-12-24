@@ -12,6 +12,7 @@ pub mod http;
 pub mod i18n;
 pub mod impersonation;
 pub mod jobs;
+pub mod legal;
 pub mod listeners;
 pub mod live_updates;
 pub mod log_drain;

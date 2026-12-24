@@ -6,6 +6,7 @@ pub mod features;
 pub mod impersonation_logs;
 pub mod invitation_emails;
 pub mod languages;
+pub mod legal_documents;
 pub mod log_drains;
 pub mod logs;
 pub mod memberships;
