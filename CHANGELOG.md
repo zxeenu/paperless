@@ -233,6 +233,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `backup.sh` treated any failure to read the repository as there being none, logging "No repository yet; creating it" (and alerting with that) when the password or keys were wrong. It now creates one only when restic says there is none (exit code 10), and otherwise fails saying whether the password or the keys are at fault. Found rehearsing a backup and restore locally, whose steps `infra/dev/README.md` now gives (`.env.rehearsal`, ignored by git).
 - Avatars with initials were a pale grey circle that vanished against the light header; they now default to the brand colour (`Avatar` in `theme.ts`), as the profile page already had it.
 - The end-to-end job no longer fails at random when starting Traefik: the dev proxy publishes on `127.0.0.1:443` rather than `0.0.0.0:443`, which some GitHub runners block with a listener on `127.0.0.2:443`, and the job logs whatever holds 443 before starting it.
 - `npm audit` passes again: `es-toolkit` 1.54.0 (GHSA-mc5p-3gj7-h877, through `@inertiajs/react`) and `semver` 7.8.6 (GHSA-rfgr-cjwv-66j6, through `nodemon`) in `package-lock.json`.

@@ -11,10 +11,26 @@ require_repository
 started=$(date +%s)
 mkdir -p "$STAGING/postgres" "$STAGING/bucket"
 
-if ! restic cat config >/dev/null 2>&1; then
-    log "No repository at $RESTIC_REPOSITORY yet; creating it."
-    restic init
-fi
+# Created only when restic says there's none: a wrong password or key must fail and alert, not
+# read as a missing repository.
+status=0
+restic cat config >/dev/null 2>&1 || status=$?
+case $status in
+    0) ;;
+    10)
+        log "No repository at $RESTIC_REPOSITORY yet; creating it."
+        restic init
+        ;;
+    12)
+        echo "BACKUP_PASSWORD doesn't open the repository at $RESTIC_REPOSITORY." >&2
+        exit 1
+        ;;
+    *)
+        echo "Couldn't read the repository at $RESTIC_REPOSITORY; check BACKUP_ACCESS_KEY_ID and BACKUP_SECRET_ACCESS_KEY, and that it can be reached:" >&2
+        restic cat config >/dev/null || true
+        exit 1
+        ;;
+esac
 
 log "Dumping the database."
 # Uncompressed, so restic can deduplicate one night's dump against the last; restic compresses.

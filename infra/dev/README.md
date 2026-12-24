@@ -87,28 +87,39 @@ infra/dev/compose.sh app --profile migrate run --rm --build migrate   # from the
 
 ## Rehearsing backups locally
 
-The production stack's `backup` container writes an encrypted restic repository to R2. To rehearse a backup and a restore without the real bucket, `backup-storage/` runs a second RustFS, with its own keys and volume, as the repository's bucket:
+The production stack's `backup` container writes an encrypted restic repository to R2. To rehearse a backup and a restore without the real bucket, `backup-storage/` runs a second RustFS, with its own keys and volume, as the repository's bucket. The production database and storage run beside the development stack (their names, networks, volumes and ports don't clash), without the app or Traefik.
 
-1. Set `BACKUP_STORAGE_SECRET_KEY` in `infra/dev/.env` (see `.env.example`; at least 8 characters), then start it:
-
-    ```bash
-    infra/dev/compose.sh backup-storage up -d
-    ```
-
-2. Open its console at `http://localhost:9004`, sign in with `BACKUP_STORAGE_ACCESS_KEY` and `BACKUP_STORAGE_SECRET_KEY`, and create the bucket `paperless-backups`.
-3. In the production stack's `infra/production/.env`, point the backups at it:
+1. Write `infra/production/.env.rehearsal` and `infra/production/database/.env.rehearsal` (both ignored by git) with generated values: what `.env.example` and `database/.env.example` ask for, `RUSTFS_NOTIFY_ENABLE=false` (no app to notify), dummies for the app project's other required settings (`IMAGE_TAG`, `APP_KEY`, `RESEND_API_KEY` and the like), and the stand-in's own keys:
 
     ```bash
-    BACKUP_REPOSITORY=s3:http://host.docker.internal:9000/paperless-backups
+    BACKUP_STORAGE_ACCESS_KEY=<generated>
+    BACKUP_STORAGE_SECRET_KEY=<generated>
+    BACKUP_STORAGE_PORT=9005            # 9000 is often taken
+    BACKUP_STORAGE_CONSOLE_PORT=9006
+    BACKUP_REPOSITORY=s3:http://host.docker.internal:9005/paperless-backups
     BACKUP_ACCESS_KEY_ID=<BACKUP_STORAGE_ACCESS_KEY>
     BACKUP_SECRET_ACCESS_KEY=<BACKUP_STORAGE_SECRET_KEY>
+    BACKUP_PASSWORD=<generated>
     ```
 
-    Containers reach it as `host.docker.internal`. Docker Desktop provides that name; with Docker Engine on Linux, give `backup` `extra_hosts: ["host.docker.internal:host-gateway"]` in an override file, and set `BACKUP_STORAGE_HOST` to the bridge's address (`ip -4 addr show docker0`, usually `172.17.0.1`), since the port is published there instead of on `127.0.0.1`.
+2. Start the stand-in with that file, then the production database and storage (from `infra/production`, with `docker network create --subnet 172.30.0.0/24 paperless` first if it's missing):
 
-4. Back up, then restore, from `infra/production`: `docker compose exec backup backup`, then `REHEARSAL=1 ./restore.sh <tag>`.
+    ```bash
+    docker compose --env-file infra/production/.env.rehearsal -f infra/dev/backup-storage/docker-compose.yml up -d
+    docker compose --env-file database/.env.rehearsal -f database/docker-compose.yml up -d --wait
+    docker compose --env-file database/.env.rehearsal -f database/docker-compose.yml exec -T postgres /docker-entrypoint-initdb.d/create-users.sh
+    docker compose --env-file .env.rehearsal -f storage/docker-compose.yml up -d --wait
+    ```
 
-Its data lives in the `paperless-dev_backup-storage-data` volume; `infra/dev/compose.sh backup-storage down -v` deletes it.
+    Keep the stand-in off the `paperless` network: its service is also called `rustfs`, so the backup's requests would go to either server. Containers reach it as `host.docker.internal`, which Docker Desktop provides; with Docker Engine on Linux, give `backup` `extra_hosts: ["host.docker.internal:host-gateway"]` in an override file and set `BACKUP_STORAGE_HOST` to the bridge's address (`ip -4 addr show docker0`).
+
+3. Give them something to back up: the development database (`docker exec paperless-postgres pg_dump -U migration_user --format=custom paperless | docker exec -i paperless-database-postgres-1 pg_restore -U migration_user --no-owner -d paperless`) and a copy of the `paperless_rustfs-data` volume without `.rustfs.sys/config`, which holds the development keys.
+4. Back up with `docker compose --env-file .env.rehearsal run --rm --no-deps backup backup`. restic creates the repository and its bucket the first time.
+5. Take both down with `down -v`, start them again empty, and restore as `migration_user`: `docker compose --env-file .env.rehearsal run --rm --no-deps -e PGUSER=migration_user -e PGPASSWORD backup restore latest`, with `PGPASSWORD` from `database/.env.rehearsal`. Compare each table's rows and `rclone md5sum` of the bucket with the same taken before the backup.
+
+A restored database has no grants until `db:grants` runs, as `restore.sh` does after migrating, so recording the next backup in `backups` is refused until then. `REHEARSAL=1 ./restore.sh <tag>` rehearses the rest (migrations, the app, `storage:audit` and `signing:check`): it needs an app image for `<tag>` and Traefik's ports, so stop the development proxy first.
+
+Take it all down afterwards with `down -v` on each, including the stand-in, whose data lives in the `paperless-dev_backup-storage-data` volume.
 
 ## Day to day
 

@@ -8,7 +8,7 @@ This file is near-term work. The security and compliance backlog, and ideas for 
 
 ## Next up
 
-- [ ] **Rehearse the restore locally against the stand-in for R2** (`infra/dev/backup-storage/`, the first step of A rehearsed restore), which needs neither the bucket nor a second machine.
+- [ ] **Finish the local restore rehearsal:** the data's backup and restore are rehearsed (A rehearsed restore, below); what's left is `restore.sh` end to end, with an app image, and the alert reaching Telegram.
 - [ ] **Then the real thing:** the R2 bucket and token, the server and the staging instance, and the rehearsal on a separate machine. Then the rest of Must have to start, then shared-instance operations.
 
 ## Before a pilot
@@ -26,8 +26,9 @@ The security work goes in this order: the scanners green, then the gaps already 
     - [ ] Turn on the provider's snapshots.
 - [ ] **A staging instance,** with test organizations and accounts only: a second, smaller copy of production (its own server, or its own Compose projects, database and bucket on the same one). For checking a release before production, rehearsing deploys and restores, and Strix's grey-box runs (below).
 - [ ] **A rehearsed restore.** Nightly encrypted backups and `restore.sh` exist (Backups and restoring in the README); what's left:
-    - [ ] Rehearse locally first, against the stand-in for R2 (`infra/dev/backup-storage/`), which needs neither the bucket nor a second machine. The steps are in `infra/dev/README.md`, "Rehearsing backups locally": start it, create the `paperless-backups` bucket, point `BACKUP_*` at it, then `docker compose exec backup backup` and `REHEARSAL=1 ./restore.sh <tag>`.
-        - [ ] The failure path: with wrong keys, the ops group gets the Telegram alert. Only the daily loop in `schedule.sh` alerts, not `exec backup backup`, so set `BACKUP_HOUR` to the current hour and restart the container.
+    - Rehearsed locally on 2026-12-23, data only (`infra/dev/README.md`, "Rehearsing backups locally"), with a copy of the development data (59 tables, 664 rows, 117 files, 12 MB): the backup took 5 seconds, and from empty volumes to a restored database and bucket took 9, every row and file's checksum matching. A second, incremental backup recorded its row and applied retention. With a wrong key, the daily loop raised the alert (logged only: the rehearsal had no Telegram).
+    - [ ] Rehearse `restore.sh` itself locally: it needs an app image (pull a published tag, or build one) and Traefik's ports, so stop the development proxy while it runs.
+    - [ ] The failure path with Telegram configured, to see the alert reach the ops group's Alerts topic: set `BACKUP_HOUR` to the current hour and restart the container, as only the daily loop in `schedule.sh` alerts.
     - [ ] Create the Cloudflare R2 bucket and token, and set `BACKUP_*` in production's `.env` (README's steps).
     - [ ] Protect the backups from a compromised server, whose token can delete them: an R2 bucket lock, with retention that restic's prune can live with, or a second copy the server can't reach.
     - [ ] Rehearse on a separate machine with `REHEARSAL=1 ./restore.sh`, following the README's steps; record each step's time, and state the recovery point and time we commit to.
