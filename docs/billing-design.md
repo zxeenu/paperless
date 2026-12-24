@@ -1,0 +1,142 @@
+# Billing and subscriptions: design
+
+How organizations get plans, what plans limit, how requests and payments are decided, and how terms roll over. Agreed on 2026-12-25; what's built is in [`features.md`](features.md), what's left in [`TODO.md`](../TODO.md).
+
+## 1. Scope
+
+- Every organization is always on a plan, starting on the free one.
+- Plans limit **seats**, **storage**, and **each workflow type's starts per term**. A workflow type a plan doesn't include isn't available on it. Plans last a month or a year, except unlimited plans, which never end.
+- Organizations request plans and top-up packs. A platform admin approves each request to be billed monthly, asks for payment now, or declines it.
+- Payment providers plug in. The bank slip comes first.
+- A limit only refuses new things: invitations, uploads, new workflows. Nothing existing or running is stopped.
+- Everything sits behind the `billing` feature flag. Off is for on-premises deployments: nothing is limited and no billing appears.
+- Out of scope for now: card gateways, tax, discounts, refunds.
+
+## 2. The `billing` feature flag
+
+- **Off** (the default, and what `setup:fresh:prod` leaves for on-premises): every limit check passes, the billing pages answer `404`, no billing menu items or usage alerts appear, and the daily billing job and invoicing do nothing.
+- Terms are still kept while it's off, and new organizations still get their free term, so switching billing on later works at once.
+- **On** for the hosted service, switched on under Features. `setup:fresh:dev` turns it on.
+
+## 3. Money
+
+- Amounts are whole numbers of the currency's smallest unit (laari for MVR), stored as `*_minor` `BIGINT` columns beside a `currency` column. No floating point anywhere.
+- `Money { minor: i64, currency }` in `src/money.rs`. Arithmetic is checked and refuses to mix currencies.
+- Prices are typed as text (`"1250.50"`) and parsed exactly; more decimals than the currency has is a `422`. The API sends `{ minor, currency }`, and the frontend only formats it.
+- **Proration** is the exact ratio on whole days, `amount × days_left ÷ days_in_term`, worked out in `i128` and rounded once, half-up, to the laari, so an invoice can say "18 of 30 days".
+- **Basis points** are for stored rates only: the usage warning thresholds (8000 = 80%) now, discounts or tax later. Nothing is converted to basis points just to divide.
+- Integers in the smallest unit are used instead of the framework's `Decimal`: just as exact, simpler to store and compare in SQLite and Postgres, and the one rounding rule is explicit.
+
+## 4. Plans
+
+- **`plans`:** name, description, `price_minor`, `currency`, `interval` (`month` or `year`; empty for unlimited plans), `max_seats` and `max_storage_bytes` (empty means unlimited), `unlimited`, `is_default` (exactly one plan), `archived_at`.
+- **`plan_workflows`:** `plan_id`, `workflow_type` (the `WorkflowType` enum, `electronic_signature` today), `max_per_term` (empty means unlimited). Unique per plan and type. **A type without a row isn't available on that plan.** Workflow types stay a code enum: a new type needs code to run it anyway.
+- **`plan_workflow_top_ups`:** `plan_workflow_id`, `workflows` (pack size), `price_minor`, `currency`, `archived_at`. A type on a plan can offer any number of packs (say 10 for 120 MVR, 50 for 500 MVR). Retired packs are archived so past requests still point at them.
+- **Unlimited plans** (`unlimited`): no limits at all, every workflow type available including future ones, no price, no packs, and terms that never end. Only a platform admin can assign one; organizations can't request it or see it as an option. For the platform's own organization and anyone given it.
+- **The migration creates two plans:**
+    - **Free** (the default): monthly, 0 MVR, 3 seats, 1 GB, electronic-signature workflows 10 per term, no packs.
+    - **Unlimited.**
+- **Editing a plan:** raised limits and newly added workflow types apply to everyone on it at once. Lowered limits, removed types and price changes apply from each organization's next term.
+
+## 5. Terms
+
+- **`subscriptions`:** one row per term: organization, plan, `starts_at`, `ends_at` (empty on unlimited plans), the price and the seat and storage limits as they were when it started, `next_plan_id` for a scheduled downgrade, `renews_automatically`.
+- **`subscription_workflows`:** each available workflow type's limit at the start of the term.
+- **Dates are Maldives time.** A month runs to the same day next month, or that month's last day if it's shorter; a year to the same day next year.
+- **Limits in force:**
+    - Seats and storage: the higher of the plan's current limit and the term's starting limit.
+    - A workflow type: the higher of the two for that type, plus this term's approved top-up packs for it. It's available if the current plan or the term's start includes it.
+    - An unlimited plan skips all of this.
+- **Changes:**
+    - Free → paid: a new term starts on approval.
+    - Paid → paid upgrade: the same term moves to the new plan, charged the prorated difference; usage so far carries over and the end date stays.
+    - Downgrade: at the next term.
+    - Renewal: the next term starts when the current one ends.
+    - Onto or off an unlimited plan: a platform admin's action. Leaving one starts a normal term from that day.
+
+## 6. Usage and enforcement (billing on)
+
+- **Seats:** current members plus pending invitations, platform admins included. Removing someone frees their seat at once. Checked when an invitation is sent or accepted, and when someone is added from the platform pages, `organization:create` or registration.
+- **Storage:** documents, signed copies, signature images and logos, leaving out unfinished uploads and quarantined files. `size_bytes` is recorded wherever it's missing, with an index for the live total. Checked when documents, signatures and logos are uploaded, and documents again at finish against the measured size; a file over the limit there is deleted and the uploader told. Signed copies are always made, then count.
+- **Workflows:** counted per type, by starts this term (`POST /workflows/{document_workflow}/start`). A type that isn't available can't be drafted and is hidden; a type at its limit can be drafted but not started.
+- **Measured, never limited:** uploads this term, and total documents.
+- **Refusals** are `409` with what's used, the limit, and when it resets or what to do.
+- **Warnings:** at 80% and 100% of any limit, an organization alert for its admins.
+
+## 7. Requests
+
+- **`orders`:** organization, `kind` (`plan` or `top_up`), total, adjusted total, currency, status, who requested, who decided, when, and the reason.
+- **`order_items`:** each line keeps what was bought as it was then: the plan (new, upgrade, downgrade or renewal, with its proration), or a pack (type, size, unit price, quantity). One top-up request can hold several packs.
+- **Who requests:** organization admins (`organization.manage`). Platform admins can create requests for an organization too.
+- **Status:** `requested` → the platform admin decides:
+    - **Approve, bill monthly** → `active_unpaid`: it starts now and goes on the next invoice.
+    - **Ask for payment now** → `awaiting_payment`: nothing starts until a reviewed payment arrives, then `paid`.
+    - **Decline**, with a reason → `declined`.
+    - The organization can withdraw it before then → `cancelled`.
+- The reviewer may adjust the amount; both totals are kept.
+- **`billing::fulfil(order)`** is the only code that changes terms or adds packs.
+
+```
+requested ──Approve, bill monthly──▶ active_unpaid ──1st of month──▶ on the invoice ──paid──▶ settled
+    │
+    ├──Ask for payment now──▶ awaiting_payment ──they pay (slip)──▶ payment in review
+    │                                                       ├──Approve──▶ paid (fulfilled)
+    │                                                       └──Reject (reason)──▶ awaiting_payment
+    │
+    └──Decline (reason)──▶ declined
+```
+
+## 8. Payments and providers
+
+- **When payment is due** (bill monthly or pay now) is the platform admin's decision per request. **How money moves** is the payment provider's job. Kept apart, they combine: a future card gateway can pay a monthly invoice too.
+- **`payments`:** each try at paying: provider, amount, what it pays (an order or an invoice), the slip's file key or a gateway reference, status (`in_review`, `approved`, `rejected`), the reviewer and any reason.
+- **The `PaymentProvider` trait:** a checkout step (instructions, or a redirect) and a way to confirm (a reviewer's approval, or a gateway's webhook). Both end in `fulfil` or settling the invoice.
+- **The bank slip provider:** the bank details are a Markdown platform setting. Organizations upload a PDF or image up to 10 MB, stored privately under the organization's folder and scanned for malware. A platform admin approves it (runs `fulfil` or marks the invoice paid) or rejects it with a reason, and they can upload again.
+- **Off-platform payments:** a platform admin can record a cash or confirmed transfer directly.
+
+## 9. Monthly invoices
+
+- **`invoices`** and **`invoice_lines`:** on the 1st (Maldives time), each organization's `active_unpaid` orders from the month before become one invoice: lines, total, a 14-day due date, status `open` or `paid`.
+- Paid by slip, or marked paid by a platform admin.
+- Overdue invoices get reminders. Dropping the organization to free is a platform admin's manual action.
+
+## 10. Daily job (Maldives midnight, billing on)
+
+- Terms that end start the next one: an approved renewal, or the scheduled downgrade.
+    - With auto-renewal on (set per organization by a platform admin), the renewal is created already approved and billed monthly.
+    - A paid term with no renewal drops to free.
+- The free plan rolls over on its own. Unlimited terms are skipped.
+- Reminders 7 days before a paid term ends, and for overdue invoices.
+
+## 11. Notifications
+
+- **To organization admins:** a request approved, declined or awaiting payment; a payment approved or rejected; an invoice issued or overdue; a term ending; a limit at 80% or 100%.
+- **To platform admins and the ops Telegram group:** a new request, and a new payment to review.
+
+## 12. Pages (billing on)
+
+- **`/organization/plan`** (`organization.manage`): the plan, the term's dates, usage bars for seats, storage and each available workflow type, plus uploads and documents counted (figures only on an unlimited plan). Change plan, Renew, Buy workflows (the plan's packs with quantities). Open requests with checkout when payment is due, invoices, payment history.
+- **`/platform/plans`:** plans, and for each one its workflow types, limits and packs.
+- **`/platform/billing`:** queues for requests and payments to review, plus open and overdue invoices.
+- **Each organization's platform page** gets a Plan section: term, usage, history, change plan (unlimited included), top-up, auto-renew, record payment, drop to free.
+
+## 13. Security
+
+- Organization billing needs `organization.manage`; the platform pages need a platform admin.
+- Every billing action is refused while impersonating.
+- Slips are checked for tenant ownership, served privately, and logged when downloaded.
+- Decisions and payments are added as new history; nothing is overwritten.
+
+## 14. Migration and setup
+
+- The migration creates the tables and the Free and Unlimited plans, and gives every existing organization a free term from the moment of migration. New organizations get one when they're created.
+- `setup:fresh:dev` turns `billing` on and puts the platform's organization on Unlimited. `setup:fresh:prod` leaves billing off.
+
+## 15. Build order
+
+1. The feature flag, money, plans (workflow types, packs, unlimited), terms, the free default and the migration, plus `/platform/plans`.
+2. Usage counting and enforcement: seats, storage, and workflows per type, including types that aren't available, all gated by the flag.
+3. Requests with their lines, decisions, `fulfil` and packs; the platform's queues and Plan section; the organization's plan page.
+4. Payments, the provider trait and the bank slip.
+5. Invoices, the daily job, renewals, reminders and notifications.
+6. Docs, changelogs and TODO.

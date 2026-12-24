@@ -1,6 +1,6 @@
 # Paperless — Roadmap
 
-Open work only. What's already built, and how it works, is in [`docs/features.md`](docs/features.md). The workflow design (schema, lifecycle, eligibility) is in [`docs/workflow-design.md`](docs/workflow-design.md), and the plan for running workflow actions as jobs with live updates is in [`docs/workflow-actions.md`](docs/workflow-actions.md). "Design §N" refers to sections of the workflow design.
+Open work only. What's already built, and how it works, is in [`docs/features.md`](docs/features.md). The workflow design (schema, lifecycle, eligibility) is in [`docs/workflow-design.md`](docs/workflow-design.md), the plan for running workflow actions as jobs with live updates is in [`docs/workflow-actions.md`](docs/workflow-actions.md), and plans and billing are designed in [`docs/billing-design.md`](docs/billing-design.md). "Design §N" refers to sections of the workflow design.
 
 When an item is finished, delete it here and describe it in `docs/features.md` (the `updating-roadmap` skill has the steps).
 
@@ -93,13 +93,19 @@ Next once the pilot gate is passed, ahead of the rest of `docs/backlog.md`.
 
 ## Plans and billing
 
-- [ ] **Decide the plans:** what each limits per organization (seats, storage, documents uploaded per term) and what it costs. Kept in `tenant_configs` or a plan table.
+The design is in [`docs/billing-design.md`](docs/billing-design.md); its build order (§15):
+
+- [ ] **Plans and terms:** the `billing` feature flag, `src/money.rs`, `plans` with `plan_workflows` and `plan_workflow_top_ups`, `subscriptions` with `subscription_workflows`, the Free and Unlimited plans, a free term for every organization, and `/platform/plans`.
+- [ ] **Enforce seats, storage and workflows per type** (design §6), with the storage details below.
+- [ ] **Requests:** `orders` and `order_items`, the platform admin's decision, `billing::fulfil`, top-up packs, `/platform/billing`, the Plan section on the organization's platform page, and `/organization/plan`.
+- [ ] **Payments:** `payments`, the `PaymentProvider` trait, and the bank slip.
+- [ ] **Invoices and the daily job:** monthly `invoices`, renewals and auto-renewal, the fall-back to free, reminders and notifications.
 - [ ] **Live storage usage, for limit checks.** Members, documents and workflows per month are counted the same way.
     - [ ] Index `documents (tenant_id) INCLUDE (size_bytes)` (`documents_tenant_size`), in the create migration while it isn't live (raw SQL if the schema builder can't say `INCLUDE`).
     - [ ] Check the limit at upload start with the live `SUM(size_bytes) WHERE tenant_id = $1`, leaving out unfinished uploads (`size_bytes IS NULL`).
     - [ ] Check again at finish, against the measured size, and refuse an upload over the limit there: the start check trusts the declared size, and concurrent starts can each pass and together go over it. Decide what happens to the refused file (deleted, the uploader told why), and test several concurrent uploads that each fit but together don't.
     - [ ] Decide whether soft-deleted documents count until they're purged, or are purged on a schedule.
-    - [ ] Decide that quarantined files don't count towards an organization's usage (still tracked internally).
+    - [ ] Count signed copies, signature images and logos too (record `size_bytes` where they don't); quarantined files don't count.
     - [ ] A running counter only if the indexed sum proves slow: updated in the same transaction as the change (`uploads::finish`, `signing::sign`, signature and logo uploads, purging), never in a separate job; retries stay safe through `uploads::finish`'s existing check for completed documents.
 - [ ] **A nightly recount of storage per organization** (a scheduled job, kept apart from the backup at `BACKUP_HOUR`). Per organization, beside the bucket-wide checks under Capacity checks:
     - [ ] The database's total (the indexed sum) split by kind: documents, signed copies, signatures, logos, quarantine; and the bucket's (list `tenants/<id>/`, add up sizes).
@@ -107,8 +113,6 @@ Next once the pilot gate is passed, ahead of the rest of `docs/backlog.md`.
     - [ ] Alert the ops group when the two differ beyond a tolerance, listing the keys that differ (files with no row, rows with no file), reusing `storage:audit`. Leave out objects and rows from the last hour, which may be uploads in progress.
     - [ ] Later, as the bucket grows, compare with the bucket weekly and keep the database snapshot nightly.
     - [ ] The snapshots feed billing (monthly averages), trends and warnings as an organization nears its limit.
-- [ ] **Enforce the limits per organization:** warn the organization's admins as they near one (an organization alert), then refuse new uploads or new members once it's reached, never what's already running.
-- [ ] **Charge:** invoice by hand at first, through a payment provider later.
 
 ## Languages
 
