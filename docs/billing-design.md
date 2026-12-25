@@ -105,11 +105,25 @@ requested ──Approve, bill monthly──▶ active_unpaid ──1st of month�
 - **The bank slip provider:** the bank details are a Markdown platform setting. Organizations upload a PDF or image up to 10 MB, stored privately under the organization's folder and scanned for malware. A platform admin approves it (runs `fulfil` or marks the invoice paid) or rejects it with a reason, and they can upload again.
 - **Off-platform payments:** a platform admin can record a cash or confirmed transfer directly.
 
-## 9. Monthly invoices
+## 9. Taxes and monthly invoices
 
-- **`invoices`** and **`invoice_lines`:** on the 1st (Maldives time), each organization's `active_unpaid` orders from the month before become one invoice: lines, total, a 14-day due date, status `open` or `paid`.
-- Paid by slip, or marked paid by a platform admin.
-- Overdue invoices get reminders. Dropping the organization to free is a platform admin's manual action.
+### Taxes
+
+- **Prices are before tax.** A plan has one base price; tax is added by the organization's region, so the same plan costs more where tax is higher. The landing page shows prices with Maldives tax noted ("300.00 MVR a month + 8% GST").
+- **`tax_rates`:** region, category, name, rate (an exact decimal, such as `8.00`), valid from and until. A change of rate is a new row from its start date, so earlier charges keep theirs. Seeded with Maldives general GST at 8% and Maldives tourism T-GST at 17% (unused until an organization is in the tourism category).
+- **Each organization has `region` (default `MV`) and `tax_category` (default `general`),** set by platform admins on its details form.
+- **The rate applied** is the one for the organization's region and category in force that day; none means no tax. **Charge tax** (a platform setting, off until the platform is registered) turns tax on.
+- **Every charge is taxed:** a request paid by slip or marked paid, and each invoice. A charge keeps its subtotal, the tax's name and rate, the tax and the total, as charged. Tax is worked out once on the subtotal, rounded half up to the smallest unit.
+- **Platform → Taxes** lists the rates and adds a new one.
+
+### Monthly invoices
+
+- **`invoices`** and **`invoice_lines`:** on the 1st (Maldives time), each organization's `active_unpaid` orders from the month before (requests approved to bill monthly, and bill-monthly renewals) become one invoice per currency: a line per order with its amount, the tax, the total, a number in sequence across the platform (`INV-2027-0001`), a due date 14 days on, and status `open`, `paid` or `void`. Each order goes on one invoice (`orders.invoice_id`); nothing owed, no invoice. The hourly job issues them, never twice for a month.
+- **Paying:** by slip (`payments` point at an order or an invoice), reviewed as for requests, or marked paid. A paid invoice marks its orders paid. **Void** (with a reason) waives them.
+- **Overdue** past the due date, shown on the Billing page. Bill-monthly organizations are trusted, so they keep renewing; dropping one to free is a platform admin's action (**Drop to Free**, ending the term now).
+- **Issue invoice now** bills one organization for everything owed so far. Locally only, **Issue invoices** on the Billing page issues last month's at once, as End term does for terms.
+- **Pages:** the Plan page shows subtotal, tax and total on what it prices, and an Invoices section with Payment due and the slip upload; Platform → Billing gets Invoices (open, overdue, paid) with the slip review, Mark paid, Void, Drop to Free and Issue invoice now.
+- Not yet: PDF invoices, reminders and notifications.
 
 ## 10. Renewals and the daily job (Maldives midnight, billing on)
 
@@ -161,8 +175,9 @@ requested ──Approve, bill monthly──▶ active_unpaid ──1st of month�
 3. Requests with their lines, decisions, `fulfil` and packs; the platform's queues and Plan section; the organization's plan page.
 4. Payments, the provider trait and the bank slip.
 5. Renewals and the daily job (§10).
-6. Invoices, reminders and notifications.
-7. Docs, changelogs and TODO.
+6. Taxes and monthly invoices (§9).
+7. Reminders and notifications.
+8. Docs, changelogs and TODO.
 
 Renewals (§10) are built as planned, except that `RenewTerms` runs hourly rather than at midnight, since terms end at the time of day they started.
 
