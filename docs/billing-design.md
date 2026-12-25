@@ -111,13 +111,24 @@ requested ──Approve, bill monthly──▶ active_unpaid ──1st of month�
 - Paid by slip, or marked paid by a platform admin.
 - Overdue invoices get reminders. Dropping the organization to free is a platform admin's manual action.
 
-## 10. Daily job (Maldives midnight, billing on)
+## 10. Renewals and the daily job (Maldives midnight, billing on)
 
-- Terms that end start the next one: an approved renewal, or the scheduled downgrade.
-    - With auto-renewal on (set per organization by a platform admin), the renewal is created already approved and billed monthly.
-    - A paid term with no renewal drops to free.
-- The free plan rolls over on its own. Unlimited terms are skipped.
-- Reminders 7 days before a paid term ends, and for overdue invoices.
+- **Renewal settings** live on each term (`subscriptions`) and are copied to the next one:
+    - `renews_automatically`, `renewal_payment` (`bill_monthly`, `pay_ahead` or `waived`) and `renewal_price_minor` (a fixed price; empty means the plan's price on the day).
+    - Moving to a different plan keeps auto-renew and the payment method but clears the fixed price, which was agreed for the old plan.
+    - Platform admins set them from the Organizations page (`PUT /platform/tenants/{tenant}/renewal`). Organizations have no off switch: they schedule Free instead.
+- **Giving a plan** starts either now (ending the current term) or when the current term ends (queued like a downgrade), with any of the four payment choices and an optional amount.
+- **When a term ends,** in order:
+    1. A scheduled plan takes over: the organization's own request (Free included) or one a platform admin queued.
+    2. Otherwise, with auto-renew on, the same plan renews; private plans too, archived plans, Free and Unlimited not.
+        - `waived`: a waived renewal order, and the next term starts.
+        - `bill_monthly`: an owed (`active_unpaid`) renewal order, and the next term starts; collected on the monthly invoice.
+        - `pay_ahead`: the renewal was created 7 days before, awaiting payment. Paid, the term renews; unpaid, it's cancelled ("the term ended unpaid") and the organization drops to Free. No grace period.
+    3. Otherwise, Free.
+- **Scheduling Free** from a paid plan needs no approval and costs nothing. It switches auto-renew off and cancels a pay-ahead renewal awaiting payment.
+- **The daily job** hands over every ended term, so renewals, queued plans and drops to Free happen on the day without a page load, and creates pay-ahead renewals 7 days before the end. Switching pay-ahead on within 7 days of the end creates the renewal at once. No pay-ahead renewal is created while the organization has a plan request open.
+- **The Plan page** says how the term renews: "Renews automatically on {date} for {price}", billed monthly, pay by {date}, or no charge. A pay-ahead renewal shows as Payment due, with the slip upload.
+- Later: reminders 7 days before a paid term ends and for overdue invoices (with notifications), and a grace period if one is needed.
 
 ## 11. Notifications
 
@@ -149,7 +160,8 @@ requested ──Approve, bill monthly──▶ active_unpaid ──1st of month�
 2. Usage counting and enforcement: seats, storage, and workflows per type, including types that aren't available, all gated by the flag.
 3. Requests with their lines, decisions, `fulfil` and packs; the platform's queues and Plan section; the organization's plan page.
 4. Payments, the provider trait and the bank slip.
-5. Invoices, the daily job, renewals, reminders and notifications.
-6. Docs, changelogs and TODO.
+5. Renewals and the daily job (§10).
+6. Invoices, reminders and notifications.
+7. Docs, changelogs and TODO.
 
 Built in the order 1, 3, then the rest: requests came before enforcement so the whole request flow could be tried first. Handlers get the plan as an argument (`billing::CurrentPlan`), with limits that limit nothing while the flag is off, so enforcement needs no flag checks of its own. Until the daily job, terms hand over when read (`billing::current_term`), and a request awaiting payment is paid by a bank slip a platform admin reviews, or marked paid. There's no `PaymentProvider` trait yet: with only the slip and recorded payments, `Payment::provider` is enough, and the trait comes with a second provider.
