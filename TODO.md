@@ -95,17 +95,12 @@ Next once the pilot gate is passed, ahead of the rest of `docs/backlog.md`.
 
 The design is in [`docs/billing-design.md`](docs/billing-design.md); its build order (§15):
 
-- [ ] **Enforce storage and workflows per type** (design §6), with the storage details below. Handlers take `CurrentPlan` and check `plan.limits`, which limits nothing while billing is off. Seats are enforced. Warnings at 80% and 100% are still to do.
+- [ ] **Enforce storage and workflows per type, with warnings** (design §6): storage checked at upload start (documents, signatures, logos; uploads in progress held) and at finish against the measured size, soft-deleted documents not counted, signed copies always made; workflow starts checked under a lock on the term, unavailable types not drafted, `start_blocked` on the workflow page; `409` refusals; `UsageWarning` at 80% and 100% once a term (`usage_warnings`) and a Plan page banner. Tests in `tests/billing_limits.rs`.
 - [ ] **Request notifications** (design §11): organization admins told of decisions, platform admins and the ops group of new requests. A fuller Plan section on the organization's platform page: its usage, history, auto-renew and dropping to free.
 - [ ] **Payment notifications:** tell platform admins and the ops group when a slip arrives, and the organization when it's approved or rejected (design §11). A `PaymentProvider` trait when a second provider (a card gateway) comes; the bank slip and recorded payments don't need one.
 - [ ] **Billing reminders and notifications** (design §11).
-- [ ] **Live storage usage, for limit checks.** Members, documents and workflows per month are counted the same way.
-    - [ ] Index `documents (tenant_id) INCLUDE (size_bytes)` (`documents_tenant_size`), in the create migration while it isn't live (raw SQL if the schema builder can't say `INCLUDE`).
-    - [ ] Check the limit at upload start with the live `SUM(size_bytes) WHERE tenant_id = $1`, leaving out unfinished uploads (`size_bytes IS NULL`).
-    - [ ] Check again at finish, against the measured size, and refuse an upload over the limit there: the start check trusts the declared size, and concurrent starts can each pass and together go over it. Decide what happens to the refused file (deleted, the uploader told why), and test several concurrent uploads that each fit but together don't.
-    - [ ] Decide whether soft-deleted documents count until they're purged, or are purged on a schedule.
-    - [ ] Count signed copies, signature images and logos too (record `size_bytes` where they don't); quarantined files don't count.
-    - [ ] A running counter only if the indexed sum proves slow: updated in the same transaction as the change (`uploads::finish`, `signing::sign`, signature and logo uploads, purging), never in a separate job; retries stay safe through `uploads::finish`'s existing check for completed documents.
+- [ ] **Purge deleted documents' files** from storage after a retention window (30 days?), so a delete can still be undone until then. Decide first what must be kept regardless: signed copies and audit trails of workflows. Until then, deleted documents stop counting toward a plan's storage but stay in the bucket.
+- [ ] Count signed copies, signature images and logos where `size_bytes` isn't recorded yet, and a running storage counter only if the indexed sum proves slow (updated in the same transaction as the change, never by a separate job).
 - [ ] **A nightly recount of storage per organization** (a scheduled job, kept apart from the backup at `BACKUP_HOUR`). Per organization, beside the bucket-wide checks under Capacity checks:
     - [ ] The database's total (the indexed sum) split by kind: documents, signed copies, signatures, logos, quarantine; and the bucket's (list `tenants/<id>/`, add up sizes).
     - [ ] A daily `tenant_storage_usage` snapshot: organization, date, database bytes, bucket bytes, file count, bytes per kind. If a running counter exists, reset it to the database's figure.

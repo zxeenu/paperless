@@ -64,11 +64,16 @@ How organizations get plans, what plans limit, how requests and payments are dec
 ## 6. Usage and enforcement (billing on)
 
 - **Seats:** current members plus pending invitations, platform admins included. Removing someone frees their seat at once. Checked when an invitation is sent or accepted, and when someone is added from the platform pages, `organization:create` or registration.
-- **Storage:** documents, signed copies, signature images and logos, leaving out unfinished uploads and quarantined files. `size_bytes` is recorded wherever it's missing, with an index for the live total. Checked when documents, signatures and logos are uploaded, and documents again at finish against the measured size; a file over the limit there is deleted and the uploader told. Signed copies are always made, then count.
-- **Workflows:** counted per type, by starts this term (`POST /workflows/{document_workflow}/start`). A type that isn't available can't be drafted and is hidden; a type at its limit can be drafted but not started.
+- **Storage:** documents, signed copies, signature images and logos, leaving out unfinished, failed and quarantined uploads, payment slips, and anything soft-deleted (deleting frees room at once; purging the files is separate work in `TODO.md`). A live indexed sum: `documents (tenant_id) INCLUDE (size_bytes)` on PostgreSQL, `(tenant_id, size_bytes)` on SQLite.
+    - **At upload start** (documents, signatures, logos): used + held + the declared size must fit. *Held* is the declared size of uploads started in the last hour that haven't finished or failed, so uploads started together can't each fit alone and go over together.
+    - **At finish** (`uploads::check`), documents again against the measured size: a file that no longer fits is turned away through `uploads::refuse` (deleted, the uploader told through `UploadFailed`).
+    - **Signed copies are always made,** even past the limit: refusing a signature would be worse than going over. New uploads are then refused.
+    - A cut limit applies from the next term; files already stored stay, but nothing new fits until there's room.
+- **Workflows:** counted per type, by starts this term, packs bought for the term included. Checked at start (`POST /workflows/{document_workflow}/start`) behind a lock on the term's `subscriptions` row, so concurrent starts can't both take the last one. A type the plan doesn't include can't be drafted and is hidden; a type at its limit can be drafted but not started, and the workflow page says why on its disabled Start button (`start_blocked`).
 - **Measured, never limited:** uploads this term, and total documents.
-- **Refusals** are `409` with what's used, the limit, and when it resets or what to do.
-- **Warnings:** at 80% and 100% of any limit, an organization alert for its admins.
+- **Refusals** are `409` with what's used, the limit, and what to do (delete documents, wait for the next term, buy a pack, or ask for a bigger plan on the Plan page). Seats keep `422` on their form field.
+- **Warnings:** at 80% and 100% of seats, storage and each workflow type, checked after the change that raised usage (an upload finishing, a signed copy, a start, an invitation). `usage_warnings` (term, limit, threshold; unique) sends each once a term, as the `UsageWarning` notification to members who manage the organization, linking to the Plan page; the Plan page shows a banner at 80% or more.
+- **Not here:** the nightly recount of the bucket against the database (`TODO.md`).
 
 ## 7. Requests
 
