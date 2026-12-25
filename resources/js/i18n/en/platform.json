@@ -484,7 +484,7 @@
         "from": "From {{from}}",
         "fromUntil": "{{from}} to {{until}}",
         "current": "Current",
-        "notCharged": "Tax isn't charged yet. Turn on Charge tax in the platform settings once the platform is registered for tax.",
+        "notCharged": "Tax isn't charged. Turn on Charge tax in the platform settings to charge it.",
         "openSettings": "Open settings",
         "namePlaceholder": "GST",
         "ratePlaceholder": "8.00"

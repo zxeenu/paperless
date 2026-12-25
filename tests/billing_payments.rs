@@ -98,7 +98,7 @@ async fn an_approved_slip_pays_for_the_request(app: Application) -> laravel::Res
     assert_eq!(payment.status, PaymentStatus::InReview);
     assert_eq!(payment.provider, PaymentProvider::BankSlip);
     assert_eq!(payment.reference.as_deref(), Some("TRX-42"));
-    assert_eq!(payment.amount_minor, 27_778);
+    assert_eq!(payment.amount_minor, 30_000);
 
     // A second slip waits until this one is reviewed.
     send_slip(
@@ -283,7 +283,7 @@ async fn marking_a_request_paid_records_the_payment(app: Application) -> laravel
         (payment.provider, payment.status),
         (PaymentProvider::Manual, PaymentStatus::Approved)
     );
-    assert_eq!(payment.amount_minor, 27_778);
+    assert_eq!(payment.amount_minor, 30_000);
     assert_eq!(
         CurrentPlan::load(tenant.id)
             .await?

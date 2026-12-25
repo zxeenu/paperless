@@ -105,7 +105,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
                 "Email addresses, separated by commas, that never have to set up two-factor sign-in and can't: shared accounts, such as a demo account whose password is shown to anyone. Everyone listed signs in with their password alone, whatever their role, so list only accounts that guard nothing real."
             }
             PlatformConfigKey::ChargeTax => {
-                "Whether charges carry tax, at the rate for each organization's region and tax category (Platform → Taxes). Turn it on once the platform is registered for tax. Prices are before tax."
+                "Whether charges carry tax, at the rate for each organization's region and tax category (Platform → Taxes). On by default; turn it off where the platform isn't registered for tax. Prices are before tax."
             }
             PlatformConfigKey::BankDetails => {
                 "How organizations pay by bank transfer, shown on their Plan page when payment is asked for: the bank, the account's name and number, and what reference to give. They then upload the transfer slip for review. Up to 1000 characters, shown as written."
@@ -133,7 +133,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
 
     fn default_value(self) -> Value {
         match self {
-            PlatformConfigKey::ChargeTax => json!(false),
+            PlatformConfigKey::ChargeTax => json!(true),
             PlatformConfigKey::ContactEmailAddress => json!(""),
             PlatformConfigKey::MaxPdfUploadMb => json!(25),
             PlatformConfigKey::DemoUrl
@@ -245,7 +245,7 @@ impl DynamicPlatformConfig {
         Ok(Self::current(PlatformConfigKey::ChargeTax)
             .await?
             .as_bool()
-            .unwrap_or(false))
+            .unwrap_or(true))
     }
 
     /// Where people can ask for help, if platform admins set it.

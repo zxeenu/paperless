@@ -118,7 +118,7 @@ requested ──Approve, bill monthly──▶ active_unpaid ──1st of month�
 - **Prices are before tax.** A plan has one base price; tax is added by the organization's region, so the same plan costs more where tax is higher. The landing page shows each plan's total with Maldives tax, and the price before it ("300.00 MVR", "a month · 277.78 MVR + 8.00% GST").
 - **`tax_rates`:** region, category, name, rate (an exact decimal, such as `8.00`), valid from and until. A change of rate is a new row from its start date, so earlier charges keep theirs. Seeded with Maldives general GST at 8% and Maldives tourism T-GST at 17% (unused until an organization is in the tourism category).
 - **Each organization has `region` (default `MV`) and `tax_category` (default `general`),** set by platform admins on its details form.
-- **The rate applied** is the one for the organization's region and category in force that day; none means no tax. **Charge tax** (a platform setting, off until the platform is registered) turns tax on.
+- **The rate applied** is the one for the organization's region and category in force that day; none means no tax. **Charge tax** (a platform setting, on by default) turns tax on; it's turned off where the platform isn't registered for tax.
 - **Every charge is taxed:** a request paid by slip or marked paid, and each invoice. A charge keeps its subtotal, the tax's name and rate, the tax and the total, as charged. Tax is worked out once on the subtotal, rounded half up to the smallest unit.
 - **Platform → Taxes** lists the rates and adds a new one.
 

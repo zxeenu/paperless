@@ -29,8 +29,8 @@ async fn plan(name: &str) -> laravel::Result<Plan> {
     Plan::query().filter(Plan::name.eq(name)).first_or_fail().await
 }
 
-async fn charge_tax() -> laravel::Result<()> {
-    DynamicPlatformConfig::set(PlatformConfigKey::ChargeTax, json!(true), None).await
+async fn charge_tax(on: bool) -> laravel::Result<()> {
+    DynamicPlatformConfig::set(PlatformConfigKey::ChargeTax, json!(on), None).await
 }
 
 /// An organization with billing on, given Premium (555.56 MVR a month, 600.00 with GST) on 10 January 2027.
@@ -65,14 +65,15 @@ async fn invoices_of(tenant: &Tenant) -> laravel::Result<Vec<Invoice>> {
 
 #[laravel::test]
 async fn charges_carry_the_tax_of_the_organizations_region_and_category(app: Application) -> laravel::Result<()> {
-    // Off until the platform is registered for tax.
+    // Off where the platform isn't registered for tax.
+    charge_tax(false).await?;
     let (_, _, _, order) = given_premium(&app, OrderStatus::Paid).await?;
     assert_eq!(
         (order.tax_name.clone(), order.total().to_string()),
         (None, "555.56 MVR".to_string())
     );
 
-    charge_tax().await?;
+    charge_tax(true).await?;
     let (tenant, admin, _, order) = given_premium(&app, OrderStatus::Paid).await?;
     assert_eq!(
         (
@@ -156,7 +157,6 @@ async fn a_new_tax_rate_ends_the_one_before_it(app: Application) -> laravel::Res
     assert_eq!((rates[0].rate.as_str(), rates[0].valid_until), ("8.00", Some(july)));
     assert_eq!((rates[1].rate.as_str(), rates[1].valid_until), ("10.00", None));
 
-    charge_tax().await?;
     let tenant = Tenant::factory().create().await?;
     let tenant = Tenant::find_or_fail(tenant.id).await?;
     assert_eq!(
@@ -187,7 +187,6 @@ async fn a_new_tax_rate_ends_the_one_before_it(app: Application) -> laravel::Res
 
 #[laravel::test]
 async fn billed_monthly_requests_are_invoiced_on_the_first_with_tax(app: Application) -> laravel::Result<()> {
-    charge_tax().await?;
     let (tenant, admin, platform_admin, order) = given_premium(&app, OrderStatus::ActiveUnpaid).await?;
     // Billed monthly, the invoice carries the tax.
     assert_eq!(order.tax_name, None);
@@ -277,7 +276,7 @@ async fn an_invoice_is_paid_by_slip_or_voided_with_a_reason(app: Application) ->
         .await
         .assert_redirect();
     let invoice = invoices_of(&tenant).await?.remove(0);
-    assert_eq!(invoice.total().to_string(), "555.56 MVR");
+    assert_eq!(invoice.total().to_string(), "600.00 MVR");
 
     let response = app
         .post(format!("/organization/invoices/{}/payments", invoice.id))
@@ -295,7 +294,7 @@ async fn an_invoice_is_paid_by_slip_or_voided_with_a_reason(app: Application) ->
         .await?;
     assert_eq!(
         (payment.status, payment.amount_minor),
-        (PaymentStatus::InReview, 55_556)
+        (PaymentStatus::InReview, 60_000)
     );
 
     app.post(format!("/platform/payments/{}/review", payment.id))
