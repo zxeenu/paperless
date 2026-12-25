@@ -11,7 +11,6 @@ import {
     Modal,
     NumberInput,
     Paper,
-    Progress,
     SegmentedControl,
     SimpleGrid,
     Stack,
@@ -34,6 +33,7 @@ import {
     useWorkflowType,
 } from "@/components/OrderSummary";
 import PageHeader from "@/components/PageHeader";
+import UsageMeters from "@/components/UsageMeters";
 import { useProcessedUpload } from "@/hooks/use-processed-upload";
 import i18n from "@/i18n";
 import { api, JSON_HEADERS } from "@/lib/api";
@@ -75,49 +75,6 @@ function Section({
                 {children}
             </Stack>
         </Paper>
-    );
-}
-
-function Meter({
-    label,
-    hint,
-    used,
-    limit,
-    format = String,
-}: {
-    label: string;
-    hint?: string;
-    used: number;
-    limit: number | null | undefined;
-    format?: (value: number) => string;
-}) {
-    const { t } = useTranslation("billing");
-    const share = limit ? Math.min(100, (used / limit) * 100) : 0;
-
-    return (
-        <Stack gap={4}>
-            <Group justify="space-between" gap="xs">
-                <Text size="sm" fw={500}>
-                    {label}
-                </Text>
-                <Text size="sm" c="dimmed">
-                    {limit != null
-                        ? t("ofLimit", { used: format(used), limit: format(limit) })
-                        : t("noLimit", { used: format(used) })}
-                </Text>
-            </Group>
-            {limit != null && (
-                <Progress
-                    value={share}
-                    color={share >= 100 ? "red" : share >= 80 ? "orange" : "teal"}
-                />
-            )}
-            {hint && (
-                <Text size="xs" c="dimmed">
-                    {hint}
-                </Text>
-            )}
-        </Stack>
     );
 }
 
@@ -771,10 +728,27 @@ export default function OrganizationPlan({
         intervals.find((value) => value === term.interval) ?? intervals[0] ?? "month",
     );
     const shown = plans.filter((plan) => plan.interval === interval);
+    const near = (used: number, limit: number | null | undefined) =>
+        limit != null && limit > 0 && used * 100 >= limit * 80;
+    const nearLimits = [
+        near(usage.seats.used, usage.seats.limit) && t("seats"),
+        near(usage.storage_bytes.used, usage.storage_bytes.limit) && t("storage"),
+        ...usage.workflows.map(
+            (meter) =>
+                near(meter.used, meter.limit) &&
+                t("workflowsStarted", { type: typeLabel(meter.workflow_type) }),
+        ),
+    ].filter((name): name is string => Boolean(name));
 
     return (
         <Stack gap="lg">
             <PageHeader title={t("title")} description={t("description")} />
+
+            {nearLimits.length > 0 && (
+                <Alert variant="light" color="orange" title={t("nearLimitsTitle")}>
+                    {t("nearLimitsBody", { limits: nearLimits.join(", ") })}
+                </Alert>
+            )}
 
             <Section title={t("currentPlan")}>
                 <Stack gap="xs">
@@ -815,43 +789,7 @@ export default function OrganizationPlan({
             </Section>
 
             <Section title={t("usage")} description={t("usageDescription")}>
-                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">
-                    <Meter
-                        label={t("seats")}
-                        hint={t("seatsHint")}
-                        used={usage.seats.used}
-                        limit={usage.seats.limit}
-                    />
-                    <Meter
-                        label={t("storage")}
-                        hint={t("storageHint")}
-                        used={usage.storage_bytes.used}
-                        limit={usage.storage_bytes.limit}
-                        format={formatBytes}
-                    />
-                    {usage.workflows.map((meter) => (
-                        <Meter
-                            key={meter.workflow_type}
-                            label={t("workflowsStarted", { type: typeLabel(meter.workflow_type) })}
-                            used={meter.used}
-                            limit={meter.limit}
-                        />
-                    ))}
-                </SimpleGrid>
-                <Group gap="xl">
-                    <Box>
-                        <Text size="xs" c="dimmed">
-                            {t("uploads")}
-                        </Text>
-                        <Text fw={600}>{usage.uploads}</Text>
-                    </Box>
-                    <Box>
-                        <Text size="xs" c="dimmed">
-                            {t("documents")}
-                        </Text>
-                        <Text fw={600}>{usage.documents}</Text>
-                    </Box>
-                </Group>
+                <UsageMeters usage={usage} />
             </Section>
 
             {plans.length > 0 && (

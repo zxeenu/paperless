@@ -555,7 +555,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["navigationQuery.handler"];
+        get: operations["navigation.navigationQuery.handler"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1204,6 +1204,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/platform/navigation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["platform.navigation.navigationQuery.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/platform/notification-deliveries/{notification_delivery}/retries": {
         parameters: {
             query?: never;
@@ -1675,7 +1691,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["platform.tenantPlans.showPage.handler"];
         put: operations["platform.tenantPlans.updateAction.handler"];
         post?: never;
         delete?: never;
@@ -4389,6 +4405,11 @@ export interface components {
             | "signatories_changed"
             | "folder_owner_changed"
             | "signature_reminder"
+            | "usage_warning"
+            | "request_decided"
+            | "payment_reviewed"
+            | "invoice"
+            | "term_ending"
             | "test";
         /** @description A notification type, for the lists' filters. */
         NotificationTypeOption: {
@@ -5217,6 +5238,14 @@ export interface components {
              */
             pending_signatures: number;
         };
+        PlatformNavigation: {
+            /**
+             * Format: uint64
+             * @description Requests waiting for a decision and transfer slips waiting for review, in every
+             *     organization: the count beside Billing.
+             */
+            billing_waiting: number;
+        };
         PlatformNotificationsPageProps: {
             title: string;
             settings: components["schemas"]["NotificationSettingItem"][];
@@ -5371,6 +5400,29 @@ export interface components {
             price: string;
             /** @description A plan already scheduled for the next term, which comes before renewing. */
             next_plan_name?: string | null;
+        };
+        PlatformTenantPlanPageProps: {
+            title: string;
+            tenant: components["schemas"]["TenantOption"];
+            /** @description Whether billing is on; while it's off, nothing is limited or billed. */
+            billing_enabled: boolean;
+            term: components["schemas"]["TermDetails"];
+            /** @description The term as the plan and renewal forms change it. */
+            plan: components["schemas"]["PlatformTenantPlan"];
+            usage: components["schemas"]["UsageDetails"];
+            /** @description Its requests, those waiting first, then the latest. */
+            orders: components["schemas"]["PlatformOrder"][];
+            /** @description Its invoices, latest first. */
+            invoices: components["schemas"]["PlatformInvoice"][];
+            /** @description The plans it may be moved to, Unlimited included. */
+            plan_options: components["schemas"]["PlanOption2"][];
+            /**
+             * Format: uuid
+             * @description The plan organizations fall back to, for dropping it to it.
+             */
+            default_plan_id?: string | null;
+            /** @description Whether its term can be ended early, to try renewals: locally only. */
+            can_end_terms: boolean;
         };
         PlatformTenantRole: {
             /** Format: uuid */
@@ -6073,6 +6125,8 @@ export interface components {
             fields: components["schemas"]["PlacementField"][];
             /** @description Whether it's already running, so only the boxes of signatories added since can change. */
             running: boolean;
+            /** @description Why the plan won't let it start now, if it won't. */
+            start_blocked?: string | null;
         };
         /** @description One workflow the user signs in, from their point of view. */
         SignatureRequest: {
@@ -12055,7 +12109,7 @@ export interface operations {
             };
         };
     };
-    "navigationQuery.handler": {
+    "navigation.navigationQuery.handler": {
         parameters: {
             query?: never;
             header?: never;
@@ -17781,6 +17835,124 @@ export interface operations {
             };
         };
     };
+    "platform.navigation.navigationQuery.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformNavigation"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "platform.notificationRetries.storeAction.handler": {
         parameters: {
             query?: never;
@@ -22552,6 +22724,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.tenantPlans.showPage.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTenantPlanPageProps"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTenantPlanPageProps"];
                 };
             };
             /** @description The request failed. */

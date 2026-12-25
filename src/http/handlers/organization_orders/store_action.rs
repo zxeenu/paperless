@@ -81,7 +81,7 @@ pub async fn handler(
                 return Err(invalid("plan_id", crate::tr!("billing.alreadyOnPlan")));
             }
 
-            billing::request_plan(tenant.id, &plan, &user, request.note).await?;
+            let order = billing::request_plan(tenant.id, &plan, &user, request.note).await?;
             if plan.is_default {
                 return Ok(inertia
                     .flash(
@@ -90,6 +90,7 @@ pub async fn handler(
                     )
                     .back());
             }
+            billing::notices::request_waiting(&order).await;
         }
         OrderKind::TopUp => {
             let wanted = request.packs.unwrap_or_default();
@@ -117,7 +118,8 @@ pub async fn handler(
                 packs.push((pack, wanted.quantity));
             }
 
-            billing::request_top_up(tenant.id, &packs, &user, request.note).await?;
+            let order = billing::request_top_up(tenant.id, &packs, &user, request.note).await?;
+            billing::notices::request_waiting(&order).await;
         }
     }
 

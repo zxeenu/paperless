@@ -296,7 +296,10 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
 
     // Another attempt's copy stands, or nothing was recorded: either way this file is unused.
     match stored {
-        Ok(true) => Ok(true),
+        Ok(true) => {
+            crate::billing::warnings::check(workflow.tenant_id).await;
+            Ok(true)
+        }
         Ok(false) => storage::delete(&key).await.map(|()| false),
         Err(error) => {
             if let Err(cleanup) = storage::delete(&key).await {

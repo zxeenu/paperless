@@ -78,3 +78,19 @@ pub struct SubscriptionWorkflow {
     #[belongs_to]
     pub subscription: BelongsTo<Subscription>,
 }
+
+/// A usage warning sent to an organization's admins for a term: `limit_name` (`seats`,
+/// `storage`, or a workflow type's name) reached `threshold` percent. See `billing::warnings`.
+#[model]
+pub struct UsageWarning {
+    pub id: uuid::Uuid,
+    pub subscription_id: uuid::Uuid,
+    pub limit_name: String,
+    pub threshold: i32,
+
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub subscription: BelongsTo<Subscription>,
+}

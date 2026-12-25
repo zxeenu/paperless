@@ -65,7 +65,7 @@ How organizations get plans, what plans limit, how requests and payments are dec
 
 - **Seats:** current members plus pending invitations, platform admins included. Removing someone frees their seat at once. Checked when an invitation is sent or accepted, and when someone is added from the platform pages, `organization:create` or registration.
 - **Storage:** documents, signed copies, signature images and logos, leaving out unfinished, failed and quarantined uploads, payment slips, and anything soft-deleted (deleting frees room at once; purging the files is separate work in `TODO.md`). A live indexed sum: `documents (tenant_id) INCLUDE (size_bytes)` on PostgreSQL, `(tenant_id, size_bytes)` on SQLite.
-    - **At upload start** (documents, signatures, logos): used + held + the declared size must fit. *Held* is the declared size of uploads started in the last hour that haven't finished or failed, so uploads started together can't each fit alone and go over together.
+    - **At upload start** (documents, signatures, logos): used + held + the declared size must fit. _Held_ is the declared size of uploads started in the last hour that haven't finished or failed, so uploads started together can't each fit alone and go over together.
     - **At finish** (`uploads::check`), documents again against the measured size: a file that no longer fits is turned away through `uploads::refuse` (deleted, the uploader told through `UploadFailed`).
     - **Signed copies are always made,** even past the limit: refusing a signature would be worse than going over. New uploads are then refused.
     - A cut limit applies from the next term; files already stored stay, but nothing new fits until there's room.
@@ -74,6 +74,7 @@ How organizations get plans, what plans limit, how requests and payments are dec
 - **Refusals** are `409` with what's used, the limit, and what to do (delete documents, wait for the next term, buy a pack, or ask for a bigger plan on the Plan page). Seats keep `422` on their form field.
 - **Warnings:** at 80% and 100% of seats, storage and each workflow type, checked after the change that raised usage (an upload finishing, a signed copy, a start, an invitation). `usage_warnings` (term, limit, threshold; unique) sends each once a term, as the `UsageWarning` notification to members who manage the organization, linking to the Plan page; the Plan page shows a banner at 80% or more.
 - **Not here:** the nightly recount of the bucket against the database (`TODO.md`).
+- **As built:** `CurrentPlan::{ensure_room, fits_once_measured, start_blocked, ensure_workflow_type, ensure_start_allowed}`, `billing::usage::{storage_bytes, held_bytes, workflows_started}` and `billing::warnings`. The finish check applies to signatures and logos too, not only documents. A warning's limit is named in `usage_warnings.limit_name` (`seats`, `storage`, or the workflow type), and a 100% warning stands in for 80% when usage jumps past both at once.
 
 ## 7. Requests
 
@@ -153,15 +154,22 @@ requested ──Approve, bill monthly──▶ active_unpaid ──1st of month�
 
 ## 11. Notifications
 
-- **To organization admins:** a request approved, declined or awaiting payment; a payment approved or rejected; an invoice issued or overdue; a term ending; a limit at 80% or 100%.
-- **To platform admins and the ops Telegram group:** a new request, and a new payment to review.
+- **To organization admins** (members with `organization.manage`, through `notify`, so each person's settings apply; in-app and email on by default; each links to the Plan page):
+    - **Request decided:** approved (billed monthly, waived or paid), declined, or asked to pay; a plan a platform admin gives counts too.
+    - **Payment reviewed:** a slip approved or rejected (with the reason), or an invoice marked paid.
+    - **Invoice:** issued; due in 3 days; overdue the day after its due date, then weekly while open, up to 4 times; voided (with the reason).
+    - **Term ending:** 7 days before a term ends when it drops to Free or a pay-ahead renewal awaits payment; again 1 day before while that renewal is unpaid.
+    - Plus the usage warnings of §6.
+- **Reminders** (due soon, overdue, term ending) run in the hourly `RenewTerms` job; `billing_reminders` (what it's about, which reminder; unique) sends each once. A notification that fails is logged and never fails the billing action.
+- **To platform admins and ops:** a **Billing** topic in the ops Telegram group (`TELEGRAM_BILLING_TOPIC_ID`; the group's general topic until it's set) hears of each new request and each slip waiting for review: the organization, what's asked or paid, the amount and a link to the Billing page. The platform sidebar's Billing entry counts what waits (requests to decide and slips to review). No email to platform admins: the ops group is the platform's alert channel.
+- **As built:** `billing::notices`, called from the decision, plan, slip review and settlement handlers, `invoices::issue`, the slip listener, the request handler and `RenewTerms`; `BillingReminder` (in `models/invoice.rs`) for `billing_reminders`. A renewal asked for pay-ahead is announced by the 7-day reminder in the same run, since both happen 7 days before the end.
 
 ## 12. Pages (billing on)
 
 - **`/organization/plan`** (`organization.manage`): the plan, the term's dates, usage bars for seats, storage and each available workflow type, plus uploads and documents counted (figures only on an unlimited plan). Change plan, Renew, Buy workflows (the plan's packs with quantities). Open requests with checkout when payment is due, invoices, payment history.
 - **`/platform/plans`:** plans, and for each one its workflow types, limits and packs.
 - **`/platform/billing`:** queues for requests and payments to review, plus open and overdue invoices.
-- **Each organization's platform page** gets a Plan section: term, usage, history, change plan (unlimited included, or any plan with the payment waived), top-up, auto-renew, record payment, drop to free.
+- **`/platform/tenants/{tenant}/plan`**, each organization's plan for platform admins (Plan & billing in the Organizations action menu, and organization names on the Billing page): the term and what follows it, renewal settings, the same usage meters the organization sees, and its requests, invoices and payments with the Billing page's actions; Change plan, Renewal, Issue invoice now, Drop to Free and End term (local). The forms move out of the Organizations page into shared components, which keeps its shortcuts to them.
 
 ## 13. Security
 

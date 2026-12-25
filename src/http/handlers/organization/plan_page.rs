@@ -9,7 +9,7 @@ use crate::http::handlers::organization_invoices::{InvoiceSummary, invoice_summa
 use crate::http::handlers::organization_orders::{OrderSummary, summaries};
 use crate::models::{
     DynamicPlatformConfig, Invoice, Order, OrderKind, Plan, PlanChange, PlanInterval, PlanWorkflow, PlanWorkflowTopUp,
-    PlatformConfigKey, RenewalPayment, TenantPolicy, User, WorkflowType,
+    PlatformConfigKey, RenewalPayment, Subscription, TenantPolicy, User, WorkflowType,
 };
 use crate::tenancy::CurrentTenant;
 
@@ -166,47 +166,6 @@ pub async fn handler(
     let usage = billing::usage(tenant.id, &term).await?;
     let now = laravel::now().timestamp();
 
-    let next_term = match term.ends_at {
-        Some(ends_at) => {
-            let renewing = billing::renewals::renewing_plan(&term).await?;
-            let renews = renewing.as_ref().map(|_| term.renewal_payment);
-            let next = match (term.next_plan_id, renewing) {
-                (Some(id), _) => Plan::find_or_fail(id).await?,
-                (None, Some(plan)) => plan,
-                (None, None) => Plan::default_plan().await?,
-            };
-            let price = match renews {
-                Some(_) => billing::renewals::renewal_price(&term, &next),
-                None => next.price(),
-            };
-            let workflows = next
-                .workflows()
-                .get()
-                .await?
-                .into_iter()
-                .map(|row| WorkflowLimit {
-                    workflow_type: row.workflow_type,
-                    limit: row.max_per_term,
-                })
-                .collect();
-            Some(NextTerm {
-                scheduled: term.next_plan_id.is_some(),
-                renews,
-                price: price.to_string(),
-                free: price.minor == 0,
-                interval: next.interval,
-                starts_at: ends_at.to_string(),
-                over_seats: next.max_seats.is_some_and(|max| usage.seats > max),
-                over_storage: next.max_storage_bytes.is_some_and(|max| usage.storage_bytes > max),
-                max_seats: next.max_seats,
-                max_storage_bytes: next.max_storage_bytes,
-                workflows,
-                plan_name: next.name,
-            })
-        }
-        None => None,
-    };
-
     let mut plans = Vec::new();
     if !limits.unlimited {
         let offered = Plan::offered_to(tenant.id).await?;
@@ -259,42 +218,8 @@ pub async fn handler(
         OrganizationPlanPageProps {
             title: "Plan".to_string(),
             packs: packs(&plan, &limits, term.currency).await?,
-            term: TermDetails {
-                plan_name: plan.name,
-                description: plan.description,
-                unlimited: limits.unlimited,
-                price: crate::money::Money::new(term.price_minor, term.currency).to_string(),
-                free: term.price_minor == 0,
-                interval: plan.interval,
-                starts_at: term.starts_at.to_string(),
-                ends_at: term.ends_at.map(|at| at.to_string()),
-                next_term,
-            },
-            usage: UsageDetails {
-                seats: Meter {
-                    used: usage.seats,
-                    limit: limits.seats,
-                },
-                storage_bytes: Meter {
-                    used: usage.storage_bytes,
-                    limit: limits.storage_bytes,
-                },
-                workflows: limits
-                    .workflows
-                    .iter()
-                    .map(|&(workflow_type, limit)| WorkflowMeter {
-                        workflow_type,
-                        used: usage
-                            .workflows
-                            .iter()
-                            .find(|(kind, _)| *kind == workflow_type)
-                            .map_or(0, |(_, used)| *used),
-                        limit,
-                    })
-                    .collect(),
-                uploads: usage.uploads,
-                documents: usage.documents,
-            },
+            term: term_details(&term, &plan, limits.unlimited, &usage).await?,
+            usage: usage_details(&usage, &limits),
             plans,
             orders: summaries(orders).await?,
             invoices: invoice_summaries(
@@ -318,6 +243,96 @@ pub async fn handler(
                 .filter(|details| !details.trim().is_empty()),
         },
     ))
+}
+
+/// The term, and what follows it, as the Plan pages show it.
+pub async fn term_details(
+    term: &Subscription,
+    plan: &Plan,
+    unlimited: bool,
+    usage: &billing::Usage,
+) -> laravel::Result<TermDetails> {
+    let next_term = match term.ends_at {
+        Some(ends_at) => {
+            let renewing = billing::renewals::renewing_plan(term).await?;
+            let renews = renewing.as_ref().map(|_| term.renewal_payment);
+            let next = match (term.next_plan_id, renewing) {
+                (Some(id), _) => Plan::find_or_fail(id).await?,
+                (None, Some(plan)) => plan,
+                (None, None) => Plan::default_plan().await?,
+            };
+            let price = match renews {
+                Some(_) => billing::renewals::renewal_price(term, &next),
+                None => next.price(),
+            };
+            let workflows = next
+                .workflows()
+                .get()
+                .await?
+                .into_iter()
+                .map(|row| WorkflowLimit {
+                    workflow_type: row.workflow_type,
+                    limit: row.max_per_term,
+                })
+                .collect();
+            Some(NextTerm {
+                scheduled: term.next_plan_id.is_some(),
+                renews,
+                price: price.to_string(),
+                free: price.minor == 0,
+                interval: next.interval,
+                starts_at: ends_at.to_string(),
+                over_seats: next.max_seats.is_some_and(|max| usage.seats > max),
+                over_storage: next.max_storage_bytes.is_some_and(|max| usage.storage_bytes > max),
+                max_seats: next.max_seats,
+                max_storage_bytes: next.max_storage_bytes,
+                workflows,
+                plan_name: next.name,
+            })
+        }
+        None => None,
+    };
+
+    Ok(TermDetails {
+        plan_name: plan.name.clone(),
+        description: plan.description.clone(),
+        unlimited,
+        price: crate::money::Money::new(term.price_minor, term.currency).to_string(),
+        free: term.price_minor == 0,
+        interval: plan.interval,
+        starts_at: term.starts_at.to_string(),
+        ends_at: term.ends_at.map(|at| at.to_string()),
+        next_term,
+    })
+}
+
+/// What the organization uses of what the term allows, as the Plan pages show it.
+pub fn usage_details(usage: &billing::Usage, limits: &Limits) -> UsageDetails {
+    UsageDetails {
+        seats: Meter {
+            used: usage.seats,
+            limit: limits.seats,
+        },
+        storage_bytes: Meter {
+            used: usage.storage_bytes,
+            limit: limits.storage_bytes,
+        },
+        workflows: limits
+            .workflows
+            .iter()
+            .map(|&(workflow_type, limit)| WorkflowMeter {
+                workflow_type,
+                used: usage
+                    .workflows
+                    .iter()
+                    .find(|(kind, _)| *kind == workflow_type)
+                    .map_or(0, |(_, used)| *used),
+                limit,
+            })
+            .collect(),
+        uploads: usage.uploads,
+        documents: usage.documents,
+    }
 }
 
 /// The packs on sale for `plan`'s workflow types that have a limit this term.

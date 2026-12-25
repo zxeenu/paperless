@@ -10,6 +10,7 @@ use serde_json::json;
 
 use super::readiness::{describe_missing_boxes, signatories_without_boxes};
 use super::review_page;
+use crate::billing::CurrentPlan;
 use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::messages::Message;
 use crate::models::{
@@ -26,7 +27,8 @@ pub struct StartWorkflowResponse {
 }
 
 /// Starts a draft workflow: its first level becomes active and that level's signatories are
-/// told their signature is needed.
+/// told their signature is needed. Refuses (`409`) once the plan's starts of its type this term
+/// are used up.
 #[post(
     path = "/workflows/{document_workflow}/start",
     group = Web,
@@ -41,6 +43,7 @@ pub async fn handler(
     user.authorize(DocumentWorkflowPolicy::update, &workflow).await?;
 
     let workflow = start(workflow.id, &user).await?;
+    crate::billing::warnings::check(workflow.tenant_id).await;
 
     Ok(Json(StartWorkflowResponse {
         id: workflow.id,
@@ -68,6 +71,11 @@ async fn start_in_transaction(workflow_id: uuid::Uuid, actor: &User) -> laravel:
     {
         laravel::abort!(StatusCode::UNPROCESSABLE_ENTITY, describe_missing_boxes(&names));
     }
+
+    CurrentPlan::load(workflow.tenant_id)
+        .await?
+        .ensure_start_allowed(workflow.r#type)
+        .await?;
 
     let document = Document::scoped(workflow.tenant_id)
         .find_or_fail(workflow.original_document_id)

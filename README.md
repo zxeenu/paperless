@@ -751,6 +751,7 @@ TELEGRAM_BOT_USERNAME=paperless_doc_bot   # without the @; for links that open a
 TELEGRAM_OPS_CHAT_ID=-1001234567890
 TELEGRAM_HEARTBEAT_TOPIC_ID=7
 TELEGRAM_ALERTS_TOPIC_ID=8
+TELEGRAM_BILLING_TOPIC_ID=9           # new requests and slips to review; the general topic without it
 OPS_TIMEZONE=Indian/Maldives      # the heartbeat's clock; the app itself stays in UTC
 OPS_HEARTBEAT_HOUR=9
 ```

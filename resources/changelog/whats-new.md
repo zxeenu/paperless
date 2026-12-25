@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Organization admins are told when a plan request is approved, declined or needs paying, when a transfer slip is approved or rejected, when an invoice is issued, due soon, overdue or voided, and a week before their plan ends or its renewal still needs paying.
+- Platform admins see how many requests and slips wait for them beside Billing, and get a page for each organization's plan with its usage, requests and invoices, and everything they can change about it.
+- With plans switched on, uploads that won't fit in your plan's storage are refused with how much is used, and deleting a document frees its room straight away. Workflows can't be started once your plan's allowance for the term is used up; the Start button says why.
+- Organization admins are told when their organization reaches 80% and 100% of its plan's seats, storage or workflows, and the Plan page shows a warning while it's near a limit.
 - Organizations billed monthly get an invoice on the 1st for the month before, with tax, due in 14 days. They can pay it by sending the transfer slip from the Plan page, and see each invoice and where it stands there.
 - Platform admins can set the tax charged in each region on a new Taxes page, choose each organization's region and whether it's a tourism business, and turn tax on once the platform is registered. Prices are shown before tax, with the tax noted.
 - On the Billing page, platform admins see every invoice, with overdue ones marked, and can approve a slip, mark an invoice paid, void it with a reason, drop the organization to the free plan, or issue an invoice straight away.

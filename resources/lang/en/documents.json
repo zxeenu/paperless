@@ -19,7 +19,8 @@
         "notAReadablePng": "isn't a readable PNG",
         "passwordProtected": "is password-protected",
         "tooLarge": "is larger than {{max}} MB",
-        "wrongSize": "isn't the size its upload was signed for"
+        "wrongSize": "isn't the size its upload was signed for",
+        "pastStorage": "would take your organization past its plan's storage"
     },
     "removedContent": {
         "attachedFiles": "attached files",

@@ -44,6 +44,7 @@ pub async fn review_uploaded_slip(event: Event<PaymentSlipUploaded>) -> laravel:
         .update()
         .status(PaymentStatus::InReview)
         .await?;
+    crate::billing::notices::slip_waiting(&payment).await;
 
     if let Some(user_id) = payment.submitted_by_user_id {
         PaymentSlipProcessed {

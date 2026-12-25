@@ -22,6 +22,10 @@ pub struct Telegram {
     /// The topic for alerts as problems happen.
     #[env("TELEGRAM_ALERTS_TOPIC_ID")]
     pub alerts_topic_id: Option<i64>,
+
+    /// The topic for billing: new requests and transfer slips to review.
+    #[env("TELEGRAM_BILLING_TOPIC_ID")]
+    pub billing_topic_id: Option<i64>,
 }
 
 /// When ops messages go out. Kept apart from the app, whose clock stays in UTC.

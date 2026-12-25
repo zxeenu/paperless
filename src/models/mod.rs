@@ -81,7 +81,7 @@ pub use folder::{
 pub use folder_log::FolderLog;
 pub use group::{Group, GroupFactory, GroupMember, GroupPolicy, GroupShareGrant};
 pub use impersonation_log::{ImpersonationLog, ImpersonationLogPolicy};
-pub use invoice::{Invoice, InvoiceLine, InvoiceStatus};
+pub use invoice::{BillingReminder, Invoice, InvoiceLine, InvoiceStatus};
 pub use language::{AliasField, Language, LanguageDirection};
 pub use legal_acceptance::{AcceptedFrom, LegalAcceptance};
 pub use lockable::Lockable;
@@ -100,7 +100,7 @@ pub use recall_approval_policy::{RecallApprovalMember, RecallApprovalPolicy, Rec
 pub use role::{Role, RoleFactory, RolePolicy};
 pub use role_assignment::{RoleAssignment, RoleAssignmentFactory};
 pub use role_permission::{RolePermission, RolePermissionFactory};
-pub use subscription::{RenewalPayment, Subscription, SubscriptionWorkflow};
+pub use subscription::{RenewalPayment, Subscription, SubscriptionWorkflow, UsageWarning};
 pub use tax_rate::{TaxCategory, TaxRate};
 pub use telegram_account::{TelegramAccount, TelegramConnection};
 pub use tenant::{Tenant, TenantFactory, TenantPolicy};

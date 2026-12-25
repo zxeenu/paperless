@@ -39,13 +39,24 @@ pub enum NotificationType {
     FolderOwnerChanged,
     /// Half of a level's SLA passed and the person, who signs in it, hasn't decided yet.
     SignatureReminder,
+    /// The organization nears or reached a limit of its plan; to those who manage it.
+    UsageWarning,
+    /// A plan or top-up request was approved, declined or asked to pay; to those who manage the
+    /// organization.
+    RequestDecided,
+    /// A transfer slip was approved or rejected, or an invoice marked paid.
+    PaymentReviewed,
+    /// An invoice was issued, is due soon, is overdue or was voided.
+    Invoice,
+    /// The plan's term ends soon and drops to Free or waits for its renewal's payment.
+    TermEnding,
     /// A platform admin sent it to themself to check every channel and language. Not in [`Self::ALL`],
     /// so it's on no settings screen: settings don't apply to it.
     Test,
 }
 
 impl NotificationType {
-    pub const ALL: [NotificationType; 12] = [
+    pub const ALL: [NotificationType; 17] = [
         NotificationType::SignatureRequested,
         NotificationType::WorkflowApproved,
         NotificationType::WorkflowRejected,
@@ -58,6 +69,11 @@ impl NotificationType {
         NotificationType::SignatoriesChanged,
         NotificationType::FolderOwnerChanged,
         NotificationType::SignatureReminder,
+        NotificationType::UsageWarning,
+        NotificationType::RequestDecided,
+        NotificationType::PaymentReviewed,
+        NotificationType::Invoice,
+        NotificationType::TermEnding,
     ];
 
     pub fn name(self) -> &'static str {
@@ -74,6 +90,11 @@ impl NotificationType {
             NotificationType::SignatoriesChanged => "signatories_changed",
             NotificationType::FolderOwnerChanged => "folder_owner_changed",
             NotificationType::SignatureReminder => "signature_reminder",
+            NotificationType::UsageWarning => "usage_warning",
+            NotificationType::RequestDecided => "request_decided",
+            NotificationType::PaymentReviewed => "payment_reviewed",
+            NotificationType::Invoice => "invoice",
+            NotificationType::TermEnding => "term_ending",
             NotificationType::Test => "test",
         }
     }
@@ -96,6 +117,11 @@ impl NotificationType {
             NotificationType::SignatoriesChanged => "Signatories changed",
             NotificationType::FolderOwnerChanged => "Folder owner changed",
             NotificationType::SignatureReminder => "Your signature is still needed",
+            NotificationType::UsageWarning => "Plan limit nearly reached",
+            NotificationType::RequestDecided => "Plan request decided",
+            NotificationType::PaymentReviewed => "Payment reviewed",
+            NotificationType::Invoice => "Invoices",
+            NotificationType::TermEnding => "Plan ending",
             NotificationType::Test => "Test notification",
         }
     }
@@ -123,6 +149,21 @@ impl NotificationType {
             }
             NotificationType::SignatureReminder => {
                 "Half of the time to sign a level you sign in has passed, and you haven't approved or rejected yet."
+            }
+            NotificationType::UsageWarning => {
+                "Your organization has used 80% or all of its plan's seats, storage or workflows this term."
+            }
+            NotificationType::RequestDecided => {
+                "A platform admin approved or declined your organization's plan or top-up request, or asked for payment."
+            }
+            NotificationType::PaymentReviewed => {
+                "A transfer slip your organization sent was approved or rejected, or an invoice was marked paid."
+            }
+            NotificationType::Invoice => {
+                "An invoice was issued to your organization, is due soon, is overdue or was voided."
+            }
+            NotificationType::TermEnding => {
+                "Your organization's plan ends soon and moves to the free plan, or its renewal still needs paying."
             }
             NotificationType::Test => "A test you sent yourself from the platform's Notifications page.",
         }
@@ -152,6 +193,11 @@ impl NotificationType {
                     | WorkflowCancelled
                     | SignatoriesChanged
                     | FolderOwnerChanged
+                    | UsageWarning
+                    | RequestDecided
+                    | PaymentReviewed
+                    | Invoice
+                    | TermEnding
             ),
             NotificationChannel::Telegram => {
                 matches!(

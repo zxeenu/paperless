@@ -54,6 +54,7 @@ export default function SignaturePlacementPage({
     levels: placementLevels,
     fields: savedFields,
     running,
+    start_blocked: planBlocksStart,
 }: PageProps) {
     const { t } = useTranslation("workflows");
 
@@ -264,15 +265,17 @@ export default function SignaturePlacementPage({
     }
 
     // The server checks what's saved, so unsaved boxes have to be saved first.
-    const startBlockedReason = dirty
-        ? t("signaturePlacement.saveYourPlacementBefore")
-        : allPlacementComplete
-          ? null
-          : describeMissingBoxes(
-                signatories
-                    .filter((person) => !assignedSignatories.includes(person))
-                    .map((person) => person.name),
-            );
+    const startBlockedReason = planBlocksStart
+        ? planBlocksStart
+        : dirty
+          ? t("signaturePlacement.saveYourPlacementBefore")
+          : allPlacementComplete
+            ? null
+            : describeMissingBoxes(
+                  signatories
+                      .filter((person) => !assignedSignatories.includes(person))
+                      .map((person) => person.name),
+              );
 
     async function start() {
         setStarting(true);

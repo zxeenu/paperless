@@ -56,6 +56,30 @@ export function useNavigation(): Navigation & { loading: boolean } {
 }
 
 /**
+ * What waits for a platform admin, for the counts beside the platform sidebar's links: requests
+ * and transfer slips for Billing. Only fetched on the platform domain.
+ */
+export function usePlatformNavigation(onPlatform: boolean): { billingWaiting: number } {
+    const { user_id: userId } = useSharedPageProps();
+
+    const { data } = useQuery({
+        queryKey: [NAVIGATION, userId, "platform"],
+        enabled: onPlatform && Boolean(userId),
+        queryFn: async () => {
+            const { data, error } = await api.GET("/platform/navigation", {
+                headers: JSON_HEADERS,
+            });
+            if (!data) throw error ?? new Error();
+
+            return data;
+        },
+        staleTime: 30_000,
+    });
+
+    return { billingWaiting: data?.billing_waiting ?? 0 };
+}
+
+/**
  * Looks again once a form or action changed something, which may have been the person's own
  * access, an organization setting or their notifications. Mounted once, by the layout.
  */

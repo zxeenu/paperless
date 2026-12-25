@@ -1,4 +1,4 @@
-use laravel::db::AnyTransaction;
+use laravel::db::{AnyTransaction, Driver};
 
 use crate::models::require_version_increments;
 
@@ -74,6 +74,14 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.index(["quarantined_at"]);
         })
         .await?;
+
+    // For a plan's live storage total (`billing::usage::storage_bytes`): PostgreSQL can answer
+    // the sum from the index alone.
+    let storage_index = match tx.driver() {
+        Driver::Postgres => "CREATE INDEX documents_tenant_size ON documents (tenant_id) INCLUDE (size_bytes)",
+        _ => "CREATE INDEX documents_tenant_size ON documents (tenant_id, size_bytes)",
+    };
+    tx.query(storage_index).statement().await?;
 
     require_version_increments(tx, "documents").await?;
 

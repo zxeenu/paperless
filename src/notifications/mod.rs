@@ -236,6 +236,34 @@ pub fn sample(r#type: NotificationType, actor: &str) -> Notification {
                 levelName = level
             ),
         ),
+        UsageWarning => (
+            crate::text!("notifications.storageNearlyFull"),
+            crate::text!("notifications.usageOfLimit", used = "8.2 GB", limit = "10 GB"),
+        ),
+        RequestDecided => (
+            crate::text!("notifications.requestApproved"),
+            crate::text!("notifications.approvedPaid", what = "Standard, monthly"),
+        ),
+        PaymentReviewed => (
+            crate::text!("notifications.paymentApproved"),
+            crate::text!(
+                "notifications.paymentApprovedBody",
+                amount = "MVR 324.00",
+                what = "Standard, monthly"
+            ),
+        ),
+        Invoice => (
+            crate::text!("notifications.invoiceDueSoon", number = "INV-2027-0001"),
+            crate::text!(
+                "notifications.invoiceDueSoonBody",
+                amount = "MVR 324.00",
+                due = "2027-01-15"
+            ),
+        ),
+        TermEnding => (
+            crate::text!("notifications.planEnds", ends = "2027-01-31"),
+            crate::text!("notifications.planEndsBody", plan = "Standard"),
+        ),
         FolderOwnerChanged => (
             crate::text!("notifications.isNowYours2", name = "Sample folder"),
             crate::text!(

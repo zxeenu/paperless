@@ -133,5 +133,7 @@
     "issuedOn": "Issued {{date}}",
     "dueOn": "Due {{date}}",
     "total": "Total",
-    "pricesBeforeTax": "Prices are before {{name}} of {{rate}}%, which is added when you're charged."
+    "pricesBeforeTax": "Prices are before {{name}} of {{rate}}%, which is added when you're charged.",
+    "nearLimitsTitle": "You're near your plan's limits",
+    "nearLimitsBody": "At 80% or more: {{limits}}. Ask for a bigger plan or more workflows below, or free up storage by deleting documents you no longer need."
 }

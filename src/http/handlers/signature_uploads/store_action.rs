@@ -8,6 +8,7 @@ use laravel::time::Timestamp;
 use laravel::validation::{Rule, Rules, ValidRequest, ValidatesRequest};
 use route_macros::post;
 
+use crate::billing::CurrentPlan;
 use crate::downloads::Links;
 use crate::http::handlers::document_uploads::store_action::UploadResponse;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
@@ -46,7 +47,7 @@ impl ValidatesRequest for SignatureUploadRequest {
     path = "/signatures/uploads",
     group = Web,
     body = SignatureUploadRequest,
-    responses(StatusCode::CREATED, StatusCode::FORBIDDEN, StatusCode::UNPROCESSABLE_ENTITY),
+    responses(StatusCode::CREATED, StatusCode::FORBIDDEN, StatusCode::CONFLICT, StatusCode::UNPROCESSABLE_ENTITY),
     middleware(forbid_impersonation),
     // Each call hands out a storage URL, and people rarely change their signature.
     middleware(Throttle::per_minute(5).and(Limit::per_hour(20)).bucket("signature-uploads")),
@@ -54,8 +55,10 @@ impl ValidatesRequest for SignatureUploadRequest {
 pub async fn handler(
     user: Authenticated<User>,
     CurrentTenant(tenant): CurrentTenant,
+    plan: CurrentPlan,
     request: ValidRequest<SignatureUploadRequest>,
 ) -> laravel::Result<(StatusCode, Json<UploadResponse>)> {
+    plan.ensure_room(request.size_bytes).await?;
     let key = Document::storage_key_for(tenant.id, &format!("signatures/{}.png", str::uuid()))?;
 
     let upload = laravel::resolve::<Links>()

@@ -9,6 +9,7 @@ use route_macros::post;
 use serde::Serialize;
 
 use super::draft::{SaveWorkflowRequest, ensure_signatories_are_members, ensure_slas_fit, snapshot};
+use crate::billing::CurrentPlan;
 use crate::http::middleware::{EnsureTenantOwnership, LockModel};
 use crate::models::{
     Document, DocumentPolicy, DocumentWorkflow, DocumentWorkflowAuditLog, DocumentWorkflowLevel,
@@ -25,13 +26,14 @@ pub struct CreateWorkflowResponse {
     path = "/documents/{document}/workflows",
     group = Web,
     body = SaveWorkflowRequest,
-    responses(StatusCode::OK),
+    responses(StatusCode::OK, StatusCode::CONFLICT),
     middleware(EnsureTenantOwnership::<Document>::new()),
     middleware(LockModel::<Document>::new())
 )]
 pub async fn handler(
     auth: Auth<User>,
     Bound(document): Bound<Document>,
+    plan: CurrentPlan,
     request: ValidRequest<SaveWorkflowRequest>,
 ) -> laravel::Result<Json<CreateWorkflowResponse>> {
     let Some(user) = auth.user().await? else {
@@ -42,6 +44,7 @@ pub async fn handler(
 
     user.authorize(DocumentPolicy::start_workflow, &document).await?;
     laravel::abort_if(document.upload_ended.is_none(), StatusCode::CONFLICT)?;
+    plan.ensure_workflow_type(WorkflowType::ElectronicSignature)?;
     // Saved with the workflow: its checks and its signed copy follow these, whatever the
     // organization chooses later.
     let languages = DynamicTenantConfig::audit_trail_languages(document.tenant_id).await?;

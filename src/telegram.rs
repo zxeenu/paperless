@@ -12,6 +12,7 @@ use crate::models::{DynamicPlatformConfig, PlatformConfigKey};
 pub enum OpsTopic {
     Heartbeat,
     Alerts,
+    Billing,
 }
 
 /// Posts to the ops group. Does nothing while the `ops_telegram` feature is off or the bot or
@@ -27,6 +28,7 @@ pub async fn post_to_ops(topic: OpsTopic, html: &str) -> laravel::Result<()> {
     let topic_id = match topic {
         OpsTopic::Heartbeat => telegram.heartbeat_topic_id,
         OpsTopic::Alerts => telegram.alerts_topic_id,
+        OpsTopic::Billing => telegram.billing_topic_id,
     };
 
     send_message(chat_id, topic_id, html).await

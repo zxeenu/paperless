@@ -3,10 +3,12 @@
 
 mod current_plan;
 pub mod invoices;
+pub mod notices;
 mod orders;
 pub mod renewals;
 pub mod tax;
 pub mod usage;
+pub mod warnings;
 
 pub use current_plan::CurrentPlan;
 pub use orders::{

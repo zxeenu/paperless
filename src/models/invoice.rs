@@ -88,3 +88,16 @@ pub struct InvoiceLine {
     #[belongs_to]
     pub order: BelongsTo<Order>,
 }
+
+/// A billing reminder that went out, so it goes once: about an invoice or a term (`subject_id`),
+/// and which (`kind`, such as `due_soon`). See `billing::notices`.
+#[model]
+pub struct BillingReminder {
+    pub id: uuid::Uuid,
+    pub tenant_id: uuid::Uuid,
+    pub subject_id: uuid::Uuid,
+    pub kind: String,
+
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}

@@ -98,6 +98,7 @@ pub async fn handler(
         Ok(())
     })
     .await?;
+    billing::notices::payment_reviewed(&payment, request.approved, reason.as_deref()).await;
 
     let message = if request.approved {
         "Payment approved. It's paid."

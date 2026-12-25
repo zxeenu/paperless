@@ -43,6 +43,7 @@ pub async fn handler(
     plan.ensure_seat_free("email").await?;
 
     let (invitation, token) = UserCreationRequest::invite(tenant.id, &email, viewer.id, InvitedAccess::Member).await?;
+    crate::billing::warnings::check(tenant.id).await;
     if let Some(link) = send_invitation(&invitation, &token, &tenant, &viewer, &request.request().url()).await? {
         inertia.flash(INVITATION_LINK, link);
     }

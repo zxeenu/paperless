@@ -50,7 +50,8 @@ pub async fn handler(
         _ => {}
     }
 
-    billing::invoices::settle(&invoice, request.status, &admin, reason).await?;
+    billing::invoices::settle(&invoice, request.status, &admin, reason.clone()).await?;
+    billing::notices::invoice_changed(&invoice, request.status, reason.as_deref()).await;
 
     let message = match request.status {
         InvoiceStatus::Void => format!("{} was voided. What it billed is waived.", invoice.number),

@@ -7,6 +7,7 @@ use route_macros::get;
 use serde::Serialize;
 
 use super::fields_update_action::{Placing, authorize_placing};
+use crate::billing::CurrentPlan;
 use crate::http::middleware::EnsureTenantOwnership;
 use crate::models::User;
 use crate::models::{
@@ -84,6 +85,8 @@ pub struct SignaturePlacementPageProps {
     pub fields: Vec<PlacementField>,
     /// Whether it's already running, so only the boxes of signatories added since can change.
     pub running: bool,
+    /// Why the plan won't let it start now, if it won't.
+    pub start_blocked: Option<String>,
 }
 
 /// Where the signatories' boxes are placed on the PDF. Only whoever may place them (see
@@ -94,7 +97,11 @@ pub struct SignaturePlacementPageProps {
     props = SignaturePlacementPageProps,
     middleware(EnsureTenantOwnership::<DocumentWorkflow>::new())
 )]
-pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<DocumentWorkflow>) -> laravel::Result<Page> {
+pub async fn handler(
+    user: Authenticated<User>,
+    plan: CurrentPlan,
+    Bound(mut workflow): Bound<DocumentWorkflow>,
+) -> laravel::Result<Page> {
     let placing = authorize_placing(&user, &workflow).await?;
 
     workflow
@@ -150,6 +157,11 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
         })
         .collect();
 
+    let start_blocked = match placing {
+        Placing::Running => None,
+        _ => plan.start_blocked(workflow.r#type).await?,
+    };
+
     Ok(inertia::render(
         "Workflows/SignaturePlacement",
         SignaturePlacementPageProps {
@@ -164,6 +176,7 @@ pub async fn handler(user: Authenticated<User>, Bound(mut workflow): Bound<Docum
             levels,
             fields,
             running: placing == Placing::Running,
+            start_blocked,
         },
     ))
 }

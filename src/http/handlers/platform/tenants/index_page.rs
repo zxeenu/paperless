@@ -20,8 +20,8 @@ use crate::models::{
     ConfigRuleItem, Language, PlatformConfigRule, RenewalPayment, TaxCategory, TaxRate, TenantConfigRule,
 };
 use crate::models::{
-    Document, FeatureChange, PermissionName, Plan, Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User,
-    UserCreationRequest, UserSignatureDocument,
+    Document, FeatureChange, PermissionName, Plan, Role, RoleAssignment, Subscription, Tenant, TenantPermission,
+    TenantUser, User, UserCreationRequest, UserSignatureDocument,
 };
 use crate::money::Money;
 
@@ -208,35 +208,7 @@ pub async fn handler(
     let mut terms = HashMap::new();
     for tenant in &tenants {
         let term = billing::current_term(tenant.id).await?;
-        let name = plans
-            .iter()
-            .find(|plan| plan.id == term.plan_id)
-            .map(|plan| plan.name.clone())
-            .unwrap_or_default();
-        let price = plans
-            .iter()
-            .find(|plan| plan.id == term.plan_id)
-            .map(|plan| plan.price().to_string())
-            .unwrap_or_default();
-        let next_plan_name = term
-            .next_plan_id
-            .and_then(|id| plans.iter().find(|plan| plan.id == id))
-            .map(|plan| plan.name.clone());
-        terms.insert(
-            tenant.id,
-            PlatformTenantPlan {
-                id: term.plan_id,
-                name,
-                ends_at: term.ends_at.map(|at| at.to_string()),
-                renews_automatically: term.renews_automatically,
-                renewal_payment: term.renewal_payment,
-                renewal_price: term
-                    .renewal_price_minor
-                    .map(|minor| Money::new(minor, term.currency).plain()),
-                price,
-                next_plan_name,
-            },
-        );
+        terms.insert(tenant.id, tenant_plan(&term, &plans));
     }
 
     let tenants = tenants
@@ -306,19 +278,44 @@ pub async fn handler(
             filters,
             tenant_options,
             permission_options: all_permission_options(),
-            plan_options: plans
-                .into_iter()
-                .filter(|plan| plan.archived_at.is_none())
-                .map(|plan| PlanOption {
-                    price: plan.price().to_string(),
-                    price_plain: plan.price().plain(),
-                    private: plan.private,
-                    id: plan.id,
-                    name: plan.name,
-                })
-                .collect(),
+            plan_options: plan_options(plans),
         },
     ))
+}
+
+/// The organization's `term`, for the forms that change its plan and renewal.
+pub fn tenant_plan(term: &Subscription, plans: &[Plan]) -> PlatformTenantPlan {
+    let plan = plans.iter().find(|plan| plan.id == term.plan_id);
+    PlatformTenantPlan {
+        id: term.plan_id,
+        name: plan.map(|plan| plan.name.clone()).unwrap_or_default(),
+        ends_at: term.ends_at.map(|at| at.to_string()),
+        renews_automatically: term.renews_automatically,
+        renewal_payment: term.renewal_payment,
+        renewal_price: term
+            .renewal_price_minor
+            .map(|minor| Money::new(minor, term.currency).plain()),
+        price: plan.map(|plan| plan.price().to_string()).unwrap_or_default(),
+        next_plan_name: term
+            .next_plan_id
+            .and_then(|id| plans.iter().find(|plan| plan.id == id))
+            .map(|plan| plan.name.clone()),
+    }
+}
+
+/// The plans an organization may be moved to: every one not archived, Unlimited included.
+pub fn plan_options(plans: Vec<Plan>) -> Vec<PlanOption> {
+    plans
+        .into_iter()
+        .filter(|plan| plan.archived_at.is_none())
+        .map(|plan| PlanOption {
+            price: plan.price().to_string(),
+            price_plain: plan.price().plain(),
+            private: plan.private,
+            id: plan.id,
+            name: plan.name,
+        })
+        .collect()
 }
 
 /// Each organization's per-organization features: whether it's on, and who last switched it.

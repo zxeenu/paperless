@@ -122,7 +122,8 @@ pub async fn handler() -> laravel::Result<Page> {
     ))
 }
 
-async fn with_names(orders: Vec<Order>) -> laravel::Result<Vec<PlatformOrder>> {
+/// `orders` with their organization's name and who asked and decided.
+pub async fn with_names(orders: Vec<Order>) -> laravel::Result<Vec<PlatformOrder>> {
     let tenant_ids: Vec<_> = orders.iter().map(|order| order.tenant_id).collect();
     let tenants: HashMap<_, _> = Tenant::query()
         .filter(Tenant::id.is_in(&tenant_ids))

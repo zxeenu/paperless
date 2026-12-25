@@ -3,11 +3,13 @@ import {
     ActionIcon,
     AppShell,
     Avatar,
+    Badge,
     Box,
     Burger,
     Divider,
     Group,
     Image,
+    Indicator,
     NavLink,
     ScrollArea,
     Skeleton,
@@ -69,7 +71,7 @@ import TimeZoneNotice from "@/components/TimeZoneNotice";
 import UploadTray from "@/components/UploadTray";
 import UserMenu from "@/components/UserMenu";
 import UserNotifications from "@/components/UserNotifications";
-import { useNavigation, useNavigationRefresh } from "@/hooks/use-navigation";
+import { useNavigation, useNavigationRefresh, usePlatformNavigation } from "@/hooks/use-navigation";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import { directionOf, setDisplayTimeZone } from "@/lib/format";
 import { isServerMessage, showServerMessage } from "@/lib/messages";
@@ -99,6 +101,8 @@ type NavigationItem = {
     exact?: boolean;
     /** Opens in a new tab, for tools outside the app. */
     newTab?: boolean;
+    /** How many things there wait for the person, shown beside it when more than none. */
+    count?: number;
 };
 
 type LocalTool = { label: string; url: string };
@@ -380,6 +384,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         organization_logo_url: organizationLogoUrl,
         timezone,
     } = useSharedPageProps();
+    const { billingWaiting } = usePlatformNavigation(onPlatform);
     // Before the page renders, so every time on it is shown in the person's timezone.
     setDisplayTimeZone(timezone);
 
@@ -512,7 +517,14 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
     const groups = (
         onPlatform
             ? [
-                  { label: t("groups.platformAdmin"), items: platformNavigation },
+                  {
+                      label: t("groups.platformAdmin"),
+                      items: platformNavigation.map((item) =>
+                          item === platformBillingNavigation
+                              ? { ...item, count: billingWaiting }
+                              : item,
+                      ),
+                  },
                   { label: t("groups.localTools"), items: localToolsNavigation },
               ]
             : [
@@ -556,6 +568,13 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                     {...linkProps}
                     label={label}
                     leftSection={<Icon size={20} stroke={1.5} />}
+                    rightSection={
+                        item.count ? (
+                            <Badge size="sm" variant="filled" circle={item.count < 10}>
+                                {item.count}
+                            </Badge>
+                        ) : undefined
+                    }
                     active={active}
                     onClick={close}
                     variant="light"
@@ -575,7 +594,9 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
                     aria-label={label}
                     aria-current={active ? "page" : undefined}
                 >
-                    <Icon size={20} stroke={1.5} />
+                    <Indicator disabled={!item.count} size={8} offset={2}>
+                        <Icon size={20} stroke={1.5} />
+                    </Indicator>
                 </ActionIcon>
             </Tooltip>
         );

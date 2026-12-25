@@ -6,6 +6,7 @@ use laravel::http::{Json, Request, StatusCode};
 use laravel::storage::{self, FileResponse};
 use laravel::validation::{Rule, Rules, ValidatesRequest};
 
+use crate::billing::CurrentPlan;
 use crate::downloads::Links;
 use crate::http::handlers::document_uploads::store_action::UploadResponse;
 use crate::listeners::logos::{LOGO_TYPES, MAX_LOGO_BYTES};
@@ -44,12 +45,17 @@ impl ValidatesRequest for StoreLogoRequest {
     }
 }
 
-/// Records a pending logo for `tenant` and hands out where to upload it.
+/// Records a pending logo for `tenant` and hands out where to upload it. Refuses (`409`) one that
+/// won't fit in the plan's storage.
 pub async fn start_upload(
     tenant: &Tenant,
     request: &StoreLogoRequest,
     by: &User,
 ) -> laravel::Result<(StatusCode, Json<UploadResponse>)> {
+    CurrentPlan::load(tenant.id)
+        .await?
+        .ensure_room(request.size_bytes)
+        .await?;
     let logo = tenant.start_logo(&request.content_type, request.size_bytes, by).await?;
     // Storage keeps the type the upload declares, and the check compares the file with it.
     let upload = laravel::resolve::<Links>()

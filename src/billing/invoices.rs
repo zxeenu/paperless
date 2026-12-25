@@ -50,6 +50,9 @@ pub async fn issue(tenant: &Tenant, from: Timestamp, up_to: Timestamp) -> larave
             issued.push(Box::pin(issue_in(tenant, currency, &orders, from, up_to)).await?);
         }
     }
+    for invoice in &issued {
+        super::notices::invoice_changed(invoice, InvoiceStatus::Open, None).await;
+    }
 
     Ok(issued)
 }

@@ -229,7 +229,8 @@
         "taxCategory": "Tax category",
         "taxCategoryHint": "Tourism businesses pay a higher rate.",
         "taxGeneral": "General",
-        "taxTourism": "Tourism"
+        "taxTourism": "Tourism",
+        "planAndBilling": "Plan & billing"
     },
     "log": {
         "everyChangeToIn": "Every change to {{email}}, in every organization."
@@ -487,5 +488,23 @@
         "openSettings": "Open settings",
         "namePlaceholder": "GST",
         "ratePlaceholder": "8.00"
+    },
+    "tenantPlan": {
+        "back": "Organizations",
+        "description": "Plan and billing for {{domain}}.",
+        "billingOff": "Billing is off, so nothing is limited or billed. Plans and terms still apply once it's on.",
+        "unlimited": "Unlimited",
+        "free": "Free",
+        "perMonth": "{{price}} a month",
+        "perYear": "{{price}} a year",
+        "renewsAt": "renews at {{price}}",
+        "termDates": "{{starts}} to {{ends}}",
+        "neverEnds": "Since {{starts}}, never ends",
+        "nextScheduled": "Then {{plan}} ({{price}}) from {{date}}, as scheduled.",
+        "nextRenews": "Then renews on {{plan}} ({{price}}) from {{date}}.",
+        "nextFree": "Then {{plan}} from {{date}}, unless it renews or moves.",
+        "usage": "Usage this term",
+        "history": "Request history",
+        "dropToFreeBody": "{{name}} moves to the free plan now, ending its term. Open invoices stay open."
     }
 }

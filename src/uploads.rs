@@ -12,6 +12,7 @@ use laravel::stream::StreamExt;
 use sha2::{Digest, Sha256};
 
 use crate::active_content::{Cleaned, Removed};
+use crate::billing::CurrentPlan;
 use crate::config::clamav::ClamAv;
 use crate::digest;
 use crate::events::document_uploaded::{DocumentRefused, DocumentScanning, DocumentUploaded};
@@ -86,6 +87,20 @@ async fn check(document: Document, key: &str) -> laravel::Result<()> {
         && size_bytes > max_bytes
     {
         return refuse(document, format!("is larger than {} MB", max_bytes / 1024 / 1024)).await;
+    }
+    // The start trusted the declared size, and uploads started together each held room; what
+    // counts now is what's stored. Payment slips are billing's own.
+    if document.kind != DocumentKind::PaymentSlip
+        && !CurrentPlan::load(document.tenant_id)
+            .await?
+            .fits_once_measured(size_bytes)
+            .await?
+    {
+        return refuse(
+            document,
+            "would take your organization past its plan's storage".to_string(),
+        )
+        .await;
     }
 
     let mut hasher = Sha256::new();
@@ -381,6 +396,9 @@ async fn announce(
     kind: DocumentKind,
     key: &str,
 ) -> laravel::Result<()> {
+    if kind != DocumentKind::PaymentSlip {
+        crate::billing::warnings::check(tenant_id).await;
+    }
     match kind {
         DocumentKind::Document => DocumentUploaded { document_id, tenant_id }.dispatch().await?,
         // A signature is checked before it's used, and isn't news to the organization.

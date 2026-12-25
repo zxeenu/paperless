@@ -47,6 +47,7 @@ pub async fn handler(
         InvitedAccess::Member
     };
     let (invitation, token) = UserCreationRequest::invite(tenant.id, email, admin.id, access).await?;
+    crate::billing::warnings::check(tenant.id).await;
     if let Some(link) = send_invitation(&invitation, &token, &tenant, &admin, &request.request().url()).await? {
         inertia.flash(INVITATION_LINK, link);
     }

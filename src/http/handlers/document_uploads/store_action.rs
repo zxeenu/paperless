@@ -1,3 +1,4 @@
+use crate::billing::CurrentPlan;
 use crate::downloads::{Links, SignedUpload, UPLOAD_LINK_LIFETIME};
 use crate::models::{Document, DynamicPlatformConfig, Folder, User};
 use crate::tenancy::CurrentTenant;
@@ -98,20 +99,23 @@ impl UploadResponse {
 }
 
 /// Starts uploading a document: records it and hands out a storage URL to send the PDF to. The
-/// uploader may file it only in folders they can add to.
+/// uploader may file it only in folders they can add to. Refuses (`409`) a document that won't
+/// fit in the plan's storage.
 #[post(
     path = "/documents/uploads",
     group = Web,
     body = UploadRequest,
-    responses(StatusCode::CREATED, StatusCode::UNPROCESSABLE_ENTITY),
+    responses(StatusCode::CREATED, StatusCode::CONFLICT, StatusCode::UNPROCESSABLE_ENTITY),
     // Each call hands out a storage URL, so a runaway script can't fill storage.
     middleware(Throttle::per_minute(20).and(Limit::per_hour(200)).bucket("document-uploads")),
 )]
 pub async fn handler(
     CurrentTenant(tenant): CurrentTenant,
     user: Authenticated<User>,
+    plan: CurrentPlan,
     request: ValidRequest<UploadRequest>,
 ) -> laravel::Result<(StatusCode, Json<UploadResponse>)> {
+    plan.ensure_room(request.size_bytes).await?;
     let folders = Folder::scoped(tenant.id)
         .filter(Folder::id.is_in(&request.folder_ids) & Folder::addable_by(tenant.id, user.id))
         .get()

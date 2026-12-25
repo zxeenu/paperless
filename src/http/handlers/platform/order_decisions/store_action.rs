@@ -66,6 +66,7 @@ pub async fn handler(
     };
 
     billing::decide(&mut order, request.status, &user, reason.map(str::to_string), adjusted).await?;
+    billing::notices::request_decided(&order).await;
 
     let message = match request.status {
         OrderStatus::ActiveUnpaid => "Approved. It's in effect, and goes on the next monthly bill.",

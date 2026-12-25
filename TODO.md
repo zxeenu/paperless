@@ -95,10 +95,7 @@ Next once the pilot gate is passed, ahead of the rest of `docs/backlog.md`.
 
 The design is in [`docs/billing-design.md`](docs/billing-design.md); its build order (§15):
 
-- [ ] **Enforce storage and workflows per type, with warnings** (design §6): storage checked at upload start (documents, signatures, logos; uploads in progress held) and at finish against the measured size, soft-deleted documents not counted, signed copies always made; workflow starts checked under a lock on the term, unavailable types not drafted, `start_blocked` on the workflow page; `409` refusals; `UsageWarning` at 80% and 100% once a term (`usage_warnings`) and a Plan page banner. Tests in `tests/billing_limits.rs`.
-- [ ] **Request notifications** (design §11): organization admins told of decisions, platform admins and the ops group of new requests. A fuller Plan section on the organization's platform page: its usage, history, auto-renew and dropping to free.
-- [ ] **Payment notifications:** tell platform admins and the ops group when a slip arrives, and the organization when it's approved or rejected (design §11). A `PaymentProvider` trait when a second provider (a card gateway) comes; the bank slip and recorded payments don't need one.
-- [ ] **Billing reminders and notifications** (design §11).
+- [ ] A `PaymentProvider` trait when a second provider (a card gateway) comes; the bank slip and recorded payments don't need one.
 - [ ] **Purge deleted documents' files** from storage after a retention window (30 days?), so a delete can still be undone until then. Decide first what must be kept regardless: signed copies and audit trails of workflows. Until then, deleted documents stop counting toward a plan's storage but stay in the bucket.
 - [ ] Count signed copies, signature images and logos where `size_bytes` isn't recorded yet, and a running storage counter only if the indexed sum proves slow (updated in the same transaction as the change, never by a separate job).
 - [ ] **A nightly recount of storage per organization** (a scheduled job, kept apart from the backup at `BACKUP_HOUR`). Per organization, beside the bucket-wide checks under Capacity checks:

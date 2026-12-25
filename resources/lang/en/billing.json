@@ -16,5 +16,8 @@
     "slipMustBe": "A slip must be a PDF, PNG or JPEG of 10 MB at most.",
     "noPaymentDue": "Nothing is due on this request.",
     "slipAlreadyWaiting": "A slip for this request is already waiting for review.",
-    "freeScheduled": "{{plan}} takes over when this term ends. Nothing renews until then."
+    "freeScheduled": "{{plan}} takes over when this term ends. Nothing renews until then.",
+    "storageFull": "Your plan's {{limit}} of storage is full ({{used}} stored, with uploads in progress). Delete documents you no longer need, or ask for a bigger plan on the Plan page.",
+    "workflowTypeUnavailable": "Your plan doesn't include this kind of workflow. Ask for a plan that does on the Plan page.",
+    "workflowsUsedUp": "Every workflow your plan allows this term has been started ({{limit}}). Buy a pack of more on the Plan page, or wait for the next term."
 }

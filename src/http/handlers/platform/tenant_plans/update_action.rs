@@ -113,7 +113,7 @@ pub async fn handler(
         GivenStart::Now => billing::GivenFrom::Now,
         GivenStart::TermEnd => billing::GivenFrom::TermEnd,
     };
-    billing::give_plan(
+    let order = billing::give_plan(
         tenant.id,
         &plan,
         from,
@@ -123,6 +123,7 @@ pub async fn handler(
         adjusted,
     )
     .await?;
+    billing::notices::request_decided(&order).await;
 
     let how = match request.status {
         OrderStatus::Waived => "with the payment waived",

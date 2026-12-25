@@ -6,7 +6,7 @@ use laravel::http::StatusCode;
 use laravel::validation::InvalidInput;
 
 use super::{Limits, enabled, limits, usage};
-use crate::models::{Plan, Subscription};
+use crate::models::{Plan, Subscription, WorkflowType};
 use crate::tenancy::CurrentTenant;
 
 /// The current organization's term, its plan and what it allows now (packs bought for the term
@@ -69,6 +69,81 @@ impl CurrentPlan {
         };
         if usage::members(self.term.tenant_id).await? >= limit {
             return Err(invalid(field, crate::tr!("billing.noSeatToJoin")));
+        }
+
+        Ok(())
+    }
+
+    /// Why a new upload of `size_bytes` won't fit in the plan's storage, if it won't: what's
+    /// stored, what uploads in progress hold, and it must fit together.
+    pub async fn storage_full(&self, size_bytes: i64) -> laravel::Result<Option<String>> {
+        let Some(limit) = self.limits.storage_bytes else {
+            return Ok(None);
+        };
+        let tenant_id = self.term.tenant_id;
+        let stored = usage::storage_bytes(tenant_id).await?;
+        let held = usage::held_bytes(tenant_id).await?;
+
+        Ok((stored + held + size_bytes > limit).then(|| {
+            crate::tr!(
+                "billing.storageFull",
+                used = usage::readable_bytes(stored),
+                limit = usage::readable_bytes(limit)
+            )
+        }))
+    }
+
+    /// Refuses (`409`) a new upload of `size_bytes` that won't fit in the plan's storage.
+    pub async fn ensure_room(&self, size_bytes: i64) -> laravel::Result<()> {
+        match self.storage_full(size_bytes).await? {
+            Some(message) => laravel::abort!(StatusCode::CONFLICT, message),
+            None => Ok(()),
+        }
+    }
+
+    /// Whether a finished upload of `size_bytes` fits beside what's stored: checked again once
+    /// it's measured, as the start trusted the declared size.
+    pub async fn fits_once_measured(&self, size_bytes: i64) -> laravel::Result<bool> {
+        let Some(limit) = self.limits.storage_bytes else {
+            return Ok(true);
+        };
+
+        Ok(usage::storage_bytes(self.term.tenant_id).await? + size_bytes <= limit)
+    }
+
+    /// Why a workflow of `kind` can't be started now, if it can't: the plan doesn't include its
+    /// type, or this term's starts are used up, packs included.
+    pub async fn start_blocked(&self, kind: WorkflowType) -> laravel::Result<Option<String>> {
+        let limit = match self.limits.workflow(kind) {
+            None => return Ok(Some(crate::tr!("billing.workflowTypeUnavailable"))),
+            Some(None) => return Ok(None),
+            Some(Some(limit)) => limit,
+        };
+        let started = usage::workflows_started(self.term.tenant_id, &self.term, kind).await?;
+
+        Ok((started >= limit).then(|| crate::tr!("billing.workflowsUsedUp", limit = limit)))
+    }
+
+    /// Refuses (`409`) a workflow of a type the plan doesn't include.
+    pub fn ensure_workflow_type(&self, kind: WorkflowType) -> laravel::Result<()> {
+        if self.limits.workflow(kind).is_none() {
+            laravel::abort!(StatusCode::CONFLICT, crate::tr!("billing.workflowTypeUnavailable"));
+        }
+
+        Ok(())
+    }
+
+    /// Refuses (`409`) starting a workflow of `kind` once this term's starts are used up. Call it
+    /// in the start's transaction: it locks the term, so concurrent starts take turns and can't
+    /// both take the last one.
+    pub async fn ensure_start_allowed(&self, kind: WorkflowType) -> laravel::Result<()> {
+        Subscription::scoped(self.term.tenant_id)
+            .filter(Subscription::id.eq(self.term.id))
+            .lock_for_update()
+            .first()
+            .await?;
+        if let Some(reason) = self.start_blocked(kind).await? {
+            laravel::abort!(StatusCode::CONFLICT, reason);
         }
 
         Ok(())
