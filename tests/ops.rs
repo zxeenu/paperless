@@ -19,6 +19,7 @@ fn with_ops_group() -> Application {
             ("TELEGRAM_OPS_CHAT_ID", "-1001234"),
             ("TELEGRAM_HEARTBEAT_TOPIC_ID", "7"),
             ("TELEGRAM_ALERTS_TOPIC_ID", "8"),
+            ("TELEGRAM_BILLING_TOPIC_ID", "9"),
             ("APP_VERSION", "deploy-2026-12-09"),
             ("OPS_TIMEZONE", "Indian/Maldives"),
             ("OPS_HEARTBEAT_HOUR", "9"),
@@ -285,6 +286,7 @@ fn with_empty_ops_settings() -> Application {
             ("TELEGRAM_OPS_CHAT_ID", ""),
             ("TELEGRAM_HEARTBEAT_TOPIC_ID", ""),
             ("TELEGRAM_ALERTS_TOPIC_ID", ""),
+            ("TELEGRAM_BILLING_TOPIC_ID", ""),
             ("APP_VERSION", ""),
         ])
         .create()
@@ -441,7 +443,8 @@ fn in_topic(chat_id: i64, topic: i64, name: &str) -> serde_json::Value {
 async fn telegram_setup_confirms_a_finished_setup(app: Application) -> laravel::Result<()> {
     let _http = telegram_replies(json!([
         in_topic(-1001234, 7, "Heartbeat"),
-        in_topic(-1001234, 8, "Alerts")
+        in_topic(-1001234, 8, "Alerts"),
+        in_topic(-1001234, 9, "Billing")
     ]));
     feature::fake(features::telegram, true);
     feature::fake(features::ops_telegram, true);
@@ -450,7 +453,7 @@ async fn telegram_setup_confirms_a_finished_setup(app: Application) -> laravel::
         .await
         .assert_successful()
         .assert_output_contains("✓ The token belongs to @paperless_ops_bot")
-        .assert_output_contains("✓ Topics: Heartbeat is 7, Alerts is 8")
+        .assert_output_contains("✓ Topics: Heartbeat is 7, Alerts is 8, Billing is 9")
         .assert_output_contains("✓ .env has the bot and these ids")
         .assert_error_output_contains("All set. Run `laravel ops:test`")
         .assert_output_missing("✗");
@@ -468,10 +471,10 @@ async fn telegram_setup_says_what_is_missing_and_what_to_paste(app: Application)
     app.command("telegram:setup")
         .await
         .assert_successful()
-        .assert_output_contains("✗ Alerts topic")
-        .assert_output_contains("Send /start@paperless_ops_bot inside the Alerts topic")
+        .assert_output_contains("✗ Alerts and Billing topics")
+        .assert_output_contains("Send /start@paperless_ops_bot inside the Alerts and Billing topics")
         .assert_output_contains(
-            "TELEGRAM_BOT_USERNAME=paperless_ops_bot\nTELEGRAM_OPS_CHAT_ID=-1009999\nTELEGRAM_HEARTBEAT_TOPIC_ID=3\nTELEGRAM_ALERTS_TOPIC_ID=\n",
+            "TELEGRAM_BOT_USERNAME=paperless_ops_bot\nTELEGRAM_OPS_CHAT_ID=-1009999\nTELEGRAM_HEARTBEAT_TOPIC_ID=3\nTELEGRAM_ALERTS_TOPIC_ID=\nTELEGRAM_BILLING_TOPIC_ID=\n",
         )
         .assert_output_contains("✗ The `telegram` feature")
         .assert_output_contains("Run `laravel feature:enable ops_telegram`")
@@ -488,7 +491,9 @@ async fn telegram_setup_explains_how_to_reach_the_bot(app: Application) -> larav
         .await
         .assert_successful()
         .assert_output_contains("✗ Ops group")
-        .assert_output_contains("Send /start@paperless_ops_bot inside the Heartbeat topic");
+        .assert_output_contains(
+            "Send /start@paperless_ops_bot inside each of the Heartbeat, Alerts and Billing topics",
+        );
 
     Ok(())
 }

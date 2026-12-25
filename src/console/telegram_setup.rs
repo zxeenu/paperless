@@ -60,10 +60,10 @@ async fn telegram_setup(console: &mut Console) -> laravel::Result<u8> {
     else {
         missing(console, "Ops group");
         console.line("  1. Create a group in Telegram, for example \"Paperless ops\".");
-        console.line("  2. In its settings, switch on Topics, and add the topics Heartbeat and Alerts.");
+        console.line("  2. In its settings, switch on Topics, and add the topics Heartbeat, Alerts and Billing.");
         console.line(format!("  3. Add @{bot} to the group as a member."));
         console.line(format!(
-            "  4. Send /start@{bot} inside the Heartbeat topic and inside the Alerts topic, then run this again."
+            "  4. Send /start@{bot} inside each of the Heartbeat, Alerts and Billing topics, then run this again."
         ));
         console.line(format!(
             "  Bots in groups only see commands addressed to them, so a plain mention of @{bot} won't show up."
@@ -72,35 +72,42 @@ async fn telegram_setup(console: &mut Console) -> laravel::Result<u8> {
     };
     done(console, &format!("@{bot} is in {} ({id})", group.title));
 
-    let heartbeat = topic_named(group, "heartbeat", telegram.heartbeat_topic_id);
-    let alerts = topic_named(group, "alert", telegram.alerts_topic_id);
+    let topics: Vec<(&str, Option<i64>, Option<i64>)> = [
+        ("Heartbeat", "heartbeat", telegram.heartbeat_topic_id),
+        ("Alerts", "alert", telegram.alerts_topic_id),
+        ("Billing", "billing", telegram.billing_topic_id),
+    ]
+    .into_iter()
+    .map(|(name, word, configured)| (name, topic_named(group, word, configured), configured))
+    .collect();
+    let wanted: Vec<&str> = topics
+        .iter()
+        .filter(|(_, topic, _)| topic.is_none())
+        .map(|(name, _, _)| *name)
+        .collect();
     if !group.has_topics {
         missing(console, "Topics");
         console.line(format!(
-            "  Switch on Topics in {}'s settings, add Heartbeat and Alerts, then send /start@{bot} inside each and run this again.",
+            "  Switch on Topics in {}'s settings, add Heartbeat, Alerts and Billing, then send /start@{bot} inside each and run this again.",
             group.title
         ));
-    } else if heartbeat.is_none() || alerts.is_none() {
-        let wanted: Vec<&str> = [("Heartbeat", heartbeat), ("Alerts", alerts)]
-            .into_iter()
-            .filter(|(_, topic)| topic.is_none())
-            .map(|(name, _)| name)
-            .collect();
-        let topics = if wanted.len() > 1 { "topics" } else { "topic" };
-        let wanted = wanted.join(" and ");
-        missing(console, &format!("{wanted} {topics}"));
+    } else if !wanted.is_empty() {
+        let noun = if wanted.len() > 1 { "topics" } else { "topic" };
+        let wanted = match wanted.split_last() {
+            Some((last, [])) => last.to_string(),
+            Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
+            None => String::new(),
+        };
+        missing(console, &format!("{wanted} {noun}"));
         console.line(format!(
-            "  Send /start@{bot} inside the {wanted} {topics} (not General), then run this again. Left empty, messages go to General."
+            "  Send /start@{bot} inside the {wanted} {noun} (not General), then run this again. Left empty, messages go to General."
         ));
     } else {
-        done(
-            console,
-            &format!(
-                "Topics: Heartbeat is {}, Alerts is {}",
-                optional(heartbeat),
-                optional(alerts)
-            ),
-        );
+        let found: Vec<String> = topics
+            .iter()
+            .map(|(name, topic, _)| format!("{name} is {}", optional(*topic)))
+            .collect();
+        done(console, &format!("Topics: {}", found.join(", ")));
     }
 
     let configured_username = telegram
@@ -109,8 +116,7 @@ async fn telegram_setup(console: &mut Console) -> laravel::Result<u8> {
         .map(|name| name.trim().trim_start_matches('@').to_lowercase());
     let matches = configured_username.as_deref() == Some(bot.to_lowercase().as_str())
         && configured_chat == Some(id.to_string().as_str())
-        && telegram.heartbeat_topic_id == heartbeat
-        && telegram.alerts_topic_id == alerts;
+        && topics.iter().all(|(_, topic, configured)| topic == configured);
     if matches {
         done(console, ".env has the bot and these ids");
     } else {
@@ -119,8 +125,13 @@ async fn telegram_setup(console: &mut Console) -> laravel::Result<u8> {
         console.line("");
         console.line(format!("TELEGRAM_BOT_USERNAME={bot}"));
         console.line(format!("TELEGRAM_OPS_CHAT_ID={id}"));
-        console.line(format!("TELEGRAM_HEARTBEAT_TOPIC_ID={}", optional(heartbeat)));
-        console.line(format!("TELEGRAM_ALERTS_TOPIC_ID={}", optional(alerts)));
+        for (name, topic, _) in &topics {
+            console.line(format!(
+                "TELEGRAM_{}_TOPIC_ID={}",
+                name.to_uppercase(),
+                optional(*topic)
+            ));
+        }
         console.line("");
         console.line("  On the server, apply them with `docker compose up -d`.");
     }
@@ -142,7 +153,7 @@ async fn telegram_setup(console: &mut Console) -> laravel::Result<u8> {
         }
     }
 
-    if matches && switched_on && heartbeat.is_some() && alerts.is_some() {
+    if matches && switched_on && topics.iter().all(|(_, topic, _)| topic.is_some()) {
         console.success(format!(
             "All set. Run `{}` to send the heartbeat and a test alert.",
             app_command("ops:test")
