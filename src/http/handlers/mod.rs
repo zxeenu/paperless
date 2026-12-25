@@ -22,6 +22,8 @@ pub mod notifications;
 pub mod organization;
 pub mod organization_aliases;
 pub mod organization_configs;
+pub mod organization_invoice_payments;
+pub mod organization_invoices;
 pub mod organization_logo;
 pub mod organization_notification_previews;
 pub mod organization_notification_settings;

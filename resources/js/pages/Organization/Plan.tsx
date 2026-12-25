@@ -26,6 +26,8 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import FileDropZone from "@/components/FileDropZone";
 import {
+    ChargeLines,
+    InvoiceStatusBadge,
     OrderDescription,
     OrderStatusBadge,
     PaymentLines,
@@ -44,6 +46,9 @@ import type { components } from "@/types/api";
 type PageProps = components["schemas"]["OrganizationPlanPageProps"];
 type PlanOption = PageProps["plans"][number];
 type Order = PageProps["orders"][number];
+type Invoice = PageProps["invoices"][number];
+/** What a transfer slip pays: a request awaiting payment, or an open invoice. */
+type Payable = { kind: "order"; order: Order } | { kind: "invoice"; invoice: Invoice };
 
 const visit = { preserveScroll: true };
 
@@ -417,40 +422,53 @@ function PacksForm({ packs, disabled }: { packs: PageProps["packs"]; disabled: b
 const SLIP_TYPES = ["application/pdf", "image/png", "image/jpeg"];
 const MAX_SLIP_BYTES = 10 * 1024 * 1024;
 
-/** Whether the organization may send a slip for `order`: payment is due and none waits. */
-function canPay(order: Order) {
+/** Whether a slip may be sent: payment is due and none waits. */
+function canPay(due: boolean, payments: Order["payments"]) {
     return (
-        order.status === "awaiting_payment" &&
-        !order.payments.some(
+        due &&
+        !payments.some(
             (payment) => payment.status === "uploading" || payment.status === "in_review",
         )
     );
 }
 
 /** Asks for somewhere to upload the slip, then sends it straight to storage. */
-async function uploadSlip(order: Order, file: File, reference: string) {
+async function uploadSlip(payable: Payable, file: File, reference: string) {
     // Checked here for a quick answer; the server checks the file's contents either way.
     if (!SLIP_TYPES.includes(file.type) || file.size === 0 || file.size > MAX_SLIP_BYTES) {
         throw new Error(i18n.t("billing:slipMustBe"));
     }
 
-    const { data: upload, error } = await api.POST("/organization/orders/{order}/payments", {
-        params: { path: { order: order.id } },
-        headers: JSON_HEADERS,
-        body: { content_type: file.type, size_bytes: file.size, filename: file.name, reference },
-    });
+    const body = {
+        content_type: file.type,
+        size_bytes: file.size,
+        filename: file.name,
+        reference,
+    };
+    const { data: upload, error } =
+        payable.kind === "order"
+            ? await api.POST("/organization/orders/{order}/payments", {
+                  params: { path: { order: payable.order.id } },
+                  headers: JSON_HEADERS,
+                  body,
+              })
+            : await api.POST("/organization/invoices/{invoice}/payments", {
+                  params: { path: { invoice: payable.invoice.id } },
+                  headers: JSON_HEADERS,
+                  body,
+              });
     if (error || !upload) throw new Error(errorMessage(error, i18n.t("billing:slipFailed")));
 
     await putToStorage(upload, file, (status) => i18n.t("billing:storageUploadFailed", { status }));
 }
 
-/** Sends a request's transfer slip, then waits for the server to check it. */
-function SlipForm({ order, onDone }: { order: Order; onDone: () => void }) {
+/** Sends a transfer slip for a request or an invoice, then waits for the server to check it. */
+function SlipForm({ payable, onDone }: { payable: Payable; onDone: () => void }) {
     const { t } = useTranslation("billing");
     const [reference, setReference] = useState("");
     const { state, error, notice, setError, start, listener } = useProcessedUpload({
         event: ".PaymentSlipProcessed",
-        send: (file) => uploadSlip(order, file, reference.trim()),
+        send: (file) => uploadSlip(payable, file, reference.trim()),
         failed: t("slipFailed"),
         onSaved: () => router.reload({ onSuccess: onDone }),
         rejected: t("slipRejected"),
@@ -461,8 +479,14 @@ function SlipForm({ order, onDone }: { order: Order; onDone: () => void }) {
     return (
         <Stack gap="md">
             {listener}
-            <Text size="sm">
-                <OrderDescription order={order} />: {order.amount}
+            <Text size="sm" component="div">
+                {payable.kind === "order" ? (
+                    <>
+                        <OrderDescription order={payable.order} />: {payable.order.total}
+                    </>
+                ) : (
+                    `${payable.invoice.number}: ${payable.invoice.total}`
+                )}
             </Text>
             <TextInput
                 label={t("reference")}
@@ -587,6 +611,12 @@ function Requests({ orders, onPay }: { orders: Order[]; onPay: (order: Order) =>
                                         {t("adjustedFrom", { amount: order.original_amount })}
                                     </Text>
                                 )}
+                                <ChargeLines tax={order.tax} total={order.total} />
+                                {order.invoice_number && (
+                                    <Text size="xs" c="dimmed">
+                                        {t("onInvoice", { number: order.invoice_number })}
+                                    </Text>
+                                )}
                             </Table.Td>
                             <Table.Td>
                                 <Stack gap={4} align="flex-start">
@@ -600,7 +630,7 @@ function Requests({ orders, onPay }: { orders: Order[]; onPay: (order: Order) =>
                                 </Stack>
                             </Table.Td>
                             <Table.Td>
-                                {canPay(order) && (
+                                {canPay(order.status === "awaiting_payment", order.payments) && (
                                     <Button size="xs" variant="light" onClick={() => onPay(order)}>
                                         {t("uploadSlip")}
                                     </Button>
@@ -624,6 +654,95 @@ function Requests({ orders, onPay }: { orders: Order[]; onPay: (order: Order) =>
     );
 }
 
+function Invoices({ invoices, onPay }: { invoices: Invoice[]; onPay: (invoice: Invoice) => void }) {
+    const { t } = useTranslation("billing");
+
+    if (invoices.length === 0)
+        return (
+            <Text size="sm" c="dimmed">
+                {t("noInvoices")}
+            </Text>
+        );
+
+    return (
+        <Table.ScrollContainer minWidth={640}>
+            <Table verticalSpacing="sm">
+                <Table.Thead>
+                    <Table.Tr>
+                        <Table.Th>{t("invoice")}</Table.Th>
+                        <Table.Th>{t("what")}</Table.Th>
+                        <Table.Th>{t("total")}</Table.Th>
+                        <Table.Th>{t("status")}</Table.Th>
+                        <Table.Th />
+                    </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                    {invoices.map((invoice) => (
+                        <Table.Tr key={invoice.id}>
+                            <Table.Td>
+                                <Text size="sm" fw={500} style={{ whiteSpace: "nowrap" }}>
+                                    {invoice.number}
+                                </Text>
+                                <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                                    {t("issuedOn", { date: formatDate(invoice.issued_at) })}
+                                </Text>
+                            </Table.Td>
+                            <Table.Td>
+                                <Stack gap={0}>
+                                    {invoice.lines.map((line) => (
+                                        <Text key={line.order_id} size="sm">
+                                            {line.description}: {line.amount}
+                                        </Text>
+                                    ))}
+                                </Stack>
+                                <Text size="xs" c="dimmed">
+                                    {t("periodDates", {
+                                        from: formatDate(invoice.period_starts_at),
+                                        to: formatDate(invoice.period_ends_at),
+                                    })}
+                                </Text>
+                            </Table.Td>
+                            <Table.Td>
+                                <Text size="sm" style={{ whiteSpace: "nowrap" }}>
+                                    {invoice.subtotal}
+                                </Text>
+                                <ChargeLines tax={invoice.tax} total={invoice.total} />
+                            </Table.Td>
+                            <Table.Td>
+                                <Stack gap={4} align="flex-start">
+                                    <InvoiceStatusBadge invoice={invoice} />
+                                    {invoice.status === "open" && (
+                                        <Text size="xs" c="dimmed">
+                                            {t("dueOn", { date: formatDate(invoice.due_at) })}
+                                        </Text>
+                                    )}
+                                    {invoice.reason && (
+                                        <Text size="xs" c="dimmed">
+                                            {t("reason", { reason: invoice.reason })}
+                                        </Text>
+                                    )}
+                                    <PaymentLines payments={invoice.payments} />
+                                </Stack>
+                            </Table.Td>
+                            <Table.Td>
+                                {canPay(invoice.status === "open", invoice.payments) && (
+                                    <Button
+                                        size="xs"
+                                        variant="light"
+                                        onClick={() => onPay(invoice)}
+                                    >
+                                        {t("uploadSlip")}
+                                    </Button>
+                                )}
+                            </Table.Td>
+                        </Table.Tr>
+                    ))}
+                </Table.Tbody>
+            </Table>
+        </Table.ScrollContainer>
+    );
+}
+
 /** The organization's plan and usage, and its requests for another plan or for more workflows. */
 export default function OrganizationPlan({
     term,
@@ -634,12 +753,17 @@ export default function OrganizationPlan({
     plan_request_open: planRequestOpen,
     top_up_request_open: topUpRequestOpen,
     bank_details,
+    invoices,
+    tax,
 }: PageProps) {
     const { t } = useTranslation("billing");
     const typeLabel = useWorkflowType();
     const [choosing, setChoosing] = useState<PlanOption | null>(null);
-    const [paying, setPaying] = useState<Order | null>(null);
-    const awaiting = orders.filter((order) => order.status === "awaiting_payment");
+    const [paying, setPaying] = useState<Payable | null>(null);
+    const due = [
+        ...orders.filter((order) => order.status === "awaiting_payment"),
+        ...invoices.filter((invoice) => invoice.status === "open"),
+    ];
     const intervals = (["month", "year"] as const).filter((interval) =>
         plans.some((plan) => plan.interval === interval),
     );
@@ -731,7 +855,14 @@ export default function OrganizationPlan({
             </Section>
 
             {plans.length > 0 && (
-                <Section title={t("changePlan")} description={t("changePlanDescription")}>
+                <Section
+                    title={t("changePlan")}
+                    description={
+                        tax
+                            ? `${t("changePlanDescription")} ${t("pricesBeforeTax", { name: tax.name, rate: tax.rate })}`
+                            : t("changePlanDescription")
+                    }
+                >
                     {planRequestOpen && (
                         <Alert variant="light" color="blue" p="xs">
                             {t("planRequestOpen")}
@@ -774,13 +905,13 @@ export default function OrganizationPlan({
             )}
 
             <Section title={t("requests")}>
-                {awaiting.length > 0 && (
+                {due.length > 0 && (
                     <Alert variant="light" color="orange" title={t("paymentDue")}>
                         <Stack gap="xs">
                             <Text size="sm">
                                 {bank_details
                                     ? t("paymentDueBody", {
-                                          amount: awaiting.map((order) => order.amount).join(", "),
+                                          amount: due.map((charge) => charge.total).join(", "),
                                       })
                                     : t("noBankDetails")}
                             </Text>
@@ -792,11 +923,20 @@ export default function OrganizationPlan({
                         </Stack>
                     </Alert>
                 )}
-                <Requests orders={orders} onPay={setPaying} />
+                <Requests orders={orders} onPay={(order) => setPaying({ kind: "order", order })} />
             </Section>
 
+            {invoices.length > 0 && (
+                <Section title={t("invoices")} description={t("invoicesDescription")}>
+                    <Invoices
+                        invoices={invoices}
+                        onPay={(invoice) => setPaying({ kind: "invoice", invoice })}
+                    />
+                </Section>
+            )}
+
             <Modal opened={paying !== null} onClose={() => setPaying(null)} title={t("slipTitle")}>
-                {paying && <SlipForm order={paying} onDone={() => setPaying(null)} />}
+                {paying && <SlipForm payable={paying} onDone={() => setPaying(null)} />}
             </Modal>
 
             <Modal

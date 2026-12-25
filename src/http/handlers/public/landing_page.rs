@@ -1,10 +1,10 @@
 use super::login_page;
 use crate::billing;
 use crate::config::domains::Domains;
-use crate::http::handlers::organization::plan_page::WorkflowLimit;
+use crate::http::handlers::organization::plan_page::{TaxNote, WorkflowLimit};
 use crate::http::handlers::registration::RegistrationStep;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
-use crate::models::{DynamicPlatformConfig, Plan, PlanInterval};
+use crate::models::{DynamicPlatformConfig, Plan, PlanInterval, TaxCategory};
 use crate::registration::registration_open;
 use laravel::config::Section;
 use laravel::inertia;
@@ -26,6 +26,8 @@ pub struct LandingPageProps {
     pub registering: Option<RegistrationStep>,
     /// The plans on offer, cheapest first; empty while billing is off.
     pub plans: Vec<LandingPlan>,
+    /// The tax added to prices in the Maldives, when the platform charges tax.
+    pub tax: Option<TaxNote>,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -89,6 +91,16 @@ pub async fn props(request: &Request) -> laravel::Result<LandingPageProps> {
         verifying: false,
         registering: None,
         plans: plans().await?,
+        tax: billing::tax::rate_in(
+            billing::tax::DEFAULT_REGION,
+            TaxCategory::General,
+            laravel::now().timestamp(),
+        )
+        .await?
+        .map(|rate| TaxNote {
+            name: rate.name,
+            rate: rate.rate,
+        }),
     })
 }
 

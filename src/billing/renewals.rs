@@ -157,7 +157,7 @@ async fn record_renewal(
     starts_at: Timestamp,
 ) -> laravel::Result<Order> {
     let starts = starts_at.in_tz(super::TIMEZONE)?.date();
-    let order = create!(Order {
+    let mut order = create!(Order {
         tenant_id: term.tenant_id,
         kind: OrderKind::Plan,
         status: status,
@@ -186,6 +186,9 @@ async fn record_renewal(
         currency: price.currency,
     })
     .await?;
+    if status == OrderStatus::AwaitingPayment {
+        super::orders::apply_tax(&mut order).await?;
+    }
 
     Ok(order)
 }

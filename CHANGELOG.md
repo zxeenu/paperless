@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Taxes and monthly invoices (design §9): `tax_rates` (seeded with Maldives GST 8% and T-GST 17%), `tenants.region` and `tenants.tax_category`, the **Charge tax** platform setting (off), tax on requests paid directly (`orders.tax_name`, `tax_rate`, `tax_minor`), `invoices` and `invoice_lines` with `orders.invoice_id` and `payments.invoice_id` (`payments.order_id` now nullable), issued on the 1st by `RenewTerms`. Routes: `GET`/`POST /platform/tax-rates`, `POST /platform/invoices/{invoice}/settlement`, `POST /platform/tenants/{tenant}/invoices`, `POST /platform/invoice-runs` (local and testing only), `POST /organization/invoices/{invoice}/payments`; `region` and `tax_category` on `PATCH /platform/tenants/{tenant}`; `tax` on the landing and Plan page props. Tests in `tests/billing_invoices.rs`. Pre-live: rerun `migrate:fresh`.
 - End term (local) on the platform Organizations page: `POST /platform/tenants/{tenant}/term-end` ends a term now or in a few days to try renewals, in the local and testing environments only (`404` elsewhere; `can_end_terms` prop).
 - Renewals: `renewal_payment` and `renewal_price_minor` on `subscriptions` (changed in place), `billing::renewals` (handover order: scheduled plan, automatic renewal billed monthly / paid ahead / waived, free), the hourly `RenewTerms` job, `PUT /platform/tenants/{tenant}/renewal`, `starts` (`now` or `term_end`) on `PUT /platform/tenants/{tenant}/plan`, and choosing Free with no decision. Tests in `tests/billing_renewals.rs`. Pre-live: rerun `migrate:fresh`.
 - The organization Plan page says what follows the current term (`next_term` on `TermDetails`, replacing `next_plan_name`): the plan that takes over (scheduled, or the fall back to free), when, its price and limits, and whether today's seats or storage are over them.
@@ -247,6 +248,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `npm run check` failed its translation check on the platform Organizations page's renewal and payment choices: their translation keys are now `labelKey`, which the check doesn't read as interface text.
 - Renewing, or switching to a cheaper plan at the next term, was priced at 0 and the next term never charged: `billing::quote_plan` now prices it at the plan's full price, paid for the next term. Test in `tests/billing_requests.rs`.
 - `backup.sh` treated any failure to read the repository as there being none, logging "No repository yet; creating it" (and alerting with that) when the password or keys were wrong. It now creates one only when restic says there is none (exit code 10), and otherwise fails saying whether the password or the keys are at fault. Found rehearsing a backup and restore locally, whose steps `infra/dev/README.md` now gives (`.env.rehearsal`, ignored by git).
 - Avatars with initials were a pale grey circle that vanished against the light header; they now default to the brand colour (`Avatar` in `theme.ts`), as the profile page already had it.

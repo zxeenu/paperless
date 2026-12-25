@@ -74,6 +74,13 @@ pub struct Order {
     /// The reviewer's amount, when they changed it.
     pub adjusted_amount_minor: Option<i64>,
     pub currency: Currency,
+    /// The tax on a request paid for directly, as charged: its name and rate, and the amount.
+    pub tax_name: Option<String>,
+    pub tax_rate: Option<String>,
+    #[default]
+    pub tax_minor: i64,
+    /// The invoice that bills it, when it's billed monthly.
+    pub invoice_id: Option<uuid::Uuid>,
     /// From whoever asked.
     pub note: Option<String>,
     /// The reviewer's reason.
@@ -97,6 +104,15 @@ impl Order {
     /// What it costs: the reviewer's amount if they set one, else as worked out.
     pub fn amount(&self) -> Money {
         Money::new(self.adjusted_amount_minor.unwrap_or(self.amount_minor), self.currency)
+    }
+
+    pub fn tax(&self) -> Money {
+        Money::new(self.tax_minor, self.currency)
+    }
+
+    /// What's paid for it directly: the amount and its tax.
+    pub fn total(&self) -> Money {
+        Money::new(self.amount().minor + self.tax_minor, self.currency)
     }
 }
 

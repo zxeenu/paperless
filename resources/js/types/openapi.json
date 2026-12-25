@@ -7336,6 +7336,154 @@
                 }
             }
         },
+        "/organization/invoices/{invoice}/payments": {
+            "post": {
+                "operationId": "organizationInvoicePayments.storeAction.handler",
+                "tags": ["StoreAction"],
+                "parameters": [
+                    {
+                        "name": "invoice",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StorePaymentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UploadResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/organization/logo": {
             "delete": {
                 "operationId": "organizationLogo.destroyAction.handler",
@@ -10773,6 +10921,262 @@
                         }
                     }
                 ],
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/invoice-runs": {
+            "post": {
+                "operationId": "platform.invoiceRuns.storeAction.handler",
+                "tags": ["StoreAction"],
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/invoices/{invoice}/settlement": {
+            "post": {
+                "operationId": "platform.invoiceSettlements.storeAction.handler",
+                "tags": ["StoreAction"],
+                "parameters": [
+                    {
+                        "name": "invoice",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SettleInvoiceRequest"
+                            }
+                        }
+                    }
+                },
                 "responses": {
                     "400": {
                         "description": "The request failed.",
@@ -15451,6 +15855,260 @@
                 }
             }
         },
+        "/platform/tax-rates": {
+            "get": {
+                "operationId": "taxRatesPage.handler",
+                "tags": ["TaxRatesPage"],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlatformTaxRatesPageProps"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "platform.taxRates.storeAction.handler",
+                "tags": ["StoreAction"],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreTaxRateRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/platform/tenants": {
             "get": {
                 "operationId": "platform.tenants.indexPage.handler",
@@ -16430,6 +17088,134 @@
                         }
                     }
                 },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/tenants/{tenant}/invoices": {
+            "post": {
+                "operationId": "platform.tenantInvoices.storeAction.handler",
+                "tags": ["StoreAction"],
+                "parameters": [
+                    {
+                        "name": "tenant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
                 "responses": {
                     "400": {
                         "description": "The request failed.",
@@ -30528,6 +31314,19 @@
                 },
                 "required": ["role_id"]
             },
+            "BillingTenantOption": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "name"]
+            },
             "CancellationRequest": {
                 "type": "object",
                 "properties": {
@@ -32382,6 +33181,114 @@
                 ],
                 "description": "What accepting an invitation gives besides membership."
             },
+            "InvoiceLineSummary": {
+                "type": "object",
+                "properties": {
+                    "order_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The request it bills."
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "amount": {
+                        "type": "string"
+                    }
+                },
+                "required": ["order_id", "description", "amount"]
+            },
+            "InvoiceStatus": {
+                "oneOf": [
+                    {
+                        "type": "string",
+                        "enum": ["open", "paid"]
+                    },
+                    {
+                        "type": "string",
+                        "const": "void",
+                        "description": "Cancelled by a platform admin, with a reason; what it billed is waived."
+                    }
+                ]
+            },
+            "InvoiceSummary": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "number": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/InvoiceStatus"
+                    },
+                    "overdue": {
+                        "type": "boolean",
+                        "description": "Open past its due date."
+                    },
+                    "period_starts_at": {
+                        "type": "string"
+                    },
+                    "period_ends_at": {
+                        "type": "string"
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InvoiceLineSummary"
+                        }
+                    },
+                    "subtotal": {
+                        "type": "string"
+                    },
+                    "tax": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/TaxSummary"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "total": {
+                        "type": "string"
+                    },
+                    "issued_at": {
+                        "type": "string"
+                    },
+                    "due_at": {
+                        "type": "string"
+                    },
+                    "reason": {
+                        "type": ["string", "null"],
+                        "description": "Why it was voided."
+                    },
+                    "payments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PaymentSummary"
+                        },
+                        "description": "Its payments, latest first."
+                    }
+                },
+                "required": [
+                    "id",
+                    "number",
+                    "status",
+                    "overdue",
+                    "period_starts_at",
+                    "period_ends_at",
+                    "lines",
+                    "subtotal",
+                    "total",
+                    "issued_at",
+                    "due_at",
+                    "payments"
+                ]
+            },
             "LandingPageProps": {
                 "type": "object",
                 "properties": {
@@ -32418,6 +33325,17 @@
                             "$ref": "#/components/schemas/LandingPlan"
                         },
                         "description": "The plans on offer, cheapest first; empty while billing is off."
+                    },
+                    "tax": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/TaxNote"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "The tax added to prices in the Maldives, when the platform charges tax."
                     }
                 },
                 "required": ["demo_url", "registration_open", "verifying", "plans"]
@@ -33506,6 +34424,25 @@
                         "type": ["string", "null"],
                         "description": "As worked out when asked for, when the reviewer changed it."
                     },
+                    "tax": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/TaxSummary"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "The tax on it, when it's paid for directly and taxed."
+                    },
+                    "total": {
+                        "type": "string",
+                        "description": "What's paid for it directly: the amount and its tax."
+                    },
+                    "invoice_number": {
+                        "type": ["string", "null"],
+                        "description": "The invoice that bills it, when it's billed monthly."
+                    },
                     "note": {
                         "type": ["string", "null"]
                     },
@@ -33527,7 +34464,16 @@
                         "description": "Its payments, latest first."
                     }
                 },
-                "required": ["id", "kind", "status", "lines", "amount", "created_at", "payments"],
+                "required": [
+                    "id",
+                    "kind",
+                    "status",
+                    "lines",
+                    "amount",
+                    "total",
+                    "created_at",
+                    "payments"
+                ],
                 "description": "A request and what was decided."
             },
             "OrganizationAlert": {
@@ -34121,6 +35067,24 @@
                     "bank_details": {
                         "type": ["string", "null"],
                         "description": "How to pay by bank transfer, as the platform wrote it, for requests awaiting payment."
+                    },
+                    "invoices": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InvoiceSummary"
+                        },
+                        "description": "Its invoices, latest first."
+                    },
+                    "tax": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/TaxNote"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "The tax added to its prices, when the platform charges tax."
                     }
                 },
                 "required": [
@@ -34131,7 +35095,8 @@
                     "packs",
                     "orders",
                     "plan_request_open",
-                    "top_up_request_open"
+                    "top_up_request_open",
+                    "invoices"
                 ]
             },
             "OrganizationStats": {
@@ -34488,7 +35453,7 @@
                     }
                 },
                 "required": ["id", "provider", "status", "amount", "created_at"],
-                "description": "A try at paying for a request."
+                "description": "A try at paying for a request or an invoice."
             },
             "PendingSignature": {
                 "type": "object",
@@ -35029,9 +35994,39 @@
                             "$ref": "#/components/schemas/PlatformOrder"
                         },
                         "description": "The latest decided or withdrawn."
+                    },
+                    "invoices": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PlatformInvoice"
+                        },
+                        "description": "Open invoices, soonest due first, then the latest settled."
+                    },
+                    "tenant_options": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/BillingTenantOption"
+                        },
+                        "description": "Every organization, by name, to issue an invoice to now."
+                    },
+                    "default_plan_id": {
+                        "type": ["string", "null"],
+                        "format": "uuid",
+                        "description": "The plan organizations fall back to, for dropping one to it."
+                    },
+                    "can_issue_invoices": {
+                        "type": "boolean",
+                        "description": "Whether every organization's invoices can be issued at once: locally only."
                     }
                 },
-                "required": ["title", "open", "decided"]
+                "required": [
+                    "title",
+                    "open",
+                    "decided",
+                    "invoices",
+                    "tenant_options",
+                    "can_issue_invoices"
+                ]
             },
             "PlatformFeaturesPageProps": {
                 "type": "object",
@@ -35252,6 +36247,93 @@
                     }
                 },
                 "required": ["tenant_id"]
+            },
+            "PlatformInvoice": {
+                "type": "object",
+                "properties": {
+                    "tenant_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "tenant_name": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "number": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/InvoiceStatus"
+                    },
+                    "overdue": {
+                        "type": "boolean",
+                        "description": "Open past its due date."
+                    },
+                    "period_starts_at": {
+                        "type": "string"
+                    },
+                    "period_ends_at": {
+                        "type": "string"
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InvoiceLineSummary"
+                        }
+                    },
+                    "subtotal": {
+                        "type": "string"
+                    },
+                    "tax": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/TaxSummary"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "total": {
+                        "type": "string"
+                    },
+                    "issued_at": {
+                        "type": "string"
+                    },
+                    "due_at": {
+                        "type": "string"
+                    },
+                    "reason": {
+                        "type": ["string", "null"],
+                        "description": "Why it was voided."
+                    },
+                    "payments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PaymentSummary"
+                        },
+                        "description": "Its payments, latest first."
+                    }
+                },
+                "required": [
+                    "tenant_id",
+                    "tenant_name",
+                    "id",
+                    "number",
+                    "status",
+                    "overdue",
+                    "period_starts_at",
+                    "period_ends_at",
+                    "lines",
+                    "subtotal",
+                    "total",
+                    "issued_at",
+                    "due_at",
+                    "payments"
+                ]
             },
             "PlatformLanguagesPageProps": {
                 "type": "object",
@@ -35635,6 +36717,25 @@
                         "type": ["string", "null"],
                         "description": "As worked out when asked for, when the reviewer changed it."
                     },
+                    "tax": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/TaxSummary"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "The tax on it, when it's paid for directly and taxed."
+                    },
+                    "total": {
+                        "type": "string",
+                        "description": "What's paid for it directly: the amount and its tax."
+                    },
+                    "invoice_number": {
+                        "type": ["string", "null"],
+                        "description": "The invoice that bills it, when it's billed monthly."
+                    },
                     "note": {
                         "type": ["string", "null"]
                     },
@@ -35664,6 +36765,7 @@
                     "status",
                     "lines",
                     "amount",
+                    "total",
                     "created_at",
                     "payments"
                 ],
@@ -35734,6 +36836,32 @@
                 },
                 "required": ["title", "configs", "organization_configs", "across_organizations"]
             },
+            "PlatformTaxRatesPageProps": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "charges_tax": {
+                        "type": "boolean",
+                        "description": "Whether charges carry tax (the Charge tax setting)."
+                    },
+                    "rates": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TaxRateItem"
+                        },
+                        "description": "By region and category, the latest first."
+                    },
+                    "categories": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TaxCategoryOption"
+                        }
+                    }
+                },
+                "required": ["title", "charges_tax", "rates", "categories"]
+            },
             "PlatformTenantFeature": {
                 "type": "object",
                 "properties": {
@@ -35778,6 +36906,13 @@
                     },
                     "domain": {
                         "type": "string"
+                    },
+                    "region": {
+                        "type": "string",
+                        "description": "Where it's taxed, and as what."
+                    },
+                    "tax_category": {
+                        "$ref": "#/components/schemas/TaxCategory"
                     },
                     "logo_url": {
                         "type": ["string", "null"],
@@ -35836,6 +36971,8 @@
                     "name",
                     "slug",
                     "domain",
+                    "region",
+                    "tax_category",
                     "member_count",
                     "invitations",
                     "has_documents",
@@ -35951,6 +37088,13 @@
                             "$ref": "#/components/schemas/PlanOption2"
                         },
                         "description": "The plans an organization may be moved to, Unlimited included."
+                    },
+                    "tax_regions": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "The regions Platform → Taxes has rates for."
                     }
                 },
                 "required": [
@@ -35960,7 +37104,8 @@
                     "filters",
                     "tenant_options",
                     "permission_options",
-                    "plan_options"
+                    "plan_options",
+                    "tax_regions"
                 ]
             },
             "PlatformTenantsQuery": {
@@ -37433,6 +38578,20 @@
                 },
                 "required": ["name", "email", "timezones"]
             },
+            "SettleInvoiceRequest": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "$ref": "#/components/schemas/InvoiceStatus",
+                        "description": "`paid` or `void`."
+                    },
+                    "reason": {
+                        "type": ["string", "null"],
+                        "description": "Required to void; the organization sees it."
+                    }
+                },
+                "required": ["status"]
+            },
             "SharedPageProps": {
                 "type": "object",
                 "properties": {
@@ -38166,6 +39325,31 @@
                 },
                 "required": ["name"]
             },
+            "StoreTaxRateRequest": {
+                "type": "object",
+                "properties": {
+                    "region": {
+                        "type": "string",
+                        "description": "An ISO 3166 country code, such as `MV`."
+                    },
+                    "category": {
+                        "$ref": "#/components/schemas/TaxCategory"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Shown on charges, such as `GST`."
+                    },
+                    "rate": {
+                        "type": "string",
+                        "description": "A percentage from 0 to 100 with at most two decimals, such as `8` or `8.50`."
+                    },
+                    "starts_on": {
+                        "type": "string",
+                        "description": "The day it takes effect, in Maldives time, such as `2027-01-01`."
+                    }
+                },
+                "required": ["region", "category", "name", "rate", "starts_on"]
+            },
             "StoreTelegramAccountRequest": {
                 "type": "object",
                 "properties": {
@@ -38260,6 +39444,87 @@
                     }
                 },
                 "required": ["subdomain", "domain"]
+            },
+            "TaxCategory": {
+                "type": "string",
+                "enum": ["general", "tourism"],
+                "description": "What kind of organization a tax applies to: most are `general`; tourism businesses pay more."
+            },
+            "TaxCategoryOption": {
+                "type": "object",
+                "properties": {
+                    "value": {
+                        "$ref": "#/components/schemas/TaxCategory"
+                    },
+                    "label": {
+                        "type": "string"
+                    }
+                },
+                "required": ["value", "label"]
+            },
+            "TaxNote": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "rate": {
+                        "type": "string",
+                        "description": "A percentage, such as `8.00`."
+                    }
+                },
+                "required": ["name", "rate"],
+                "description": "The tax an organization's prices carry: prices are shown before it."
+            },
+            "TaxRateItem": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "region": {
+                        "type": "string"
+                    },
+                    "category": {
+                        "$ref": "#/components/schemas/TaxCategory"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "rate": {
+                        "type": "string",
+                        "description": "A percentage, such as `8.00`."
+                    },
+                    "valid_from": {
+                        "type": "string"
+                    },
+                    "valid_until": {
+                        "type": ["string", "null"]
+                    },
+                    "current": {
+                        "type": "boolean",
+                        "description": "In force today."
+                    }
+                },
+                "required": ["id", "region", "category", "name", "rate", "valid_from", "current"]
+            },
+            "TaxSummary": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "rate": {
+                        "type": "string",
+                        "description": "A percentage, such as `8.00`."
+                    },
+                    "amount": {
+                        "type": "string"
+                    }
+                },
+                "required": ["name", "rate", "amount"],
+                "description": "The tax on a charge, as charged."
             },
             "TelegramConnection": {
                 "oneOf": [
@@ -38989,6 +40254,21 @@
                     "domain": {
                         "type": "string",
                         "description": "Changing it moves the organization: members must sign in again on the new host."
+                    },
+                    "region": {
+                        "type": ["string", "null"],
+                        "description": "Where it's taxed: a region Platform → Taxes has rates for. Left out, it's kept."
+                    },
+                    "tax_category": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/TaxCategory"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "As what kind of organization it's taxed. Left out, it's kept."
                     }
                 },
                 "required": ["name", "slug", "domain"]

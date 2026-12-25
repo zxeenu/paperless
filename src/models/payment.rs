@@ -34,7 +34,9 @@ pub enum PaymentStatus {
 pub struct Payment {
     pub id: uuid::Uuid,
     pub tenant_id: uuid::Uuid,
-    pub order_id: uuid::Uuid,
+    /// What it pays: an order, or an invoice.
+    pub order_id: Option<uuid::Uuid>,
+    pub invoice_id: Option<uuid::Uuid>,
     pub provider: PaymentProvider,
     pub status: PaymentStatus,
     pub amount_minor: i64,
@@ -53,7 +55,7 @@ pub struct Payment {
     #[belongs_to]
     pub tenant: BelongsTo<Tenant>,
     #[belongs_to]
-    pub order: BelongsTo<Order>,
+    pub order: BelongsTo<Option<Order>>,
     #[belongs_to]
     pub document: BelongsTo<Option<Document>>,
 }

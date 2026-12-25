@@ -27,7 +27,8 @@
         "legalDocuments": "Legal documents",
         "plans": "Plans",
         "plan": "Plan",
-        "billing": "Billing"
+        "billing": "Billing",
+        "taxes": "Taxes"
     },
     "groups": {
         "workspace": "Workspace",

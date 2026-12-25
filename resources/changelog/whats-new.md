@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Organizations billed monthly get an invoice on the 1st for the month before, with tax, due in 14 days. They can pay it by sending the transfer slip from the Plan page, and see each invoice and where it stands there.
+- Platform admins can set the tax charged in each region on a new Taxes page, choose each organization's region and whether it's a tourism business, and turn tax on once the platform is registered. Prices are shown before tax, with the tax noted.
+- On the Billing page, platform admins see every invoice, with overdue ones marked, and can approve a slip, mark an invoice paid, void it with a reason, drop the organization to the free plan, or issue an invoice straight away.
 - Plans can renew automatically: platform admins choose, per organization, whether a renewal is billed monthly, paid ahead by slip, or free, and at what price. Organizations see how their plan renews on the Plan page, and can switch to Free at the next term without waiting for approval.
 - Platform admins can give a plan from the end of the current term, not only from now.
 - Renewing a plan, or switching to a cheaper one from the next term, now shows and charges the price of that next term.

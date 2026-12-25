@@ -2,8 +2,10 @@
 //! `docs/billing-design.md`.
 
 mod current_plan;
+pub mod invoices;
 mod orders;
 pub mod renewals;
+pub mod tax;
 pub mod usage;
 
 pub use current_plan::CurrentPlan;

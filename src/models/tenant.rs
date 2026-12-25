@@ -9,7 +9,7 @@ use laravel::time::{Timestamp, tz};
 
 use crate::http::handlers::organization_logo;
 use crate::models::permission::allow_with;
-use crate::models::{Document, DocumentKind, DocumentWorkflow, PermissionName, TenantUser, User};
+use crate::models::{Document, DocumentKind, DocumentWorkflow, PermissionName, TaxCategory, TenantUser, User};
 
 #[model]
 pub struct Tenant {
@@ -21,6 +21,12 @@ pub struct Tenant {
     /// An IANA timezone such as `Indian/Maldives`, for showing times as the organization reads
     /// them. Times are stored in UTC.
     pub timezone: String,
+    /// Where it's taxed: an ISO 3166 country code, such as `MV`.
+    #[default]
+    pub region: String,
+    /// As what kind of organization it's taxed.
+    #[default]
+    pub tax_category: TaxCategory,
 
     /// The document holding the organization's logo. Served by `GET /organization/logo`.
     pub logo_document_id: Option<uuid::Uuid>,

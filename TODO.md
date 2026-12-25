@@ -98,7 +98,6 @@ The design is in [`docs/billing-design.md`](docs/billing-design.md); its build o
 - [ ] **Enforce storage and workflows per type** (design §6), with the storage details below. Handlers take `CurrentPlan` and check `plan.limits`, which limits nothing while billing is off. Seats are enforced. Warnings at 80% and 100% are still to do.
 - [ ] **Request notifications** (design §11): organization admins told of decisions, platform admins and the ops group of new requests. A fuller Plan section on the organization's platform page: its usage, history, auto-renew and dropping to free.
 - [ ] **Payment notifications:** tell platform admins and the ops group when a slip arrives, and the organization when it's approved or rejected (design §11). A `PaymentProvider` trait when a second provider (a card gateway) comes; the bank slip and recorded payments don't need one.
-- [ ] **Taxes and monthly invoices** (design §9): `tax_rates` by region and category, each organization's region and tax category, tax on every charge, monthly `invoices` from `active_unpaid` orders paid by slip or marked paid, void, Drop to Free, Issue invoice now.
 - [ ] **Billing reminders and notifications** (design §11).
 - [ ] **Live storage usage, for limit checks.** Members, documents and workflows per month are counted the same way.
     - [ ] Index `documents (tenant_id) INCLUDE (size_bytes)` (`documents_tenant_size`), in the create migration while it isn't live (raw SQL if the schema builder can't say `INCLUDE`).

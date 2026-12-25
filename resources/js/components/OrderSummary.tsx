@@ -8,6 +8,8 @@ type Order = components["schemas"]["OrderSummary"];
 type WorkflowType = components["schemas"]["WorkflowType"];
 type OrderStatus = components["schemas"]["OrderStatus"];
 type Payment = Order["payments"][number];
+type Invoice = components["schemas"]["InvoiceSummary"];
+type Tax = components["schemas"]["TaxSummary"];
 
 const paymentColors: Record<Payment["status"], string> = {
     uploading: "gray",
@@ -24,6 +26,13 @@ const statusColors: Record<OrderStatus, string> = {
     waived: "teal",
     declined: "red",
     cancelled: "gray",
+};
+
+const invoiceColors: Record<Invoice["status"] | "overdue", string> = {
+    open: "orange",
+    overdue: "red",
+    paid: "teal",
+    void: "gray",
 };
 
 /** A workflow type's name. */
@@ -116,5 +125,35 @@ export function PaymentLines({
                 );
             })}
         </Stack>
+    );
+}
+
+/** The tax on a charge and its total, under its amount. */
+export function ChargeLines({ tax, total }: { tax?: Tax | null; total: string }) {
+    const { t } = useTranslation("billing");
+
+    if (!tax) return null;
+
+    return (
+        <>
+            <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                {t("taxLine", { name: tax.name, rate: tax.rate, amount: tax.amount })}
+            </Text>
+            <Text size="xs" fw={500} style={{ whiteSpace: "nowrap" }}>
+                {t("totalLine", { amount: total })}
+            </Text>
+        </>
+    );
+}
+
+/** Where an invoice stands: open ones past their due date show as overdue. */
+export function InvoiceStatusBadge({ invoice }: { invoice: Pick<Invoice, "status" | "overdue"> }) {
+    const { t } = useTranslation("billing");
+    const status = invoice.overdue ? "overdue" : invoice.status;
+
+    return (
+        <Badge variant="light" color={invoiceColors[status]}>
+            {t(`invoiceStatuses.${status}`)}
+        </Badge>
     );
 }

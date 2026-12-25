@@ -223,7 +223,13 @@
         "endTermTitle": "End {{name}}'s term",
         "endTermHint": "For trying renewals locally. Ending the term on {{plan}} now hands it over at once: to the plan scheduled, an automatic renewal, or Free. Ending it in 3 days asks for a pay-ahead renewal, if one is due.",
         "endTermSoon": "End in 3 days",
-        "endTermNow": "End now"
+        "endTermNow": "End now",
+        "taxRegion": "Tax region",
+        "taxRegionHint": "Where it's taxed, from Platform → Taxes.",
+        "taxCategory": "Tax category",
+        "taxCategoryHint": "Tourism businesses pay a higher rate.",
+        "taxGeneral": "General",
+        "taxTourism": "Tourism"
     },
     "log": {
         "everyChangeToIn": "Every change to {{email}}, in every organization."
@@ -441,6 +447,45 @@
         "approvePayment": "Approve payment",
         "rejectSlip": "Reject slip",
         "approvePaymentHint": "The slip shows {{amount}} arrived. The request is marked paid and goes into effect at once.",
-        "rejectSlipHint": "The request stays awaiting payment, and the organization can send another slip."
+        "rejectSlipHint": "The request stays awaiting payment, and the organization can send another slip.",
+        "invoices": "Invoices",
+        "invoicesDescription": "Requests approved to bill monthly are invoiced on the 1st, due 14 days later. Open ones first, soonest due.",
+        "noInvoices": "No invoices yet.",
+        "invoice": "Invoice",
+        "total": "Total",
+        "issueInvoice": "Issue invoice now",
+        "issueInvoiceHint": "Bills the organization now for everything approved to bill monthly that isn't on an invoice yet. Nothing owed, no invoice.",
+        "issueInvoices": "Issue invoices (local)",
+        "issueInvoicesBody": "Bills every organization for everything owed so far, as the 1st would. Only here, to try invoices out.",
+        "issue": "Issue",
+        "markInvoicePaidHint": "Record that {{number}} was paid off the platform. What it billed is marked paid.",
+        "voidInvoice": "Void",
+        "voidInvoiceHint": "Cancels {{number}}. What it billed is waived.",
+        "dropToFree": "Drop to Free",
+        "dropToFreeBody": "{{name}} moves to the free plan now, ending its term. The invoice stays open.",
+        "dropToFreeReason": "{{number}} is overdue.",
+        "approveInvoiceHint": "The slip shows {{amount}} arrived. The invoice and what it billed are marked paid.",
+        "onInvoice": "On {{number}}"
+    },
+    "taxes": {
+        "title": "Taxes",
+        "description": "The tax added to prices in each region, for each category of organization. A new rate ends the one before it on the day it starts, so what was charged keeps its rate.",
+        "addRate": "Add rate",
+        "region": "Region",
+        "regionHint": "A two-letter country code, such as MV.",
+        "category": "Category",
+        "categoryHint": "Organizations are general unless set otherwise.",
+        "name": "Name",
+        "rate": "Rate",
+        "startsOn": "Starts on",
+        "startsOnHint": "In Maldives time. It must be after the latest rate's start.",
+        "inForce": "In force",
+        "from": "From {{from}}",
+        "fromUntil": "{{from}} to {{until}}",
+        "current": "Current",
+        "notCharged": "Tax isn't charged yet. Turn on Charge tax in the platform settings once the platform is registered for tax.",
+        "openSettings": "Open settings",
+        "namePlaceholder": "GST",
+        "ratePlaceholder": "8.00"
     }
 }

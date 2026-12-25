@@ -904,7 +904,7 @@ function ProductPreview() {
 type LandingPlan = PageProps["plans"][number];
 
 /** The plans on offer, a term length at a time, the free plan in both. */
-function Pricing({ plans }: { plans: LandingPlan[] }) {
+function Pricing({ plans, tax }: { plans: LandingPlan[]; tax: PageProps["tax"] }) {
     const { t } = useTranslation("public");
     const { t: tBilling } = useTranslation("billing");
     const { t: tWorkflows } = useTranslation("workflows");
@@ -976,6 +976,8 @@ function Pricing({ plans }: { plans: LandingPlan[] }) {
                                     {plan.interval === "year"
                                         ? t("landing.perYear")
                                         : t("landing.perMonth")}
+                                    {tax &&
+                                        ` ${t("landing.plusTax", { name: tax.name, rate: tax.rate })}`}
                                 </Text>
                             )}
                             {plan.description && (
@@ -1061,6 +1063,7 @@ export default function Landing({
     verifying,
     registering,
     plans,
+    tax,
 }: PageProps) {
     const { t } = useTranslation("public");
 
@@ -1624,7 +1627,7 @@ export default function Landing({
                     </Text>
                 </Container>
 
-                {plans.length > 0 && <Pricing plans={plans} />}
+                {plans.length > 0 && <Pricing plans={plans} tax={tax} />}
 
                 <Box
                     id="organizations"

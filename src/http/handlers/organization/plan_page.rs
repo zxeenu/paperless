@@ -5,9 +5,10 @@ use route_macros::get;
 use serde::Serialize;
 
 use crate::billing::{self, CurrentPlan, Limits};
+use crate::http::handlers::organization_invoices::{InvoiceSummary, invoice_summaries};
 use crate::http::handlers::organization_orders::{OrderSummary, summaries};
 use crate::models::{
-    DynamicPlatformConfig, Order, OrderKind, Plan, PlanChange, PlanInterval, PlanWorkflow, PlanWorkflowTopUp,
+    DynamicPlatformConfig, Invoice, Order, OrderKind, Plan, PlanChange, PlanInterval, PlanWorkflow, PlanWorkflowTopUp,
     PlatformConfigKey, RenewalPayment, TenantPolicy, User, WorkflowType,
 };
 use crate::tenancy::CurrentTenant;
@@ -29,6 +30,18 @@ pub struct OrganizationPlanPageProps {
     pub top_up_request_open: bool,
     /// How to pay by bank transfer, as the platform wrote it, for requests awaiting payment.
     pub bank_details: Option<String>,
+    /// Its invoices, latest first.
+    pub invoices: Vec<InvoiceSummary>,
+    /// The tax added to its prices, when the platform charges tax.
+    pub tax: Option<TaxNote>,
+}
+
+/// The tax an organization's prices carry: prices are shown before it.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct TaxNote {
+    pub name: String,
+    /// A percentage, such as `8.00`.
+    pub rate: String,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -284,6 +297,20 @@ pub async fn handler(
             },
             plans,
             orders: summaries(orders).await?,
+            invoices: invoice_summaries(
+                Invoice::scoped(tenant.id)
+                    .order_by(Invoice::issued_at.desc())
+                    .limit(24)
+                    .get()
+                    .await?,
+            )
+            .await?,
+            tax: billing::tax::rate_for(&tenant, laravel::now().timestamp())
+                .await?
+                .map(|rate| TaxNote {
+                    name: rate.name,
+                    rate: rate.rate,
+                }),
             plan_request_open,
             top_up_request_open,
             bank_details: DynamicPlatformConfig::text(PlatformConfigKey::BankDetails)

@@ -10,7 +10,7 @@ use crate::billing;
 use crate::http::handlers::platform::plans::invalid;
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
-use crate::models::{Order, OrderStatus, Payment, PaymentStatus, User};
+use crate::models::{Invoice, InvoiceStatus, Order, OrderStatus, Payment, PaymentStatus, User};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -23,9 +23,9 @@ pub struct ReviewPaymentRequest {
     pub reason: Option<String>,
 }
 
-/// Reviews a transfer slip. Approving marks its request paid and puts it into effect; rejecting,
-/// with a reason, leaves the request awaiting payment so the organization can send another.
-/// Refuses (`409`) a slip already reviewed, or one whose request no longer awaits payment.
+/// Reviews a transfer slip for a request or an invoice. Approving marks it paid (a request goes
+/// into effect); rejecting, with a reason, leaves it due so the organization can send another.
+/// Refuses (`409`) a slip already reviewed, or one for something no longer due.
 #[post(
     path = "/platform/payments/{payment}/review",
     group = Platform,
@@ -51,9 +51,21 @@ pub async fn handler(
     if payment.status != PaymentStatus::InReview {
         laravel::abort!(StatusCode::CONFLICT, "This slip has already been reviewed.");
     }
-    let mut order = Order::scoped(payment.tenant_id).find_or_fail(payment.order_id).await?;
-    if order.status != OrderStatus::AwaitingPayment {
-        laravel::abort!(StatusCode::CONFLICT, "Its request no longer awaits payment.");
+    let mut order = match payment.order_id {
+        Some(id) => Some(Order::scoped(payment.tenant_id).find_or_fail(id).await?),
+        None => None,
+    };
+    let invoice = match payment.invoice_id {
+        Some(id) => Some(Invoice::scoped(payment.tenant_id).find_or_fail(id).await?),
+        None => None,
+    };
+    let due = match (&order, &invoice) {
+        (Some(order), _) => order.status == OrderStatus::AwaitingPayment,
+        (_, Some(invoice)) => invoice.status == InvoiceStatus::Open,
+        _ => false,
+    };
+    if !due {
+        laravel::abort!(StatusCode::CONFLICT, "What it pays for is no longer due.");
     }
 
     let status = if request.approved {
@@ -74,8 +86,13 @@ pub async fn handler(
             laravel::abort!(StatusCode::CONFLICT, "This slip has already been reviewed.");
         }
         if request.approved {
-            // Boxed, as together these are too large for a thread's stack.
-            Box::pin(billing::decide(&mut order, OrderStatus::Paid, &admin, None, None)).await?;
+            if let Some(order) = order.as_mut() {
+                // Boxed, as together these are too large for a thread's stack.
+                Box::pin(billing::decide(order, OrderStatus::Paid, &admin, None, None)).await?;
+            }
+            if let Some(invoice) = &invoice {
+                billing::invoices::settle(invoice, InvoiceStatus::Paid, &admin, None).await?;
+            }
         }
 
         Ok(())
@@ -83,7 +100,7 @@ pub async fn handler(
     .await?;
 
     let message = if request.approved {
-        "Payment approved. The request is paid and in effect."
+        "Payment approved. It's paid."
     } else {
         "Slip rejected. The organization can send another."
     };

@@ -114,5 +114,24 @@
     "renewsWaived": "{{plan}} renews automatically, with nothing to pay.",
     "renewsStop": "To stop renewing, choose Free below.",
     "switchToFree": "Switch to Free at the next term",
-    "switchToFreeDetail": "No approval needed. Your plan stays until this term ends and won't renew."
+    "switchToFreeDetail": "No approval needed. Your plan stays until this term ends and won't renew.",
+    "invoiceStatuses": {
+        "open": "Open",
+        "paid": "Paid",
+        "void": "Void",
+        "overdue": "Overdue"
+    },
+    "taxLine": "+ {{name}} {{rate}}%: {{amount}}",
+    "totalLine": "Total {{amount}}",
+    "onInvoice": "Billed on {{number}}",
+    "invoices": "Invoices",
+    "invoicesDescription": "What you were approved to be billed monthly, invoiced on the 1st. Each is due 14 days after it's issued.",
+    "noInvoices": "No invoices yet.",
+    "invoice": "Invoice",
+    "period": "Period",
+    "periodDates": "{{from}} to {{to}}",
+    "issuedOn": "Issued {{date}}",
+    "dueOn": "Due {{date}}",
+    "total": "Total",
+    "pricesBeforeTax": "Prices are before {{name}} of {{rate}}%, which is added when you're charged."
 }

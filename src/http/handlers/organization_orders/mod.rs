@@ -9,8 +9,8 @@ use laravel::db::sqlx::types::uuid;
 use serde::Serialize;
 
 use crate::models::{
-    Document, Order, OrderItem, OrderKind, OrderStatus, Payment, PaymentProvider, PaymentStatus, Plan, PlanChange,
-    WorkflowType,
+    Document, Invoice, Order, OrderItem, OrderKind, OrderStatus, Payment, PaymentProvider, PaymentStatus, Plan,
+    PlanChange, WorkflowType,
 };
 use crate::money::Money;
 
@@ -28,6 +28,12 @@ pub struct OrderSummary {
     pub amount: String,
     /// As worked out when asked for, when the reviewer changed it.
     pub original_amount: Option<String>,
+    /// The tax on it, when it's paid for directly and taxed.
+    pub tax: Option<TaxSummary>,
+    /// What's paid for it directly: the amount and its tax.
+    pub total: String,
+    /// The invoice that bills it, when it's billed monthly.
+    pub invoice_number: Option<String>,
     pub note: Option<String>,
     /// The reviewer's reason.
     pub reason: Option<String>,
@@ -37,7 +43,26 @@ pub struct OrderSummary {
     pub payments: Vec<PaymentSummary>,
 }
 
-/// A try at paying for a request.
+/// The tax on a charge, as charged.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct TaxSummary {
+    pub name: String,
+    /// A percentage, such as `8.00`.
+    pub rate: String,
+    pub amount: String,
+}
+
+impl TaxSummary {
+    pub fn of(name: Option<String>, rate: Option<String>, amount: Money) -> Option<Self> {
+        Some(Self {
+            name: name?,
+            rate: rate?,
+            amount: amount.to_string(),
+        })
+    }
+}
+
+/// A try at paying for a request or an invoice.
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct PaymentSummary {
     pub id: uuid::Uuid,
@@ -84,20 +109,19 @@ pub async fn summaries(orders: Vec<Order>) -> laravel::Result<Vec<OrderSummary>>
         .get()
         .await?
     {
-        payments.entry(payment.order_id).or_default().push(payment);
+        if let Some(order_id) = payment.order_id {
+            payments.entry(order_id).or_default().push(payment);
+        }
     }
-    let slip_ids: Vec<_> = payments
-        .values()
-        .flatten()
-        .filter_map(|payment| payment.document_id)
-        .collect();
-    // The slips of the payments just loaded.
-    let filenames: HashMap<_, _> = Document::unscoped()
-        .filter(Document::id.is_in(&slip_ids))
+    let filenames = slip_filenames(payments.values().flatten()).await?;
+    let invoice_ids: Vec<_> = orders.iter().filter_map(|order| order.invoice_id).collect();
+    // The invoices of the orders just loaded.
+    let invoices: HashMap<_, _> = Invoice::unscoped()
+        .filter(Invoice::id.is_in(&invoice_ids))
         .get()
         .await?
         .into_iter()
-        .map(|document| (document.id, document.original_filename))
+        .map(|invoice| (invoice.id, invoice.number))
         .collect();
     let plan_ids: Vec<_> = orders.iter().filter_map(|order| order.plan_id).collect();
     let plans: HashMap<_, _> = Plan::query()
@@ -135,6 +159,9 @@ pub async fn summaries(orders: Vec<Order>) -> laravel::Result<Vec<OrderSummary>>
                     .adjusted_amount_minor
                     .filter(|adjusted| *adjusted != order.amount_minor)
                     .map(|_| Money::new(order.amount_minor, order.currency).to_string()),
+                tax: TaxSummary::of(order.tax_name.clone(), order.tax_rate.clone(), order.tax()),
+                total: order.total().to_string(),
+                invoice_number: order.invoice_id.and_then(|id| invoices.get(&id).cloned()),
                 note: order.note,
                 reason: order.reason,
                 created_at: order.created_at.to_string(),
@@ -143,18 +170,39 @@ pub async fn summaries(orders: Vec<Order>) -> laravel::Result<Vec<OrderSummary>>
                     .remove(&order.id)
                     .unwrap_or_default()
                     .into_iter()
-                    .map(|payment| PaymentSummary {
-                        id: payment.id,
-                        provider: payment.provider,
-                        status: payment.status,
-                        amount: payment.amount().to_string(),
-                        filename: payment.document_id.and_then(|id| filenames.get(&id).cloned()),
-                        reference: payment.reference,
-                        reason: payment.reason,
-                        created_at: payment.created_at.to_string(),
-                    })
+                    .map(|payment| PaymentSummary::of(payment, &filenames))
                     .collect(),
             }
         })
+        .collect())
+}
+
+impl PaymentSummary {
+    pub fn of(payment: Payment, filenames: &HashMap<uuid::Uuid, String>) -> Self {
+        Self {
+            id: payment.id,
+            provider: payment.provider,
+            status: payment.status,
+            amount: payment.amount().to_string(),
+            filename: payment.document_id.and_then(|id| filenames.get(&id).cloned()),
+            reference: payment.reference,
+            reason: payment.reason,
+            created_at: payment.created_at.to_string(),
+        }
+    }
+}
+
+/// The file names of `payments`' slips, by document.
+pub async fn slip_filenames<'a>(
+    payments: impl IntoIterator<Item = &'a Payment>,
+) -> laravel::Result<HashMap<uuid::Uuid, String>> {
+    let slip_ids: Vec<_> = payments.into_iter().filter_map(|payment| payment.document_id).collect();
+    // The slips of payments already loaded.
+    Ok(Document::unscoped()
+        .filter(Document::id.is_in(&slip_ids))
+        .get()
+        .await?
+        .into_iter()
+        .map(|document| (document.id, document.original_filename))
         .collect())
 }

@@ -36,6 +36,7 @@ import {
     IconLayoutSidebarLeftCollapse,
     IconLayoutSidebarLeftExpand,
     IconMail,
+    IconPercentage,
     IconReceipt,
     IconSettings,
     IconShieldCheck,
@@ -237,6 +238,11 @@ const platformBillingNavigation: NavigationItem = {
     icon: IconCash,
     href: url.GET("/platform/billing"),
 };
+const platformTaxesNavigation: NavigationItem = {
+    labelKey: "taxes",
+    icon: IconPercentage,
+    href: url.GET("/platform/tax-rates"),
+};
 const platformLogsNavigation: NavigationItem = {
     labelKey: "logs",
     icon: IconFileText,
@@ -252,6 +258,7 @@ const platformNavigation = [
     platformTenantsNavigation,
     platformPlansNavigation,
     platformBillingNavigation,
+    platformTaxesNavigation,
     platformImpersonationLogsNavigation,
     platformNotificationsNavigation,
     platformFeaturesNavigation,

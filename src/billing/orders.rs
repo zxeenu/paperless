@@ -347,12 +347,24 @@ pub async fn decide(
             update = update.adjusted_amount_minor(Some(adjusted.minor));
         }
         update.await?;
+        // Paid for directly, it carries its tax; billed monthly, the invoice does.
+        let charged_now = matches!(status, OrderStatus::Paid | OrderStatus::AwaitingPayment);
+        if charged_now && (order.tax_name.is_none() || adjusted.is_some()) {
+            apply_tax(order).await?;
+        } else if !charged_now {
+            order
+                .update()
+                .tax_name(None::<String>)
+                .tax_rate(None::<String>)
+                .tax_minor(0)
+                .await?;
+        }
 
         if OrderStatus::FULFILLED.contains(&status) {
             fulfil(order).await?;
         }
         if status == OrderStatus::Paid {
-            record_manual_payment(order, by, adjusted.unwrap_or_else(|| order.amount())).await?;
+            record_manual_payment(order, by, order.total()).await?;
         }
 
         Ok(())
@@ -360,11 +372,24 @@ pub async fn decide(
     .await
 }
 
+/// Sets the tax on `order`'s amount as charged now, at the organization's rate.
+pub async fn apply_tax(order: &mut Order) -> laravel::Result<()> {
+    let charged = super::tax::charge(order.tenant_id, order.amount()).await?;
+    order
+        .update()
+        .tax_name(charged.as_ref().map(|charged| charged.name.clone()))
+        .tax_rate(charged.as_ref().map(|charged| charged.rate.clone()))
+        .tax_minor(charged.map_or(0, |charged| charged.tax.minor))
+        .await?;
+
+    Ok(())
+}
+
 /// Records a payment made off the platform (cash, or a transfer seen elsewhere) when a platform
 /// admin marks an order paid without an approved slip.
 async fn record_manual_payment(order: &Order, by: &User, amount: Money) -> laravel::Result<()> {
     let approved = Payment::scoped(order.tenant_id)
-        .filter(Payment::order_id.eq(order.id) & Payment::status.eq(PaymentStatus::Approved))
+        .filter(Payment::order_id.eq(Some(order.id)) & Payment::status.eq(PaymentStatus::Approved))
         .exists()
         .await?;
     if approved {
@@ -373,7 +398,8 @@ async fn record_manual_payment(order: &Order, by: &User, amount: Money) -> larav
     let now = laravel::now().timestamp();
     create!(Payment {
         tenant_id: order.tenant_id,
-        order_id: order.id,
+        order_id: Some(order.id),
+        invoice_id: None::<Uuid>,
         provider: PaymentProvider::Manual,
         status: PaymentStatus::Approved,
         amount_minor: amount.minor,

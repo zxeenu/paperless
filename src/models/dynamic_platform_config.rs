@@ -27,6 +27,8 @@ pub enum PlatformConfigKey {
     Banner,
     #[serde(rename = "bank_details")]
     BankDetails,
+    #[serde(rename = "charge_tax")]
+    ChargeTax,
 }
 
 /// The longest banner, in characters: one line on a wide screen.
@@ -46,6 +48,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
         PlatformConfigKey::TwoFactorExemptEmails,
         PlatformConfigKey::Banner,
         PlatformConfigKey::BankDetails,
+        PlatformConfigKey::ChargeTax,
     ];
 
     fn name(self) -> &'static str {
@@ -59,6 +62,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::TwoFactorExemptEmails => "two_factor_exempt_emails",
             PlatformConfigKey::Banner => "banner",
             PlatformConfigKey::BankDetails => "bank_details",
+            PlatformConfigKey::ChargeTax => "charge_tax",
         }
     }
 
@@ -73,6 +77,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::TwoFactorExemptEmails => "Accounts exempt from two-factor sign-in",
             PlatformConfigKey::Banner => "Banner",
             PlatformConfigKey::BankDetails => "Bank transfer details",
+            PlatformConfigKey::ChargeTax => "Charge tax",
         }
     }
 
@@ -99,6 +104,9 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::TwoFactorExemptEmails => {
                 "Email addresses, separated by commas, that never have to set up two-factor sign-in and can't: shared accounts, such as a demo account whose password is shown to anyone. Everyone listed signs in with their password alone, whatever their role, so list only accounts that guard nothing real."
             }
+            PlatformConfigKey::ChargeTax => {
+                "Whether charges carry tax, at the rate for each organization's region and tax category (Platform → Taxes). Turn it on once the platform is registered for tax. Prices are before tax."
+            }
             PlatformConfigKey::BankDetails => {
                 "How organizations pay by bank transfer, shown on their Plan page when payment is asked for: the bank, the account's name and number, and what reference to give. They then upload the transfer slip for review. Up to 1000 characters, shown as written."
             }
@@ -119,11 +127,13 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             | PlatformConfigKey::TwoFactorExemptEmails
             | PlatformConfigKey::Banner => ConfigType::String,
             PlatformConfigKey::BankDetails => ConfigType::Text,
+            PlatformConfigKey::ChargeTax => ConfigType::Bool,
         }
     }
 
     fn default_value(self) -> Value {
         match self {
+            PlatformConfigKey::ChargeTax => json!(false),
             PlatformConfigKey::ContactEmailAddress => json!(""),
             PlatformConfigKey::MaxPdfUploadMb => json!(25),
             PlatformConfigKey::DemoUrl
@@ -140,6 +150,10 @@ impl ConfigKeyDefinition for PlatformConfigKey {
         self.value_type().check(value)?;
 
         match self {
+            PlatformConfigKey::ChargeTax => match value {
+                Value::Bool(_) => Ok(()),
+                _ => Err("Must be on or off."),
+            },
             PlatformConfigKey::ContactEmailAddress | PlatformConfigKey::SignInPrefillEmail => match value.as_str() {
                 Some(email) if !email.is_empty() && !looks_like_email(email) => Err("Must be an email address."),
                 _ => Ok(()),
@@ -224,6 +238,14 @@ impl DynamicPlatformConfig {
             .await?;
 
         Ok(key.resolve(stored.map(|config| config.value)))
+    }
+
+    /// Whether charges carry tax.
+    pub async fn charges_tax() -> laravel::Result<bool> {
+        Ok(Self::current(PlatformConfigKey::ChargeTax)
+            .await?
+            .as_bool()
+            .unwrap_or(false))
     }
 
     /// Where people can ask for help, if platform admins set it.

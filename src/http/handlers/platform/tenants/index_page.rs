@@ -16,7 +16,9 @@ use crate::http::handlers::platform::tenant_logos;
 use crate::http::handlers::roles::{PermissionOption, all_permission_options};
 use crate::http::invitations::InvitationListItem;
 use crate::models::dynamic_tenant_config::tenant_rule_items;
-use crate::models::{ConfigRuleItem, Language, PlatformConfigRule, RenewalPayment, TenantConfigRule};
+use crate::models::{
+    ConfigRuleItem, Language, PlatformConfigRule, RenewalPayment, TaxCategory, TaxRate, TenantConfigRule,
+};
 use crate::models::{
     Document, FeatureChange, PermissionName, Plan, Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User,
     UserCreationRequest, UserSignatureDocument,
@@ -45,6 +47,8 @@ pub struct PlatformTenantsPageProps {
     pub permission_options: Vec<PermissionOption>,
     /// The plans an organization may be moved to, Unlimited included.
     pub plan_options: Vec<PlanOption>,
+    /// The regions Platform → Taxes has rates for.
+    pub tax_regions: Vec<String>,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -82,6 +86,9 @@ pub struct PlatformTenantListItem {
     pub name: String,
     pub slug: String,
     pub domain: String,
+    /// Where it's taxed, and as what.
+    pub region: String,
+    pub tax_category: TaxCategory,
     /// Served on the platform domain, since the organization's own `/organization/logo` isn't.
     pub logo_url: Option<String>,
     pub member_count: u64,
@@ -279,15 +286,22 @@ pub async fn handler(
                 name: tenant.name,
                 slug: tenant.slug,
                 domain: tenant.domain,
+                region: tenant.region,
+                tax_category: tenant.tax_category,
             }
         })
         .collect();
+
+    let mut tax_regions = TaxRate::query().pluck(TaxRate::region).await?;
+    tax_regions.sort();
+    tax_regions.dedup();
 
     Ok(inertia::render(
         "Platform/Tenants/Index",
         PlatformTenantsPageProps {
             title: "Organizations".to_string(),
             can_end_terms: crate::http::handlers::platform::tenant_term_ends::allowed(),
+            tax_regions,
             tenants,
             filters,
             tenant_options,

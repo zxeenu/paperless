@@ -243,7 +243,8 @@
         "monthly": "Monthly",
         "yearly": "Yearly",
         "perMonth": "a month",
-        "perYear": "a year"
+        "perYear": "a year",
+        "plusTax": "+ {{rate}}% {{name}}"
     },
     "login": {
         "home": "Home",

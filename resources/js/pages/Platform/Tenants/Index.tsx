@@ -84,10 +84,13 @@ function slugify(name: string) {
 function TenantForm({
     tenant,
     options,
+    regions,
     onDone,
 }: {
     tenant: Tenant | null;
     options: PermissionOption[];
+    /** The regions with tax rates. */
+    regions: string[];
     onDone: () => void;
 }) {
     const { t } = useTranslation("platform");
@@ -96,6 +99,8 @@ function TenantForm({
         name: tenant?.name ?? "",
         slug: tenant?.slug ?? "",
         domain: tenant?.domain ?? "",
+        region: tenant?.region ?? "MV",
+        tax_category: tenant?.tax_category ?? "general",
         permissions: options.map((option) => option.name),
         admin_email: "",
     });
@@ -107,6 +112,7 @@ function TenantForm({
 
         if (tenant) {
             form.transform(({ permissions: _, admin_email: _email, ...details }) => details);
+
             form.patch(
                 url.PATCH("/platform/tenants/{tenant}", {
                     params: { path: { tenant: tenant.id } },
@@ -115,7 +121,7 @@ function TenantForm({
             );
         } else {
             // The first admin is optional, so an empty field is left out.
-            form.transform(({ admin_email, ...details }) => ({
+            form.transform(({ admin_email, region: _, tax_category: _category, ...details }) => ({
                 ...details,
                 admin_email: admin_email.trim() || null,
             }));
@@ -169,6 +175,38 @@ function TenantForm({
                     onChange={(event) => form.setData("domain", event.currentTarget.value)}
                     error={form.errors.domain}
                 />
+                {tenant && (
+                    <Group grow align="flex-start">
+                        <Select
+                            label={t("index.taxRegion")}
+                            description={t("index.taxRegionHint")}
+                            allowDeselect={false}
+                            data={
+                                regions.includes(form.data.region)
+                                    ? regions
+                                    : [...regions, form.data.region]
+                            }
+                            value={form.data.region}
+                            onChange={(value) => value && form.setData("region", value)}
+                            error={form.errors.region}
+                        />
+                        <Select
+                            label={t("index.taxCategory")}
+                            description={t("index.taxCategoryHint")}
+                            allowDeselect={false}
+                            data={[
+                                { value: "general", label: t("index.taxGeneral") },
+                                { value: "tourism", label: t("index.taxTourism") },
+                            ]}
+                            value={form.data.tax_category}
+                            onChange={(value) =>
+                                value &&
+                                form.setData("tax_category", value as Tenant["tax_category"])
+                            }
+                            error={form.errors.tax_category}
+                        />
+                    </Group>
+                )}
                 {!tenant && (
                     <>
                         <Divider
@@ -637,17 +675,17 @@ type RenewalPayment = (typeof renewalPayments)[number];
 
 const renewalLabels = {
     pay_ahead: {
-        label: "index.renewPayAhead",
+        labelKey: "index.renewPayAhead",
         hint: "index.renewPayAheadHint",
         badge: "index.renewsPayAhead",
     },
     bill_monthly: {
-        label: "index.renewBillMonthly",
+        labelKey: "index.renewBillMonthly",
         hint: "index.renewBillMonthlyHint",
         badge: "index.renewsBillMonthly",
     },
     waived: {
-        label: "index.renewWaived",
+        labelKey: "index.renewWaived",
         hint: "index.renewWaivedHint",
         badge: "index.renewsWaived",
     },
@@ -703,7 +741,7 @@ function RenewalForm({ tenant, onDone }: { tenant: Tenant; onDone: () => void })
                                 }
                                 data={renewalPayments.map((value) => ({
                                     value,
-                                    label: t(renewalLabels[value].label),
+                                    label: t(renewalLabels[value].labelKey),
                                 }))}
                             />
                             <Text size="xs" c="dimmed">
@@ -740,10 +778,10 @@ const givenAs = ["waived", "paid", "active_unpaid", "awaiting_payment"] as const
 type GivenAs = (typeof givenAs)[number];
 
 const givenAsLabels = {
-    waived: { label: "index.paymentWaived", hint: "index.paymentWaivedHint" },
-    paid: { label: "index.paymentPaid", hint: "index.paymentPaidHint" },
-    active_unpaid: { label: "index.paymentMonthly", hint: "index.paymentMonthlyHint" },
-    awaiting_payment: { label: "index.paymentAsk", hint: "index.paymentAskHint" },
+    waived: { labelKey: "index.paymentWaived", hint: "index.paymentWaivedHint" },
+    paid: { labelKey: "index.paymentPaid", hint: "index.paymentPaidHint" },
+    active_unpaid: { labelKey: "index.paymentMonthly", hint: "index.paymentMonthlyHint" },
+    awaiting_payment: { labelKey: "index.paymentAsk", hint: "index.paymentAskHint" },
 } as const;
 
 function TenantPlanForm({
@@ -831,7 +869,7 @@ function TenantPlanForm({
                         onChange={(value) => form.setData("status", value as GivenAs)}
                         data={givenAs.map((value) => ({
                             value,
-                            label: t(givenAsLabels[value].label),
+                            label: t(givenAsLabels[value].labelKey),
                         }))}
                     />
                     <Text size="xs" c={form.errors.status ? "red" : "dimmed"}>
@@ -1192,6 +1230,7 @@ export default function PlatformTenantsIndex(props: PageProps) {
                         key={dialog.kind === "details" ? dialog.tenant.id : "new"}
                         tenant={dialog.kind === "details" ? dialog.tenant : null}
                         options={props.permission_options}
+                        regions={props.tax_regions}
                         onDone={close}
                     />
                 )}

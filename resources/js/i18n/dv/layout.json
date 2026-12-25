@@ -26,7 +26,8 @@
         "legalDocuments": "ޤާނޫނީ ލިޔެކިޔުން",
         "plans": "ޕްލޭންތައް",
         "plan": "ޕްލޭން",
-        "billing": "ބިލިންގ"
+        "billing": "ބިލިންގ",
+        "taxes": "ޓެކްސް"
     },
     "groups": {
         "workspace": "މަސައްކަތު ޖާގަ",

@@ -26,6 +26,13 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.big_integer("amount_minor");
             table.big_integer("adjusted_amount_minor").nullable();
             table.string("currency").length(3);
+            // The tax on a request paid for directly, as charged; billed monthly, the invoice
+            // carries it instead.
+            table.string("tax_name").nullable();
+            table.string("tax_rate").length(10).nullable();
+            table.big_integer("tax_minor").default(0);
+            // The invoice that bills it, when it's billed monthly.
+            table.foreign_uuid("invoice_id").nullable().references("invoices").restrict_on_delete();
             // From whoever asked, and the reviewer's reason.
             table.text("note").nullable();
             table.text("reason").nullable();
@@ -36,6 +43,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
             table.index(["tenant_id", "status"]);
             table.index(["status", "created_at"]);
+            table.index(["invoice_id"]);
         })
         .await
 }

@@ -125,6 +125,8 @@ requested ──Approve, bill monthly──▶ active_unpaid ──1st of month�
 - **Pages:** the Plan page shows subtotal, tax and total on what it prices, and an Invoices section with Payment due and the slip upload; Platform → Billing gets Invoices (open, overdue, paid) with the slip review, Mark paid, Void, Drop to Free and Issue invoice now.
 - Not yet: PDF invoices, reminders and notifications.
 
+**As built:** `billing::tax` and `billing::invoices`, the `RenewTerms` job issuing invoices after each organization's renewal, and Platform → Taxes. Rates are stored as text (`8.00`) and applied in hundredths of a percent in whole numbers, as SQLite keeps decimals as floats. An invoice bills orders decided up to and including its cutoff (the 1st's midnight, or now). Drop to Free reuses giving a plan (the default plan, waived, from now). Issue invoices locally bills everything owed so far rather than only last month's.
+
 ## 10. Renewals and the daily job (Maldives midnight, billing on)
 
 - **Renewal settings** live on each term (`subscriptions`) and are copied to the next one:

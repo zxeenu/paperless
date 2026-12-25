@@ -724,6 +724,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organization/invoices/{invoice}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["organizationInvoicePayments.storeAction.handler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organization/logo": {
         parameters: {
             query?: never;
@@ -1038,6 +1054,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["platform.invitationEmails.storeAction.handler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/invoice-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["platform.invoiceRuns.storeAction.handler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/invoices/{invoice}/settlement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["platform.invoiceSettlements.storeAction.handler"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1460,6 +1508,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/platform/tax-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["taxRatesPage.handler"];
+        put?: never;
+        post: operations["platform.taxRates.storeAction.handler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/platform/tenants": {
         parameters: {
             query?: never;
@@ -1534,6 +1598,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["platform.tenantInvitations.storeAction.handler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/tenants/{tenant}/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["platform.tenantInvoices.storeAction.handler"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3210,6 +3290,11 @@ export interface components {
             /** @description When the assignment lapses; `None` keeps it until it is deactivated. */
             expires_at?: string | null;
         };
+        BillingTenantOption: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         CancellationRequest: {
             /** @description Why the workflow is being stopped. Its creator and signatories are told. */
             reason: string;
@@ -3919,6 +4004,36 @@ export interface components {
         };
         /** @description What accepting an invitation gives besides membership. */
         InvitedAccess: "member" | "admin" | "former";
+        InvoiceLineSummary: {
+            /**
+             * Format: uuid
+             * @description The request it bills.
+             */
+            order_id: string;
+            description: string;
+            amount: string;
+        };
+        InvoiceStatus: ("open" | "paid") | "void";
+        InvoiceSummary: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            status: components["schemas"]["InvoiceStatus"];
+            /** @description Open past its due date. */
+            overdue: boolean;
+            period_starts_at: string;
+            period_ends_at: string;
+            lines: components["schemas"]["InvoiceLineSummary"][];
+            subtotal: string;
+            tax?: components["schemas"]["TaxSummary"] | null;
+            total: string;
+            issued_at: string;
+            due_at: string;
+            /** @description Why it was voided. */
+            reason?: string | null;
+            /** @description Its payments, latest first. */
+            payments: components["schemas"]["PaymentSummary"][];
+        };
         LandingPageProps: {
             /** @description Where to ask about an organisational setup: the platform's `contact_email_address`, if set. */
             contact_email?: string | null;
@@ -3932,6 +4047,8 @@ export interface components {
             registering?: components["schemas"]["RegistrationStep"] | null;
             /** @description The plans on offer, cheapest first; empty while billing is off. */
             plans: components["schemas"]["LandingPlan"][];
+            /** @description The tax added to prices in the Maldives, when the platform charges tax. */
+            tax?: components["schemas"]["TaxNote"] | null;
         };
         LandingPlan: {
             name: string;
@@ -4314,6 +4431,12 @@ export interface components {
             amount: string;
             /** @description As worked out when asked for, when the reviewer changed it. */
             original_amount?: string | null;
+            /** @description The tax on it, when it's paid for directly and taxed. */
+            tax?: components["schemas"]["TaxSummary"] | null;
+            /** @description What's paid for it directly: the amount and its tax. */
+            total: string;
+            /** @description The invoice that bills it, when it's billed monthly. */
+            invoice_number?: string | null;
             note?: string | null;
             /** @description The reviewer's reason. */
             reason?: string | null;
@@ -4529,6 +4652,10 @@ export interface components {
             top_up_request_open: boolean;
             /** @description How to pay by bank transfer, as the platform wrote it, for requests awaiting payment. */
             bank_details?: string | null;
+            /** @description Its invoices, latest first. */
+            invoices: components["schemas"]["InvoiceSummary"][];
+            /** @description The tax added to its prices, when the platform charges tax. */
+            tax?: components["schemas"]["TaxNote"] | null;
         };
         OrganizationStats: {
             /** Format: uint64 */
@@ -4658,7 +4785,7 @@ export interface components {
         /** @description How a payment was made. */
         PaymentProvider: "bank_slip" | "manual";
         PaymentStatus: ("approved" | "rejected") | "uploading" | "in_review";
-        /** @description A try at paying for a request. */
+        /** @description A try at paying for a request or an invoice. */
         PaymentSummary: {
             /** Format: uuid */
             id: string;
@@ -4887,6 +5014,17 @@ export interface components {
             open: components["schemas"]["PlatformOrder"][];
             /** @description The latest decided or withdrawn. */
             decided: components["schemas"]["PlatformOrder"][];
+            /** @description Open invoices, soonest due first, then the latest settled. */
+            invoices: components["schemas"]["PlatformInvoice"][];
+            /** @description Every organization, by name, to issue an invoice to now. */
+            tenant_options: components["schemas"]["BillingTenantOption"][];
+            /**
+             * Format: uuid
+             * @description The plan organizations fall back to, for dropping one to it.
+             */
+            default_plan_id?: string | null;
+            /** @description Whether every organization's invoices can be issued at once: locally only. */
+            can_issue_invoices: boolean;
         };
         PlatformFeaturesPageProps: {
             title: string;
@@ -4990,6 +5128,29 @@ export interface components {
              * @description The organization to see the user in.
              */
             tenant_id: string;
+        };
+        PlatformInvoice: {
+            /** Format: uuid */
+            tenant_id: string;
+            tenant_name: string;
+            /** Format: uuid */
+            id: string;
+            number: string;
+            status: components["schemas"]["InvoiceStatus"];
+            /** @description Open past its due date. */
+            overdue: boolean;
+            period_starts_at: string;
+            period_ends_at: string;
+            lines: components["schemas"]["InvoiceLineSummary"][];
+            subtotal: string;
+            tax?: components["schemas"]["TaxSummary"] | null;
+            total: string;
+            issued_at: string;
+            due_at: string;
+            /** @description Why it was voided. */
+            reason?: string | null;
+            /** @description Its payments, latest first. */
+            payments: components["schemas"]["PaymentSummary"][];
         };
         PlatformLanguagesPageProps: {
             title: string;
@@ -5119,6 +5280,12 @@ export interface components {
             amount: string;
             /** @description As worked out when asked for, when the reviewer changed it. */
             original_amount?: string | null;
+            /** @description The tax on it, when it's paid for directly and taxed. */
+            tax?: components["schemas"]["TaxSummary"] | null;
+            /** @description What's paid for it directly: the amount and its tax. */
+            total: string;
+            /** @description The invoice that bills it, when it's billed monthly. */
+            invoice_number?: string | null;
             note?: string | null;
             /** @description The reviewer's reason. */
             reason?: string | null;
@@ -5145,6 +5312,14 @@ export interface components {
             /** @description Every organization setting as it stands in each organization, in the same order. */
             across_organizations: components["schemas"]["ConfigAcrossOrganizations"][];
         };
+        PlatformTaxRatesPageProps: {
+            title: string;
+            /** @description Whether charges carry tax (the Charge tax setting). */
+            charges_tax: boolean;
+            /** @description By region and category, the latest first. */
+            rates: components["schemas"]["TaxRateItem"][];
+            categories: components["schemas"]["TaxCategoryOption"][];
+        };
         /** @description A feature switched for this organization alone. */
         PlatformTenantFeature: {
             name: string;
@@ -5159,6 +5334,9 @@ export interface components {
             name: string;
             slug: string;
             domain: string;
+            /** @description Where it's taxed, and as what. */
+            region: string;
+            tax_category: components["schemas"]["TaxCategory"];
             /** @description Served on the platform domain, since the organization's own `/organization/logo` isn't. */
             logo_url?: string | null;
             /** Format: uint64 */
@@ -5220,6 +5398,8 @@ export interface components {
             permission_options: components["schemas"]["PermissionOption"][];
             /** @description The plans an organization may be moved to, Unlimited included. */
             plan_options: components["schemas"]["PlanOption2"][];
+            /** @description The regions Platform → Taxes has rates for. */
+            tax_regions: string[];
         };
         PlatformTenantsQuery: {
             /**
@@ -5792,6 +5972,12 @@ export interface components {
             /** @description Every timezone they may choose, by IANA name. */
             timezones: string[];
         };
+        SettleInvoiceRequest: {
+            /** @description `paid` or `void`. */
+            status: components["schemas"]["InvoiceStatus"];
+            /** @description Required to void; the organization sees it. */
+            reason?: string | null;
+        };
         SharedPageProps: {
             name: string;
             status?: string | null;
@@ -6091,6 +6277,17 @@ export interface components {
              */
             accept_legal?: boolean | null;
         };
+        StoreTaxRateRequest: {
+            /** @description An ISO 3166 country code, such as `MV`. */
+            region: string;
+            category: components["schemas"]["TaxCategory"];
+            /** @description Shown on charges, such as `GST`. */
+            name: string;
+            /** @description A percentage from 0 to 100 with at most two decimals, such as `8` or `8.50`. */
+            rate: string;
+            /** @description The day it takes effect, in Maldives time, such as `2027-01-01`. */
+            starts_on: string;
+        };
         StoreTelegramAccountRequest: {
             /** @description Their Telegram username, with or without the @. */
             username: string;
@@ -6136,6 +6333,41 @@ export interface components {
             domain: string;
             /** @description Why the subdomain can't be used; `None` when it's free. */
             problem?: string | null;
+        };
+        /**
+         * @description What kind of organization a tax applies to: most are `general`; tourism businesses pay more.
+         * @enum {string}
+         */
+        TaxCategory: "general" | "tourism";
+        TaxCategoryOption: {
+            value: components["schemas"]["TaxCategory"];
+            label: string;
+        };
+        /** @description The tax an organization's prices carry: prices are shown before it. */
+        TaxNote: {
+            name: string;
+            /** @description A percentage, such as `8.00`. */
+            rate: string;
+        };
+        TaxRateItem: {
+            /** Format: uuid */
+            id: string;
+            region: string;
+            category: components["schemas"]["TaxCategory"];
+            name: string;
+            /** @description A percentage, such as `8.00`. */
+            rate: string;
+            valid_from: string;
+            valid_until?: string | null;
+            /** @description In force today. */
+            current: boolean;
+        };
+        /** @description The tax on a charge, as charged. */
+        TaxSummary: {
+            name: string;
+            /** @description A percentage, such as `8.00`. */
+            rate: string;
+            amount: string;
         };
         /** @description Where a connection stands. */
         TelegramConnection: "connected" | "waiting_for_start" | "code_sent";
@@ -6409,6 +6641,10 @@ export interface components {
             slug: string;
             /** @description Changing it moves the organization: members must sign in again on the new host. */
             domain: string;
+            /** @description Where it's taxed: a region Platform → Taxes has rates for. Left out, it's kept. */
+            region?: string | null;
+            /** @description As what kind of organization it's taxed. Left out, it's kept. */
+            tax_category?: components["schemas"]["TaxCategory"] | null;
         };
         UpdateTimezoneRequest: {
             /** @description An IANA name, such as `Indian/Maldives`, from the organization page's list. */
@@ -13236,6 +13472,130 @@ export interface operations {
             };
         };
     };
+    "organizationInvoicePayments.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoice: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorePaymentRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadResponse"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "organizationLogo.showAction.handler": {
         parameters: {
             query?: never;
@@ -16158,6 +16518,232 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.invoiceRuns.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.invoiceSettlements.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoice: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettleInvoiceRequest"];
+            };
+        };
         responses: {
             /** @description The request failed. */
             400: {
@@ -20183,6 +20769,238 @@ export interface operations {
             };
         };
     };
+    "taxRatesPage.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTaxRatesPageProps"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.taxRates.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreTaxRateRequest"];
+            };
+        };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "platform.tenants.indexPage.handler": {
         parameters: {
             query?: {
@@ -21007,6 +21825,118 @@ export interface operations {
                 "application/json": components["schemas"]["StoreTenantInvitationRequest"];
             };
         };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.tenantInvoices.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description The request failed. */
             400: {
