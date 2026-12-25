@@ -1,4 +1,12 @@
-import { JsonInput, MultiSelect, NumberInput, Select, Switch, TextInput } from "@mantine/core";
+import {
+    JsonInput,
+    MultiSelect,
+    NumberInput,
+    Select,
+    Switch,
+    Textarea,
+    TextInput,
+} from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
 import type { components } from "@/types/api";
@@ -7,6 +15,7 @@ export type ConfigChoice = components["schemas"]["ConfigChoice"];
 
 export const TYPE_LABELS: Record<ConfigType, string> = {
     string: i18n.t("organization:configInput.text"),
+    text: i18n.t("organization:configInput.lines"),
     bool: i18n.t("organization:configInput.onOff"),
     number: i18n.t("organization:configInput.number"),
     object: i18n.t("organization:configInput.jsonObject"),
@@ -115,6 +124,17 @@ export default function ConfigInput({
                     error={error}
                     disabled={disabled}
                     maw={320}
+                />
+            );
+        case "text":
+            return (
+                <Textarea
+                    value={String(draft ?? "")}
+                    onChange={(event) => onChange(event.currentTarget.value)}
+                    autosize
+                    minRows={3}
+                    error={error}
+                    disabled={disabled}
                 />
             );
         case "object":

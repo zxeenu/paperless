@@ -7,6 +7,7 @@ mod maintenance;
 mod make_model;
 mod ops_test;
 mod organization_create;
+mod organization_plan;
 mod platform_admin;
 mod seal;
 mod settings_set;

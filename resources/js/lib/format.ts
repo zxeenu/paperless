@@ -93,12 +93,19 @@ export function formatTime(value: string): string {
     }).format(new Date(value));
 }
 
+/** A size in the largest unit it reaches, to one decimal at most: `512 B`, `1.5 MB`, `10 GB`. */
 export function formatBytes(bytes: number | null | undefined): string {
     if (bytes === null || bytes === undefined) return "—";
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
 
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let value = bytes;
+    let unit = 0;
+    while (value >= 1024 && unit < units.length - 1) {
+        value /= 1024;
+        unit += 1;
+    }
+
+    return `${unit === 0 ? value : Number(value.toFixed(1))} ${units[unit]}`;
 }
 
 /** A time as `YYYY-MM-DD HH:mm:ss` on the display timezone's clock, as calendars take it. */

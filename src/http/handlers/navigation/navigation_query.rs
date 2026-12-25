@@ -3,6 +3,7 @@ use laravel::http::Json;
 use route_macros::get;
 use serde::Serialize;
 
+use crate::billing;
 use crate::models::{ConfigKey, DynamicTenantConfig, NotificationDelivery, PermissionName, User};
 use crate::tenancy::CurrentTenant;
 
@@ -18,6 +19,8 @@ pub struct Navigation {
     pub can_manage_groups: bool,
     /// Whether to offer the Organization page; mirrors `TenantPolicy::manage`.
     pub can_manage_organization: bool,
+    /// Whether to offer the organization's Plan page: `organization.manage`, with billing on.
+    pub can_manage_plan: bool,
     /// Whether to offer the organization's Documents page; mirrors `DocumentPolicy::view_any`.
     pub can_view_all_documents: bool,
     /// Whether to offer the organization's Workflows page; mirrors `DocumentWorkflowPolicy::view_any`.
@@ -48,6 +51,7 @@ pub async fn handler(
         can_manage_roles: can(PermissionName::ManageRoles),
         can_manage_groups: can(PermissionName::ManageGroups),
         can_manage_organization: can(PermissionName::ManageOrganization),
+        can_manage_plan: can(PermissionName::ManageOrganization) && billing::enabled().await?,
         can_view_all_documents: can(PermissionName::ViewAnyDocument),
         can_view_all_workflows: can(PermissionName::ViewAnyWorkflow),
         can_reassign_folders: can(PermissionName::ReassignFolders),

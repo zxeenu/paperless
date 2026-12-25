@@ -1,0 +1,19 @@
+{
+    "requestSent": "Your request was sent. A platform admin will review it.",
+    "requestWithdrawn": "Your request was withdrawn.",
+    "alreadyOpen": "A request like this is already open. Withdraw it, or wait for its decision.",
+    "choosePlan": "Choose a plan.",
+    "planNotOffered": "That plan isn't offered.",
+    "alreadyOnPlan": "Your organization is already on this plan.",
+    "nothingToAsk": "Your organization is on the Unlimited plan, so there's nothing to ask for.",
+    "choosePacks": "Choose at least one pack.",
+    "packNotOffered": "That pack isn't offered on your plan.",
+    "packTwice": "Choose each pack once, with how many you need.",
+    "packsCantBePriced": "Those packs can't be priced together.",
+    "onlyWaitingWithdrawn": "Only a request still waiting for a decision can be withdrawn.",
+    "seatsFull": "Your plan's {{limit}} seats are all taken ({{used}} members and open invitations). Remove someone or revoke an invitation, or ask for a bigger plan on the Plan page.",
+    "noSeatToJoin": "This organization has no free seat on its plan. Ask whoever invited you to make room.",
+    "slipMustBe": "A slip must be a PDF, PNG or JPEG of 10 MB at most.",
+    "noPaymentDue": "Nothing is due on this request.",
+    "slipAlreadyWaiting": "A slip for this request is already waiting for review."
+}

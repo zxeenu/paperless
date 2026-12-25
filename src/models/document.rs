@@ -20,6 +20,8 @@ pub enum DocumentKind {
     Logo,
     /// The signed copy of an approved workflow's document, made by the app.
     Signed,
+    /// A bank transfer slip paying for an order, for platform admins to review.
+    PaymentSlip,
 }
 
 /// Where a file stands with the malware scanner. Only `Clean` and `NotScanned` files are ever

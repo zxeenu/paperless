@@ -27,7 +27,8 @@
         "copied": "Copied",
         "documentId": "document ID",
         "copyLabel": "Copy {{label}}",
-        "copyValue": "Copy {{label}} {{value}}"
+        "copyValue": "Copy {{label}} {{value}}",
+        "email": "email"
     },
     "unknown": "Unknown",
     "dismiss": "Dismiss",

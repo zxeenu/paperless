@@ -41,7 +41,10 @@ async fn platform_admins_see_every_user_on_the_platform_domain(app: Application)
         .component("Platform/Users/Index")
         .equals("total", 3_u64)
         .equals("users.0.name", "Ada")
-        .equals("users.0.tenants", json!(["Acme", "Globex"]))
+        .equals(
+            "users.0.tenants",
+            json!([{ "name": "Acme", "admin": false }, { "name": "Globex", "admin": false }]),
+        )
         .equals("on_platform", true);
 
     // Only platform admins, and only on the platform domain.
@@ -509,6 +512,57 @@ async fn a_tenant_on_the_platform_domain_keeps_its_own_pages(app: Application) -
         .await
         .assert_redirect_to(format!("http://{PLATFORM}/platform/users/{}", user.id))
         .assert_authenticated_as(&admin);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_list_shows_and_filters_organization_admins(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let acme = Tenant::factory().create().await?;
+    let globex = Tenant::factory().create().await?;
+    let ada = member_of(&acme).await?;
+    join(&globex, &ada).await?;
+    Role::ensure_admin(acme.id).await?.ensure_assigned(ada.id).await?;
+    let bob = member_of(&acme).await?;
+    let globex_admin = member_of(&globex).await?;
+    Role::ensure_admin(globex.id)
+        .await?
+        .ensure_assigned(globex_admin.id)
+        .await?;
+    let names = {
+        let mut names = [acme.name.clone(), globex.name.clone()];
+        names.sort();
+        names
+    };
+
+    let page = app
+        .get(format!("/platform/users?search={}", ada.email))
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .await;
+    let page = page.assert_ok().assert_inertia();
+    for (index, name) in names.iter().enumerate() {
+        page.equals(&format!("users.0.tenants.{index}.name"), name.as_str())
+            .equals(&format!("users.0.tenants.{index}.admin"), *name == acme.name);
+    }
+
+    app.get(format!("/platform/users?admins=true&tenant_id={}", acme.id))
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .has_count("users", 1)
+        .equals("users.0.id", ada.id.to_string());
+
+    // Ada and Globex's admin, not Bob or the platform admin.
+    app.get("/platform/users?admins=1")
+        .header("Host", PLATFORM)
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .has_count("users", 2);
+    let _ = bob;
 
     Ok(())
 }

@@ -33,6 +33,7 @@ macro_rules! namespaces {
 }
 
 namespaces!(
+    "billing",
     "documents",
     "folders",
     "legal",

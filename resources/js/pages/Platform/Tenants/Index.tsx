@@ -12,11 +12,13 @@ import {
     Modal,
     Paper,
     ScrollArea,
+    SegmentedControl,
     Select,
     Stack,
     Switch,
     Table,
     Text,
+    Textarea,
     TextInput,
 } from "@mantine/core";
 import {
@@ -28,6 +30,7 @@ import {
     IconPencil,
     IconPhoto,
     IconPlus,
+    IconReceipt,
     IconSearch,
     IconShieldLock,
     IconTrash,
@@ -47,6 +50,7 @@ import { useSearchField } from "@/hooks/use-search-field";
 import i18n from "@/i18n";
 import { confirm } from "@/lib/confirm";
 import { describeChange } from "@/lib/features";
+import { formatDate } from "@/lib/format";
 import { url, visitFiltered } from "@/lib/url";
 import type { components } from "@/types/api";
 
@@ -58,7 +62,7 @@ type TenantOption = PageProps["tenant_options"][number];
 type TenantRole = Tenant["roles"][number];
 
 type Dialog =
-    | { kind: "permissions" | "copy" | "details" | "logo"; tenant: Tenant }
+    | { kind: "permissions" | "copy" | "details" | "logo" | "plan"; tenant: Tenant }
     | { kind: "roles" | "features" | "settings" | "invitations"; tenantId: string }
     | { kind: "new" }
     | null;
@@ -589,6 +593,113 @@ function RolesList({ tenant }: { tenant: Tenant }) {
     );
 }
 
+/** Moves an organization to a plan now, with the payment waived. */
+const givenAs = ["waived", "paid", "active_unpaid", "awaiting_payment"] as const;
+type GivenAs = (typeof givenAs)[number];
+
+const givenAsLabels = {
+    waived: { label: "index.paymentWaived", hint: "index.paymentWaivedHint" },
+    paid: { label: "index.paymentPaid", hint: "index.paymentPaidHint" },
+    active_unpaid: { label: "index.paymentMonthly", hint: "index.paymentMonthlyHint" },
+    awaiting_payment: { label: "index.paymentAsk", hint: "index.paymentAskHint" },
+} as const;
+
+function TenantPlanForm({
+    tenant,
+    plans,
+    onDone,
+}: {
+    tenant: Tenant;
+    plans: PageProps["plan_options"];
+    onDone: () => void;
+}) {
+    const { t } = useTranslation("platform");
+    const form = useForm({
+        plan_id: tenant.plan.id,
+        status: "waived" as GivenAs,
+        amount: "",
+        reason: "",
+    });
+    const chosen = plans.find((plan) => plan.id === form.data.plan_id);
+    const charged = form.data.status !== "waived";
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.put(
+            url.PUT("/platform/tenants/{tenant}/plan", { params: { path: { tenant: tenant.id } } }),
+            { preserveScroll: true, onSuccess: onDone },
+        );
+    }
+
+    return (
+        <form onSubmit={submit}>
+            <Stack gap="md">
+                <Text size="sm" c="dimmed">
+                    {t("index.changePlanHint")}
+                </Text>
+                <Select
+                    label={t("index.planChoice")}
+                    data={plans.map((plan) => ({
+                        value: plan.id,
+                        label: plan.private
+                            ? `${plan.name} (${plan.price}, ${t("index.privatePlan")})`
+                            : `${plan.name} (${plan.price})`,
+                    }))}
+                    value={form.data.plan_id}
+                    onChange={(value) => value && form.setData("plan_id", value)}
+                    error={form.errors.plan_id}
+                    allowDeselect={false}
+                />
+                <Stack gap={4}>
+                    <Text size="sm" fw={500}>
+                        {t("index.payment")}
+                    </Text>
+                    <SegmentedControl
+                        fullWidth
+                        value={form.data.status}
+                        onChange={(value) => form.setData("status", value as GivenAs)}
+                        data={givenAs.map((value) => ({
+                            value,
+                            label: t(givenAsLabels[value].label),
+                        }))}
+                    />
+                    <Text size="xs" c={form.errors.status ? "red" : "dimmed"}>
+                        {form.errors.status ?? t(givenAsLabels[form.data.status].hint)}
+                    </Text>
+                </Stack>
+                {charged && (
+                    <TextInput
+                        label={t("index.amount")}
+                        description={t("index.amountHint", { price: chosen?.price ?? "" })}
+                        placeholder={chosen?.price_plain}
+                        inputMode="decimal"
+                        value={form.data.amount}
+                        onChange={(event) => form.setData("amount", event.currentTarget.value)}
+                        error={form.errors.amount}
+                    />
+                )}
+                <Textarea
+                    label={t("index.planReason")}
+                    description={t("index.planReasonHint")}
+                    value={form.data.reason}
+                    onChange={(event) => form.setData("reason", event.currentTarget.value)}
+                    error={form.errors.reason}
+                    autosize
+                    minRows={2}
+                    maxLength={1000}
+                />
+                <Group justify="flex-end">
+                    <Button type="submit" loading={form.processing}>
+                        {form.data.status === "awaiting_payment"
+                            ? t("index.askForPayment")
+                            : t("index.givePlan")}
+                    </Button>
+                </Group>
+            </Stack>
+        </form>
+    );
+}
+
 export default function PlatformTenantsIndex(props: PageProps) {
     const { t } = useTranslation("platform");
 
@@ -633,6 +744,12 @@ export default function PlatformTenantsIndex(props: PageProps) {
                     label: t("index.changeLogo"),
                     icon: <IconPhoto size={16} />,
                     run: (tenant) => setDialog({ kind: "logo", tenant }),
+                },
+                {
+                    key: "plan",
+                    label: t("index.changePlan"),
+                    icon: <IconReceipt size={16} />,
+                    run: (tenant) => setDialog({ kind: "plan", tenant }),
                 },
                 {
                     key: "permissions",
@@ -719,6 +836,7 @@ export default function PlatformTenantsIndex(props: PageProps) {
                         <Table.Thead>
                             <Table.Tr>
                                 <Table.Th>{t("index.organization")}</Table.Th>
+                                <Table.Th>{t("index.plan")}</Table.Th>
                                 <Table.Th>{t("index.allowedPermissions")}</Table.Th>
                                 <Table.Th>{t("index.members")}</Table.Th>
                                 <Table.Th />
@@ -747,6 +865,16 @@ export default function PlatformTenantsIndex(props: PageProps) {
                                                 </Text>
                                             </div>
                                         </Group>
+                                    </Table.Td>
+                                    <Table.Td>
+                                        <Text size="sm">{tenant.plan.name}</Text>
+                                        {tenant.plan.ends_at && (
+                                            <Text size="xs" c="dimmed">
+                                                {t("index.planEnds", {
+                                                    date: formatDate(tenant.plan.ends_at),
+                                                })}
+                                            </Text>
+                                        )}
                                     </Table.Td>
                                     <Table.Td>
                                         <Group gap={4}>
@@ -788,6 +916,23 @@ export default function PlatformTenantsIndex(props: PageProps) {
                     />
                 )}
             </Paper>
+
+            <Modal
+                opened={dialog?.kind === "plan"}
+                onClose={close}
+                title={t("index.changePlanTitle", {
+                    name: dialog?.kind === "plan" ? dialog.tenant.name : "",
+                })}
+            >
+                {dialog?.kind === "plan" && (
+                    <TenantPlanForm
+                        key={dialog.tenant.id}
+                        tenant={dialog.tenant}
+                        plans={props.plan_options}
+                        onDone={close}
+                    />
+                )}
+            </Modal>
 
             <Modal
                 opened={dialog?.kind === "permissions"}

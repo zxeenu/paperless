@@ -25,6 +25,8 @@ pub mod organization_configs;
 pub mod organization_logo;
 pub mod organization_notification_previews;
 pub mod organization_notification_settings;
+pub mod organization_order_payments;
+pub mod organization_orders;
 pub mod organization_recall_policy;
 pub mod organization_timezone;
 pub mod permission_assignments;

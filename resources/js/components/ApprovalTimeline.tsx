@@ -1,10 +1,8 @@
 import {
-    ActionIcon,
     Avatar,
     Badge,
     Box,
     Button,
-    CopyButton,
     Group,
     Paper,
     Stack,
@@ -15,7 +13,6 @@ import {
 import {
     IconCheck,
     IconClockHour4,
-    IconCopy,
     IconPlayerSkipForward,
     IconShieldCheck,
     IconUserMinus,
@@ -23,6 +20,7 @@ import {
     IconX,
 } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
+import CopyValue from "@/components/CopyValue";
 import { DeadlineBadge } from "@/components/WorkflowBadges";
 import { useSharedPageProps } from "@/hooks/use-shared-page-props";
 import i18n from "@/i18n";
@@ -117,32 +115,6 @@ function ApproverDecision({ approver, level }: { approver: Approver; level: Leve
     );
 }
 
-function CopyEmail({ email }: { email: string }) {
-    const { t } = useTranslation("workflows");
-
-    return (
-        <CopyButton value={email} timeout={1500}>
-            {({ copied, copy }) => (
-                <Tooltip
-                    label={copied ? t("approvalTimeline.copied") : t("approvalTimeline.copyEmail")}
-                    withArrow
-                    openDelay={300}
-                >
-                    <ActionIcon
-                        size="xs"
-                        variant="subtle"
-                        color={copied ? "teal" : "gray"}
-                        onClick={copy}
-                        aria-label={t("approvalTimeline.copy", { email })}
-                    >
-                        {copied ? <IconCheck size={12} /> : <IconCopy size={12} />}
-                    </ActionIcon>
-                </Tooltip>
-            )}
-        </CopyButton>
-    );
-}
-
 function ApproverRow({
     approver,
     level,
@@ -157,6 +129,7 @@ function ApproverRow({
     onRemove?: () => void;
 }) {
     const { t } = useTranslation("workflows");
+    const { t: tCommon } = useTranslation();
 
     const waiting = approver.waiting;
     const boxes = t("approvalTimeline.boxCount", { count: approver.box_count });
@@ -217,7 +190,7 @@ function ApproverRow({
                                 <Text size="xs" c="dimmed" truncate>
                                     {approver.email}
                                 </Text>
-                                <CopyEmail email={approver.email} />
+                                <CopyValue value={approver.email} label={tCommon("copy.email")} />
                                 <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
                                     {`· ${boxes}${approver.decided_at ? ` · ${formatDate(approver.decided_at)}` : ""}`}
                                 </Text>

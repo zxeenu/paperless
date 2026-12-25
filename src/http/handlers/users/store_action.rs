@@ -3,6 +3,7 @@ use laravel::inertia::{HttpResponse, Inertia};
 use laravel::validation::ValidRequest;
 use route_macros::post;
 
+use crate::billing::CurrentPlan;
 use crate::http::invitations::{INVITATION_LINK, ensure_can_be_invited, send_invitation};
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
@@ -30,6 +31,7 @@ pub struct StoreUserRequest {
 pub async fn handler(
     viewer: Authenticated<User>,
     CurrentTenant(tenant): CurrentTenant,
+    plan: CurrentPlan,
     inertia: Inertia,
     request: ValidRequest<StoreUserRequest>,
 ) -> laravel::Result<HttpResponse> {
@@ -38,6 +40,7 @@ pub async fn handler(
     let email = request.email.trim().to_string();
 
     ensure_can_be_invited(tenant.id, &email).await?;
+    plan.ensure_seat_free("email").await?;
 
     let (invitation, token) = UserCreationRequest::invite(tenant.id, &email, viewer.id, InvitedAccess::Member).await?;
     if let Some(link) = send_invitation(&invitation, &token, &tenant, &viewer, &request.request().url()).await? {

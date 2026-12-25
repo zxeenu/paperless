@@ -15,6 +15,7 @@ import { IconCheck, IconCopy } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
 import { confirm } from "@/lib/confirm";
+import { url } from "@/lib/url";
 
 const PASSWORD_LINK_NOTE = i18n.t("users:passwordLink.itWorksOnceAnyone");
 
@@ -110,6 +111,26 @@ export function createPasswordLink(path: string, user: { name: string; email: st
                             i18n.t("users:passwordLink.sendThisToHowever", { name: user.name }),
                         ),
                 },
+            ),
+    });
+}
+
+/** Asks a platform admin to confirm, then emails `user` a link to set a new password and shows it too. */
+export function sendPlatformPasswordReset(user: { id: string; name: string; email: string }) {
+    confirm({
+        title: i18n.t("platform:show.sendAPasswordReset", { name: user.name }),
+        children: i18n.t("platform:show.weLlEmailA", { email: user.email }),
+        labels: {
+            confirm: i18n.t("platform:show.sendLink"),
+            cancel: i18n.t("platform:show.cancel"),
+        },
+        onConfirm: () =>
+            router.post(
+                url.POST("/platform/users/{user}/password-reset", {
+                    params: { path: { user: user.id } },
+                }),
+                {},
+                { preserveScroll: true, onSuccess: (page) => showPasswordLink(page.flash, user) },
             ),
     });
 }

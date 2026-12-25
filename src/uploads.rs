@@ -16,6 +16,7 @@ use crate::config::clamav::ClamAv;
 use crate::digest;
 use crate::events::document_uploaded::{DocumentRefused, DocumentScanning, DocumentUploaded};
 use crate::events::logos::{LogoProcessed, LogoUploaded};
+use crate::events::payments::PaymentSlipUploaded;
 use crate::events::signatures::{SignatureProcessed, SignatureUploaded};
 use crate::http::handlers::documents::documents_page;
 use crate::jobs::ScanUpload;
@@ -137,6 +138,7 @@ async fn max_bytes(kind: DocumentKind) -> laravel::Result<Option<i64>> {
         DocumentKind::Signature => Some(MAX_SIGNATURE_BYTES),
         DocumentKind::Logo => Some(MAX_LOGO_BYTES),
         DocumentKind::Signed => None,
+        DocumentKind::PaymentSlip => Some(crate::listeners::payments::MAX_SLIP_BYTES),
     })
 }
 
@@ -387,6 +389,8 @@ async fn announce(
         DocumentKind::Logo => LogoUploaded { document_id }.dispatch().await?,
         // Signed copies are complete when they're created, so storage never completes one.
         DocumentKind::Signed => {}
+        // Checked to be a PDF or an image before it's sent for review.
+        DocumentKind::PaymentSlip => PaymentSlipUploaded { document_id }.dispatch().await?,
     }
     tracing::info!(key, "Document upload completed");
 
@@ -446,6 +450,7 @@ async fn turned_away(
             .dispatch()
             .await
         }
+        (DocumentKind::PaymentSlip, _) => crate::listeners::payments::slip_refused(document_id, reason).await,
         (DocumentKind::Logo, Some(user_id)) => {
             LogoProcessed {
                 user_id,

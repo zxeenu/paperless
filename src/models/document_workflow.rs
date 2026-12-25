@@ -22,6 +22,17 @@ pub enum WorkflowType {
     ElectronicSignature,
 }
 
+impl WorkflowType {
+    pub const ALL: [WorkflowType; 1] = [WorkflowType::ElectronicSignature];
+
+    /// How platform admins and organizations see the type.
+    pub fn label(self) -> &'static str {
+        match self {
+            WorkflowType::ElectronicSignature => "Electronic signature",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkflowStatus {

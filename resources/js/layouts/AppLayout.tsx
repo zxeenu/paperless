@@ -22,6 +22,7 @@ import {
     IconBell,
     IconBug,
     IconBuilding,
+    IconCash,
     IconDatabase,
     IconFileCertificate,
     IconFiles,
@@ -35,6 +36,7 @@ import {
     IconLayoutSidebarLeftCollapse,
     IconLayoutSidebarLeftExpand,
     IconMail,
+    IconReceipt,
     IconSettings,
     IconShieldCheck,
     IconShieldLock,
@@ -160,6 +162,11 @@ const organizationOverview: NavigationItem = {
     href: url.GET("/organization"),
     exact: true,
 };
+const organizationPlan: NavigationItem = {
+    labelKey: "plan",
+    icon: IconReceipt,
+    href: url.GET("/organization/plan"),
+};
 const organizationDocuments: NavigationItem = {
     labelKey: "allDocuments",
     icon: IconFiles,
@@ -220,6 +227,16 @@ const platformLegalNavigation: NavigationItem = {
     icon: IconFileCertificate,
     href: url.GET("/platform/legal"),
 };
+const platformPlansNavigation: NavigationItem = {
+    labelKey: "plans",
+    icon: IconReceipt,
+    href: url.GET("/platform/plans"),
+};
+const platformBillingNavigation: NavigationItem = {
+    labelKey: "billing",
+    icon: IconCash,
+    href: url.GET("/platform/billing"),
+};
 const platformLogsNavigation: NavigationItem = {
     labelKey: "logs",
     icon: IconFileText,
@@ -233,6 +250,8 @@ const platformSettingsNavigation: NavigationItem = {
 const platformNavigation = [
     platformUsersNavigation,
     platformTenantsNavigation,
+    platformPlansNavigation,
+    platformBillingNavigation,
     platformImpersonationLogsNavigation,
     platformNotificationsNavigation,
     platformFeaturesNavigation,
@@ -337,6 +356,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
         can_manage_roles: canManageRoles,
         can_manage_groups: canManageGroups,
         can_manage_organization: canManageOrganization,
+        can_manage_plan: canManagePlan,
         can_view_all_documents: canViewAllDocuments,
         can_view_all_workflows: canViewAllWorkflows,
         can_reassign_folders: canReassignFolders,
@@ -362,6 +382,7 @@ export default function AppLayout({ children, title = "Paperless" }: AppLayoutPr
     }, [flash]);
     const organizationNavigation = [
         ...(canManageOrganization ? [organizationOverview] : []),
+        ...(canManagePlan ? [organizationPlan] : []),
         ...(canViewAllDocuments ? [organizationDocuments] : []),
         ...(canViewAllWorkflows ? [organizationWorkflows] : []),
         ...(canReassignFolders ? [organizationFolders] : []),

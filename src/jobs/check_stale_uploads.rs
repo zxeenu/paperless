@@ -27,8 +27,12 @@ impl CheckStaleUploads {
         // Looks for stalled uploads in every organization.
         let stale = Document::unscoped()
             .filter(
-                Document::kind.is_in([DocumentKind::Document, DocumentKind::Signature, DocumentKind::Logo])
-                    & Document::upload_ended.is_null()
+                Document::kind.is_in([
+                    DocumentKind::Document,
+                    DocumentKind::Signature,
+                    DocumentKind::Logo,
+                    DocumentKind::PaymentSlip,
+                ]) & Document::upload_ended.is_null()
                     & Document::deleted_at.is_null()
                     & Document::scan_status.eq(ScanStatus::NotScanned)
                     & Document::upload_started.lt(laravel::now().minus(STALE_AFTER_MINUTES.minutes())),

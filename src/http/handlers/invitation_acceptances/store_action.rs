@@ -6,13 +6,14 @@ use laravel::validation::{InvalidInput, ValidRequest, invalid};
 use route_macros::post;
 
 use super::open_invitation;
+use crate::billing::CurrentPlan;
 use crate::events::workflows::WorkflowChanged;
 use crate::http::handlers::public::login_page;
 use crate::http::handlers::settings_aliases::{AliasInput, names};
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
 use crate::http::password_checks::ensure_current_password;
 use crate::legal::{LegalDocumentKind, LegalLibrary};
-use crate::models::{AcceptedFrom, Language, LegalAcceptance, User, UserAlias};
+use crate::models::{AcceptedFrom, Language, LegalAcceptance, TenantUser, User, UserAlias};
 use crate::tenancy::CurrentTenant;
 
 #[laravel::input]
@@ -65,6 +66,16 @@ pub async fn handler(
 
     let account = User::query().filter(User::email.eq(&invitation.email)).first().await?;
     let has_account = account.is_some();
+    let joins = match &account {
+        Some(account) => !TenantUser::is_member(invitation.tenant_id, account.id).await?,
+        None => true,
+    };
+    if joins {
+        CurrentPlan::load(invitation.tenant_id)
+            .await?
+            .ensure_member_fits("invitation")
+            .await?;
+    }
     if let Some(account) = &account {
         let Some(password) = &form.current_password else {
             invalid!("current_password" => crate::tr!("users.enterYourPassword"));

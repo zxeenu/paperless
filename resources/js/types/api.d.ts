@@ -788,6 +788,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organization/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["organizationOrders.storeAction.handler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organization/orders/{order}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["organizationOrders.destroyAction.handler"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organization/orders/{order}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["organizationOrderPayments.storeAction.handler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organization/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["planPage.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organization/recall-policy": {
         parameters: {
             query?: never;
@@ -850,6 +914,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["permissionAssignments.updateAction.handler"];
+        trace?: never;
+    };
+    "/platform/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["platform.billing.indexPage.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/platform/config-rules/{key}": {
@@ -1156,6 +1236,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/platform/orders/{order}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["platform.orderDecisions.storeAction.handler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/payments/{payment}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["platform.paymentReviews.storeAction.handler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/payments/{payment}/slip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["platform.paymentSlips.showAction.handler"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/platform/permission-assignments/{permission_assignment}": {
         parameters: {
             query?: never;
@@ -1170,6 +1298,118 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["platform.permissionAssignments.updateAction.handler"];
+        trace?: never;
+    };
+    "/platform/plan-workflow-top-ups/{plan_workflow_top_up}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["platform.planWorkflowTopUps.destroyAction.handler"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/plan-workflows/{plan_workflow}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["platform.planWorkflows.destroyAction.handler"];
+        options?: never;
+        head?: never;
+        patch: operations["platform.planWorkflows.updateAction.handler"];
+        trace?: never;
+    };
+    "/platform/plan-workflows/{plan_workflow}/top-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["platform.planWorkflowTopUps.storeAction.handler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["plansPage.handler"];
+        put?: never;
+        post: operations["platform.plans.storeAction.handler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/plans/{plan}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["platform.plans.updateAction.handler"];
+        trace?: never;
+    };
+    "/platform/plans/{plan}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["platform.planArchives.storeAction.handler"];
+        delete: operations["platform.planArchives.destroyAction.handler"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/plans/{plan}/workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["platform.planWorkflows.storeAction.handler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/platform/role-assignments/{role_assignment}": {
@@ -1346,6 +1586,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["platform.tenantPermissions.updateAction.handler"];
+        trace?: never;
+    };
+    "/platform/tenants/{tenant}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["platform.tenantPlans.updateAction.handler"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/platform/test-error": {
@@ -2972,6 +3228,7 @@ export interface components {
         /** @description What kind of value a setting holds. */
         ConfigType:
             | ("string" | "bool" | "number" | "object")
+            | "text"
             | "language_list"
             | "choice"
             | "language";
@@ -2994,6 +3251,8 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
+        /** @enum {string} */
+        Currency: "MVR" | "USD";
         DashboardPageProps: {
             title: string;
             stats: components["schemas"]["DashboardStats"];
@@ -3033,6 +3292,26 @@ export interface components {
             current_page: number;
             /** Format: uint64 */
             last_page: number;
+        };
+        /** @description What a platform admin decided on a request. */
+        DecideOrderRequest: {
+            /**
+             * @description `active_unpaid` (approve, bill monthly), `waived` (approve, never billed),
+             *     `awaiting_payment` (ask for payment now), `paid` (a payment made off the platform), or
+             *     `declined`.
+             */
+            status:
+                | "declined"
+                | "requested"
+                | "awaiting_payment"
+                | "active_unpaid"
+                | "paid"
+                | "waived"
+                | "cancelled";
+            /** @description Required to decline. */
+            reason?: string | null;
+            /** @description A different amount than worked out, as typed, such as `1250.50`. */
+            amount?: string | null;
         };
         DecisionRequest: {
             /** @enum {string} */
@@ -3607,6 +3886,21 @@ export interface components {
             verifying: boolean;
             /** @description The step of signing up open over the page, as it is at `/register` and the steps after it. */
             registering?: components["schemas"]["RegistrationStep"] | null;
+            /** @description The plans on offer, cheapest first; empty while billing is off. */
+            plans: components["schemas"]["LandingPlan"][];
+        };
+        LandingPlan: {
+            name: string;
+            description?: string | null;
+            /** @description Its price for a term, such as `300.00 MVR`. */
+            price: string;
+            free: boolean;
+            interval?: components["schemas"]["PlanInterval"] | null;
+            /** Format: int64 */
+            max_seats?: number | null;
+            /** Format: int64 */
+            max_storage_bytes?: number | null;
+            workflows: components["schemas"]["WorkflowLimit"][];
         };
         /**
          * @description Which way a language's text runs.
@@ -3784,6 +4078,13 @@ export interface components {
         };
         /** @enum {string} */
         MessageType: "info" | "warning" | "error";
+        /** @description What's used against what the term allows; a `limit` of `None` means no limit. */
+        Meter: {
+            /** Format: int64 */
+            used: number;
+            /** Format: int64 */
+            limit?: number | null;
+        };
         MissingAbility: {
             permission: components["schemas"]["PermissionName"];
             label: string;
@@ -3802,6 +4103,8 @@ export interface components {
             can_manage_groups: boolean;
             /** @description Whether to offer the Organization page; mirrors `TenantPolicy::manage`. */
             can_manage_organization: boolean;
+            /** @description Whether to offer the organization's Plan page: `organization.manage`, with billing on. */
+            can_manage_plan: boolean;
             /** @description Whether to offer the organization's Documents page; mirrors `DocumentPolicy::view_any`. */
             can_view_all_documents: boolean;
             /** @description Whether to offer the organization's Workflows page; mirrors `DocumentWorkflowPolicy::view_any`. */
@@ -3819,6 +4122,25 @@ export interface components {
              * @description How many inbox notifications in this organization the member hasn't read, for the bell.
              */
             unread_notifications: number;
+        };
+        /** @description The term that follows the current one: the plan a change scheduled, or else the free plan. */
+        NextTerm: {
+            plan_name: string;
+            /** @description Whether it was asked for (a downgrade, or renewing), rather than the fall back to free. */
+            scheduled: boolean;
+            /** @description Its price for a term, such as `300.00 MVR`. */
+            price: string;
+            free: boolean;
+            interval?: components["schemas"]["PlanInterval"] | null;
+            starts_at: string;
+            /** Format: int64 */
+            max_seats?: number | null;
+            /** Format: int64 */
+            max_storage_bytes?: number | null;
+            workflows: components["schemas"]["WorkflowLimit"][];
+            /** @description Whether the organization uses more seats or storage today than it allows. */
+            over_seats: boolean;
+            over_storage: boolean;
         };
         /** @description Where a notification goes. */
         NotificationChannel: "email" | "in_app" | "telegram";
@@ -3909,6 +4231,50 @@ export interface components {
         NotificationTypeOption: {
             value: components["schemas"]["NotificationType"];
             label: string;
+        };
+        OrderKind: "plan" | "top_up";
+        /** @description A line of a request as it was asked for. */
+        OrderLine: {
+            /** @description In English, for the platform and invoices. */
+            description: string;
+            /** @description On a pack: its workflow type, how many workflows one adds, and how many were asked for. */
+            workflow_type?: components["schemas"]["WorkflowType"] | null;
+            /** Format: int64 */
+            workflows?: number | null;
+            /** Format: int64 */
+            quantity: number;
+            amount: string;
+        };
+        /** @description Where an order stands. See `docs/billing-design.md` §7. */
+        OrderStatus:
+            | "declined"
+            | "requested"
+            | "awaiting_payment"
+            | "active_unpaid"
+            | "paid"
+            | "waived"
+            | "cancelled";
+        /** @description A request and what was decided. */
+        OrderSummary: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["OrderKind"];
+            status: components["schemas"]["OrderStatus"];
+            /** @description On a plan request: the plan asked for and how it changes the term. */
+            plan_name?: string | null;
+            plan_change?: components["schemas"]["PlanChange"] | null;
+            lines: components["schemas"]["OrderLine"][];
+            /** @description What it costs, as the reviewer set it if they did, such as `1,250.50 MVR`. */
+            amount: string;
+            /** @description As worked out when asked for, when the reviewer changed it. */
+            original_amount?: string | null;
+            note?: string | null;
+            /** @description The reviewer's reason. */
+            reason?: string | null;
+            created_at: string;
+            decided_at?: string | null;
+            /** @description Its payments, latest first. */
+            payments: components["schemas"]["PaymentSummary"][];
         };
         OrganizationAlert: {
             /** @description Which problem it is, such as `stranded_workflows`. */
@@ -4099,6 +4465,25 @@ export interface components {
              */
             audit_trail_languages_available: boolean;
         };
+        OrganizationPlanPageProps: {
+            title: string;
+            term: components["schemas"]["TermDetails"];
+            usage: components["schemas"]["UsageDetails"];
+            /**
+             * @description Plans the organization may ask for, with what moving to each would do now. Empty on the
+             *     Unlimited plan.
+             */
+            plans: components["schemas"]["PlanOption"][];
+            /** @description Packs of extra workflows on sale for this term. */
+            packs: components["schemas"]["PackOption"][];
+            /** @description Its requests, latest first. */
+            orders: components["schemas"]["OrderSummary"][];
+            /** @description Whether a plan request, or a top-up request, already waits for a decision or payment. */
+            plan_request_open: boolean;
+            top_up_request_open: boolean;
+            /** @description How to pay by bank transfer, as the platform wrote it, for requests awaiting payment. */
+            bank_details?: string | null;
+        };
         OrganizationStats: {
             /** Format: uint64 */
             members: number;
@@ -4205,8 +4590,42 @@ export interface components {
             name: string;
             email: string;
         };
+        PackOption: {
+            /** Format: uuid */
+            id: string;
+            workflow_type: components["schemas"]["WorkflowType"];
+            /**
+             * Format: int64
+             * @description How many workflows one pack adds.
+             */
+            workflows: number;
+            price: string;
+        };
+        PackRequest: {
+            /** Format: uuid */
+            top_up_id: string;
+            /** Format: int64 */
+            quantity: number;
+        };
         /** @enum {string} */
         ParticipantStatus: "pending" | "approved" | "rejected";
+        /** @description How a payment was made. */
+        PaymentProvider: "bank_slip" | "manual";
+        PaymentStatus: ("approved" | "rejected") | "uploading" | "in_review";
+        /** @description A try at paying for a request. */
+        PaymentSummary: {
+            /** Format: uuid */
+            id: string;
+            provider: components["schemas"]["PaymentProvider"];
+            status: components["schemas"]["PaymentStatus"];
+            amount: string;
+            reference?: string | null;
+            /** @description Why it was rejected. */
+            reason?: string | null;
+            /** @description The slip's file name, on a bank slip. */
+            filename?: string | null;
+            created_at: string;
+        };
         /** @description A running workflow the member still has to sign. */
         PendingSignature: {
             /** Format: uuid */
@@ -4320,12 +4739,106 @@ export interface components {
             id: string;
             name: string;
         };
+        /** @description How a plan order changes the organization's term. */
+        PlanChange: "new_term" | "upgrade" | "downgrade";
+        /**
+         * @description How long one term of a plan lasts.
+         * @enum {string}
+         */
+        PlanInterval: "month" | "year";
+        PlanItem: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description?: string | null;
+            /** @description For the form, such as `1250.50`. */
+            price: string;
+            /** @description For showing, such as `1,250.50 MVR`. */
+            price_label: string;
+            currency: components["schemas"]["Currency"];
+            interval?: components["schemas"]["PlanInterval"] | null;
+            /** Format: int64 */
+            max_seats?: number | null;
+            /** Format: int64 */
+            max_storage_bytes?: number | null;
+            unlimited: boolean;
+            is_default: boolean;
+            private: boolean;
+            /** @description The organizations a private plan is offered to. */
+            tenant_ids: string[];
+            archived: boolean;
+            /**
+             * Format: uint64
+             * @description Organizations whose term in force is on this plan.
+             */
+            organizations: number;
+            workflows: components["schemas"]["PlanWorkflowItem"][];
+        };
+        PlanOption: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description?: string | null;
+            /** @description Its price for a term, such as `300.00 MVR`. */
+            price: string;
+            interval?: components["schemas"]["PlanInterval"] | null;
+            /** Format: int64 */
+            max_seats?: number | null;
+            /** Format: int64 */
+            max_storage_bytes?: number | null;
+            workflows: components["schemas"]["WorkflowLimit"][];
+            /** @description Whether it's the plan the organization is on, which it may renew. */
+            current: boolean;
+            change: components["schemas"]["PlanChange"];
+            /** @description What moving to it costs now. */
+            amount: string;
+            /**
+             * Format: int64
+             * @description On an upgrade, the whole days left in the term and in all of it, which the amount is
+             *     prorated over.
+             */
+            days_left?: number | null;
+            /** Format: int64 */
+            term_days?: number | null;
+        };
+        PlanOption2: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Its price for a term, such as `300.00 MVR`. */
+            price: string;
+            /** @description In the plan's currency, such as `300.00`, to start the amount charged from. */
+            price_plain: string;
+            private: boolean;
+        };
+        PlanTenantOption: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        PlanWorkflowItem: {
+            /** Format: uuid */
+            id: string;
+            workflow_type: components["schemas"]["WorkflowType"];
+            label: string;
+            /** Format: int64 */
+            max_per_term?: number | null;
+            /** @description The packs on sale, smallest first. */
+            top_ups: components["schemas"]["TopUpItem"][];
+        };
         PlatformAssignRoleRequest: {
             /** Format: uuid */
             tenant_id: string;
             /** Format: uuid */
             role_id: string;
             expires_at?: string | null;
+        };
+        PlatformBillingPageProps: {
+            title: string;
+            /** @description Waiting for a decision or a payment, oldest first. */
+            open: components["schemas"]["PlatformOrder"][];
+            /** @description The latest decided or withdrawn. */
+            decided: components["schemas"]["PlatformOrder"][];
         };
         PlatformFeaturesPageProps: {
             title: string;
@@ -4539,6 +5052,42 @@ export interface components {
             channel?: components["schemas"]["NotificationChannel"] | null;
             type?: components["schemas"]["NotificationType"] | null;
         };
+        /** @description A request and what was decided. */
+        PlatformOrder: {
+            /** Format: uuid */
+            tenant_id: string;
+            tenant_name: string;
+            requested_by?: string | null;
+            decided_by?: string | null;
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["OrderKind"];
+            status: components["schemas"]["OrderStatus"];
+            /** @description On a plan request: the plan asked for and how it changes the term. */
+            plan_name?: string | null;
+            plan_change?: components["schemas"]["PlanChange"] | null;
+            lines: components["schemas"]["OrderLine"][];
+            /** @description What it costs, as the reviewer set it if they did, such as `1,250.50 MVR`. */
+            amount: string;
+            /** @description As worked out when asked for, when the reviewer changed it. */
+            original_amount?: string | null;
+            note?: string | null;
+            /** @description The reviewer's reason. */
+            reason?: string | null;
+            created_at: string;
+            decided_at?: string | null;
+            /** @description Its payments, latest first. */
+            payments: components["schemas"]["PaymentSummary"][];
+        };
+        PlatformPlansPageProps: {
+            title: string;
+            /** @description The default plan first, then by name; archived ones last. */
+            plans: components["schemas"]["PlanItem"][];
+            workflow_types: components["schemas"]["WorkflowTypeOption"][];
+            currencies: components["schemas"]["Currency"][];
+            /** @description Every organization, by name, to offer private plans to. */
+            tenant_options: components["schemas"]["PlanTenantOption"][];
+        };
         PlatformSettingsPageProps: {
             title: string;
             /** @description Every platform-wide setting, with its current value. */
@@ -4578,6 +5127,15 @@ export interface components {
             features: components["schemas"]["PlatformTenantFeature"][];
             /** @description Every organization setting, with the platform's rule for this organization. */
             configs: components["schemas"]["ConfigRuleItem"][];
+            plan: components["schemas"]["PlatformTenantPlan"];
+        };
+        /** @description The organization's current term. */
+        PlatformTenantPlan: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Empty on a plan that never ends. */
+            ends_at?: string | null;
         };
         PlatformTenantRole: {
             /** Format: uuid */
@@ -4601,6 +5159,8 @@ export interface components {
             tenant_options: components["schemas"]["TenantOption"][];
             /** @description Every permission, which organizations may be allowed. */
             permission_options: components["schemas"]["PermissionOption"][];
+            /** @description The plans an organization may be moved to, Unlimited included. */
+            plan_options: components["schemas"]["PlanOption2"][];
         };
         PlatformTenantsQuery: {
             /**
@@ -4640,7 +5200,7 @@ export interface components {
             platform_admin: boolean;
             disabled: boolean;
             /** @description The organizations the user belongs to, by name. */
-            tenants: string[];
+            tenants: components["schemas"]["UserTenant"][];
             created_at: string;
         };
         PlatformUserPageProps: {
@@ -4683,6 +5243,11 @@ export interface components {
              * @description Only members of this organization.
              */
             tenant_id?: string | null;
+            /**
+             * @description Only those holding an organization's Admin role: the chosen organization's, or any.
+             * @default false
+             */
+            admins: boolean;
         };
         ProfileOrganization: {
             name: string;
@@ -4923,6 +5488,12 @@ export interface components {
             /** @description What confirming asks for: a code if they use an authenticator app, or else their password. */
             confirms_identity_with: components["schemas"]["IdentityConfirmation"];
         };
+        ReviewPaymentRequest: {
+            /** @description Whether the slip shows the money arrived. */
+            approved: boolean;
+            /** @description Required to reject; the organization sees it. */
+            reason?: string | null;
+        };
         ReviewWorkflow: {
             /** Format: uuid */
             id: string;
@@ -5018,6 +5589,43 @@ export interface components {
              * @default []
              */
             sharer_ids: string[];
+        };
+        /** @description A plan's name, price, term and limits, as the plan form sends them. */
+        SavePlanRequest: {
+            name: string;
+            description?: string | null;
+            /** @description As typed, such as `1250.50`. */
+            price: string;
+            /**
+             * @description Can't change once the plan exists.
+             * @enum {string}
+             */
+            currency: "MVR" | "USD";
+            /**
+             * @description How long one term of a plan lasts.
+             * @enum {string}
+             */
+            interval: "month" | "year";
+            /**
+             * Format: int64
+             * @description Empty for no limit.
+             */
+            max_seats?: number | null;
+            /**
+             * Format: int64
+             * @description Empty for no limit.
+             */
+            max_storage_bytes?: number | null;
+            /**
+             * @description Offered only to `tenant_ids`, and not on the landing page.
+             * @default false
+             */
+            private: boolean;
+            /**
+             * @description The organizations a private plan is offered to.
+             * @default []
+             */
+            tenant_ids: string[];
         };
         /** @description A role's name and the permissions it grants, as the role form sends them. */
         SaveRoleRequest: {
@@ -5364,6 +5972,40 @@ export interface components {
              */
             channels: components["schemas"]["NotificationChannel"][] | null;
         };
+        /** @description A plan to move to, or packs of extra workflows for this term. */
+        StoreOrderRequest: {
+            kind: "plan" | "top_up";
+            /**
+             * Format: uuid
+             * @description On a plan request.
+             */
+            plan_id?: string | null;
+            /** @description On a top-up request. */
+            packs?: components["schemas"]["PackRequest"][] | null;
+            /** @description For the platform admin who decides. */
+            note?: string | null;
+        };
+        /** @description The transfer slip about to be uploaded straight to storage. It's checked again once it's there. */
+        StorePaymentRequest: {
+            /** @description `application/pdf`, `image/png` or `image/jpeg`. */
+            content_type: string;
+            /** Format: int64 */
+            size_bytes: number;
+            /** @description The slip's file name, as the organization had it. */
+            filename?: string | null;
+            /** @description The transfer's reference, if the bank gave one. */
+            reference?: string | null;
+        };
+        /** @description A workflow type to add to a plan. */
+        StorePlanWorkflowRequest: {
+            /** @enum {string} */
+            workflow_type: "electronic_signature";
+            /**
+             * Format: int64
+             * @description Empty for no limit.
+             */
+            max_per_term?: number | null;
+        };
         StoreRegistration: {
             name: string;
             /** Format: email */
@@ -5416,6 +6058,13 @@ export interface components {
              * @description Who to invite as the organization's first admin, if known yet.
              */
             admin_email?: string | null;
+        };
+        /** @description A pack: how many workflows it adds and what it costs. */
+        StoreTopUpRequest: {
+            /** Format: int64 */
+            workflows: number;
+            /** @description As typed, in the plan's currency, such as `120.00`. */
+            price: string;
         };
         StoreUserRequest: {
             /** Format: email */
@@ -5478,6 +6127,27 @@ export interface components {
             id: string;
             name: string;
             domain: string;
+        };
+        TermDetails: {
+            plan_name: string;
+            description?: string | null;
+            unlimited: boolean;
+            /** @description What the term cost, such as `300.00 MVR`. */
+            price: string;
+            free: boolean;
+            interval?: components["schemas"]["PlanInterval"] | null;
+            starts_at: string;
+            /** @description Empty on the Unlimited plan, which never ends. */
+            ends_at?: string | null;
+            /** @description What takes over when the term ends; empty on terms that never end. */
+            next_term?: components["schemas"]["NextTerm"] | null;
+        };
+        TopUpItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            workflows: number;
+            price_label: string;
         };
         TwoFactorChallenge: {
             /** @description The six digits from the authenticator app. */
@@ -5610,6 +6280,14 @@ export interface components {
             current_password: string;
             password: string;
         };
+        /** @description How many workflows of the type may be started per term. */
+        UpdatePlanWorkflowRequest: {
+            /**
+             * Format: int64
+             * @description Empty for no limit.
+             */
+            max_per_term?: number | null;
+        };
         UpdatePlatformUserRequest: {
             name: string;
             /** Format: email */
@@ -5635,6 +6313,26 @@ export interface components {
         UpdateTenantPermissionsRequest: {
             /** @default [] */
             permissions: components["schemas"]["PermissionName"][];
+        };
+        UpdateTenantPlanRequest: {
+            /** Format: uuid */
+            plan_id: string;
+            /**
+             * @description How it's paid for: `waived`, `paid` (collected off the platform), `active_unpaid` (bill
+             *     monthly) or `awaiting_payment` (ask for payment now).
+             */
+            status:
+                | "declined"
+                | "requested"
+                | "awaiting_payment"
+                | "active_unpaid"
+                | "paid"
+                | "waived"
+                | "cancelled";
+            /** @description A different amount than the plan's price, as typed, such as `1250.50`. */
+            amount?: string | null;
+            /** @description Why it's given, kept with the record. */
+            reason?: string | null;
         };
         UpdateTenantRequest: {
             name: string;
@@ -5682,6 +6380,20 @@ export interface components {
             };
             /** Format: uint64 */
             expires_in: number;
+        };
+        UsageDetails: {
+            /** @description Members and open invitations. */
+            seats: components["schemas"]["Meter"];
+            storage_bytes: components["schemas"]["Meter"];
+            /** @description The workflow types available, with starts this term. */
+            workflows: components["schemas"]["WorkflowMeter"][];
+            /**
+             * Format: int64
+             * @description Documents uploaded this term, and documents kept: counted, never limited.
+             */
+            uploads: number;
+            /** Format: int64 */
+            documents: number;
         };
         UserAccessPageProps: {
             title: string;
@@ -5739,6 +6451,11 @@ export interface components {
             id: string;
             name: string;
             email: string;
+        };
+        UserTenant: {
+            name: string;
+            /** @description Whether they hold the organization's Admin role. */
+            admin: boolean;
         };
         UsersPageProps: {
             title: string;
@@ -5847,6 +6564,11 @@ export interface components {
         };
         /** @enum {string} */
         WorkflowLevelStatus: "pending" | "active" | "approved" | "skipped";
+        WorkflowLimit: {
+            workflow_type: components["schemas"]["WorkflowType"];
+            /** Format: int64 */
+            limit?: number | null;
+        };
         WorkflowListDocument: {
             /** Format: uuid */
             id: string;
@@ -5886,6 +6608,16 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        WorkflowMeter: {
+            workflow_type: components["schemas"]["WorkflowType"];
+            /** Format: int64 */
+            used: number;
+            /**
+             * Format: int64
+             * @description Packs bought for the term included.
+             */
+            limit?: number | null;
         };
         WorkflowProperties: {
             /** Format: uuid */
@@ -5977,6 +6709,10 @@ export interface components {
         };
         /** @enum {string} */
         WorkflowType: "electronic_signature";
+        WorkflowTypeOption: {
+            value: components["schemas"]["WorkflowType"];
+            label: string;
+        };
         WorkflowsPageProps: {
             title: string;
             workflows: components["schemas"]["WorkflowListItem"][];
@@ -13246,6 +13982,472 @@ export interface operations {
             };
         };
     };
+    "organizationOrders.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "organizationOrders.destroyAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "organizationOrderPayments.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorePaymentRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadResponse"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "planPage.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationPlanPageProps"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationPlanPageProps"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationPlanPageProps"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "organizationRecallPolicy.updateAction.handler": {
         parameters: {
             query?: never;
@@ -13729,6 +14931,124 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.billing.indexPage.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformBillingPageProps"];
+                };
+            };
             /** @description The request failed. */
             400: {
                 headers: {
@@ -16507,6 +17827,350 @@ export interface operations {
             };
         };
     };
+    "platform.orderDecisions.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.paymentReviews.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payment: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewPaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.paymentSlips.showAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payment: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "platform.permissionAssignments.destroyAction.handler": {
         parameters: {
             query?: never;
@@ -16631,6 +18295,1150 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateGrantRequest"];
+            };
+        };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.planWorkflowTopUps.destroyAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_workflow_top_up: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.planWorkflows.destroyAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_workflow: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.planWorkflows.updateAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_workflow: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlanWorkflowRequest"];
+            };
+        };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.planWorkflowTopUps.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_workflow: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreTopUpRequest"];
+            };
+        };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "plansPage.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformPlansPageProps"];
+                };
+            };
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.plans.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePlanRequest"];
+            };
+        };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.plans.updateAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePlanRequest"];
+            };
+        };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.planArchives.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.planArchives.destroyAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.planWorkflows.storeAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorePlanWorkflowRequest"];
             };
         };
         responses: {
@@ -18811,6 +21619,122 @@ export interface operations {
             };
         };
     };
+    "platform.tenantPlans.updateAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTenantPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     "platform.testErrors.showAction.handler": {
         parameters: {
             query?: {
@@ -18932,6 +21856,8 @@ export interface operations {
                 search?: string;
                 /** @description Only members of this organization. */
                 tenant_id?: string | null;
+                /** @description Only those holding an organization's Admin role: the chosen organization's, or any. */
+                admins?: boolean;
             };
             header?: never;
             path?: never;

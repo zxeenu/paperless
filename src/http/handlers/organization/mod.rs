@@ -4,6 +4,7 @@ pub mod folders_page;
 pub mod impersonation_logs_page;
 pub mod notifications_page;
 pub mod organization_page;
+pub mod plan_page;
 pub mod workflows_page;
 
 use laravel::db::sqlx::types::uuid;

@@ -1,8 +1,10 @@
 use super::login_page;
+use crate::billing;
 use crate::config::domains::Domains;
+use crate::http::handlers::organization::plan_page::WorkflowLimit;
 use crate::http::handlers::registration::RegistrationStep;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
-use crate::models::DynamicPlatformConfig;
+use crate::models::{DynamicPlatformConfig, Plan, PlanInterval};
 use crate::registration::registration_open;
 use laravel::config::Section;
 use laravel::inertia;
@@ -22,6 +24,60 @@ pub struct LandingPageProps {
     pub verifying: bool,
     /// The step of signing up open over the page, as it is at `/register` and the steps after it.
     pub registering: Option<RegistrationStep>,
+    /// The plans on offer, cheapest first; empty while billing is off.
+    pub plans: Vec<LandingPlan>,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct LandingPlan {
+    pub name: String,
+    pub description: Option<String>,
+    /// Its price for a term, such as `300.00 MVR`.
+    pub price: String,
+    pub free: bool,
+    pub interval: Option<PlanInterval>,
+    pub max_seats: Option<i64>,
+    pub max_storage_bytes: Option<i64>,
+    pub workflows: Vec<WorkflowLimit>,
+}
+
+/// The plans anyone may see on offer: not archived, not private, and not Unlimited, which is
+/// only given.
+async fn plans() -> laravel::Result<Vec<LandingPlan>> {
+    if !billing::enabled().await? {
+        return Ok(Vec::new());
+    }
+
+    let mut plans = Vec::new();
+    for plan in Plan::query()
+        .filter(Plan::archived_at.is_null() & Plan::unlimited.eq(false) & Plan::private.eq(false))
+        .order_by(Plan::price_minor.asc())
+        .get()
+        .await?
+    {
+        let workflows = plan
+            .workflows()
+            .get()
+            .await?
+            .into_iter()
+            .map(|row| WorkflowLimit {
+                workflow_type: row.workflow_type,
+                limit: row.max_per_term,
+            })
+            .collect();
+        plans.push(LandingPlan {
+            price: plan.price().to_string(),
+            free: plan.price_minor == 0,
+            name: plan.name,
+            description: plan.description,
+            interval: plan.interval,
+            max_seats: plan.max_seats,
+            max_storage_bytes: plan.max_storage_bytes,
+            workflows,
+        });
+    }
+
+    Ok(plans)
 }
 
 /// The landing page's props, with nothing open over it.
@@ -32,6 +88,7 @@ pub async fn props(request: &Request) -> laravel::Result<LandingPageProps> {
         registration_open: registration_open(&request.host()).await?,
         verifying: false,
         registering: None,
+        plans: plans().await?,
     })
 }
 

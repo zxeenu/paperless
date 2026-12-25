@@ -6,7 +6,7 @@ use route_macros::get;
 use serde::Serialize;
 
 use crate::http::handlers::platform::TenantOption;
-use crate::models::{Tenant, TenantUser, User};
+use crate::models::{Role, RoleAssignment, Tenant, TenantUser, User};
 
 #[laravel::query]
 #[derive(Serialize, schemars::JsonSchema)]
@@ -20,6 +20,9 @@ pub struct PlatformUsersQuery {
     pub search: String,
     /// Only members of this organization.
     pub tenant_id: Option<uuid::Uuid>,
+    /// Only those holding an organization's Admin role: the chosen organization's, or any.
+    #[default]
+    pub admins: bool,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -43,8 +46,15 @@ pub struct PlatformUserListItem {
     pub platform_admin: bool,
     pub disabled: bool,
     /// The organizations the user belongs to, by name.
-    pub tenants: Vec<String>,
+    pub tenants: Vec<UserTenant>,
     pub created_at: String,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct UserTenant {
+    pub name: String,
+    /// Whether they hold the organization's Admin role.
+    pub admin: bool,
 }
 
 /// Every user on the platform, alphabetically, with the organizations they belong to.
@@ -62,9 +72,28 @@ pub async fn handler(_admin: Authenticated<User>, Query(filters): Query<Platform
         None => None,
     };
 
+    // Who holds an Admin role, and where: every organization's, or the filtered one's.
+    let admin_roles = Role::unscoped()
+        .filter(Role::name.eq(Role::ADMIN) & Role::deleted_at.is_null())
+        .filter(filters.tenant_id.map(|tenant_id| Role::tenant_id.eq(tenant_id)))
+        .pluck(Role::id)
+        .await?;
+    // Across organizations, for platform admins.
+    let admin_assignments = RoleAssignment::unscoped().filter(
+        RoleAssignment::role_id.is_in(&admin_roles)
+            & RoleAssignment::deactivated_at.is_null()
+            & RoleAssignment::deleted_at.is_null()
+            & (RoleAssignment::expires_at.is_null() | RoleAssignment::expires_at.gt(laravel::now())),
+    );
+    let admins = match filters.admins {
+        true => Some(admin_assignments.clone().pluck(RoleAssignment::user_id).await?),
+        false => None,
+    };
+
     let paginator = User::query()
         .filter((!search.is_empty()).then(|| User::name.contains(search) | User::email.contains(search)))
         .filter(members.as_ref().map(|members| User::id.is_in(members)))
+        .filter(admins.as_ref().map(|admins| User::id.is_in(admins)))
         .order_by(User::name.asc())
         .order_by(User::id.asc())
         .paginate(25)
@@ -82,16 +111,26 @@ pub async fn handler(_admin: Authenticated<User>, Query(filters): Query<Platform
         .with(TenantUser::tenant)
         .get()
         .await?;
+    let administers: Vec<(uuid::Uuid, uuid::Uuid)> = admin_assignments
+        .filter(RoleAssignment::user_id.is_in(&user_ids))
+        .get()
+        .await?
+        .into_iter()
+        .map(|assignment| (assignment.user_id, assignment.tenant_id))
+        .collect();
 
     let users = users
         .into_iter()
         .map(|user| {
-            let mut tenants: Vec<String> = memberships
+            let mut tenants: Vec<UserTenant> = memberships
                 .iter()
                 .filter(|membership| membership.user_id == user.id)
-                .map(|membership| membership.tenant.name.clone())
+                .map(|membership| UserTenant {
+                    name: membership.tenant.name.clone(),
+                    admin: administers.contains(&(user.id, membership.tenant_id)),
+                })
                 .collect();
-            tenants.sort();
+            tenants.sort_by(|one, other| one.name.cmp(&other.name));
 
             PlatformUserListItem {
                 id: user.id,

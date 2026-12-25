@@ -24,7 +24,10 @@
         "testError": "Throw a test error",
         "testPanic": "Throw a test panic",
         "logs": "Logs",
-        "legalDocuments": "Legal documents"
+        "legalDocuments": "Legal documents",
+        "plans": "Plans",
+        "plan": "Plan",
+        "billing": "Billing"
     },
     "groups": {
         "workspace": "Workspace",

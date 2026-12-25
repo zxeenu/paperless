@@ -88,7 +88,8 @@
         "noOtherLanguages": "No other languages are turned on.",
         "choice": "Choice",
         "language": "Language",
-        "noneEnglishOnly": "None, English only"
+        "noneEnglishOnly": "None, English only",
+        "lines": "Several lines of text"
     },
     "configRow": {
         "resetToDefault": "Reset to default",

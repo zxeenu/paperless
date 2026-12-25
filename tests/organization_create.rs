@@ -84,7 +84,9 @@ async fn the_development_setup_steps_fit_together(app: Application) -> laravel::
         "platform:admin platform.admin@eggbase.net --name Platform --password password",
         "platform:admin demo.platform.admin@eggbase.net --name Demo --password password",
         "organization:create Eggbase --slug eggbase --domain platform.paperless.test --admin platform.admin@eggbase.net",
-        "organization:create Acme --slug acme --domain acme.platform.paperless.test --admin platform.admin@eggbase.net",
+        "organization:create Acme --slug acme --domain acme.platform.paperless.test",
+        "user:create admin@acme.localhost --name Acme --tenant acme --password password",
+        "organization:create Acme --slug acme --domain acme.platform.paperless.test --admin admin@acme.localhost",
         "user:create admin@eggbase.net --name Admin --tenant eggbase --password password",
         "organization:create Eggbase --slug eggbase --domain platform.paperless.test --admin admin@eggbase.net",
         "organization:create Eggbase --slug eggbase --domain platform.paperless.test --admin demo.platform.admin@eggbase.net",
@@ -96,6 +98,8 @@ async fn the_development_setup_steps_fit_together(app: Application) -> laravel::
         "settings:defaults",
         "settings:set two_factor_exempt_emails demo.user@eggbase.net,demo.admin@eggbase.net,demo.platform.admin@eggbase.net",
         "feature:enable registration",
+        "feature:enable billing",
+        "organization:plan eggbase Unlimited",
         "feature:enable telegram",
         "feature:enable ops_telegram",
         "feature:enable telegram_server_name",
@@ -109,7 +113,7 @@ async fn the_development_setup_steps_fit_together(app: Application) -> laravel::
     // Everyone signs in with the password; none has two-factor yet.
     for (email, host) in [
         ("platform.admin@eggbase.net", platform),
-        ("platform.admin@eggbase.net", "acme.platform.paperless.test"),
+        ("admin@acme.localhost", "acme.platform.paperless.test"),
         ("admin@eggbase.net", platform),
         ("user@eggbase.net", platform),
         ("demo.user@eggbase.net", platform),
@@ -155,6 +159,13 @@ async fn the_development_setup_steps_fit_together(app: Application) -> laravel::
             .await
             .assert_ok();
     }
+
+    let eggbase = Tenant::query()
+        .filter(Tenant::slug.eq("eggbase"))
+        .first_or_fail()
+        .await?;
+    let (_, plan, _) = app::billing::limits(eggbase.id).await?;
+    assert!(plan.unlimited, "the platform's own organization is on Unlimited");
 
     app.get("/login")
         .header("Host", platform)

@@ -10,6 +10,7 @@ use crate::config::migration_database::MigrationDatabase;
 const DEV_PASSWORD: &str = "password";
 const PLATFORM_ADMIN: &str = "platform.admin@eggbase.net";
 const ADMIN: &str = "admin@eggbase.net";
+const ACME_ADMIN: &str = "admin@acme.localhost";
 const USER: &str = "user@eggbase.net";
 const DEMO_USER: &str = "demo.user@eggbase.net";
 /// Filled in on the platform domain's sign-in page.
@@ -85,10 +86,28 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
                 "acme",
                 "--domain",
                 &acme,
-                "--admin",
-                PLATFORM_ADMIN,
                 "--timezone",
                 "Indian/Maldives",
+            ],
+            &[
+                "user:create",
+                ACME_ADMIN,
+                "--name",
+                "Acme admin",
+                "--tenant",
+                "acme",
+                "--password",
+                DEV_PASSWORD,
+            ],
+            &[
+                "organization:create",
+                "Acme",
+                "--slug",
+                "acme",
+                "--domain",
+                &acme,
+                "--admin",
+                ACME_ADMIN,
             ],
             &[
                 "user:create",
@@ -170,6 +189,8 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
             &["settings:defaults"],
             &["settings:set", "two_factor_exempt_emails", &exempt],
             &["feature:enable", "registration"],
+            &["feature:enable", "billing"],
+            &["organization:plan", "eggbase", "Unlimited"],
             &["feature:enable", "telegram"],
             &["feature:enable", "ops_telegram"],
             &["feature:enable", "telegram_server_name"],
@@ -180,7 +201,7 @@ async fn setup_fresh_dev(console: &mut Console) -> laravel::Result<u8> {
     )
     .await?;
     console.success(format!(
-        "Development environment ready. Every account below signs in with `{DEV_PASSWORD}`:\n  {PLATFORM_ADMIN} (platform admin; sets up two-factor at first sign-in)\n  {ADMIN} (Eggbase's Admin; sets up two-factor at first sign-in)\n  {USER} (an Eggbase member; two-factor optional)\n  {DEMO_USER} (an Eggbase member; exempt from two-factor)\n  {DEMO_ADMIN} (Eggbase's Admin, filled in on the sign-in page; exempt from two-factor)\n  {DEMO_PLATFORM_ADMIN} (platform admin and Eggbase's Admin; exempt from two-factor)"
+        "Development environment ready. Every account below signs in with `{DEV_PASSWORD}`:\n  {PLATFORM_ADMIN} (platform admin; sets up two-factor at first sign-in)\n  {ADMIN} (Eggbase's Admin; sets up two-factor at first sign-in)\n  {ACME_ADMIN} (Acme's Admin; sets up two-factor at first sign-in)\n  {USER} (an Eggbase member; two-factor optional)\n  {DEMO_USER} (an Eggbase member; exempt from two-factor)\n  {DEMO_ADMIN} (Eggbase's Admin, filled in on the sign-in page; exempt from two-factor)\n  {DEMO_PLATFORM_ADMIN} (platform admin and Eggbase's Admin; exempt from two-factor)"
     ));
 
     Ok(0)

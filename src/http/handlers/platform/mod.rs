@@ -1,5 +1,6 @@
 //! Platform admin screens, on the platform domain, across every tenant.
 
+pub mod billing;
 pub mod config_rules;
 pub mod configs;
 pub mod features;
@@ -15,7 +16,14 @@ pub mod notification_retries;
 pub mod notification_settings;
 pub mod notification_tests;
 pub mod notifications;
+pub mod order_decisions;
+pub mod payment_reviews;
+pub mod payment_slips;
 pub mod permission_assignments;
+pub mod plan_archives;
+pub mod plan_workflow_top_ups;
+pub mod plan_workflows;
+pub mod plans;
 pub mod role_assignments;
 pub mod role_protections;
 pub mod settings;
@@ -25,6 +33,7 @@ pub mod tenant_invitations;
 pub mod tenant_logos;
 pub mod tenant_permission_copies;
 pub mod tenant_permissions;
+pub mod tenant_plans;
 pub mod tenants;
 pub mod test_errors;
 pub mod users;

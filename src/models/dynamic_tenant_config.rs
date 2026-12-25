@@ -42,6 +42,8 @@ pub enum ConfigKey {
 #[serde(rename_all = "snake_case")]
 pub enum ConfigType {
     String,
+    /// Text of several lines, edited in a text box.
+    Text,
     Bool,
     Number,
     Object,
@@ -64,17 +66,19 @@ impl ConfigType {
     /// Why `value` can't be stored as this type, if it can't, as the key of the message.
     pub fn check(self, value: &Value) -> Result<(), &'static str> {
         match (self, value) {
-            (ConfigType::String, Value::String(text)) if text.chars().count() > MAX_STRING_LENGTH => {
+            (ConfigType::String | ConfigType::Text, Value::String(text))
+                if text.chars().count() > MAX_STRING_LENGTH =>
+            {
                 Err("organization.settingChecks.mustBeShortText")
             }
-            (ConfigType::String, Value::String(_))
+            (ConfigType::String | ConfigType::Text, Value::String(_))
             | (ConfigType::Bool, Value::Bool(_))
             | (ConfigType::Number, Value::Number(_))
             | (ConfigType::Object, Value::Object(_)) => Ok(()),
             (ConfigType::LanguageList, Value::Array(codes)) => check_language_list(codes),
             (ConfigType::Choice, Value::String(_)) => Ok(()),
             (ConfigType::Language, Value::String(code)) => check_language(code),
-            (ConfigType::String, _) => Err("organization.settingChecks.mustBeText"),
+            (ConfigType::String | ConfigType::Text, _) => Err("organization.settingChecks.mustBeText"),
             (ConfigType::Bool, _) => Err("organization.settingChecks.mustBeTrueOrFalse"),
             (ConfigType::Number, _) => Err("organization.settingChecks.mustBeNumber"),
             (ConfigType::Object, _) => Err("organization.settingChecks.mustBeObject"),

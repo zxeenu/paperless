@@ -143,3 +143,29 @@ async fn the_sign_in_form_is_filled_in_only_while_prefill_is_on_and_set(app: App
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_landing_page_lists_the_plans_on_offer_while_billing_is_on(app: Application) -> laravel::Result<()> {
+    app.get("/")
+        .header("Host", PLATFORM)
+        .await
+        .assert_inertia()
+        .has_count("plans", 0);
+
+    laravel::feature::activate(app::features::billing).await?;
+    let page = app.get("/").header("Host", PLATFORM).await;
+    let page = page.assert_inertia();
+    // Cheapest first; Unlimited is only ever given, so it isn't offered.
+    page.equals("plans.0.name", "Free")
+        .equals("plans.0.free", true)
+        .equals("plans.1.name", "Starter")
+        .equals("plans.1.price", "300.00 MVR")
+        .equals("plans.1.interval", "month");
+    let names: Vec<String> = app::models::Plan::query()
+        .filter(app::models::Plan::unlimited.eq(false))
+        .pluck(app::models::Plan::name)
+        .await?;
+    page.has_count("plans", names.len());
+
+    Ok(())
+}

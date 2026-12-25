@@ -31,7 +31,7 @@ import { useTranslation } from "react-i18next";
 import AccessManager from "@/components/AccessManager";
 import Invitations, { showInvitationLink } from "@/components/Invitations";
 import PageHeader from "@/components/PageHeader";
-import { createPasswordLink, showPasswordLink } from "@/components/PasswordLink";
+import { createPasswordLink, sendPlatformPasswordReset } from "@/components/PasswordLink";
 import i18n from "@/i18n";
 import { confirm } from "@/lib/confirm";
 import { formatDate } from "@/lib/format";
@@ -128,25 +128,6 @@ function DetailsForm({ user, memberships }: { user: User; memberships: Membershi
             </form>
         </Paper>
     );
-}
-
-function sendPasswordReset(user: User) {
-    confirm({
-        title: i18n.t("platform:show.sendAPasswordReset", { name: user.name }),
-        children: i18n.t("platform:show.weLlEmailA", { email: user.email }),
-        labels: {
-            confirm: i18n.t("platform:show.sendLink"),
-            cancel: i18n.t("platform:show.cancel"),
-        },
-        onConfirm: () =>
-            router.post(
-                url.POST("/platform/users/{user}/password-reset", {
-                    params: { path: { user: user.id } },
-                }),
-                {},
-                { preserveScroll: true, onSuccess: (page) => showPasswordLink(page.flash, user) },
-            ),
-    });
 }
 
 function resetTwoFactor(user: User) {
@@ -408,7 +389,7 @@ export default function PlatformUserShow(props: PageProps) {
                             size="sm"
                             variant="default"
                             leftSection={<IconKey size={16} />}
-                            onClick={() => sendPasswordReset(user)}
+                            onClick={() => sendPlatformPasswordReset(user)}
                         >
                             {t("show.sendPasswordReset")}
                         </Button>

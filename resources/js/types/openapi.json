@@ -8301,6 +8301,538 @@
                 }
             }
         },
+        "/organization/orders": {
+            "post": {
+                "operationId": "organizationOrders.storeAction.handler",
+                "tags": ["StoreAction"],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreOrderRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/organization/orders/{order}": {
+            "delete": {
+                "operationId": "organizationOrders.destroyAction.handler",
+                "tags": ["DestroyAction"],
+                "parameters": [
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/organization/orders/{order}/payments": {
+            "post": {
+                "operationId": "organizationOrderPayments.storeAction.handler",
+                "tags": ["StoreAction"],
+                "parameters": [
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StorePaymentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UploadResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/organization/plan": {
+            "get": {
+                "operationId": "planPage.handler",
+                "tags": ["PlanPage"],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrganizationPlanPageProps"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrganizationPlanPageProps"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrganizationPlanPageProps"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/organization/recall-policy": {
             "put": {
                 "operationId": "organizationRecallPolicy.updateAction.handler",
@@ -8897,6 +9429,134 @@
                     }
                 },
                 "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/billing": {
+            "get": {
+                "operationId": "platform.billing.indexPage.handler",
+                "tags": ["IndexPage"],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlatformBillingPageProps"
+                                }
+                            }
+                        }
+                    },
                     "400": {
                         "description": "The request failed.",
                         "content": {
@@ -12164,6 +12824,410 @@
                 }
             }
         },
+        "/platform/orders/{order}/decision": {
+            "post": {
+                "operationId": "platform.orderDecisions.storeAction.handler",
+                "tags": ["StoreAction"],
+                "parameters": [
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DecideOrderRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/payments/{payment}/review": {
+            "post": {
+                "operationId": "platform.paymentReviews.storeAction.handler",
+                "tags": ["StoreAction"],
+                "parameters": [
+                    {
+                        "name": "payment",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReviewPaymentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/payments/{payment}/slip": {
+            "get": {
+                "operationId": "platform.paymentSlips.showAction.handler",
+                "tags": ["ShowAction"],
+                "parameters": [
+                    {
+                        "name": "payment",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/platform/permission-assignments/{permission_assignment}": {
             "delete": {
                 "operationId": "platform.permissionAssignments.destroyAction.handler",
@@ -12310,6 +13374,1319 @@
                         "application/json": {
                             "schema": {
                                 "$ref": "#/components/schemas/UpdateGrantRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/plan-workflow-top-ups/{plan_workflow_top_up}": {
+            "delete": {
+                "operationId": "platform.planWorkflowTopUps.destroyAction.handler",
+                "tags": ["DestroyAction"],
+                "parameters": [
+                    {
+                        "name": "plan_workflow_top_up",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/plan-workflows/{plan_workflow}": {
+            "delete": {
+                "operationId": "platform.planWorkflows.destroyAction.handler",
+                "tags": ["DestroyAction"],
+                "parameters": [
+                    {
+                        "name": "plan_workflow",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "platform.planWorkflows.updateAction.handler",
+                "tags": ["UpdateAction"],
+                "parameters": [
+                    {
+                        "name": "plan_workflow",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdatePlanWorkflowRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/plan-workflows/{plan_workflow}/top-ups": {
+            "post": {
+                "operationId": "platform.planWorkflowTopUps.storeAction.handler",
+                "tags": ["StoreAction"],
+                "parameters": [
+                    {
+                        "name": "plan_workflow",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreTopUpRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/plans": {
+            "get": {
+                "operationId": "plansPage.handler",
+                "tags": ["PlansPage"],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlatformPlansPageProps"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "platform.plans.storeAction.handler",
+                "tags": ["StoreAction"],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SavePlanRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/plans/{plan}": {
+            "patch": {
+                "operationId": "platform.plans.updateAction.handler",
+                "tags": ["UpdateAction"],
+                "parameters": [
+                    {
+                        "name": "plan",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SavePlanRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/plans/{plan}/archive": {
+            "delete": {
+                "operationId": "platform.planArchives.destroyAction.handler",
+                "tags": ["DestroyAction"],
+                "parameters": [
+                    {
+                        "name": "plan",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "platform.planArchives.storeAction.handler",
+                "tags": ["StoreAction"],
+                "parameters": [
+                    {
+                        "name": "plan",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/platform/plans/{plan}/workflows": {
+            "post": {
+                "operationId": "platform.planWorkflows.storeAction.handler",
+                "tags": ["StoreAction"],
+                "parameters": [
+                    {
+                        "name": "plan",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StorePlanWorkflowRequest"
                             }
                         }
                     }
@@ -14842,6 +17219,144 @@
                 }
             }
         },
+        "/platform/tenants/{tenant}/plan": {
+            "put": {
+                "operationId": "platform.tenantPlans.updateAction.handler",
+                "tags": ["UpdateAction"],
+                "parameters": [
+                    {
+                        "name": "tenant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateTenantPlanRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/platform/test-error": {
             "get": {
                 "operationId": "platform.testErrors.showAction.handler",
@@ -15002,6 +17517,15 @@
                         "schema": {
                             "type": ["string", "null"],
                             "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "admins",
+                        "in": "query",
+                        "description": "Only those holding an organization's Admin role: the chosen organization's, or any.",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
                         }
                     }
                 ],
@@ -27890,6 +30414,11 @@
                     },
                     {
                         "type": "string",
+                        "const": "text",
+                        "description": "Text of several lines, edited in a text box."
+                    },
+                    {
+                        "type": "string",
                         "const": "language_list",
                         "description": "A list of language codes from the `languages` table, English left out."
                     },
@@ -27946,6 +30475,10 @@
                     }
                 },
                 "required": ["id"]
+            },
+            "Currency": {
+                "type": "string",
+                "enum": ["MVR", "USD"]
             },
             "DashboardPageProps": {
                 "type": "object",
@@ -28057,6 +30590,60 @@
                     }
                 },
                 "required": ["deadlines", "current_page", "last_page"]
+            },
+            "DecideOrderRequest": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "enum": ["declined"]
+                            },
+                            {
+                                "type": "string",
+                                "const": "requested",
+                                "description": "Waiting for a platform admin to decide."
+                            },
+                            {
+                                "type": "string",
+                                "const": "awaiting_payment",
+                                "description": "Payment was asked for; nothing changes until it's paid."
+                            },
+                            {
+                                "type": "string",
+                                "const": "active_unpaid",
+                                "description": "Approved and in effect, to be billed monthly."
+                            },
+                            {
+                                "type": "string",
+                                "const": "paid",
+                                "description": "Paid and in effect."
+                            },
+                            {
+                                "type": "string",
+                                "const": "waived",
+                                "description": "Approved and in effect, never billed."
+                            },
+                            {
+                                "type": "string",
+                                "const": "cancelled",
+                                "description": "Withdrawn by the organization before a decision."
+                            }
+                        ],
+                        "description": "`active_unpaid` (approve, bill monthly), `waived` (approve, never billed),\n`awaiting_payment` (ask for payment now), `paid` (a payment made off the platform), or\n`declined`."
+                    },
+                    "reason": {
+                        "type": ["string", "null"],
+                        "description": "Required to decline."
+                    },
+                    "amount": {
+                        "type": ["string", "null"],
+                        "description": "A different amount than worked out, as typed, such as `1250.50`."
+                    }
+                },
+                "required": ["status"],
+                "description": "What a platform admin decided on a request."
             },
             "DecisionRequest": {
                 "type": "object",
@@ -29532,9 +32119,59 @@
                             }
                         ],
                         "description": "The step of signing up open over the page, as it is at `/register` and the steps after it."
+                    },
+                    "plans": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LandingPlan"
+                        },
+                        "description": "The plans on offer, cheapest first; empty while billing is off."
                     }
                 },
-                "required": ["demo_url", "registration_open", "verifying"]
+                "required": ["demo_url", "registration_open", "verifying", "plans"]
+            },
+            "LandingPlan": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": ["string", "null"]
+                    },
+                    "price": {
+                        "type": "string",
+                        "description": "Its price for a term, such as `300.00 MVR`."
+                    },
+                    "free": {
+                        "type": "boolean"
+                    },
+                    "interval": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PlanInterval"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "max_seats": {
+                        "type": ["integer", "null"],
+                        "format": "int64"
+                    },
+                    "max_storage_bytes": {
+                        "type": ["integer", "null"],
+                        "format": "int64"
+                    },
+                    "workflows": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WorkflowLimit"
+                        }
+                    }
+                },
+                "required": ["name", "price", "free", "workflows"]
             },
             "LanguageDirection": {
                 "type": "string",
@@ -29970,6 +32607,21 @@
                 "type": "string",
                 "enum": ["info", "warning", "error"]
             },
+            "Meter": {
+                "type": "object",
+                "properties": {
+                    "used": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "limit": {
+                        "type": ["integer", "null"],
+                        "format": "int64"
+                    }
+                },
+                "required": ["used"],
+                "description": "What's used against what the term allows; a `limit` of `None` means no limit."
+            },
             "MissingAbility": {
                 "type": "object",
                 "properties": {
@@ -30003,6 +32655,10 @@
                     "can_manage_organization": {
                         "type": "boolean",
                         "description": "Whether to offer the Organization page; mirrors `TenantPolicy::manage`."
+                    },
+                    "can_manage_plan": {
+                        "type": "boolean",
+                        "description": "Whether to offer the organization's Plan page: `organization.manage`, with billing on."
                     },
                     "can_view_all_documents": {
                         "type": "boolean",
@@ -30040,6 +32696,7 @@
                     "can_manage_roles",
                     "can_manage_groups",
                     "can_manage_organization",
+                    "can_manage_plan",
                     "can_view_all_documents",
                     "can_view_all_workflows",
                     "can_reassign_folders",
@@ -30049,6 +32706,70 @@
                     "unread_notifications"
                 ],
                 "description": "What the sidebar and header offer the member, which pages leave out of their props so a\npage load doesn't work it out each time; the frontend keeps it for a short while."
+            },
+            "NextTerm": {
+                "type": "object",
+                "properties": {
+                    "plan_name": {
+                        "type": "string"
+                    },
+                    "scheduled": {
+                        "type": "boolean",
+                        "description": "Whether it was asked for (a downgrade, or renewing), rather than the fall back to free."
+                    },
+                    "price": {
+                        "type": "string",
+                        "description": "Its price for a term, such as `300.00 MVR`."
+                    },
+                    "free": {
+                        "type": "boolean"
+                    },
+                    "interval": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PlanInterval"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "starts_at": {
+                        "type": "string"
+                    },
+                    "max_seats": {
+                        "type": ["integer", "null"],
+                        "format": "int64"
+                    },
+                    "max_storage_bytes": {
+                        "type": ["integer", "null"],
+                        "format": "int64"
+                    },
+                    "workflows": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WorkflowLimit"
+                        }
+                    },
+                    "over_seats": {
+                        "type": "boolean",
+                        "description": "Whether the organization uses more seats or storage today than it allows."
+                    },
+                    "over_storage": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "plan_name",
+                    "scheduled",
+                    "price",
+                    "free",
+                    "starts_at",
+                    "workflows",
+                    "over_seats",
+                    "over_storage"
+                ],
+                "description": "The term that follows the current one: the plan a change scheduled, or else the free plan."
             },
             "NotificationChannel": {
                 "oneOf": [
@@ -30354,6 +33075,157 @@
                 },
                 "required": ["value", "label"],
                 "description": "A notification type, for the lists' filters."
+            },
+            "OrderKind": {
+                "oneOf": [
+                    {
+                        "type": "string",
+                        "const": "plan",
+                        "description": "A plan: a new one, an upgrade or a downgrade."
+                    },
+                    {
+                        "type": "string",
+                        "const": "top_up",
+                        "description": "Packs of extra workflows for the current term."
+                    }
+                ]
+            },
+            "OrderLine": {
+                "type": "object",
+                "properties": {
+                    "description": {
+                        "type": "string",
+                        "description": "In English, for the platform and invoices."
+                    },
+                    "workflow_type": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/WorkflowType"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "On a pack: its workflow type, how many workflows one adds, and how many were asked for."
+                    },
+                    "workflows": {
+                        "type": ["integer", "null"],
+                        "format": "int64"
+                    },
+                    "quantity": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "amount": {
+                        "type": "string"
+                    }
+                },
+                "required": ["description", "quantity", "amount"],
+                "description": "A line of a request as it was asked for."
+            },
+            "OrderStatus": {
+                "oneOf": [
+                    {
+                        "type": "string",
+                        "enum": ["declined"]
+                    },
+                    {
+                        "type": "string",
+                        "const": "requested",
+                        "description": "Waiting for a platform admin to decide."
+                    },
+                    {
+                        "type": "string",
+                        "const": "awaiting_payment",
+                        "description": "Payment was asked for; nothing changes until it's paid."
+                    },
+                    {
+                        "type": "string",
+                        "const": "active_unpaid",
+                        "description": "Approved and in effect, to be billed monthly."
+                    },
+                    {
+                        "type": "string",
+                        "const": "paid",
+                        "description": "Paid and in effect."
+                    },
+                    {
+                        "type": "string",
+                        "const": "waived",
+                        "description": "Approved and in effect, never billed."
+                    },
+                    {
+                        "type": "string",
+                        "const": "cancelled",
+                        "description": "Withdrawn by the organization before a decision."
+                    }
+                ],
+                "description": "Where an order stands. See `docs/billing-design.md` §7."
+            },
+            "OrderSummary": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "kind": {
+                        "$ref": "#/components/schemas/OrderKind"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/OrderStatus"
+                    },
+                    "plan_name": {
+                        "type": ["string", "null"],
+                        "description": "On a plan request: the plan asked for and how it changes the term."
+                    },
+                    "plan_change": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PlanChange"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OrderLine"
+                        }
+                    },
+                    "amount": {
+                        "type": "string",
+                        "description": "What it costs, as the reviewer set it if they did, such as `1,250.50 MVR`."
+                    },
+                    "original_amount": {
+                        "type": ["string", "null"],
+                        "description": "As worked out when asked for, when the reviewer changed it."
+                    },
+                    "note": {
+                        "type": ["string", "null"]
+                    },
+                    "reason": {
+                        "type": ["string", "null"],
+                        "description": "The reviewer's reason."
+                    },
+                    "created_at": {
+                        "type": "string"
+                    },
+                    "decided_at": {
+                        "type": ["string", "null"]
+                    },
+                    "payments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PaymentSummary"
+                        },
+                        "description": "Its payments, latest first."
+                    }
+                },
+                "required": ["id", "kind", "status", "lines", "amount", "created_at", "payments"],
+                "description": "A request and what was decided."
             },
             "OrganizationAlert": {
                 "type": "object",
@@ -30903,6 +33775,62 @@
                     "audit_trail_languages_available"
                 ]
             },
+            "OrganizationPlanPageProps": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "term": {
+                        "$ref": "#/components/schemas/TermDetails"
+                    },
+                    "usage": {
+                        "$ref": "#/components/schemas/UsageDetails"
+                    },
+                    "plans": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PlanOption"
+                        },
+                        "description": "Plans the organization may ask for, with what moving to each would do now. Empty on the\nUnlimited plan."
+                    },
+                    "packs": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PackOption"
+                        },
+                        "description": "Packs of extra workflows on sale for this term."
+                    },
+                    "orders": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OrderSummary"
+                        },
+                        "description": "Its requests, latest first."
+                    },
+                    "plan_request_open": {
+                        "type": "boolean",
+                        "description": "Whether a plan request, or a top-up request, already waits for a decision or payment."
+                    },
+                    "top_up_request_open": {
+                        "type": "boolean"
+                    },
+                    "bank_details": {
+                        "type": ["string", "null"],
+                        "description": "How to pay by bank transfer, as the platform wrote it, for requests awaiting payment."
+                    }
+                },
+                "required": [
+                    "title",
+                    "term",
+                    "usage",
+                    "plans",
+                    "packs",
+                    "orders",
+                    "plan_request_open",
+                    "top_up_request_open"
+                ]
+            },
             "OrganizationStats": {
                 "type": "object",
                 "properties": {
@@ -31153,9 +34081,111 @@
                 "required": ["id", "name", "email"],
                 "description": "Someone who owns documents or workflows, as the organization's lists show them."
             },
+            "PackOption": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "workflow_type": {
+                        "$ref": "#/components/schemas/WorkflowType"
+                    },
+                    "workflows": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "How many workflows one pack adds."
+                    },
+                    "price": {
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "workflow_type", "workflows", "price"]
+            },
+            "PackRequest": {
+                "type": "object",
+                "properties": {
+                    "top_up_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "quantity": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                },
+                "required": ["top_up_id", "quantity"]
+            },
             "ParticipantStatus": {
                 "type": "string",
                 "enum": ["pending", "approved", "rejected"]
+            },
+            "PaymentProvider": {
+                "oneOf": [
+                    {
+                        "type": "string",
+                        "const": "bank_slip",
+                        "description": "A bank transfer, proven by the slip the organization uploads for review."
+                    },
+                    {
+                        "type": "string",
+                        "const": "manual",
+                        "description": "Cash or a confirmed transfer a platform admin recorded."
+                    }
+                ],
+                "description": "How a payment was made."
+            },
+            "PaymentStatus": {
+                "oneOf": [
+                    {
+                        "type": "string",
+                        "enum": ["approved", "rejected"]
+                    },
+                    {
+                        "type": "string",
+                        "const": "uploading",
+                        "description": "The slip is on its way to storage, or being checked."
+                    },
+                    {
+                        "type": "string",
+                        "const": "in_review",
+                        "description": "Waiting for a platform admin."
+                    }
+                ]
+            },
+            "PaymentSummary": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "provider": {
+                        "$ref": "#/components/schemas/PaymentProvider"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/PaymentStatus"
+                    },
+                    "amount": {
+                        "type": "string"
+                    },
+                    "reference": {
+                        "type": ["string", "null"]
+                    },
+                    "reason": {
+                        "type": ["string", "null"],
+                        "description": "Why it was rejected."
+                    },
+                    "filename": {
+                        "type": ["string", "null"],
+                        "description": "The slip's file name, on a bank slip."
+                    },
+                    "created_at": {
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "provider", "status", "amount", "created_at"],
+                "description": "A try at paying for a request."
             },
             "PendingSignature": {
                 "type": "object",
@@ -31404,6 +34434,249 @@
                 },
                 "required": ["id", "name"]
             },
+            "PlanChange": {
+                "oneOf": [
+                    {
+                        "type": "string",
+                        "const": "new_term",
+                        "description": "A new term starts on the plan, at its full price."
+                    },
+                    {
+                        "type": "string",
+                        "const": "upgrade",
+                        "description": "The current term moves to the bigger plan, for the prorated difference."
+                    },
+                    {
+                        "type": "string",
+                        "const": "downgrade",
+                        "description": "The plan takes over at the next term."
+                    }
+                ],
+                "description": "How a plan order changes the organization's term."
+            },
+            "PlanInterval": {
+                "type": "string",
+                "enum": ["month", "year"],
+                "description": "How long one term of a plan lasts."
+            },
+            "PlanItem": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": ["string", "null"]
+                    },
+                    "price": {
+                        "type": "string",
+                        "description": "For the form, such as `1250.50`."
+                    },
+                    "price_label": {
+                        "type": "string",
+                        "description": "For showing, such as `1,250.50 MVR`."
+                    },
+                    "currency": {
+                        "$ref": "#/components/schemas/Currency"
+                    },
+                    "interval": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PlanInterval"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "max_seats": {
+                        "type": ["integer", "null"],
+                        "format": "int64"
+                    },
+                    "max_storage_bytes": {
+                        "type": ["integer", "null"],
+                        "format": "int64"
+                    },
+                    "unlimited": {
+                        "type": "boolean"
+                    },
+                    "is_default": {
+                        "type": "boolean"
+                    },
+                    "private": {
+                        "type": "boolean"
+                    },
+                    "tenant_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "The organizations a private plan is offered to."
+                    },
+                    "archived": {
+                        "type": "boolean"
+                    },
+                    "organizations": {
+                        "type": "integer",
+                        "format": "uint64",
+                        "minimum": 0,
+                        "description": "Organizations whose term in force is on this plan."
+                    },
+                    "workflows": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PlanWorkflowItem"
+                        }
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "price",
+                    "price_label",
+                    "currency",
+                    "unlimited",
+                    "is_default",
+                    "private",
+                    "tenant_ids",
+                    "archived",
+                    "organizations",
+                    "workflows"
+                ]
+            },
+            "PlanOption": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": ["string", "null"]
+                    },
+                    "price": {
+                        "type": "string",
+                        "description": "Its price for a term, such as `300.00 MVR`."
+                    },
+                    "interval": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PlanInterval"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "max_seats": {
+                        "type": ["integer", "null"],
+                        "format": "int64"
+                    },
+                    "max_storage_bytes": {
+                        "type": ["integer", "null"],
+                        "format": "int64"
+                    },
+                    "workflows": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WorkflowLimit"
+                        }
+                    },
+                    "current": {
+                        "type": "boolean",
+                        "description": "Whether it's the plan the organization is on, which it may renew."
+                    },
+                    "change": {
+                        "$ref": "#/components/schemas/PlanChange"
+                    },
+                    "amount": {
+                        "type": "string",
+                        "description": "What moving to it costs now."
+                    },
+                    "days_left": {
+                        "type": ["integer", "null"],
+                        "format": "int64",
+                        "description": "On an upgrade, the whole days left in the term and in all of it, which the amount is\nprorated over."
+                    },
+                    "term_days": {
+                        "type": ["integer", "null"],
+                        "format": "int64"
+                    }
+                },
+                "required": ["id", "name", "price", "workflows", "current", "change", "amount"]
+            },
+            "PlanOption2": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "price": {
+                        "type": "string",
+                        "description": "Its price for a term, such as `300.00 MVR`."
+                    },
+                    "price_plain": {
+                        "type": "string",
+                        "description": "In the plan's currency, such as `300.00`, to start the amount charged from."
+                    },
+                    "private": {
+                        "type": "boolean"
+                    }
+                },
+                "required": ["id", "name", "price", "price_plain", "private"]
+            },
+            "PlanTenantOption": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "name"]
+            },
+            "PlanWorkflowItem": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "workflow_type": {
+                        "$ref": "#/components/schemas/WorkflowType"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "max_per_term": {
+                        "type": ["integer", "null"],
+                        "format": "int64"
+                    },
+                    "top_ups": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TopUpItem"
+                        },
+                        "description": "The packs on sale, smallest first."
+                    }
+                },
+                "required": ["id", "workflow_type", "label", "top_ups"]
+            },
             "PlatformAssignRoleRequest": {
                 "type": "object",
                 "properties": {
@@ -31420,6 +34693,29 @@
                     }
                 },
                 "required": ["tenant_id", "role_id"]
+            },
+            "PlatformBillingPageProps": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "open": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PlatformOrder"
+                        },
+                        "description": "Waiting for a decision or a payment, oldest first."
+                    },
+                    "decided": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PlatformOrder"
+                        },
+                        "description": "The latest decided or withdrawn."
+                    }
+                },
+                "required": ["title", "open", "decided"]
             },
             "PlatformFeaturesPageProps": {
                 "type": "object",
@@ -31969,6 +35265,129 @@
                     }
                 }
             },
+            "PlatformOrder": {
+                "type": "object",
+                "properties": {
+                    "tenant_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "tenant_name": {
+                        "type": "string"
+                    },
+                    "requested_by": {
+                        "type": ["string", "null"]
+                    },
+                    "decided_by": {
+                        "type": ["string", "null"]
+                    },
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "kind": {
+                        "$ref": "#/components/schemas/OrderKind"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/OrderStatus"
+                    },
+                    "plan_name": {
+                        "type": ["string", "null"],
+                        "description": "On a plan request: the plan asked for and how it changes the term."
+                    },
+                    "plan_change": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PlanChange"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OrderLine"
+                        }
+                    },
+                    "amount": {
+                        "type": "string",
+                        "description": "What it costs, as the reviewer set it if they did, such as `1,250.50 MVR`."
+                    },
+                    "original_amount": {
+                        "type": ["string", "null"],
+                        "description": "As worked out when asked for, when the reviewer changed it."
+                    },
+                    "note": {
+                        "type": ["string", "null"]
+                    },
+                    "reason": {
+                        "type": ["string", "null"],
+                        "description": "The reviewer's reason."
+                    },
+                    "created_at": {
+                        "type": "string"
+                    },
+                    "decided_at": {
+                        "type": ["string", "null"]
+                    },
+                    "payments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PaymentSummary"
+                        },
+                        "description": "Its payments, latest first."
+                    }
+                },
+                "required": [
+                    "tenant_id",
+                    "tenant_name",
+                    "id",
+                    "kind",
+                    "status",
+                    "lines",
+                    "amount",
+                    "created_at",
+                    "payments"
+                ],
+                "description": "A request and what was decided."
+            },
+            "PlatformPlansPageProps": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "plans": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PlanItem"
+                        },
+                        "description": "The default plan first, then by name; archived ones last."
+                    },
+                    "workflow_types": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WorkflowTypeOption"
+                        }
+                    },
+                    "currencies": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Currency"
+                        }
+                    },
+                    "tenant_options": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PlanTenantOption"
+                        },
+                        "description": "Every organization, by name, to offer private plans to."
+                    }
+                },
+                "required": ["title", "plans", "workflow_types", "currencies", "tenant_options"]
+            },
             "PlatformSettingsPageProps": {
                 "type": "object",
                 "properties": {
@@ -32091,6 +35510,9 @@
                             "$ref": "#/components/schemas/ConfigRuleItem"
                         },
                         "description": "Every organization setting, with the platform's rule for this organization."
+                    },
+                    "plan": {
+                        "$ref": "#/components/schemas/PlatformTenantPlan"
                     }
                 },
                 "required": [
@@ -32104,8 +35526,27 @@
                     "permissions",
                     "roles",
                     "features",
-                    "configs"
+                    "configs",
+                    "plan"
                 ]
+            },
+            "PlatformTenantPlan": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "ends_at": {
+                        "type": ["string", "null"],
+                        "description": "Empty on a plan that never ends."
+                    }
+                },
+                "required": ["id", "name"],
+                "description": "The organization's current term."
             },
             "PlatformTenantRole": {
                 "type": "object",
@@ -32164,9 +35605,23 @@
                             "$ref": "#/components/schemas/PermissionOption"
                         },
                         "description": "Every permission, which organizations may be allowed."
+                    },
+                    "plan_options": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PlanOption2"
+                        },
+                        "description": "The plans an organization may be moved to, Unlimited included."
                     }
                 },
-                "required": ["title", "tenants", "filters", "tenant_options", "permission_options"]
+                "required": [
+                    "title",
+                    "tenants",
+                    "filters",
+                    "tenant_options",
+                    "permission_options",
+                    "plan_options"
+                ]
             },
             "PlatformTenantsQuery": {
                 "type": "object",
@@ -32267,7 +35722,7 @@
                     "tenants": {
                         "type": "array",
                         "items": {
-                            "type": "string"
+                            "$ref": "#/components/schemas/UserTenant"
                         },
                         "description": "The organizations the user belongs to, by name."
                     },
@@ -32389,6 +35844,11 @@
                         "type": ["string", "null"],
                         "format": "uuid",
                         "description": "Only members of this organization."
+                    },
+                    "admins": {
+                        "type": "boolean",
+                        "description": "Only those holding an organization's Admin role: the chosen organization's, or any.",
+                        "default": false
                     }
                 }
             },
@@ -32997,6 +36457,20 @@
                 ],
                 "description": "Where the signed-in user stands in the workflow."
             },
+            "ReviewPaymentRequest": {
+                "type": "object",
+                "properties": {
+                    "approved": {
+                        "type": "boolean",
+                        "description": "Whether the slip shows the money arrived."
+                    },
+                    "reason": {
+                        "type": ["string", "null"],
+                        "description": "Required to reject; the organization sees it."
+                    }
+                },
+                "required": ["approved"]
+            },
             "ReviewWorkflow": {
                 "type": "object",
                 "properties": {
@@ -33225,6 +36699,57 @@
                 },
                 "required": ["name"],
                 "description": "A group's name, its members, and who may share with it, as the group form sends them."
+            },
+            "SavePlanRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": ["string", "null"]
+                    },
+                    "price": {
+                        "type": "string",
+                        "description": "As typed, such as `1250.50`."
+                    },
+                    "currency": {
+                        "type": "string",
+                        "enum": ["MVR", "USD"],
+                        "description": "Can't change once the plan exists."
+                    },
+                    "interval": {
+                        "type": "string",
+                        "enum": ["month", "year"],
+                        "description": "How long one term of a plan lasts."
+                    },
+                    "max_seats": {
+                        "type": ["integer", "null"],
+                        "format": "int64",
+                        "description": "Empty for no limit."
+                    },
+                    "max_storage_bytes": {
+                        "type": ["integer", "null"],
+                        "format": "int64",
+                        "description": "Empty for no limit."
+                    },
+                    "private": {
+                        "type": "boolean",
+                        "description": "Offered only to `tenant_ids`, and not on the landing page.",
+                        "default": false
+                    },
+                    "tenant_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "The organizations a private plan is offered to.",
+                        "default": []
+                    }
+                },
+                "required": ["name", "price", "currency", "interval"],
+                "description": "A plan's name, price, term and limits, as the plan form sends them."
             },
             "SaveRoleRequest": {
                 "type": "object",
@@ -34156,6 +37681,82 @@
                 },
                 "required": ["tenant_id"]
             },
+            "StoreOrderRequest": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "const": "plan",
+                                "description": "A plan: a new one, an upgrade or a downgrade."
+                            },
+                            {
+                                "type": "string",
+                                "const": "top_up",
+                                "description": "Packs of extra workflows for the current term."
+                            }
+                        ]
+                    },
+                    "plan_id": {
+                        "type": ["string", "null"],
+                        "format": "uuid",
+                        "description": "On a plan request."
+                    },
+                    "packs": {
+                        "type": ["array", "null"],
+                        "items": {
+                            "$ref": "#/components/schemas/PackRequest"
+                        },
+                        "description": "On a top-up request."
+                    },
+                    "note": {
+                        "type": ["string", "null"],
+                        "description": "For the platform admin who decides."
+                    }
+                },
+                "required": ["kind"],
+                "description": "A plan to move to, or packs of extra workflows for this term."
+            },
+            "StorePaymentRequest": {
+                "type": "object",
+                "properties": {
+                    "content_type": {
+                        "type": "string",
+                        "description": "`application/pdf`, `image/png` or `image/jpeg`."
+                    },
+                    "size_bytes": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "filename": {
+                        "type": ["string", "null"],
+                        "description": "The slip's file name, as the organization had it."
+                    },
+                    "reference": {
+                        "type": ["string", "null"],
+                        "description": "The transfer's reference, if the bank gave one."
+                    }
+                },
+                "required": ["content_type", "size_bytes"],
+                "description": "The transfer slip about to be uploaded straight to storage. It's checked again once it's there."
+            },
+            "StorePlanWorkflowRequest": {
+                "type": "object",
+                "properties": {
+                    "workflow_type": {
+                        "type": "string",
+                        "enum": ["electronic_signature"]
+                    },
+                    "max_per_term": {
+                        "type": ["integer", "null"],
+                        "format": "int64",
+                        "description": "Empty for no limit."
+                    }
+                },
+                "required": ["workflow_type"],
+                "description": "A workflow type to add to a plan."
+            },
             "StoreRegistration": {
                 "type": "object",
                 "properties": {
@@ -34258,6 +37859,21 @@
                     }
                 },
                 "required": ["name", "slug", "domain"]
+            },
+            "StoreTopUpRequest": {
+                "type": "object",
+                "properties": {
+                    "workflows": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "price": {
+                        "type": "string",
+                        "description": "As typed, in the plan's currency, such as `120.00`."
+                    }
+                },
+                "required": ["workflows", "price"],
+                "description": "A pack: how many workflows it adds and what it costs."
             },
             "StoreUserRequest": {
                 "type": "object",
@@ -34451,6 +38067,73 @@
                 },
                 "required": ["id", "name", "domain"],
                 "description": "An organization, as lists and pickers show it."
+            },
+            "TermDetails": {
+                "type": "object",
+                "properties": {
+                    "plan_name": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": ["string", "null"]
+                    },
+                    "unlimited": {
+                        "type": "boolean"
+                    },
+                    "price": {
+                        "type": "string",
+                        "description": "What the term cost, such as `300.00 MVR`."
+                    },
+                    "free": {
+                        "type": "boolean"
+                    },
+                    "interval": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PlanInterval"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "starts_at": {
+                        "type": "string"
+                    },
+                    "ends_at": {
+                        "type": ["string", "null"],
+                        "description": "Empty on the Unlimited plan, which never ends."
+                    },
+                    "next_term": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/NextTerm"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "What takes over when the term ends; empty on terms that never end."
+                    }
+                },
+                "required": ["plan_name", "unlimited", "price", "free", "starts_at"]
+            },
+            "TopUpItem": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "workflows": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "price_label": {
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "workflows", "price_label"]
             },
             "TwoFactorChallenge": {
                 "type": "object",
@@ -34744,6 +38427,17 @@
                 },
                 "required": ["current_password", "password"]
             },
+            "UpdatePlanWorkflowRequest": {
+                "type": "object",
+                "properties": {
+                    "max_per_term": {
+                        "type": ["integer", "null"],
+                        "format": "int64",
+                        "description": "Empty for no limit."
+                    }
+                },
+                "description": "How many workflows of the type may be started per term."
+            },
             "UpdatePlatformUserRequest": {
                 "type": "object",
                 "properties": {
@@ -34821,6 +38515,63 @@
                         "default": []
                     }
                 }
+            },
+            "UpdateTenantPlanRequest": {
+                "type": "object",
+                "properties": {
+                    "plan_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "status": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "enum": ["declined"]
+                            },
+                            {
+                                "type": "string",
+                                "const": "requested",
+                                "description": "Waiting for a platform admin to decide."
+                            },
+                            {
+                                "type": "string",
+                                "const": "awaiting_payment",
+                                "description": "Payment was asked for; nothing changes until it's paid."
+                            },
+                            {
+                                "type": "string",
+                                "const": "active_unpaid",
+                                "description": "Approved and in effect, to be billed monthly."
+                            },
+                            {
+                                "type": "string",
+                                "const": "paid",
+                                "description": "Paid and in effect."
+                            },
+                            {
+                                "type": "string",
+                                "const": "waived",
+                                "description": "Approved and in effect, never billed."
+                            },
+                            {
+                                "type": "string",
+                                "const": "cancelled",
+                                "description": "Withdrawn by the organization before a decision."
+                            }
+                        ],
+                        "description": "How it's paid for: `waived`, `paid` (collected off the platform), `active_unpaid` (bill\nmonthly) or `awaiting_payment` (ask for payment now)."
+                    },
+                    "amount": {
+                        "type": ["string", "null"],
+                        "description": "A different amount than the plan's price, as typed, such as `1250.50`."
+                    },
+                    "reason": {
+                        "type": ["string", "null"],
+                        "description": "Why it's given, kept with the record."
+                    }
+                },
+                "required": ["plan_id", "status"]
             },
             "UpdateTenantRequest": {
                 "type": "object",
@@ -34933,6 +38684,35 @@
                     }
                 },
                 "required": ["key", "url", "method", "headers", "expires_in"]
+            },
+            "UsageDetails": {
+                "type": "object",
+                "properties": {
+                    "seats": {
+                        "$ref": "#/components/schemas/Meter",
+                        "description": "Members and open invitations."
+                    },
+                    "storage_bytes": {
+                        "$ref": "#/components/schemas/Meter"
+                    },
+                    "workflows": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WorkflowMeter"
+                        },
+                        "description": "The workflow types available, with starts this term."
+                    },
+                    "uploads": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Documents uploaded this term, and documents kept: counted, never limited."
+                    },
+                    "documents": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                },
+                "required": ["seats", "storage_bytes", "workflows", "uploads", "documents"]
             },
             "UserAccessPageProps": {
                 "type": "object",
@@ -35071,6 +38851,19 @@
                     }
                 },
                 "required": ["id", "name", "email"]
+            },
+            "UserTenant": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "admin": {
+                        "type": "boolean",
+                        "description": "Whether they hold the organization's Admin role."
+                    }
+                },
+                "required": ["name", "admin"]
             },
             "UsersPageProps": {
                 "type": "object",
@@ -35364,6 +39157,19 @@
                 "type": "string",
                 "enum": ["pending", "active", "approved", "skipped"]
             },
+            "WorkflowLimit": {
+                "type": "object",
+                "properties": {
+                    "workflow_type": {
+                        "$ref": "#/components/schemas/WorkflowType"
+                    },
+                    "limit": {
+                        "type": ["integer", "null"],
+                        "format": "int64"
+                    }
+                },
+                "required": ["workflow_type"]
+            },
             "WorkflowListDocument": {
                 "type": "object",
                 "properties": {
@@ -35472,6 +39278,24 @@
                     }
                 },
                 "required": ["id", "name"]
+            },
+            "WorkflowMeter": {
+                "type": "object",
+                "properties": {
+                    "workflow_type": {
+                        "$ref": "#/components/schemas/WorkflowType"
+                    },
+                    "used": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "limit": {
+                        "type": ["integer", "null"],
+                        "format": "int64",
+                        "description": "Packs bought for the term included."
+                    }
+                },
+                "required": ["workflow_type", "used"]
             },
             "WorkflowProperties": {
                 "type": "object",
@@ -35727,6 +39551,18 @@
             "WorkflowType": {
                 "type": "string",
                 "enum": ["electronic_signature"]
+            },
+            "WorkflowTypeOption": {
+                "type": "object",
+                "properties": {
+                    "value": {
+                        "$ref": "#/components/schemas/WorkflowType"
+                    },
+                    "label": {
+                        "type": "string"
+                    }
+                },
+                "required": ["value", "label"]
             },
             "WorkflowsPageProps": {
                 "type": "object",

@@ -25,6 +25,8 @@ pub enum PlatformConfigKey {
     TwoFactorExemptEmails,
     #[serde(rename = "banner")]
     Banner,
+    #[serde(rename = "bank_details")]
+    BankDetails,
 }
 
 /// The longest banner, in characters: one line on a wide screen.
@@ -43,6 +45,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
         PlatformConfigKey::TelegramServerName,
         PlatformConfigKey::TwoFactorExemptEmails,
         PlatformConfigKey::Banner,
+        PlatformConfigKey::BankDetails,
     ];
 
     fn name(self) -> &'static str {
@@ -55,6 +58,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::TelegramServerName => "telegram_server_name",
             PlatformConfigKey::TwoFactorExemptEmails => "two_factor_exempt_emails",
             PlatformConfigKey::Banner => "banner",
+            PlatformConfigKey::BankDetails => "bank_details",
         }
     }
 
@@ -68,6 +72,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::TelegramServerName => "Server name in Telegram",
             PlatformConfigKey::TwoFactorExemptEmails => "Accounts exempt from two-factor sign-in",
             PlatformConfigKey::Banner => "Banner",
+            PlatformConfigKey::BankDetails => "Bank transfer details",
         }
     }
 
@@ -94,6 +99,9 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             PlatformConfigKey::TwoFactorExemptEmails => {
                 "Email addresses, separated by commas, that never have to set up two-factor sign-in and can't: shared accounts, such as a demo account whose password is shown to anyone. Everyone listed signs in with their password alone, whatever their role, so list only accounts that guard nothing real."
             }
+            PlatformConfigKey::BankDetails => {
+                "How organizations pay by bank transfer, shown on their Plan page when payment is asked for: the bank, the account's name and number, and what reference to give. They then upload the transfer slip for review. Up to 1000 characters, shown as written."
+            }
             PlatformConfigKey::Banner => {
                 "A message shown across the top of every page but the landing page, to everyone, signed in or not and in every organization, such as “This is the demo environment: don't enter real data.” Up to 300 characters, shown as written. Leave empty to show none."
             }
@@ -110,6 +118,7 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             | PlatformConfigKey::TelegramServerName
             | PlatformConfigKey::TwoFactorExemptEmails
             | PlatformConfigKey::Banner => ConfigType::String,
+            PlatformConfigKey::BankDetails => ConfigType::Text,
         }
     }
 
@@ -122,7 +131,8 @@ impl ConfigKeyDefinition for PlatformConfigKey {
             | PlatformConfigKey::SignInPrefillPassword
             | PlatformConfigKey::TelegramServerName
             | PlatformConfigKey::TwoFactorExemptEmails
-            | PlatformConfigKey::Banner => json!(""),
+            | PlatformConfigKey::Banner
+            | PlatformConfigKey::BankDetails => json!(""),
         }
     }
 
@@ -154,7 +164,9 @@ impl ConfigKeyDefinition for PlatformConfigKey {
                 Some(text) if text.chars().count() > MAX_BANNER_CHARACTERS => Err("Must be 300 characters or fewer."),
                 _ => Ok(()),
             },
-            PlatformConfigKey::SignInPrefillPassword | PlatformConfigKey::TelegramServerName => Ok(()),
+            PlatformConfigKey::SignInPrefillPassword
+            | PlatformConfigKey::TelegramServerName
+            | PlatformConfigKey::BankDetails => Ok(()),
         }
     }
 }

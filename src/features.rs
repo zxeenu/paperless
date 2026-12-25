@@ -60,6 +60,14 @@ pub fn typst_audit_trail(_tenant: &Tenant) -> bool {
     true
 }
 
+/// Plans and billing: limits on seats, storage and workflows, and the pages to request and pay
+/// for plans. Platform only. Off, as on-premises deployments leave it, nothing is limited and no
+/// billing appears; organizations' terms are still kept, so turning it on works at once.
+#[flag]
+pub fn billing() -> bool {
+    false
+}
+
 /// How a feature is shown to platform admins.
 pub struct About {
     pub label: String,
@@ -92,6 +100,10 @@ pub fn about(name: &str) -> About {
         "telegram_notifications" => (
             "Telegram notifications",
             "Lets the organization's members get their notifications in Telegram. Each organization opts in on its own, the one running the platform included. Members connect Telegram under Settings, then choose which notifications go there; it also needs the platform's Telegram switch on.",
+        ),
+        "billing" => (
+            "Plans and billing",
+            "Holds organizations to their plan's seats, storage and workflows, and shows plans, requests and invoices. Leave it off where every organization may use as much as it likes, such as an on-premises server.",
         ),
         "typst_audit_trail" => (
             "Typeset audit trail",

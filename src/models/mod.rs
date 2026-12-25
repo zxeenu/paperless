@@ -24,12 +24,16 @@ pub mod legal_acceptance;
 mod lockable;
 pub mod notification_delivery;
 pub mod notification_setting;
+pub mod order;
+pub mod payment;
 pub mod permission;
 pub mod permission_assignment;
+pub mod plan;
 pub mod recall_approval_policy;
 pub mod role;
 pub mod role_assignment;
 pub mod role_permission;
+pub mod subscription;
 pub mod telegram_account;
 pub mod tenant;
 pub mod tenant_alias;
@@ -84,12 +88,16 @@ pub use notification_setting::{
     PlatformNotificationSetting, Resolved, Rule, SettingLevel, TenantNotificationSetting, UserNotificationSetting,
     resolve,
 };
+pub use order::{Order, OrderItem, OrderKind, OrderStatus, PlanChange};
+pub use payment::{Payment, PaymentProvider, PaymentStatus};
 pub use permission::{GrantStatus, Permission, PermissionFactory, PermissionName};
 pub use permission_assignment::{PermissionAssignment, PermissionAssignmentFactory};
+pub use plan::{Plan, PlanInterval, PlanTenant, PlanWorkflow, PlanWorkflowTopUp};
 pub use recall_approval_policy::{RecallApprovalMember, RecallApprovalPolicy, RecallApprovalScope};
 pub use role::{Role, RoleFactory, RolePolicy};
 pub use role_assignment::{RoleAssignment, RoleAssignmentFactory};
 pub use role_permission::{RolePermission, RolePermissionFactory};
+pub use subscription::{Subscription, SubscriptionWorkflow};
 pub use telegram_account::{TelegramAccount, TelegramConnection};
 pub use tenant::{Tenant, TenantFactory, TenantPolicy};
 pub use tenant_alias::TenantAlias;

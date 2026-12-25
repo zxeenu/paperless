@@ -1,5 +1,6 @@
 pub mod active_content;
 mod app;
+pub mod billing;
 pub mod config;
 mod console;
 pub mod digest;
@@ -20,6 +21,7 @@ pub mod maintenance;
 pub mod malware;
 pub mod messages;
 pub mod models;
+pub mod money;
 pub mod notifications;
 pub mod ops;
 pub mod origin;

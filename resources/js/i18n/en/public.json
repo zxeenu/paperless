@@ -235,7 +235,15 @@
         "waitingForYourSignature": "Waiting for your signature",
         "slideCount": "{{current}} of {{total}}",
         "previousScreenshot": "Previous screenshot",
-        "nextScreenshot": "Next screenshot"
+        "nextScreenshot": "Next screenshot",
+        "pricing": "Pricing",
+        "pricingTitle": "Start free, grow when you need to.",
+        "pricingBody": "Every plan has the whole product. Plans differ in seats, storage and workflows a term, and more workflows can be added mid-term with packs. Prices are in Maldivian rufiyaa.",
+        "termLength": "Term length",
+        "monthly": "Monthly",
+        "yearly": "Yearly",
+        "perMonth": "a month",
+        "perYear": "a year"
     },
     "login": {
         "home": "Home",
@@ -376,6 +384,7 @@
         "englishGoverns": "This is a translation. The English text is the one that applies.",
         "notPublishedYet": "This hasn't been published yet.",
         "termsOfService": "Terms of service",
-        "privacyPolicy": "Privacy policy"
+        "privacyPolicy": "Privacy policy",
+        "back": "Back"
     }
 }

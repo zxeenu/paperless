@@ -76,6 +76,7 @@ import LegalLinks from "@/components/LegalLinks";
 import RegisterShutters from "@/components/RegisterShutters";
 import VerifyShutters from "@/components/VerifyShutters";
 import i18n, { language } from "@/i18n";
+import { formatBytes } from "@/lib/format";
 import { url } from "@/lib/url";
 import type { components } from "@/types/api";
 
@@ -900,6 +901,132 @@ function ProductPreview() {
 }
 
 /** A link to the demo, which may be on another host, so it's a plain link rather than Inertia's. */
+type LandingPlan = PageProps["plans"][number];
+
+/** The plans on offer, a term length at a time, the free plan in both. */
+function Pricing({ plans }: { plans: LandingPlan[] }) {
+    const { t } = useTranslation("public");
+    const { t: tBilling } = useTranslation("billing");
+    const { t: tWorkflows } = useTranslation("workflows");
+    const intervals = (["month", "year"] as const).filter((interval) =>
+        plans.some((plan) => !plan.free && plan.interval === interval),
+    );
+    const [interval, setInterval] = useState<"month" | "year">(intervals[0] ?? "month");
+    const shown = plans.filter((plan) => plan.free || plan.interval === interval);
+    const typeLabel = (type: LandingPlan["workflows"][number]["workflow_type"]) =>
+        ({ electronic_signature: tWorkflows("workflows.electronicSignature") })[type];
+
+    return (
+        <Container size="xl" pb={{ base: 76, md: 112 }} id="pricing">
+            <Grid mb={40} align="end">
+                <Grid.Col span={{ base: 12, md: 7 }}>
+                    <Text size="sm" fw={650} c="#668b5b">
+                        {t("landing.pricing")}
+                    </Text>
+                    <Title
+                        order={2}
+                        c={ink}
+                        fz="clamp(2.2rem, 4vw, 3.7rem)"
+                        lh={headingLineHeight(1.08)}
+                        mt="md"
+                        style={{ letterSpacing: tracking("-.065em") }}
+                    >
+                        {t("landing.pricingTitle")}
+                    </Title>
+                </Grid.Col>
+                <Grid.Col span={{ base: 12, md: 5 }}>
+                    <Text c={muted} lh={1.7} maw={430} ml="auto">
+                        {t("landing.pricingBody")}
+                    </Text>
+                </Grid.Col>
+            </Grid>
+
+            {intervals.length > 1 && (
+                <SegmentedControl
+                    mb="lg"
+                    radius="xl"
+                    aria-label={t("landing.termLength")}
+                    value={interval}
+                    onChange={(value) => setInterval(value as typeof interval)}
+                    data={[
+                        { value: "month", label: t("landing.monthly") },
+                        { value: "year", label: t("landing.yearly") },
+                    ]}
+                />
+            )}
+
+            <SimpleGrid cols={{ base: 1, sm: 2, md: Math.min(shown.length, 4) }} spacing="lg">
+                {shown.map((plan) => (
+                    <Paper
+                        key={plan.name}
+                        p="lg"
+                        radius="lg"
+                        bg="var(--landing-card)"
+                        style={{ border: "1px solid var(--landing-border)" }}
+                    >
+                        <Stack gap="sm">
+                            <Text fw={650} c={ink} style={{ letterSpacing: tracking("-.02em") }}>
+                                {plan.name}
+                            </Text>
+                            <Text c={ink} fz={28} fw={700} lh={1.1}>
+                                {plan.free ? tBilling("free") : plan.price}
+                            </Text>
+                            {!plan.free && (
+                                <Text c={muted} size="sm" mt={-8}>
+                                    {plan.interval === "year"
+                                        ? t("landing.perYear")
+                                        : t("landing.perMonth")}
+                                </Text>
+                            )}
+                            {plan.description && (
+                                <Text c={muted} size="sm" lh={1.6}>
+                                    {plan.description}
+                                </Text>
+                            )}
+                            <Stack gap={6} mt="xs">
+                                {[
+                                    plan.max_seats != null
+                                        ? tBilling("seatsLimit", { count: plan.max_seats })
+                                        : tBilling("anySeats"),
+                                    plan.max_storage_bytes != null
+                                        ? tBilling("storageLimit", {
+                                              size: formatBytes(plan.max_storage_bytes),
+                                          })
+                                        : tBilling("anyStorage"),
+                                    ...plan.workflows.map((row) =>
+                                        row.limit != null
+                                            ? tBilling("workflowLimit", {
+                                                  count: row.limit,
+                                                  type: typeLabel(row.workflow_type),
+                                              })
+                                            : tBilling("anyWorkflows", {
+                                                  type: typeLabel(row.workflow_type),
+                                              }),
+                                    ),
+                                ].map((line) => (
+                                    <Group key={line} gap="xs" wrap="nowrap" align="flex-start">
+                                        <ThemeIcon
+                                            size={18}
+                                            radius="xl"
+                                            color="green"
+                                            variant="light"
+                                        >
+                                            <IconCheck size={11} />
+                                        </ThemeIcon>
+                                        <Text c={ink} size="sm" lh={1.5}>
+                                            {line}
+                                        </Text>
+                                    </Group>
+                                ))}
+                            </Stack>
+                        </Stack>
+                    </Paper>
+                ))}
+            </SimpleGrid>
+        </Container>
+    );
+}
+
 function DemoButton({ href, label, ...props }: { href: string; label?: string } & ButtonProps) {
     const { t } = useTranslation("public");
 
@@ -933,6 +1060,7 @@ export default function Landing({
     registration_open: registrationOpen,
     verifying,
     registering,
+    plans,
 }: PageProps) {
     const { t } = useTranslation("public");
 
@@ -971,23 +1099,40 @@ export default function Landing({
                 <Container size="xl">
                     <Group h={82} justify="space-between" wrap="nowrap">
                         <Wordmark />
-                        <Group gap="xl" visibleFrom="sm">
+                        <Group gap="lg" wrap="nowrap" visibleFrom="md">
                             <Anchor href="#platform" c={muted} size="sm" fw={600}>
                                 {t("landing.platform")}
                             </Anchor>
                             <Anchor href="#how-it-works" c={muted} size="sm" fw={600}>
                                 {t("landing.howItWorks")}
                             </Anchor>
-                            <Anchor href="#tour" c={muted} size="sm" fw={600}>
+                            <Anchor href="#tour" c={muted} size="sm" fw={600} visibleFrom="lg">
                                 {t("landing.tour")}
                             </Anchor>
-                            <Anchor href="#trust" c={muted} size="sm" fw={600}>
+                            <Anchor href="#trust" c={muted} size="sm" fw={600} visibleFrom="lg">
                                 {t("landing.trust")}
                             </Anchor>
-                            <Anchor href="#deployment" c={muted} size="sm" fw={600}>
+                            <Anchor
+                                href="#deployment"
+                                c={muted}
+                                size="sm"
+                                fw={600}
+                                visibleFrom="lg"
+                            >
                                 {t("landing.deployment")}
                             </Anchor>
-                            <Anchor href="#organizations" c={muted} size="sm" fw={600}>
+                            {plans.length > 0 && (
+                                <Anchor href="#pricing" c={muted} size="sm" fw={600}>
+                                    {t("landing.pricing")}
+                                </Anchor>
+                            )}
+                            <Anchor
+                                href="#organizations"
+                                c={muted}
+                                size="sm"
+                                fw={600}
+                                visibleFrom="lg"
+                            >
                                 {t("landing.forOrganizations")}
                             </Anchor>
                             <Anchor href="#faq" c={muted} size="sm" fw={600}>
@@ -1001,6 +1146,7 @@ export default function Landing({
                                 c={muted}
                                 size="sm"
                                 fw={600}
+                                style={{ whiteSpace: "nowrap" }}
                             >
                                 {t("landing.checkAPdf")}
                             </Anchor>
@@ -1477,6 +1623,8 @@ export default function Landing({
                         )}
                     </Text>
                 </Container>
+
+                {plans.length > 0 && <Pricing plans={plans} />}
 
                 <Box
                     id="organizations"

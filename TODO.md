@@ -95,11 +95,10 @@ Next once the pilot gate is passed, ahead of the rest of `docs/backlog.md`.
 
 The design is in [`docs/billing-design.md`](docs/billing-design.md); its build order (§15):
 
-- [ ] **Plans and terms:** the `billing` feature flag, `src/money.rs`, `plans` with `plan_workflows` and `plan_workflow_top_ups`, `subscriptions` with `subscription_workflows`, the Free and Unlimited plans, a free term for every organization, and `/platform/plans`.
-- [ ] **Enforce seats, storage and workflows per type** (design §6), with the storage details below.
-- [ ] **Requests:** `orders` and `order_items`, the platform admin's decision, `billing::fulfil`, top-up packs, `/platform/billing`, the Plan section on the organization's platform page, and `/organization/plan`.
-- [ ] **Payments:** `payments`, the `PaymentProvider` trait, and the bank slip.
-- [ ] **Invoices and the daily job:** monthly `invoices`, renewals and auto-renewal, the fall-back to free, reminders and notifications.
+- [ ] **Enforce storage and workflows per type** (design §6), with the storage details below. Handlers take `CurrentPlan` and check `plan.limits`, which limits nothing while billing is off. Seats are enforced. Warnings at 80% and 100% are still to do.
+- [ ] **Request notifications** (design §11): organization admins told of decisions, platform admins and the ops group of new requests. A fuller Plan section on the organization's platform page: its usage, history, auto-renew and dropping to free.
+- [ ] **Payment notifications:** tell platform admins and the ops group when a slip arrives, and the organization when it's approved or rejected (design §11). A `PaymentProvider` trait when a second provider (a card gateway) comes; the bank slip and recorded payments don't need one.
+- [ ] **Invoices and the daily job:** monthly `invoices` from `active_unpaid` orders, renewals and auto-renewal, reminders and notifications. Terms already hand over when read (`billing::current_term`: the scheduled downgrade, else free); the job does it on time and adds renewals.
 - [ ] **Live storage usage, for limit checks.** Members, documents and workflows per month are counted the same way.
     - [ ] Index `documents (tenant_id) INCLUDE (size_bytes)` (`documents_tenant_size`), in the create migration while it isn't live (raw SQL if the schema builder can't say `INCLUDE`).
     - [ ] Check the limit at upload start with the live `SUM(size_bytes) WHERE tenant_id = $1`, leaving out unfinished uploads (`size_bytes IS NULL`).

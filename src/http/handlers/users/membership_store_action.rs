@@ -4,6 +4,7 @@ use laravel::inertia::{HttpResponse, Inertia};
 use laravel::routing::Bound;
 use route_macros::post;
 
+use crate::billing::CurrentPlan;
 use crate::http::invitations::{INVITATION_LINK, send_invitation};
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
@@ -22,6 +23,7 @@ use crate::tenancy::CurrentTenant;
 pub async fn handler(
     viewer: Authenticated<User>,
     CurrentTenant(tenant): CurrentTenant,
+    plan: CurrentPlan,
     inertia: Inertia,
     Bound(user): Bound<User>,
     request: Request,
@@ -39,6 +41,9 @@ pub async fn handler(
     }
     if UserCreationRequest::is_open_for(tenant.id, &user.email).await? {
         laravel::abort!(StatusCode::CONFLICT, crate::tr!("users.theyveAlreadyBeenInvited"));
+    }
+    if let Some(message) = plan.seats_full().await? {
+        laravel::abort!(StatusCode::CONFLICT, message);
     }
 
     let (invitation, token) =

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Renewing a plan, or switching to a cheaper one from the next term, now shows and charges the price of that next term.
+- The Plan page shows what happens when your term ends: which plan takes over and when, what it costs and allows, and whether you'd be over its seats or storage.
+- Platform admins can make a plan private, for the organizations they choose, and when moving an organization to a plan they can waive the payment, mark it paid, bill it monthly or ask for payment first.
+- The home page shows the plans on offer and what each includes.
+- When payment is asked for, organizations see how to pay by bank transfer and send the transfer slip from the Plan page. Platform admins check the slip on the Billing page and approve it, which puts the request into effect, or reject it with a reason.
+- With plans switched on, an organization can only invite as many people as its plan has seats. Members and open invitations each take one.
+- Organization admins can see their plan, how much of it they use, and ask for another plan or for more workflows from the new Plan page. Platform admins review the requests on the Billing page, and can move an organization to any plan with no charge.
+- The terms of service and privacy policy pages have a Back button.
+- Platform admins can see who administers each organization in the All users list, show only admins, copy someone's email with one click, and reach a user's actions from the list.
+- Platform admins can set up plans under Plans: a price per month or year, how many seats and how much storage each allows, which workflow types it includes and how many per term, and packs of extra workflows organizations can buy.
 - Paperless now has terms of service, a privacy policy and a data-processing agreement you can read from the home page and the sign-in page. You agree to them when you create an organization or accept an invitation, and when they change you're shown what changed and asked to agree again before carrying on.
 - Platform admins see every version of the legal documents, which is in force, and who has agreed to each.
 - Your initials next to your name at the top of the page are easy to see again in light mode, on a green circle.

@@ -1,5 +1,6 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import dvBilling from "./dv/billing.json";
 import dvCommon from "./dv/common.json";
 import dvDocuments from "./dv/documents.json";
 import dvFolders from "./dv/folders.json";
@@ -14,6 +15,7 @@ import dvSettings from "./dv/settings.json";
 import dvSignatures from "./dv/signatures.json";
 import dvUsers from "./dv/users.json";
 import dvWorkflows from "./dv/workflows.json";
+import billing from "./en/billing.json";
 import common from "./en/common.json";
 import documents from "./en/documents.json";
 import folders from "./en/folders.json";
@@ -37,6 +39,7 @@ import workflows from "./en/workflows.json";
  */
 export const resources = {
     en: {
+        billing,
         common,
         layout,
         documents,
@@ -54,6 +57,7 @@ export const resources = {
         public: publicPages,
     },
     dv: {
+        billing: dvBilling,
         common: dvCommon,
         layout: dvLayout,
         documents: dvDocuments,

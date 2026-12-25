@@ -34,10 +34,10 @@ async fn platform_admins_switch_app_wide_features(app: Application) -> laravel::
         .assert_ok()
         .assert_inertia()
         .component("Platform/Features/Index")
-        .equals("app_wide.0.name", "ops_telegram")
-        .equals("app_wide.0.label", "Ops reports on Telegram")
-        .equals("app_wide.0.active", true)
-        .equals("app_wide.0.last_change.by_name", "Ada")
+        .equals("app_wide.1.name", "ops_telegram")
+        .equals("app_wide.1.label", "Ops reports on Telegram")
+        .equals("app_wide.1.active", true)
+        .equals("app_wide.1.last_change.by_name", "Ada")
         .equals("recent_changes.0.feature_label", "Ops reports on Telegram")
         .equals("recent_changes.0.active", true)
         .equals("recent_changes.0.by_name", "Ada");
@@ -50,7 +50,7 @@ async fn platform_admins_switch_app_wide_features(app: Application) -> laravel::
         .acting_as(&admin)
         .await
         .assert_inertia()
-        .equals("app_wide.0.active", false)
+        .equals("app_wide.1.active", false)
         .equals("recent_changes.0.active", false)
         .equals("recent_changes.0.by_name", serde_json::Value::Null)
         .equals("recent_changes.1.by_name", "Ada");

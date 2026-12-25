@@ -33,9 +33,16 @@ How organizations get plans, what plans limit, how requests and payments are dec
 - **`plan_workflows`:** `plan_id`, `workflow_type` (the `WorkflowType` enum, `electronic_signature` today), `max_per_term` (empty means unlimited). Unique per plan and type. **A type without a row isn't available on that plan.** Workflow types stay a code enum: a new type needs code to run it anyway.
 - **`plan_workflow_top_ups`:** `plan_workflow_id`, `workflows` (pack size), `price_minor`, `currency`, `archived_at`. A type on a plan can offer any number of packs (say 10 for 120 MVR, 50 for 500 MVR). Retired packs are archived so past requests still point at them.
 - **Unlimited plans** (`unlimited`): no limits at all, every workflow type available including future ones, no price, no packs, and terms that never end. Only a platform admin can assign one; organizations can't request it or see it as an option. For the platform's own organization and anyone given it.
-- **The migration creates two plans:**
-    - **Free** (the default): monthly, 0 MVR, 3 seats, 1 GB, electronic-signature workflows 10 per term, no packs.
-    - **Unlimited.**
+- **The migrations create these plans** (MVR; a yearly plan costs ten months and allows twelve months' workflows), which platform admins then change or archive:
+
+    | Plan           | Price                         | Seats | Storage | E-signature workflows | Packs                   |
+    | -------------- | ----------------------------- | ----- | ------- | --------------------- | ----------------------- |
+    | Free (default) | 0                             | 3     | 1 GB    | 10 a month            | none                    |
+    | Starter        | 300 a month, 3,000 a year     | 10    | 10 GB   | 100 a month           | 25 for 100              |
+    | Premium        | 600 a month, 6,000 a year     | 20    | 25 GB   | 250 a month           | 50 for 175              |
+    | Team           | 900 a month, 9,000 a year     | 30    | 50 GB   | 500 a month           | 50 for 150, 200 for 500 |
+    | Business       | 2,500 a month, 25,000 a year  | 100   | 250 GB  | no limit              | none                    |
+    | Unlimited      | only given by platform admins |       |         |                       |                         |
 - **Editing a plan:** raised limits and newly added workflow types apply to everyone on it at once. Lowered limits, removed types and price changes apply from each organization's next term.
 
 ## 5. Terms
@@ -68,8 +75,10 @@ How organizations get plans, what plans limit, how requests and payments are dec
 - **`orders`:** organization, `kind` (`plan` or `top_up`), total, adjusted total, currency, status, who requested, who decided, when, and the reason.
 - **`order_items`:** each line keeps what was bought as it was then: the plan (new, upgrade, downgrade or renewal, with its proration), or a pack (type, size, unit price, quantity). One top-up request can hold several packs.
 - **Who requests:** organization admins (`organization.manage`). Platform admins can create requests for an organization too.
+- **Giving a plan with the payment waived:** from an organization's platform page, a platform admin can move it to any plan (an upgrade, say) with the payment waived. It's recorded as an order approved as `waived`, with the reason, and the term starts at once. It never renews on its own: when it ends, the organization falls back to free unless it's renewed.
 - **Status:** `requested` → the platform admin decides:
     - **Approve, bill monthly** → `active_unpaid`: it starts now and goes on the next invoice.
+    - **Approve, waive payment** → `waived`: it starts now and is never billed, for a goodwill extension or a deal agreed elsewhere. The reason is kept.
     - **Ask for payment now** → `awaiting_payment`: nothing starts until a reviewed payment arrives, then `paid`.
     - **Decline**, with a reason → `declined`.
     - The organization can withdraw it before then → `cancelled`.
@@ -78,6 +87,8 @@ How organizations get plans, what plans limit, how requests and payments are dec
 
 ```
 requested ──Approve, bill monthly──▶ active_unpaid ──1st of month──▶ on the invoice ──paid──▶ settled
+    │
+    ├──Approve, waive payment──▶ waived (fulfilled, never billed)
     │
     ├──Ask for payment now──▶ awaiting_payment ──they pay (slip)──▶ payment in review
     │                                                       ├──Approve──▶ paid (fulfilled)
@@ -118,7 +129,7 @@ requested ──Approve, bill monthly──▶ active_unpaid ──1st of month�
 - **`/organization/plan`** (`organization.manage`): the plan, the term's dates, usage bars for seats, storage and each available workflow type, plus uploads and documents counted (figures only on an unlimited plan). Change plan, Renew, Buy workflows (the plan's packs with quantities). Open requests with checkout when payment is due, invoices, payment history.
 - **`/platform/plans`:** plans, and for each one its workflow types, limits and packs.
 - **`/platform/billing`:** queues for requests and payments to review, plus open and overdue invoices.
-- **Each organization's platform page** gets a Plan section: term, usage, history, change plan (unlimited included), top-up, auto-renew, record payment, drop to free.
+- **Each organization's platform page** gets a Plan section: term, usage, history, change plan (unlimited included, or any plan with the payment waived), top-up, auto-renew, record payment, drop to free.
 
 ## 13. Security
 
@@ -140,3 +151,5 @@ requested ──Approve, bill monthly──▶ active_unpaid ──1st of month�
 4. Payments, the provider trait and the bank slip.
 5. Invoices, the daily job, renewals, reminders and notifications.
 6. Docs, changelogs and TODO.
+
+Built in the order 1, 3, then the rest: requests came before enforcement so the whole request flow could be tried first. Handlers get the plan as an argument (`billing::CurrentPlan`), with limits that limit nothing while the flag is off, so enforcement needs no flag checks of its own. Until the daily job, terms hand over when read (`billing::current_term`), and a request awaiting payment is paid by a bank slip a platform admin reviews, or marked paid. There's no `PaymentProvider` trait yet: with only the slip and recorded payments, `Payment::provider` is enough, and the trait comes with a second provider.

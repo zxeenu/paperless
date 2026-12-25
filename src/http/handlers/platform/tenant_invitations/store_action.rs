@@ -4,6 +4,7 @@ use laravel::routing::Bound;
 use laravel::validation::ValidRequest;
 use route_macros::post;
 
+use crate::billing::CurrentPlan;
 use crate::http::invitations::{INVITATION_LINK, ensure_can_be_invited, send_invitation};
 use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
@@ -38,6 +39,7 @@ pub async fn handler(
 ) -> laravel::Result<HttpResponse> {
     let email = request.email.trim();
     ensure_can_be_invited(tenant.id, email).await?;
+    CurrentPlan::load(tenant.id).await?.ensure_seat_free("email").await?;
 
     let access = if request.as_admin {
         InvitedAccess::Admin

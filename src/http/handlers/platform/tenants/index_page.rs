@@ -8,6 +8,7 @@ use laravel::inertia::{self, Page};
 use route_macros::get;
 use serde::Serialize;
 
+use crate::billing;
 use crate::features;
 use crate::http::handlers::platform::TenantOption;
 use crate::http::handlers::platform::features::{LastChange, latest_changes};
@@ -17,7 +18,7 @@ use crate::http::invitations::InvitationListItem;
 use crate::models::dynamic_tenant_config::tenant_rule_items;
 use crate::models::{ConfigRuleItem, Language, PlatformConfigRule, TenantConfigRule};
 use crate::models::{
-    Document, FeatureChange, PermissionName, Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User,
+    Document, FeatureChange, PermissionName, Plan, Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User,
     UserCreationRequest, UserSignatureDocument,
 };
 
@@ -39,6 +40,28 @@ pub struct PlatformTenantsPageProps {
     pub tenant_options: Vec<TenantOption>,
     /// Every permission, which organizations may be allowed.
     pub permission_options: Vec<PermissionOption>,
+    /// The plans an organization may be moved to, Unlimited included.
+    pub plan_options: Vec<PlanOption>,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct PlanOption {
+    pub id: uuid::Uuid,
+    pub name: String,
+    /// Its price for a term, such as `300.00 MVR`.
+    pub price: String,
+    /// In the plan's currency, such as `300.00`, to start the amount charged from.
+    pub price_plain: String,
+    pub private: bool,
+}
+
+/// The organization's current term.
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct PlatformTenantPlan {
+    pub id: uuid::Uuid,
+    pub name: String,
+    /// Empty on a plan that never ends.
+    pub ends_at: Option<String>,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -62,6 +85,7 @@ pub struct PlatformTenantListItem {
     pub features: Vec<PlatformTenantFeature>,
     /// Every organization setting, with the platform's rule for this organization.
     pub configs: Vec<ConfigRuleItem>,
+    pub plan: PlatformTenantPlan,
 }
 
 /// A feature switched for this organization alone.
@@ -161,6 +185,25 @@ pub async fn handler(
         .get()
         .await?;
 
+    let plans = Plan::query().order_by(Plan::price_minor.asc()).get().await?;
+    let mut terms = HashMap::new();
+    for tenant in &tenants {
+        let term = billing::current_term(tenant.id).await?;
+        let name = plans
+            .iter()
+            .find(|plan| plan.id == term.plan_id)
+            .map(|plan| plan.name.clone())
+            .unwrap_or_default();
+        terms.insert(
+            tenant.id,
+            PlatformTenantPlan {
+                id: term.plan_id,
+                name,
+                ends_at: term.ends_at.map(|at| at.to_string()),
+            },
+        );
+    }
+
     let tenants = tenants
         .into_iter()
         .map(|tenant| {
@@ -204,6 +247,7 @@ pub async fn handler(
                         .collect::<Vec<_>>(),
                     &languages,
                 ),
+                plan: terms.remove(&tenant.id).expect("every organization has a term"),
                 name: tenant.name,
                 slug: tenant.slug,
                 domain: tenant.domain,
@@ -219,6 +263,17 @@ pub async fn handler(
             filters,
             tenant_options,
             permission_options: all_permission_options(),
+            plan_options: plans
+                .into_iter()
+                .filter(|plan| plan.archived_at.is_none())
+                .map(|plan| PlanOption {
+                    price: plan.price().to_string(),
+                    price_plain: plan.price().plain(),
+                    private: plan.private,
+                    id: plan.id,
+                    name: plan.name,
+                })
+                .collect(),
         },
     ))
 }

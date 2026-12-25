@@ -13,6 +13,7 @@ const NOTHING: Navigation = {
     can_manage_roles: false,
     can_manage_groups: false,
     can_manage_organization: false,
+    can_manage_plan: false,
     can_view_all_documents: false,
     can_view_all_workflows: false,
     can_reassign_folders: false,
