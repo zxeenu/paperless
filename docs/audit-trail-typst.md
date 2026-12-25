@@ -1,6 +1,6 @@
 # Dhivehi Audit Trail with Typst — Design Note
 
-Paperless, 13 Dec 2026 (reviewed against the code 15 Dec 2026). Built on 19 Dec 2026 behind the per-organization `typst_audit_trail` flag: see "The signed copy" in `docs/features.md` for what it does. The drawn trail (`signing::audit_trail`) stays for organizations without the flag.
+Paperless, 13 Dec 2026 (reviewed against the code 15 Dec 2026). Built on 19 Dec 2026 behind the per-organization `typst_audit_trail` flag, now on by default: see "The signed copy" in `docs/features.md` for what it does. The drawn trail (`signing::audit_trail`) stays for organizations without the flag.
 
 **As built:**
 

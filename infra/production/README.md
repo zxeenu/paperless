@@ -191,9 +191,10 @@ Nightly backups are set up with `BACKUP_*` in `.env`; see the main README's [Bac
 ./restore.sh deploy-2026-12-09                 # the latest snapshot, then start everything
 ./restore.sh deploy-2026-12-09 1a2b3c4d        # a particular snapshot (docker compose run --rm --no-deps backup restic snapshots)
 REHEARSAL=1 ./restore.sh deploy-2026-12-09     # a rehearsal on another machine
+BUILD_LOCALLY=1 ./restore.sh deploy-2026-12-09 # build that tag here instead of pulling it, as deploy.sh can
 ```
 
-`restore.sh` stops everything that writes, starts the database, runs the users script, then restores as `migration_user`: it drops and recreates the `public` schema and restores into it, so the tables are `migration_user`'s and `app_user` can use them straight away. Then it refills the bucket, migrates, starts the stack and checks storage and signed copies. It asks you to type `restore` first, outside a rehearsal.
+`restore.sh` stops everything that writes, starts the database, runs the users script, then restores as `migration_user`: it drops and recreates the `public` schema and restores into it, so the tables are `migration_user`'s and `app_user` can use them straight away. Then it refills the bucket, migrates, starts the stack and checks storage and signed copies. It asks you to type `restore` first, outside a rehearsal. On a machine where something else holds port 80, set `PROXY_HTTP_PORT` to move Traefik's HTTP port (`proxy/docker-compose.yml`).
 
 ## Moving an older server to the separate database
 

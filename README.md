@@ -41,17 +41,18 @@ If your organization has specific hosting, security or data-residency requiremen
 
 ### Core Features
 
-- **Document Management** — Upload, store, organise, and retrieve PDF documents.
-- **Multi-tenancy** — Separate organisations, memberships, and document ownership within a shared application.
-- **Approval Workflows** — Define sequential approval processes with multiple levels of review.
-- **Signature Placement** — Specify where signatures and other document annotations should appear.
-- **Document Versioning** — The original is kept as uploaded, and each workflow's signed copy beside it. Planned: new versions of an approved document, linked to the one they replace.
-- **Audit Trail** — Track document activity and approval decisions.
-- **Document Integrity** — Use cryptographic hashes to verify document integrity.
-- **Real-time Updates** — Receive notifications when document operations and workflows progress.
+- **Document Management** — Upload, store, organise into folders, and retrieve PDF documents; every upload is scanned for malware and checked in a sandbox.
+- **Multi-tenancy** — Separate organisations on their own subdomains, with members, roles, groups and permissions kept apart.
+- **Approval Workflows** — Sequential levels of approvers, with recalls, cancellations, changing signatories, deadlines and reminders.
+- **Signature Placement** — Place each signatory's signature boxes on the pages before the workflow starts.
+- **Signed Copies** — Each approved workflow produces a signed copy with its audit trail attached (in English, Dhivehi or both) and a seal; the original is kept as uploaded. Planned: new versions of an approved document, linked to the one they replace.
+- **Document Integrity** — SHA-256 hashes, checked before signing and shown with every signed copy.
+- **Notifications** — In the app, by email and on Telegram, chosen per organization and per member, with live updates on every page.
+- **Plans and billing** — Free and paid plans that limit seats, storage and workflows; requests, bank-transfer payments, monthly invoices with tax, and renewals. Behind a feature flag, off for on-premises deployments.
+- **Platform administration** — Organizations, users, plans, billing, features, settings, legal documents and logs, with two-factor sign-in and audited impersonation.
 - **Light and Dark Themes** — Follows the operating system's preference, with a manual toggle.
 
-These are the intended product capabilities; implementation is ongoing.
+What each does in detail is in [`docs/features.md`](docs/features.md).
 
 ### Signature type
 
@@ -667,9 +668,10 @@ Disk: the `backup-staging` volume holds last night's dump and a full copy of the
 cd infra/production
 ./restore.sh deploy-2026-12-09            # the latest snapshot, running that build
 ./restore.sh deploy-2026-12-09 1a2b3c4d   # a particular snapshot, from restic snapshots
+BUILD_LOCALLY=1 ./restore.sh deploy-2026-12-09   # build that tag here instead of pulling it, as deploy.sh can
 ```
 
-The tag is the build to run: the one that was live when the snapshot was taken, or newer (migrations only go forward). It asks before replacing anything. While it refills the bucket, RustFS's upload notifications are off, so restored files don't each call the app. The database is dropped and recreated, not merged.
+The tag is the build to run: the one that was live when the snapshot was taken, or newer (migrations only go forward). It asks before replacing anything. Where something else holds port 80, `PROXY_HTTP_PORT` moves Traefik's plain HTTP elsewhere (it only redirects to HTTPS); production leaves it at 80. While it refills the bucket, RustFS's upload notifications are off, so restored files don't each call the app. The database is dropped and recreated, not merged.
 
 #### Rehearsing a restore
 
@@ -885,28 +887,7 @@ To accept an advisory that can't be fixed yet, add it to `ignore` in `deny.toml`
 
 ## Project Status
 
-Paperless is under active development. See [`todo.md`](todo.md) for the workflow design and the detailed roadmap.
-
-**In place**
-
-- Application, routing, and OpenAPI infrastructure, with generated TypeScript types.
-- UUID identifiers throughout.
-- Multi-tenant organisations: domain-based tenant identification, membership enforcement, and tenant ownership checks.
-- Platform administrator route group.
-- Document upload through presigned URLs, storage webhooks, and real-time upload events.
-- Tenant-scoped document listing with workflow status counts.
-- Distributed model locking and optimistic concurrency control.
-- Database schema, models, relationships, and factories for document workflows: levels, participants, fields, comments, recalls, audit logs, and user signature documents.
-- Signature placement UI (PDF rendering with Konva), with the workflow builder kept in the browser for now.
-- Light and dark themes.
-- Automated tests and continuous integration.
-
-**Next**
-
-- Persist workflows from the builder and start them.
-- Approve, reject, and recall flows, with notifications and audit logging.
-- Signing, signed-document generation, and integrity hashes.
-- Document versioning, deactivation, and platform deletion.
+Paperless is built and being readied for a pilot on a shared hosted instance. What's built is described in [`docs/features.md`](docs/features.md); what's next is in [`TODO.md`](TODO.md), with the security and compliance backlog in [`docs/backlog.md`](docs/backlog.md). The designs are in [`docs/workflow-design.md`](docs/workflow-design.md), [`docs/workflow-actions.md`](docs/workflow-actions.md) and [`docs/billing-design.md`](docs/billing-design.md), and the threat model in [`docs/security.md`](docs/security.md). Every change is recorded in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Third-party fonts
 

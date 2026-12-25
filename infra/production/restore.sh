@@ -6,6 +6,7 @@
 #   ./restore.sh deploy-2026-12-09                 # the latest snapshot, then start everything
 #   ./restore.sh deploy-2026-12-09 1a2b3c4d        # a particular snapshot (restic snapshots)
 #   REHEARSAL=1 ./restore.sh deploy-2026-12-09     # a rehearsal on another machine
+#   BUILD_LOCALLY=1 ./restore.sh deploy-2026-12-09 # build the app here instead of pulling it
 #
 # The tag is the build to run afterwards: the one that was live when the snapshot was taken, or
 # a newer one. A rehearsal starts only the app and Reverb: no queue worker, scheduler or
@@ -37,8 +38,13 @@ if [ "$rehearsal" != 1 ]; then
     [ "$answer" = restore ] || exit 1
 fi
 
-step "Pulling $IMAGE_TAG and building the backup image"
-docker compose pull app
+if [ "${BUILD_LOCALLY:-0}" = 1 ]; then
+    step "Building $IMAGE_TAG and the backup image"
+    docker compose -f docker-compose.yml -f docker-compose.build.yml build app
+else
+    step "Pulling $IMAGE_TAG and building the backup image"
+    docker compose pull app
+fi
 docker compose build backup
 
 step "Stopping everything that writes"

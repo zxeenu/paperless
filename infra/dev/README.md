@@ -119,6 +119,19 @@ The production stack's `backup` container writes an encrypted restic repository 
 
 A restored database has no grants until `db:grants` runs, as `restore.sh` does after migrating, so recording the next backup in `backups` is refused until then. `REHEARSAL=1 ./restore.sh <tag>` rehearses the rest (migrations, the app, `storage:audit` and `signing:check`): it needs an app image for `<tag>` and Traefik's ports, so stop the development proxy first.
 
+### `restore.sh` itself, locally
+
+Rehearsed on 2026-12-26: from empty volumes to a restored, migrated and checked app in 28 to 40 seconds (restore 2 to 3s, migrations and setup 2s, the app starting 11s, `storage:audit` and `signing:check` 1s), every file's checksum and every table's rows matching (bar the migrations that ran since, and a session). After steps 1 to 4 above, with both stores taken down again:
+
+1. Copy the rehearsal files in as `infra/production/.env` and `database/.env` for the run (the script reads those), adding `ACME_EMAIL` and `CLOUDFLARE_DNS_API_TOKEN` dummies (Traefik's certificate requests fail and it serves its own certificate). Delete both copies afterwards, so the folder never looks set up.
+2. Export what differs on this machine rather than editing those files:
+    - `RUSTFS_NOTIFY_ENABLE=true`: `setup` configures upload notifications, which fails without them (the data-only rehearsal had them off).
+    - `PROXY_HTTP_PORT=18080` if something else (Apache, the development proxy) holds port 80; stop the development proxy anyway, which holds 443.
+    - `COMPOSE_FILE=docker-compose.yml:<override>`, with an override giving `app` `AWS_ENDPOINT_URL_S3: http://rustfs:9000`: without a trusted certificate the app can't reach storage through `https://s3.DOMAIN`.
+3. `REHEARSAL=1 BUILD_LOCALLY=1 ./restore.sh <tag>`, which builds the image (the first build takes a while; nothing is published to pull yet).
+
+On Docker Desktop the maintenance page stays up after `maintenance_off`: the host's deletion of `proxy/dynamic/maintenance.yml` never reaches Traefik's file watcher. Touching the folder from inside a container (`docker run --rm -v "$PWD/proxy/dynamic:/d" alpine touch /d/fallback.yml`) or restarting Traefik clears it. Docker Engine on Linux, as on the server, sees the deletion.
+
 Take it all down afterwards with `down -v` on each, including the stand-in, whose data lives in the `paperless-dev_backup-storage-data` volume.
 
 ## Day to day

@@ -8,7 +8,7 @@ This file is near-term work. The security and compliance backlog, and ideas for 
 
 ## Next up
 
-- [ ] **Finish the local restore rehearsal:** the data's backup and restore are rehearsed (A rehearsed restore, below); what's left is `restore.sh` end to end, with an app image, and the alert reaching Telegram.
+- [ ] **Finish the local restore rehearsal:** the data's backup and restore and `restore.sh` end to end are rehearsed (A rehearsed restore, below); what's left is the alert reaching Telegram.
 - [ ] **Then the real thing:** the R2 bucket and token, the server and the staging instance, and the rehearsal on a separate machine. Then the rest of Must have to start, then shared-instance operations.
 
 ## Before a pilot
@@ -27,7 +27,7 @@ The security work goes in this order: the scanners green, then the gaps already 
 - [ ] **A staging instance,** with test organizations and accounts only: a second, smaller copy of production (its own server, or its own Compose projects, database and bucket on the same one). For checking a release before production, rehearsing deploys and restores, and Strix's grey-box runs (below).
 - [ ] **A rehearsed restore.** Nightly encrypted backups and `restore.sh` exist (Backups and restoring in the README); what's left:
     - Rehearsed locally on 2026-12-23, data only (`infra/dev/README.md`, "Rehearsing backups locally"), with a copy of the development data (59 tables, 664 rows, 117 files, 12 MB): the backup took 5 seconds, and from empty volumes to a restored database and bucket took 9, every row and file's checksum matching. A second, incremental backup recorded its row and applied retention. With a wrong key, the daily loop raised the alert (logged only: the rehearsal had no Telegram).
-    - [ ] Rehearse `restore.sh` itself locally: it needs an app image (pull a published tag, or build one) and Traefik's ports, so stop the development proxy while it runs.
+    - `restore.sh` rehearsed locally on 2026-12-26 (`infra/dev/README.md`, "`restore.sh` itself, locally"), with an image built here (`BUILD_LOCALLY=1`): 28 to 40 seconds from empty volumes to a checked app, every file and row matching. On Docker Desktop the maintenance page needs a nudge to go (the host's file deletion doesn't reach Traefik); not so on Linux.
     - [ ] The failure path with Telegram configured, to see the alert reach the ops group's Alerts topic: set `BACKUP_HOUR` to the current hour and restart the container, as only the daily loop in `schedule.sh` alerts.
     - [ ] Create the Cloudflare R2 bucket and token, and set `BACKUP_*` in production's `.env` (README's steps).
     - [ ] Protect the backups from a compromised server, whose token can delete them: an R2 bucket lock, with retention that restic's prune can live with, or a second copy the server can't reach.
@@ -95,6 +95,7 @@ Next once the pilot gate is passed, ahead of the rest of `docs/backlog.md`.
 
 The design is in [`docs/billing-design.md`](docs/billing-design.md); its build order (§15):
 
+- [ ] **Refuse impersonation on Issue invoice now** (`POST /platform/tenants/{tenant}/invoices`, `forbid_impersonation`), as every other billing action does (`docs/security.md`, Gaps).
 - [ ] A `PaymentProvider` trait when a second provider (a card gateway) comes; the bank slip and recorded payments don't need one.
 - [ ] **Purge deleted documents' files** from storage after a retention window (30 days?), so a delete can still be undone until then. Decide first what must be kept regardless: signed copies and audit trails of workflows. Until then, deleted documents stop counting toward a plan's storage but stay in the bucket.
 - [ ] Count signed copies, signature images and logos where `size_bytes` isn't recorded yet, and a running storage counter only if the indexed sum proves slow (updated in the same transaction as the change, never by a separate job).
