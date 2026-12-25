@@ -100,7 +100,7 @@ async fn the_plan_page_shows_the_term_and_usage_to_organization_admins(app: Appl
         .equals("usage.workflows.0.used", 0_i64)
         .equals("plans.0.name", "Starter")
         .equals("plans.0.change", "new_term")
-        .equals("plans.0.amount", "300.00 MVR")
+        .equals("plans.0.amount", "277.78 MVR")
         .equals("plan_request_open", false);
 
     app.get("/navigation")
@@ -133,7 +133,7 @@ async fn an_upgrade_costs_the_difference_for_the_days_left_and_starts_when_appro
     )
     .await?;
 
-    // 21 of January's 31 days are left: 300.00 MVR more a month, for 21/31 of it.
+    // 21 of January's 31 days are left: 277.78 MVR more a month, for 21/31 of it.
     app.travel_to(maldives(2027, 1, 11));
     app.post("/organization/orders")
         .header("Host", &tenant.domain)
@@ -145,7 +145,7 @@ async fn an_upgrade_costs_the_difference_for_the_days_left_and_starts_when_appro
     let order = latest_order(&tenant).await?;
     assert_eq!(order.status, OrderStatus::Requested);
     assert_eq!(order.plan_change, Some(PlanChange::Upgrade));
-    assert_eq!(order.amount_minor, 20_323);
+    assert_eq!(order.amount_minor, 18_817);
     assert_eq!(order.note.as_deref(), Some("We're growing"));
     assert_eq!(billing::current_term(tenant.id).await?.plan_id, starter.id);
 
@@ -192,7 +192,7 @@ async fn a_downgrade_waits_for_the_next_term(app: Application) -> laravel::Resul
     let order = latest_order(&tenant).await?;
     // The next term, on Starter, is what's paid for.
     assert_eq!(order.plan_change, Some(PlanChange::Downgrade));
-    assert_eq!(order.amount().to_string(), "300.00 MVR");
+    assert_eq!(order.amount().to_string(), "277.78 MVR");
 
     decide(&app, &order, json!({ "status": "waived" }))
         .await
@@ -508,7 +508,7 @@ async fn a_given_plan_can_be_charged_for(app: Application) -> laravel::Result<()
     let order = latest_order(&tenant).await?;
     assert_eq!(
         (order.status, order.amount().to_string()),
-        (OrderStatus::ActiveUnpaid, "300.00 MVR".to_string())
+        (OrderStatus::ActiveUnpaid, "277.78 MVR".to_string())
     );
     assert_eq!(billing::current_term(tenant.id).await?.plan_id, starter.id);
 
@@ -617,7 +617,7 @@ async fn renewing_pays_for_the_next_term_even_after_a_plan_given_free(app: Appli
         .satisfies("plans", |plans: Vec<serde_json::Value>| {
             plans
                 .iter()
-                .any(|plan| plan["name"] == "Premium" && plan["current"] == true && plan["amount"] == "600.00 MVR")
+                .any(|plan| plan["name"] == "Premium" && plan["current"] == true && plan["amount"] == "555.56 MVR")
         });
     app.post("/organization/orders")
         .header("Host", &tenant.domain)
@@ -626,7 +626,7 @@ async fn renewing_pays_for_the_next_term_even_after_a_plan_given_free(app: Appli
         .await
         .assert_redirect();
     let order = latest_order(&tenant).await?;
-    assert_eq!(order.amount().to_string(), "600.00 MVR");
+    assert_eq!(order.amount().to_string(), "555.56 MVR");
 
     decide(&app, &order, json!({ "status": "active_unpaid" }))
         .await

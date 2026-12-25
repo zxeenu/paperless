@@ -141,7 +141,7 @@ async fn paying_ahead_renews_once_paid_and_drops_to_free_when_not(app: Applicati
     let renewal = latest_order(&tenant).await?;
     assert_eq!(
         (renewal.status, renewal.amount().to_string()),
-        (OrderStatus::AwaitingPayment, "600.00 MVR".to_string())
+        (OrderStatus::AwaitingPayment, "555.56 MVR".to_string())
     );
     assert_eq!(
         Order::unscoped()

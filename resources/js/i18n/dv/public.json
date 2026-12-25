@@ -244,7 +244,7 @@
         "yearly": "އަހަރުން އަހަރަށް",
         "perMonth": "މަހަކު",
         "perYear": "އަހަރަކު",
-        "plusTax": "+ {{rate}}% {{name}}"
+        "plusTax": "\u2066{{price}} + {{rate}}% {{name}}\u2069"
     },
     "login": {
         "home": "ފުރަތަމަ ޞަފްޙާ",

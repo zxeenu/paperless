@@ -33,7 +33,7 @@ async fn charge_tax() -> laravel::Result<()> {
     DynamicPlatformConfig::set(PlatformConfigKey::ChargeTax, json!(true), None).await
 }
 
-/// An organization with billing on, given Premium (600.00 MVR a month) on 10 January 2027.
+/// An organization with billing on, given Premium (555.56 MVR a month, 600.00 with GST) on 10 January 2027.
 async fn given_premium(app: &Application, status: OrderStatus) -> laravel::Result<(Tenant, User, User, Order)> {
     laravel::feature::activate(features::billing).await?;
     let tenant = Tenant::factory().create().await?;
@@ -69,7 +69,7 @@ async fn charges_carry_the_tax_of_the_organizations_region_and_category(app: App
     let (_, _, _, order) = given_premium(&app, OrderStatus::Paid).await?;
     assert_eq!(
         (order.tax_name.clone(), order.total().to_string()),
-        (None, "600.00 MVR".to_string())
+        (None, "555.56 MVR".to_string())
     );
 
     charge_tax().await?;
@@ -80,21 +80,21 @@ async fn charges_carry_the_tax_of_the_organizations_region_and_category(app: App
             order.tax_rate.as_deref(),
             order.tax().to_string()
         ),
-        (Some("GST"), Some("8.00"), "48.00 MVR".to_string())
+        (Some("GST"), Some("8.00"), "44.44 MVR".to_string())
     );
     let payment = Payment::query()
         .filter(Payment::order_id.eq(Some(order.id)))
         .first_or_fail()
         .await?;
-    assert_eq!(payment.amount().to_string(), "648.00 MVR");
+    assert_eq!(payment.amount().to_string(), "600.00 MVR");
     app.get("/organization/plan")
         .header("Host", &tenant.domain)
         .acting_as(&admin)
         .await
         .assert_inertia()
         .equals("tax.name", "GST")
-        .equals("orders.0.tax.amount", "48.00 MVR")
-        .equals("orders.0.total", "648.00 MVR");
+        .equals("orders.0.tax.amount", "44.44 MVR")
+        .equals("orders.0.total", "600.00 MVR");
 
     let (mut resort, _, platform_admin, _) = given_premium(&app, OrderStatus::Waived).await?;
     app.patch(format!("/platform/tenants/{}", resort.id))
@@ -115,7 +115,7 @@ async fn charges_carry_the_tax_of_the_organizations_region_and_category(app: App
     billing::decide(&mut order, OrderStatus::AwaitingPayment, &platform_admin, None, None).await?;
     assert_eq!(
         (order.tax_name.as_deref(), order.tax().to_string()),
-        (Some("T-GST"), "51.00 MVR".to_string())
+        (Some("T-GST"), "47.22 MVR".to_string())
     );
 
     // Only regions with tax rates can be chosen.
@@ -210,9 +210,9 @@ async fn billed_monthly_requests_are_invoiced_on_the_first_with_tax(app: Applica
             invoice.total().to_string()
         ),
         (
-            "600.00 MVR".to_string(),
-            "48.00 MVR".to_string(),
-            "648.00 MVR".to_string()
+            "555.56 MVR".to_string(),
+            "44.44 MVR".to_string(),
+            "600.00 MVR".to_string()
         )
     );
     assert_eq!(invoice.status, InvoiceStatus::Open);
@@ -229,7 +229,7 @@ async fn billed_monthly_requests_are_invoiced_on_the_first_with_tax(app: Applica
         .await
         .assert_inertia()
         .equals("invoices.0.number", "INV-2027-0001")
-        .equals("invoices.0.total", "648.00 MVR")
+        .equals("invoices.0.total", "600.00 MVR")
         .equals("invoices.0.overdue", false)
         .equals("orders.0.invoice_number", "INV-2027-0001");
 
@@ -259,7 +259,7 @@ async fn billed_monthly_requests_are_invoiced_on_the_first_with_tax(app: Applica
         .await?;
     assert_eq!(
         (payment.provider, payment.status, payment.amount_minor),
-        (PaymentProvider::Manual, PaymentStatus::Approved, 64_800)
+        (PaymentProvider::Manual, PaymentStatus::Approved, 60_000)
     );
 
     Ok(())
@@ -277,7 +277,7 @@ async fn an_invoice_is_paid_by_slip_or_voided_with_a_reason(app: Application) ->
         .await
         .assert_redirect();
     let invoice = invoices_of(&tenant).await?.remove(0);
-    assert_eq!(invoice.total().to_string(), "600.00 MVR");
+    assert_eq!(invoice.total().to_string(), "555.56 MVR");
 
     let response = app
         .post(format!("/organization/invoices/{}/payments", invoice.id))
@@ -295,7 +295,7 @@ async fn an_invoice_is_paid_by_slip_or_voided_with_a_reason(app: Application) ->
         .await?;
     assert_eq!(
         (payment.status, payment.amount_minor),
-        (PaymentStatus::InReview, 60_000)
+        (PaymentStatus::InReview, 55_556)
     );
 
     app.post(format!("/platform/payments/{}/review", payment.id))

@@ -76,6 +76,8 @@ pub const PRODUCTION_PLATFORM: &str = "platform.paperless.test";
 
 /// The SQLite file [`production`] uses, for a test that needs tables to migrate and then delete.
 pub fn production_database() -> std::path::PathBuf {
+    // A test's throwaway database, named per process; nothing secret is kept in it.
+    // nosemgrep: rust.lang.security.temp-dir.temp-dir
     std::env::temp_dir().join(format!("paperless-production-{}.sqlite", std::process::id()))
 }
 

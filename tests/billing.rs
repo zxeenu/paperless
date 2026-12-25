@@ -184,7 +184,7 @@ async fn servers_start_with_monthly_and_yearly_plans(_app: Application) -> larav
     assert_eq!(plans.iter().filter(|plan| plan.is_default).count(), 1);
 
     let team = plans.iter().find(|plan| plan.name == "Team (yearly)").unwrap();
-    assert_eq!((team.price_minor, team.interval), (900_000, Some(PlanInterval::Year)));
+    assert_eq!((team.price_minor, team.interval), (833_333, Some(PlanInterval::Year)));
     let signatures = team.workflows().first_or_fail().await?;
     assert_eq!(signatures.max_per_term, Some(6_000));
     assert_eq!(signatures.top_ups().count().await?, 2);
@@ -212,7 +212,7 @@ async fn platform_admins_see_the_plans_and_who_is_on_them(app: Application) -> l
         .equals("plans.0.workflows.0.workflow_type", "electronic_signature")
         .equals("plans.0.workflows.0.max_per_term", 10)
         .equals("plans.1.name", "Business")
-        .equals("plans.1.price_label", "2,500.00 MVR")
+        .equals("plans.1.price_label", "2,314.81 MVR")
         .equals("plans.1.workflows.0.max_per_term", serde_json::Value::Null)
         .equals("plans.9.name", "Unlimited")
         .equals("plans.9.unlimited", true);

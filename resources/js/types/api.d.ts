@@ -4069,8 +4069,13 @@ export interface components {
         LandingPlan: {
             name: string;
             description?: string | null;
-            /** @description Its price for a term, such as `300.00 MVR`. */
+            /** @description Its price for a term before tax, such as `277.78 MVR`. */
             price: string;
+            /**
+             * @description What a term costs with the Maldives' tax added, such as `300.00 MVR`; the price itself
+             *     while the platform charges no tax.
+             */
+            total: string;
             free: boolean;
             interval?: components["schemas"]["PlanInterval"] | null;
             /** Format: int64 */

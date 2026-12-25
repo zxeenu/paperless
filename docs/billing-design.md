@@ -33,16 +33,16 @@ How organizations get plans, what plans limit, how requests and payments are dec
 - **`plan_workflows`:** `plan_id`, `workflow_type` (the `WorkflowType` enum, `electronic_signature` today), `max_per_term` (empty means unlimited). Unique per plan and type. **A type without a row isn't available on that plan.** Workflow types stay a code enum: a new type needs code to run it anyway.
 - **`plan_workflow_top_ups`:** `plan_workflow_id`, `workflows` (pack size), `price_minor`, `currency`, `archived_at`. A type on a plan can offer any number of packs (say 10 for 120 MVR, 50 for 500 MVR). Retired packs are archived so past requests still point at them.
 - **Unlimited plans** (`unlimited`): no limits at all, every workflow type available including future ones, no price, no packs, and terms that never end. Only a platform admin can assign one; organizations can't request it or see it as an option. For the platform's own organization and anyone given it.
-- **The migrations create these plans** (MVR; a yearly plan costs ten months and allows twelve months' workflows), which platform admins then change or archive:
+- **The migrations create these plans** (MVR; a yearly plan costs ten months and allows twelve months' workflows), which platform admins then change or archive. Prices are before tax, picked so that 8% GST brings them to round totals (in brackets); Business's 2,500 a month can't be reached exactly, so it comes to 2,499.99. `seeded_prices_come_to_round_totals_with_gst` (`src/billing/mod.rs`) keeps them there.
 
-    | Plan           | Price                         | Seats | Storage | E-signature workflows | Packs                   |
-    | -------------- | ----------------------------- | ----- | ------- | --------------------- | ----------------------- |
-    | Free (default) | 0                             | 3     | 1 GB    | 10 a month            | none                    |
-    | Starter        | 300 a month, 3,000 a year     | 10    | 10 GB   | 100 a month           | 25 for 100              |
-    | Premium        | 600 a month, 6,000 a year     | 20    | 25 GB   | 250 a month           | 50 for 175              |
-    | Team           | 900 a month, 9,000 a year     | 30    | 50 GB   | 500 a month           | 50 for 150, 200 for 500 |
-    | Business       | 2,500 a month, 25,000 a year  | 100   | 250 GB  | no limit              | none                    |
-    | Unlimited      | only given by platform admins |       |         |                       |                         |
+    | Plan           | Price before tax (with GST)                            | Seats | Storage | E-signature workflows | Packs                                     |
+    | -------------- | ------------------------------------------------------ | ----- | ------- | --------------------- | ----------------------------------------- |
+    | Free (default) | 0                                                      | 3     | 1 GB    | 10 a month            | none                                      |
+    | Starter        | 277.78 (300) a month, 2,777.78 (3,000) a year          | 10    | 10 GB   | 100 a month           | 25 for 92.59 (100)                        |
+    | Premium        | 555.56 (600) a month, 5,555.56 (6,000) a year          | 20    | 25 GB   | 250 a month           | 50 for 162.04 (175)                       |
+    | Team           | 833.33 (900) a month, 8,333.33 (9,000) a year          | 30    | 50 GB   | 500 a month           | 50 for 138.89 (150), 200 for 462.96 (500) |
+    | Business       | 2,314.81 (2,499.99) a month, 23,148.15 (25,000) a year | 100   | 250 GB  | no limit              | none                                      |
+    | Unlimited      | only given by platform admins                          |       |         |                       |                                           |
 - **Editing a plan:** raised limits and newly added workflow types apply to everyone on it at once. Lowered limits, removed types and price changes apply from each organization's next term.
 
 ## 5. Terms
@@ -115,7 +115,7 @@ requested ──Approve, bill monthly──▶ active_unpaid ──1st of month�
 
 ### Taxes
 
-- **Prices are before tax.** A plan has one base price; tax is added by the organization's region, so the same plan costs more where tax is higher. The landing page shows prices with Maldives tax noted ("300.00 MVR a month + 8% GST").
+- **Prices are before tax.** A plan has one base price; tax is added by the organization's region, so the same plan costs more where tax is higher. The landing page shows each plan's total with Maldives tax, and the price before it ("300.00 MVR", "a month · 277.78 MVR + 8.00% GST").
 - **`tax_rates`:** region, category, name, rate (an exact decimal, such as `8.00`), valid from and until. A change of rate is a new row from its start date, so earlier charges keep theirs. Seeded with Maldives general GST at 8% and Maldives tourism T-GST at 17% (unused until an organization is in the tourism category).
 - **Each organization has `region` (default `MV`) and `tax_category` (default `general`),** set by platform admins on its details form.
 - **The rate applied** is the one for the organization's region and category in force that day; none means no tax. **Charge tax** (a platform setting, off until the platform is registered) turns tax on.

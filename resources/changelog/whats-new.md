@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The plans on the home page now show what you'll pay with GST included.
 - Organization admins are told when a plan request is approved, declined or needs paying, when a transfer slip is approved or rejected, when an invoice is issued, due soon, overdue or voided, and a week before their plan ends or its renewal still needs paying.
 - Platform admins see how many requests and slips wait for them beside Billing, and get a page for each organization's plan with its usage, requests and invoices, and everything they can change about it.
 - With plans switched on, uploads that won't fit in your plan's storage are refused with how much is used, and deleting a document frees its room straight away. Workflows can't be started once your plan's allowance for the term is used up; the Start button says why.

@@ -33615,7 +33615,11 @@
                     },
                     "price": {
                         "type": "string",
-                        "description": "Its price for a term, such as `300.00 MVR`."
+                        "description": "Its price for a term before tax, such as `277.78 MVR`."
+                    },
+                    "total": {
+                        "type": "string",
+                        "description": "What a term costs with the Maldives' tax added, such as `300.00 MVR`; the price itself\nwhile the platform charges no tax."
                     },
                     "free": {
                         "type": "boolean"
@@ -33645,7 +33649,7 @@
                         }
                     }
                 },
-                "required": ["name", "price", "free", "workflows"]
+                "required": ["name", "price", "total", "free", "workflows"]
             },
             "LanguageDirection": {
                 "type": "string",

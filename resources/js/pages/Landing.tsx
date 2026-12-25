@@ -969,7 +969,7 @@ function Pricing({ plans, tax }: { plans: LandingPlan[]; tax: PageProps["tax"] }
                                 {plan.name}
                             </Text>
                             <Text c={ink} fz={28} fw={700} lh={1.1}>
-                                {plan.free ? tBilling("free") : plan.price}
+                                {plan.free ? tBilling("free") : plan.total}
                             </Text>
                             {!plan.free && (
                                 <Text c={muted} size="sm" mt={-8}>
@@ -977,7 +977,7 @@ function Pricing({ plans, tax }: { plans: LandingPlan[]; tax: PageProps["tax"] }
                                         ? t("landing.perYear")
                                         : t("landing.perMonth")}
                                     {tax &&
-                                        ` ${t("landing.plusTax", { name: tax.name, rate: tax.rate })}`}
+                                        ` · ${t("landing.plusTax", { price: plan.price, name: tax.name, rate: tax.rate })}`}
                                 </Text>
                             )}
                             {plan.description && (

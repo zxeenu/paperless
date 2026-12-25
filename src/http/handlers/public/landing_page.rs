@@ -4,7 +4,7 @@ use crate::config::domains::Domains;
 use crate::http::handlers::organization::plan_page::{TaxNote, WorkflowLimit};
 use crate::http::handlers::registration::RegistrationStep;
 use crate::http::middleware::ensure_tenant_membership::ensure_tenant_membership;
-use crate::models::{DynamicPlatformConfig, Plan, PlanInterval, TaxCategory};
+use crate::models::{DynamicPlatformConfig, Plan, PlanInterval, TaxCategory, TaxRate};
 use crate::registration::registration_open;
 use laravel::config::Section;
 use laravel::inertia;
@@ -34,8 +34,11 @@ pub struct LandingPageProps {
 pub struct LandingPlan {
     pub name: String,
     pub description: Option<String>,
-    /// Its price for a term, such as `300.00 MVR`.
+    /// Its price for a term before tax, such as `277.78 MVR`.
     pub price: String,
+    /// What a term costs with the Maldives' tax added, such as `300.00 MVR`; the price itself
+    /// while the platform charges no tax.
+    pub total: String,
     pub free: bool,
     pub interval: Option<PlanInterval>,
     pub max_seats: Option<i64>,
@@ -44,8 +47,8 @@ pub struct LandingPlan {
 }
 
 /// The plans anyone may see on offer: not archived, not private, and not Unlimited, which is
-/// only given.
-async fn plans() -> laravel::Result<Vec<LandingPlan>> {
+/// only given. Totals carry `tax`, the Maldives' general rate.
+async fn plans(tax: Option<&TaxRate>) -> laravel::Result<Vec<LandingPlan>> {
     if !billing::enabled().await? {
         return Ok(Vec::new());
     }
@@ -67,8 +70,11 @@ async fn plans() -> laravel::Result<Vec<LandingPlan>> {
                 limit: row.max_per_term,
             })
             .collect();
+        let price = plan.price();
+        let total = tax.map_or(Some(price), |rate| price.checked_add(rate.on(price)));
         plans.push(LandingPlan {
-            price: plan.price().to_string(),
+            price: price.to_string(),
+            total: total.unwrap_or(price).to_string(),
             free: plan.price_minor == 0,
             name: plan.name,
             description: plan.description,
@@ -84,20 +90,21 @@ async fn plans() -> laravel::Result<Vec<LandingPlan>> {
 
 /// The landing page's props, with nothing open over it.
 pub async fn props(request: &Request) -> laravel::Result<LandingPageProps> {
+    let tax = billing::tax::rate_in(
+        billing::tax::DEFAULT_REGION,
+        TaxCategory::General,
+        laravel::now().timestamp(),
+    )
+    .await?;
+
     Ok(LandingPageProps {
         contact_email: DynamicPlatformConfig::contact_email().await?,
         demo_url: DynamicPlatformConfig::demo_url().await?,
         registration_open: registration_open(&request.host()).await?,
         verifying: false,
         registering: None,
-        plans: plans().await?,
-        tax: billing::tax::rate_in(
-            billing::tax::DEFAULT_REGION,
-            TaxCategory::General,
-            laravel::now().timestamp(),
-        )
-        .await?
-        .map(|rate| TaxNote {
+        plans: plans(tax.as_ref()).await?,
+        tax: tax.map(|rate| TaxNote {
             name: rate.name,
             rate: rate.rate,
         }),

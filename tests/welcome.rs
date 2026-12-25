@@ -159,13 +159,25 @@ async fn the_landing_page_lists_the_plans_on_offer_while_billing_is_on(app: Appl
     page.equals("plans.0.name", "Free")
         .equals("plans.0.free", true)
         .equals("plans.1.name", "Starter")
-        .equals("plans.1.price", "300.00 MVR")
+        .equals("plans.1.price", "277.78 MVR")
+        .equals("plans.1.total", "277.78 MVR")
         .equals("plans.1.interval", "month");
     let names: Vec<String> = app::models::Plan::query()
         .filter(app::models::Plan::unlimited.eq(false))
         .pluck(app::models::Plan::name)
         .await?;
     page.has_count("plans", names.len());
+
+    // Prices are before tax; with tax charged, each plan's total is the round price people pay.
+    app::models::DynamicPlatformConfig::set(app::models::PlatformConfigKey::ChargeTax, serde_json::json!(true), None)
+        .await?;
+    app.get("/")
+        .header("Host", PLATFORM)
+        .await
+        .assert_inertia()
+        .equals("tax.name", "GST")
+        .equals("plans.1.price", "277.78 MVR")
+        .equals("plans.1.total", "300.00 MVR");
 
     Ok(())
 }

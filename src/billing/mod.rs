@@ -34,6 +34,9 @@ const GIGABYTE: i64 = 1024 * 1024 * 1024;
 
 /// A plan every server starts with: its name, price in laari, term, seats, storage in GB, how
 /// many electronic-signature workflows a term allows, and its packs (workflows, price in laari).
+/// Prices are before tax, picked so that the Maldives' 8% GST brings them to the round totals
+/// the landing page shows (277.78 is 300.00 with GST); Business's 2,500.00 can't be reached
+/// exactly, so it's 2,499.99.
 struct Seed {
     name: &'static str,
     description: &'static str,
@@ -61,67 +64,67 @@ const SEEDS: [Seed; 9] = [
     Seed {
         name: "Starter",
         description: "For a small office signing documents every week.",
-        price_minor: 30_000,
+        price_minor: 27_778,
         interval: Some(PlanInterval::Month),
         seats: Some(10),
         storage_gb: Some(10),
         signatures: Some(100),
-        packs: &[(25, 10_000)],
+        packs: &[(25, 9_259)],
     },
     Seed {
         name: "Starter (yearly)",
         description: "Starter paid for a year, with two months free.",
-        price_minor: 300_000,
+        price_minor: 277_778,
         interval: Some(PlanInterval::Year),
         seats: Some(10),
         storage_gb: Some(10),
         signatures: Some(1_200),
-        packs: &[(25, 10_000)],
+        packs: &[(25, 9_259)],
     },
     Seed {
         name: "Premium",
         description: "For a busy office that signs most of its paperwork in Paperless.",
-        price_minor: 60_000,
+        price_minor: 55_556,
         interval: Some(PlanInterval::Month),
         seats: Some(20),
         storage_gb: Some(25),
         signatures: Some(250),
-        packs: &[(50, 17_500)],
+        packs: &[(50, 16_204)],
     },
     Seed {
         name: "Premium (yearly)",
         description: "Premium paid for a year, with two months free.",
-        price_minor: 600_000,
+        price_minor: 555_556,
         interval: Some(PlanInterval::Year),
         seats: Some(20),
         storage_gb: Some(25),
         signatures: Some(3_000),
-        packs: &[(50, 17_500)],
+        packs: &[(50, 16_204)],
     },
     Seed {
         name: "Team",
         description: "For a growing organization with several departments.",
-        price_minor: 90_000,
+        price_minor: 83_333,
         interval: Some(PlanInterval::Month),
         seats: Some(30),
         storage_gb: Some(50),
         signatures: Some(500),
-        packs: &[(50, 15_000), (200, 50_000)],
+        packs: &[(50, 13_889), (200, 46_296)],
     },
     Seed {
         name: "Team (yearly)",
         description: "Team paid for a year, with two months free.",
-        price_minor: 900_000,
+        price_minor: 833_333,
         interval: Some(PlanInterval::Year),
         seats: Some(30),
         storage_gb: Some(50),
         signatures: Some(6_000),
-        packs: &[(50, 15_000), (200, 50_000)],
+        packs: &[(50, 13_889), (200, 46_296)],
     },
     Seed {
         name: "Business",
         description: "For a large organization: as many workflows as it needs.",
-        price_minor: 250_000,
+        price_minor: 231_481,
         interval: Some(PlanInterval::Month),
         seats: Some(100),
         storage_gb: Some(250),
@@ -131,7 +134,7 @@ const SEEDS: [Seed; 9] = [
     Seed {
         name: "Business (yearly)",
         description: "Business paid for a year, with two months free.",
-        price_minor: 2_500_000,
+        price_minor: 2_314_815,
         interval: Some(PlanInterval::Year),
         seats: Some(100),
         storage_gb: Some(250),
@@ -381,4 +384,30 @@ pub async fn limits(tenant_id: uuid::Uuid) -> laravel::Result<(Subscription, Pla
     }
 
     Ok((term, plan, limits))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SEEDS;
+    use crate::models::tax_rate::tax_on;
+    use crate::money::{Currency, Money};
+
+    fn with_gst(minor: i64) -> i64 {
+        minor + tax_on(Money::new(minor, Currency::Mvr), 800).minor
+    }
+
+    #[test]
+    fn seeded_prices_come_to_round_totals_with_gst() {
+        let totals: Vec<i64> = SEEDS.iter().map(|seed| with_gst(seed.price_minor)).collect();
+        assert_eq!(
+            totals,
+            [0, 30_000, 300_000, 60_000, 600_000, 90_000, 900_000, 249_999, 2_500_000]
+        );
+
+        let packs: Vec<i64> = SEEDS
+            .iter()
+            .flat_map(|seed| seed.packs.iter().map(|&(_, price)| with_gst(price)))
+            .collect();
+        assert_eq!(packs, [10_000, 10_000, 17_500, 17_500, 15_000, 50_000, 15_000, 50_000]);
+    }
 }
