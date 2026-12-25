@@ -22,8 +22,14 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
                 .nullable()
                 .references("plans")
                 .restrict_on_delete();
-            // Renewed and billed monthly when it ends, without a request. Set by platform admins.
+            // Renewed when it ends, without a request, as `renewal_payment` says. Set by platform
+            // admins and carried to the next term.
             table.boolean("renews_automatically").default(false);
+            // `bill_monthly`, `pay_ahead` or `waived`.
+            table.string("renewal_payment").default("pay_ahead");
+            // A price agreed for renewing; empty for the plan's price on the day. Cleared when
+            // the next term is on another plan.
+            table.big_integer("renewal_price_minor").nullable();
             table.timestamps();
 
             table.index(["tenant_id", "starts_at"]);

@@ -27,6 +27,18 @@ pub struct UpdateTenantPlanRequest {
     /// Why it's given, kept with the record.
     #[validate(max_length(1000))]
     pub reason: Option<String>,
+    /// `now` when empty.
+    pub starts: Option<GivenStart>,
+}
+
+/// When a given plan starts: `now`, ending the current term, or `term_end`, as the next term.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, laravel::Enum, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum GivenStart {
+    Now,
+    TermEnd,
 }
 
 /// Moves an organization to a plan as a new term from now, recorded as a request decided at once:
@@ -66,6 +78,13 @@ pub async fn handler(
             "Unlimited is only ever given with the payment waived.",
         ));
     }
+    let starts = request.starts.unwrap_or(GivenStart::Now);
+    let term = billing::current_term(tenant.id).await?;
+    if starts == GivenStart::TermEnd && term.ends_at.is_none() {
+        return Err(invalid("starts", "This term never ends. Start the plan now instead."));
+    }
+    // What's given replaces an automatic renewal still waiting to be paid.
+    billing::renewals::cancel_unpaid_renewals(&term, "A platform admin gave another plan.").await?;
     if billing::request_open(tenant.id, OrderKind::Plan).await? {
         return Err(invalid(
             "plan_id",
@@ -90,9 +109,14 @@ pub async fn handler(
         .map(str::trim)
         .filter(|reason| !reason.is_empty());
 
+    let from = match starts {
+        GivenStart::Now => billing::GivenFrom::Now,
+        GivenStart::TermEnd => billing::GivenFrom::TermEnd,
+    };
     billing::give_plan(
         tenant.id,
         &plan,
+        from,
         request.status,
         &user,
         reason.map(str::to_string),
@@ -106,13 +130,13 @@ pub async fn handler(
         OrderStatus::ActiveUnpaid => "to be billed monthly",
         _ => "",
     };
-    let message = if request.status == OrderStatus::AwaitingPayment {
-        format!(
+    let message = match (request.status, starts) {
+        (OrderStatus::AwaitingPayment, _) => format!(
             "Payment for {} was asked of {}. It goes into effect once it's paid.",
             plan.name, tenant.name
-        )
-    } else {
-        format!("{} is now on {}, {how}.", tenant.name, plan.name)
+        ),
+        (_, GivenStart::TermEnd) => format!("{} moves to {} when this term ends, {how}.", tenant.name, plan.name),
+        _ => format!("{} is now on {}, {how}.", tenant.name, plan.name),
     };
 
     Ok(inertia.flash("message", Message::info(message)).back())

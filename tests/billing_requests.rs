@@ -122,7 +122,16 @@ async fn an_upgrade_costs_the_difference_for_the_days_left_and_starts_when_appro
     let premium = plan("Premium").await?;
 
     app.travel_to(maldives(2027, 1, 1));
-    billing::give_plan(tenant.id, &starter, OrderStatus::Waived, &platform_admin, None, None).await?;
+    billing::give_plan(
+        tenant.id,
+        &starter,
+        billing::GivenFrom::Now,
+        OrderStatus::Waived,
+        &platform_admin,
+        None,
+        None,
+    )
+    .await?;
 
     // 21 of January's 31 days are left: 300.00 MVR more a month, for 21/31 of it.
     app.travel_to(maldives(2027, 1, 11));
@@ -163,7 +172,16 @@ async fn a_downgrade_waits_for_the_next_term(app: Application) -> laravel::Resul
     let premium = plan("Premium").await?;
 
     app.travel_to(maldives(2027, 1, 1));
-    billing::give_plan(tenant.id, &premium, OrderStatus::Waived, &platform_admin, None, None).await?;
+    billing::give_plan(
+        tenant.id,
+        &premium,
+        billing::GivenFrom::Now,
+        OrderStatus::Waived,
+        &platform_admin,
+        None,
+        None,
+    )
+    .await?;
 
     app.post("/organization/orders")
         .header("Host", &tenant.domain)
@@ -268,7 +286,16 @@ async fn approved_packs_add_workflows_to_the_term(app: Application) -> laravel::
     let (tenant, admin) = organization().await?;
     let platform_admin = User::factory().admin().create().await?;
     let starter = plan("Starter").await?;
-    billing::give_plan(tenant.id, &starter, OrderStatus::Waived, &platform_admin, None, None).await?;
+    billing::give_plan(
+        tenant.id,
+        &starter,
+        billing::GivenFrom::Now,
+        OrderStatus::Waived,
+        &platform_admin,
+        None,
+        None,
+    )
+    .await?;
     let pack = pack_of(&starter).await?;
 
     app.post("/organization/orders")
@@ -570,7 +597,16 @@ async fn renewing_pays_for_the_next_term_even_after_a_plan_given_free(app: Appli
     let premium = plan("Premium").await?;
 
     app.travel_to(maldives(2027, 1, 1));
-    billing::give_plan(tenant.id, &premium, OrderStatus::Waived, &platform_admin, None, None).await?;
+    billing::give_plan(
+        tenant.id,
+        &premium,
+        billing::GivenFrom::Now,
+        OrderStatus::Waived,
+        &platform_admin,
+        None,
+        None,
+    )
+    .await?;
 
     app.travel_to(maldives(2027, 1, 20));
     app.get("/organization/plan")

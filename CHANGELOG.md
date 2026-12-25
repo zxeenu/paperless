@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Renewals: `renewal_payment` and `renewal_price_minor` on `subscriptions` (changed in place), `billing::renewals` (handover order: scheduled plan, automatic renewal billed monthly / paid ahead / waived, free), the hourly `RenewTerms` job, `PUT /platform/tenants/{tenant}/renewal`, `starts` (`now` or `term_end`) on `PUT /platform/tenants/{tenant}/plan`, and choosing Free with no decision. Tests in `tests/billing_renewals.rs`. Pre-live: rerun `migrate:fresh`.
 - The organization Plan page says what follows the current term (`next_term` on `TermDetails`, replacing `next_plan_name`): the plan that takes over (scheduled, or the fall back to free), when, its price and limits, and whether today's seats or storage are over them.
 - Private plans (`plans.private`, the `plan_tenants` table, migration `2026_12_25_100050`), offered only to the organizations chosen on the platform Plans page, and charging when giving a plan: `PUT /platform/tenants/{tenant}/plan` takes `status` (`waived`, `paid`, `active_unpaid`, `awaiting_payment`) and an optional `amount`, and refuses while a plan request is open. Tests in `tests/billing_requests.rs`. Pre-live: rerun `migrate:fresh`.
 - A Pricing section on the landing page (`#pricing`, linked from its header) listing the plans on offer, cheapest first, with a Monthly/Yearly switch; `plans` on `LandingPageProps`, empty while `billing` is off. Test in `tests/welcome.rs`.

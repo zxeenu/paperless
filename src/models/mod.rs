@@ -97,7 +97,7 @@ pub use recall_approval_policy::{RecallApprovalMember, RecallApprovalPolicy, Rec
 pub use role::{Role, RoleFactory, RolePolicy};
 pub use role_assignment::{RoleAssignment, RoleAssignmentFactory};
 pub use role_permission::{RolePermission, RolePermissionFactory};
-pub use subscription::{Subscription, SubscriptionWorkflow};
+pub use subscription::{RenewalPayment, Subscription, SubscriptionWorkflow};
 pub use telegram_account::{TelegramAccount, TelegramConnection};
 pub use tenant::{Tenant, TenantFactory, TenantPolicy};
 pub use tenant_alias::TenantAlias;

@@ -31,6 +31,7 @@ import {
     IconPhoto,
     IconPlus,
     IconReceipt,
+    IconRepeat,
     IconSearch,
     IconShieldLock,
     IconTrash,
@@ -62,7 +63,7 @@ type TenantOption = PageProps["tenant_options"][number];
 type TenantRole = Tenant["roles"][number];
 
 type Dialog =
-    | { kind: "permissions" | "copy" | "details" | "logo" | "plan"; tenant: Tenant }
+    | { kind: "permissions" | "copy" | "details" | "logo" | "plan" | "renewal"; tenant: Tenant }
     | { kind: "roles" | "features" | "settings" | "invitations"; tenantId: string }
     | { kind: "new" }
     | null;
@@ -594,6 +595,110 @@ function RolesList({ tenant }: { tenant: Tenant }) {
 }
 
 /** Moves an organization to a plan now, with the payment waived. */
+const renewalPayments = ["pay_ahead", "bill_monthly", "waived"] as const;
+type RenewalPayment = (typeof renewalPayments)[number];
+
+const renewalLabels = {
+    pay_ahead: {
+        label: "index.renewPayAhead",
+        hint: "index.renewPayAheadHint",
+        badge: "index.renewsPayAhead",
+    },
+    bill_monthly: {
+        label: "index.renewBillMonthly",
+        hint: "index.renewBillMonthlyHint",
+        badge: "index.renewsBillMonthly",
+    },
+    waived: {
+        label: "index.renewWaived",
+        hint: "index.renewWaivedHint",
+        badge: "index.renewsWaived",
+    },
+} as const;
+
+/** Whether an organization's term renews by itself when it ends, how that's paid, and at what price. */
+function RenewalForm({ tenant, onDone }: { tenant: Tenant; onDone: () => void }) {
+    const { t } = useTranslation("platform");
+    const form = useForm({
+        automatic: tenant.plan.renews_automatically,
+        payment: tenant.plan.renewal_payment as RenewalPayment,
+        price: tenant.plan.renewal_price ?? "",
+    });
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.put(
+            url.PUT("/platform/tenants/{tenant}/renewal", {
+                params: { path: { tenant: tenant.id } },
+            }),
+            { preserveScroll: true, onSuccess: onDone },
+        );
+    }
+
+    return (
+        <form onSubmit={submit}>
+            <Stack gap="md">
+                <Text size="sm" c="dimmed">
+                    {t("index.renewalHint", { plan: tenant.plan.name })}
+                </Text>
+                {tenant.plan.next_plan_name && (
+                    <Text size="sm">
+                        {t("index.renewalScheduledFirst", { plan: tenant.plan.next_plan_name })}
+                    </Text>
+                )}
+                <Switch
+                    label={t("index.renewAutomatically")}
+                    checked={form.data.automatic}
+                    onChange={(event) => form.setData("automatic", event.currentTarget.checked)}
+                    error={form.errors.automatic}
+                />
+                {form.data.automatic && (
+                    <>
+                        <Stack gap={4}>
+                            <Text size="sm" fw={500}>
+                                {t("index.payment")}
+                            </Text>
+                            <SegmentedControl
+                                fullWidth
+                                value={form.data.payment}
+                                onChange={(value) =>
+                                    form.setData("payment", value as RenewalPayment)
+                                }
+                                data={renewalPayments.map((value) => ({
+                                    value,
+                                    label: t(renewalLabels[value].label),
+                                }))}
+                            />
+                            <Text size="xs" c="dimmed">
+                                {t(renewalLabels[form.data.payment].hint)}
+                            </Text>
+                        </Stack>
+                        {form.data.payment !== "waived" && (
+                            <TextInput
+                                label={t("index.renewalPrice")}
+                                description={t("index.renewalPriceHint", {
+                                    price: tenant.plan.price,
+                                })}
+                                inputMode="decimal"
+                                value={form.data.price}
+                                onChange={(event) =>
+                                    form.setData("price", event.currentTarget.value)
+                                }
+                                error={form.errors.price}
+                            />
+                        )}
+                    </>
+                )}
+                <Group justify="flex-end">
+                    <Button type="submit" loading={form.processing}>
+                        {t("index.save")}
+                    </Button>
+                </Group>
+            </Stack>
+        </form>
+    );
+}
+
 const givenAs = ["waived", "paid", "active_unpaid", "awaiting_payment"] as const;
 type GivenAs = (typeof givenAs)[number];
 
@@ -619,6 +724,7 @@ function TenantPlanForm({
         status: "waived" as GivenAs,
         amount: "",
         reason: "",
+        starts: "now" as "now" | "term_end",
     });
     const chosen = plans.find((plan) => plan.id === form.data.plan_id);
     const charged = form.data.status !== "waived";
@@ -637,6 +743,34 @@ function TenantPlanForm({
                 <Text size="sm" c="dimmed">
                     {t("index.changePlanHint")}
                 </Text>
+                {tenant.plan.ends_at && (
+                    <Stack gap={4}>
+                        <Text size="sm" fw={500}>
+                            {t("index.starts")}
+                        </Text>
+                        <SegmentedControl
+                            fullWidth
+                            value={form.data.starts}
+                            onChange={(value) =>
+                                form.setData("starts", value as typeof form.data.starts)
+                            }
+                            data={[
+                                { value: "now", label: t("index.startsNow") },
+                                {
+                                    value: "term_end",
+                                    label: t("index.startsAtTermEnd", {
+                                        date: formatDate(tenant.plan.ends_at),
+                                    }),
+                                },
+                            ]}
+                        />
+                        {form.errors.starts && (
+                            <Text size="xs" c="red">
+                                {form.errors.starts}
+                            </Text>
+                        )}
+                    </Stack>
+                )}
                 <Select
                     label={t("index.planChoice")}
                     data={plans.map((plan) => ({
@@ -750,6 +884,13 @@ export default function PlatformTenantsIndex(props: PageProps) {
                     label: t("index.changePlan"),
                     icon: <IconReceipt size={16} />,
                     run: (tenant) => setDialog({ kind: "plan", tenant }),
+                },
+                {
+                    key: "renewal",
+                    label: t("index.renewal"),
+                    icon: <IconRepeat size={16} />,
+                    hidden: (tenant) => !tenant.plan.ends_at,
+                    run: (tenant) => setDialog({ kind: "renewal", tenant }),
                 },
                 {
                     key: "permissions",
@@ -875,6 +1016,22 @@ export default function PlatformTenantsIndex(props: PageProps) {
                                                 })}
                                             </Text>
                                         )}
+                                        {tenant.plan.next_plan_name ? (
+                                            <Text size="xs" c="dimmed">
+                                                {t("index.thenPlan", {
+                                                    plan: tenant.plan.next_plan_name,
+                                                })}
+                                            </Text>
+                                        ) : (
+                                            tenant.plan.renews_automatically && (
+                                                <Badge size="xs" variant="light" color="teal">
+                                                    {t(
+                                                        renewalLabels[tenant.plan.renewal_payment]
+                                                            .badge,
+                                                    )}
+                                                </Badge>
+                                            )
+                                        )}
                                     </Table.Td>
                                     <Table.Td>
                                         <Group gap={4}>
@@ -931,6 +1088,18 @@ export default function PlatformTenantsIndex(props: PageProps) {
                         plans={props.plan_options}
                         onDone={close}
                     />
+                )}
+            </Modal>
+
+            <Modal
+                opened={dialog?.kind === "renewal"}
+                onClose={close}
+                title={t("index.renewalTitle", {
+                    name: dialog?.kind === "renewal" ? dialog.tenant.name : "",
+                })}
+            >
+                {dialog?.kind === "renewal" && (
+                    <RenewalForm key={dialog.tenant.id} tenant={dialog.tenant} onDone={close} />
                 )}
             </Modal>
 

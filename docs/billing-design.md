@@ -164,4 +164,6 @@ requested ──Approve, bill monthly──▶ active_unpaid ──1st of month�
 6. Invoices, reminders and notifications.
 7. Docs, changelogs and TODO.
 
+Renewals (§10) are built as planned, except that `RenewTerms` runs hourly rather than at midnight, since terms end at the time of day they started.
+
 Built in the order 1, 3, then the rest: requests came before enforcement so the whole request flow could be tried first. Handlers get the plan as an argument (`billing::CurrentPlan`), with limits that limit nothing while the flag is off, so enforcement needs no flag checks of its own. Until the daily job, terms hand over when read (`billing::current_term`), and a request awaiting payment is paid by a bank slip a platform admin reviews, or marked paid. There's no `PaymentProvider` trait yet: with only the slip and recorded payments, `Payment::provider` is enough, and the trait comes with a second provider.

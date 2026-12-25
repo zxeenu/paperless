@@ -1604,6 +1604,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/platform/tenants/{tenant}/renewal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["platform.tenantRenewals.updateAction.handler"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/platform/test-error": {
         parameters: {
             query?: never;
@@ -3683,6 +3699,11 @@ export interface components {
             organization_name?: string | null;
             logo_url?: string | null;
         };
+        /**
+         * @description When a given plan starts: `now`, ending the current term, or `term_end`, as the next term.
+         * @enum {string}
+         */
+        GivenStart: "now" | "term_end";
         GrantPermissionRequest: {
             /**
              * @description Everything a role or a direct grant can allow. The `permissions` table mirrors this list;
@@ -4128,6 +4149,8 @@ export interface components {
             plan_name: string;
             /** @description Whether it was asked for (a downgrade, or renewing), rather than the fall back to free. */
             scheduled: boolean;
+            /** @description How it's paid for when the term renews by itself. */
+            renews?: components["schemas"]["RenewalPayment"] | null;
             /** @description Its price for a term, such as `300.00 MVR`. */
             price: string;
             free: boolean;
@@ -4789,6 +4812,8 @@ export interface components {
             workflows: components["schemas"]["WorkflowLimit"][];
             /** @description Whether it's the plan the organization is on, which it may renew. */
             current: boolean;
+            /** @description The free plan: choosing it needs no decision, and stops automatic renewal. */
+            free: boolean;
             change: components["schemas"]["PlanChange"];
             /** @description What moving to it costs now. */
             amount: string;
@@ -5136,6 +5161,15 @@ export interface components {
             name: string;
             /** @description Empty on a plan that never ends. */
             ends_at?: string | null;
+            /** @description Whether it renews by itself when it ends, and how that's paid. */
+            renews_automatically: boolean;
+            renewal_payment: components["schemas"]["RenewalPayment"];
+            /** @description The price agreed for renewing, such as `450.00`; empty for the plan's price. */
+            renewal_price?: string | null;
+            /** @description The plan's price, such as `600.00 MVR`, for the renewal form. */
+            price: string;
+            /** @description A plan already scheduled for the next term, which comes before renewing. */
+            next_plan_name?: string | null;
         };
         PlatformTenantRole: {
             /** Format: uuid */
@@ -5418,6 +5452,8 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        /** @description How an automatic renewal is paid for. */
+        RenewalPayment: "bill_monthly" | "pay_ahead" | "waived";
         ResetPassword: {
             token: string;
             /** Format: email */
@@ -6333,6 +6369,15 @@ export interface components {
             amount?: string | null;
             /** @description Why it's given, kept with the record. */
             reason?: string | null;
+            /** @description `now` when empty. */
+            starts?: components["schemas"]["GivenStart"] | null;
+        };
+        UpdateTenantRenewalRequest: {
+            automatic: boolean;
+            /** @description How an automatic renewal is paid for. */
+            payment: "bill_monthly" | "pay_ahead" | "waived";
+            /** @description A price agreed for renewing, as typed, such as `450.00`; empty for the plan's price. */
+            price?: string | null;
         };
         UpdateTenantRequest: {
             name: string;
@@ -21631,6 +21676,122 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateTenantPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description The request failed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed validation. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request failed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    "platform.tenantRenewals.updateAction.handler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTenantRenewalRequest"];
             };
         };
         responses: {

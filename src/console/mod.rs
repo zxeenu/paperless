@@ -41,7 +41,7 @@ fn refused_command(args: &[String]) -> Option<&'static str> {
         .find(|command| args.iter().any(|arg| arg == command))
 }
 
-use crate::jobs::{CheckSeal, CheckStaleUploads, PurgeQuarantine, SendHeartbeat, SendSignatureReminders};
+use crate::jobs::{CheckSeal, CheckStaleUploads, PurgeQuarantine, RenewTerms, SendHeartbeat, SendSignatureReminders};
 use crate::notifications::outbox;
 use crate::ops;
 
@@ -74,6 +74,8 @@ fn schedule(schedule: &mut Schedule) {
         .on_one_runner();
     schedule.job(CheckSeal).daily_at("03:45").on_one_runner();
     schedule.job(PurgeQuarantine).daily_at("04:00").on_one_runner();
+    // Hourly, as terms end at the time of day they started.
+    schedule.job(RenewTerms).hourly().on_one_runner();
     schedule.command("logs:drain").every_fifteen_minutes().on_one_runner();
 
     schedule

@@ -49,7 +49,16 @@ async fn invitations_stop_when_members_and_open_invitations_fill_the_seats(app: 
 
     // A bigger plan makes room at once.
     let starter = Plan::query().filter(Plan::name.eq("Starter")).first_or_fail().await?;
-    billing::give_plan(tenant.id, &starter, OrderStatus::Waived, &platform_admin, None, None).await?;
+    billing::give_plan(
+        tenant.id,
+        &starter,
+        billing::GivenFrom::Now,
+        OrderStatus::Waived,
+        &platform_admin,
+        None,
+        None,
+    )
+    .await?;
     invite(&app, &tenant, &admin, "three@example.test")
         .await
         .assert_redirect();

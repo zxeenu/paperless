@@ -108,5 +108,11 @@
     "nextTermFree": "It's free.",
     "nextTermOver": "You use more {{what}} than it allows. Nothing is removed, but you can't add more until you're within it.",
     "nextTermKeep": "To stay on a paid plan, ask for one below before then.",
-    "noWorkflows": "No workflows"
+    "noWorkflows": "No workflows",
+    "renewsBillMonthly": "{{plan}} renews automatically for {{price}}, billed monthly.",
+    "renewsPayAhead": "{{plan}} renews automatically for {{price}} once it's paid. Payment is asked for a week before {{date}}; unpaid by then, you move to Free.",
+    "renewsWaived": "{{plan}} renews automatically, with nothing to pay.",
+    "renewsStop": "To stop renewing, choose Free below.",
+    "switchToFree": "Switch to Free at the next term",
+    "switchToFreeDetail": "No approval needed. Your plan stays until this term ends and won't renew."
 }

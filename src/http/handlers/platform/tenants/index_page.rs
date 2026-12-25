@@ -16,11 +16,12 @@ use crate::http::handlers::platform::tenant_logos;
 use crate::http::handlers::roles::{PermissionOption, all_permission_options};
 use crate::http::invitations::InvitationListItem;
 use crate::models::dynamic_tenant_config::tenant_rule_items;
-use crate::models::{ConfigRuleItem, Language, PlatformConfigRule, TenantConfigRule};
+use crate::models::{ConfigRuleItem, Language, PlatformConfigRule, RenewalPayment, TenantConfigRule};
 use crate::models::{
     Document, FeatureChange, PermissionName, Plan, Role, RoleAssignment, Tenant, TenantPermission, TenantUser, User,
     UserCreationRequest, UserSignatureDocument,
 };
+use crate::money::Money;
 
 #[laravel::query]
 #[derive(Serialize, schemars::JsonSchema)]
@@ -62,6 +63,15 @@ pub struct PlatformTenantPlan {
     pub name: String,
     /// Empty on a plan that never ends.
     pub ends_at: Option<String>,
+    /// Whether it renews by itself when it ends, and how that's paid.
+    pub renews_automatically: bool,
+    pub renewal_payment: RenewalPayment,
+    /// The price agreed for renewing, such as `450.00`; empty for the plan's price.
+    pub renewal_price: Option<String>,
+    /// The plan's price, such as `600.00 MVR`, for the renewal form.
+    pub price: String,
+    /// A plan already scheduled for the next term, which comes before renewing.
+    pub next_plan_name: Option<String>,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -194,12 +204,28 @@ pub async fn handler(
             .find(|plan| plan.id == term.plan_id)
             .map(|plan| plan.name.clone())
             .unwrap_or_default();
+        let price = plans
+            .iter()
+            .find(|plan| plan.id == term.plan_id)
+            .map(|plan| plan.price().to_string())
+            .unwrap_or_default();
+        let next_plan_name = term
+            .next_plan_id
+            .and_then(|id| plans.iter().find(|plan| plan.id == id))
+            .map(|plan| plan.name.clone());
         terms.insert(
             tenant.id,
             PlatformTenantPlan {
                 id: term.plan_id,
                 name,
                 ends_at: term.ends_at.map(|at| at.to_string()),
+                renews_automatically: term.renews_automatically,
+                renewal_payment: term.renewal_payment,
+                renewal_price: term
+                    .renewal_price_minor
+                    .map(|minor| Money::new(minor, term.currency).plain()),
+                price,
+                next_plan_name,
             },
         );
     }

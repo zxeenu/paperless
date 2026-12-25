@@ -3,10 +3,13 @@
 
 mod current_plan;
 mod orders;
+pub mod renewals;
 pub mod usage;
 
 pub use current_plan::CurrentPlan;
-pub use orders::{Quote, decide, fulfil, give_plan, quote_plan, request_open, request_plan, request_top_up, top_ups};
+pub use orders::{
+    GivenFrom, Quote, decide, fulfil, give_plan, quote_plan, request_open, request_plan, request_top_up, top_ups,
+};
 pub use usage::{Usage, usage};
 
 use laravel::db::{self, sqlx::types::uuid};
@@ -263,14 +266,10 @@ pub async fn current_term(tenant_id: uuid::Uuid) -> laravel::Result<Subscription
         return start_free_term(tenant_id).await;
     };
 
-    // Each ended term hands over to the next at its end: the scheduled downgrade, or free.
-    // Renewals come with the daily job (docs/billing-design.md §10).
+    // Each ended term hands over to the next at its end. The daily job does this on time; here it
+    // catches up whatever it hasn't reached yet.
     while let Some(ends_at) = term.ends_at.filter(|ends_at| *ends_at <= now) {
-        let plan = match term.next_plan_id {
-            Some(next) => Plan::find_or_fail(next).await?,
-            None => Plan::default_plan().await?,
-        };
-        term = start_term(tenant_id, &plan, ends_at).await?;
+        term = Box::pin(renewals::hand_over(&term, ends_at)).await?;
     }
 
     Ok(term)

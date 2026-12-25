@@ -126,6 +126,7 @@ function useChange() {
                 button: t("renew", { amount: plan.amount }),
                 detail: t("renewDetail"),
             };
+        if (plan.free) return { button: t("switchToFree"), detail: t("switchToFreeDetail") };
         switch (plan.change) {
             case "upgrade":
                 return {
@@ -147,6 +148,12 @@ function useChange() {
 }
 
 type NextTerm = NonNullable<PageProps["term"]["next_term"]>;
+
+const renewsText = {
+    bill_monthly: "renewsBillMonthly",
+    pay_ahead: "renewsPayAhead",
+    waived: "renewsWaived",
+} as const;
 
 /** A plan's seats, storage and workflows a term. */
 function PlanLimits({
@@ -193,20 +200,29 @@ function NextTermNotice({ next }: { next: NextTerm }) {
     return (
         <Alert
             variant="light"
-            color={next.scheduled ? "blue" : "gray"}
+            color={next.scheduled || next.renews ? "blue" : "gray"}
             title={t("whenTermEnds", { date })}
             mt="xs"
         >
             <Stack gap="xs">
                 <Text size="sm">
-                    {next.scheduled
-                        ? t("nextTermScheduled", { plan: next.plan_name })
-                        : t("nextTermFallback", { plan: next.plan_name })}{" "}
-                    {next.free
-                        ? t("nextTermFree")
-                        : next.interval === "year"
-                          ? t("perYear", { price: next.price })
-                          : t("perMonth", { price: next.price })}
+                    {next.renews
+                        ? t(renewsText[next.renews], {
+                              plan: next.plan_name,
+                              price: next.price,
+                              date,
+                          })
+                        : `${
+                              next.scheduled
+                                  ? t("nextTermScheduled", { plan: next.plan_name })
+                                  : t("nextTermFallback", { plan: next.plan_name })
+                          } ${
+                              next.free
+                                  ? t("nextTermFree")
+                                  : next.interval === "year"
+                                    ? t("perYear", { price: next.price })
+                                    : t("perMonth", { price: next.price })
+                          }`}
                 </Text>
                 <PlanLimits plan={next} />
                 {over.length > 0 && (
@@ -214,9 +230,14 @@ function NextTermNotice({ next }: { next: NextTerm }) {
                         {t("nextTermOver", { what: over.join(", ").toLowerCase() })}
                     </Text>
                 )}
-                {!next.scheduled && (
+                {!next.scheduled && !next.renews && (
                     <Text size="xs" c="dimmed">
                         {t("nextTermKeep")}
+                    </Text>
+                )}
+                {next.renews && (
+                    <Text size="xs" c="dimmed">
+                        {t("renewsStop")}
                     </Text>
                 )}
             </Stack>

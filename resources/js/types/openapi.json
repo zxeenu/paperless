@@ -17357,6 +17357,144 @@
                 }
             }
         },
+        "/platform/tenants/{tenant}/renewal": {
+            "put": {
+                "operationId": "platform.tenantRenewals.updateAction.handler",
+                "tags": ["UpdateAction"],
+                "parameters": [
+                    {
+                        "name": "tenant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateTenantRenewalRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/platform/test-error": {
             "get": {
                 "operationId": "platform.testErrors.showAction.handler",
@@ -31646,6 +31784,11 @@
                     }
                 }
             },
+            "GivenStart": {
+                "type": "string",
+                "enum": ["now", "term_end"],
+                "description": "When a given plan starts: `now`, ending the current term, or `term_end`, as the next term."
+            },
             "GrantPermissionRequest": {
                 "type": "object",
                 "properties": {
@@ -32716,6 +32859,17 @@
                     "scheduled": {
                         "type": "boolean",
                         "description": "Whether it was asked for (a downgrade, or renewing), rather than the fall back to free."
+                    },
+                    "renews": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/RenewalPayment"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "How it's paid for when the term renews by itself."
                     },
                     "price": {
                         "type": "string",
@@ -34594,6 +34748,10 @@
                         "type": "boolean",
                         "description": "Whether it's the plan the organization is on, which it may renew."
                     },
+                    "free": {
+                        "type": "boolean",
+                        "description": "The free plan: choosing it needs no decision, and stops automatic renewal."
+                    },
                     "change": {
                         "$ref": "#/components/schemas/PlanChange"
                     },
@@ -34611,7 +34769,16 @@
                         "format": "int64"
                     }
                 },
-                "required": ["id", "name", "price", "workflows", "current", "change", "amount"]
+                "required": [
+                    "id",
+                    "name",
+                    "price",
+                    "workflows",
+                    "current",
+                    "free",
+                    "change",
+                    "amount"
+                ]
             },
             "PlanOption2": {
                 "type": "object",
@@ -35543,9 +35710,28 @@
                     "ends_at": {
                         "type": ["string", "null"],
                         "description": "Empty on a plan that never ends."
+                    },
+                    "renews_automatically": {
+                        "type": "boolean",
+                        "description": "Whether it renews by itself when it ends, and how that's paid."
+                    },
+                    "renewal_payment": {
+                        "$ref": "#/components/schemas/RenewalPayment"
+                    },
+                    "renewal_price": {
+                        "type": ["string", "null"],
+                        "description": "The price agreed for renewing, such as `450.00`; empty for the plan's price."
+                    },
+                    "price": {
+                        "type": "string",
+                        "description": "The plan's price, such as `600.00 MVR`, for the renewal form."
+                    },
+                    "next_plan_name": {
+                        "type": ["string", "null"],
+                        "description": "A plan already scheduled for the next term, which comes before renewing."
                     }
                 },
-                "required": ["id", "name"],
+                "required": ["id", "name", "renews_automatically", "renewal_payment", "price"],
                 "description": "The organization's current term."
             },
             "PlatformTenantRole": {
@@ -36295,6 +36481,26 @@
                     }
                 },
                 "required": ["id", "original_filename", "version"]
+            },
+            "RenewalPayment": {
+                "oneOf": [
+                    {
+                        "type": "string",
+                        "const": "bill_monthly",
+                        "description": "It renews at once, owed on the monthly invoice."
+                    },
+                    {
+                        "type": "string",
+                        "const": "pay_ahead",
+                        "description": "Asked for 7 days before the end; unpaid by then, the organization drops to free."
+                    },
+                    {
+                        "type": "string",
+                        "const": "waived",
+                        "description": "It renews at once, with nothing owed."
+                    }
+                ],
+                "description": "How an automatic renewal is paid for."
             },
             "ResetPassword": {
                 "type": "object",
@@ -38569,9 +38775,53 @@
                     "reason": {
                         "type": ["string", "null"],
                         "description": "Why it's given, kept with the record."
+                    },
+                    "starts": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/GivenStart"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "`now` when empty."
                     }
                 },
                 "required": ["plan_id", "status"]
+            },
+            "UpdateTenantRenewalRequest": {
+                "type": "object",
+                "properties": {
+                    "automatic": {
+                        "type": "boolean"
+                    },
+                    "payment": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "const": "bill_monthly",
+                                "description": "It renews at once, owed on the monthly invoice."
+                            },
+                            {
+                                "type": "string",
+                                "const": "pay_ahead",
+                                "description": "Asked for 7 days before the end; unpaid by then, the organization drops to free."
+                            },
+                            {
+                                "type": "string",
+                                "const": "waived",
+                                "description": "It renews at once, with nothing owed."
+                            }
+                        ],
+                        "description": "How an automatic renewal is paid for."
+                    },
+                    "price": {
+                        "type": ["string", "null"],
+                        "description": "A price agreed for renewing, as typed, such as `450.00`; empty for the plan's price."
+                    }
+                },
+                "required": ["automatic", "payment"]
             },
             "UpdateTenantRequest": {
                 "type": "object",

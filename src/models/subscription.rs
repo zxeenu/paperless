@@ -1,10 +1,25 @@
+use laravel::Enum;
 use laravel::db::sqlx::types::uuid;
 use laravel::model::{BelongsTo, HasMany, model};
 use laravel::time::Timestamp;
 use model_macros::tenant_owned;
+use serde::{Deserialize, Serialize};
 
 use crate::models::{Plan, Tenant, WorkflowType};
 use crate::money::{Currency, Money};
+
+/// How an automatic renewal is paid for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RenewalPayment {
+    /// It renews at once, owed on the monthly invoice.
+    BillMonthly,
+    /// Asked for 7 days before the end; unpaid by then, the organization drops to free.
+    #[default]
+    PayAhead,
+    /// It renews at once, with nothing owed.
+    Waived,
+}
 
 /// One term of an organization on a plan. It keeps the price and limits the plan had when it
 /// started; see `billing::limits` for how they combine with the plan's current ones.
@@ -23,9 +38,13 @@ pub struct Subscription {
     pub max_storage_bytes: Option<i64>,
     /// A downgrade waiting for the next term.
     pub next_plan_id: Option<uuid::Uuid>,
-    /// Renewed and billed monthly when it ends, without a request.
+    /// Renewed when it ends, without a request, as `renewal_payment` says.
     #[default]
     pub renews_automatically: bool,
+    #[default]
+    pub renewal_payment: RenewalPayment,
+    /// A price agreed for renewing; `None` for the plan's price on the day.
+    pub renewal_price_minor: Option<i64>,
 
     pub created_at: Timestamp,
     pub updated_at: Timestamp,

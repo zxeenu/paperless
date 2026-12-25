@@ -8,7 +8,7 @@ use crate::billing::{self, CurrentPlan, Limits};
 use crate::http::handlers::organization_orders::{OrderSummary, summaries};
 use crate::models::{
     DynamicPlatformConfig, Order, OrderKind, Plan, PlanChange, PlanInterval, PlanWorkflow, PlanWorkflowTopUp,
-    PlatformConfigKey, TenantPolicy, User, WorkflowType,
+    PlatformConfigKey, RenewalPayment, TenantPolicy, User, WorkflowType,
 };
 use crate::tenancy::CurrentTenant;
 
@@ -53,6 +53,8 @@ pub struct NextTerm {
     pub plan_name: String,
     /// Whether it was asked for (a downgrade, or renewing), rather than the fall back to free.
     pub scheduled: bool,
+    /// How it's paid for when the term renews by itself.
+    pub renews: Option<RenewalPayment>,
     /// Its price for a term, such as `300.00 MVR`.
     pub price: String,
     pub free: bool,
@@ -112,6 +114,8 @@ pub struct PlanOption {
     pub workflows: Vec<WorkflowLimit>,
     /// Whether it's the plan the organization is on, which it may renew.
     pub current: bool,
+    /// The free plan: choosing it needs no decision, and stops automatic renewal.
+    pub free: bool,
     pub change: PlanChange,
     /// What moving to it costs now.
     pub amount: String,
@@ -151,9 +155,16 @@ pub async fn handler(
 
     let next_term = match term.ends_at {
         Some(ends_at) => {
-            let next = match term.next_plan_id {
-                Some(id) => Plan::find_or_fail(id).await?,
-                None => Plan::default_plan().await?,
+            let renewing = billing::renewals::renewing_plan(&term).await?;
+            let renews = renewing.as_ref().map(|_| term.renewal_payment);
+            let next = match (term.next_plan_id, renewing) {
+                (Some(id), _) => Plan::find_or_fail(id).await?,
+                (None, Some(plan)) => plan,
+                (None, None) => Plan::default_plan().await?,
+            };
+            let price = match renews {
+                Some(_) => billing::renewals::renewal_price(&term, &next),
+                None => next.price(),
             };
             let workflows = next
                 .workflows()
@@ -167,8 +178,9 @@ pub async fn handler(
                 .collect();
             Some(NextTerm {
                 scheduled: term.next_plan_id.is_some(),
-                price: next.price().to_string(),
-                free: next.price_minor == 0,
+                renews,
+                price: price.to_string(),
+                free: price.minor == 0,
                 interval: next.interval,
                 starts_at: ends_at.to_string(),
                 over_seats: next.max_seats.is_some_and(|max| usage.seats > max),
@@ -203,6 +215,7 @@ pub async fn handler(
                 .collect();
             plans.push(PlanOption {
                 current: option.id == plan.id,
+                free: option.is_default,
                 price: option.price().to_string(),
                 id: option.id,
                 name: option.name,

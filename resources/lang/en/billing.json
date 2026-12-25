@@ -15,5 +15,6 @@
     "noSeatToJoin": "This organization has no free seat on its plan. Ask whoever invited you to make room.",
     "slipMustBe": "A slip must be a PDF, PNG or JPEG of 10 MB at most.",
     "noPaymentDue": "Nothing is due on this request.",
-    "slipAlreadyWaiting": "A slip for this request is already waiting for review."
+    "slipAlreadyWaiting": "A slip for this request is already waiting for review.",
+    "freeScheduled": "{{plan}} takes over when this term ends. Nothing renews until then."
 }

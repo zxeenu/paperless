@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Plans can renew automatically: platform admins choose, per organization, whether a renewal is billed monthly, paid ahead by slip, or free, and at what price. Organizations see how their plan renews on the Plan page, and can switch to Free at the next term without waiting for approval.
+- Platform admins can give a plan from the end of the current term, not only from now.
 - Renewing a plan, or switching to a cheaper one from the next term, now shows and charges the price of that next term.
 - The Plan page shows what happens when your term ends: which plan takes over and when, what it costs and allows, and whether you'd be over its seats or storage.
 - Platform admins can make a plan private, for the organizations they choose, and when moving an organization to a plan they can waive the payment, mark it paid, bill it monthly or ask for payment first.

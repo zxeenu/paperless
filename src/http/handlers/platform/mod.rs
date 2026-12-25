@@ -34,6 +34,7 @@ pub mod tenant_logos;
 pub mod tenant_permission_copies;
 pub mod tenant_permissions;
 pub mod tenant_plans;
+pub mod tenant_renewals;
 pub mod tenants;
 pub mod test_errors;
 pub mod users;

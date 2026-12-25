@@ -82,6 +82,14 @@ pub async fn handler(
             }
 
             billing::request_plan(tenant.id, &plan, &user, request.note).await?;
+            if plan.is_default {
+                return Ok(inertia
+                    .flash(
+                        "message",
+                        Message::info(crate::tr!("billing.freeScheduled", plan = plan.name)),
+                    )
+                    .back());
+            }
         }
         OrderKind::TopUp => {
             let wanted = request.packs.unwrap_or_default();

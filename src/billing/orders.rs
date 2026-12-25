@@ -6,7 +6,7 @@ use laravel::http::StatusCode;
 use laravel::model::create;
 use laravel::time::Timestamp;
 
-use super::{current_term, keep_workflow_limits, start_term};
+use super::{current_term, keep_workflow_limits, renewals, start_term};
 use crate::models::{
     Order, OrderItem, OrderKind, OrderStatus, Payment, PaymentProvider, PaymentStatus, Plan, PlanChange, PlanWorkflow,
     PlanWorkflowTopUp, Subscription, SubscriptionWorkflow, User, WorkflowType,
@@ -93,15 +93,28 @@ async fn ensure_none_open(tenant_id: Uuid, kind: OrderKind) -> laravel::Result<(
 }
 
 /// Asks for `plan`, priced against the organization's term now. One plan request may be open
-/// at a time (`409`).
+/// at a time (`409`). Free needs no decision: it's scheduled for the next term at once, which
+/// also switches auto-renew off and cancels a renewal waiting to be paid.
 pub async fn request_plan(tenant_id: Uuid, plan: &Plan, by: &User, note: Option<String>) -> laravel::Result<Order> {
+    let mut term = current_term(tenant_id).await?;
+    if plan.is_default {
+        renewals::cancel_unpaid_renewals(&term, "Free was chosen for the next term.").await?;
+    }
     ensure_none_open(tenant_id, OrderKind::Plan).await?;
 
-    let term = current_term(tenant_id).await?;
     let current = Plan::find_or_fail(term.plan_id).await?;
-    let quote = quote_plan(&term, &current, plan, laravel::now().timestamp());
+    let quote = if plan.is_default {
+        Quote {
+            change: PlanChange::Downgrade,
+            amount: plan.price(),
+            days: None,
+            description: format!("{} from the next term", plan.name),
+        }
+    } else {
+        quote_plan(&term, &current, plan, laravel::now().timestamp())
+    };
 
-    db::transaction(async |_| {
+    let mut order = db::transaction(async |_| {
         let order = create!(Order {
             tenant_id: tenant_id,
             kind: OrderKind::Plan,
@@ -134,7 +147,15 @@ pub async fn request_plan(tenant_id: Uuid, plan: &Plan, by: &User, note: Option<
 
         Ok(order)
     })
-    .await
+    .await?;
+
+    if plan.is_default {
+        term.update().renews_automatically(false).await?;
+        // Boxed, as together these are too large for a thread's stack.
+        Box::pin(decide(&mut order, OrderStatus::Waived, by, None, None)).await?;
+    }
+
+    Ok(order)
 }
 
 /// Asks for packs of extra workflows for the current term, each with how many. The packs must
@@ -260,7 +281,10 @@ pub async fn fulfil(order: &mut Order) -> laravel::Result<()> {
                     if term.ends_at.is_none_or(|ends| ends > now) {
                         term.update().ends_at(Some(now)).next_plan_id(None::<Uuid>).await?;
                     }
-                    start_term(order.tenant_id, &plan, now).await?.id
+                    renewals::cancel_unpaid_renewals(&term, "The plan changed before the renewal was paid.").await?;
+                    let next = start_term(order.tenant_id, &plan, now).await?;
+                    renewals::carry_renewal(&term, &next, &plan).await?;
+                    next.id
                 }
                 PlanChange::Upgrade => {
                     term.update()
@@ -374,25 +398,49 @@ pub async fn request_open(tenant_id: Uuid, kind: OrderKind) -> laravel::Result<b
         .await
 }
 
-/// Gives an organization `plan` as a new term from now, decided at once as `status` would decide
-/// a request: waived or marked paid (in effect now), billed monthly (in effect now, owed), or
-/// awaiting payment (in effect once it's paid). It's charged at the plan's price unless
-/// `adjusted` says otherwise, and won't renew on its own.
+/// When a given plan starts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GivenFrom {
+    /// A new term from now, ending the current one.
+    Now,
+    /// The next term, when the current one ends, as a downgrade is scheduled.
+    TermEnd,
+}
+
+/// Gives an organization `plan`, decided at once as `status` would decide a request: waived or
+/// marked paid (in effect now), billed monthly (in effect now, owed), or awaiting payment (in
+/// effect once it's paid). It starts now or takes the next term, as `from` says; it's charged at
+/// the plan's price unless `adjusted` says otherwise, and renews only if auto-renew is on.
 pub async fn give_plan(
     tenant_id: Uuid,
     plan: &Plan,
+    from: GivenFrom,
     status: OrderStatus,
     by: &User,
     reason: Option<String>,
     adjusted: Option<Money>,
 ) -> laravel::Result<Order> {
     let term = current_term(tenant_id).await?;
+    let given = match (from, term.ends_at) {
+        (GivenFrom::TermEnd, Some(ends_at)) => {
+            format!(
+                "{}, given for the term from {}",
+                plan.name,
+                ends_at.in_tz(super::TIMEZONE)?.date()
+            )
+        }
+        _ => format!("{}, given", plan.name),
+    };
     let (description, adjusted) = match status {
         OrderStatus::Waived => (
-            format!("{}, given with the payment waived", plan.name),
+            format!("{given} with the payment waived"),
             Some(Money::zero(plan.currency)),
         ),
-        _ => (format!("{}, given by the platform", plan.name), adjusted),
+        _ => (given, adjusted),
+    };
+    let change = match from {
+        GivenFrom::TermEnd if term.ends_at.is_some() => PlanChange::Downgrade,
+        _ => PlanChange::NewTerm,
     };
 
     db::transaction(async |_| {
@@ -401,7 +449,7 @@ pub async fn give_plan(
             kind: OrderKind::Plan,
             status: OrderStatus::Requested,
             plan_id: Some(plan.id),
-            plan_change: Some(PlanChange::NewTerm),
+            plan_change: Some(change),
             subscription_id: Some(term.id),
             amount_minor: plan.price_minor,
             adjusted_amount_minor: None::<i64>,
