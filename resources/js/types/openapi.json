@@ -17495,6 +17495,144 @@
                 }
             }
         },
+        "/platform/tenants/{tenant}/term-end": {
+            "post": {
+                "operationId": "platform.tenantTermEnds.storeAction.handler",
+                "tags": ["StoreAction"],
+                "parameters": [
+                    {
+                        "name": "tenant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EndTermRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "400": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "419": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "The request failed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The request failed validation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/platform/test-error": {
             "get": {
                 "operationId": "platform.testErrors.showAction.handler",
@@ -31290,6 +31428,17 @@
                 },
                 "required": ["id", "name", "email"]
             },
+            "EndTermRequest": {
+                "type": "object",
+                "properties": {
+                    "in_days": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Days from now the term ends: `0` hands it over at once."
+                    }
+                },
+                "required": ["in_days"]
+            },
             "ErrorResponse": {
                 "type": "object",
                 "properties": {
@@ -35769,6 +35918,10 @@
                     "title": {
                         "type": "string"
                     },
+                    "can_end_terms": {
+                        "type": "boolean",
+                        "description": "Whether terms can be ended early, to try renewals: locally only."
+                    },
                     "tenants": {
                         "type": "array",
                         "items": {
@@ -35802,6 +35955,7 @@
                 },
                 "required": [
                     "title",
+                    "can_end_terms",
                     "tenants",
                     "filters",
                     "tenant_options",

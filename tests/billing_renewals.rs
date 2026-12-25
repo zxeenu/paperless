@@ -308,3 +308,36 @@ async fn private_plans_renew_and_archived_ones_dont(app: Application) -> laravel
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_term_can_be_ended_early_to_try_renewals(app: Application) -> laravel::Result<()> {
+    let (tenant, _, platform_admin) = on_premium(&app).await?;
+    let premium = plan("Premium").await?;
+    set_renewal(
+        &app,
+        &tenant,
+        &platform_admin,
+        json!({ "automatic": true, "payment": "pay_ahead" }),
+    )
+    .await
+    .assert_redirect();
+    let end_term = |in_days: i64| {
+        app.post(format!("/platform/tenants/{}/term-end", tenant.id))
+            .header("Host", PLATFORM)
+            .acting_as(&platform_admin)
+            .json(json!({ "in_days": in_days }))
+    };
+
+    // In 3 days: inside the week before the end, so the renewal is asked for.
+    end_term(3).await.assert_redirect();
+    let renewal = latest_order(&tenant).await?;
+    assert_eq!(renewal.status, OrderStatus::AwaitingPayment);
+
+    // Now, unpaid: it drops to free.
+    end_term(0).await.assert_redirect();
+    let term = billing::current_term(tenant.id).await?;
+    assert_eq!(term.plan_id, Plan::default_plan().await?.id);
+    assert_ne!(term.plan_id, premium.id);
+
+    Ok(())
+}

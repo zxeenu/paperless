@@ -29,6 +29,7 @@ import {
     IconKey,
     IconPencil,
     IconPhoto,
+    IconPlayerTrackNext,
     IconPlus,
     IconReceipt,
     IconRepeat,
@@ -63,7 +64,10 @@ type TenantOption = PageProps["tenant_options"][number];
 type TenantRole = Tenant["roles"][number];
 
 type Dialog =
-    | { kind: "permissions" | "copy" | "details" | "logo" | "plan" | "renewal"; tenant: Tenant }
+    | {
+          kind: "permissions" | "copy" | "details" | "logo" | "plan" | "renewal" | "end-term";
+          tenant: Tenant;
+      }
     | { kind: "roles" | "features" | "settings" | "invitations"; tenantId: string }
     | { kind: "new" }
     | null;
@@ -595,6 +599,39 @@ function RolesList({ tenant }: { tenant: Tenant }) {
 }
 
 /** Moves an organization to a plan now, with the payment waived. */
+/** Ends an organization's term now, or in a few days, to try renewals out. Shown locally only. */
+function EndTermForm({ tenant, onDone }: { tenant: Tenant; onDone: () => void }) {
+    const { t } = useTranslation("platform");
+    const [sending, setSending] = useState(false);
+
+    function end(inDays: number) {
+        setSending(true);
+        router.post(
+            url.POST("/platform/tenants/{tenant}/term-end", {
+                params: { path: { tenant: tenant.id } },
+            }),
+            { in_days: inDays },
+            { preserveScroll: true, onSuccess: onDone, onFinish: () => setSending(false) },
+        );
+    }
+
+    return (
+        <Stack gap="md">
+            <Text size="sm" c="dimmed">
+                {t("index.endTermHint", { plan: tenant.plan.name })}
+            </Text>
+            <Group justify="flex-end">
+                <Button variant="default" disabled={sending} onClick={() => end(3)}>
+                    {t("index.endTermSoon")}
+                </Button>
+                <Button color="red" loading={sending} onClick={() => end(0)}>
+                    {t("index.endTermNow")}
+                </Button>
+            </Group>
+        </Stack>
+    );
+}
+
 const renewalPayments = ["pay_ahead", "bill_monthly", "waived"] as const;
 type RenewalPayment = (typeof renewalPayments)[number];
 
@@ -893,6 +930,13 @@ export default function PlatformTenantsIndex(props: PageProps) {
                     run: (tenant) => setDialog({ kind: "renewal", tenant }),
                 },
                 {
+                    key: "end-term",
+                    label: t("index.endTerm"),
+                    icon: <IconPlayerTrackNext size={16} />,
+                    hidden: (tenant) => !props.can_end_terms || !tenant.plan.ends_at,
+                    run: (tenant) => setDialog({ kind: "end-term", tenant }),
+                },
+                {
                     key: "permissions",
                     label: t("index.editPermissions"),
                     icon: <IconKey size={16} />,
@@ -1088,6 +1132,18 @@ export default function PlatformTenantsIndex(props: PageProps) {
                         plans={props.plan_options}
                         onDone={close}
                     />
+                )}
+            </Modal>
+
+            <Modal
+                opened={dialog?.kind === "end-term"}
+                onClose={close}
+                title={t("index.endTermTitle", {
+                    name: dialog?.kind === "end-term" ? dialog.tenant.name : "",
+                })}
+            >
+                {dialog?.kind === "end-term" && (
+                    <EndTermForm key={dialog.tenant.id} tenant={dialog.tenant} onDone={close} />
                 )}
             </Modal>
 

@@ -218,7 +218,12 @@
         "renewsWaived": "Renews, waived",
         "renewalPrice": "Renewal price",
         "renewalPriceHint": "Empty for the plan's price on the day, now {{price}}. Cleared if they move to another plan.",
-        "save": "Save"
+        "save": "Save",
+        "endTerm": "End term (local)",
+        "endTermTitle": "End {{name}}'s term",
+        "endTermHint": "For trying renewals locally. Ending the term on {{plan}} now hands it over at once: to the plan scheduled, an automatic renewal, or Free. Ending it in 3 days asks for a pay-ahead renewal, if one is due.",
+        "endTermSoon": "End in 3 days",
+        "endTermNow": "End now"
     },
     "log": {
         "everyChangeToIn": "Every change to {{email}}, in every organization."

@@ -35,6 +35,8 @@ pub struct PlatformTenantsQuery {
 #[derive(Serialize, schemars::JsonSchema)]
 pub struct PlatformTenantsPageProps {
     pub title: String,
+    /// Whether terms can be ended early, to try renewals: locally only.
+    pub can_end_terms: bool,
     pub tenants: Vec<PlatformTenantListItem>,
     pub filters: PlatformTenantsQuery,
     /// Every organization, for copying permissions from one that the search may hide.
@@ -285,6 +287,7 @@ pub async fn handler(
         "Platform/Tenants/Index",
         PlatformTenantsPageProps {
             title: "Organizations".to_string(),
+            can_end_terms: crate::http::handlers::platform::tenant_term_ends::allowed(),
             tenants,
             filters,
             tenant_options,
