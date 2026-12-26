@@ -15,7 +15,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("original_filename");
             table.string("content_type");
 
-            table.big_integer("size_bytes").nullable();
+            table.big_integer("size_bytes");
             table.string("sha256").nullable();
 
             table.foreign_uuid("tenant_id").references("tenants");

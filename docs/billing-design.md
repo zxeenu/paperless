@@ -199,4 +199,4 @@ All built, in this order:
 
 Handlers get the plan as an argument (`billing::CurrentPlan`), with limits that limit nothing while the flag is off, so enforcement needs no flag checks of its own. Terms also hand over when read (`billing::current_term`), so a page never shows an ended term between job runs.
 
-**Still open** (`TODO.md`, Plans and billing): purging deleted documents' files after a retention window, a nightly recount of storage against the bucket, sizes not yet recorded for older files, and the `PaymentProvider` trait with a second provider.
+**Still open** (`TODO.md`, Plans and billing): purging deleted documents' files after a retention window, a nightly recount of storage against the bucket, and the `PaymentProvider` trait with a second provider.

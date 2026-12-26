@@ -95,10 +95,9 @@ Next once the pilot gate is passed, ahead of the rest of `docs/backlog.md`.
 
 The design is in [`docs/billing-design.md`](docs/billing-design.md); its build order (§15):
 
-- [ ] **Refuse impersonation on Issue invoice now** (`POST /platform/tenants/{tenant}/invoices`, `forbid_impersonation`), as every other billing action does (`docs/security.md`, Gaps).
 - [ ] A `PaymentProvider` trait when a second provider (a card gateway) comes; the bank slip and recorded payments don't need one.
 - [ ] **Purge deleted documents' files** from storage after a retention window (30 days?), so a delete can still be undone until then. Decide first what must be kept regardless: signed copies and audit trails of workflows. Until then, deleted documents stop counting toward a plan's storage but stay in the bucket.
-- [ ] Count signed copies, signature images and logos where `size_bytes` isn't recorded yet, and a running storage counter only if the indexed sum proves slow (updated in the same transaction as the change, never by a separate job).
+- [ ] A running storage counter only if the indexed sum proves slow (updated in the same transaction as the change, never by a separate job).
 - [ ] **A nightly recount of storage per organization** (a scheduled job, kept apart from the backup at `BACKUP_HOUR`). Per organization, beside the bucket-wide checks under Capacity checks:
     - [ ] The database's total (the indexed sum) split by kind: documents, signed copies, signatures, logos, quarantine; and the bucket's (list `tenants/<id>/`, add up sizes).
     - [ ] A daily `tenant_storage_usage` snapshot: organization, date, database bytes, bucket bytes, file count, bytes per kind. If a running counter exists, reset it to the database's figure.

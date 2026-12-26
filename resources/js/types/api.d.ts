@@ -3213,7 +3213,7 @@ export interface components {
             id: string;
             original_filename: string;
             /** Format: int64 */
-            size_bytes?: number | null;
+            size_bytes: number;
             /** @description The SHA-256 recorded when the workflow started, which the signed copy was checked against. */
             sha256?: string | null;
             uploaded_at: string;
@@ -3492,7 +3492,7 @@ export interface components {
             original_filename: string;
             content_type: string;
             /** Format: int64 */
-            size_bytes?: number | null;
+            size_bytes: number;
             sha256?: string | null;
             /** Format: uuid */
             created_by_user_id?: string | null;
@@ -3541,7 +3541,7 @@ export interface components {
             original_filename: string;
             content_type: string;
             /** Format: int64 */
-            size_bytes?: number | null;
+            size_bytes: number;
             sha256?: string | null;
             uploader_name?: string | null;
             upload_started: string;
@@ -4511,7 +4511,7 @@ export interface components {
             id: string;
             original_filename: string;
             /** Format: int64 */
-            size_bytes?: number | null;
+            size_bytes: number;
             /** @description Who uploaded it; `None` if the upload has no recorded uploader. */
             owner?: components["schemas"]["Owner"] | null;
             uploaded_at: string;
@@ -6221,7 +6221,7 @@ export interface components {
             /** @description The SHA-256 of the signed PDF, to check a copy against. */
             sha256?: string | null;
             /** Format: int64 */
-            size_bytes?: number | null;
+            size_bytes: number;
             created_at: string;
         };
         /** @description Why a delivery was skipped. */

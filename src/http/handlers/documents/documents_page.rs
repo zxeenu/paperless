@@ -38,7 +38,7 @@ pub struct DocumentListItem {
     pub id: uuid::Uuid,
     pub original_filename: String,
     pub content_type: String,
-    pub size_bytes: Option<i64>,
+    pub size_bytes: i64,
     pub sha256: Option<String>,
 
     pub created_by_user_id: Option<uuid::Uuid>,

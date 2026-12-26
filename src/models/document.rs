@@ -69,7 +69,7 @@ pub struct Document {
     pub storage_key: String,
     pub original_filename: String,
     pub content_type: String,
-    pub size_bytes: Option<i64>,
+    pub size_bytes: i64,
     pub sha256: Option<String>,
 
     pub upload_started: Timestamp,
@@ -332,7 +332,7 @@ impl DocumentFactory {
             storage_key: format!("tenants/{}/documents/{}", fake.uuid(), fake.uuid()),
             original_filename: "document.pdf",
             content_type: "application/pdf",
-            size_bytes: None::<i64>,
+            size_bytes: 1024,
             sha256: None::<String>,
             upload_started: laravel::now(),
             upload_ended: Some(laravel::now()),

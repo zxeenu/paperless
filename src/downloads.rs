@@ -41,7 +41,7 @@ const ATTR_CHAR: &AsciiSet = &NON_ALPHANUMERIC
 
 /// `file`'s PDF, shown in the browser or, when `download`, saved under its name.
 pub async fn serve(file: &Document, download: bool) -> laravel::Result<Response> {
-    if file.size_bytes.unwrap_or_default() <= STREAM_LIMIT_BYTES {
+    if file.size_bytes <= STREAM_LIMIT_BYTES {
         let response = if download {
             storage::download(&file.storage_key)?
         } else {

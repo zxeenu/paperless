@@ -11,7 +11,7 @@ use laravel::{broadcast, storage};
 #[laravel::test]
 async fn recent_uploads_are_left_alone(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("s3")?;
-    let (_, _, document) = pending_upload().await?;
+    let (_, _, document) = pending_upload(&pdf()).await?;
 
     app.travel(4.minutes());
     app.job(CheckStaleUploads).await.assert_succeeded();
@@ -27,7 +27,7 @@ async fn recent_uploads_are_left_alone(app: Application) -> laravel::Result<()> 
 async fn a_stalled_upload_whose_file_arrived_is_completed(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("s3")?;
     let broadcasts = broadcast::fake();
-    let (_, _, document) = pending_upload().await?;
+    let (_, _, document) = pending_upload(&pdf()).await?;
     storage::put(&document.storage_key, pdf()).await?;
 
     app.travel(6.minutes());
@@ -44,7 +44,7 @@ async fn a_stalled_upload_whose_file_arrived_is_completed(app: Application) -> l
 #[laravel::test]
 async fn a_stalled_upload_that_isnt_a_pdf_is_refused(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("s3")?;
-    let (_, _, document) = pending_upload().await?;
+    let (_, _, document) = pending_upload(b"not a pdf").await?;
     storage::put(&document.storage_key, b"not a pdf".to_vec()).await?;
 
     app.travel(6.minutes());
@@ -60,7 +60,7 @@ async fn a_stalled_upload_that_isnt_a_pdf_is_refused(app: Application) -> larave
 async fn a_missing_file_is_looked_for_a_few_times_then_given_up_on(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("s3")?;
     let broadcasts = broadcast::fake();
-    let (_, user, document) = pending_upload().await?;
+    let (_, user, document) = pending_upload(&pdf()).await?;
 
     for attempt in 1..MAX_UPLOAD_CHECKS {
         app.travel(5.minutes());

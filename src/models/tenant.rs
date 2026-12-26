@@ -87,7 +87,7 @@ impl Tenant {
             storage_key: key,
             original_filename: format!("logo.{extension}"),
             content_type: content_type.to_string(),
-            size_bytes: Some(size_bytes),
+            size_bytes: size_bytes,
             sha256: None::<String>,
             upload_started: Timestamp::now(),
             upload_ended: None,

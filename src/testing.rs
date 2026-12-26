@@ -201,14 +201,17 @@ pub async fn join(tenant: &Tenant, user: &User) -> laravel::Result<()> {
     Ok(())
 }
 
-/// An upload a new member of a new organization has started, whose file hasn't arrived.
-pub async fn pending_upload() -> laravel::Result<(Tenant, User, crate::models::Document)> {
+/// An upload a new member of a new organization has started for `file`, declaring its size,
+/// whose file hasn't arrived.
+pub async fn pending_upload(file: &[u8]) -> laravel::Result<(Tenant, User, crate::models::Document)> {
     let tenant = Tenant::factory().create().await?;
     let user = member_of(&tenant).await?;
+    let size_bytes = file.len() as i64;
     let document = crate::models::Document::factory()
         .for_tenant(tenant.id)
         .uploaded_by(user.id)
         .incomplete()
+        .state(move |document, _| document.size_bytes(size_bytes))
         .create()
         .await?;
 

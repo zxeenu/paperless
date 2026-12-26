@@ -89,7 +89,7 @@ pub async fn start_slip(
         storage_key: key.clone(),
         original_filename: filename,
         content_type: request.content_type.clone(),
-        size_bytes: Some(request.size_bytes),
+        size_bytes: request.size_bytes,
         sha256: None::<String>,
         upload_started: Timestamp::now(),
         upload_ended: None,

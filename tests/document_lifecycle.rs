@@ -116,7 +116,7 @@ async fn document_upload_lifecycle_is_tenant_isolated_and_idempotent(app: Applic
 
     // The PDF is stored as the sandbox wrote it anew.
     let stored = storage::get(&completed_document.storage_key).await?;
-    assert_eq!(completed_document.size_bytes, Some(stored.len() as i64));
+    assert_eq!(completed_document.size_bytes, stored.len() as i64);
     assert!(completed_document.sha256.is_some());
 
     // Replay the same webhook.

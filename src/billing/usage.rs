@@ -39,8 +39,7 @@ pub async fn members(tenant_id: uuid::Uuid) -> laravel::Result<i64> {
 pub async fn storage_bytes(tenant_id: uuid::Uuid) -> laravel::Result<i64> {
     let stored: Option<i64> = Document::scoped(tenant_id)
         .filter(
-            Document::size_bytes.is_not_null()
-                & Document::upload_ended.is_not_null()
+            Document::upload_ended.is_not_null()
                 & Document::deleted_at.is_null()
                 & Document::quarantined_at.is_null()
                 & Document::kind.ne(DocumentKind::PaymentSlip),
@@ -57,8 +56,7 @@ pub async fn held_bytes(tenant_id: uuid::Uuid) -> laravel::Result<i64> {
     let since = laravel::now().minus(HOLD_UPLOADS_FOR_HOURS.hours()).timestamp();
     let held: Option<i64> = Document::scoped(tenant_id)
         .filter(
-            Document::size_bytes.is_not_null()
-                & Document::upload_ended.is_null()
+            Document::upload_ended.is_null()
                 & Document::deleted_at.is_null()
                 & Document::upload_started.ge(since)
                 & Document::kind.ne(DocumentKind::PaymentSlip),

@@ -49,7 +49,7 @@ async fn arrive(app: &Application, logo: &Document, bytes: impl Into<Vec<u8>>) -
     Document::find_or_fail(logo.id)
         .await?
         .versioned_update()
-        .size_bytes(Some(bytes.len() as i64))
+        .size_bytes(bytes.len() as i64)
         .await?;
     storage::put(&logo.storage_key, bytes).await?;
 

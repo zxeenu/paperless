@@ -73,7 +73,7 @@ pub async fn handler(
         storage_key: key.clone(),
         original_filename: "signature.png",
         content_type: "image/png",
-        size_bytes: Some(request.size_bytes),
+        size_bytes: request.size_bytes,
         sha256: None::<String>,
         upload_started: Timestamp::now(),
         upload_ended: None,

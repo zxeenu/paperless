@@ -349,3 +349,19 @@ async fn an_invoice_is_paid_by_slip_or_voided_with_a_reason(app: Application) ->
 
     Ok(())
 }
+
+#[laravel::test]
+async fn issuing_an_invoice_is_refused_while_impersonating(app: Application) -> laravel::Result<()> {
+    let (tenant, _, platform_admin, _) = given_premium(&app, OrderStatus::ActiveUnpaid).await?;
+    let impersonator = User::factory().admin().create().await?;
+
+    app.post(format!("/platform/tenants/{}/invoices", tenant.id))
+        .header("Host", PLATFORM)
+        .acting_as(&platform_admin)
+        .with_session(json!({ "impersonator_id": impersonator.id, "impersonated_tenant_id": tenant.id }))
+        .await
+        .assert_forbidden();
+    assert!(invoices_of(&tenant).await?.is_empty());
+
+    Ok(())
+}

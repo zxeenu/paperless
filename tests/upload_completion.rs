@@ -15,7 +15,7 @@ async fn completing_an_upload_increments_the_version(_app: Application) -> larav
     let completed = Document::find(document.id).await?.expect("document should exist");
 
     assert!(completed.upload_ended.is_some());
-    assert_eq!(completed.size_bytes, Some(1024));
+    assert_eq!(completed.size_bytes, 1024);
     assert_eq!(completed.sha256.as_deref(), Some("abc123"));
     assert_eq!(completed.version, 2);
 
@@ -53,7 +53,7 @@ async fn a_duplicate_delivery_does_not_complete_the_upload_twice(_app: Applicati
     let completed = Document::find(document.id).await?.expect("document should exist");
 
     assert_eq!(completed.sha256.as_deref(), Some("first"));
-    assert_eq!(completed.size_bytes, Some(1024));
+    assert_eq!(completed.size_bytes, 1024);
     assert_eq!(completed.version, 2);
 
     Ok(())

@@ -141,7 +141,7 @@ async fn large_files_redirect_to_a_short_storage_link_and_are_still_logged(app: 
     let document = stored_document(&tenant, &uploader).await?;
     document
         .versioned_update()
-        .size_bytes(Some(app::downloads::STREAM_LIMIT_BYTES + 1))
+        .size_bytes(app::downloads::STREAM_LIMIT_BYTES + 1)
         .await?;
 
     let get = |user: &User| {

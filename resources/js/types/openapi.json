@@ -31310,7 +31310,7 @@
                         "type": "string"
                     },
                     "size_bytes": {
-                        "type": ["integer", "null"],
+                        "type": "integer",
                         "format": "int64"
                     },
                     "sha256": {
@@ -31321,7 +31321,7 @@
                         "type": "string"
                     }
                 },
-                "required": ["id", "original_filename", "uploaded_at"]
+                "required": ["id", "original_filename", "size_bytes", "uploaded_at"]
             },
             "ApprovalsLanguage": {
                 "type": "object",
@@ -32117,7 +32117,7 @@
                         "type": "string"
                     },
                     "size_bytes": {
-                        "type": ["integer", "null"],
+                        "type": "integer",
                         "format": "int64"
                     },
                     "sha256": {
@@ -32193,6 +32193,7 @@
                     "id",
                     "original_filename",
                     "content_type",
+                    "size_bytes",
                     "upload_started",
                     "scan_status",
                     "version",
@@ -32229,7 +32230,7 @@
                         "type": "string"
                     },
                     "size_bytes": {
-                        "type": ["integer", "null"],
+                        "type": "integer",
                         "format": "int64"
                     },
                     "sha256": {
@@ -32274,6 +32275,7 @@
                     "id",
                     "original_filename",
                     "content_type",
+                    "size_bytes",
                     "upload_started",
                     "workflow_counts",
                     "workflows",
@@ -34879,7 +34881,7 @@
                         "type": "string"
                     },
                     "size_bytes": {
-                        "type": ["integer", "null"],
+                        "type": "integer",
                         "format": "int64"
                     },
                     "owner": {
@@ -34910,6 +34912,7 @@
                 "required": [
                     "id",
                     "original_filename",
+                    "size_bytes",
                     "uploaded_at",
                     "uploaded",
                     "workflow_counts",
@@ -39448,14 +39451,14 @@
                         "description": "The SHA-256 of the signed PDF, to check a copy against."
                     },
                     "size_bytes": {
-                        "type": ["integer", "null"],
+                        "type": "integer",
                         "format": "int64"
                     },
                     "created_at": {
                         "type": "string"
                     }
                 },
-                "required": ["id", "original_filename", "created_at"]
+                "required": ["id", "original_filename", "size_bytes", "created_at"]
             },
             "SkipReason": {
                 "oneOf": [

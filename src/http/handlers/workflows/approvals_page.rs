@@ -88,7 +88,7 @@ pub struct SignedDocument {
     pub original_filename: String,
     /// The SHA-256 of the signed PDF, to check a copy against.
     pub sha256: Option<String>,
-    pub size_bytes: Option<i64>,
+    pub size_bytes: i64,
     pub created_at: String,
 }
 
@@ -132,7 +132,7 @@ pub struct ApprovalsCancellation {
 pub struct ApprovalsDocument {
     pub id: uuid::Uuid,
     pub original_filename: String,
-    pub size_bytes: Option<i64>,
+    pub size_bytes: i64,
     /// The SHA-256 recorded when the workflow started, which the signed copy was checked against.
     pub sha256: Option<String>,
     pub uploaded_at: String,

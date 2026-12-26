@@ -40,7 +40,7 @@ pub struct OrganizationDocumentsPageProps {
 pub struct OrganizationDocumentItem {
     pub id: uuid::Uuid,
     pub original_filename: String,
-    pub size_bytes: Option<i64>,
+    pub size_bytes: i64,
     /// Who uploaded it; `None` if the upload has no recorded uploader.
     pub owner: Option<Owner>,
     pub uploaded_at: String,

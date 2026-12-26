@@ -250,7 +250,7 @@ pub async fn sign(workflow_id: uuid::Uuid) -> laravel::Result<bool> {
             storage_key: key.clone(),
             original_filename: signed_filename(&original.original_filename),
             content_type: "application/pdf",
-            size_bytes: Some(size_bytes),
+            size_bytes: size_bytes,
             sha256: Some(signed_sha256.clone()),
             upload_started: Timestamp::now(),
             upload_ended: Some(Timestamp::now()),

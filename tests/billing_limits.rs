@@ -30,7 +30,7 @@ async fn start_upload(app: &Application, tenant: &Tenant, user: &User, size_byte
 async fn stored(tenant: &Tenant, size_bytes: i64) -> laravel::Result<Document> {
     Document::factory()
         .for_tenant(tenant.id)
-        .state(move |document, _| document.size_bytes(Some(size_bytes)))
+        .state(move |document, _| document.size_bytes(size_bytes))
         .create()
         .await
 }

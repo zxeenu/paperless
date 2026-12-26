@@ -76,10 +76,8 @@ async fn check(document: Document, key: &str) -> laravel::Result<()> {
 
     // The upload link was signed for the declared size, so storage refuses any other. A
     // different one means storage isn't checking the signature: refuse it and tell ops.
-    if let Some(declared) = document.size_bytes
-        && declared != size_bytes
-    {
-        size_mismatch_alert(&document, declared, size_bytes).await?;
+    if document.size_bytes != size_bytes {
+        size_mismatch_alert(&document, document.size_bytes, size_bytes).await?;
         return refuse(document, "isn't the size its upload was signed for".to_string()).await;
     }
     // Checked again, in case the limit was lowered since the upload started.
@@ -190,7 +188,7 @@ pub async fn finish_scan(document: Document, scan: Scan) -> laravel::Result<()> 
     );
     match scan.verdict {
         Verdict::Clean => {
-            let size_bytes = document.size_bytes.unwrap_or_default();
+            let size_bytes = document.size_bytes;
             let (size_bytes, sha256, removed) = match inspect(&document, &key, &scan.sha256).await? {
                 Inspection::Refused(reason) => return refuse(document, reason).await,
                 Inspection::Passed(cleaned) => store_cleaned(&key, cleaned, size_bytes, scan.sha256).await?,
@@ -199,7 +197,7 @@ pub async fn finish_scan(document: Document, scan: Scan) -> laravel::Result<()> 
             let filename = document.original_filename.clone();
             if !settle_scan(document, |update| {
                 update
-                    .size_bytes(Some(size_bytes))
+                    .size_bytes(size_bytes)
                     .sha256(Some(sha256.clone()))
                     .scan_status(ScanStatus::Clean)
                     .scan_result(None::<String>)
@@ -531,7 +529,7 @@ pub async fn complete_upload(document: Document, key: &str, size_bytes: i64, sha
         |update| {
             update
                 .storage_key(key.to_string())
-                .size_bytes(Some(size_bytes))
+                .size_bytes(size_bytes)
                 .sha256(Some(sha256.clone()))
                 .upload_ended(Some(laravel::now()))
         },
@@ -549,7 +547,7 @@ async fn await_scan(document: Document, key: &str, size_bytes: i64, sha256: Stri
         |update| {
             update
                 .storage_key(key.to_string())
-                .size_bytes(Some(size_bytes))
+                .size_bytes(size_bytes)
                 .sha256(Some(sha256.clone()))
                 .scan_status(ScanStatus::Pending)
         },
@@ -619,7 +617,7 @@ pub async fn image_refusal(
     unfit: impl Fn() -> String,
     refused: impl FnOnce(String) -> String,
 ) -> laravel::Result<Option<String>> {
-    if document.size_bytes.is_none_or(|size| size > max_bytes) {
+    if document.size_bytes > max_bytes {
         return Ok(Some(unfit()));
     }
 

@@ -3,15 +3,17 @@ use laravel::routing::Bound;
 use route_macros::post;
 
 use crate::billing::invoices;
+use crate::http::middleware::forbid_impersonation::forbid_impersonation;
 use crate::messages::Message;
 use crate::models::Tenant;
 
 /// Bills the organization now for everything it was approved to be billed monthly and isn't on
-/// an invoice yet, one invoice per currency. Nothing owed, no invoice.
+/// an invoice yet, one invoice per currency. Nothing owed, no invoice. Refused while impersonating.
 #[post(
     path = "/platform/tenants/{tenant}/invoices",
     group = Platform,
-    responses(StatusCode::FOUND, StatusCode::NOT_FOUND)
+    responses(StatusCode::FOUND, StatusCode::NOT_FOUND),
+    middleware(forbid_impersonation)
 )]
 pub async fn handler(inertia: Inertia, Bound(tenant): Bound<Tenant>) -> laravel::Result<HttpResponse> {
     let now = laravel::now().timestamp();
